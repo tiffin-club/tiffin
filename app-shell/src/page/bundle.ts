@@ -47,7 +47,7 @@ import { devicesOf, type Devices } from '../make/devices.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
-import { metaOf, recordGate, recordReported, reportedOf } from './meta.js';
+import { metaOf, recordChanger, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { remixPage, startersOf } from './remix.js';
@@ -540,7 +540,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (!pic && !shot && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
-  if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta), now).catch(() => undefined);
+  if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
   // Past the day's C-Side budget, also when: the clock's tick plays it once the day has room (src/page/due.ts).
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(deferred ? now : null, id).run().catch(() => undefined);
@@ -626,6 +626,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, u.unchecked && u.deferred ? now : null, id).run().catch(() => undefined);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
+  await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model)).catch(() => undefined);
   const k = await linkKey(env, id, was.link_gen);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
     version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };

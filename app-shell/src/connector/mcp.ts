@@ -128,6 +128,8 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
 };
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
+  // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
+  model: { type: 'string', maxLength: 80, description: 'The model you are, by the name or id its provider gives it, version and all. The page\'s Details say it was made with it. Leave it out if you do not know' },
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm and Gaussian splats ply spz splat, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
@@ -197,6 +199,7 @@ const TOOLS = [
       data: { description: 'Its data, any JSON: what the page shows that will change' },
       // The Mine redesign (12-21): a card shows its cover whole, and tiffin writes the name under it, never on it.
       cover: PUBLISH_PROPS.cover,
+      model: PUBLISH_PROPS.model,
       category: PUBLISH_PROPS.category,
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
@@ -205,7 +208,6 @@ const TOOLS = [
       appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       meta: { type: 'object', description: 'Optional: what making this page took, as you measured it. It is kept with the page as your own word, beside what tiffin measures for its own agent, so the two can be compared. Leave out what you do not know.', properties: {
-        model: { type: 'string', description: 'The model that wrote it, by the name its provider gives it' },
         turns: { type: 'integer', description: 'Round trips with the model it took' },
         tokens_in: { type: 'integer' }, tokens_out: { type: 'integer' }, cache_read: { type: 'integer' }, cache_write: { type: 'integer' },
         cost_usd: { type: 'number', description: 'What it cost, in US dollars, if you know it' },
@@ -254,6 +256,7 @@ const TOOLS = [
       subtitle: { type: 'string', description: 'A new line under it, at most 120 characters' },
       cover: PUBLISH_PROPS.cover,
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
+      model: PUBLISH_PROPS.model,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

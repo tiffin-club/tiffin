@@ -169,7 +169,7 @@ describe('a page changed in place from an old list', () => {
 const REFRESH = 'refresh';
 const SINCE: Record<string, string> = {
   get_page_source: 'tiffin_pages tiffin "pg_..."', 'publish_page.take_of': 'publish_page tiffin "pg_..."',
-  update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)',
+  update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)', 'publish_page.model': 'publish_page meta.model',
   ...Object.fromEntries(['find_capabilities', 'publish_page.lounge', 'publish_page.upload_id', 'publish_page.category', 'publish_page.tags', 'publish_page.audience',
     'publish_page.keep_as_is', 'publish_page.appeal', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
     'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note'].map((n) => [n, REFRESH])),
