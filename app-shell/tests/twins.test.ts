@@ -82,6 +82,12 @@ describe('one twin\'s app asking the other\'s API', () => {
     // A write still needs the app's own header.
     expect((await w.go('staging', '/api/subscriptions/seen-all', 'POST', { up_to: 0 }, 'p1', { origin: HOSTS.hermes, 'x-tiffin': '' })).status).toBe(403);
   });
+  it('is let out by the app\'s own policy to that API alone, and production\'s policy is as it was', async () => {
+    const w = await world(), policy = async (env: Env) => (await worker.fetch(new Request(env.APP_ORIGIN + '/') as never, env)).headers.get('content-security-policy')!.match(/connect-src [^;]*/)![0];
+    expect(await policy(w.envOf('staging'))).toBe(`connect-src 'self' ${HOSTS.hermes}/api/ wss://api.elevenlabs.io`);
+    expect(await policy(w.envOf('hermes'))).toBe(`connect-src 'self' ${HOSTS.staging}/api/ wss://api.elevenlabs.io`);
+    expect(await policy({ ...w.envOf('staging'), APP_ORIGIN: PROD })).toBe("connect-src 'self' wss://api.elevenlabs.io");
+  });
   it('is nobody else: no other origin, no page playing with none, no production', async () => {
     const w = await world();
     for (const origin of ['null', 'https://evil.example', PROD, 'https://tiffin.club', 'http://hermes.tiffin.club', HOSTS.hermes + ':8443', 'https://xhermes.tiffin.club']) {
