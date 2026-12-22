@@ -93,6 +93,10 @@ describe('where it is', () => {
     expect(app).toMatch(/e\.key === '\/' && mayTalkNow\.current/);
     expect(rail).toMatch(/\{onTalk && <button className="tap"/);
   });
+  it('asks after Hermes only where the place has agents: staging has no such route to ask', () => {
+    expect(app).toMatch(/if \(agents\) void api\.hermes\(\)\.then\(setHermes\); else setHermes\(null\);/);
+    expect(app).not.toMatch(/if \(me\?\.person\) void api\.hermes\(\)/);
+  });
   it('keeps the page playing in Focus; the curtain about connecting still ends Focus', () => {
     expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
     expect(app).toMatch(/covered=\{\(stage === 'pushed' && !talking\)/);

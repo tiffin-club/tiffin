@@ -414,7 +414,7 @@ export function App(): JSX.Element {
   }, [me, bring]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).
   useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
-  useEffect(() => { if (me?.person) void api.hermes().then(setHermes); else setHermes(null); }, [me?.person?.email, curtain]);
+  useEffect(() => { if (agents) void api.hermes().then(setHermes); else setHermes(null); }, [agents, me?.person?.email, curtain]);
   // A QR waiting for a yes is asked first, once someone is signed in.
   useEffect(() => {
     const link = linkHeld();
