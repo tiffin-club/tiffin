@@ -14,6 +14,7 @@ import { SOURCE_FILE, sourceHtml } from './source.js';
 import { fileOf } from './paths.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+import { withOwnImports } from '../play/imports.js';
 import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
@@ -713,7 +714,8 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 }
 
 /**
- * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), never scrolling
+ * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), its own files imported
+ * the same in Safari (src/play/imports.ts), never scrolling
  * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame, HTML-in-Canvas where the browser lacks it
  * (src/play/canvas.ts), its workers (src/play/workers.ts) and the bridge. Served to someone
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
@@ -728,7 +730,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
   const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(pinnedThree(await html.text())))), data, at, sets))))), data };
+  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
 }
 
 /** What one person kept on a page (tiffin.action), {} when nothing. */
