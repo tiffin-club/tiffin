@@ -338,8 +338,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   }
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
   let takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
-  if (!was && b.take_of !== undefined && b.take_of !== null) {
-    const of = typeof b.take_of === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(b.take_of, personId).first<{ id: string; take_of: string | null; track_id: string }>() : null;
+  // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
+  const take = b.take_of ?? (typeof b.tiffin === 'string' && /^\s*pg_/.test(b.tiffin) ? b.tiffin.trim() : null);
+  if (!was && take !== null) {
+    const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId).first<{ id: string; take_of: string | null; track_id: string }>() : null;
     if (!of) return [{ error: 'BAD_TAKE' }, 400];
     takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
   }
