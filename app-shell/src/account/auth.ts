@@ -1,7 +1,7 @@
 import { countryOf, oldEnough, type Born } from './age.js';
 import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
 import { drop, held, hold, take } from './held.js';
-import { TEST_DOMAIN, testLoginOn } from '../gate.js';
+import { isTwin, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
  * How a person comes in, ported from Campsite (worker/auth.ts, age.ts, about.ts; owner 12-07) onto D1:
@@ -11,7 +11,7 @@ import { TEST_DOMAIN, testLoginOn } from '../gate.js';
  * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string }
+export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -60,7 +60,7 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
  * the link it was opened by (src/page/link.ts), so a page sent by its link is saved by that link.
  */
 const THEN_S = 900;
-const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
+const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1|&like=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
   if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
@@ -108,6 +108,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
         turn: (await db.prepare('SELECT turn FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null }>())?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
+      // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
+      ...(env.PLACE === 'hermes' ? { agents: true } : {}),
     }, 200, minted);
   }
 
@@ -195,8 +197,17 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   return json({ error: 'NOT_FOUND' }, 404);
 }
 
+/** Whether a twin lets this address sign in with Google: anyone while TWIN_PEOPLE is empty; else one on it. Production lets anyone. */
+export function twinLets(env: AccountEnv, email: string): boolean {
+  if (!isTwin(env)) return true;
+  const who = (env.TWIN_PEOPLE ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return !who.length || who.includes(email.trim().toLowerCase());
+}
+
 /** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
 async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
+  // A twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED), so who signs in there is the owner's list (C1).
+  if (!twinLets(env, claims.email)) return back(env, 'auth_error=NOT_INVITED');
   const id = 'g_' + claims.sub;
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {

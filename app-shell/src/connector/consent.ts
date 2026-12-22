@@ -6,10 +6,28 @@ import { MARKS } from './marks.js';
  */
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** The asking app's own mark in one ink, when it is one we know; its initial otherwise. */
-function appMark(app: string): string {
-  const d = /claude/i.test(app) ? MARKS.claude : /chatgpt|openai/i.test(app) ? MARKS.openai : /gemini|google/i.test(app) ? MARKS.gemini : /grok|xai/i.test(app) ? MARKS.grok : '';
-  return d ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${d}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
+/*
+ * Which mark an app wears is decided by where its answers go, never by the name it registered with (backend review
+ * 12-21, S1: any app could call itself by a known app's name and wear its mark). Only the hosts those apps were seen
+ * returning to on staging are listed, each exactly; an address on the person's own machine is anyone's.
+ */
+const VERIFIED: Record<string, keyof typeof MARKS> = {
+  'claude.ai': 'claude',
+  'chatgpt.com': 'openai',
+  'grok.com': 'grok',
+  'antigravity.google': 'gemini',
+  'oauth-redirect.googleusercontent.com': 'gemini',
+  'oauth-redirect-sandbox.googleusercontent.com': 'gemini',
+  'oauth-redirect-test.googleusercontent.com': 'gemini',
+};
+
+/** The mark of the app this host belongs to, when it is one we know; null otherwise. */
+export const verifiedMark = (host: string): keyof typeof MARKS | null => VERIFIED[host.toLowerCase()] ?? null;
+
+/** The asking app's own mark in one ink, when its host is one we know; its initial otherwise. */
+function appMark(app: string, host: string): string {
+  const m = verifiedMark(host);
+  return m ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${MARKS[m]}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
 }
 
 const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededed;font:15px/22px -apple-system,system-ui,sans-serif;padding:24px}
@@ -17,7 +35,9 @@ main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
 .pair{display:flex;align-items:center;gap:12px;margin-bottom:8px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
 .disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}
-ul{margin:0;padding:16px 16px 16px 36px;border-radius:16px;background:#19191b;color:#ededed}li+li{margin-top:8px}
+fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}.may{padding:8px 0 4px;font-size:13px}
+label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{width:22px;height:22px;flex:none;margin:0;accent-color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
+input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
 .who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:grid;place-items:center;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.cancel{background:transparent;color:#a1a1a6}
@@ -35,13 +55,26 @@ const page = (title: string, body: string, set: string[] = []): Response => {
 
 const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
-export function consentPage(p: { app: string; host: string; who: string; csrf: string }): Response {
-  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app)}</span><span class="wire"></span>${TIFFIN}</div>
-<h1>${esc(p.app)} wants to make tiffins for you</h1>
+/** Each thing an app may be let do, as the person reads it on the consent screen (A2); each can be left unticked. */
+const CAN: Record<string, string> = {
+  'pages:create': 'Put web apps it makes into your Mine, seen by no one else until you share a link',
+  'pages:edit': 'Change pages of yours and the data they show, under the same link',
+  'pages:trash': 'Move pages of yours to the Trash, and bring them back',
+  datasets: 'Keep data for your pages and change it',
+  journal: 'Read and draft your journal',
+};
+
+export function consentPage(p: { app: string; host: string; who: string; csrf: string; scopes: readonly string[] }): Response {
+  // An app we cannot tell from its host is named by its host, and the name it gave itself is said to be only that.
+  const known = verifiedMark(p.host) !== null;
+  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.host)}</span><span class="wire"></span>${TIFFIN}</div>
+<h1>${esc(known ? p.app : p.host)} wants to upload to your tiffin</h1>${known ? '' : `
+<p class="who">Unverified app · named “${esc(p.app)}” by whoever registered it</p>`}
 <p>Answers go back to <b>${esc(p.host)}</b>.</p>
-<ul><li>Keep what you track</li><li>See what you track and the tiffins you made</li><li>Publish pages into your own Mine, seen by no one else unless you share a link, and read what you tell it on them</li><li>Make a tiffin from a store’s address</li><li>Nothing else: it can’t buy, share or delete</li></ul>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
+<fieldset><p class="may">It may</p>${p.scopes.filter((x) => CAN[x]).map((x) => `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`).join('')}
+<p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in AI apps.</p></fieldset>
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }
 

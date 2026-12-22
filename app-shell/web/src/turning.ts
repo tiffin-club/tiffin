@@ -11,12 +11,25 @@ export type Turning = (typeof TURNS)[number];
 /** Where the turn chosen is kept on this device (and on the account: the setting carries it there). */
 export const TURNING_KEY = 'tiffin.turn';
 
-/** What a kept value names: one of the four, else the push, the default (a cover or a cut kept before reads as the push). */
-export const turningOf = (v: unknown): Turning => ((TURNS as readonly unknown[]).includes(v) ? (v as Turning) : 'push');
+/**
+ * The turns a person picks from (owner 2026-12-20: "기본효과 동의"): paper first, the default, then push and fade. The cube
+ * is the pill's alone now, Lounge to Mine, so a turn means going to another work and the cube going to another place.
+ */
+export const CHOICES = ['paper', 'push', 'fade'] as const satisfies readonly Turning[];
+
+/** What a kept value names: paper, push or fade; anything else (none kept, a cube, a cover or a cut kept before) reads as paper. */
+export const turningOf = (v: unknown): Turning => ((CHOICES as readonly unknown[]).includes(v) ? (v as Turning) : 'paper');
+
+/** Which way the works turn (owner 2026-12-20: "위아래 양옆 선택권은 줘"): across, the default, or up and down. */
+export const WAYS = ['across', 'down'] as const;
+export type Way = (typeof WAYS)[number];
+/** Where the way chosen is kept, on this device. */
+export const WAY_KEY = 'tiffin.turn.way';
+export const wayOf = (v: unknown): Way => (v === 'down' ? 'down' : 'across');
 
 /** The turn shown: the account's, where they chose one there (it follows them to every device); else this device's. */
 /** The account's turn, else this device's, else the house's own default (/admin, src/admin/settings.ts), else push. */
-export const keptTurning = (account: unknown, device: unknown, house?: unknown): Turning => turningOf(TURNS.includes(account as Turning) ? account : TURNS.includes(device as Turning) ? device : house);
+export const keptTurning = (account: unknown, device: unknown, house?: unknown): Turning => turningOf(CHOICES.includes(account as never) ? account : CHOICES.includes(device as never) ? device : house);
 
 /** The turn played: a person who asked for less motion gets the fade, whatever they chose. */
 export const playedTurning = (chosen: Turning, still: boolean): Turning => (still ? 'fade' : chosen);
@@ -69,4 +82,15 @@ export function wheeler(reach = 40, quiet = 400): (dy: number, t: number) => 1 |
     spent = true;
     return sum > 0 ? 1 : -1;
   };
+}
+
+/**
+ * Focus's turn to the next work (owner 2026-12-19): the line stands as the faces of a cube seen from outside, each turned
+ * about the edge it shares with the face on stage. `x` is a face's place, the finger's drag included: 0 on stage, 1 the
+ * next, -1 the one before. Less motion asked: nothing turns, only the work on stage shows.
+ */
+export function sideOf(x: number, w: number, still = false): { transform: string; origin: string; hidden: boolean } {
+  if (still) return { transform: 'none', origin: 'center', hidden: x !== 0 };
+  const k = clamp(x, -1, 1);
+  return { transform: `translate3d(${r2(k * w)}px, 0, 0) rotateY(${r2(k * 90)}deg)`, origin: k < 0 ? 'right center' : 'left center', hidden: Math.abs(x) >= 1 };
 }

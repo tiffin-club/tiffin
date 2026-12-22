@@ -1,0 +1,43 @@
+/*
+ * The shield over a card in the Lounge (owner 2026-12-19/20; feel standard from the home research, 2026-12-20). A quick tap is
+ * never dead: the card gives under the finger within 100 ms, springs back and opens the card menu. A slow press deepens the
+ * give and breaks through at about 400 ms into Focus (owner 12-20: 600 was too long a wait; the torn hole's opening fills the rest).
+ * The weight is dense: the whole card sinks as one body, and near the end the membrane is drawn in toward the finger, so the
+ * picture bends into it (owner 2026-12-20: "뚫고 들어간다는 감흥"). At the commit a ragged hole tears at the fingertip with one
+ * heavy beat; over TEAR_MS it opens past the screen's edges, the pieces of the membrane thrown outward and gone, and the work
+ * in Focus comes up from behind it, a little larger and soft, settling sharp. membrane.ts draws it.
+ */
+
+/** Held this long, the press breaks through. */
+export const HOLD_MS = 400;
+/** A finger that moves farther than this is scrolling, not pressing (INTERACTION_SPEC's tap rule). */
+export const SLOP = 10;
+/** The give after a release. */
+export const BACK_MS = 240;
+/** The torn hole's opening, fingertip to past the screen's corners; Focus comes up from behind it over the same time. */
+export const TEAR_MS = 450;
+/** The hole the instant it tears, in CSS pixels. */
+export const TEAR_FROM = 18;
+/** How far past the farthest corner the hole opens, so its ragged edge leaves the screen. */
+export const TEAR_PAST = 1.25;
+/** How much of the press draws the membrane in: none until this depth, all of it at the commit. */
+export const PULL_FROM = 0.35;
+
+/** How far the press has gone through the shield, 0 to 1: slow at first, gathering weight. */
+export const depthOf = (ms: number): number => { const t = Math.min(1, Math.max(0, ms / HOLD_MS)); return t * t * (3 - 2 * t); };
+
+/** What a press comes to: still held, broken through (Focus), or let go before that (the card menu), or a scroll (nothing). */
+export function pressOf(ms: number, moved: number, up: boolean): 'hold' | 'focus' | 'menu' | 'none' {
+  if (moved > SLOP) return 'none';
+  if (ms >= HOLD_MS) return 'focus';
+  return up ? 'menu' : 'hold';
+}
+
+/** How far the membrane is drawn in toward the finger, 0 to 1: nothing early, gathering toward the commit. */
+export const pullOf = (depth: number): number => { const t = Math.min(1, Math.max(0, (depth - PULL_FROM) / (1 - PULL_FROM))); return t * t; };
+
+/** The hole's radius t ms after it tore, for a reach to the farthest corner: fast at first, heavy as it leaves the screen. */
+export function holeAt(t: number, reach: number): number {
+  const u = Math.min(1, Math.max(0, t / TEAR_MS)), e = 1 - (1 - u) ** 3;
+  return TEAR_FROM + (reach * TEAR_PAST - TEAR_FROM) * e;
+}

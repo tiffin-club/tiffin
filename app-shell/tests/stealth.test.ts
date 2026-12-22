@@ -23,7 +23,7 @@ describe('the home keeps its chrome', () => {
   });
 
   it('only Focus hides them', () => {
-    expect(css).toMatch(/\.app\[data-focus\] :is\(\.header, \.rail, \.info, \.tiffins\) \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
   });
 
   it('the page is not told a mouse stirred: nothing waits to be woken', () => {

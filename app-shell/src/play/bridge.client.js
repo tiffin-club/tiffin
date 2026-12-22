@@ -53,39 +53,7 @@
     dispatchEvent(new CustomEvent("tiffincalm", { detail: { on: on } }));
   }
 
-  // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
-  // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
-  ["localStorage", "sessionStorage"].forEach(function(n) {
-    try {
-      window[n].length;
-    } catch (_) {
-      var m = /* @__PURE__ */ new Map();
-      try {
-        Object.defineProperty(window, n, { configurable: true, value: {
-          getItem: function(k) {
-            return m.has(String(k)) ? m.get(String(k)) : null;
-          },
-          setItem: function(k, v) {
-            m.set(String(k), String(v));
-          },
-          removeItem: function(k) {
-            m.delete(String(k));
-          },
-          clear: function() {
-            m.clear();
-          },
-          key: function(i) {
-            var k = Array.from(m.keys())[i];
-            return k === void 0 ? null : k;
-          },
-          get length() {
-            return m.size;
-          }
-        } });
-      } catch (_2) {
-      }
-    }
-  });
+  // What a page keeps (Web Storage, cookies, IndexedDB) where its sandbox denies it: src/play/store.client.js, added before this.
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
@@ -279,6 +247,10 @@
   }, { passive: true, capture: true });
   addEventListener("blur", cancel);
   addEventListener("pagehide", cancel);
+  // A page that sends itself away (location.href) is gone from its card: the app puts it back (web/src/left.ts).
+  addEventListener("pagehide", function() {
+    say({ tiffin: "left", page: (location.pathname.match(/^\/play\/([\w-]+)/) || [])[1] });
+  });
   document.addEventListener("visibilitychange", function() {
     if (document.hidden) cancel();
   });
@@ -332,6 +304,19 @@
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
   }, true);
+  // A short still press (under 300 ms, within 10 px), finger or mouse: in Focus the app brings its rail and ✕ for it (owner
+  // 12-21: hidden in Focus until a short tap). A drag, a stroke or a long press is not one. The page has had it too.
+  var tx = 0, ty = 0, tt = -1;
+  addEventListener("pointerdown", function(e) {
+    if (e.isPrimary) { tx = e.clientX; ty = e.clientY; tt = e.timeStamp; }
+  }, true);
+  addEventListener("pointerup", function(e) {
+    if (!e.isPrimary || tt < 0) return;
+    var quick = e.timeStamp - tt < 300 && Math.abs(e.clientX - tx) <= 10 && Math.abs(e.clientY - ty) <= 10;
+    tt = -1;
+    if (quick) say({ tiffin: "tap" });
+  }, true);
+  addEventListener("pointercancel", function() { tt = -1; }, true);
   // Esc the work did not use (it calls preventDefault when it closes something of its own): the app's to leave full screen.
   addEventListener("keydown", function(e) {
     if (e.key === "Escape") setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "escape" }); });
@@ -355,6 +340,30 @@
     e.preventDefault();
     say({ tiffin: "open", url: h });
   });
+
+  // window.open has nowhere to go from a frame without popups, so it did nothing (12-20, measured): it leaves through the
+  // app as a tapped link does. A page never gets a window back.
+  window.open = function(u) {
+    try {
+      var h = new URL(String(u), location.href).href;
+      if (/^https:/.test(h)) say({ tiffin: "open", url: h });
+    } catch (_) {
+    }
+    return null;
+  };
+  // A page that sends itself away (location.href = ...) left its frame blank and the work gone (12-20, measured). Where the
+  // browser shows a page its own navigation, it is held, and an https address leaves through the app instead.
+  try {
+    if (window.navigation) navigation.addEventListener("navigate", function(e) {
+      var d = e.destination;
+      if (!e.cancelable || !d || d.sameDocument || e.hashChange || e.downloadRequest) return;
+      var here = location.href.split(/[?#]/)[0], h = String(d.url || "");
+      if (h.split(/[?#]/)[0] === here) return;
+      e.preventDefault();
+      if (/^https:/.test(h)) say({ tiffin: "open", url: h });
+    });
+  } catch (_) {
+  }
 
   // Can anything under t scroll further in the direction of delta?
   function canScroll(t, delta) {
@@ -386,9 +395,10 @@
     var k = e.key, t = e.target;
     if (e.defaultPrevented || faking) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (inside() && k !== "Escape") return;
-    // Ctrl (Cmd on a Mac) with left or right steps between Mine and the Lounge (owner 12-15): the app's, whatever the page scrolls.
+    // Ctrl (Cmd on a Mac) with left or right goes along the line, in Focus too, to the next or previous work (owner 12-19):
+    // the app's, whatever the page scrolls. Every other key in Focus is the page's, but Escape.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) { say({ tiffin: "key", key: k, across: true }); return; }
+    if (inside() && k !== "Escape") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a
     // moment, does the key go to the page turn (a held arrow that runs the page to its end does not turn it on the same breath).
@@ -743,6 +753,8 @@
   //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
   //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
   //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
+  //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
   var asked = {}, n = 0;
   function ask(op, body) {
     return new Promise(function(done, fail) {
@@ -888,7 +900,34 @@
   ADD.call(window, "message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "pause" && mood) say({ tiffin: "ambience", mood: mood });
   });
+  // Live (src/page/live.ts, web/src/live.ts): tiffin.live(fn) says the page moves with its API. While it is on the stage the
+  // app asks for its moving values and sends {tiffin:'data', set, at}: the bridge lays set over window.__INITIAL_DATA__, then
+  // calls fn(data, {set, at}) and fires 'tiffindata' {data, set, at}, so the page changes its shape with each new value.
+  var hearers = [];
+  function laid(into, set) {
+    for (var k in set) {
+      if (!Object.prototype.hasOwnProperty.call(set, k) || k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      var v = set[k];
+      if (v && typeof v === "object" && !Array.isArray(v) && into[k] && typeof into[k] === "object" && !Array.isArray(into[k])) laid(into[k], v);
+      else into[k] = v;
+    }
+    return into;
+  }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.tiffin !== "data" || !d.set || typeof d.set !== "object" || Array.isArray(d.set)) return;
+    var data = window.__INITIAL_DATA__;
+    if (!data || typeof data !== "object") data = window.__INITIAL_DATA__ = {};
+    laid(data, d.set);
+    var said = { data: data, set: d.set, at: typeof d.at === "number" ? d.at : Date.now() };
+    for (var i = 0; i < hearers.length; i++) { try { hearers[i](data, said); } catch (x) {} }
+    dispatchEvent(new CustomEvent("tiffindata", { detail: said }));
+  });
   window.tiffin = {
+    live: function(fn) {
+      if (typeof fn === "function") hearers.push(fn);
+      say({ tiffin: "live" });
+    },
     sound: function(kind, volume) {
       if (typeof kind === "string") say({ tiffin: "sound", kind: kind.slice(0, 16), volume: typeof volume === "number" ? volume : 1 });
     },
@@ -899,7 +938,12 @@
     },
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
-    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); }
+    feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },
+    // The journal's page (src/squirrel/): a command on its issue, checked by tiffin as the person's own (src/squirrel/commands.ts),
+    // and the app's player for its voice, which plays in the app and not in the page; the app tells the page where it is
+    // as {tiffin:'listen', op:'state', t, d, playing, rate}.
+    command: function(op, body) { return ask("command", { op: op, body: body }); },
+    listen: function(op, body) { if (typeof op === "string") say({ tiffin: "listen", op: op.slice(0, 16), body: body || {} }); }
   };
 
 })();

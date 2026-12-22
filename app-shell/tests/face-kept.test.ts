@@ -47,14 +47,6 @@ describe('the front the person chose is kept across a reload (#499)', () => {
   });
 });
 
-const { Rail } = (await import(/* @vite-ignore */ new URL('../web/src/Rail.tsx', import.meta.url).href)) as { Rail: (p: Record<string, unknown>) => null };
 const page = { id: 'p', title: 'Pit wall', tiffin: 'F1', color: '#123', likes: 0 } as never;
 const noop = (): void => undefined;
 
-describe('Turn over shows the face the page is on', () => {
-  it('pressed on the back, not on the front', () => {
-    const on = (turned: boolean): string => renderToStaticMarkup(createElement(Rail, { page, liked: false, onLike: noop, onShare: noop, onMore: noop, onFocus: noop, onTurn: noop, turned }));
-    expect(on(true)).toMatch(/aria-label="Turn over"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*aria-label="Turn over"/);
-    expect(on(false)).toMatch(/aria-label="Turn over"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*aria-label="Turn over"/);
-  });
-});

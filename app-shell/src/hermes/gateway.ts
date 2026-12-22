@@ -39,7 +39,7 @@ import { floorOf, VOICE } from '../model/persona.js';
  * The phone the talk is on cannot scan a QR, so the four letters, said in the talk, approve it too (POST /api/hermes/code).
  * The app's side, signed in: /api/hermes (seats), /api/hermes/lines, /api/hermes/say, /api/hermes/link/:id, /api/hermes/off.
  */
-export interface GatewayEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }
+export interface GatewayEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** 'hermes' on hermes.tiffin.club; the app's Hermes routes answer only there. */ PLACE?: string }
 
 const LINK_TTL_S = 600;
 const CODE_TRIES_PER_DAY = 10;
@@ -339,6 +339,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   }
 
   // —— The app's side: the person, signed in ——
+  // Hermes is the agent version's (owner 2026-12-21): staging, the product without agents, shows no Hermes. The machine's
+  // side above stays, so a Hermes already paired keeps uploading on its own account.
+  if (env.PLACE !== 'hermes') return json({ error: 'NOT_HERE' }, 404);
   if (m === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, db);
   if (!p) return json({ error: 'SIGN_IN' }, 401);
@@ -352,7 +355,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     // Each line names the tiffin it was said in (`room`, its subject; null: Home): the app shows it in that tiffin's talk.
     const rows = (await db.prepare('SELECT l.*, t.subject FROM hermes_lines l LEFT JOIN tracks t ON t.id = l.track_id WHERE l.person_id = ? AND l.n > ? ORDER BY l.n DESC LIMIT 50').bind(p.id, after).all<LineRow>()).results.reverse();
     const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
-    const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.disabled_at IS NULL AND p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
+    const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
     const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
     const busy = (working?.n ?? 0) > 0;
     return json({ lines: rows.map((r) => lineOf(r, pages, origin)), working: busy, step: busy ? await held<Step>(db, stepKey(p.id)) : null, cursor: rows.at(-1)?.n ?? after });

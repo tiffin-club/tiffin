@@ -1,3 +1,6 @@
+import { purgeVersions } from './page/versions.js';
+import { purgeTrash } from './page/trash.js';
+import { lookDue } from './page/due.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
@@ -16,22 +19,27 @@ import { playHeaders } from './play/serve.js';
 import { visualFrame } from './model/visual.js';
 import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 import { sharedShell } from './page/share.js';
-import { canSee } from './page/link.js';
+import { canSee, secretMissing } from './page/link.js';
 import { twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
 import { rails, type TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
+import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { coverMissing } from './page/covers.js';
 import { connector } from './connector/routes.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
+import { signals } from './marks/signals.js';
+import { squirrel, type SquirrelEnv } from './squirrel/routes.js';
+import { reports } from './page/report.js';
 import { comments } from './marks/comments.js';
 import { profile } from './account/profile.js';
 import { countryOf } from './account/age.js';
 import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather/weather.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
+import { claudeFiles } from './claude/serve.js';
 import { hear, type HearEnv } from './hear/hear.js';
 import { admin } from './admin/routes.js';
 import { tuned } from './admin/settings.js';
@@ -55,7 +63,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -66,6 +74,8 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
   if (path.startsWith('/assets/') && r.ok) h.set('cache-control', path === KIT_JS_PATH || path === KIT_CSS_PATH ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
   // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
   if (path.startsWith('/sounds/') && r.ok) h.set('cache-control', 'public, max-age=3600');
+  // Named by its content (vite.config.ts): a changed look.js is a new address.
+  if (path === '/look.js' && r.ok && /^\?v=[0-9a-f]{10}$/.test(new URL(request.url).search)) h.set('cache-control', 'public, max-age=31536000, immutable');
   // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
   // three.js is imported as a module by a page with no origin, which asks across origins (src/play/three.ts).
   if ((path.startsWith(FONT_DIR) || path.startsWith(THREE_DIR)) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
@@ -77,11 +87,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately (src/beat/beat.ts).
   // It answers anyone, so how it beat and the C-Side day are the admin's (src/admin/routes.ts).
   if (url.pathname === '/api/health') {
-    const beat = env.DB ? await beatOf(env.DB) : null;
-    return Response.json({ ok: beat ? beat.ok : true, release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
+    const beat = env.DB ? await beatOf(env.DB) : null, missing = await secretMissing(env);
+    return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
@@ -118,6 +129,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // The Claude Code plugin and its installer, on hermes alone (src/claude/serve.ts): curl -fsSL <origin>/claude/install.sh | sh
+  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
+  if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
   if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
   const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
@@ -147,8 +162,10 @@ export async function consume(env: Env, msg: RunMsg): Promise<void> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     env = metered(await tuned(env));
+    // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
+    if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
     return twin(await handle(request, env), env);
   },
   /**
@@ -167,6 +184,12 @@ export default {
     if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
     if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', () => coverMissing(env)).then((c) => { if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
+    // Uploads whose look was put off by the day's C-Side budget are played once the day has room, oldest first (src/page/due.ts).
+    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
+    // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
+    // A page 30 days in the Trash is erased (src/page/trash.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },

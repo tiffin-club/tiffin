@@ -28,9 +28,22 @@ APP_ORIGIN = "https://app.tiffin.club"
 # whatever the key. The owner's own numbers, the same as staging's: one hundred minutes a day, one minute a hold (12-13).
 HEAR_DAY_SECONDS = "6000"
 HEAR_HOLD_SECONDS = "60"
-# No MAKES_PER_DAY, PAGES_PER_DAY or UPLOADS_PER_DAY here, ever: production's day is the code's own 12 makes, 40 pages
+# No MAKES_PER_DAY, PAGES_PER_DAY, UPLOADS_PER_DAY or TIFFINS_PER_DAY here, ever: production's day is the code's own 12 makes, 40 pages
 # and 20 of a person's own uploads (#597). The three are read on a twin only (src/gate.ts isTwin), so staging's numbers
 # open testing and never someone making tiffins for real.
+
+# Live (src/page/live.ts): one address asks one page's moving values at most 10 times a minute. The app asks every 30 s at the
+# fastest, so 10 leaves room for a few tabs and nothing for a script. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
+
+# Datasets (src/page/datasets.ts): one person writes rows at most 30 times a minute. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7311"
+simple = { limit = 30, period = 60 }
 
 [[d1_databases]]
 binding = "DB"
@@ -66,8 +79,18 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://staging.tiffin.club", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120", UPLOADS_PER_DAY = "100" }
+vars = { APP_ORIGIN = "https://staging.tiffin.club", LOUNGE_SINCE = "1797744000000", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
 triggers = { crons = ["*/30 * * * *"] }
+
+[[env.staging.ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7302"
+simple = { limit = 10, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7312"
+simple = { limit = 30, period = 60 }
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -105,9 +128,19 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "7200", MAKES_PER_DAY = "100", PAGES_PER_DAY = "120", UPLOADS_PER_DAY = "100" }
+vars = { APP_ORIGIN = "https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
 # No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
 triggers = { crons = [] }
+
+[[env.hermes.ratelimits]]
+name = "LIVE_LIMIT"
+namespace_id = "7303"
+simple = { limit = 10, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "DATASET_LIMIT"
+namespace_id = "7313"
+simple = { limit = 30, period = 60 }
 
 [[env.hermes.d1_databases]]
 binding = "DB"

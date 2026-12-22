@@ -36,11 +36,11 @@ describe('the app on a link that names a page', async () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('asks for no feed until the link is answered', () => {
     expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, sharedKey\) : null;/);
-    expect(app.match(/if \(!landed\) return;/g)?.length).toBe(2);
+    expect(app.match(/if \(!landed \|\| !asked\) return;/g)?.length).toBe(1);
   });
   it('mounts no page while the stage is shut, and keeps the address it came by', () => {
-    expect(app).toMatch(/framesOn\(on, rest\) && !closed && page\(\)/);
-    expect(app).toMatch(/if \(!opened\.current \|\| closed\) return;/);
+    expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage" data-torn=/);
+    expect(app).toMatch(/if \(!loaded \|\| closed\) return;/);
     expect(app).toMatch(/\{closed && <Shut why=\{closed\}/);
   });
 });
@@ -80,7 +80,25 @@ describe('the address of the page on stage', async () => {
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('carries no key but the one the link came with', () => {
-    expect(app).toMatch(/addressOf\(page\?\.id, floor, page\?\.id === sharedPage \? sharedKey : null\)/);
-    expect(app).not.toMatch(/addressOf\(page\?\.id, floor, page\?\.key\)/);
+    expect(app).toMatch(/addressOf\(page\.id, 'page', page\.id === sharedPage \? sharedKey : null\)/);
+    expect(app).not.toMatch(/addressOf\(page\.id, 'page', page\.key/);
+  });
+});
+
+// Owner 12-21 ("이게 로그인하라는 표시로 맞냐"): signed out on a private page's link, the Lounge tab was lit and the Lounge blurred
+// behind the lock, so the Lounge read as locked. The shut stage lights no tab and shows nothing of the Lounge.
+describe('a shut stage is not the Lounge', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  const shut = readFileSync(new URL('../web/src/Shut.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('lights no tab while it shows', () => {
+    expect(app).toMatch(/<Header tab=\{closed \? 'none' : tab as Tab\} /);
+    expect(css).toMatch(/\.tabs\[data-tab='none'\] \.thumb \{ opacity: 0; \}/);
+  });
+  it('shows no Lounge page behind its card', () => {
+    expect(app).not.toMatch(/<Shut[^>]*behind=/);
+    expect(shut).not.toMatch(/backgroundImage/);
+    expect(css).toMatch(/\.shut-behind \{[^}]*background: none;/);
   });
 });

@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { roomForTiffin } from './quota.js';
+import { roomForTiffin, type QuotaEnv } from './quota.js';
 
 /*
  * A track: something a person keeps coming back to, through the agents they use (tiffin is the app that
@@ -36,13 +36,13 @@ export function subjectOf(raw: unknown): string | null {
 const id = (): string => 'tr_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 
 /** Keeps a track for a person, or counts it again: a field or cadence given replaces the old one. */
-export async function keepTrack(db: D1Database, personId: string, b: { subject?: unknown; field?: unknown; cadence?: unknown }): Promise<[{ track: Track } | { error: string }, number]> {
+export async function keepTrack(db: D1Database, personId: string, b: { subject?: unknown; field?: unknown; cadence?: unknown }, env: QuotaEnv = {}): Promise<[{ track: Track } | { error: string }, number]> {
   const subject = subjectOf(b.subject);
   if (!subject) return [{ error: 'BAD_SUBJECT' }, 400];
   const field = b.field === undefined || b.field === null ? null : subjectOf(b.field);
   if (b.field !== undefined && b.field !== null && !field) return [{ error: 'BAD_FIELD' }, 400];
   if (b.cadence !== undefined && !CADENCES.includes(b.cadence as Cadence)) return [{ error: 'BAD_CADENCE' }, 400];
-  if (!(await roomForTiffin(db, personId, keyOf(subject)))) return [{ error: 'TIFFIN_LIMIT' }, 429];
+  if (!(await roomForTiffin(db, personId, keyOf(subject), env))) return [{ error: 'TIFFIN_LIMIT' }, 429];
   const now = Date.now();
   const track = await db.prepare(`INSERT INTO tracks (id, person_id, key, subject, field, cadence, made_at, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (person_id, key) DO UPDATE SET asked = tracks.asked + 1, asked_at = excluded.asked_at,

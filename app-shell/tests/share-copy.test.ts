@@ -87,6 +87,7 @@ describe('a Lounge copy (made by Share before the upload pivot) still plays, lis
     expect(tagged).toContain('<meta property="og:title" content="Banff today">');
     expect((await w.owner.go(`/api/pages/${w.id}`, { method: 'DELETE' })).status).toBe(200);
     expect((await w.nobody.go(`/api/pages/${copy}`)).status).toBe(404);
+    expect((await w.owner.go(`/api/pages/${w.id}/forever`, { method: 'DELETE' })).status).toBe(200);
     expect([...w.bucket.kept.keys()].some((k) => k.startsWith(`pages/${copy}/`))).toBe(false);
   });
 

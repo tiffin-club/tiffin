@@ -20,7 +20,7 @@
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
-:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .tiffins, .shut {
+:root, .header, .notice, .pcurtain, .visual, .line, .att .x, .shut {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --t1: #ededed; --t2: #a1a1a6; --t3: #85858b; --ink: 237 237 237; --line: rgb(var(--ink) / .08);
   --on-t1: #141414; --on-accent: #141414; --knob: #ededed; --well: #0f0f10;
@@ -48,7 +48,7 @@
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
 :root[data-look='light'] .switch::after, :root[data-look='light'] .pf-switch i { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
-:root[data-look='light'] .more-menu, :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
+:root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* A control answers a tap at once, with no wait for a double tap (docs/INTERACTION_SPEC.md §2); a rule of its own that sets
    touch-action (a rail that pans, a strip that takes every touch) still wins, this one weighs nothing. */
@@ -83,18 +83,19 @@ html, body { background: var(--tone, var(--deep)); }
 html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
 /* The profile covers the page in the deep colour; the band must carry that, not the page's tone behind it (IMG_2258: Hermes). */
+/* So does a maker's @name page (Maker.tsx): the band over it was the page's tone, black on the installed app (IMG_2690). */
 html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
+html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease), right var(--umbrella) var(--ease); }
 .scene[data-behind]::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .44); pointer-events: none; animation: fade var(--umbrella) var(--ease); }
-.scene[data-behind] .header, .scene[data-behind] .rail, .scene[data-behind] .info { opacity: 0; pointer-events: none; }
+.scene[data-behind] .header { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
 
 /* Pages, side by side: a page turns sideways. */
 /* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
 .stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; }
-.cube { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 450ms var(--ease); }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on], .face[data-lean] { visibility: visible; transition-delay: 0s; }
 .face[data-on] { pointer-events: auto; }
@@ -115,27 +116,27 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
+/* Focus's line as a cube (turning.ts sideOf): its faces turn in depth about their shared edge. */
+.pages[data-cube] { perspective: 1600px; }
 /* Out of Focus the page is a card that starts below the header (owner 12-19): nothing of the app lies over its top. In Focus it has
    the whole screen; Pages.tsx plays the way between from where it stood. */
 .app:not([data-focus]) .pages { top: calc(var(--safe-top) + 56px); }
 /* Paper: the page is turned from its bottom right corner (src/fold.ts): the page is clipped to what is
    still flat, the fold's back and the shadow it throws are shapes of their own. */
-.cast, .flap { position: absolute; inset: 0; pointer-events: none; }
+.cast, .flap, .lift { position: absolute; inset: 0; pointer-events: none; }
+.lift { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)) drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
 /* A tiffin reached by a sweep along the screen comes in from the side the sweep was heading. */
 @keyframes rail-in-a { from { translate: var(--from) 0; opacity: .3; } }
 @keyframes rail-in-b { from { translate: var(--from) 0; opacity: .3; } }
 /* Mine's floor (stow.ts): a tiffin's pages as cards in the stage's own proportions, so a page folds back into its card without
    stretching, in the margins of a column. A page opens over it and goes back into its card. */
-.gallery { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; padding: var(--top) 16px calc(var(--safe-bottom) + 96px); scroll-padding: var(--top) 0 calc(var(--safe-bottom) + 96px); }
 /* The cards go under the header as they scroll: they fade out above it, so no title runs through the mark and the tabs. */
-.gallery { -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); mask-image: linear-gradient(to bottom, transparent calc(var(--top) - 20px), #000 calc(var(--top) + 4px)); }
-.gallery::-webkit-scrollbar { display: none; }
 /* From a tablet's width up a column is at least 240 px: on a wide, short stage the cards in its shape came eight across and too low for their titles. */
-@media (min-width: 720px) { .gallery { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; } }
 .slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.card { display: block; width: 100%; aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
-.card-name { padding: 0 4px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--t1); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.opened { position: absolute; inset: 0; z-index: 5; overflow: hidden; transform-origin: 0 0; background: var(--tone, var(--deep)); will-change: transform; }
+.card { position: relative; display: block; width: 100%; aspect-ratio: var(--ratio); border-radius: 20px; overflow: hidden; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.card-name { padding: 0 4px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--t1); word-break: keep-all; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.card-count { display: flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--t3); }
+.card-count svg:nth-of-type(2) { margin-left: 8px; }
 /* Over the gallery the header sits on the app's own ground, not on a page: dark ink in the light look. */
 :root[data-floor][data-look='light'] .header .round { color: #1c1c1e; }
 :root[data-floor][data-look='light'] .header .mark img { filter: invert(1); }
@@ -161,19 +162,21 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
 .tabs { position: relative; display: flex; padding: 4px; border-radius: 22px; background: rgba(20, 20, 21, .56); box-shadow: inset 0 0 0 1px var(--line); }
 .tabs button { position: relative; z-index: 1; width: 88px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 500; color: var(--t2); transition: color 300ms var(--ease); }
-.tabs button[aria-selected='true'] { color: var(--on-t1); }
+.tabs button[aria-current] { color: var(--on-t1); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
 .tabs .thumb { position: absolute; left: 4px; top: 4px; width: 88px; height: 36px; border-radius: 18px; background: var(--t1); transition: transform 300ms var(--ease); }
-.tabs[data-tab='lounge'] .thumb { transform: translateX(88px); }
+.tabs[data-tab='mine'] .thumb { transform: translateX(88px); }
+/* On a link's page that does not open (Shut.tsx) neither tab is where the person is. */
+.tabs[data-tab='none'] .thumb { opacity: 0; }
 /* The header's middle is glass: what is under it is blurred and deepened, so its words hold 4.5:1 on a white, black or
    photographed stage. Only the pill is glass (the header stays zero tall, and the mark and buttons stay bare), so it covers
    no more of the stage than the pill did. Where a browser cannot blur, the pill is solid. */
 .header .tabs { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .header .tabs button { color: var(--t1); }
-.header .tabs button[aria-selected='true'] { color: var(--on-t1); }
+.header .tabs button[aria-current] { color: var(--on-t1); }
 /* A screen narrower than any iPhone class (a folded cover): the tabs narrow so the mark, the tabs and the buttons stay apart. */
-@media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='lounge'] .thumb { transform: translateX(68px); } }
+@media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='mine'] .thumb { transform: translateX(68px); } }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-light-page] .header .tabs { background: #f4f2ee; } }
 /* The glass takes the light of the page under it (owner 12-19: dark glass over a light page read as grey fog). On a light page
    (data-light-page) it is a clear glass, ringed by a bright rim and a hairline, with graphite words and a graphite thumb. */
@@ -184,93 +187,55 @@ html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
 }
 :root[data-light-page] .header .tabs button { color: #1c1c1e; }
 :root[data-light-page] .header .tabs .thumb { background: #1c1c1e; }
-:root[data-light-page] .header .tabs button[aria-selected='true'] { color: #fff; }
+:root[data-light-page] .header .tabs button[aria-current] { color: #fff; }
 
 /* The rail beside a page, and what the page is, at its foot. */
-.rail { position: absolute; z-index: 5; right: 12px; bottom: calc(var(--safe-bottom) + 100px); display: flex; flex-direction: column; align-items: center; gap: 0; transition: opacity 200ms var(--ease); }
-.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; }
-.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
-.rail button[data-bare] { margin-bottom: 16px; }
-.rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
 /* The app's marks always stay on the home (owner 12-19): only Focus hides them. */
-.info .title, .info .from > * { transition: opacity 160ms var(--ease); }
-.header, .rail, .rail > * { transition: opacity 160ms var(--ease); }
-.app[data-focus] :is(.header, .rail, .info, .tiffins) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
+.header { transition: opacity 160ms var(--ease); }
+.app[data-focus] .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
 .app[data-focus] .header { translate: 0 -12px; }
-.app[data-focus] :is(.rail, .info, .tiffins) { translate: 0 12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
-.focus-exit { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); right: max(14px, calc(env(safe-area-inset-right) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
+/* Out of Focus, bottom left (owner 12-20: "왼쪽 하단으로"): under the thumb, clear of the rail on the right and of the home bar. */
+.focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 .focus-exit i svg { width: 18px; height: 18px; }
 :root[data-light-page] .focus-exit i { color: #1c1c1e; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
-.rail button[data-play] { background: rgba(255, 255, 255, .18); animation: playing 1.4s var(--ease) 1; }
-:root[data-light-page] .rail button[data-play] { background: rgba(28, 28, 30, .1); }
+/* In Focus the rail and ✕ are away until a short tap on the page (App.tsx `chrome`, owner 12-21). They stay where they are,
+   only clear and untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches them. */
+.app[data-chrome='off'] .rail, .app[data-chrome='off'] .focus-exit[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+/* Focus's place in its tiffin (ChapterBar.tsx): a thin segment a chapter along the top, the one on stage lit; each 24px tall to the touch. */
+.chapter-bar { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); left: max(12px, calc(env(safe-area-inset-left) + 12px)); right: max(12px, calc(env(safe-area-inset-right) + 12px)); display: flex; gap: 3px; height: 24px; align-items: center; transition: opacity 240ms var(--ease); }
+.chapter-bar[data-many] { gap: 1px; }
+.chapter-bar button { flex: 1 1 0; min-width: 0; height: 24px; padding: 0; border: 0; background: none; display: grid; align-items: center; cursor: pointer; }
+.chapter-bar i { display: block; height: 3px; border-radius: 1.5px; background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .16); transition: background-color 200ms var(--ease); }
+.chapter-bar button[data-read] i { background: rgba(255, 255, 255, .6); }
+.chapter-bar button[aria-current] i { background: #fff; }
+:root[data-light-page] .chapter-bar i { background: rgba(28, 28, 30, .22); box-shadow: none; }
+:root[data-light-page] .chapter-bar button[data-read] i { background: rgba(28, 28, 30, .5); }
+:root[data-light-page] .chapter-bar button[aria-current] i { background: #1c1c1e; }
+.chapter-bar button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.app[data-chrome='off'] .chapter-bar { opacity: 0; pointer-events: none; }
+.app[data-chrome='off'] .chapter-bar:focus-within { opacity: 1; pointer-events: auto; }
+.app[data-focus]:not([data-chrome='off']) .rail { transition: opacity 160ms var(--ease); }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
    The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
    Info, foot.ts). Each dot's reach is --pitch wide and 44 tall, over the name above it; the dot itself stays 6 px. */
-.info { position: absolute; z-index: 5; left: 4px; right: 88px; bottom: calc(var(--safe-bottom) + 4px); height: 44px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; grid-template-rows: 26px 18px; align-items: center; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); transition: opacity 160ms var(--ease); touch-action: none; -webkit-user-select: none; user-select: none; }
-.info .line { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; transition: opacity 160ms var(--ease); }
-.info:not([data-many]) .line { grid-column: 1 / -1; grid-row: 1 / -1; padding-left: 12px; }
-.info .from { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: rgba(255, 255, 255, .8); }
-.info .from .uploaded { margin-left: 8px; opacity: .6; }
-.info .from .day { display: inline-grid; place-items: center; width: 17px; height: 18px; margin-right: 7px; padding-top: 3px; box-sizing: border-box; vertical-align: -3px; border: 1.25px solid currentColor; border-top-width: 4px; border-radius: 4px; font: 700 9px/1 var(--font); font-style: normal; opacity: .75; }
 /* The curator's mark: the face of who published a store tiffin, on its pages and its forks' (owner 12-18, VC Lounge D5). */
-.info .from .by { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; border-radius: 50%; background: rgb(var(--ink) / .16) center / cover no-repeat; box-shadow: 0 0 0 1.25px currentColor; font: 700 10px/1 var(--font); font-style: normal; text-transform: uppercase; }
-.info .from .day[data-today] { color: var(--accent); opacity: 1; animation: day-in 900ms var(--ease) both; }
 @keyframes day-in { from { transform: rotateX(80deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .info .from .day[data-today] { animation: none; } }
-.info .title { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.info .arrow { grid-row: 1 / -1; width: 40px; height: 44px; display: grid; place-items: center; color: inherit; cursor: pointer; }
-.info .arrow[data-next] { grid-column: 3; }
-.info .arrow[data-next] svg { transform: scaleX(-1); }
-.info .dots, .info .count { grid-column: 2; grid-row: 2; display: flex; min-width: 0; align-self: stretch; }
-.info .dots button { flex: none; width: var(--pitch, 24px); height: 44px; margin-top: -26px; display: grid; justify-items: center; align-content: end; padding-bottom: 6px; cursor: pointer; }
 /* A subject's takes (takes.ts): flat marks at the head of the title's own line, the shown one long; each a 44 px way to its take.
    On the line, not a row of their own above it: two rows of marks over the foot read as two page counts (staging 12-19, Tonight's Moon). */
-.info .takes { flex: none; display: flex; align-self: center; margin: -12px 0 -12px -6px; }
-.info .takes button { flex: none; width: 24px; height: 44px; display: grid; place-items: center; cursor: pointer; }
-.info .takes i { width: 20px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .36); scale: .6 1; transition: scale 300ms var(--ease), background-color 300ms var(--ease); }
-.info .takes i[data-on] { scale: 1; background: #fff; }
-.info .count { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: .8; }
-.info[data-sweep] :is(.dots, .arrow) { opacity: .6; }
-.info .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .36); transition: width 300ms var(--ease), background-color 300ms var(--ease); }
-.info .dots i[data-on] { width: 16px; background: #fff; }
 /* On a light page the foot writes in graphite; nothing is laid over the page to make white readable. */
-:root[data-light-page] .info { color: #1c1c1e; text-shadow: none; }
-:root[data-light-page] .rail button { color: #1c1c1e; }
-:root[data-light-page] .rail button svg { filter: none; }
-:root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
-:root[data-light-page] .info .from { color: rgba(28, 28, 30, .72); }
-:root[data-light-page] .info .dots i { background: rgba(28, 28, 30, .52); }
-:root[data-light-page] .info .dots i[data-on] { background: #1c1c1e; }
-.info[data-railed] { bottom: calc(var(--safe-bottom) + 52px); }
 /* Mine's tiffins (Rail.tsx Tiffins): a see-through pill of disks at the foot (the solid one was heavy). The page shows behind it crisp, never blurred (12-09); the disks are a tint of the ink, only the picked one is solid. */
-.tiffins { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; transition: opacity 160ms var(--ease); }
-.tiffins::-webkit-scrollbar, .tiffins .disks::-webkit-scrollbar { display: none; }
 /* The disks scroll in their own band, so the + after them stays at the rail's right end, never over a disk. */
-.tiffins .disks { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
-.tiffins .disk { flex: none; height: 44px; max-width: 44px; border-radius: 22px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; background: rgb(var(--ink) / .12); color: var(--t1); font-size: 15px; font-weight: 600; transition: max-width 420ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease), transform 200ms var(--ease); }
-.tiffins .disk:not([aria-pressed='true']) { background: var(--tint); color: var(--ink-on); box-shadow: inset 0 0 0 1px var(--line); }
-.tiffins .disk b { flex: none; width: 44px; text-align: center; font-weight: 600; transition: width 420ms var(--ease), opacity 200ms var(--ease); }
-.tiffins .disk span { padding-right: 16px; font-weight: 500; opacity: 0; transition: opacity 240ms var(--ease); }
 /* The one picked opens from a disk into a band that holds its name. */
-.tiffins .disk[aria-pressed='true'] { max-width: min(220px, 100%); background: var(--t1); color: var(--on-t1); }
 /* The rail's last stop (owner 12-13): a new tiffin. Held at the right end while the disks scroll under it, so it is opaque. */
-.tiffins .new { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: rgb(var(--ink) / .12); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line); transition: transform 200ms var(--ease); }
-.tiffins .new:active { transform: scale(.94); }
-.tiffins .disk[aria-pressed='true'] b { width: 18px; opacity: 0; }
-.tiffins .disk[aria-pressed='true'] span { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; opacity: 1; transition-delay: 140ms; }
-.tiffins .disk span i { display: inline-block; font-style: normal; }
 /* A name longer than the band moves inside it, back and forth, resting at each end (src/run.ts). */
-.tiffins .disk[data-runs] span { text-overflow: clip; }
-.tiffins .disk[data-runs] span i { animation: run var(--ms) linear 600ms infinite alternate; }
 @keyframes run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--by)); } }
-.tiffins .disk:active { transform: scale(.94); }
-.scene[data-behind] .tiffins { opacity: 0; pointer-events: none; }
 
 /*
  * The curtain: an umbrella. Closed, it is folded narrow above the screen; it drops and spreads at once, its canopy
@@ -342,7 +307,8 @@ html[data-posture='medium'] .curtain[data-state='closed'] .talk, html[data-postu
 html[data-posture='medium'] .curtain[data-state='closed'] .curtain-top, html[data-posture='expanded'] .curtain[data-state='closed'] .curtain-top { visibility: hidden; }
 html[data-posture='medium'] .curtain[data-state='closed'] .grip i, html[data-posture='expanded'] .curtain[data-state='closed'] .grip i { background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
 html[data-posture='medium'] .curtain[data-state='closed'] .peek-hit, html[data-posture='expanded'] .curtain[data-state='closed'] .peek-hit { pointer-events: auto; }
-html[data-posture='medium'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Talk to your tiffin agent']:not([data-lit]) { display: none; }
+/* P1-10 (audit 12-21): the header's button was renamed Connect your agents and this rule lost it, so the lip's hit lay over it. */
+html[data-posture='medium'] .header [aria-label='Connect your agents']:not([data-lit]), html[data-posture='expanded'] .header [aria-label='Connect your agents']:not([data-lit]) { display: none; }
 .scene[data-beside] { right: var(--panel); }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
 .canopy path { fill: var(--card); }
@@ -536,46 +502,25 @@ html[data-posture='medium'] .curtain:not([data-state='open']) .grip, html[data-p
  * column ate a seventh of the screen). Mine's tiffins float as a column of disks under the wordmark, upright, the way
  * the page turns: up and down are pages, left and right the neighbouring tiffin. Past what fits it scrolls inside itself, and never reaches the page's foot.
  */
-html[data-posture='medium'] .tiffins, html[data-posture='expanded'] .tiffins { left: 12px; right: auto; top: calc(var(--safe-top) + 64px); bottom: auto; width: fit-content; max-width: 44px; height: auto; max-height: calc(100% - var(--safe-top) - 200px); flex-direction: column; align-items: flex-start; justify-content: safe center; gap: 8px; padding: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; background: none; box-shadow: none; }
 /* Owner 12-13 ("왼쪽 레일이 너무 두껍지 않냐?"): no pill, only the disks, each lifted off the page by its own shadow. */
-html[data-posture='medium'] .tiffins .disk, html[data-posture='expanded'] .tiffins .disk { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* Upright on a wide window the disks and the + are one column that scrolls; the + is held at its foot. */
-html[data-posture='medium'] .tiffins .disks, html[data-posture='expanded'] .tiffins .disks { display: contents; }
-html[data-posture='medium'] .tiffins .new, html[data-posture='expanded'] .tiffins .new { position: sticky; bottom: 0; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 /* The glass is dark whatever the look, so the picked disk is white on it. */
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { background: #fff; color: #1c1c1e; }
 /* On every wide window the picked disk stays a disk (owner 12-13: the rail was too thick); badgesOf keeps each badge its own, the name is the disk's title. */
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'], html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] { max-width: 44px; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] b, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] b { width: 44px; opacity: 1; }
-html[data-posture='medium'] .tiffins .disk[aria-pressed='true'] span, html[data-posture='expanded'] .tiffins .disk[aria-pressed='true'] span { display: none; }
 /* Nor is there a caption under the rail (owner 12-13): the page says its own name; the dots that lead to a page stay. */
-html[data-posture='medium'] .info :is(.from, .title), html[data-posture='expanded'] .info :is(.from, .title) { display: none; }
-html[data-posture='medium'] .info[data-railed], html[data-posture='expanded'] .info[data-railed] { bottom: 32px; }
 /* The rail floats over the page, so the page and the gallery keep to the right of it: no title, card or first word of a page lies under it (QA 12-12: 189 px of a title were cut).
    It is the rail's own reach: left 12 + one disk 44 + 12 of air. The Lounge has no rail and keeps its width. */
-html[data-posture='medium'] .face:has(> .tiffins), html[data-posture='expanded'] .face:has(> .tiffins) { --rail-w: 68px; }
-html[data-posture='medium'] .app:not([data-focus]) .face:has(> .tiffins) .pages, html[data-posture='expanded'] .app:not([data-focus]) .face:has(> .tiffins) .pages { left: var(--rail-w); }
-html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='expanded'] .face:has(> .tiffins) .gallery { padding-left: calc(var(--rail-w) + 4px); }
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
-  .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
-  .focus-exit { right: max(26px, calc(env(safe-area-inset-right) + 4px)); }
-  .info { left: 32px; bottom: 32px; }
-  .info[data-railed] { bottom: 100px; }
-  .tiffins { left: 24px; right: auto; max-width: calc(100% - 48px); bottom: 24px; }
+  .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
   .say, .choices, .notice, .shown, .att, .adds, .tiles .tile svg { animation: none; }
   .compose .hear[data-on]::after, .compose .hear[data-shake] { animation: none; }
-  .tiffins .disk, .tiffins .disk b, .tiffins .disk span { transition: none; }
-  .tiffins .disk span i { animation: none; display: inline; }
-  .tiffins .disk[data-runs] span { text-overflow: ellipsis; }
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
-  .curtain, .app, .scene, .curtain-body, .pf-group, .cube, .face { transition: none; }
+  .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .rail button[data-play] { animation: none; }
-  .focus-exit, .app[data-focus] :is(.header, .rail, .info, .tiffins) { transition: none; }
+  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -614,13 +559,6 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .face-me { width: 28px; height: 28px; border-radius: 14px; object-fit: cover; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; color: var(--t1); }
 
 /* A store's photos, joining the talk as they are read (Curtain.tsx Loom). */
-.loom { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); width: max-content; }
-.loom:not(.on) { position: absolute; visibility: hidden; }
-.loom.on { animation: rise 320ms var(--ease) both; }
-.loom img.wait { position: absolute; width: 1px; height: 1px; visibility: hidden; }
-.loom + .say { border-top-left-radius: 8px; }
-.loom img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
-.loom img.in { animation: lay 240ms var(--ease) both; }
 @keyframes lay { from { opacity: .24; transform: scale(.92); } }
 
 /* Connecting an AI app (Connect.tsx): a dial of the apps' marks in one ink, turning slowly; the lifted one is larger
@@ -660,7 +598,23 @@ html[data-posture='medium'] .face:has(> .tiffins) .gallery, html[data-posture='e
 .switch:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 a.fix { flex: none; display: grid; place-items: center; width: 52px; height: 32px; border-radius: 16px; background: var(--line); color: var(--t1); text-decoration: none; }
 a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
-@media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name { transition: none; } }
+/* An AI app's unlink: a quiet round button; asked, it grows into the red word (Connections.tsx AppRow). */
+.drop { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; margin-right: -6px; padding: 0 10px; border: 0; border-radius: 22px; background: transparent; color: var(--t2); font: inherit; font-size: 15px; font-weight: 600; transition: background 200ms var(--ease), color 200ms var(--ease); }
+/* The settings row's knob (.switch::after) is not this list's: its knob is the <i>. */
+.conns .switch::after { content: none; }
+.conns li[data-asking] .drop { min-width: 112px; margin-right: 0; background: var(--red); color: var(--on-red); }
+.drop:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name, .drop { transition: none; } }
+/* The Trash (Trash.tsx): an AI app's row, a page's colour for its face and the days it has left under its title. */
+.trash .conn-name small, .templates .conn-name small { display: block; color: var(--t3); font-size: 12px; }
+.trash-swatch { display: block; width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
+.trash li[data-asking] .drop { min-width: 140px; margin-right: 0; background: var(--red); color: var(--on-red); }
+/* Templates (Templates.tsx): Remix is a word, in a ring; the row taken fills while its copy is made, and the others wait. */
+.templates .drop { margin-right: 0; box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.templates li[data-going] .drop { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.templates .drop:disabled:not(li[data-going] .drop) { opacity: 0.4; }
+.templates .trash-swatch { width: 32px; height: 40px; object-fit: cover; }
+.templates .tpl-type { display: grid; place-items: center; font-style: normal; font: 600 18px/1 Newsreader, Georgia, serif; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
 
 /* The player curtain (Player.tsx, from Campsite's): it comes down from the top and the app steps down under it. */
 .out { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }
@@ -668,32 +622,37 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .out-link { position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 16px; background: var(--card); color: var(--t1); font-size: 14px; max-width: 100%; }
 .out-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }
 .out-link a { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--t1); color: var(--deep); text-decoration: none; font-weight: 500; }
-.pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: calc(var(--safe-top) + 8px) 12px 0; background: #0b0b0c; border-radius: 0 0 28px 28px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); transform-origin: 50% 0;
-  transition: translate 420ms var(--ease), scale 420ms var(--ease), opacity 300ms var(--ease) 120ms, border-radius 420ms var(--ease); animation: pc-drop 440ms var(--ease) backwards; }
-.pc-stage { position: relative; max-width: 560px; margin: 0 auto; }
-.pc-frame { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
-.pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame, .pcurtain[data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; border-radius: 12px; }
-.pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; }
-.pc-out { display: grid; place-items: center; height: 72px; border-radius: 16px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
-.pc-grip { display: grid; place-items: center; height: 28px; margin: 0 auto; width: 140px; touch-action: none; cursor: grab; }
-.pc-grip i { width: 40px; height: 4px; border-radius: 2px; background: rgb(var(--ink) / .32); }
-.pcurtain[data-away='true'] { translate: 0 -60%; scale: .22 .3; opacity: 0; border-radius: 0 0 60px 60px; box-shadow: none; pointer-events: none; }
-.pcurtain[data-away='false'] { opacity: 1; }
-.pc-catch { position: fixed; z-index: 69; left: 0; right: 0; bottom: 0; top: var(--player-h, 0px); background: transparent; }
-.pc-tab { position: fixed; z-index: 71; top: 0; left: calc(50% - 28px); width: 56px; height: 24px; border-radius: 0 0 12px 12px; background: #000; display: grid; place-items: center; animation: pc-tab 300ms var(--ease) 300ms backwards; }
-.pc-tab::after { content: ''; position: absolute; inset: -8px -12px -12px; }
-.pc-isle { position: fixed; z-index: 71; top: 0; left: 50%; width: 200px; margin-left: -100px; height: 12px; background: transparent; }
-.pc-eq { display: flex; align-items: flex-end; gap: 4px; height: 12px; }
-.pc-eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--t1); transform-origin: bottom; animation: pc-eq 1s ease-in-out infinite; }
-.pc-eq i:nth-child(2) { animation-delay: -.35s; } .pc-eq i:nth-child(3) { animation-delay: -.7s; }
-body[data-ptab] .header { translate: 0 24px; transition: opacity 200ms var(--ease), translate 300ms var(--ease); }
-body[data-player] .scene { translate: 0 var(--player-h, 0px); transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
+/* The player curtain (Player.tsx; owner 2026-12-20: "커튼 꽉차게 베젤없게 핸들 필요없음", "유튜브 앱인앱"): the video full width under
+   the status bar, no bezel, no grip; a pull up on its foot shrinks it to a small window floating over the app, playing on. */
+.pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: var(--safe-top) 0 0; background: #000; transform-origin: 50% 0; animation: pc-drop 440ms var(--ease) backwards; }
+.pc-stage { position: relative; max-width: 960px; margin: 0 auto; }
+.pc-frame { position: relative; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
+.pcurtain[data-kind='spotify'] .pc-frame, .pcurtain[data-kind='apple'] .pc-frame, .pcurtain[data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 152px; background: transparent; }
+.pc-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.pc-out { display: grid; place-items: center; height: 72px; background: var(--raised); color: var(--t1); font-weight: 500; text-decoration: none; }
+/* The curtain's foot: a pull up there shrinks it; nothing is drawn. */
+/* no band: the video's edge is the joint, and the catch hangs below it over the app's top, so a thumb on the joint lands on it;
+   it ends where the header begins (`.header` top), 44 px on an iPhone with a notch or island, shorter on one without */
+.pc-pull { position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: min(44px, calc(var(--safe-top) + 4px)); touch-action: none; cursor: grab; }
+/* The small window: in a corner, clear of the header and the rail; a tap grows it back, a carry moves it, a throw ends it. */
+.pcurtain[data-mini='true'] { left: auto; right: 12px; top: calc(var(--safe-top) + 64px); width: 176px; padding: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08); transform-origin: 100% 0; animation: pc-shrink 380ms var(--ease) both; }
+.pcurtain[data-mini='true'][data-corner='tl'] { right: auto; left: 12px; transform-origin: 0 0; }
+.pcurtain[data-mini='true'][data-corner='bl'] { right: auto; left: 12px; top: auto; bottom: calc(var(--safe-bottom) + 84px); transform-origin: 0 100%; }
+.pcurtain[data-mini='true'][data-corner='br'] { top: auto; bottom: calc(var(--safe-bottom) + 84px); transform-origin: 100% 100%; }
+.pcurtain[data-mini='true'][data-kind='spotify'], .pcurtain[data-mini='true'][data-kind='apple'], .pcurtain[data-mini='true'][data-kind='soundcloud'] { width: 240px; }
+/* a double tap turns it wide: the phone's width less its margins, held to 480 px on a larger screen */
+.pcurtain[data-mini='true'][data-wide='true'] { width: min(calc(100vw - 24px), 480px); }
+.pcurtain[data-mini='true'] .pc-frame { aspect-ratio: 16 / 9; height: auto; }
+.pcurtain[data-mini='true'][data-kind='spotify'] .pc-frame, .pcurtain[data-mini='true'][data-kind='apple'] .pc-frame, .pcurtain[data-mini='true'][data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 80px; }
+.pc-hit { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; background: transparent; touch-action: none; cursor: grab; }
+@keyframes pc-shrink { from { scale: 2; opacity: .4; } }
+body[data-player-open] .scene { translate: 0 var(--player-h, 0px); transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
+body[data-player]:not([data-player-open]) .scene { transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
 .pc-full { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; opacity: 0; transition: opacity 160ms var(--ease); }
 .pc-full[data-shown='true'] { opacity: 1; }
-.pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; border-radius: 0; background: #000; box-shadow: none; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }
+.pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; background: #000; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }
 .pcurtain[data-full='true'] .pc-stage { max-width: none; height: 100%; }
-.pcurtain[data-full='true'] .pc-frame { aspect-ratio: auto; height: 100%; border-radius: 0; }
-.pcurtain[data-full='true'] .pc-grip { display: none; }
+.pcurtain[data-full='true'] .pc-frame { aspect-ratio: auto; height: 100%; }
 .pcurtain[data-full='true'] .pc-full { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
 @media (orientation: portrait) {
   .pcurtain[data-full='true'] { inset: auto; left: 50%; top: 50%; width: 100dvh; height: 100dvw; translate: -50% -50%; rotate: 90deg; animation-name: pc-turn-side; }
@@ -702,12 +661,10 @@ body[data-player] .scene { translate: 0 var(--player-h, 0px); transition: transf
 .pcurtain[data-full='true']:fullscreen { inset: 0; width: 100%; height: 100%; translate: none; rotate: none; }
 body[data-player-full] { overflow: hidden; }
 @keyframes pc-drop { from { translate: 0 -100%; } }
-@keyframes pc-tab { from { scale: 1.6 .2; opacity: 0; } }
-@keyframes pc-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 @keyframes pc-turn { from { scale: .6; opacity: 0; } }
 @keyframes pc-turn-side { from { rotate: 0deg; scale: .5; } }
 @media (orientation: landscape) and (max-height: 520px) { .pc-stage { max-width: 46vh; } }
-@media (prefers-reduced-motion: reduce) { .pcurtain { animation: none; } .pcurtain[data-away='true'] { scale: 1; translate: 0 calc(-100% - 20px); } .pc-eq i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pcurtain, .pcurtain[data-mini='true'] { animation: none; } }
 
 /* The products that could lead a tiffin: photos in a row the thumb can run along. */
 .leads { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 8px; touch-action: pan-x; animation: rise 320ms var(--ease) both; }
@@ -757,32 +714,65 @@ body[data-player-full] { overflow: hidden; }
 .making.meanwhile .swatch { width: 32px; height: 42px; border-radius: 8px; }
 /* A sheet from the foot (the page's More): a column with room on both sides, rows sized to it. */
 .veil { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .4); animation: fade 240ms var(--ease); }
-.more-veil { background: transparent; animation: none; }
 /* More: a menu grown out of the ⋯, the rail's last button (48px, 16px under it, the rail 12px in and 76px up), as iOS opens a
    button's menu (owner 12-13): it stands just over the ⋯, at the rail's own edge, and grows up out of it. Groups of rows, apart. */
-.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 76px + 16px + 48px + 4px); width: 248px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 32px rgba(0, 0, 0, .32); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
-.more-menu .rows { max-width: none; border-radius: 0; }
-.more-menu .rows + .rows { box-shadow: inset 0 1px 0 var(--line); }
+.more-menu { position: fixed; z-index: 41; right: 12px; bottom: calc(var(--safe-bottom) + 24px + 48px + 8px); width: 280px; max-width: calc(100% - 24px); max-height: calc(100dvh - var(--safe-bottom) - 152px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 6px 0; border-radius: 24px; background: var(--menu-glass); -webkit-backdrop-filter: blur(30px) saturate(2); backdrop-filter: blur(30px) saturate(2); box-shadow: var(--menu-edge); transform-origin: calc(100% - 24px) 100%; animation: menu-in 260ms var(--ease) both; }
+/* More is iOS glass grown out of the ⋯ (owner 12-21: "pseudo transparent glassy apple native", then "좁게"): narrow, at the
+   rail's own edge, the page blurred through it, a hairline rim and a neutral shadow, no colour. Details grow the same glass
+   upward out of it (More.tsx `grow`) and its lines rise in, never a second panel swapped in. Its tint is the app's own raised surface, so the rows keep their contrast on a white, black or lemon page; without a
+   backdrop filter it is that surface, whole. Rows carry a leading mark and no rule; a group is parted by one inset hairline. */
+:root { --menu-glass: color-mix(in srgb, var(--raised) 60%, transparent); --menu-edge: inset 0 0 0 .5px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .1), 0 24px 64px rgba(0, 0, 0, .36); }
+:root[data-look='light'] { --menu-glass: color-mix(in srgb, #fbfbfd 64%, transparent); --menu-edge: inset 0 0 0 .5px rgba(60, 60, 67, .16), inset 0 1px 0 rgba(255, 255, 255, .9), 0 24px 64px rgba(0, 0, 0, .18); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .more-menu { background: var(--raised); } }
+/* Like signed out (LikeSignIn.tsx, P1-17): the heart it would fill, then one sign-in. */
+.like-sign { align-items: stretch; }
+.like-sign-heart { display: grid; place-items: center; padding: 16px 0 8px; color: var(--like, #ff375f); }
+.more-menu .rows { flex: none; max-width: none; border-radius: 0; background: transparent; }
+.more-menu .rows + .rows, .more-menu .about + .rows { position: relative; margin-top: 4px; padding-top: 4px; }
+.more-menu .rows + .rows::before, .more-menu .about + .rows::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--line); }
+.more-menu .row + .row { box-shadow: none; }
+.more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
+.more-menu .row:hover { background: rgb(var(--ink) / .06); }
+.more-veil { background: transparent; animation: none; }
+/* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
+:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit { opacity: 0; pointer-events: none; }
+/* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
+.more-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
+.more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: 15px; line-height: 22px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.more-head button { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--t2); }
+.more-head button:hover { background: rgb(var(--ink) / .06); }
+.more-sec { padding: 8px 16px 2px; color: var(--t3); font-size: 13px; font-weight: 500; }
 @keyframes menu-in { from { transform: scale(.4); opacity: 0; } }
+@keyframes more-rise { from { opacity: 0; transform: translateY(8px); } }
+.more-menu[data-details] > * { animation: more-rise 280ms var(--ease) both; }
+.more-menu[data-details] > :nth-child(2) { animation-delay: 40ms; }
+.more-menu[data-details] > :nth-child(3) { animation-delay: 80ms; }
+.more-menu[data-details] > :nth-child(n+4) { animation-delay: 120ms; }
 @keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
-.more-menu .made-by { padding: 10px 16px; color: var(--t3); font-size: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.more-menu .made-by { padding: 8px 16px 4px; color: var(--t3); font-size: 13px; }
 .more-menu .made-by span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-/* Details (More.tsx DetailsView): a page's numbers as figures in a row, aligned by their digits. */
-.more-menu .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); padding: 12px 8px; box-shadow: inset 0 -1px 0 var(--line); }
-.more-menu .fact { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; }
-.more-menu .fact b { color: var(--t1); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.more-menu .fact span { color: var(--t3); font-size: 12px; }
+/* Details (More.tsx DetailsView): a page's numbers as figures in one row, aligned by their digits (owner 12-21: five figures
+   in a 3 + 2 grid left a hole); what is known of the page under them in one quiet block, no rule between its lines. */
+.more-menu .about { display: flex; flex-direction: column; gap: 2px; padding: 0 16px 12px; }
+.more-menu .about .counts { margin: 0 0 2px; color: var(--t1); font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.more-menu .about .made-by { padding: 0; box-shadow: none; font-size: 13px; line-height: 18px; color: var(--t2); }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
-.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; }
+.more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: 15px; }
 .row[data-done] { opacity: .42; }
+.more-menu .changes { max-height: min(40vh, 260px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.more-menu .changes .row { justify-content: flex-start; }
+.more-menu .changes .change-line { flex: 1; min-width: 0; margin: 6px 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
+.more-menu .changes .row > span:last-child { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.more-menu .changes .row[data-current], .more-menu .changes[aria-busy] .row { opacity: 1; }
+.more-menu .changes .row[data-current] .row-mark { color: var(--accent); }
 .more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
 .more-menu .row[data-armed] .row-mark { color: var(--red); }
 .more-menu .row[data-armed] .row-mark path { fill: currentColor; }
-@media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil, .more-menu[data-details] > * { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
 .comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; overscroll-behavior: contain; }
 :root[data-shell='screen'] .comments { position: absolute; }
@@ -879,7 +869,7 @@ body[data-player-full] { overflow: hidden; }
 
 /* The camera in the talk, reading a Hermes terminal's QR (Scan.tsx; Campsite's ScanCurtain). */
 .scan { display: flex; justify-content: center; }
-.sc-view { position: relative; width: min(100%, 280px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #050506; }
+.sc-view { position: relative; width: min(100%, 220px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #050506; }
 .sc-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .scan[data-cam='on'] .sc-view video { opacity: 1; }
 .sc-view i { position: absolute; width: 38px; height: 38px; border: 3.5px solid #f8f8fa; transition: border-color .2s, inset .3s cubic-bezier(.3,1.4,.5,1), left .3s cubic-bezier(.3,1.4,.5,1), right .3s cubic-bezier(.3,1.4,.5,1), top .3s cubic-bezier(.3,1.4,.5,1), bottom .3s cubic-bezier(.3,1.4,.5,1); }
@@ -927,9 +917,11 @@ body[data-player-full] { overflow: hidden; }
 .c-menu .row[data-armed] .row-mark path { fill: currentColor; }
 
 /* The connections screen (Linkup.tsx): connected as ✓ chips, one recommendation large, the rest behind All. */
-.linkup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 4px 0 8px; min-width: 0; }
+/* P0-5 (audit 12-21): `margin: 4px 0 8px` undid `.pf-body > *`'s margin-inline: auto, so AI apps sat at the left edge of a wide
+   screen while every other Profile page was centred. Only its block margins are its own. */
+.linkup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-block: 4px 8px; min-width: 0; }
 .linked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 16px; }
 .chip > svg:last-child { color: var(--accent); }
 .chip[data-paused] { opacity: .5; }
 .chip-face { display: grid; place-items: center; width: 22px; height: 22px; color: var(--t2); }
@@ -940,7 +932,7 @@ body[data-player-full] { overflow: hidden; }
 .next-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--t1); color: var(--deep); }
 .next-link[data-fix] .next-plus { background: var(--accent); }
-.all-links { height: 32px; padding: 0 4px; border: 0; background: none; color: var(--t3); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.all-links { height: 32px; padding: 0 4px; border: 0; background: none; color: var(--t3); font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
 .all-links[aria-expanded='true'] { color: var(--t1); }
 .all-fold { align-self: stretch; }
 @media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
@@ -957,9 +949,6 @@ body[data-player-full] { overflow: hidden; }
  * on the sheet. A tap swells it down, the same width, to three rows of a reel; it shrinks back the way it came.
  */
 .curtain-body { position: relative; }
-.island { position: absolute; z-index: 3; left: 50%; top: calc(var(--safe-top) + 2px); height: 36px; transform: translateX(-50%); transition: width 280ms var(--ease); }
-.island .scope { width: 100%; max-width: none; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: #000; color: #fff; font: inherit; font-size: 14px; }
-.island .scope b { background: rgba(255, 255, 255, .16); }
 .island-reel { position: absolute; left: 0; top: 0; width: 100%; border-radius: 22px; background: #000; color: #fff; overflow: hidden; perspective: 400px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); animation: island-swell 280ms cubic-bezier(.2, .9, .25, 1.12) both; }
 .island-reel[data-going] { animation: island-shrink 180ms cubic-bezier(.4, 0, .6, 1) both; }
 .island-reel::before { content: ''; position: absolute; left: 6px; right: 6px; top: 36px; height: 36px; border-radius: 12px; background: rgba(255, 255, 255, .14); pointer-events: none; }
@@ -1068,8 +1057,6 @@ body[data-player-full] { overflow: hidden; }
 
 /* Settings (Profile.tsx): four groups. How the app opens sits in its row as a small segment; Look & Tone shows the ground it
    leads to as a swatch of the current look and tone, and opens its own page. */
-.settings-opens .pf-seg { flex: none; padding: 2px; border-radius: 20px; background: rgb(var(--ink) / .08); }
-.settings-opens .pf-seg button { flex: none; height: 36px; padding: 0 12px; border-radius: 18px; font-size: 15px; }
 .settings-swatch { flex: none; width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, var(--deep) 50%, var(--raised) 50%); box-shadow: 0 0 0 1px rgb(var(--ink) / .24); }
 .settings-tone .tones { justify-content: space-between; gap: 8px; }
 .settings-tone .tones button { flex: 0 1 68px; width: auto; min-width: 0; }
@@ -1088,9 +1075,21 @@ body[data-player-full] { overflow: hidden; }
 /* Profile → Hermes: connecting one (HermesConnect.tsx), the line, the camera and the four letters in one column. */
 .hc { display: flex; flex-direction: column; gap: 16px; }
 .hc .cmd { max-width: none; }
+/* Profile → Plugins (Plugins.tsx): a row a plugin; Add opens its line under it. */
+.pl-mark { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--raised); }
+.pl-mark .hermes-mark { border-radius: 8px; overflow: hidden; }
+.pl .pf-row { min-height: 64px; }
+.pl .pf-make { height: 44px; margin-right: 0; min-width: 64px; border-radius: 22px; }
+.pl-on { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; border-radius: 50%; color: var(--ok); }
+.pl-cmd { padding: 0 12px 12px; }
+.pl-cmd .cmd { max-width: none; animation: rise 240ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .pl-cmd .cmd { animation: none; } }
 .hc-say { margin: 0; color: var(--t1); font-size: 16px; }
 .hc-letters { display: block; margin-top: 6px; font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
-.hc-code input { border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-code { display: flex; align-items: center; }
+.hc-code input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; letter-spacing: .12em; text-transform: uppercase; }
+.hc-go, .pf-make { flex: none; height: 36px; margin-right: 8px; padding: 0 14px; border-radius: 18px; background: var(--t1); color: var(--on-t1); font-size: 15px; font-weight: 600; }
+.hc-go:disabled { opacity: .38; }
 .hc-wait { display: flex; align-items: center; gap: 12px; }
 /* Until the page on stage has drawn its first frame, its own colour and picture stand there (ready.ts, #513); then they fade off. */
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
@@ -1100,13 +1099,11 @@ body[data-player-full] { overflow: hidden; }
 
 /* A link that names a page that does not open (Shut.tsx): the page's place, face down or empty, and the one way on. */
 .shut { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: var(--safe-top) 24px var(--safe-bottom); overflow: hidden; background: var(--deep); color: var(--t1); overscroll-behavior: contain; touch-action: none; }
-.shut-behind { position: absolute; inset: -48px; border: 0; padding: 0; background: var(--page) center / cover no-repeat; filter: blur(9px) brightness(.62) saturate(1.2); transform: scale(1.08); cursor: pointer; animation: shut-drift 18s var(--ease) infinite alternate; -webkit-tap-highlight-color: transparent; }
+.shut-behind { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .shut-card { position: relative; width: min(38vw, 160px); aspect-ratio: 390 / 844; border-radius: 18px; display: grid; place-items: center; color: rgb(var(--ink) / .7); background: rgb(var(--ink) / .08); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgb(var(--ink) / .14), 0 24px 60px rgba(0, 0, 0, .35); pointer-events: none; animation: shut-in 420ms var(--ease) both; }
 .shut[data-why="missing"] .shut-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; outline: 1.5px dashed rgb(var(--ink) / .3); outline-offset: -1.5px; }
 /* A link to Google, a button to the eye. */
 .shut a.btn { text-decoration: none; }
-@keyframes shut-drift { to { transform: scale(1.16) translate(-2%, 1.5%); } }
-@media (prefers-reduced-motion: reduce) { .shut-behind { animation: none; } .shut-card { animation: none; } }
 @keyframes shut-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .shut-card { animation: none; } }
 
@@ -1116,18 +1113,238 @@ body[data-player-full] { overflow: hidden; }
 .locked-grid span { aspect-ratio: 390 / 844; border-radius: 16px; background-size: cover; background-position: center; }
 .locked-in { position: relative; display: inline-flex; text-decoration: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); animation: shut-in 420ms var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .locked-in { animation: none; } }
-/* The connection screen (Agents.tsx): one row per agent; its state is the mark at its end (✓, +, + lit to mend). */
-.agents { list-style: none; margin: 4px 0 8px; padding: 0; width: 100%; display: flex; flex-direction: column; border-radius: 18px; background: var(--raised); overflow: hidden; }
-.agents li + li { box-shadow: inset 0 1px 0 var(--line); }
-.agent { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 10px 0 16px; border: 0; background: none; color: var(--t1); font: inherit; font-size: 17px; text-align: left; touch-action: manipulation; }
-.agent.tap:active { background: var(--line); }
-.agent-face { display: grid; place-items: center; width: 28px; color: var(--t1); }
-.agent-face svg { width: 22px; height: 22px; }
-.agent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-code.agent-name { font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t3); }
-.agent-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; color: var(--t3); }
-.agents li[data-state='off'] .agent-mark { background: var(--t1); color: var(--deep); }
-.agents li[data-state='fix'] .agent-mark { background: var(--accent); color: var(--deep); }
-.agents li[data-state='on'] .agent-mark { color: var(--accent); }
-.agents li[data-state='off'] .agent-mark[data-copied], .agents li[data-state='fix'] .agent-mark[data-copied] { background: none; color: var(--accent); }
-.agents li[data-state='address'] .agent-mark[data-copied] { color: var(--accent); }
+
+/* The Lounge (owner 2026-12-20, Strip.tsx): the earlier Mine's big cards, one to a phone's width; what is shared, then the
+   archive of what Today read, then the person's own, each after a quiet name. It scrolls under the header, faded where it passes it. */
+.strip { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: calc(var(--safe-top) + 60px) max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); mask-image: linear-gradient(to bottom, transparent calc(var(--safe-top) + 40px), #000 calc(var(--safe-top) + 64px)); }
+.strip::-webkit-scrollbar { display: none; }
+.shelf { display: grid; align-content: start; scroll-margin-top: calc(var(--safe-top) + 60px); }
+.shelf { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px 16px; }
+.shelf + .shelf { margin-top: 36px; }
+.shelf .card { aspect-ratio: 4 / 3; border-radius: 24px; }
+.shelf-name { grid-column: 1 / -1; margin: 0 0 -8px; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; color: var(--t3); }
+.shelf .slot { gap: 6px; }
+/* Played since the person last opened it: a ring, not a word (strip.ts isNews). */
+.card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
+.shelf .first { position: relative; left: auto; right: auto; bottom: auto; grid-column: 1 / -1; margin: 0; width: 100%; box-sizing: border-box; }
+/* Focus's stage, over the strip: the page with the whole screen. */
+/* It never comes in smaller than it stays (owner 12-20: "왜 화면이 전채에서 작아지는가"): it fades in at its own size; through the
+   torn shield (membrane.ts) it comes up from behind, a little larger and soft, and settles sharp as the hole opens (shield.ts TEAR_MS). */
+.player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
+@keyframes player-in { from { opacity: 0; } }
+.player-stage[data-torn] { animation: player-torn 450ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes player-torn { from { scale: 1.04; filter: blur(10px); } to { scale: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .player-stage, .player-stage[data-torn] { animation: none; } }
+/* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
+.more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
+/* The rail beside the page in Focus (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons on the
+   page's own light, white on a dark page and graphite on a light one; from a tablet's width up it stands on the app's glass. */
+.rail { position: absolute; z-index: 11; right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
+.rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; touch-action: manipulation; }
+.rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+.rail button[data-bare] { margin-bottom: 16px; }
+.rail button:last-child { margin-bottom: 0; }
+.rail button:active { scale: .92; }
+.rail span { height: 16px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+:root[data-light-page] .rail button, :root[data-light-page] .rail span { color: #1c1c1e; text-shadow: none; }
+:root[data-light-page] .rail button svg { filter: none; }
+@keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
+@media (min-width: 720px) { .rail { right: 16px; padding: 4px 0; border-radius: 28px; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); } .rail button[data-bare] { margin-bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }
+/* The Lounge and the Profile are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
+   and the face shown lie flat, since WebKit paints no page in a face turned in 3D. */
+.cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
+.face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
+.scene[data-behind] .rail { opacity: 0; pointer-events: none; }
+/* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
+   under the finger and sinks as one body while held, its shadow deepening; near the end membrane.ts draws the membrane in
+   toward the finger, so the picture bends into it. At about 600 ms a ragged hole tears there and opens past the screen.
+   --p is the press's depth (0 to 1), written every frame by Strip.tsx. */
+.shelf .card { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; transition: transform 240ms cubic-bezier(.22, 1, .36, 1), box-shadow 240ms cubic-bezier(.22, 1, .36, 1); }
+.shelf .card[data-held] { transform: scale(calc(.97 - .025 * var(--p, 0))); transition: transform 90ms cubic-bezier(.22, 1, .36, 1), box-shadow 90ms linear;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(.06 + .08 * var(--p, 0))), 0 calc(2px + 14px * var(--p, 0)) calc(10px + 30px * var(--p, 0)) rgba(0, 0, 0, calc(.3 + .35 * var(--p, 0))); }
+/* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
+.membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
+.membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .shelf .card, .shelf .card[data-held] { transform: none; transition: none; }
+  .shelf .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
+  .membrane { display: none; }
+}
+/* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
+.rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
+/* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
+   membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
+   as the crests leave and comes back; the rail's icons rise as the first crest reaches each (Rail.tsx). */
+.shelf .card[data-thud] { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
+@keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
+.rail[data-arrive] > * { animation: rail-rise 380ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes rail-rise { from { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.08; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
+/* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
+   edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
+.strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
+.shelf[data-shelf='featured'] { margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); display: block; }
+.shelf[data-shelf='featured'] + .shelf { margin-top: 20px; }
+.slot[data-hero] { position: relative; gap: 0; }
+.slot[data-hero] .card { height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.slot[data-hero] .card-name { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); right: 88px; bottom: calc(var(--safe-bottom) + 28px); padding: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .55); pointer-events: none; }
+/* The Lounge as a pager (owner 2026-12-20, final spec): one work full screen at a time, a sideways swipe to the next; it never turns the cube. */
+.strip[data-pager] { overflow: hidden; touch-action: none; padding: 0; -webkit-mask-image: none; mask-image: none; }
+/* The Lounge's turn (Leaves.tsx): each work a leaf laid on the last; paper folds its corner over with its print showing through. */
+.leaves { position: absolute; inset: 0; outline: none; touch-action: none; overscroll-behavior: none; }
+.leaf { position: absolute; inset: 0; background: var(--deep); will-change: transform, clip-path; }
+.leaf .slot { height: 100%; }
+.leaf-shade { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
+.leaf-cast, .leaf-lift { position: absolute; inset: 0; pointer-events: none; }
+.leaf-lift { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)) drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
+.leaf-back, .leaf-veil { position: absolute; inset: 0; transform-origin: 0 0; background-color: var(--tint, #222); }
+.leaf-veil { background-color: transparent; }
+.strip[data-pager] .shelf { display: contents; }
+.strip[data-pager] .shelf-name { display: none; }
+.strip[data-pager] .slot { height: 100%; }
+.strip[data-pager] .card { touch-action: none; }
+/* A tiffin's chapters (magazine.ts): where this one stands among them, as dots at the foot, the way card news shows it. */
+/* P1-4: the Lounge's turn takes the keys once Tab reaches it, and shows it. */
+.leaves:focus { outline: none; }
+.leaves:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -4px; }
+.chapter-dots { position: absolute; z-index: 3; left: 50%; translate: -50% 0; bottom: calc(var(--safe-bottom) + 10px); display: flex; gap: 5px; pointer-events: none; }
+.chapter-dots i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .38); }
+.chapter-dots i[data-on] { width: 16px; background: rgba(255, 255, 255, .92); }
+/* The Lounge plays in place (M1, Strip.tsx InPlace): the page over its poster, untouchable, under the card's name and shades; it
+   comes in over the poster once drawn. */
+.card-live { position: absolute; inset: 0; width: 100%; height: 100dvh; border: 0; pointer-events: none; opacity: 0; transition: opacity 360ms var(--ease); background: transparent; }
+.card-live[data-drawn] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .card-live { transition: none; } }
+/* The app has just opened (opened.ts, owner 12-22): the work on screen comes up from its own colour, already moving. Its picture
+   comes only where the page has not drawn in 4 s; where nothing moves by choice, the picture is there at once. */
+.strip[data-opening] .slot[data-hero] { background: var(--tint); }
+@media (prefers-reduced-motion: no-preference) { .strip[data-opening] .leaf[data-rel="0"] .leaf[data-rel="0"] .slot[data-hero] > .card { animation: card-late 360ms var(--ease) 4s both; } }
+@keyframes card-late { from { opacity: 0; } }
+/* The page in place gives with the card (owner 12-21: since #873 the tap and the press were not seen over it): the press's sink
+   (--p, written on the slot by Strip.tsx) and the tap's thud move the page and membrane.ts's canvas over it, as they move the card. */
+.slot > .membrane { z-index: 2; }
+.slot:has(> .card[data-held]) > :is(.card-live, .membrane) { transform: scale(calc(.97 - .025 * var(--p, 0))); transition: transform 90ms cubic-bezier(.22, 1, .36, 1), opacity 360ms var(--ease); }
+.slot:has(> .card[data-thud]) > :is(.card-live, .membrane) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
+@media (prefers-reduced-motion: reduce) { .slot > :is(.card-live, .membrane) { transform: none; animation: none; } }
+/* Focus goes on with the page in place (inplace.ts; owner 12-21: the press into Focus loaded the page again from its start):
+   Focus's stage is clear over the Lounge's own frame, which takes the touches; what lies over it in the Lounge steps aside. */
+.app[data-taken] .player-stage { background: transparent; animation: none; pointer-events: none; }
+.app[data-taken] .player-stage .edge { pointer-events: auto; }
+.card-live[data-focus] { pointer-events: auto; opacity: 1; transition: none; }
+.slot:has(> .card-live[data-focus]) > :not(.card):not(.card-live) { visibility: hidden; }
+/* The card stays above its frame for the Lounge's press; in Focus every touch is the page's (a link in it, a game's tap). */
+.slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }
+.slot:has(> .card-live[data-focus])::before, .slot:has(> .card-live[data-focus])::after { content: none; }
+.shelf:has(.card-live[data-focus]) > .chapter-dots { visibility: hidden; }
+.slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
+/* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
+.slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
+
+/* The Lounge's living works (owner 2026-12-20): a work whose data changed since the person last looked breathes, one slow 5 s cycle,
+   and the rest stay still (looked.ts). Its maker's name under it opens their page (Maker.tsx). */
+.slot[data-breath] .card { animation: card-breath 5s ease-in-out infinite; }
+/* Mine's remembered works: a card dragged sideways follows the finger and fades; let go past the line, it leaves and is forgotten. */
+.shelf[data-shelf="remembered"] .slot { transform: translateX(var(--dx, 0px)); opacity: var(--fade, 1); transition: transform 240ms cubic-bezier(.2,.7,.2,1), opacity 240ms ease; touch-action: pan-y; }
+.shelf[data-shelf="remembered"] .slot[data-drag] { transition: none; }
+@media (prefers-reduced-motion: reduce) { .shelf[data-shelf="remembered"] .slot { transition: none; } }
+@keyframes card-breath { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.1) saturate(1.06); } }
+@media (prefers-reduced-motion: reduce) { .slot[data-breath] .card { animation: none; } }
+/* The one category a work is shown under (src/page/tags.ts), above its name: one word, small, no chip. */
+.slot[data-hero] .card-cat { display: block; margin-bottom: 4px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
+.slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
+.card-maker::after { content: ''; position: absolute; inset: -12px -8px; }
+.maker { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: var(--deep); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); animation: maker-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes maker-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .maker { animation: none; } }
+/* The head is one short row that stays as the works pass under it: face, name over its counts, and the close button at the end. */
+.maker-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: calc(var(--safe-top) + 8px) 0 12px; background: var(--deep); }
+.maker-face { flex: none; width: 48px; height: 48px; border-radius: 24px; object-fit: cover; display: grid; place-items: center; font-size: 20px; font-weight: 600; color: var(--t1); background: var(--raised); }
+.maker-who { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.maker-head h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.maker-count { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 13px; line-height: 16px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.maker-count b { font-weight: 500; color: var(--t2); }
+.maker-count b + svg { margin-left: 12px; }
+/* Follow (CONTEXT.md Follow): one 44 px pill in the head; filled to ask, quiet once following, so its state is its shape. */
+.maker-follow { flex: none; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; color: #0f0f10; background: var(--t1); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
+.maker-follow[aria-pressed='true'] { color: var(--t1); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.maker-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); background: var(--raised); }
+/* Two portrait tiles a row on a phone, more as the screen widens: a page is phone-shaped, so its whole front shows. */
+.maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 20px 12px; }
+.maker-works .card { aspect-ratio: 3 / 4; border-radius: 16px; }
+.maker-works .card-name { font-size: 13px; line-height: 18px; font-weight: 500; }
+/* A pin (CONTEXT.md Pin): on the maker's own page a 44 px switch at the tile's top right, its disc filled when pinned; on
+   anyone else's page only a pinned tile wears it, still. The disc is tiffin's chrome over the work's cover. */
+.maker-works .slot { position: relative; }
+.maker-pin { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.maker-pin > span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 14px; background: rgba(15, 15, 16, .56); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
+button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72); }
+.maker-pin[aria-checked='true'] > span, span.maker-pin > span { background: #fff; color: #0f0f10; }
+/* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
+.maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
+.maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
+
+/* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
+.pf-token .pf-code { display: block; padding: 4px 16px 12px; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }
+
+/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, six to a sheet,
+   each sheet the screen and the sheets side by side (snap), never a scroll down; each its latest chapter's picture and its name. */
+.covers { position: absolute; inset: 0; overflow: hidden; }
+.mshelves { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
+/* A shelf takes its share of the screen, up to a tall card's height: with one or two left, they stand at the top. */
+.mshelf { flex: 1 1 0; max-height: 330px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+.mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+.mshelf-row::-webkit-scrollbar { display: none; }
+/* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
+   tall without moving the shelf's line. */
+.mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }
+.mgrid { height: 100%; display: flex; flex-direction: column; gap: 6px; padding: calc(var(--safe-top) + 60px) 0 calc(var(--safe-bottom) + 8px); }
+.mgrid-head { flex: none; margin: 0; display: flex; align-items: center; height: 44px; padding: 0 4px; font-size: 15px; font-weight: 600; color: var(--t1); }
+.mgrid-back { width: 44px; height: 44px; display: grid; place-items: center; color: inherit; }
+.mgrid-pages { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+.mgrid-pages::-webkit-scrollbar { display: none; }
+.mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; gap: 10px; padding: 0 12px; scroll-snap-align: start; }
+.mgrid-page > .cover { min-width: 0; }
+.mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
+.mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
+.mgrid-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .28); transition: background-color .2s cubic-bezier(0.22, 1, 0.36, 1); }
+.mgrid-dots [aria-current] i { width: 18px; background: rgb(var(--ink) / .85); }
+@media (prefers-reduced-motion: reduce) { .mgrid-dots i { transition: none; } }
+.mshelf-row > .cover { flex: none; height: 100%; aspect-ratio: 0.7; scroll-snap-align: start; }
+@media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
+.cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
+/* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
+.cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }
+.cover-face, .chapter-face { overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+/* P0-2: a face with no picture carries its title, large, in the ink its colour reads in (badge.ts faceOf). */
+.cover-face, .chapter-face { container-type: inline-size; }
+.face-title { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin: clamp(10px, 9cqi, 20px); font-size: clamp(14px, 14cqi, 28px); line-height: 1.15; font-weight: 700; font-style: normal; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
+.cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
+.cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-segs { flex: none; display: flex; gap: 3px; padding: 0 4px; height: 3px; }
+.cover-segs i { flex: 1; border-radius: 2px; background: rgb(var(--ink) / .18); }
+.cover-segs i[data-on] { background: rgb(var(--ink) / .72); }
+/* A tiffin's chapters side by side (ChapterSheet.tsx): from Focus's rail and from a cover in Mine, the one on stage marked. */
+.chapters { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; background: rgba(8, 8, 10, .96); animation: chapters-in 240ms var(--ease) both; }
+@keyframes chapters-in { from { opacity: 0; } }
+.chapters-head { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 14px) 16px 0 20px; }
+.chapters-head h2 { flex: 1; margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; }
+.chapters-head button { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.chapters-strip { display: flex; align-items: center; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 19vw calc(var(--safe-bottom) + 124px); scrollbar-width: none; overscroll-behavior-x: contain; }
+.chapters-strip::-webkit-scrollbar { display: none; }
+/* P1-6: the chapters by number, along the foot beside the ✕; a tap opens that one. */
+.chapters-index { position: absolute; left: 64px; right: 16px; bottom: calc(var(--safe-bottom) + 20px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.chapters-index button { min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
+.chapters-index button[aria-current] { background: #fff; color: #000; }
+.chapter { position: relative; flex: 0 0 auto; width: min(62vw, 320px, calc(100vw - 48px)); scroll-snap-align: center; display: grid; gap: 8px; text-align: left; color: #fff; }
+.chapter-face { display: block; aspect-ratio: 390 / 844; max-height: 62dvh; border-radius: 16px; background-color: var(--deep); background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.chapter[data-on] .chapter-face { box-shadow: 0 0 0 2px #fff; }
+.chapter-n { position: absolute; top: 10px; left: 12px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
+.chapter-title { font-size: 14px; line-height: 18px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chapters-exit { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; }
+.chapters-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+@media (prefers-reduced-motion: reduce) { .chapters { animation: none; } }

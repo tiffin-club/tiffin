@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { STORE_CLIENT } from './store.gen.js';
 
 /*
  * A small script (src/play/bridge.client.js) added to every page when it is served. A page plays sandboxed with no
@@ -19,6 +20,7 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *                      The page's words cannot be selected or called out, on the stage or in focus; fields can.
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
+ *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
  *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
@@ -29,6 +31,9 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
  *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
  *                      Focus button as the way in, and never goes in for the person.
+ *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
+ *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
+ *                      and 'tiffindata' {data, set, at}.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
@@ -42,13 +47,25 @@ import { BRIDGE_CLIENT } from './bridge.gen.js';
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
-const BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
+// The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
+// a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
 
-/** Puts the bridge inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
-export function withBridge(html: string): string {
+/** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
+function atHead(html: string, tags: string): string {
   const head = html.match(/<head[^>]*>/i);
-  if (head && head.index !== undefined) { const at = head.index + head[0].length; return html.slice(0, at) + BRIDGE + html.slice(at); }
+  if (head && head.index !== undefined) { const at = head.index + head[0].length; return html.slice(0, at) + tags + html.slice(at); }
   const root = html.match(/<html[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
-  if (root && root.index !== undefined) { const at = root.index + root[0].length; return html.slice(0, at) + BRIDGE + html.slice(at); }
-  return BRIDGE + html;
+  if (root && root.index !== undefined) { const at = root.index + root[0].length; return html.slice(0, at) + tags + html.slice(at); }
+  return tags + html;
+}
+
+/** The store and the bridge, as every page tiffin plays gets them. */
+export function withBridge(html: string): string {
+  return atHead(html, STORE + BRIDGE);
+}
+
+/** The store alone: what a page keeps where its sandbox denies it, and nothing of the app. */
+export function withStore(html: string): string {
+  return atHead(html, STORE);
 }

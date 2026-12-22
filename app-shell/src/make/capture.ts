@@ -7,6 +7,9 @@ import { CSIDE_MS } from './critic.js';
  * brought home when it is made, so a page plays with nothing to reach (src/page/bundle.ts). C-Side is bound only where the
  * owner has set it up (staging); without it a page has no pictures of the web and is made with type, CSS and SVG.
  *
+ * The pages are opened as a sharp screen sees them (two device pixels to one), so a page that picks a picture by the
+ * screen hands over its sharp one; which version of each is kept is the box's (cside/box/pictures.mjs).
+ *
  * Pictures are material like any other thing read: what they are called says nothing the page may trust, and the page
  * names none but these (src/page/make.ts).
  */
@@ -40,7 +43,7 @@ export async function capture(env: CSideEnv, box: string, urls: readonly string[
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: pages.map((url) => ({ url, net: 'open', settleMs: 4000, viewport: { width: 1280, height: 900 }, steps: [{ pictures: { max: 6, ...(want.kind ? { kind: want.kind } : {}), ...(want.about ? { about: want.about } : {}) } }] })) }),
+      body: JSON.stringify({ loads: pages.map((url) => ({ url, net: 'open', settleMs: 4000, viewport: { width: 1280, height: 900, deviceScaleFactor: 2 }, steps: [{ pictures: { max: 6, ...(want.kind ? { kind: want.kind } : {}), ...(want.about ? { about: want.about } : {}) } }] })) }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) return [];

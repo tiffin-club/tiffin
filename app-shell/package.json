@@ -15,11 +15,13 @@
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
     "e2e:face": "vite build && node tests/face.e2e.mjs",
     "e2e:keyboard": "vite build && node tests/keyboard.e2e.mjs",
+    "e2e:squirrel": "vite build && node tests/squirrel.e2e.mjs",
     "dev": "vite build && wrangler dev --port 8787",
     "deploy": "vite build && wrangler deploy",
     "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",
     "build": "vite build",
-    "hermes": "node scripts/hermes-files.mjs"
+    "hermes": "node scripts/hermes-files.mjs",
+    "claude": "node scripts/claude-files.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261010.1",

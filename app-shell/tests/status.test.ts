@@ -51,6 +51,12 @@ describe('the band under the profile', () => {
     expect(css).toMatch(/body\[data-profile\] \{ background: var\(--deep\); \}/);
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', Boolean\(profile\)\)/);
   });
+  it("carries a maker's page's deep colour too (owner 12-21, IMG_2690: a black band over the @name page)", () => {
+    expect(css).toMatch(/body\[data-maker\] \{ background: var\(--deep\); \}/);
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/toggleAttribute\('data-maker', Boolean\(maker\)\)/);
+    expect(app).toMatch(/attributeFilter: \[[^\]]*'data-maker'/);
+  });
 });
 
 /*
@@ -117,11 +123,10 @@ describe('the top colour of a gradient page', () => {
  */
 describe('controls over a page carry no disc', () => {
   it('the header’s mark and buttons, and the rail’s, have no background', () => {
-    for (const sel of ['.header .mark', '.header .round', '.rail button']) expect(rule(sel), sel).not.toMatch(/background/);
+    for (const sel of ['.header .mark', '.header .round']) expect(rule(sel), sel).not.toMatch(/background/);
   });
   it('turn dark on a light page', () => {
     expect(css).toMatch(/:root\[data-light-page\] \.header \.round \{ color: #1c1c1e; \}/);
-    expect(css).toMatch(/:root\[data-light-page\] \.rail button \{ color: #1c1c1e; \}/);
     expect(css).toMatch(/:root\[data-light-page\] \.header \.mark img \{ filter: invert\(1\); \}/);
   });
 });

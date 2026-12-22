@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { isTwin } from '../src/gate.js';
 import { makesADay, spendMake } from '../src/store/routes.js';
 import { pagesADay, spendPage } from '../src/page/bundle.js';
-import { spendUpload, uploadsADay } from '../src/track/quota.js';
+import { roomForTiffin, spendUpload, tiffinsADay, uploadsADay } from '../src/track/quota.js';
+import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
 
 /*
@@ -81,6 +82,28 @@ describe('the day a make and a page come out of', () => {
   });
 });
 
+describe('a twin that says off', () => {
+  // Owner 12-21: "The staging should be allowed to upload it as much as it wants." A person's day's caps are an abuse
+  // barrier for production; on a twin they stopped the development (TIFFIN_LIMIT on staging at the 31st Explore copy).
+  it('has no day\'s cap on a person\'s uploads, new tiffins or pages; production never reads it', async () => {
+    for (const o of [TWIN, HERMES]) {
+      expect(uploadsADay({ APP_ORIGIN: o, UPLOADS_PER_DAY: 'off' })).toBe(Infinity);
+      expect(tiffinsADay({ APP_ORIGIN: o, TIFFINS_PER_DAY: 'off' })).toBe(Infinity);
+      expect(pagesADay({ APP_ORIGIN: o, PAGES_PER_DAY: 'off' })).toBe(Infinity);
+    }
+    expect(uploadsADay({ APP_ORIGIN: PRODUCTION, UPLOADS_PER_DAY: 'off' })).toBe(20);
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: 'off' })).toBe(10);
+    expect(pagesADay({ APP_ORIGIN: PRODUCTION, PAGES_PER_DAY: 'off' })).toBe(40);
+    expect(allowed(await spent(spendUpload, { APP_ORIGIN: TWIN, UPLOADS_PER_DAY: 'off' }, 'p1', 300))).toBe(300);
+    expect(allowed(await spent(spendPage, { APP_ORIGIN: HERMES, PAGES_PER_DAY: 'off' }, 'p1', 300))).toBe(300);
+    const { db } = d1(); const out: boolean[] = [];
+    for (let i = 0; i < 200; i++) out.push(await roomForTiffin(db, 'p1', 'k' + i, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: 'off' }));
+    expect(allowed(out)).toBe(200);
+    // Making spends the house's model money, and keeps its count.
+    expect(makesADay({ APP_ORIGIN: TWIN, MAKES_PER_DAY: 'off' })).toBe(12);
+  });
+});
+
 describe('wrangler.toml', () => {
   const root = new URL('../../', import.meta.url);
   const toml = readFileSync(new URL('app-shell/wrangler.toml', root), 'utf8');
@@ -93,7 +116,7 @@ describe('wrangler.toml', () => {
     return next < 0 ? toml.slice(from) : toml.slice(from, from + 1 + next);
   };
 
-  it('opens the day on staging and Hermes only: 100 makes, 120 pages, 100 uploads', () => {
+  it('opens the day on staging and Hermes only: 100 makes, and no day\'s cap on pages or uploads', () => {
     // The comment above production's vars names all three, to say they are never set there; what matters is no assignment.
     const set = vars.replace(/^\s*#.*$/gm, '');
     expect(set).not.toMatch(/^MAKES_PER_DAY\s*=/m);
@@ -101,8 +124,32 @@ describe('wrangler.toml', () => {
     expect(set).not.toMatch(/^UPLOADS_PER_DAY\s*=/m);
     for (const name of ['staging', 'hermes']) {
       expect(env(name), name).toContain('MAKES_PER_DAY = "100"');
-      expect(env(name), name).toContain('PAGES_PER_DAY = "120"');
-      expect(env(name), name).toContain('UPLOADS_PER_DAY = "100"');
+      expect(env(name), name).toContain('PAGES_PER_DAY = "off"');
+      expect(env(name), name).toContain('UPLOADS_PER_DAY = "off"');
     }
+  });
+
+  it('opens the day\'s new tiffins on staging and Hermes only: 30, production keeps 10', async () => {
+    // 12-20: content uploaded through the connector to staging stopped at TIFFIN_LIMIT once other sessions had started ten
+    // tiffins that UTC day, though uploads were opened to 100. A twin reads TIFFINS_PER_DAY as it reads UPLOADS_PER_DAY.
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION })).toBe(10);
+    expect(tiffinsADay({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: '30' })).toBe(10);
+    expect(tiffinsADay({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(30);
+    expect(tiffinsADay({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: 'abc' })).toBe(10);
+    const room = async (env: Record<string, string>, n: number): Promise<number> => {
+      const { db } = d1(); const out: boolean[] = [];
+      for (let i = 0; i < n; i++) out.push(await roomForTiffin(db, 'p1', 'k' + i, env));
+      return allowed(out);
+    };
+    expect(await room({ APP_ORIGIN: PRODUCTION, TIFFINS_PER_DAY: '30' }, 11)).toBe(10);
+    expect(await room({ APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' }, 31)).toBe(30);
+    // The upload's own way in: publish_page names a subject, and the twin's env reaches the count.
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('p1', 'p1@example.com', 'P', '', 0, 0)").run();
+    for (let i = 0; i < 10; i++) expect('error' in await tiffinFor(db, 'p1', { subject: 'subject ' + i }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(false);
+    expect(await tiffinFor(db, 'p1', { subject: 'the eleventh' }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).not.toHaveProperty('error');
+    expect(await tiffinFor(db, 'p1', { subject: 'in production' }, { APP_ORIGIN: PRODUCTION })).toEqual({ error: 'TIFFIN_LIMIT' });
+    for (const name of ['staging', 'hermes']) expect(env(name), name).toContain('TIFFINS_PER_DAY = "off"');
+    expect(vars.replace(/^\s*#.*$/gm, '')).not.toMatch(/^TIFFINS_PER_DAY\s*=/m);
   });
 });

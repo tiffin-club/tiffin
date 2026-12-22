@@ -29,6 +29,8 @@ export interface Details {
   /** Its owner's alone. */
   views?: number; people?: number; byLink?: number; byLounge?: number;
   link?: { on: boolean; key: string | null };
+  /** The starter it was remixed from (src/page/remix.ts), while that page is up. */
+  remixedFrom?: { id: string; title: string };
 }
 
 /** A page's Details, as the asker may see them. */
@@ -40,13 +42,14 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     n('SELECT COUNT(*) AS n FROM comments WHERE page_id = ?'),
     metaOf(env.DB, page.made_by, page.id),
   ]);
+  const from = await env.DB.prepare('SELECT s.id, s.title FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string }>();
   let count = 0, bytes = 0;
   for (let cursor: string | undefined, more = true; more;) {
     const l = await env.R2.list({ prefix: `pages/${page.id}/`, ...(cursor ? { cursor } : {}) });
     for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const out: Details = { saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null };
+  const out: Details = { saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}) };
   if (asker !== page.made_by) return out;
   const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM page_views WHERE page_id = ?").bind(page.id).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
   return { ...out, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };

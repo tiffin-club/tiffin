@@ -13,11 +13,30 @@ export const ASSETS = {
   },
 } as unknown as Fetcher;
 
-/** What Open-Meteo answers, in its own shape (open-meteo.com/en/docs), cut to what tiffin asks for. */
-const hours = Array.from({ length: 12 }, (_, i) => `2026-12-09T${String(9 + i).padStart(2, '0')}:00`);
+/**
+ * What MET Norway's Locationforecast 2.0 ("complete") answers, in its own shape (api.met.no), cut to what tiffin reads:
+ * twelve hourly points from 00:00Z (09:00 in Seoul) on 2026-12-09 with the same conditions the old Open-Meteo fixture had —
+ * 1.6°C now (feels -2.4°C), cloudy, wind 11.2 km/h, rain from the seventh hour, UV 1.9 at best, today -3.1 to 6.4°C.
+ */
 export const METEO = {
-  timezone: 'Asia/Seoul',
-  current: { time: '2026-12-09T09:15', temperature_2m: 1.6, apparent_temperature: -2.4, weather_code: 3, is_day: 1, wind_speed_10m: 11.2 },
-  hourly: { time: hours, temperature_2m: hours.map((_, i) => 1 + i * .5), weather_code: hours.map((_, i) => (i < 6 ? 3 : 61)), precipitation_probability: hours.map((_, i) => i * 8), apparent_temperature: hours.map((_, i) => -2 + i * .5), wind_speed_10m: hours.map((_, i) => 9 + i), uv_index: hours.map((_, i) => (i > 3 && i < 9 ? 1.4 : 0)), precipitation: hours.map((_, i) => (i < 6 ? 0 : 0.4 * (i - 5))), relative_humidity_2m: hours.map((_, i) => 60 + i * 3) },
-  daily: { time: ['2026-12-09'], temperature_2m_max: [6.4], temperature_2m_min: [-3.1], sunrise: ['2026-12-09T07:33'], sunset: ['2026-12-09T17:14'], uv_index_max: [1.9] },
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [126.98, 37.57] },
+  properties: {
+    meta: { updated_at: '2026-12-09T00:00:00Z', units: { air_temperature: 'celsius', wind_speed: 'm/s' } },
+    timeseries: Array.from({ length: 12 }, (_, i) => ({
+      time: `2026-12-09T${String(i).padStart(2, '0')}:00:00Z`,
+      data: {
+        instant: { details: {
+          air_temperature: i === 0 ? 1.6 : 1 + i * .5, apparent_air_temperature: i === 0 ? -2.4 : -2 + i * .5,
+          wind_speed: (i === 0 ? 11.2 : 9 + i) / 3.6, ultraviolet_index_clear_sky: i === 8 ? 1.9 : i > 3 && i < 9 ? 1.4 : 0,
+          relative_humidity: 60 + i * 3,
+        } },
+        next_1_hours: {
+          summary: { symbol_code: i < 6 ? 'cloudy' : 'rain' },
+          details: { precipitation_amount: i < 6 ? 0 : 0.4 * (i - 5), probability_of_precipitation: i * 8 },
+        },
+        ...(i === 0 ? { next_6_hours: { summary: { symbol_code: 'cloudy' }, details: { air_temperature_max: 6.4, air_temperature_min: -3.1, precipitation_amount: 0 } } } : {}),
+      },
+    })),
+  },
 };

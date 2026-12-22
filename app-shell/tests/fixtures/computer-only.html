@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploded View</title>
+<!--
+  Trimmed from a real upload (staging "Exploded View", pg_6m4k6i2v6m5l244n5x, from claude.ai, 2026-12-21).
+  Its Unsupported.gate({ computerOnly: true, needs: ['webgl'] }) decides by the user agent: on any phone it lays an
+  open shadow root over the work, with a poster, a recording and "Open this on a computer". The work stays laid out
+  under it, inert. tests/elsewhere.test.ts plays it as an iPhone and as a desktop.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #d8d4cb; color: #1c2330; font: 16px system-ui, sans-serif; }
+  .planner { position: absolute; inset: 0; padding: 24px; }
+  .planner h2 { margin: 0 0 8px; font-size: 28px; }
+  .planner canvas { display: block; width: 100%; height: 420px; background: #c9c3b6; }
+</style>
+</head>
+<body>
+<section class="planner">
+  <h2>Tour planner</h2>
+  <p>Out and back from the hut. Exposed above the saddle. Distance 4.6 km, ascent 1 120 m.</p>
+  <canvas id="map"></canvas>
+</section>
+<script>
+(function (root) {
+  var MIN_CHROMIUM = 157, host = null;
+  function environment() {
+    var nav = root.navigator || {};
+    var ua = nav.userAgent || '';
+    var touchMac = /Macintosh/.test(ua) && nav.maxTouchPoints > 1;
+    var ios = /iPhone|iPad|iPod/.test(ua) || touchMac;
+    var android = /Android/.test(ua);
+    return { device: ios ? (/iPad/.test(ua) || touchMac ? 'ipad' : 'iphone') : android ? 'android' : 'computer' };
+  }
+  function supported(needs) {
+    var c = document.createElement('canvas');
+    return [].concat(needs || []).every(function (n) { return n !== 'webgl' || !!(c.getContext('webgl2') || c.getContext('webgl')); });
+  }
+  function line(env) {
+    return env.device !== 'computer' ? 'Open this on a computer, in Chrome or Edge ' + MIN_CHROMIUM + ' or newer or in the Claude desktop app.' : 'This needs WebGL.';
+  }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  var CSS = ':host{all:initial;position:fixed;inset:0;z-index:2147483647;display:block;background:#d8d4cb;color:#1c2330;font:16px/1.5 system-ui,sans-serif}'
+    + '.scroll{position:absolute;inset:0;overflow:auto;display:grid;place-items:center}main{width:min(560px,100% - 48px);text-align:center}'
+    + 'h1{font-size:22px;margin:0 0 12px}.media{width:100%;aspect-ratio:16/9;background:#fff;border-radius:6px}.line{font-size:12px;color:#5f5c53}'
+    + 'a{display:inline-block;padding:6px 12px;border-radius:999px;background:#1c2330;color:#fff;font-size:11px;text-decoration:none}';
+  function show(o) {
+    host = document.createElement('unsupported-page');
+    var shadow = host.attachShadow({ mode: 'open' });
+    var style = el('style'); style.textContent = CSS; shadow.appendChild(style);
+    var scroll = el('div', 'scroll'), main = el('main');
+    scroll.appendChild(main); shadow.appendChild(scroll);
+    main.appendChild(el('h1', null, o.title));
+    var v = el('video', 'media'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('aria-label', 'A recording of ' + o.title);
+    main.appendChild(v);
+    main.appendChild(el('p', 'line', line(environment())));
+    var a = el('a', null, 'What is this?'); a.href = o.url; main.appendChild(a);
+    [].forEach.call(document.body.children, function (c) { if (c !== host) c.setAttribute('inert', ''); });
+    document.body.appendChild(host);
+    document.body.style.overflow = 'hidden';
+  }
+  function gate(o) {
+    var need = !supported(o.needs) || (o.computerOnly && environment().device !== 'computer');
+    if (need) show(o);
+    return need;
+  }
+  root.Unsupported = { gate: gate, environment: environment };
+})(window);
+
+(function start() {
+  if (window.Unsupported && Unsupported.gate({ title: 'Exploded View', url: 'https://example.com/what', video: 'loop.mp4', poster: 'poster.jpg', computerOnly: true, needs: ['webgl'] })) return;
+  var c = document.getElementById('map'), g = c.getContext('2d');
+  c.width = c.clientWidth; c.height = c.clientHeight;
+  g.fillStyle = '#8a7f6a'; g.beginPath(); g.moveTo(0, c.height); g.lineTo(c.width / 2, 40); g.lineTo(c.width, c.height); g.fill();
+})();
+</script>
+</body>
+</html>

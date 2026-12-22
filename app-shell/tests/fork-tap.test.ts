@@ -16,26 +16,24 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     for (const [tab, id] of [['lounge', 'weather'], ['lounge', 'first'], ['mine', 't-knit-example'], ['mine', 'f-abcdefghijkl'], ['like', 't-knit-example']] as const) expect([tab, id, forkable(tab, id)]).toEqual([tab, id, false]);
   });
 
-  it('is a bare tap on the rail, and the page made yours opens in Mine, in its own tiffin', () => {
-    const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
-    expect(rail).toMatch(/onFork && <button className="tap" type="button" data-bare aria-label=\{forkLabel\(\)\} title=\{forkLabel\(\)\}/);
+  it('is on the rail beside a Lounge page in Focus, and the page made yours stays in Focus, now on Mine\'s shelf', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/onFork=\{forkable\(t, pg\.id\) \? fork : undefined\}/);
-    // Signed out, the tap brings the person to where signing in is; made, the page opens where it now is.
-    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?openPage\(r\.page\)/);
+    expect(app).toMatch(/onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
+    // Signed out, the tap brings the person to where signing in is; made, Focus stays on it once the strip has it again.
+    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
     expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine|forkLabel/);
   });
 
   // Owner 12-11: "내 판 만들기" read awkwardly; in Korean the tap is "내 티핀에 담기".
-  it('is named in the person’s language: 내 티핀에 담기 on a Korean phone', () => {
-    expect(forkLabel('ko-KR')).toBe('내 티핀에 담기');
-    expect(forkLabel('ko')).toBe('내 티핀에 담기');
+  // P1-1 (audit 12-21): the app's own words are English in every language; 내 티핀에 담기 stood on an English rail.
+  it('is named in the app\'s English on any phone', () => {
+    expect(forkLabel('ko-KR')).toBe('Save');
     expect(forkLabel('en-US')).toBe('Save');
   });
 
   it('a refused fork says why under its title, and the way on is the same tap (#566)', () => {
     expect(forkRefused('OFFLINE', 'en')).toBe('No connection. Tap it again.');
-    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('이 페이지는 이제 공유되지 않아요.');
+    expect(forkRefused('NOT_FOUND', 'ko-KR')).toBe('This page is no longer shared.');
     expect(forkRefused('INTERNAL', 'en')).toBe('It was not kept. Tap it again.');
     expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/notify\(\{ title: 'Not saved', line: `\$\{was\.title\} · \$\{forkRefused\(r\.error\)\}`/);
   });
@@ -60,9 +58,7 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     expect(app).toMatch(/href: googleStart\(bring, bring === sharedPage \? sharedKey : null\)/);
     // A store page comes back as a fork, under another id: the link's own page is no longer wanted, or the next load
     // would take them back to it in the Lounge (VC Lounge D1, found on staging).
-    // The other tab's answer to the link's page, asked before the fork came back, moves nothing once it is not wanted.
-    expect(app).toMatch(/void feed\(o\)\.then\(async \(os\) => \{\s*\/\/[^\n]*\n\s*if \(sharedLeft\.current !== want\) return;/);
-    expect(app).toMatch(/void api\.fork\(broughtIn, broughtIn === sharedPage \? sharedKey : null\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) \{ sharedLeft\.current = null; openPage\(r\.page\); \} \}\)/);
+    expect(app).toMatch(/void api\.fork\(broughtIn, broughtIn === sharedPage \? sharedKey : null\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) \{ wanted\.current = r\.page; setLoaded\(false\); setFresh\(\(f\) => f \+ 1\); \} \}\)/);
   });
 });
 

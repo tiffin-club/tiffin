@@ -23,11 +23,11 @@ describe('a reload gives back what was on stage', () => {
   });
   it('the app asks for the pages again with the page it was told to open still wanted, until it is found', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/const want = opening\.current \?\? sharedLeft\.current/);
-    expect(app).toMatch(/sharedLeft\.current = null/);
-    // A page of the other tab: that tab is asked once, and the answer for the tab being left does not take the stage meanwhile.
-    expect(app).toMatch(/if \(hop\.current && hop\.current !== tab\) return;/);
-    expect(app).toMatch(/hop\.current = o; opening\.current = want; setTab\(o\)/);
+    // The strip asks for both shelves at once (owner 2026-12-19): the page stays wanted until they are in, then opens in Focus.
+    expect(app).toMatch(/const wanted = useRef<string \| null>\(sharedPage\);/);
+    expect(app).toMatch(/if \(!loaded\) return;\s*const want = wanted\.current;/);
+    // Only the last ask's answer is put on the strip.
+    expect(app).toMatch(/if \(!on\) return;/);
   });
 });
 

@@ -28,8 +28,9 @@ describe('what a page in focus is told', () => {
 
 describe('the app lets go of the page in focus', () => {
   const pages = read('../web/src/Pages.tsx');
-  it('turns nothing on a drag, a release or a tap, and no page on a key, and plays no next one', () => {
-    expect(pages).toMatch(/const gesture = \(said: Said\): void => \{\n    if \(focusRef\.current\) return;/);
+  it('turns nothing on the page\'s drag, release or tap, and no page on a key, and plays no next one', () => {
+    // Only the app's own edges turn in Focus, to the next work (focus-cube.test.ts).
+    expect(pages).toMatch(/const gesture = \(said: Said, edge = false\): void => \{\n    if \(focusRef\.current && !edge\) return;/);
     // A tap is the page's in and out of focus (owner 12-13): the app does nothing with it at all.
     expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
     expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);
@@ -69,24 +70,20 @@ describe('the bridge lets the page keep everything in focus', () => {
 
 describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('the rail has the button, and it shows where a page says it is played with the hands, never entering for the person', () => {
-    const rail = read('../web/src/Rail.tsx');
-    expect(rail).toMatch(/aria-label="Focus" aria-pressed=\{focused\} onClick=\{onFocus\}/);
-    expect(rail).toMatch(/data-play=\{play \? '' : undefined\}/);
-    expect(app).toMatch(/onFocus=\{\(\) => setFocus\(!focus\)\} focused=\{focus\} play=\{plays\.has\(pg\.id\)\}/);
-    expect(app).not.toMatch(/onPlay=\{[^}]*setFocus\(true\)/);
+  it('a slow press on a card, in the Lounge or the Profile, is the way in: the page comes on stage in Focus, never entering for the person', () => {
+    expect(app).toMatch(/onOpen=\{\(id, b, torn\) => setFocused\(\{ line: b, id, torn \}\)\}/);
+    expect(app).not.toMatch(/onPlay=/);
   });
-  it('one button back, Escape and the system\'s back lead out, and so does anything laid over the page or another page', () => {
-    expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocus\(false\)\}/);
+  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {
+    expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocused\(null\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
-    expect(app).toMatch(/backCloses\(\(\) => setFocus\(false\)\)/);
-    // Another page or tab ends it; only the page a link names comes on stage in it, once (D3, tests/focus-arrive.test.ts).
-    expect(app).toMatch(/if \(first\) linkedIn\.current = false; setFocus\(first\); \}, \[page\?\.id, tab\]\)/);
-    expect(app).toMatch(/curtain !== 'closed' \|\| more \|\| said \|\| profile\) setFocus\(false\)/);
+    expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
+    expect(app).toMatch(/if \(curtain !== 'closed' \|\| profile\) setFocused\(null\);/);
   });
-  it('puts the header, rail, name and tiffins away, so nothing of them can be touched, and brings the button', () => {
-    expect(css).toMatch(/\.app\[data-focus\] :is\(\.header, \.rail, \.info, \.tiffins\) \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+  it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
+    expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
+    expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
   });
 });
 

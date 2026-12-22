@@ -28,9 +28,11 @@ function bucket() {
 /** The web as a page's maker found it: a photo, a page that is not a photo, and a photo too big to keep. */
 function web() {
   const asked: string[] = [];
-  const get = async (input: string): Promise<Response> => {
+  const get = async (input: string, init?: RequestInit): Promise<Response> => {
     const u = input;
     asked.push(u);
+    // An open picture archive answers only a client that names itself (12-20: the largest free one refused tiffin with 403).
+    if (u === 'https://archive.example/peak.jpg') return new Headers(init?.headers).get('user-agent')?.includes('tiffin') ? new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } }) : new Response('Please set a user-agent', { status: 403, headers: { 'content-type': 'text/plain' } });
     if (u === 'https://img.example/lake.jpg') return new Response(JPEG, { headers: { 'content-type': 'image/jpeg' } });
     if (u === 'https://img.example/page.html') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
     if (u === 'https://img.example/huge.jpg') return new Response(new Uint8Array(17 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } });
@@ -66,8 +68,8 @@ async function world() {
 type Manifest = { id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number };
 const BANFF = { subject: 'Banff trip', title: 'Banff, this week', subtitle: 'Lakes, trails and tables', html: HTML, assets: [{ name: 'lake.jpg', url: 'https://img.example/lake.jpg' }], data: { n: 7 }, cover: 'lake.jpg' };
 
-async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>) {
-  const r = await go('/api/pages', { method: 'POST', body: BANFF });
+async function published(w: Awaited<ReturnType<typeof world>>, go: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['someone']>>, title = BANFF.title) {
+  const r = await go('/api/pages', { method: 'POST', body: { ...BANFF, title } });
   expect(r.status).toBe(200);
   return (await r.json()) as Manifest;
 }
@@ -84,7 +86,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     // The card the feed shows; the gates it was judged by are said to the one who published it (tests/upload-gates.test.ts).
-    const { gates: _gates, advice: _advice, ...card } = m as Manifest & { gates?: unknown; advice?: unknown };
+    const { gates: _gates, advice: _advice, about: _about, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown };
     expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(card);
   });
 
@@ -143,8 +145,8 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(html.indexOf('__INITIAL_DATA__')).toBeLessThan(html.indexOf('<title>'));
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('sandbox allow-scripts');
-    expect(csp).toContain(`img-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
-    expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/assets/`);
+    expect(csp).toContain(`img-src data: blob: ${ORIGIN}/play/${m.id}/`);
+    expect(csp).toContain(`media-src data: blob: ${ORIGIN}/play/${m.id}/`);
     expect(csp).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
     expect(csp).toContain('connect-src blob: data:');
     // Opened by itself, it is sent to the app, which opens this page, not the first screen.
@@ -180,9 +182,9 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(page).toContain('src="assets/index-Ds9f.js"');
     expect(page).toContain('href="assets/index.CKt.css"');
     expect(page).toContain('src="assets/note.svg"');
-    // Its own files, and no one else's: the CSP names this page's assets for scripts and styles.
+    // Its own files, and no one else's: the CSP names this page's own place for scripts and styles.
     const csp = played.headers.get('content-security-policy')!;
-    const own = `${ORIGIN}/play/${m.id}/assets/`;
+    const own = `${ORIGIN}/play/${m.id}/`;
     expect(csp).toMatch(new RegExp(`script-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
     expect(csp).toMatch(new RegExp(`style-src [^;]*${own.replace(/[/.]/g, '\\$&')}`));
     expect(csp).toContain("connect-src blob: data: " + own);
@@ -210,6 +212,12 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(read).toEqual({ 'index.html': html, 'assets/app.js': 'console.log(1)', 'data.json': '{"n":1}' });
   });
 
+  it('names itself when it brings a file, so an archive that answers only named clients gives the picture', async () => {
+    const w = await world(), go = await w.someone();
+    const r = await go('/api/pages', { method: 'POST', body: { ...BANFF, assets: [{ name: 'peak.jpg', url: 'https://archive.example/peak.jpg' }], cover: 'peak.jpg' } });
+    expect(r.status).toBe(200);
+  });
+
   it('refuses what a page must not carry, and keeps nothing of it', async () => {
     const w = await world(), go = await w.someone();
     const bad = async (body: unknown) => { const r = await go('/api/pages', { method: 'POST', body }); return [r.status, ((await r.json()) as { error: string }).error]; };
@@ -233,7 +241,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
   // Spec 12-16: a person's own uploads, twenty a day (the day's forty pages are for all its makers together).
   it('a person uploads twenty pages a day; the twenty-first is refused and nothing of it is kept', async () => {
     const w = await world(), go = await w.someone();
-    for (let i = 0; i < 20; i++) expect((await go('/api/pages', { method: 'POST', body: BANFF })).status).toBe(200);
+    for (let i = 0; i < 20; i++) expect((await go('/api/pages', { method: 'POST', body: { ...BANFF, title: `Banff ${i}` } })).status).toBe(200);
     const before = w.kept.size;
     const r = await go('/api/pages', { method: 'POST', body: BANFF });
     expect([r.status, ((await r.json()) as { error: string }).error]).toEqual([429, 'UPLOAD_LIMIT']);
@@ -337,7 +345,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(await (await go(`/api/pages/${m.id}/meta`)).json()).toMatchObject({ source: 'person', reported: true, models: ['gpt-5'], turns: 6, tokens: { in: 90000, out: 12000 }, listUsd: 0.42, costUsd: null, ms: 63000, firstMs: 21000, enriched: true });
     expect((await other(`/api/pages/${m.id}/meta`)).status).toBe(403);
     // What is not a number or a name is left out, never kept.
-    const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
+    const odd = (await (await go('/api/pages', { method: 'POST', body: { ...BANFF, title: 'Banff, again', meta: { model: '<script>', turns: -3, tokens_in: 'many', ms: 1e12 } } })).json()) as Manifest;
     expect(await (await go(`/api/pages/${odd.id}/meta`)).json()).toMatchObject({ models: [], turns: null, tokens: null, ms: null });
   });
 
@@ -369,11 +377,13 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
   it('asks a person to sign in before it keeps anything of theirs', async () => {
     const w = await world(), go = await w.someone();
     const m = await published(w, go);
-    for (const path of ['/api/pages', `/api/pages/${m.id}/action`, `/api/pages/${m.id}/feedback`]) {
+    for (const path of ['/api/pages', `/api/pages/${m.id}/feedback`]) {
       const r = await pages(new Request(ORIGIN + path, { method: 'POST', headers: { 'x-tiffin': '1' }, body: '{}' }), w.env, w.net.get);
       expect(r?.status).toBe(401);
     }
-    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(401);
+    // P0-3 (12-21): load and action answer by whether the page plays for nobody; this one is its maker's, so neither is there.
+    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/action`, { method: 'POST', headers: { 'x-tiffin': '1' }, body: '{}' }), w.env, w.net.get))?.status).toBe(404);
+    expect((await pages(new Request(ORIGIN + `/api/pages/${m.id}/load`), w.env, w.net.get))?.status).toBe(404);
   });
 });
 
@@ -454,20 +464,26 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: true });
     expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
+    // Hidden from Mine (D3), it leaves Mine alone: the Lounge keeps it, and its owner is told it is hidden.
     await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: {} });
-    expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
+    expect((await feedOf(other, 'lounge')).map((p) => p.id)).toContain(m.id);
+    expect((await feedOf(go, 'mine')).map((p) => p.id)).not.toContain(m.id);
+    expect(((await (await go(`/api/pages/${m.id}`)).json()) as { own?: { hidden?: true } }).own?.hidden).toBe(true);
+    expect(((await (await other(`/api/pages/${m.id}`)).json()) as { own?: unknown }).own).toBeUndefined();
     await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } });
+    expect((await feedOf(go, 'mine')).map((p) => p.id)).toContain(m.id);
+    expect(((await (await go(`/api/pages/${m.id}`)).json()) as { own?: { hidden?: true } }).own?.hidden).toBeUndefined();
     expect((await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: false } })).status).toBe(200);
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBeUndefined();
   });
-  it('the rail sends Mine\'s own pages; Share is in More, with its own mark', async () => {
+  it('Focus\'s rail sends Mine\'s own pages, and Share has its own mark', async () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-    expect(src('App.tsx')).toMatch(/publish=\{t === 'mine' && on && pg\.id\.startsWith\('pg_'\) && !pg\.kept \?/);
-    expect(src('Rail.tsx')).not.toMatch(/aria-label="Share"/);
-    expect(src('Rail.tsx')).toMatch(/aria-label=\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\} aria-pressed=\{publish\.on\}/);
-    expect(src('More.tsx')).toMatch(/onClick=\{onShare\}><span className="row-mark"><Share \/><\/span>Share<\/button>/);
+    expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
+    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
+    expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
+    expect(src('Rail.tsx')).toMatch(/aria-label="Share" title="Share" onClick=\{onShare\}>\{shared \? <Check \/> : <Share size=\{26\} \/>\}<\/button>/);
   });
 });
 
@@ -482,16 +498,20 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
     expect((await go(`/api/pages/${m.id}/hide`, { method: 'POST', body: { hidden: false } })).status).toBe(200);
     expect(await mine(go)).toContain(m.id);
   });
-  it('deletes a page whole, its files with it; nobody else may', async () => {
+  it('deletes a page into the Trash, and erases it whole with its files on Delete forever; nobody else may', async () => {
     const w = await world(), go = await w.someone(), other = await w.someone();
     const m = await published(w, go);
-    const keep = await published(w, go);
+    const keep = await published(w, go, 'Banff, kept');
     expect((await other(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(403);
     expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
     expect((await go(`/api/pages/${m.id}`, { method: 'DELETE' })).status).toBe(200);
+    // Delete puts it in the Trash (P0-3): dark everywhere, nothing of it touched; Delete forever erases it whole.
+    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
+    expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${m.id}/`))).toBe(true);
+    expect((await other(`/api/pages/${m.id}/forever`, { method: 'DELETE' })).status).toBe(403);
+    expect((await go(`/api/pages/${m.id}/forever`, { method: 'DELETE' })).status).toBe(200);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages WHERE id = ?').get(m.id)).toEqual({ n: 0 });
     expect([...w.kept.keys()].filter((k) => k.startsWith(`pages/${m.id}/`))).toEqual([]);
-    expect((await go(`/api/pages/${m.id}`)).status).toBe(404);
     // The other page, and its files, stay.
     expect([...w.kept.keys()].some((k) => k.startsWith(`pages/${keep.id}/`))).toBe(true);
     expect(await mine(go)).toContain(keep.id);

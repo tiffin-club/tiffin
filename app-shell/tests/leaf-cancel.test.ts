@@ -33,7 +33,7 @@ describe('the app puts back a drag it lost', () => {
   it('a drag it stops hearing from for 450 ms is put back as cancelled', () => {
     expect(pages).toMatch(/export const LOST_MS = 450;/);
     expect(pages).toMatch(/gestureRef\.current\(\{ tiffin: 'release', \[along\.current\]: 0, v: 0, cancel: true \}\); \}, LOST_MS\)/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'holding'\) \{ if \(lost\.current\) watch\(\); return; \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'holding'\) \{ if \(lost\.current && keepsHolding\(performance\.now\(\), movedAt\.current\)\) watch\(\); return; \}/);
   });
   it('a settling leaf reaches where it goes on time, frames or not', () => {
     expect(pages).toMatch(/if \(settling\.current\.get\(id\) === a\) \{ settling\.current\.delete\(id\);.*a\.ms \+ 250\);/);

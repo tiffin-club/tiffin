@@ -1,10 +1,21 @@
+import type { Feat } from './rank.js';
+import type { Sig } from './signals.js';
 import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+/** One change to a page (src/page/bundle.ts History). */
+export type PageVersion = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
+
+/** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
+export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
+/** A page in the Trash (src/page/trash.ts). */
+export type Starter = { id: string; title: string; tiffin: string; color: string; cover?: string };
+export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number };
+
 /** src/page/views.ts Details. */
-export interface Details { saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null } }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number }
+export interface Details { saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null }; remixedFrom?: { id: string; title: string } }
+export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** The person's journal (src/squirrel/page.ts): private, never sent to the Lounge or shared. */ journal?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** Lounge: when it last changed (src/page/bundle.ts loungePages), and who sent it, by the name they go by. */ changed?: number; maker?: { name: string; picture: string }; /** Mine, the person's own pages: how many times others played it and how many made it theirs, its Lounge copy's counted in (src/store/routes.ts). */ views?: number; remixes?: number; /** Mine: when someone else last played the person's own page (src/page/views.ts), so its card lights (strip.ts isNews). */ used?: number; /** Lounge: its maker is one the person follows (src/page/maker.ts followedOf): the Lounge brings it first. */ followed?: true; /** Lounge: what it is like, read at upload (src/page/feat.ts); the device orders the Lounge by it (rank.ts). */ feat?: Feat; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number; /** Its tiffin's id (tracks.id), and when it was made: a tiffin is a magazine and its pages its chapters, in the order made (magazine.ts). */ tr?: string; made?: number }
 /** One comment under a Lounge page, with the replies folded under it. */
 export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
@@ -23,6 +34,8 @@ export interface Me {
   test: boolean;
   /** The page turn for someone who never chose one, set on /admin. */
   houseTurn?: string;
+  /** hermes.tiffin.club, the agent version: Hermes and what only agents use are shown. */
+  agents?: boolean;
 }
 
 const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
@@ -51,6 +64,8 @@ export type ToMake = { character: 'tracking' | 'travel'; subject: string };
 export type MakeAsk = { brief: string; into?: string; /** A twist: the page of the person's fork it is made on (src/store/fork.ts). */ from?: string; /** The page the talk stands over: its tiffin's talk is the one the page is made on. */ open?: string; /** That page made again, changed as the person said (↻): the new one takes its place. */ redo?: true } | { keep: ToMake };
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
+/** An AI app connected through the MCP address: `linked` while its refresh token lasts, `on` unless the person switched it off, `live` both. */
+export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; /** On opening (wake home): the sources that answered, named by the server, and the page offered as a card. */ sources?: string[]; card?: MakeAsk; error?: undefined } | { error: string; sources?: undefined; card?: undefined; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
 /** What the making does, as it does it. */
@@ -71,10 +86,28 @@ export interface Lead { name: string; image: string }
 export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages: number[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
+/** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
+
 export const api = {
+  /** The person's own signals (src/marks/signals.ts): none when signed out or when the server could not be asked. */
+  signals: async (): Promise<Sig[] | null> => {
+    const r = await fetch('/api/signals', { credentials: 'same-origin' }).catch(() => null);
+    return r?.ok ? (((await r.json().catch(() => ({}))) as { signals?: Sig[] }).signals ?? []) : null;
+  },
+  sendSignals: (list: Sig[]): Promise<boolean> => (list.length ? post<{ ok?: number }>('/api/signals', { signals: list.slice(0, 50) }).then((r) => Boolean(r.ok), () => false) : Promise.resolve(true)),
+  forgetSignal: async (page: string | null): Promise<boolean> => (await fetch('/api/signals' + (page ? '?page=' + encodeURIComponent(page) : ''), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
+  /** The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts pinOf). */
+  pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
+  /** Follow the maker of a Lounge work, or stop (src/page/maker.ts followOf). */
+  follow: (page: string, on: boolean): Promise<{ ok?: boolean }> => post('/api/maker/follow', { page, on }),
+  maker: async (page: string): Promise<Maker | null> => {
+    const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' }).catch(() => null);
+    return r?.ok ? ((await r.json()) as Maker) : null;
+  },
   /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
   /** Whether the person made this page, and how it was made: the server answers its owner alone (403 to anyone else). */
-  ownPage: async (id: string): Promise<{ made: MadeBy | null } | null> => {
+  ownPage: async (id: string): Promise<{ made: MadeBy | null; hidden?: true } | null> => {
     const r = await fetch(`/api/pages/${id}`, { credentials: 'same-origin' }).catch(() => null);
     const page = { ok: Boolean(r?.ok), own: r?.ok ? ((await r.json().catch(() => ({}))) as { own?: unknown }).own : undefined };
     if (!page.own) return null;
@@ -83,6 +116,13 @@ export const api = {
   },
   loungePage: (id: string, on: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/lounge`, { on }).then((r) => Boolean(r.ok), () => false),
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
+  /** The person's Trash; a page brought back from it; one erased now (their own, in the app alone). */
+  trash: async (): Promise<Trashed[]> => { const r = await fetch('/api/pages?in=trash', { credentials: 'same-origin' }); if (!r.ok) throw new Error('trash ' + r.status); return ((await r.json()) as { pages: Trashed[] }).pages; },
+  untrash: async (id: string): Promise<void> => { await post(`/api/pages/${id}/untrash`, {}); },
+  hidden: async (): Promise<HiddenPage[]> => { const r = await fetch('/api/pages?in=hidden', { credentials: 'same-origin' }); if (!r.ok) throw new Error('hidden ' + r.status); return ((await r.json()) as { pages: HiddenPage[] }).pages; },
+  starters: async (): Promise<Starter[]> => { const r = await fetch('/api/pages?in=starters', { credentials: 'same-origin' }); if (!r.ok) throw new Error('starters ' + r.status); return ((await r.json()) as { pages: Starter[] }).pages; },
+  remix: async (id: string): Promise<{ id: string; title: string }> => post(`/api/pages/${id}/remix`, {}),
+  eraseForever: async (id: string): Promise<void> => { const r = await fetch(`/api/pages/${id}/forever`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('forever ' + r.status); },
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string, key: string | null = null): Promise<{ page: PageInfo; own: boolean } | null> => {
     const r = await fetch('/api/pages/' + encodeURIComponent(id) + (key ? '?k=' + encodeURIComponent(key) : ''), { credentials: 'same-origin' }).catch(() => null);
@@ -145,7 +185,6 @@ export const api = {
   tiffins: async (): Promise<TiffinView[]> => { const r = await fetch('/api/tiffins', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { tiffins: TiffinView[] }).tiffins : []; },
   /** The person's answer to the curator, into that tiffin's alignment. */
   align: (id: string, text: string) => post<{ ok?: boolean; error?: string }>(`/api/tiffins/${id}/align`, { text }).catch(() => ({ error: 'OFFLINE' })),
-  mine: async (): Promise<{ tiffins: { id: string; name: string; pages: number }[] }> => (await fetch('/api/mine', { credentials: 'same-origin' })).json() as Promise<{ tiffins: { id: string; name: string; pages: number }[] }>,
   name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
@@ -153,6 +192,8 @@ export const api = {
   wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  /** A report with its reason (src/page/report.ts), signed in or not; k is the link it was opened by. */
+  report: (page: string, reason: string, k?: string | null) => post<{ ok: boolean }>('/api/report', { page, reason, ...(k ? { k } : {}) }),
   /** Share from Mine: the page's copy is sent to the Lounge (src/page/copy.ts); its id is already in the feed. */
   /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
   /** The page played two seconds on stage (src/page/views.ts): one view, counted by the server once a person a day. */
@@ -162,6 +203,10 @@ export const api = {
     const r = await fetch(`/api/pages/${page}/details${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Details) : null;
   },
+  /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
+  versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
+  /** Its owner brings an earlier version back, as a new one. */
+  restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
   link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),
   fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),
@@ -174,11 +219,24 @@ export const api = {
   rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
+  /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
+  apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },
+  switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),
+  /** Ends every token the app holds for the person: it must be connected again to act. */
+  dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
   hermesSay: (text: string, open?: string): Promise<boolean> => post<{ n?: number }>('/api/hermes/say', { text, ...(open ? { open } : {}) }).then((r) => Boolean(r.n), () => false),
   hermesOff: (name: string) => post<{ ok: boolean }>('/api/hermes/off', { name }),
+  /** The journal (src/squirrel/): its page, made the first time; the tokens a shortcut or a script drops things in with. */
+  journal: () => post<{ page: string | null; tiffin: string | null }>('/api/squirrel/journal'),
+  ingestTokens: async (): Promise<{ id: string; name: string; createdAt: number; lastSeenAt: number | null }[]> => {
+    const r = await fetch('/api/ingest/tokens', { credentials: 'same-origin' });
+    return r.ok ? ((await r.json()) as { tokens: { id: string; name: string; createdAt: number; lastSeenAt: number | null }[] }).tokens : [];
+  },
+  mintToken: (name: string) => post<{ id: string; name: string; token: string } | { error: string }>('/api/ingest/tokens', { name }),
+  stopToken: async (id: string): Promise<void> => { await fetch('/api/ingest/tokens', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ id }) }); },
   /** A Hermes's QR: the machine and the four letters its terminal shows, or null once it is gone. */
   hermesLink: async (link: string): Promise<{ host: string; code: string } | null> => { const r = await fetch(`/api/hermes/link/${link}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<{ host: string; code: string }> : null; },
   /** The four letters a Hermes terminal shows, said in the talk: the approval, as a scan of its QR would be. */
@@ -217,3 +275,19 @@ export const api = {
     return { error: 'MODEL_FAILED' };
   },
 };
+
+/** A tiffin as a magazine (src/page/chapters.ts): its chapters first to latest, and whether it is the person's own or saved. */
+export interface Sheet { tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: PageInfo[] }
+/** A tiffin's cover in Mine. */
+export interface Cover { tr: string; /** The chapter it shows: what a tap plays. */ id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string; /** Its chapters the person has seen, whether its latest is new to them, and when it began (src/page/chapters.ts): the shelves. */ seen: number; fresh: boolean; began: number }
+export async function chaptersOf(tr: string): Promise<Sheet | null> {
+  const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
+  return r?.ok ? (await r.json()) as Sheet : null;
+}
+export async function mineTiffins(): Promise<Cover[]> {
+  const r = await fetch('/api/mine/tiffins', { credentials: 'same-origin' }).catch(() => null);
+  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : [];
+}
+export async function saveTiffin(tr: string, on: boolean): Promise<boolean> {
+  return (await fetch(`/api/tiffins/${encodeURIComponent(tr)}/save`, { method: on ? 'POST' : 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false;
+}

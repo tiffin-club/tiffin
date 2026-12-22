@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { NOT_KEPT, OFFERED, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
+import { CATALOG } from '../src/make/catalog.js';
+import { sourceOf } from '../src/track/sources.js';
+import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
+import { THREE_VERSION } from '../src/play/three.js';
+import { THREE_ADDONS } from '../src/play/three.gen.js';
+import { kindOf } from '../src/page/bundle.js';
+import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
+import { d1 } from './d1.js';
+
+/*
+ * find_capabilities (2026-12-21): a connected agent asks what tiffin can give a page on its subject, and is answered from
+ * tiffin's own lists, by plain code: the keyless APIs of the 100-API catalog that keep can feed a page from, where real
+ * pictures come from, and what a page can load as it plays. Nothing is fetched and no model is asked.
+ */
+const ORIGIN = 'https://staging.tiffin.club', TOKEN = 't'.repeat(32);
+const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
+
+async function rpc(method: string, params: object, cside = false): Promise<{ result: Record<string, unknown> }> {
+  const { db, raw } = d1();
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p', 'p@x', 'p', '', 0)").run();
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+  raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p', 'c_1', ?)").run(await sha(TOKEN), Date.now() + 60_000);
+  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}) };
+  const never = (() => { throw new Error('find_capabilities fetched'); }) as unknown as typeof fetch;
+  const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never, never);
+  return (await r.json()) as { result: Record<string, unknown> };
+}
+const call = async (args: object, cside = false): Promise<{ isError?: boolean; text: string }> => {
+  const { result } = await rpc('tools/call', { name: 'find_capabilities', arguments: args }, cside);
+  return { isError: result.isError as boolean | undefined, text: (result.content as { text: string }[])[0]!.text };
+};
+const item = (id: string) => CATALOG.find((c) => c.id === id)!;
+
+describe('find_capabilities', () => {
+  it('is listed, read-only and closed-world, with or without the eyes', async () => {
+    for (const cside of [false, true]) {
+      const tools = (await rpc('tools/list', {}, cside)).result.tools as { name: string; annotations: Record<string, unknown> }[];
+      const t = tools.find((x) => x.name === 'find_capabilities');
+      expect(t?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+    }
+  });
+
+  it('answers a space subject with keyless space APIs, the probes\' own first, each with its sample address', async () => {
+    const { isError, text } = await call({ about: 'Voyager probes in deep space' });
+    expect(isError).toBeFalsy();
+    const a = JSON.parse(text) as ReturnType<typeof capabilitiesFor>;
+    const ids = a.data!.apis.map((x) => x.id);
+    expect(ids[0]).toBe('jpl-horizons');
+    expect(ids).not.toContain('usgs-earthquake');
+    // No picture API knows the probes: the ones that search any subject come first.
+    expect(a.pictures!.apis[0]!.id).toBe('wikimedia-commons');
+    for (const x of a.data!.apis) {
+      expect(item(x.id).category).toBe('space');
+      expect(x.sample).toBe(item(x.id).sampleEndpoint);
+    }
+  });
+
+  it('offers nothing that needs a key, is broken or is non-commercial, and at most a handful', () => {
+    for (const subject of ['Voyager probes in deep space', 'Seoul subway', 'weather in Seoul', 'paintings of the sea', 'bitcoin price', 'books', 'earthquake']) {
+      const apis = capabilitiesFor(subject, undefined, false).data!.apis;
+      expect(apis.length).toBeLessThanOrEqual(5);
+      for (const x of apis) {
+        const c = item(x.id);
+        expect([x.id, c.authType]).toEqual([x.id, 'none']);
+        expect(c.verifiedStatus === 'ok' || c.verifiedStatus === 'rate_limited').toBe(true);
+        expect(c.license).not.toBe('noncommercial');
+        expect(x.license).toBe(c.license);
+        expect(x.commercial_safe).toBe(c.commercialSafe);
+      }
+    }
+  });
+
+  it('every keep it offers passes keep\'s own rule, as publish_page reads it', () => {
+    const seen = new Set<string>();
+    for (const c of CATALOG) {
+      for (const x of capabilitiesFor(c.name, 'data', false).data!.apis) {
+        if (!x.keep) continue;
+        seen.add(x.id);
+        expect(x.keep.url).toBe(item(x.id).sampleEndpoint);
+        expect(sourceOf({ kind: 'api', ...x.keep })).not.toBeNull();
+        // With the agent's own pick and into, it is the pipe publish_page agrees (pipeFor).
+        expect(sourceOf({ kind: 'api', ...x.keep, pick: ['a.b'], into: { 'x': 'a.b' }, page: 'pg_x' })).not.toBeNull();
+      }
+    }
+    expect(seen.size).toBeGreaterThan(30);
+    // An answer that is not JSON, or that redirects, is never kept by tiffin: offered for the making, with no keep.
+    for (const id of ['arxiv', 'frankfurter']) expect(seen.has(id)).toBe(false);
+  });
+
+  it('a subject it has no API for still says what kinds tiffin has, and the rest, with no error', async () => {
+    const { isError, text } = await call({ about: 'zzqx florp' });
+    expect(isError).toBeFalsy();
+    const a = JSON.parse(text) as ReturnType<typeof capabilitiesFor>;
+    expect(a.data!.apis).toEqual([]);
+    expect(Object.keys(a.data!.kinds!).length).toBeGreaterThan(5);
+    expect(a.rendering!.three.version).toBe(THREE_VERSION);
+    expect(a.rendering!.libraries_from).toEqual([...SCRIPT_HOSTS]);
+  });
+
+  it('finds every API it offers by words of its own, and names only APIs of the catalog', () => {
+    for (const c of OFFERED) expect([c.id, typeof WORDS[c.id]]).toEqual([c.id, 'string']);
+    for (const id of [...Object.keys(WORDS), ...Object.keys(NOT_KEPT)]) expect(CATALOG.some((c) => c.id === id), id).toBe(true);
+  });
+
+  it('names Seoul\'s place APIs for a Seoul subject', () => {
+    const ids = capabilitiesFor('Seoul subway', undefined, false).data!.apis.map((x) => x.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.some((id) => ['wikipedia-rest', 'nominatim', 'photon'].includes(id))).toBe(true);
+  });
+
+  it('names the eyes only where they are listed', async () => {
+    expect((await call({ about: 'lake louise', kind: 'pictures' })).text).not.toMatch(/look_at_page|watch_video/);
+    expect((await call({ about: 'lake louise', kind: 'pictures' }, true)).text).toMatch(/look_at_page[\s\S]*watch_video/);
+  });
+
+  it('says how what an agent makes in its own session goes up: a 3D model with its animation, and a film', () => {
+    // Owner 12-21: what a session checked on staging (an animated GLB in three.js; a ManimGX film at the phone's ratio)
+    // is told to every connected agent, not only to the plugin's skills.
+    const made = capabilitiesFor('a robot that dances', '3d', false).rendering!.made!;
+    expect(made.model_3d).toMatch(/GLTFLoader[\s\S]*AnimationMixer[\s\S]*Box3[\s\S]*fit again on resize/);
+    expect(made.film).toMatch(/1080x1920[\s\S]*muted playsinline/);
+    for (const ext of ([] as string[]).concat(made.model_3d.match(/\.(glb|gltf|bin|ktx2|hdr|wasm)\b/g)!, made.film.match(/\.(mp4|webm)\b/g)!)) expect(kindOf('x' + ext), ext).not.toBeNull();
+    for (const addon of made.model_3d.match(/three\/addons\/([\w/]+\.js)/g)!) expect(THREE_ADDONS, addon).toContain(addon.replace('three/addons/', ''));
+    expect(capabilitiesFor('quakes', 'motion', false).rendering!.made).toEqual(made);
+  });
+  it('names open tools as facts: each with a version, a licence and where it is, none it would refuse to play', () => {
+    for (const l of LIBRARIES) {
+      expect(granted(l.module), l.name).toBe(true);
+      expect(l.module, l.name).toMatch(/@\d+\.\d+\.\d+\//);
+      expect(l.license, l.name).not.toBe('');
+    }
+    for (const t of SESSION) {
+      expect(t.repo, t.name).toMatch(/^https:\/\//);
+      for (const k of ['version', 'license', 'get', 'needs', 'gives'] as const) expect(t[k], `${t.name} ${k}`).not.toBe('');
+      // A file it gives is one a page may carry, or the line says how it goes up.
+      for (const ext of t.gives.match(/\.(glb|gltf|hdr|mp4)\b/g) ?? []) expect(kindOf('x' + ext), `${t.name} ${ext}`).not.toBeNull();
+    }
+    // Rive's own files: a .riv is not a kind a page carries, .bin and .wasm are, and its line says so.
+    expect([kindOf('a.riv'), kindOf('a.bin') !== null, kindOf('rive.wasm') !== null]).toEqual([null, true, true]);
+    expect(LIBRARIES.find((l) => l.name === 'Rive')!.note).toMatch(/setWasmUrl.*\.bin/);
+    // An effect exported as a module goes up as one of the page's own files, and its line says which three.js it met.
+    const vfx = SESSION.find((t) => t.name === 'Eteru ThreeJS VFX')!;
+    expect(kindOf('fx/swell.mjs')).not.toBeNull();
+    expect(`${vfx.gives} ${vfx.get} ${vfx.note}`).toMatch(/\.mjs[\s\S]*threejs-module[\s\S]*three\.js tiffin serves/);
+    // Licences that are not the usual are said.
+    const say = JSON.stringify(OPEN_TOOLS);
+    expect(say).toMatch(/not open source/);
+    expect(say).toMatch(/GPL and LGPL parts/);
+    expect(say).toMatch(/AGPL-3\.0/);
+  });
+
+  it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
+    expect(capabilitiesFor('a moon', 'motion', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
+    expect(capabilitiesFor('a moon', '3d', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
+    const line = capabilitiesFor('a moon', undefined, false).rendering!.open_tools as string;
+    expect(line).toMatch(/kind motion or 3d.*GSAP.*Playwright/);
+    expect(line.length).toBeLessThan(500);
+  });
+
+  it('a kind narrows the answer to it', () => {
+    const a = capabilitiesFor('a spinning globe', '3d', false);
+    expect(a.data).toBeUndefined();
+    expect(a.pictures).toBeUndefined();
+    expect(a.rendering!.three.addons.length).toBeGreaterThan(0);
+    expect(capabilitiesFor('quakes', 'data', false).rendering).toBeUndefined();
+  });
+});

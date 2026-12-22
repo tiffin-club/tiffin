@@ -134,7 +134,7 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     // No rail in this deployment: the keeping failed, and the tiffin waits before the next try.
     expect(w.shared.raw.prepare('SELECT key FROM held').all()).toEqual([{ key: 'keep:' + w.tiffin }]);
     // The beat ran on the same tick and wrote what it got: no weather, so not ok.
-    expect(asked.some((u) => u.startsWith('https://api.open-meteo.com/'))).toBe(true);
+    expect(asked.some((u) => u.startsWith('https://api.met.no/'))).toBe(true);
     expect(w.shared.raw.prepare('SELECT ok, code FROM beats').all()).toEqual([{ ok: 0, code: 'SOURCE' }]);
   });
 });

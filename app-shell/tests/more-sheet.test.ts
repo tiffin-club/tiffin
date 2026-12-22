@@ -1,15 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
 const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
 const more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
 
-describe('the More sheet is reached and left like a sheet (outside review 12-11)', () => {
-  it('the rail\'s third button is named for what it opens, not for one of its rows', () => {
-    expect(rail).toMatch(/aria-label="More" onClick=\{onMore\}/);
-    expect(rail).not.toMatch(/Turn this page over/);
+/*
+ * Focus's actions are the icon rail again (owner 2026-12-20, a screenshot of the eleven-row menu over the page: "미친듯이 길고
+ * 보기 않좋음 이전의 직관적인 레일 이 좋은 이유인듯"). Like, the Lounge, Share and Turn over stand beside the page; Previous and
+ * Next are gone (the sweep and the keys turn); Copy link is Share's; ⋯ keeps Favorite, Details, Hide from Mine and Delete.
+ */
+describe('Focus\'s rail, and the short menu behind its ⋯', () => {
+  it('stands beside the page with Like, Send to the Lounge, Share, Turn over and ⋯, in that order', () => {
+    const at = (s: string): number => rail.indexOf(s);
+    for (const s of ['aria-label="Like"', "'Send to the Lounge'", 'aria-label="Share"', 'aria-label="Turn over"', 'aria-label="More"']) expect(at(s)).toBeGreaterThan(-1);
+    expect(at('aria-label="Like"')).toBeLessThan(at("'Send to the Lounge'"));
+    expect(at("'Send to the Lounge'")).toBeLessThan(at('aria-label="Share"'));
+    expect(at('aria-label="Share"')).toBeLessThan(at('aria-label="Turn over"'));
+    expect(at('aria-label="Turn over"')).toBeLessThan(at('aria-label="More"'));
   });
-  it('Escape closes the sheet, and only the sheet: the talk under it stays as it was', () => {
+  it('no longer puts Previous, Next, Like or Copy link in the menu', () => {
+    expect(app).not.toMatch(/>Previous<|>Next</);
+    // Neither ⋯ carries rows of its own: a card's quick tap brings up the rail itself (owner 2026-12-20, feel.test.ts).
+    expect(app).not.toMatch(/head=\{/);
+    expect(more).not.toMatch(/Copy link|onCopy|>Share</);
+  });
+  it('Escape closes the menu, and only the menu', () => {
     expect(more).toMatch(/e\.key === 'Escape'\) \{ e\.stopPropagation\(\); onClose\(\); \}/);
     expect(more).toMatch(/addEventListener\('keydown', key, true\)/);
   });

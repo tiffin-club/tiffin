@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { unkeepable, type Look } from '../src/make/critic.js';
+import { machineFaults, oneLine, unkeepable, type Look } from '../src/make/critic.js';
 import { failed, keepable, verdictOf, GATES } from '../src/make/verdict.js';
 
 /*
@@ -15,10 +16,10 @@ describe('the five gates are judged in one place', () => {
   it('keeps a page no gate failed, and names the ones that did', () => {
     const g = verdictOf({ html: HTML, look: look(), now: 1 });
     expect(g).toEqual({ g1: 'pass', g2: 'pass', g3: 'pass', g4: 'unchecked', g5: 'pass', says: [], at: 1 });
-    expect(keepable(g)).toBe(true);
+    expect(keepable(g, look())).toBe(true);
     expect(failed(g)).toEqual([]);
-    const bad = verdictOf({ html: HTML, look: look({ errors: ['TypeError: m is undefined at line 105: ringAt(m)'] }) });
-    expect(keepable(bad)).toBe(false);
+    const thrown = look({ errors: ['TypeError: m is undefined at line 105: ringAt(m)'] }), bad = verdictOf({ html: HTML, look: thrown });
+    expect(keepable(bad, thrown)).toBe(false);
     expect(failed(bad)).toEqual(['g2']);
   });
 
@@ -68,7 +69,8 @@ describe('the five gates are judged in one place', () => {
     ];
     for (const l of refused) {
       expect(unkeepable(l)).toBe(true);
-      expect(keepable(verdictOf({ html: HTML, look: l }))).toBe(false);
+      // A canvas drawn under its box's resolution plays: advice, on every page (one standard, 12-21).
+      if (!l.defects?.some((x) => x.kind === 'CANVAS_SCALE')) expect(keepable(verdictOf({ html: HTML, look: l }), l)).toBe(false);
     }
     expect(GATES).toHaveLength(5);
   });
@@ -97,5 +99,31 @@ describe('the five gates are judged in one place', () => {
     for (const x of [d('TEXT_OVERLAP', '80×30px over "caption"'), d('IMG_CROPPED', '40% of the picture'), d('LOW_CONTRAST', '2.1:1'), d('OFF_SCREEN', '8px', 'Duo folded front')])
       expect(verdictOf({ html: HTML, look: look({ defects: [x] }) }).g5, x.kind + ' ' + x.at).toBe('pass');
     expect(verdictOf({ html: HTML, look: look({ smoke: true, defects: [d('OFF_SCREEN', '8px')] }) }).g5).toBe('unchecked');
+  });
+});
+
+describe('a person\'s own page is refused only for what does not play (12-21, Deep Time)', () => {
+  // A canvas drawn at a low resolution and a heavy frame play: they are advice on someone's own page, never why it is refused.
+  const scale = d('CANVAS_SCALE', 'main canvas: 682×1477 of buffer for 390×844 at dpr 2');
+  it('keeps an under-buffered main canvas and a frame over budget, and still refuses a throw or a blank canvas', () => {
+    for (const l of [look({ defects: [scale] }), look({ frameMs: 511.9 }), look({ defects: [scale], frameMs: 511.9 })]) {
+      expect(keepable(verdictOf({ html: HTML, look: l }), l)).toBe(true);
+    }
+    for (const l of [look({ errors: ['boom'] }), look({ defects: [d('CANVAS_BLANK', 'x')] })]) expect(keepable(verdictOf({ html: HTML, look: l }), l)).toBe(false);
+    // tiffin's own pages are held to the same and no more (one standard, 12-21): there is no second judge.
+    const src = readFileSync(new URL('../src/make/verdict.ts', import.meta.url), 'utf8');
+    expect(src.match(/export const \w*[kK]eepable/g)).toEqual(['export const keepable']);
+    // The maker repairs toward all five before it uploads, and its upload is kept or refused at the same gate as anyone's.
+    expect(readFileSync(new URL('../src/page/make.ts', import.meta.url), 'utf8')).toMatch(/fails: \(h, l\) => !clean\(verdictOf\(\{ html: h, look: l \}\)\)/);
+    expect(readFileSync(new URL('../src/make/inspect.ts', import.meta.url), 'utf8')).not.toMatch(/strict/);
+  });
+  it('gives the canvas fix whole, for any canvas first, with three.js named as one way', () => {
+    const line = oneLine(look({ defects: [{ ...scale, css: 'width:390px; height:844px; display:block; position:absolute; inset:0; touch-action:none; image-rendering:auto' }] }))!;
+    expect(line).toMatch(/^set the canvas's width and height to its box times min\(devicePixelRatio, 2\)/);
+    expect(line).toContain('renderer.setPixelRatio');
+    expect(line.indexOf('layout defect')).toBeGreaterThan(line.indexOf('renderer.setSize'));
+  });
+  it('says the frame time is advice, measured without a GPU', () => {
+    expect(machineFaults(look({ frameMs: 511.9 })).join('\n')).toMatch(/advice.*without a GPU/);
   });
 });

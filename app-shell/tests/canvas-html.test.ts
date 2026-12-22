@@ -1,0 +1,141 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it } from 'vitest';
+import { CANVAS_CLIENT, usesHtmlInCanvas, withCanvas } from '../src/play/canvas.js';
+import { canvasModule } from '../scripts/build-bridge.mjs';
+
+/*
+ * HTML-in-Canvas (a page draws its own DOM into a canvas: <canvas layoutsubtree> / content="drawable", requestPaint and
+ * the paint event, updateElementGeometry, texElementSubImage2D, drawElementImage) lives only in Chromium. On an iPhone
+ * every browser is WebKit, which neither draws nor hit-tests a canvas's children, so such a page showed nothing there
+ * (staging "Exploded View", owner 2026-12-21). tiffin gives the pages it plays a polyfill where the browser lacks the API;
+ * the page's own code is untouched. Real Chromium with the API switched off in the engine stands in for WebKit.
+ */
+let chromium: { launch: (o?: unknown) => Promise<any> } | null = null;
+try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { /* not installed */ }
+
+describe('which pages get it', () => {
+  it('a page that draws its DOM into a canvas gets it in its head, ahead of its own scripts', () => {
+    const html = '<!doctype html><html><head><title>x</title><script>var a=1</script></head><body><canvas layoutsubtree><div>hi</div></canvas><script>c.requestPaint()</script></body></html>';
+    const out = withCanvas(html);
+    expect(out.indexOf(CANVAS_CLIENT)).toBeGreaterThan(out.indexOf('<head>'));
+    expect(out.indexOf(CANVAS_CLIENT)).toBeLessThan(out.indexOf('<script>var a=1'));
+  });
+  it('each generation of the API is seen', () => {
+    for (const s of ['<canvas layoutsubtree>', '<canvas content="drawable">', 'gl.texElementImage2D(', 'gl.texElementSubImage2D(', 'ctx.drawElementImage(', 'canvas.requestPaint()', 'canvas.updateElementGeometry(', 'q.copyElementImageToTexture('])
+      expect(usesHtmlInCanvas(s), s).toBe(true);
+  });
+  it('a page that does not use it is served as it was', () => {
+    const html = '<!doctype html><html><head></head><body><canvas id=c></canvas><script>c.getContext("2d").drawImage(img,0,0)</script></body></html>';
+    expect(withCanvas(html)).toBe(html);
+  });
+  it('the served string is the readable source, built', () => {
+    expect(canvasModule()).toContain(JSON.stringify(CANVAS_CLIENT));
+  });
+});
+
+// A page as an agent writes one for the API: drawables in a canvas, drawn with WebGL and 2D, moved with updateElementGeometry.
+const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>
+html,body{margin:0;height:100%;background:#fff}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#card{position:absolute;left:0;top:0;width:200px;height:100px;background:rgb(255,0,0);border-radius:12px;font:20px sans-serif;color:#fff;padding:10px;box-sizing:border-box}
+#card b{letter-spacing:.1em;text-transform:uppercase}
+#knob{position:absolute;left:0;top:120px;width:80px;height:40px;background:rgb(0,0,255)}
+</style></head><body>
+<canvas id="c" content="drawable" layoutsubtree>
+  <div id="card" drawable><b>hello</b> <input id="f" value="typed" style="width:80px"></div>
+  <button id="knob" drawable>go</button>
+</canvas>
+<script>
+window.log = { paints: 0, changed: [], targets: [], ro: 'none' };
+var c = document.getElementById('c'), card = document.getElementById('card'), knob = document.getElementById('knob');
+var gl = document.createElement('canvas').getContext('webgl2');
+var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 200, 100, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+c.addEventListener('paint', function (e) {
+  log.paints++; log.changed.push((e.changedElements || []).map(function (x) { return x.id; }));
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, card, { width: 200, height: 100 });
+  var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  var px = new Uint8Array(4); gl.readPixels(100, 5, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); log.gl = Array.from(px);
+  var ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawElementImage(card, 300, 0); ctx.drawElementImage(knob, 300, 200);
+  log.d2 = Array.from(ctx.getImageData(310, 50, 1, 1).data); log.d2knob = Array.from(ctx.getImageData(306, 206, 1, 1).data);
+});
+c.addEventListener('pointerdown', function (e) { log.targets.push(e.target.id || e.target.tagName); }, true);
+try { new ResizeObserver(function () {}).observe(c, { box: 'device-pixel-content-box' }); log.ro = 'ok'; } catch (e) { log.ro = String(e); }
+c.width = innerWidth; c.height = innerHeight;
+c.updateElementGeometry(knob, { canvasTransform: new DOMMatrix([1, 0, 0, 1, 40, 300]) });
+c.requestPaint();
+</script></body></html>`;
+
+const WEBKIT = { args: ['--disable-blink-features=CanvasDrawElement'] };
+// Safari rejects the device-pixel box; Chromium does not, so the stand-in rejects it too.
+const SAFARI_RO = `(() => { const o = ResizeObserver.prototype.observe; ResizeObserver.prototype.observe = function (t, opt) { if (opt && opt.box === 'device-pixel-content-box') throw new TypeError('box'); return o.call(this, t, opt); }; })()`;
+
+describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no HTML-in-Canvas', () => {
+  const open = async (launch: unknown, html: string, init?: string) => {
+    const browser = await chromium!.launch(launch);
+    const page = await browser.newPage({ viewport: { width: 600, height: 500 } });
+    if (init) await page.addInitScript(init);
+    await page.setContent(html);
+    await page.waitForFunction('window.log && window.log.paints > 0', null, { timeout: 5000 }).catch(() => {});
+    return { browser, page };
+  };
+
+  it('paints, draws what the page asks for, and moves what the pointer hits', async () => {
+    const { browser, page } = await open(WEBKIT, withCanvas(PAGE), SAFARI_RO);
+    try {
+      const log = await page.evaluate('window.log');
+      expect(log.paints).toBeGreaterThan(0);
+      expect(log.changed[0]).toEqual(expect.arrayContaining(['card', 'knob']));
+      expect(log.gl.slice(0, 3)).toEqual([255, 0, 0]);       // the card's red, in the WebGL texture
+      expect(log.d2.slice(0, 3)).toEqual([255, 0, 0]);       // and in the 2D canvas
+      expect(log.d2knob.slice(0, 3)).toEqual([0, 0, 255]);
+      expect(log.ro).toBe('ok');                             // the device-pixel box falls back to the content box
+      // As natively, unsized it covers its CSS size in the canvas's own pixels: a canvas of twice the pixels, twice as wide.
+      expect(await page.evaluate(`(() => { const c = document.getElementById('c'); c.width = innerWidth * 2; c.height = innerHeight * 2; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+        x.drawElementImage(document.getElementById('knob'), 0, 0); return [x.getImageData(150, 40, 1, 1).data[2], x.getImageData(170, 40, 1, 1).data[2]]; })()`)).toEqual([255, 0]);
+      // The knob was moved to (40, 300): the pointer finds it there, and the canvas hears the press with the knob as target.
+      expect(await page.evaluate('document.elementFromPoint(60, 310).id')).toBe('knob');
+      await page.mouse.click(60, 310);
+      expect(await page.evaluate('window.log.targets')).toEqual(['knob']);
+      // A change inside a drawable paints it again, and names it.
+      await page.waitForTimeout(300);
+      const before = await page.evaluate('window.log.changed.length');
+      await page.evaluate("document.querySelector('#card b').textContent = 'again'");
+      await page.waitForFunction(`window.log.changed.slice(${before}).some(function (c) { return c.length === 1 && c[0] === "card"; })`, null, { timeout: 3000 });
+    } finally { await browser.close(); }
+  });
+
+  it('a focused field blinks its caret, and every blink is a paint of its drawable, as natively; no field, no paints', async () => {
+    const { browser, page } = await open(WEBKIT, withCanvas(PAGE), SAFARI_RO);
+    try {
+      await page.waitForTimeout(300);
+      const quiet = await page.evaluate('window.log.paints');
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate('window.log.paints')).toBe(quiet);          // nothing changes, nothing paints
+      await page.evaluate("document.getElementById('f').focus()");
+      await page.waitForTimeout(300);
+      const lit = await page.evaluate('window.log.changed.length');
+      await page.waitForTimeout(1700);                                       // three blinks or so
+      const blinks = await page.evaluate(`window.log.changed.slice(${lit})`) as string[][];
+      expect(blinks.length).toBeGreaterThanOrEqual(2);
+      expect(blinks.length).toBeLessThanOrEqual(5);                          // a blink's pace, not a loop
+      expect(blinks.every((c) => c.length === 1 && c[0] === 'card')).toBe(true);
+      await page.evaluate("document.getElementById('f').blur()");
+      await page.waitForTimeout(800);
+      const out = await page.evaluate('window.log.paints');
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate('window.log.paints')).toBe(out);            // blurred, it stops
+    } finally { await browser.close(); }
+  }, 20000);
+
+  it('stays out of the way where the browser has it', async () => {
+    const { browser, page } = await open({}, withCanvas(PAGE));
+    try {
+      expect(await page.evaluate('HTMLCanvasElement.prototype.requestPaint.toString()')).toContain('[native code]');
+      expect(await page.evaluate("document.querySelector('[data-tiffin-canvas]')")).toBeNull();
+    } finally { await browser.close(); }
+  });
+});

@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type JSX, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
+import { cornerOf, DOUBLE_MS, footShrinks, isDouble, thrownOff, type Corner } from './mini.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
  * sandboxed with no popups, so its bridge asks the app: postMessage({tiffin:'open', url}), only for a person's tap.
  *   - A YouTube video, a playlist, Spotify, Apple Music and SoundCloud play in the app's own player curtain. It comes down from the
- *     top and the whole app steps down under it, still in use. It plays at once: the person tapped to
- *     watch. It keeps playing from page to page. A tap on the app below, or a pull on its grip, lifts it away and the
- *     app comes back up while the episode goes on; the tab left at the top brings it back. A YouTube address's start (&t=) is where it starts. Media streams from its owner; tiffin keeps none.
+ *     top, full width with no bezel and no grip, and the whole app steps down under it, still in use. It plays at once:
+ *     the person tapped to watch, so the frame is there at the tap, not after asking whether it may play elsewhere. It
+ *     keeps playing from page to page. A pull up on it (or Escape, or the system's back) shrinks it to a small window that
+ *     floats over the app and goes on playing (owner 2026-12-20: "유튜브 앱인앱"); the window goes to whichever corner it is
+ *     let go near, a throw off the screen ends it, and a tap brings the curtain back. A tap on the app below does nothing to it. A YouTube address's start (&t=) is where it starts. Media streams from its owner; tiffin keeps none.
  *   - Full screen is sideways, as in YouTube's own app. An iPhone's own full screen stays upright under the
  *     rotation lock, so YouTube's button is off (fs=0) and the app's, in the same corner, turns the curtain sideways.
  *   - Every other https link opens at once in the in-app browser (on a home-screen app, window.open is the system's
@@ -19,8 +22,6 @@ import { backCloses, OUT } from './opener.js';
 
 const NAME = { video: 'YouTube', youtube: 'YouTube', spotify: 'Spotify', apple: 'Apple Music', soundcloud: 'SoundCloud' } as const;
 const CORNER_MS = 3000;
-/** An iPhone with a Dynamic Island, by its screen's height in points: nothing is drawn under the island. */
-const ISLAND = typeof navigator !== 'undefined' && /iPhone/.test(navigator.userAgent) && [852, 874, 912, 932, 956].includes(Math.max(screen.width, screen.height));
 
 type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
 
@@ -39,10 +40,14 @@ function sc(w: Window, method: string, value?: string): void {
 export function Player(): JSX.Element | null {
   const [media, setMedia] = useState<Media | null>(null);
   const [link, setLink] = useState<string | null>(null);
-  const [tucked, setTucked] = useState(false);
-  const [drag, setDrag] = useState(0);
+  // mini: the small window floating over the app; corner: where it stands; move: the finger carrying it, in pixels.
+  const [mini, setMini] = useState(false), [corner2, setCorner2] = useState<Corner>('tr'), [wide, setWide] = useState(false);
+  const lastTap = useRef(0), tapT = useRef<number | undefined>(undefined);
+  const [drag, setDrag] = useState(0), [move2, setMove2] = useState<{ x: number; y: number } | null>(null);
+  const carry = useRef<{ x: number; y: number; moved: boolean } | null>(null), flipFrom = useRef<{ x: number; y: number } | null>(null);
   const [full, setFull] = useState(false), [paused, setPaused] = useState(false), [corner, setCorner] = useState(false);
-  const asker = useRef<Window | null>(null), player = useRef<HTMLIFrameElement | null>(null), pull = useRef<number | null>(null);
+  const asker = useRef<Window | null>(null), player = useRef<HTMLIFrameElement | null>(null);
+  const pull = useRef<{ y: number; dy: number; moved: boolean; pts: [number, number][] } | null>(null);
   const curtain = useRef<HTMLDivElement | null>(null), cornerT = useRef<number | undefined>(undefined);
   const unmuted = useRef(0), rescued = useRef(false);
 
@@ -74,7 +79,8 @@ export function Player(): JSX.Element | null {
     }, 0); };
     addEventListener('blur', touched); return () => removeEventListener('blur', touched);
   }, [media]);
-  useEffect(() => { if (!media) { setFull(false); setPaused(false); } rescued.current = false; unmuted.current = 0; }, [media]);
+  useEffect(() => { if (!media) { setFull(false); setPaused(false); setWide(false); } rescued.current = false; unmuted.current = 0; }, [media]);
+  useEffect(() => () => clearTimeout(tapT.current), []);
   useEffect(() => { document.body.toggleAttribute('data-player-full', full); }, [full]);
   useEffect(() => {
     // Where an address goes, whoever asked: a page's frame (which then hears the player's time) or the app (src/opener.ts).
@@ -85,9 +91,9 @@ export function Player(): JSX.Element | null {
         if (w) { try { w.opener = null; } catch { /* other origin */ } return; }
         setLink(o.url); return;
       }
-      asker.current = from; setTucked(false);
+      asker.current = from; setMini(false);
       if (o.kind === 'audio') { setMedia(o); return; }
-      // Whether its owner lets it play elsewhere: until the answer comes the frame waits, then plays or hands over.
+      // It plays at once; whether its owner lets it play elsewhere is asked beside it, and a no hands it over to YouTube.
       setMedia({ ...o, embed: undefined });
       const mine = (cur: Media | null): boolean => cur?.kind === 'video' && cur.id === o.id;
       void fetch(`/api/youtube/${o.id}`).then((r) => r.json() as Promise<{ embeddable?: boolean }>)
@@ -119,25 +125,38 @@ export function Player(): JSX.Element | null {
   useEffect(() => {
     const root = document.documentElement;
     document.body.toggleAttribute('data-player', Boolean(media));
-    document.body.toggleAttribute('data-ptab', Boolean(media && tucked && !ISLAND));
-    document.body.toggleAttribute('data-player-open', Boolean(media && !tucked));
-    if (!media || tucked) { root.style.setProperty('--player-h', '0px'); return; }
+    document.body.toggleAttribute('data-player-open', Boolean(media && !mini));
+    if (!media || mini) { root.style.setProperty('--player-h', '0px'); return; }
     const el = curtain.current; if (!el) return;
     // sideways full screen covers everything: the app stays where the curtain left it
     const read = (): void => { if (el.dataset.full !== 'true') root.style.setProperty('--player-h', el.offsetHeight + 'px'); };
     read();
     const ro = new ResizeObserver(read); ro.observe(el);
     return () => ro.disconnect();
-  }, [media, tucked]);
+  }, [media, mini]);
   // The system's back (a phone's gesture or button) closes the sheet, then lifts the player away (src/opener.ts).
-  const up_ = Boolean(media) && !tucked;
+  useLayoutEffect(() => {
+    const from = flipFrom.current, el = curtain.current; flipFrom.current = null;
+    if (!from || !el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const b = el.getBoundingClientRect();
+    el.animate?.([{ translate: `${from.x - b.left}px ${from.y - b.top}px` }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+  }, [corner2]);
+  // Turned wide or back, it grows from its corner: a scale from the old width to the new (nothing in its layout is animated).
+  const wasW = useRef(0);
+  useLayoutEffect(() => {
+    const el = curtain.current; if (!el || !mini) { wasW.current = 0; return; }
+    const from = wasW.current, w = el.offsetWidth; wasW.current = w;
+    if (!from || from === w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate?.([{ scale: String(from / w) }, { scale: '1' }], { duration: 320, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+  }, [wide, mini]);
+  const up_ = Boolean(media) && !mini;
   useEffect(() => (link ? backCloses(() => setLink(null)) : undefined), [link]);
-  useEffect(() => (up_ ? backCloses(() => { setFull(false); setTucked(true); }) : undefined), [up_]);
+  useEffect(() => (up_ ? backCloses(() => { setFull(false); setMini(true); }) : undefined), [up_]);
   useEffect(() => {
     if (!media && !link) return;
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { if (link) setLink(null); else if (full) leaveFull(); else setTucked(true); } };
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { if (link) setLink(null); else if (full) leaveFull(); else if (!mini) setMini(true); } };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
-  }, [media, link, full]);
+  }, [media, link, full, mini]);
 
   const sheet = link && createPortal(<div className="out" role="dialog" aria-label="Link">
     <button className="out-veil" type="button" aria-label="Close" onClick={() => setLink(null)} />
@@ -148,7 +167,7 @@ export function Player(): JSX.Element | null {
   if (!media) return sheet || null;
 
   const name = media.kind === 'video' ? NAME.video : NAME[media.from];
-  const shown = media.kind === 'audio' || media.embed === true;
+  const shown = media.kind === 'audio' || media.embed !== false;
   // The person tapped to watch, so it plays at once: YouTube by its own autoplay and a playVideo command,
   // then unmuted; Spotify and SoundCloud by their embeds' play commands. Where the phone answers the unmute by pausing, it plays on muted.
   const started = (): void => {
@@ -164,30 +183,65 @@ export function Player(): JSX.Element | null {
     }, ms);
     else if (media.from === 'spotify') for (const ms of [300, 1200]) setTimeout(() => player.current?.contentWindow?.postMessage({ command: 'play' }, 'https://open.spotify.com'), ms);
   };
-  // The grip at the curtain's foot lifts it away (a pull up or a tap); the tab left at the top brings it back.
-  const down = (e: RPointerEvent): void => { pull.current = e.clientY; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
-  const move = (e: RPointerEvent): void => { if (pull.current !== null) setDrag(Math.max(-160, Math.min(0, e.clientY - pull.current))); };
-  const up = (): void => { if (pull.current === null) return; pull.current = null; if (drag < -36 || Math.abs(drag) < 6) setTucked(true); setDrag(0); };
+  // A tap on the curtain's foot, or a pull up on it, shrinks it to the small window. The pull is kept in a ref: a flick let go
+  // before the next draw is still read whole.
+  const down = (e: RPointerEvent): void => { pull.current = { y: e.clientY, dy: 0, moved: false, pts: [[e.timeStamp, e.clientY]] }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
+  const move = (e: RPointerEvent): void => {
+    const p = pull.current; if (!p) return;
+    if (Math.abs(e.clientY - p.y) > 8) p.moved = true;
+    p.dy = Math.max(-200, Math.min(0, e.clientY - p.y)); p.pts.push([e.timeStamp, e.clientY]);
+    while (p.pts.length > 2 && e.timeStamp - p.pts[0]![0] > 100) p.pts.shift();
+    setDrag(p.dy);
+  };
+  const up = (e: RPointerEvent): void => {
+    const p = pull.current; pull.current = null; setDrag(0);
+    if (!p || e.type === 'pointercancel') return;
+    const a = p.pts[0]!, b = p.pts[p.pts.length - 1]!, v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
+    const el = curtain.current;
+    if (footShrinks(p.dy, v, el?.offsetHeight ?? 0, p.moved)) setMini(true);
+  };
+  // The small window: carried by the finger, let go near a corner it goes there; thrown off the screen it ends; a tap grows it back;
+  // a double tap turns it wide (the phone's width) or back.
+  const hold = (e: RPointerEvent): void => { carry.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); };
+  const carryOn = (e: RPointerEvent): void => {
+    const c = carry.current; if (!c) return;
+    const x = e.clientX - c.x, y = e.clientY - c.y;
+    if (!c.moved && Math.hypot(x, y) < 8) return;
+    c.moved = true; setMove2({ x, y });
+  };
+  const letGo = (): void => {
+    const c = carry.current; carry.current = null; if (!c) return;
+    if (!c.moved) {
+      setMove2(null); const now = Date.now();
+      if (isDouble(lastTap.current, now)) { clearTimeout(tapT.current); lastTap.current = 0; setWide((w) => !w); return; }
+      lastTap.current = now; clearTimeout(tapT.current);
+      tapT.current = window.setTimeout(() => { lastTap.current = 0; setMini(false); }, DOUBLE_MS);
+      return;
+    }
+    const box = curtain.current?.getBoundingClientRect(); setMove2(null);
+    if (!box) return;
+    const W = innerWidth, H = innerHeight, cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    if (thrownOff(box, W)) { setMedia(null); setMini(false); return; }
+    // It glides from where it was let go to its corner (a transform from the old place to the new: nothing in its layout moves).
+    flipFrom.current = { x: box.left, y: box.top };
+    setCorner2(cornerOf(cx, cy, W, H));
+  };
   return <>{sheet}{createPortal(<>
-    {!tucked && !full && <button className="pc-catch" type="button" aria-label="Back to the app" onClick={() => setTucked(true)} />}
-    <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-away={tucked} data-full={full} ref={curtain}
-      style={drag ? { translate: `0 ${drag}px`, transition: 'none' } : undefined}>
+    <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-mini={mini} data-wide={wide} data-corner={corner2} data-full={full} ref={curtain}
+      style={drag ? { translate: `0 ${drag}px`, transition: 'none' } : move2 ? { translate: `${move2.x}px ${move2.y}px`, transition: 'none' } : undefined}>
       <div className="pc-stage">
-        {media.kind === 'video' && media.embed === undefined && <div className="pc-frame" role="status" aria-busy="true" aria-label="Loading video" />}
         {shown && <div className="pc-frame" style={media.kind === 'audio' && media.h ? { height: media.h } : undefined}>
           <iframe ref={player} src={playerSrc(media, location.origin)} title={name} onLoad={started} referrerPolicy="strict-origin-when-cross-origin"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen />
-          {media.kind === 'video' && <button className="pc-full" type="button" data-shown={corner || paused}
+          {media.kind === 'video' && !mini && <button className="pc-full" type="button" data-shown={corner || paused}
             aria-label={full ? 'Back to the player' : 'Full screen'} onClick={full ? leaveFull : goFull}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>}</div>}
         {media.kind === 'video' && media.embed === false && <a className="pc-out" href={media.url} target="_blank" rel="noopener noreferrer" onClick={() => setMedia(null)}>Watch on YouTube</a>}
       </div>
-      <div className="pc-grip" role="button" tabIndex={0} aria-label="Lift the player away" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setTucked(true); }}><i /></div>
+      {!mini && !full && <div className="pc-pull" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />}
+      {mini && <button className="pc-hit" type="button" aria-label={`Show the ${name} player`} onPointerDown={hold} onPointerMove={carryOn} onPointerUp={letGo} onPointerCancel={letGo}
+        aria-keyshortcuts="W" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setMini(false); else if (e.key === 'w' || e.key === 'W') setWide((w) => !w); }} />}
     </div>
-    {tucked && (ISLAND
-      ? <button className="pc-isle" type="button" aria-label={`Show the ${name} player`} onClick={() => setTucked(false)} />
-      : <button className="pc-tab" type="button" aria-label={`Show the ${name} player`} onClick={() => setTucked(false)}><span className="pc-eq" aria-hidden="true"><i /><i /><i /></span></button>)}
   </>, document.body)}</>;
 }

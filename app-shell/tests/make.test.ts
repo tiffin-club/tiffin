@@ -10,6 +10,7 @@ import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
 import { briefKitOf } from '../src/make/briefkit.js';
 import { floorPage } from './floor.js';
+import { METEO } from './assets.js';
 
 /*
  * tiffin's own agent making a tiffin in the app: sources found and proven, the upkeep and character agreed, and a
@@ -30,8 +31,8 @@ const web = { asked: [] as string[], get: async (u: string): Promise<Response> =
   web.asked.push(u);
   if (u.startsWith('https://news.google.com/rss/search')) return new Response('<rss><channel><item><title>HBM4 orders double</title><link>https://news.google.com/a/1</link><pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>');
   if (u === 'https://semi.example/rss') return new Response('<rss><channel><item><title>New 2nm line in Kumamoto</title><link>https://semi.example/k</link></item></channel></rss>');
-  if (u.startsWith('https://geocoding-api.open-meteo.com/')) return Response.json({ results: [{ name: 'Lisbon', latitude: 38.7167, longitude: -9.1333, country: 'Portugal' }] });
-  if (u.startsWith('https://api.open-meteo.com/')) return Response.json({ daily: { time: [TODAY], weather_code: [1], temperature_2m_max: [17], temperature_2m_min: [9], precipitation_probability_max: [10] } });
+  if (u.startsWith('https://nominatim.openstreetmap.org/search?')) return Response.json([{ name: 'Lisbon', lat: '38.7167', lon: '-9.1333', address: { country: 'Portugal', country_code: 'pt' } }]);
+  if (u.startsWith('https://api.met.no/weatherapi/locationforecast/2.0/')) return Response.json(METEO);
   return new Response('', { status: 404 });
 } };
 
@@ -308,9 +309,15 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(w.shared.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 
-  it('finds a place named in the person\'s language, and reads tiffin\'s own feed again when it did not answer once', async () => {
-    expect((await placeNamed('리스본', async (u) => { web.asked.push(u); return Response.json({ results: [{ name: '리스본', latitude: 38.72, longitude: -9.15, country: '포르투갈' }] }); }, 'ko-KR'))!.lat).toBe(38.72);
-    expect(web.asked.at(-1)).toContain('language=ko');
+  it('finds a place named in the person\'s language, with a manual redirect that refuses a 302, and reads tiffin\'s own feed again when it did not answer once', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const geo = async (u: RequestInfo | URL, init?: RequestInit): Promise<Response> => { web.asked.push(String(u)); inits.push(init); return Response.json([{ name: '리스본', lat: '38.72', lon: '-9.15', address: { country: '포르투갈' } }]); };
+    expect((await placeNamed('리스본', geo, 'ko-KR'))!.lat).toBe(38.72);
+    expect(web.asked.at(-1)).toContain('accept-language=ko');
+    expect(inits.at(-1)?.redirect).toBe('manual');
+    expect(inits.at(-1)?.redirect).not.toBe('error'); // workerd throws on redirect: 'error'
+    // Under redirect: 'manual' a 302 is returned rather than thrown: placeNamed refuses it and never follows.
+    expect(await placeNamed('리스본', async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/next' } }), 'ko-KR')).toBeNull();
     let busy = 1;
     const flaky = async (u: string): Promise<Response> => (u.startsWith('https://news.google.com/') && busy-- > 0 ? new Response('', { status: 503 }) : web.get(u));
     const s = await findSources('tracking', 'AI chip supply chain', null, model({ sources: [] }, []).rails, flaky, 'ko');
@@ -319,18 +326,18 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
 
   it('makes a travel tiffin from the place\'s own forecast, and its page may ask where the person is', async () => {
     const w = await world();
-    const spot = (title: string) => ({ title, why: 'Dry mornings this week, and quiet before ten.', source: 'https://api.open-meteo.com/' });
+    const spot = (title: string) => ({ title, why: 'Dry mornings this week, and quiet before ten.', source: 'https://api.met.no/' });
     const html = floorPage('<button onclick="here()">Here</button><script>function here(){ parent.postMessage({ tiffin: \'locate\' }, \'*\'); }</script>');
     const m = model({ sources: [] }, [{ title: 'Lisbon', html, data: { asOf: TODAY, place: { name: 'Lisbon', lat: 38.72, lon: -9.13 }, items: [spot('Alfama at 9'), spot('Belém by tram'), spot('Sintra on the dry day')] } }]);
     const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'Lisbon', character: 'travel' }, m.rails, web.get);
     expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
-    expect(m.sent.at(-1)!.user).toContain('"daily.temperature_2m_max":[17]');
+    expect(m.sent.at(-1)!.user).toContain('"properties.timeseries.0.data.instant.details.air_temperature":1.6');
     const t = (await tiffinFor(w.shared.db, 'p1', { subject: 'Lisbon' })) as { upkeep: { sources: { url: string }[] } };
-    expect(t.upkeep.sources[0]!.url).toContain('latitude=38.72&longitude=-9.13');
+    expect(t.upkeep.sources[0]!.url).toContain('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.72&lon=-9.13');
   });
 
   describe('a travel page the model wrote is held to the stage floor and played before it is kept', () => {
-    const spot = (title: string) => ({ title, why: 'Dry mornings this week, and quiet before ten.', source: 'https://api.open-meteo.com/' });
+    const spot = (title: string) => ({ title, why: 'Dry mornings this week, and quiet before ten.', source: 'https://api.met.no/' });
     const data = { asOf: TODAY, place: { name: 'Lisbon', lat: 38.72, lon: -9.13 }, items: [spot('Alfama at 9'), spot('Belém by tram'), spot('Sintra on the dry day')] };
     const good = floorPage('<button onclick="here()">Here</button><script>function here(){}</script>');
     const linear = floorPage('', '<style>h1{animation:up 1s linear}</style>');

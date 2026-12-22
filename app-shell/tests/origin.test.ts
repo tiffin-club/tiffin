@@ -15,7 +15,6 @@ import { d1 } from './d1.js';
  */
 const ORIGIN = 'https://staging.tiffin.club';
 const HTML = '<!doctype html><html><head><title>t</title></head><body><h1>Banff</h1><a href="https://example.com/x">source</a></body></html>';
-const { Info } = (await import(/* @vite-ignore */ new URL('../web/src/Rail.tsx', import.meta.url).href)) as { Info: (p: Record<string, unknown>) => null };
 
 function r2() {
   const kept = new Map<string, string>();
@@ -64,11 +63,6 @@ describe('a page says where it came from', () => {
     expect(await linked(cur)).not.toHaveProperty('uploaded');
   });
 
-  it('its foot says Uploaded beside its tiffin, and only for such a page', () => {
-    const at = (uploaded?: true) => renderToStaticMarkup(createElement(Info, { pages: [{ id: 'pg_1', title: 'T', tiffin: 'Sea', color: '#123', likes: 0, ...(uploaded ? { uploaded } : {}) }], at: 0 }));
-    expect(at(true)).toContain('<span class="uploaded">Uploaded</span>');
-    expect(at()).not.toContain('Uploaded');
-  });
 
   it('pages made before it are given their origin from their first revision', () => {
     const sql = readFileSync(new URL('../migrations/0033_page_origin.sql', import.meta.url), 'utf8');

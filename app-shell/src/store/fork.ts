@@ -1,4 +1,5 @@
 import { linkKey, linkOpens, type LinkEnv } from '../page/link.js';
+import { shownName, shownPicture } from '../account/shown.js';
 import { goOf } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
@@ -84,7 +85,7 @@ export async function forkTiffin(env: ForkEnv, personId: string, page: unknown, 
  * of this place, or one whose link the person holds (src/page/link.ts): saved by a link, it stays while that link lives.
  */
 async function keepPage(env: ForkEnv, personId: string, id: string, key: string | null): Promise<[unknown, number]> {
-  const r = await env.DB!.prepare('SELECT p.id, p.made_by, p.lounge_at, p.link_gen, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.hidden_at IS NULL')
+  const r = await env.DB!.prepare('SELECT p.id, p.made_by, p.lounge_at, p.link_gen, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.hidden_at IS NULL')
     .bind(id, env.PLACE ?? '').first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number; subject: string }>();
   const linked = r && r.lounge_at === null && r.made_by !== personId ? await linkOpens(env, r, key) : false;
   if (!r || (r.lounge_at === null && !linked && r.made_by !== personId)) return [{ error: 'NOT_FOUND' }, 404];
@@ -98,7 +99,7 @@ export const RECEIVED = 'Received';
 
 /** The pages the person saved, newest first, while each is in the Lounge or the link it was saved by lives; that link's key goes with it, so it plays. */
 export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
-  const rows = (await env.DB!.prepare('SELECT p.id, p.title, p.color, p.cover, p.updated_at, p.lounge_at, p.link_gen, k.gen, t.upkeep FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.hidden_at IS NULL AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0)) ORDER BY k.at DESC LIMIT 24')
+  const rows = (await env.DB!.prepare('SELECT p.id, p.title, p.color, p.cover, p.updated_at, p.lounge_at, p.link_gen, k.gen, t.upkeep FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.hidden_at IS NULL AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0)) ORDER BY k.at DESC LIMIT 24')
     .bind(personId, env.PLACE ?? '').all<{ id: string; title: string; color: string; cover: string | null; updated_at: number; lounge_at: number | null; link_gen: number; gen: number | null; upkeep: string | null }>()).results;
   return Promise.all(rows.map(async (r) => {
     const key = r.gen !== null && r.gen === r.link_gen ? await linkKey(env, r.id, r.gen) : null;
@@ -109,7 +110,7 @@ export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageI
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */
 export async function forkPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
   // Each fork carries the mark of the curator who published the store tiffin it was made from (curator.ts).
-  const rows = (await env.DB!.prepare('SELECT f.id, f.name, f.data, c.name AS by_name, c.picture AS by_picture FROM forks f LEFT JOIN tiffins t ON t.id = f.tiffin_id LEFT JOIN people c ON c.id = t.made_by WHERE f.person_id = ? ORDER BY f.made_at DESC, f.rowid DESC LIMIT 6').bind(personId).all<Row & { by_name: string | null; by_picture: string | null }>()).results;
+  const rows = (await env.DB!.prepare(`SELECT f.id, f.name, f.data, ${shownName('c')} AS by_name, ${shownPicture('c')} AS by_picture FROM forks f LEFT JOIN tiffins t ON t.id = f.tiffin_id LEFT JOIN people c ON c.id = t.made_by WHERE f.person_id = ? ORDER BY f.made_at DESC, f.rowid DESC LIMIT 6`).bind(personId).all<Row & { by_name: string | null; by_picture: string | null }>()).results;
   const copies = await Promise.all(rows.map((r) => copyOf(env, r.data).catch(() => null)));
   return rows.flatMap((r, k) => {
     const d = JSON.parse(r.data) as Kept, color = ('kit' in d ? d.kit?.color : d.color) ?? '';

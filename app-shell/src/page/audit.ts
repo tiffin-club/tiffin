@@ -2,6 +2,7 @@ import { lookAt, smokeAt, type Look } from '../make/critic.js';
 import { spendLook } from '../make/held.js';
 import { verdictOf, type Gates } from '../make/verdict.js';
 import { recordGate } from './meta.js';
+import { kindOf, lookFilesOf } from './bundle.js';
 import type { CSideEnv } from '../make/capture.js';
 
 /*
@@ -10,23 +11,18 @@ import type { CSideEnv } from '../make/capture.js';
  * is held to when it is published (src/make/inspect.ts played), and its meta keeps what the gates said now. Nothing
  * about the page changes: a page that fails stays where it is, marked.
  */
-const TYPES: Record<string, string> = { png: 'image/png', webp: 'image/webp', gif: 'image/gif', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
-
 export async function audit(env: CSideEnv & { DB: D1Database; R2: R2Bucket }, person: string, id: string): Promise<{ gates: Gates; shots: { front?: string; back?: string }; ms: number } | { error: string }> {
   const t0 = Date.now();
   const html = await (await env.R2.get(`pages/${id}/index.html`))?.text();
   if (!html) return { error: 'NOT_FOUND' };
   if (!env.CSIDE || !(await spendLook(env.DB, person))) return { error: 'LOOK_LIMIT' };
-  // Its pictures, as the look plays them (it has no address of its own there).
-  const listed = (await env.R2.list({ prefix: `pages/${id}/assets/` })).objects.slice(0, 40);
-  const files = (await Promise.all(listed.map(async (o) => {
-    const b = await env.R2.get(o.key), name = o.key.slice(`pages/${id}/assets/`.length), ext = name.split('.').pop()?.toLowerCase() ?? '';
-    if (!b || !TYPES[ext]) return null;
-    const bytes = new Uint8Array(await b.arrayBuffer());
-    let s = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { name, type: TYPES[ext]!, base64: btoa(s) };
-  }))).filter((f): f is { name: string; type: string; base64: string } => !!f);
+  // Every file it has, at its path, as the publish look sends them (src/page/bundle.ts lookFilesOf).
+  const listed = (await env.R2.list({ prefix: `pages/${id}/assets/` })).objects;
+  const assets = (await Promise.all(listed.map(async (o) => {
+    const b = await env.R2.get(o.key), name = o.key.slice(`pages/${id}/assets/`.length);
+    return b ? { name, type: b.httpMetadata?.contentType ?? kindOf(name) ?? 'application/octet-stream', bytes: new Uint8Array(await b.arrayBuffer()) } : null;
+  }))).filter((a) => a !== null);
+  const files = lookFilesOf(html, assets);
   const look: Look | null = await lookAt(env, 'audit-' + person, html, files) ?? await smokeAt(env, 'audit-' + person, html, files);
   // No box answered (C-Side down or out of its time): nothing was measured, so what the page was kept under stays.
   if (!look) return { error: 'NO_EYES' };

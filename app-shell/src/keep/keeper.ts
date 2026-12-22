@@ -5,7 +5,7 @@ import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
 import { pagesIn, patchData, placeOfTrack, publishPage, type PageEnv } from '../page/bundle.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { noNewSites, quoted, withoutUnread, type Part } from '../safety/outside.js';
-import { readSource, storedSeen, type Fetch, type Read, type Seen } from '../track/sources.js';
+import { pipeInto, readSource, storedSeen, type Fetch, type Read, type Seen } from '../track/sources.js';
 import type { Fault } from '../track/character.js';
 import { align, alignmentOf, tiffinFor } from '../track/align.js';
 import { CONTRACTS, FRESH } from '../track/character.js';
@@ -25,7 +25,7 @@ import { end, logActs, metered, openRun, rulesOf, send, stopWatch, type Act, typ
  */
 export interface KeepEnv extends PageEnv, PlanEnv, HouseEnv { DB?: D1Database; R2?: R2Bucket }
 /** quiet: nothing it reads changed and nobody spoke, so no model was asked. faults: what the checks still refused. */
-export interface Kept { tiffin: string; outcome: 'kept' | 'busy' | 'failed'; changed: number; added?: string; error?: string; quiet?: true; faults?: number; acts?: Act[] }
+export interface Kept { tiffin: string; outcome: 'kept' | 'busy' | 'failed'; changed: number; /** Pages a pipe moved, with no model asked (sources.ts pipeInto). */ piped?: number; added?: string; error?: string; quiet?: true; faults?: number; acts?: Act[] }
 
 /** Who the keeper is and what it may decide: a constant; what it reads goes fenced. */
 export const KEEP = [
@@ -94,14 +94,26 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       await release(db, due.id);
       return { tiffin: due.id, outcome: 'kept', ...k };
     };
+    // A pipe moves its page's data itself, with no model (sources.ts pipeInto): only what still has to be read is left for one.
+    let piped = 0;
+    for (const r of read) {
+      const pipe = r.source.into && r.source.page ? { into: r.source.into, page: r.source.page } : null;
+      if (!pipe || r.same || !r.text) continue;
+      const was = JSON.parse((await (await env.R2.get(`pages/${pipe.page}/data.json`))?.text()) ?? 'null') as unknown;
+      const next = pipeInto(was, r.text, pipe.into);
+      if (next === null) continue;
+      const [out] = await patchData(env, due.person, pipe.page, next, 'pipe');
+      if (!('error' in out)) piped++;
+    }
+    const left = read.filter((r) => !(r.source.into && r.source.page));
     // Cost follows change (sources rule 4): when every source said nothing new and nobody spoke, no model is asked.
     const spoke = lines.some((l) => l.who === 'person' && l.at > (t.keptAt ?? 0));
-    if (read.length && read.every((r) => r.same) && !spoke) return done({ changed: 0, quiet: true });
+    if (read.length && left.every((r) => r.same) && !spoke) return done({ changed: piped, quiet: true, ...(piped ? { piped } : {}) });
 
     const origin = env.APP_ORIGIN ?? '';
     const pages = await pagesIn(db, due.person, t.id, origin);
     const datas = await Promise.all(pages.map(async (p) => ({ id: p.id, title: p.title, subtitle: p.subtitle, data: JSON.parse((await (await env.R2.get(`pages/${p.id}/data.json`))?.text()) ?? 'null') as unknown })));
-    const fresh = read.map((r, i) => ({ r, i })).filter((x) => x.r.text);
+    const fresh = read.map((r, i) => ({ r, i })).filter((x) => x.r.text && !(x.r.source.into && x.r.source.page));
     const unchanged = read.map((r, i) => ({ r, i })).filter((x) => x.r.same).map((x) => `source ${x.i + 1}`);
     const parts: Part[] = [
       ...expertPart(await stanceOf(db, t.id)),
@@ -153,7 +165,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       }
       if (!faults.length) break;
     }
-    return done({ changed, ...(added ? { added } : {}), ...(faults.length ? { faults: faults.length } : {}), acts: [...acts, ...refused.values()] });
+    return done({ changed: changed + piped, ...(piped ? { piped } : {}), ...(added ? { added } : {}), ...(faults.length ? { faults: faults.length } : {}), acts: [...acts, ...refused.values()] });
   } catch (e) {
     return failed(e instanceof Error ? e.message : 'KEEP_FAILED');
   }

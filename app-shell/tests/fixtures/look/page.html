@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="css/look.css">
+</head><body>
+<img id="pic" src="img/pic.jpg"><video id="clip" src="loop.mp4" muted preload="auto"></video><div id="bg"></div>
+<script>
+window.R = {};
+var wait = function (el, ok, bad) { return new Promise(function (r) { el.addEventListener(ok, function () { r(true); }); el.addEventListener(bad, function () { r(false); }); }); };
+var img = document.getElementById('pic'), clip = document.getElementById('clip');
+window.done = Promise.all([
+  img.complete ? Promise.resolve(img.naturalWidth > 0) : wait(img, 'load', 'error').then(function () { return img.naturalWidth > 0; }),
+  clip.readyState >= 1 ? Promise.resolve(true) : wait(clip, 'loadedmetadata', 'error'),
+  fetch('sub/data.json').then(function (r) { return r.json(); }).then(function (d) { return d.said; }, function (e) { return 'failed: ' + e; }),
+  fetch('assets/sub/data.json').then(function (r) { return r.ok; }, function () { return false; }),
+  fetch('nothing.json').then(function (r) { return r.status; }, function () { return 'failed'; }),
+  new Promise(function (r) { var i = new Image(); i.onload = function () { r(i.naturalWidth > 0); }; i.onerror = function () { r(false); }; i.src = 'img/pic.jpg?from=js'; }),
+  import('./js/mod.js').then(function (m) { return m.said; }, function (e) { return 'failed: ' + e; }),
+  new Promise(function (r) { var t = setTimeout(function () { r(false); }, 3000); var b = new Image(); b.onload = function () { clearTimeout(t); r(true); }; b.onerror = function () { clearTimeout(t); r(false); }; b.src = getComputedStyle(document.getElementById('bg')).backgroundImage.replace(/^url\("?|"?\)$/g, ''); }),
+]).then(function (a) { window.R = { img: a[0], video: a[1], json: a[2], assetsPath: a[3], miss: a[4], jsImage: a[5], module: a[6], cssUrl: a[7] }; return window.R; });
+</script></body></html>

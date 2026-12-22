@@ -9,12 +9,14 @@
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
+import { TEST_DOMAIN } from '../gate.js';
 
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
 
-/** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds. */
-export const COVERS_PER_TICK = 12;
+/** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds.
+ *  Thirty: a person's whole Mine of pages with no picture in one tick, not a day of ticks (owner 12-21, "1시간 이내로 다 찍어"). */
+export const COVERS_PER_TICK = 30;
 /** A page is shot once it has stood this long: a make still running gives it its own look's front first. */
 export const SETTLED_MS = 5 * 60_000;
 /** A page whose shot failed waits this long before it is tried again. */
@@ -26,7 +28,22 @@ const FILES_BYTES = 5_000_000;
 /** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
 export const GIVE_UP_AFTER = 2;
 const FOREVER_S = 100 * 365 * 24 * 3600;
-export const COVER_NAME = 'look-front.jpg';
+/** The cover's name: the front at 1.5 s (critic.ts frontOf), shot in the box Focus tells a page (FOCUS_BOX), so its card and its first frame in Focus match (12-20). */
+export const COVER_NAME = 'tiffin-front.jpg';
+/** The names tiffin's covers had before: with no box (look-front), then at 6 s, the back of a page that tells on (front-focus,
+ *  KINETIC ZERO). Shot again, a few a tick. A name an uploader chose is never one of them. */
+export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
+/**
+ * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
+ * way out at the foot on the left (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
+ */
+export const FOCUS_BOX = { top: 59, right: 56, bottom: 98, left: 0 } as const;
+/** A page's html, told the Focus box from its first frame, as the bridge tells it in the app. */
+export function inFocusBox(html: string): string {
+  const b = FOCUS_BOX, css = `<style data-tiffin="box">:root{--tf-safe-top:${b.top}px;--tf-safe-right:${b.right}px;--tf-safe-bottom:${b.bottom}px;--tf-safe-left:${b.left}px;--tf-top:${b.top}px}</style>`;
+  const head = html.match(/<head[^>]*>/i);
+  return head?.index !== undefined ? html.slice(0, head.index + head[0].length) + css + html.slice(head.index + head[0].length) : css + html;
+}
 /** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
 export const COVER_MS = 90_000;
 
@@ -37,14 +54,14 @@ const b64 = (bytes: Uint8Array): string => {
 };
 
 /** The page's own files, as the look inlines them; pictures the look made are not the page's. */
-async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64: string; type?: string }[]> {
+export async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64: string; type?: string }[]> {
   const listed = (await r2.list({ prefix: `pages/${id}/assets/` })).objects.filter((o) => !/^look-/.test(o.key.split('/').pop()!));
   const out: { name: string; base64: string; type?: string }[] = [];
   let bytes = 0;
   for (const o of listed) {
     if ((bytes += Math.ceil(o.size / 3) * 4) > FILES_BYTES) break;
     const got = await r2.get(o.key);
-    if (got) out.push({ name: o.key.split('/').pop()!, base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
+    if (got) out.push({ name: o.key.slice(`pages/${id}/assets/`.length), base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
   }
   return out;
 }
@@ -62,14 +79,16 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
   let stop = false;
-  const rows = (await db.prepare('SELECT id FROM pages WHERE cover IS NULL AND hidden_at IS NULL AND disabled_at IS NULL AND made_at <= ? ORDER BY made_at DESC').bind(now - SETTLED_MS).all<{ id: string }>()).results;
+  // A person's pages before a test person's (TEST_DOMAIN): the release's runs upload the same fixtures many times a day,
+  // and newest first gave them the covers' share before anyone's own pages (staging 12-21: 53 of them ahead of 29).
+  const rows = (await db.prepare("SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?)) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC").bind(...OLD_COVERS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
     let front: string | null = null;
     // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
-    try { front = html ? await frontOf(env, 'covers', html, await filesOf(r2, id), COVER_MS) : null; } catch (e) {
+    try { front = html ? await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS) : null; } catch (e) {
       done.down = (e as Error).message; stop = true;
       if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else done.left++;
       continue;
@@ -80,8 +99,20 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
       stop = true; continue;
     }
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
-    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
+    await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
     done.shot.push(id);
   }
   return done;
+}
+
+/** A page just uploaded with no picture of its own: its first screen is shot now, in the Focus box, not on the next tick. */
+export async function coverNow(env: CoversEnv, id: string): Promise<boolean> {
+  if (!env.CSIDE || !env.DB || !env.R2) return false;
+  const html = await (await env.R2.get(`pages/${id}/index.html`))?.text();
+  if (!html) return false;
+  const front = await frontOf(env, 'covers', inFocusBox(html), await filesOf(env.R2, id), COVER_MS).catch(() => null);
+  if (!front) return false;
+  await env.R2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
+  return true;
 }

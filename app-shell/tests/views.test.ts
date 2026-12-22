@@ -72,6 +72,7 @@ describe('views are counted once a person a day, and only its owner sees them', 
     await w.stranger.go(`/api/pages/${w.id}/view`, { method: 'POST', body: {} });
     expect(await details(w.owner.go, `/api/pages/${w.id}/details`)).toMatchObject({ views: 1, byLink: 0, byLounge: 1 });
     await w.owner.go(`/api/pages/${w.id}`, { method: 'DELETE' });
+    await w.owner.go(`/api/pages/${w.id}/forever`, { method: 'DELETE' });
     expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(0);
   });
 });
@@ -98,7 +99,21 @@ describe('the app counts a view', () => {
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toContain(`export const VIEWED_AFTER = ${VIEWED_AFTER};`);
-    expect(app).toMatch(/if \(!page\?\.id\.startsWith\('pg_'\) \|\| floor === 'gallery'\) return;[\s\S]{0,200}setTimeout\(\(\) => \{ if \(!document\.hidden\) void api\.view\(id, key\); \}, VIEWED_AFTER\)/);
+    expect(app).toMatch(/if \(!page\?\.id\.startsWith\('pg_'\)\) return;[\s\S]{0,200}setTimeout\(\(\) => \{ if \(!document\.hidden\) void api\.view\(id, key\); \}, VIEWED_AFTER\)/);
   });
 
+});
+
+describe('Mine says when someone else played the person\'s page (owner 2026-12-19, the strip)', () => {
+  it('gives the owner when it was last played by someone else, never by the owner, and the Mine of someone with nothing is empty', async () => {
+    const w = await world();
+    const mineOf = async (go: (p: string) => Promise<Response>): Promise<{ id: string; used?: number }[]> => ((await (await go('/api/feed?tab=mine')).json()) as { pages: { id: string; used?: number }[] }).pages;
+    await w.owner.go(`/api/pages/${w.id}/view`, { method: 'POST', body: {} });
+    expect((await mineOf(w.owner.go)).find((p) => p.id === w.id)?.used).toBeUndefined();
+    const k = (await linkKey(w.env, w.id))!;
+    await w.stranger.go(`/api/pages/${w.id}/view?k=${k}`, { method: 'POST', body: {} });
+    expect((await mineOf(w.owner.go)).find((p) => p.id === w.id)?.used).toEqual(expect.any(Number));
+    expect(await mineOf(w.stranger.go)).toEqual([]);
+    expect(await mineOf(w.nobody.go)).toEqual([]);
+  });
 });

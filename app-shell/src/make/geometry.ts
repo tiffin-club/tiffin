@@ -20,7 +20,8 @@
  * - IMG_BROKEN: a picture that did not load (naturalWidth 0).
  * - CANVAS_BLANK: an opaque canvas, 2D or WebGL, 120 by 120 or more that is one colour (all black, never drawn), one
  *   with no buffer, or the face's main canvas (its largest, over 40% of the screen) left see-through: nothing was drawn
- *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient). Any other see-through canvas
+ *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient); see-through is read again at
+ *   the canvas's own pixels before it is said, since a 48 by 48 sample misses thin lines (staging 2026-12-21). Any other see-through canvas
  *   is a layer (grain, dust, a HUD over a scene) and is left alone. A WebGL canvas can be read because the look makes
  *   the page keep its buffer.
  * - CANVAS_SCALE: the main canvas's buffer under nine tenths of its box at the phone's pixel ratio (up to 2): the
@@ -36,16 +37,38 @@
  * - GLASS: a small blurred glass control, the app's own material: the page passes for tiffin. Never kept.
  * - LOW_CONTRAST: words over a picture (allowed) with under 3:1 against what the picture is behind them, where no
  *   layer of its own (a scrim, a card) sits between them and the picture and the words have no shadow or outline.
+
+ *
+ * How the words read, measured for the quiet return (src/make/polish.ts) and never blocking (past the cap of 12):
+ * - WORD_BROKEN: two or more Korean words cut over two lines (원/본), where nothing keeps a word whole.
+ * - TEXT_WALL: TEXT_WALL characters of words or more in one screen.
+ *
+ * What the person is sent to instead of the work (owner 12-21, Exploded View on an iPhone). Never kept:
+ * - ELSEWHERE: words on top of the screen (a shadow root's included; the work laid out under a cover is not read) that
+ *   send the person elsewhere (open this on a computer, desktop only, this device is not supported: ELSEWHERE_SAID), where
+ *   what holds them (a shadow root's host, or their nearest fixed or absolute box) is on top at 12 of 21 points of the
+ *   screen that are not a canvas, picture or clip: a note beside a work that plays is not one.
+ *   The look plays a phone as an iPhone (critic.ts PHONE_UA), so a page that chooses by its user agent shows it this.
  */
 
 import { CHROME } from './boundary.js';
+
+/** Characters of words on one screen past which the face reads as a wall of text (TEXT_WALL): 24 labeled pages, 12-21 (too much text: 512 to 635; rated 7/10: 390). */
+export const TEXT_WALL = 480;
+
+/**
+ * Words that send a person elsewhere in place of the work, narrow on purpose: a guide's own "Open Settings on your Mac",
+ * "shipped in Chrome 111" or "not yet supported in Safari" is a subject, not one. Read only from what is on top of the
+ * screen, and only where what holds them covers the screen (GEOMETRY ELSEWHERE): a note beside a work that plays is not one.
+ */
+export const ELSEWHERE_SAID = /\b(open|view|play|use|run|try|visit|launch)\s+(this|it|the\s+(page|site|demo|work|experience|app))\s+(on|from|in)\s+(a|your|the)\s+(computer|desktop|laptop|pc|mac)\b|\b(desktop|computer)[- ]only\b|\b(switch|come\s+back)\s+(to|on)\s+(a\s+)?(desktop|computer|laptop)\b|\b(isn'?t|is\s+not|not)\s+(yet\s+)?(supported|available)\s+(on|in|for)\s+(this|your)\s+(device|phone|browser|mobile)\b|\b(this|your)\s+(browser|device|phone)\s+(is\s+not|isn'?t)\s+supported\b|(컴퓨터|데스크톱|데스크탑|PC)(에서|로)\s*(열|보|접속|실행|이용)/i;
 
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
 
 /** The script to run in the page for one face: answers an array of { kind, selector, px, css }. */
 export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(face){
-  var W=innerWidth,H=innerHeight,out=[],keys={};
+  var W=innerWidth,H=innerHeight,out=[],keys={},WALL=${TEXT_WALL};
   var fr=document.querySelector('.face.front'),bk=document.querySelector('.face.back'),other=face==='back'?fr:bk,mine=face==='back'?bk:fr;
   try{await Promise.race([Promise.all(document.getAnimations().filter(function(a){var t=a.effect&&a.effect.getComputedTiming();return t&&isFinite(t.endTime)&&t.endTime<3000}).map(function(a){return a.finished.catch(function(){})})),new Promise(function(r){setTimeout(r,1500)})])}catch(x){}
   function st(e,ks){var s=getComputedStyle(e);return ks.map(function(k){return k+':'+s.getPropertyValue(k)}).join('; ').slice(0,200)}
@@ -73,7 +96,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
     if(!t||!el||/^(SCRIPT|STYLE|NOSCRIPT|TITLE)$/.test(el.tagName)||!live(el))continue;
     var cs=getComputedStyle(el),ca=(cs.color.match(/rgba?\\(([^)]+)\\)/)||[])[1],al=ca&&ca.split(',').length>3?parseFloat(ca.split(',')[3]):1;if(al<.2)continue;
     var rg=document.createRange();rg.selectNodeContents(n);var rs=rg.getClientRects(),any=false;
-    for(var i=0;i<rs.length;i++){var b=rs[i];if(b.width<2||b.height<2)continue;var seen=inter(clipTo(el,b,false,true)||{left:0,top:0,right:0,bottom:0},VIEW);if(!seen)continue;any=true;texts.push({el:el,t:t,b:b,seen:seen,lines:rs.length,cs:cs})}
+    for(var i=0;i<rs.length;i++){var b=rs[i];if(b.width<2||b.height<2)continue;var seen=inter(clipTo(el,b,false,true)||{left:0,top:0,right:0,bottom:0},VIEW);if(!seen)continue;any=true;texts.push({el:el,node:n,t:t,b:b,seen:seen,lines:rs.length,cs:cs})}
     if(!any)continue;
     if(/^[0-9][0-9.,:\\/%+\\u2212-]*[0-9%]$/.test(t)&&rs.length>1&&!moving(el))add('TEXT_CLIPPED',el,t,'number broken over '+rs.length+' lines',st(el,['width','white-space']));
     else if(cs.textOverflow==='ellipsis'&&el.scrollWidth>el.clientWidth+1&&!moving(el))add('TEXT_CLIPPED',el,t,(el.scrollWidth-el.clientWidth)+'px cut at the end',st(el,['overflow','text-overflow','white-space','width']));
@@ -132,11 +155,13 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       /* the face's heart, its largest canvas over 40% of the screen: drawn at the phone's pixels, drawn at all, and not one tone */
       var main=e===heart;
       if(main&&(e.width<.9*b.width*dpr||e.height<.9*b.height*dpr))add('CANVAS_SCALE',e,'','main canvas: '+e.width+'×'+e.height+' of buffer for '+Math.round(b.width)+'×'+Math.round(b.height)+' at dpr '+dpr,st(e,['width','height']));
+      /* see-through at 48 by 48 is read once more at its own pixels: thin lines (a title's rules) fall between the samples */
+      var inked=function(e){var f=document.createElement('canvas');f.width=e.width;f.height=e.height;var g=f.getContext('2d',{willReadFrequently:true});try{g.drawImage(e,0,0);var a=g.getImageData(0,0,f.width,f.height).data;for(var i=3;i<a.length;i+=4)if(a[i]>8)return true}catch(x){return true}return false};
       var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
       try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
       if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
         if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
-        if(main&&u&&d[3]<=8){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
+        if(main&&u&&d[3]<=8&&!inked(e)){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
         if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
           vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
           if(q<=6&&!backdrop(e,b))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
@@ -167,4 +192,22 @@ ${CHROME}
     var L=0;for(var k=0;k<d.length;k+=4)L+=lum(d[k],d[k+1],d[k+2]);L/=d.length/4;
     var T=lum(c[0],c[1],c[2]),ratio=(Math.max(L,T)+.05)/(Math.min(L,T)+.05);
     if(ratio<3)add('LOW_CONTRAST',el,x.t,ratio.toFixed(1)+':1 against the picture behind it',st(el,['color','font-size','text-shadow'])+'; img '+st(img,['object-fit','object-position']))});
+  /* how the words read (src/make/polish.ts): Korean words cut over two lines, and how many characters one screen holds; past the cap of 12, as they block nothing */
+  var cut=[],cutAt=null,chars=0,seenN=[];texts.forEach(function(x){var nd=x.node;if(seenN.indexOf(nd)>=0)return;seenN.push(nd);chars+=nd.textContent.replace(/\s+/g,'').length;
+    var re=/[\uac00-\ud7a3]{2,}/g,m;while((m=re.exec(nd.textContent))&&cut.length<40){var r=document.createRange();r.setStart(nd,m.index);r.setEnd(nd,m.index+m[0].length);var tops={},k=0;
+      [].forEach.call(r.getClientRects(),function(q){var y=Math.round(q.top);if(q.width>0&&!tops[y]){tops[y]=1;k++}});if(k>1&&!moving(x.el)){cut.push(m[0]);cutAt=cutAt||x.el}}});
+  if(cut.length>=2)out.push({kind:'WORD_BROKEN',selector:name(cutAt,''),px:cut.length+' Korean words cut over two lines: '+cut.slice(0,3).join(', '),css:st(cutAt,['word-break','overflow-wrap','line-break'])});
+  if(chars>=WALL)out.push({kind:'TEXT_WALL',selector:'body',px:chars+' characters of words on one screen',css:''});
+  /* words on top of the screen that send the person elsewhere (ELSEWHERE_SAID), a shadow root's too; never what lies under a cover */
+  var GO=${ELSEWHERE_SAID.toString()},said='',at=[];
+  (function walk(root){var tw=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT),n;while((n=tw.nextNode())){
+    if(n.nodeType===1){if(n.shadowRoot)walk(n.shadowRoot);continue}if(!n.textContent.trim()||!n.parentElement)continue;
+    var r=document.createRange();r.selectNodeContents(n);var b=r.getBoundingClientRect();if(b.width<1||b.height<1||b.bottom<=0||b.top>=H||b.right<=0||b.left>=W)continue;
+    var rt=n.getRootNode(),top=(rt.elementFromPoint?rt:document).elementFromPoint(Math.min(W-1,Math.max(0,(b.left+b.right)/2)),Math.min(H-1,Math.max(0,(b.top+b.bottom)/2))),el=n.parentElement;
+    if(top&&(top===el||el.contains(top)||top.contains(el))){at.push([said.length,rt.host||el]);said+=n.textContent.replace(/\\s+/g,' ')+' '}}})(document.body);
+  var go=GO.exec(said);if(go){var by=at[0][1];at.forEach(function(a){if(a[0]<=go.index)by=a[1]});
+    /* what holds the words: a shadow root's host, or their nearest fixed or absolute box; it must cover the screen */
+    var box=by;if(!by.shadowRoot){box=null;for(var x=by;x&&x!==document.body&&x!==document.documentElement;x=x.parentElement){if(/^(fixed|absolute)$/.test(getComputedStyle(x).position)){box=x;break}}}
+    var held=0;if(box)for(var sy=1;sy<=7;sy++)for(var sx=1;sx<=3;sx++){var hit=document.elementFromPoint(W*sx/4,H*sy/8);if(hit&&(hit===box||box.contains(hit))&&!/^(CANVAS|VIDEO|IMG|SVG|IFRAME|PICTURE)$/i.test(hit.tagName))held++}
+    if(held>=12)out.push({kind:'ELSEWHERE',selector:name(box,''),px:'"'+said.slice(go.index,go.index+110).trim()+'" over the screen',css:''})}
   return out})(${JSON.stringify(face)})`;

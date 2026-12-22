@@ -4,10 +4,10 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 
 | Layer | Who draws it | Where |
 |---|---|---|
-| Header, rail, curtain (the connection screen: the person's agents and whether each is connected) | the app | `app-shell/web/src/` |
-| Focus's ✕, the page dots, the arrows that turn pages, the takes marks | the app | `app-shell/web/src/` |
+| Header, the Lounge's and the Profile's cards, curtain (the connection screen: the person's agents and whether each is connected) | the app | `app-shell/web/src/` |
+| Focus's ✕ and the rail beside the page (Like, the Lounge, Share, Turn over, ⋯) | the app | `app-shell/web/src/` |
 | The app's material: small clear glass controls (a thin fill, a blur that keeps the colour under it, a bright rim) that take the light of the page under them: white icons on a dark page, graphite on a light one, its system font | the app | `app-shell/web/src/styles.css` |
-| The subject: its scene, words, pictures and its own controls in its own look | the page | a sandboxed iframe, inside the card in browse and the whole screen in Focus |
+| The subject: its scene, words, pictures and its own controls in its own look | the page | a sandboxed iframe, the whole screen in Focus; in the Lounge and the Profile only its picture or colour, never the page itself |
 
 ## The rule, in code
 
@@ -29,4 +29,4 @@ It never shows the page's name twice, never leaves an empty band where a page be
 
 ## Shown by shape
 
-Browse shows the page inside its card, below the header. Focus grows that card to the whole screen. The card's edge is the line between the two, and no words on screen explain it.
+The Lounge and the Profile show a page as its card: its picture or its colour, and its name under it, every card big; the Lounge's featured card fills the screen. Focus gives the page the screen.

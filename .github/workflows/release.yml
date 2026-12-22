@@ -119,6 +119,16 @@ jobs:
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
+      # Production without VAULT_SECRET shuts every private page's files and gives no link (S3, src/page/link.ts): it is
+      # not promoted. Set in GitHub's secrets, or on the Worker by hand; only its name is read here, never its value.
+      - name: Production has its VAULT_SECRET
+        if: env.TARGET == 'production'
+        env:
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
+        run: |
+          [ -n "$VAULT_SECRET" ] && exit 0
+          npx wrangler secret list --format json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.exit(JSON.parse(s).some((x)=>x.name==="VAULT_SECRET")?0:1)}catch{process.exit(1)}})' \
+            || { echo "::error::production has no VAULT_SECRET (SECRET_MISSING): not promoted"; exit 1; }
       # Gradual (scripts/gradual.mjs): the new version gets a few percent, is asked for directly, and only then goes to everyone;
       # if it answers 5xx or not with this commit, at either step, the old version is put back on 100% and the release fails.
       - name: Deploy
@@ -129,6 +139,8 @@ jobs:
           SHA=$(git rev-parse HEAD)
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS "$HOST/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::$HOST runs '$GOT', not $SHA"; exit 1; }
+          CODE=$(curl -fsS "$HOST/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).code||"")}catch{console.log("")}})' || true)
+          [ "$CODE" != SECRET_MISSING ] || { echo "::error::$HOST says SECRET_MISSING: VAULT_SECRET is not set"; exit 1; }
           echo "$HOST runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
       # hermes.tiffin.club rides with staging: the same commit, on staging's data (migrated above), with its own runs
       # queue and staging's secrets (wrangler.toml [env.hermes]). A Hermes left behind fails the release (tests/release.test.ts).
@@ -304,6 +316,20 @@ jobs:
             cat "keyboard/$host.txt"
             { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
+          exit $rc
+      # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
+      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
+      # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
+      - name: Signed out on staging
+        if: ${{ !cancelled() }}
+        env:
+          PRIVATE: pg_606b30667115366j18
+        run: |
+          mkdir -p keyboard
+          rc=0
+          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out keyboard/signed-out > keyboard/signed-out.txt 2>&1 || rc=1
+          cat keyboard/signed-out.txt
+          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' keyboard/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()

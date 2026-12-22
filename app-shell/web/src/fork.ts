@@ -28,15 +28,14 @@ export function forkAsked(page: { id: string; title: string; tiffin: string }, l
 export const forkAskNow = (waiting: { tiffin: string } | null, tab: string, shown: string | null | undefined, heard: boolean): boolean =>
   Boolean(waiting) && tab === 'mine' && shown === waiting!.tiffin && heard;
 
-/** The fork tap's name: 내 티핀에 담기 on a Korean phone, Make it mine otherwise. */
-export const forkLabel = (lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string => (/^ko/i.test(lang) ? '내 티핀에 담기' : 'Save');
+/** The rail's fork, in the app's own English in every language (P1-1, audit 12-21: "내 티핀에 담기" on an English rail). */
+export const forkLabel = (_lang?: string): string => 'Save';
 
 /** Why a fork was refused, in one line under its title, and the way on: the same tap again (#566). */
-export function forkRefused(code: string, lang = typeof navigator === 'undefined' ? 'en' : navigator.language): string {
-  const ko = /^ko/i.test(lang);
-  if (code === 'OFFLINE') return ko ? '연결이 끊겼어요. 다시 눌러 주세요.' : 'No connection. Tap it again.';
-  if (code === 'NOT_FOUND') return ko ? '이 페이지는 이제 공유되지 않아요.' : 'This page is no longer shared.';
-  return ko ? '담지 못했어요. 다시 눌러 주세요.' : 'It was not kept. Tap it again.';
+export function forkRefused(code: string, _lang?: string): string {
+  if (code === 'OFFLINE') return 'No connection. Tap it again.';
+  if (code === 'NOT_FOUND') return 'This page is no longer shared.';
+  return 'It was not kept. Tap it again.';
 }
 
 /*
@@ -52,5 +51,18 @@ export function bringing(search: string): string | null {
   const q = new URLSearchParams(search), p = q.get('p');
   return q.get('mine') === '1' && p && bringable(p) ? p : null;
 }
+/*
+ * P1-17 (audit 12-21, M3): Like tapped signed out asks one thing, a sign-in, in a small sheet; the sign-in comes back to the
+ * page with `&like=1`, and the like is kept once they land (as `&mine=1` keeps a save).
+ */
+/** Where the sign-in sends the person back to like the page. */
+export const likeBack = (id: string, key: string | null = null): string => `/?p=${id}&like=1${key ? `&k=${encodeURIComponent(key)}` : ''}`;
+/** The page an address asks to like, or null. */
+export function liking(search: string): string | null {
+  const q = new URLSearchParams(search), p = q.get('p');
+  return q.get('like') === '1' && p && /^pg_[a-z0-9]{12,32}$/.test(p) ? p : null;
+}
+/** Google's start, going back to a page to like it. */
+export const googleLike = (id: string, key: string | null = null): string => '/auth/google/start?then=' + encodeURIComponent(likeBack(id, key));
 /** Google's start, going back to a page to make it theirs when one is asked for. */
 export const googleStart = (bring: string | null, key: string | null = null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring, key)) : '');

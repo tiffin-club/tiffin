@@ -10,7 +10,10 @@ is not used.
   No route, no workers.dev address. The box sleeps 45 s after its last load.
 - **Capture:** a `/load` step `{pictures: {max}}` (net `open`) scrolls the page, then returns the photographs it shows as the browser received them (`box/pictures.mjs`); the app keeps them as a page's own files (`app-shell/src/make/capture.ts`).
 - **Watch:** `/captions` gives what a YouTube clip says by time; a `/load` step `{frames: {at: [seconds]}}` on its watch page plays the clip in the browser and returns stills at those seconds, because YouTube refuses the media to a cloud box. Stills only: no video is downloaded or made (`app-shell/src/make/watch.ts`).
-- **Box API:** `box/server.mjs` (as in Campsite): `/load` takes `{loads:[{url|html, viewport, net, steps}]}`.
+- **Box API:** `box/server.mjs` (as in Campsite): `/load` takes `{page?, files?, loads:[{url|html, viewport, net, steps}]}`. `files` are a page's own
+  (`{name, type, base64}`), answered under `box/page.mjs` `OWN`, where the page's `<base href>` points, at every path it
+  plays at when served (`/play/<id>/<path>`).
+- **Hand:** a `/load` step `{touch: {path}}` puts a real finger on the page through the browser's own input (`box/hand.mjs`): one point is a tap, more a drag. A load with `maxMs` gives back what it did by then (`cut`), and with `compare` says of each shot how much of the screen changed since the one before (`seen`).
 - **Deploy:** `.github/workflows/cside.yml` on changes here, staging only. Needs Docker, and a Cloudflare token with
   Containers edit besides Workers Scripts edit.
 - **Checks:** `app-shell/tests/cside.test.ts` (no address of its own, script hosts in step, nothing secret in).

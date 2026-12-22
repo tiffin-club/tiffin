@@ -50,9 +50,9 @@ function varsOf(env: 'staging' | 'hermes'): Record<string, string> {
 }
 
 describe('the in-app maker asks the model the same on staging and on hermes', () => {
-  it('differs between the hosts only in its origin and its PLACE', () => {
+  it('differs between the hosts only in its origin, its PLACE and where its Lounge starts (LOUNGE_SINCE, which no model is told)', () => {
     const s = varsOf('staging'), h = varsOf('hermes');
-    const drop = (v: Record<string, string>) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'APP_ORIGIN' && k !== 'PLACE'));
+    const drop = (v: Record<string, string>) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'APP_ORIGIN' && k !== 'PLACE' && k !== 'LOUNGE_SINCE'));
     expect(drop(h)).toEqual(drop(s));
     expect(h.PLACE).toBe('hermes');
     expect(s.PLACE).toBeUndefined();

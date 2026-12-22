@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { capture, openable } from '../src/make/capture.js';
-import { pickPictures } from '../../cside/box/pictures.mjs';
+import { pickPictures, sizeOf } from '../../cside/box/pictures.mjs';
 
 const at = (p: string): string => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const JPEG = new Uint8Array(20_000).fill(7);
@@ -11,6 +11,17 @@ function box(outs: unknown[], status = 200) {
   const asked: { headers: Headers; body: { loads: { url: string; net: string; steps: unknown[] }[] } }[] = [];
   const CSIDE = { fetch: async (_u: string, init: RequestInit) => { asked.push({ headers: new Headers(init.headers), body: JSON.parse(String(init.body)) }); return Response.json({ outs }, { status }); } } as unknown as Fetcher;
   return { CSIDE, asked };
+}
+/** A picture file whose first bytes say its size, as a real one does: a PNG's header, or a JPEG's frame. */
+function png(w: number, h: number, len = 30_000): Uint8Array {
+  const b = new Uint8Array(len).fill(w % 251);
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, w >>> 24, (w >> 16) & 255, (w >> 8) & 255, w & 255, h >>> 24, (h >> 16) & 255, (h >> 8) & 255, h & 255]);
+  return b;
+}
+function jpeg(w: number, h: number, len = 30_000): Uint8Array {
+  const b = new Uint8Array(len).fill(w % 251);
+  b.set([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc2, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, 3]);
+  return b;
 }
 const seen = (src: string, w: number, h: number, alt = '', type = 'image/jpeg') => ({ src, alt, w, h, type, b64: 'AAAA' });
 
@@ -64,6 +75,52 @@ describe('the box side of capture', () => {
     const by: Record<string, ReturnType<typeof held>> = { tiny: held('image/jpeg', new Uint8Array(100)), huge: held('image/jpeg', new Uint8Array(2_000_000)), gif: held('image/gif'), a: held(), b: held() };
     const got = await pickPictures(found, (u: string) => by[u.slice(10)], async () => null);
     expect(got.map((p) => p.alt)).toEqual(['a']);
+  });
+
+  // Owner 12-21: kept pictures came out coarse where a page plays them.
+  it('keeps the sharpest version a page names for a picture, not the size of the slot it is shown in', async () => {
+    const files: Record<string, Uint8Array> = { 'https://a/thumb.jpg': jpeg(250, 180), 'https://a/1500.jpg': jpeg(1500, 1080), 'https://a/card.jpg': jpeg(465, 372), 'https://a/card-1900.jpg': jpeg(1900, 1520) };
+    const found = [
+      { src: 'https://a/thumb.jpg', alt: 'a thumbnail with a srcset', w: 250, h: 180, best: ['https://a/1500.jpg'], bw: 1500 },
+      { src: 'https://a/card.jpg', alt: 'a card with a large one named', w: 465, h: 372, best: ['https://a/card-1900.jpg'], bw: 0 },
+    ];
+    const got = await pickPictures(found, () => null, async (u: string) => (files[u] ? { type: 'image/jpeg', bytes: files[u]! } : null));
+    expect(got.map((p) => [p.src, p.w, p.h])).toEqual([['https://a/1500.jpg', 1500, 1080], ['https://a/card-1900.jpg', 1900, 1520]]);
+  });
+  it('falls back, a version at a time, when the sharper one is too heavy, is no picture, or is not sharper', async () => {
+    const files: Record<string, { type: string; bytes: Uint8Array }> = {
+      'https://a/shown.jpg': { type: 'image/jpeg', bytes: jpeg(800, 600) },
+      'https://a/heavy.jpg': { type: 'image/jpeg', bytes: jpeg(6000, 4500, 2_000_000) },
+      'https://a/page.html': { type: 'text/html', bytes: new Uint8Array(30_000).fill(60) },
+      'https://a/tiny.jpg': { type: 'image/jpeg', bytes: jpeg(120, 90) },
+      'https://a/1600.jpg': { type: 'image/jpeg', bytes: jpeg(1600, 1200) },
+    };
+    const get = async (u: string) => files[u] ?? null;
+    const one = (best: string[]) => pickPictures([{ src: 'https://a/shown.jpg', alt: '', w: 800, h: 600, best, bw: 0 }], () => null, get);
+    expect((await one(['https://a/heavy.jpg', 'https://a/1600.jpg']))[0]).toMatchObject({ src: 'https://a/1600.jpg', w: 1600, h: 1200 });
+    expect((await one(['https://a/page.html', 'https://a/tiny.jpg', 'https://a/gone.jpg']))[0]).toMatchObject({ src: 'https://a/shown.jpg', w: 800, h: 600 });
+  });
+  it('tells the size and kind the file itself has, and drops a file below the floor whatever its page said of it', async () => {
+    // As seen on a news front 12-21: cards the page gave no size for (0x0) were kept at 465x372 and 200x160.
+    const found = [{ src: 'https://a/card.jpg', alt: 'card', w: 0, h: 0 }, { src: 'https://a/said-big.jpg', alt: 'said big', w: 1600, h: 900 }, { src: 'https://a/real.webp', alt: 'real', w: 150, h: 150, best: [], bw: 0 }];
+    const files: Record<string, { type: string; bytes: Uint8Array }> = { 'https://a/card.jpg': { type: 'image/jpeg', bytes: jpeg(200, 160) }, 'https://a/said-big.jpg': { type: 'image/jpeg', bytes: jpeg(300, 200) }, 'https://a/real.webp': { type: 'image/webp', bytes: png(1800, 1800) } };
+    expect(await pickPictures(found, (u: string) => files[u], async () => null)).toEqual([]);
+    const got = await pickPictures([{ src: 'https://a/real.webp', alt: 'real', w: 1680, h: 1680 }], (u: string) => files[u], async () => null);
+    expect(got.map((p) => [p.type, p.w, p.h])).toEqual([['image/png', 1800, 1800]]);
+    expect(sizeOf(jpeg(1234, 567))).toEqual({ type: 'image/jpeg', w: 1234, h: 567 });
+    expect(sizeOf(new Uint8Array(100))).toBeNull();
+  });
+  it('asks again, plainly, for a picture the browser was handed in a kind that is not kept', async () => {
+    const asked: string[] = [];
+    const got = await pickPictures([{ src: 'https://a/p', alt: '', w: 1240, h: 992 }], () => ({ type: 'image/jxl', bytes: new Uint8Array(30_000).fill(9) }), async (u: string) => { asked.push(u); return { type: 'image/jpeg', bytes: jpeg(1240, 992) }; });
+    expect(asked).toEqual(['https://a/p']);
+    expect(got.map((p) => [p.type, p.w])).toEqual([['image/jpeg', 1240]]);
+    expect(at('cside/box/server.mjs')).toContain("accept: 'image/webp,image/png,image/jpeg'");
+  });
+  it('opens the pages as a sharp screen sees them, so a page that picks by the screen hands over its sharp picture', async () => {
+    const b = box([]);
+    await capture({ CSIDE: b.CSIDE }, 'r', ['https://a.example/']);
+    expect((b.asked[0]!.body.loads[0] as unknown as { viewport: unknown }).viewport).toEqual({ width: 1280, height: 900, deviceScaleFactor: 2 });
   });
 
   // Owner 12-10 (real phone): a team's official logo was dropped as too small, and a champagne shot was kept for a driver.

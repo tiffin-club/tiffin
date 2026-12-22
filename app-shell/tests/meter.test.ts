@@ -25,19 +25,31 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
     expect(w.spent()).toBe(2 * (30 + SLEEP_S));
   });
 
+  it('a call to the same box inside its sleep is charged no second sleep: only the gap between them (an upload\'s phone, then its other screens)', async () => {
+    const w = world('7200');
+    const asBox = { method: 'POST', headers: { 'x-box': 'publish-g_1' } };
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    expect(w.spent()).toBe(2 * 30 + SLEEP_S);
+    // Past its sleep the box slept and woke: the sleep is charged again.
+    w.at(T + 10 * 60_000);
+    await w.env.CSIDE!.fetch('https://cside/load', asBox);
+    expect(w.spent()).toBe(3 * 30 + 2 * SLEEP_S);
+  });
+
   it('refuses without reaching the box once the day cannot hold one more call, and a new day starts again', async () => {
-    // Each call holds BOX_HOLD_S (150 s) before it starts and gives back what it did not use: 50 s a call here.
-    const w = world('260');
+    // Each call holds BOX_HOLD_S (140 s) before it starts and gives back what it did not use: 40 s a call here.
+    const w = world('250');
     await w.env.CSIDE!.fetch('https://cside/load');
     await w.env.CSIDE!.fetch('https://cside/load');
     await w.env.CSIDE!.fetch('https://cside/load');
-    expect(w.spent()).toBe(150);
-    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: make 150 of 260/);
+    expect(w.spent()).toBe(120);
+    await expect(w.env.CSIDE!.fetch('https://cside/load')).rejects.toThrow(/C-Side limit: make 120 of 250/);
     expect(w.calls()).toBe(3);
     w.at(T + 24 * 3600_000);
     await w.env.CSIDE!.fetch('https://cside/load');
     expect(w.calls()).toBe(4);
-    expect(w.spent('2026-12-16')).toBe(50);
+    expect(w.spent('2026-12-16')).toBe(40);
   });
 
   it('a box that throws is counted too', async () => {
@@ -116,26 +128,43 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
   });
 
   it('counts each use on its own: the covers\' clock stops at its share and the making still runs', async () => {
-    const w = world('1000');
+    const w = world('10000');
     expect(useOf('covers')).toBe('covers');
     expect(useOf('run_ab12')).toBe('make');
     expect(useOf('look-run_ab12')).toBe('make');
     expect(useOf('make-tr_1-1797000000')).toBe('keep');
     expect(useOf('mcp-g_1')).toBe('eyes');
     expect(useOf('hermes-g_1')).toBe('eyes');
-    const covers = Math.floor(1000 * SHARES.covers);
+    const covers = Math.floor(10000 * SHARES.covers);
     let n = 0;
-    while (n < 50) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
+    while (n < 500) { try { await w.env.CSIDE!.fetch('https://cside/load', head('covers')); n++; } catch { break; } }
     expect(row(w.raw, 'cside:covers')).toBeLessThanOrEqual(covers);
     await expect(w.env.CSIDE!.fetch('https://cside/load', head('covers'))).rejects.toThrow(/C-Side limit: covers/);
     await w.env.CSIDE!.fetch('https://cside/load', head('run_1'));
     expect(row(w.raw, 'cside:make')).toBe(30 + SLEEP_S);
   });
 
-  it('every use but making has a share, and together they leave half the day to making', () => {
-    const others = Object.entries(SHARES).filter(([k]) => k !== 'make').reduce((s, [, v]) => s + v, 0);
+  it('every use but making has a share; the preview draws on the eighth the others leave, with the making, and never on an upload\'s look', () => {
+    // The spend rows are shared by staging and Hermes, whose maker draws on the same day: making keeps a floor.
+    const others = Object.entries(SHARES).filter(([k]) => k !== 'make' && k !== 'preview').reduce((s, [, v]) => s + v, 0);
     expect(SHARES.make).toBe(1);
-    expect(others).toBeLessThanOrEqual(0.5);
+    expect(others).toBeLessThanOrEqual(0.88);
+    expect(others + SHARES.preview).toBeLessThanOrEqual(1 + 1e-9);
+    expect(useOf('preview-g_1')).toBe('preview');
+  });
+
+  it('gives an upload\'s look most of the day on staging and Hermes, the covers room for every page in Mine, and the keeping no more than it had', () => {
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    const days = [...toml.matchAll(/CSIDE_DAY_SECONDS = "(\d+)"/g)].map((m) => Number(m[1]));
+    for (const day of days) {
+      expect(Math.floor(day * SHARES.eyes) / BOX_HOLD_S).toBeGreaterThanOrEqual(75);
+      // The covers' clock: at least 3600 s a day, and no more than a fifth of it (owner 12-21).
+      expect(day * SHARES.covers).toBeGreaterThanOrEqual(3600);
+      expect(SHARES.covers).toBeLessThanOrEqual(0.2);
+      expect(day * SHARES.keep).toBeLessThanOrEqual(7200 * 0.2);
+      // Making's floor: since the upload pivot tiffin's own maker is one uploader among many.
+      expect(day * (1 - SHARES.keep - SHARES.covers - SHARES.eyes)).toBeGreaterThanOrEqual(2000);
+    }
   });
 
   it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /admin', async () => {

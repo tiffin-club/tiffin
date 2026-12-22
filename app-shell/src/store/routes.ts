@@ -1,9 +1,14 @@
+import { fillFeats } from '../page/feat.js';
+import { shownName, shownPicture } from '../account/shown.js';
+import { chaptersOf, mineTiffins, saveTiffin } from '../page/chapters.js';
 import { goOf, handoff } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
-import { loungePages, pagesOf as ownPages, placeOf } from '../page/bundle.js';
+import { followedOf, followOf, makerOf } from '../page/maker.js';
+import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
+import { copyIdOf } from '../page/copy.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -18,7 +23,7 @@ import { base, cardPictures, readStore, storeUrl, type Fetch, type Seen, type St
  * makes it again. Lounge shows every store's tiffin; Mine shows the ones you made. The pages are drawn from what was
  * read each time they are asked for, so a better page design reaches every tiffin at once.
  */
-export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
+export interface StoreEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; PLACE?: string; LOUNGE_SINCE?: string; /** A twin's own day's makes, from wrangler.toml's env vars (#597). Production never sets it. */ MAKES_PER_DAY?: string }
 export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 
 /** The day's makes: 12. A twin opens it in wrangler.toml's [env.staging]/[env.hermes] vars (MAKES_PER_DAY, #597); production keeps 12. */
@@ -35,7 +40,7 @@ type Index = Pick<Store, 'host' | 'mark'> & { at: string; pieces?: string[]; /**
  * Page ids: t-{tiffin} for the cover, t-{tiffin}.{n} for the n-th product page.
  */
 /** The curator's name and picture beside a store tiffin's row (curator.ts). */
-const BY = 'c.name AS by_name, c.picture AS by_picture', BY_JOIN = 'LEFT JOIN people c ON c.id = t.made_by';
+const BY = `${shownName('c')} AS by_name, ${shownPicture('c')} AS by_picture`, BY_JOIN = 'LEFT JOIN people c ON c.id = t.made_by';
 const pagesOf = (r: Row, store?: Store | null): PageInfo[] => {
   const s = JSON.parse(r.data) as Index & { kit?: { color?: string } };
   const pieces = s.pieces ?? [];
@@ -170,6 +175,43 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
   const forked = (await forks(request, env)) ?? (await handoff(request, env));
   if (forked) return forked;
 
+  // A maker's public page, asked by one of their Lounge works (src/page/maker.ts).
+  if (path === '/api/maker' && request.method === 'GET') {
+    const id = url.searchParams.get('page') ?? '';
+    if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
+    const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
+    return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
+  if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {
+    if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+    const p = await personOf(request, env.DB);
+    if (!p) return json({ error: 'SIGN_IN' }, 401);
+    const b = await request.json().catch(() => null) as { page?: unknown; on?: unknown } | null;
+    const id = typeof b?.page === 'string' ? b.page : '';
+    if (!/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
+    const r = await followOf(env.DB, p.id, id, b?.on !== false);
+    return r === 'ok' ? json({ ok: true, following: b?.on !== false }) : json({ error: r }, r === 'SELF' ? 409 : 404);
+  }
+
+  // A tiffin as a magazine (src/page/chapters.ts): its chapters for the sheet Focus and Mine open on it; Mine's covers; saving one.
+  const tiffinAt = /^\/api\/tiffins\/(tr_[A-Za-z0-9]+)\/(chapters|save)$/.exec(path);
+  if (tiffinAt && env.DB) {
+    const p = await personOf(request, env.DB), tr = tiffinAt[1]!;
+    if (tiffinAt[2] === 'chapters' && request.method === 'GET') {
+      const c = await chaptersOf(env.DB, tr, p?.id ?? null, placeOf(env));
+      return c ? json(c) : json({ error: 'NOT_FOUND' }, 404);
+    }
+    if (tiffinAt[2] === 'save' && (request.method === 'POST' || request.method === 'DELETE')) {
+      if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+      if (!p) return json({ error: 'SIGN_IN' }, 401);
+      return (await saveTiffin(env.DB, p.id, tr, request.method === 'POST')) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
+    }
+  }
+  if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
+    const p = await personOf(request, env.DB);
+    return json({ tiffins: p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [] });
+  }
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
     const tab = url.searchParams.get('tab'), mine = tab === 'mine';
@@ -184,10 +226,14 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const stores = mine ? await Promise.all(rows.map((r) => storeOf(env, r).catch(() => null))) : [];
     const made = [...(p ? [...await keyed(env as LinkEnv & { DB: D1Database }, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...await forkPagesOf(env, p.id)] : []), ...rows.flatMap((r, i) => pagesOf(r, stores[i]))];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
-    const sent = mine ? [] : await loungePages(env.DB, placeOf(env));
-    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine && made.length ? made
+    const since = loungeSince(env);
+    const sent = mine ? [] : await loungePages(env.DB, placeOf(env), since);
+    // A Lounge page from before features were kept is read once now (src/page/feat.ts), a few a time.
+    if (!mine) await fillFeats(env as { DB: D1Database; R2?: R2Bucket }, sent).catch(() => undefined);
+    // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
+    let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
-      : [...byPosted(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...house];
+      : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), rows.filter((r) => (r.made_at ?? 0) >= since).map((r) => ({ at: r.made_at ?? 0, pages: pagesOf(r) }))), ...(since ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
     const takes = mine ? await keyed(env as LinkEnv & { DB: D1Database }, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
@@ -206,7 +252,21 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
     const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
     const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 });
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
+    const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
+    const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await env.DB!.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; at: number }>()).results))).flat().map((r) => [r.page_id, r.at]));
+    // Mine shows each of the person's own pages' views and remixes (owner 2026-12-20): the page's and its Lounge copy's (copy.ts) counted together.
+    // A remix is someone making it theirs (kept_pages); views are src/page/views.ts's, which never counts the owner.
+    const copies = new Map(await Promise.all(own.map(async (id) => [await copyIdOf(id), id] as const)));
+    const both = [...own, ...copies.keys()], parts = Array.from({ length: Math.ceil(both.length / 90) }, (_, i) => both.slice(i * 90, i * 90 + 90));
+    const tally = async (table: 'page_views' | 'kept_pages'): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM ${table} WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
+    const [views, remixes] = own.length ? await Promise.all([tally('page_views'), tally('kept_pages')]) : [new Map<string, number>(), new Map<string, number>()];
+    const owned = new Set(own);
+    // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
+    const followed = !mine && !marked && asker ? await followedOf(env.DB, asker.id, pages.map((x) => x.id)) : new Set<string>();
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
 
   const play = path.match(/^\/play\/t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/);

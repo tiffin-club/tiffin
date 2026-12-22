@@ -46,13 +46,13 @@ describe('comments on a Lounge page', () => {
     expect(body).not.toMatch(/Lovelace|@/);
   });
 
-  it('refuses an empty or oversized text, a page tiffin cannot name, a made page (it is private), and a reply to a reply or to another page', async () => {
+  it('refuses an empty or oversized text, a page tiffin cannot name, an upload tiffin does not hold, and a reply to a reply or to another page', async () => {
     const { db } = d1(), sid = await signedIn(db);
     expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: '   ' }))!.status).toBe(400);
     expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'x'.repeat(501) }))!.status).toBe(200);
     expect((await read(db, 'weather', null)).items[0]!.text).toHaveLength(500);
     expect((await ask(db, 'POST', '/api/comment', sid, { page: '../x', text: 'hi' }))!.status).toBe(400);
-    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'pg_602o726k620l1e6g5p', text: 'hi' }))!.status).toBe(400);
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'pg_602o726k620l1e6g5p', text: 'hi' }))!.status).toBe(404);
     const top = (await read(db, 'weather', null)).items[0]!;
     await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'r', replyTo: top.id });
     const reply = (await read(db, 'weather', null)).items[0]!.replies[0]!;
@@ -144,10 +144,57 @@ describe('comments on a Lounge page', () => {
     expect(pages[0]!.comments).toBe(2);
   });
 
-  it('the worker hears it, and the rail has the comment tap with its count under the like (Lounge only)', () => {
+  // Owner 12-22: every work in the Lounge is an upload (pg_…), and none of them could be talked about.
+  describe('an uploaded work', () => {
+    const PG = 'pg_602o726k620l1e6g5p';
+    const upload = (raw: ReturnType<typeof d1>['raw'], by: string, lounge: number | null) => {
+      raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_1', ?, 'robot', 'Robot', 1, 1)").run(by);
+      raw.prepare('INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at, lounge_at) VALUES (?, ?, ?, ?, 1, 1, ?)').run(PG, 'tr_1', by, 'Robot', lounge);
+    };
+    const other = (raw: ReturnType<typeof d1>['raw']) => raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+
+    it('is talked about while it is in the Lounge, by anyone signed in, and its maker is marked', async () => {
+      const { db, raw } = d1(), a = await signedIn(db); other(raw); upload(raw, 'g_2', 10);
+      raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c1', ?, 'g_2', NULL, 'from its maker', 1)").run(PG);
+      expect((await ask(db, 'POST', '/api/comment', a, { page: PG, text: 'It follows my hand' }))!.status).toBe(200);
+      const list = await read(db, PG, null) as unknown as { count: number; items: { text: string; maker: boolean }[] };
+      expect(list.count).toBe(2);
+      expect(list.items.map((c) => [c.text, c.maker])).toEqual([['from its maker', true], ['It follows my hand', false]]);
+    });
+
+    it('its maker hearts a comment under it and may remove any', async () => {
+      const { db, raw } = d1(), a = await signedIn(db); other(raw);
+      upload(raw, (raw.prepare("SELECT id FROM people WHERE id != 'g_2'").get() as { id: string }).id, 10);
+      raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c1', ?, 'g_2', NULL, 'hi', 1)").run(PG);
+      const hearted = (await (await ask(db, 'POST', '/api/comment/heart', a, { id: 'c1', on: true }))!.json()) as { owner: boolean; items: { hearted: boolean }[] };
+      expect(hearted).toMatchObject({ owner: true, items: [{ hearted: true }] });
+      expect((await ask(db, 'DELETE', '/api/comment?id=c1', a))!.status).toBe(200);
+      expect((await read(db, PG, a)).count).toBe(0);
+    });
+
+    it('out of the Lounge, hidden, stopped or in the Trash, its talk is shut to all; one\'s own words can still go', async () => {
+      for (const shut of ['lounge_at = NULL', 'hidden_at = 5', 'disabled_at = 5', 'deleted_at = 5']) {
+        const { db, raw } = d1(), a = await signedIn(db); other(raw); upload(raw, 'g_2', 10);
+        raw.prepare("INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES ('c1', ?, 'g_2', NULL, 'theirs', 1)").run(PG);
+        await ask(db, 'POST', '/api/comment', a, { page: PG, text: 'mine' });
+        const mine = (await read(db, PG, a)).items.find((c) => c.mine)!.id;
+        raw.prepare(`UPDATE pages SET ${shut}`).run();
+        expect((await ask(db, 'GET', '/api/comments?page=' + PG, a))!.status, shut).toBe(404);
+        expect((await ask(db, 'POST', '/api/comment', a, { page: PG, text: 'x' }))!.status, shut).toBe(404);
+        for (const [path, body] of [['vote', { id: 'c1', vote: 'up' }], ['report', { id: 'c1' }], ['heart', { id: 'c1', on: true }]] as const) expect((await ask(db, 'POST', '/api/comment/' + path, a, body))!.status, shut + path).toBe(404);
+        const gone = (await ask(db, 'DELETE', '/api/comment?id=' + mine, a))!;
+        expect(await gone.json(), shut).toEqual({ count: 0, owner: false, items: [] });
+        expect(raw.prepare('SELECT id FROM comments').all().map((r) => ({ ...r as object }))).toEqual([{ id: 'c1' }]);
+      }
+    });
+  });
+
+  it('the worker hears it, and the rail holds the comments of every Lounge work, in Focus and on its card', () => {
     expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
-    const rail = readFileSync(new URL('../web/src/Rail.tsx', import.meta.url), 'utf8');
-    expect(rail).toMatch(/aria-label="Comments"/);
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app.match(/said=\{talk\}/g)).toHaveLength(2);
+    // The person's own work in the Lounge stands on Mine's shelf too: the Lounge is asked, not the shelf.
+    expect(app).toMatch(/commentable = page && \(page\.id\.startsWith\('pg_'\) \? inLounge : on === 'lounge'\)/);
   });
 });
 

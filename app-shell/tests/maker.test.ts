@@ -33,7 +33,7 @@ function bucket() {
   const kept = new Map<string, string>();
   const r2 = {
     put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : new TextDecoder().decode(v as Uint8Array)); return {}; },
-    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)! } : null),
+    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)!, arrayBuffer: async () => new TextEncoder().encode(kept.get(k)!).buffer } : null),
     list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key })), truncated: false }),
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   };
@@ -85,7 +85,7 @@ const text = (t: string): Block => ({ type: 'text', text: t });
 const search = (query: string): Block => ({ type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query } });
 const found = (...urls: string[]): Block => ({ type: 'web_search_tool_result', tool_use_id: 'srv_1', content: urls.map((url) => ({ type: 'web_search_result', url, title: 'Popular on ' + new URL(url).hostname, encrypted_content: 'x', page_age: null })) });
 
-const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', place: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
+const LENSED = JSON.stringify({ expert: 'a knitting-trade analyst', check: [{ fact: 'what Nordic yarn shops stock this winter', found: 'Lopi sold out at two shops' }, { fact: 'a pattern release date', found: null }], tools: [{ tool: 'weather', q: 'Reykjavik' }], judge: 'Start with the Lopi sweater: it is the one thing that sells out.', drop: 'general history of knitting' });
 /** The model's calls: `calls` are the page's and the scout's; the lens's own calls, answered with a lens, are kept apart in `calls.lens`, and what tiffin's own code fetched in `calls.world`. */
 function net(answer: (n: number, body: Record<string, unknown>) => Response, lens: () => Response = () => streamed([text(LENSED)])) {
   const calls: { url: string; body: Record<string, unknown> }[] = [], lenses: { url: string; body: Record<string, unknown> }[] = [], world: string[] = [];
@@ -95,7 +95,7 @@ function net(answer: (n: number, body: Record<string, unknown>) => Response, len
     // What tiffin's own code reads for the lens: the geocoder and the forecast, nothing else.
     if (!seen.url.includes('/v1/messages')) {
       world.push(seen.url);
-      return seen.url.startsWith('https://geocoding-api.open-meteo.com/') ? Response.json({ results: [{ name: 'Reykjavik', latitude: 64.14, longitude: -21.9, country_code: 'IS' }] }) : Response.json(METEO);
+      return seen.url.startsWith('https://nominatim.openstreetmap.org/search?') ? Response.json([{ name: 'Reykjavik', lat: '64.14', lon: '-21.9', address: { country_code: 'is' } }]) : Response.json(METEO);
     }
     if (typeof body.system === 'string' && body.system.startsWith(LENS)) { lenses.push(seen); return lens(); }
     calls.push(seen);
@@ -757,7 +757,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(ok).toMatchObject({ state: 'made' });
     // and it plays showing no picture or sound from the web: only its own files (no tracking pixel, no hotlink)
     const csp = (await s.go(`/play/${ok.page!.id}`, { dest: 'iframe' })).headers.get('content-security-policy')!;
-    for (const d of ['img-src', 'media-src']) expect(csp.split('; ').find((x) => x.startsWith(d))).toMatch(new RegExp(`^${d} data: blob: https://[^ ]+/play/${ok.page!.id}/assets/$`));
+    for (const d of ['img-src', 'media-src']) expect(csp.split('; ').find((x) => x.startsWith(d))).toMatch(new RegExp(`^${d} data: blob: https://[^ ]+/play/${ok.page!.id}/$`));
   });
 
   it('from their photos, the model sees them and the page shows them as its own files', async () => {
@@ -817,7 +817,8 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       if (!body.page) return Response.json({ outs: [] });
-      looks.push({ ...body.loads[0], html: body.page });
+      // The phone's own load: a look's other screens come in a second call once the phone plays (src/make/critic.ts LookAsk).
+      if (body.loads[0].viewport.width === 390) looks.push({ ...body.loads[0], html: body.page });
       return Response.json({ outs: [looked({ front: n++ ? [] : [{ kind: 'OFF_SCREEN', selector: 'h1 "Knitting"', px: '40px past the side', css: 'position:absolute; left:360px' }], frames: 3.1 })] });
     } } as unknown as Fetcher;
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test', CSIDE });
@@ -839,7 +840,7 @@ describe('a page from what the person gives (an album page made elsewhere had no
     expect(builds.map((c) => isPatch(c.body))).toEqual([false, true]);
     const fix = (builds[1]!.body as { messages: { content: string }[] }).messages[0]!.content;
     // Words under the app on the 390 by 844 screen fail G5: the one repair is given that one line, with the way out.
-    expect(fix).toContain('layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}; keep it inside the screen');
+    expect(fix).toContain('keep it inside the screen: min-width: 0 on the flex or grid child that holds it, and nothing placed past the side; layout defect {"kind":"OFF_SCREEN","selector":"h1 \\"Knitting\\"","px":"40px past the side","css":"position:absolute; left:360px"}');
     expect(fix).toContain('<h1>Knitting, this winter</h1>');
     // The third look is the publish gate's, which plays every maker's page alike, the house's own too (POLICY_CHANGELOG.md).
     expect(looks).toHaveLength(3);
@@ -1064,12 +1065,12 @@ describe('a page from what the person gives (an album page made elsewhere had no
     const s = await signedIn({ ANTHROPIC_API_KEY: 'sk-ant-test' });
     const calls = net(() => streamed([text(page('Knitting, this winter'))]));
     expect(await made(s)).toMatchObject({ state: 'made' });
-    // Only the two fixed hosts, with the place the lens named.
+    // Only the two fixed hosts, with the place the lens named: OpenStreetMap Nominatim, then MET Norway.
     expect(calls.world).toHaveLength(2);
-    expect(calls.world[0]).toMatch(/^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?.*name=Reykjavik/);
-    expect(calls.world[1]).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*latitude=64\.14/);
+    expect(calls.world[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/search\?.*q=Reykjavik/);
+    expect(calls.world[1]).toMatch(/^https:\/\/api\.met\.no\/weatherapi\/locationforecast\/2\.0\/complete\?.*lat=64\.14/);
     const page_ = calls[0]!.body as { system: string; messages: { content: string }[] };
-    expect(page_.messages[0]!.content).toContain('weather (read just now from open-meteo.com): Reykjavik, IS:');
+    expect(page_.messages[0]!.content).toContain('weather (read just now from api.met.no): Reykjavik, IS:');
     expect(page_.system).not.toContain('Reykjavik');
     expect(PLAYBOOK).toMatch(/When the material has "readings", tiffin read them just now/);
   });
@@ -1130,7 +1131,10 @@ describe('a page is touched, not only watched', () => {
     expect(PLAYBOOK).toMatch(/never a video file: no mp4, webm or gif is made or shown/);
     const read = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(d + '/' + f).isDirectory() ? read(d + '/' + f) : [d + '/' + f]));
     const here = new URL('..', import.meta.url).pathname;
-    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts'));
+    // src/claude/files.ts is the plugin's text served to a person's own Claude Code (see-it-play reads a reference clip's stills with ffmpeg there); tiffin runs none of it.
+    const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts') && !f.endsWith('claude/files.ts') && !f.endsWith('connector/tools.ts'));
+    // src/connector/tools.ts tells an agent what the open tools in its own session need: a list of facts, which imports, calls and runs nothing.
+    expect(readFileSync(here + 'src/connector/tools.ts', 'utf8')).not.toMatch(/^\s*import\s|\brequire\(|\bfetch\(|=>\s*\{|\bfunction\b|\bnew [A-Z]/m);
     expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });

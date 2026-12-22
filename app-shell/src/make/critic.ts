@@ -4,6 +4,10 @@ import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
 import { LOOKED, pinnedThree } from '../play/three.js';
 import { withFloor } from './safe.js';
+import { withStore } from '../play/bridge.js';
+import { withWorkers } from '../play/workers.js';
+import { withCanvas } from '../play/canvas.js';
+import { GOOGLE_DIR } from '../play/googlefonts.js';
 
 /*
  * Stage 3 of making a page the finger moves: after it is built, tiffin's browser (C-Side) plays it on
@@ -32,6 +36,18 @@ export const SHOT = { width: 390, height: 844 } as const;
  * wide screen and the cover's shot stay at 1.
  */
 export const PHONE_DPR = 2;
+/**
+ * Who the look says it is on a phone-size screen: an iPhone, in Safari, as most people who open tiffin are (owner 12-21).
+ * A page that chooses what to show by the user agent shows the look what it shows them: Exploded View read C-Side's
+ * desktop Chromium, showed tiffin the work and was kept, and showed every iPhone "Open this on a computer". Plain, with no
+ * word of tiffin in it, so a page cannot tell the look from a phone. The wide screen stays the desktop it is.
+ */
+export const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+/**
+ * Where a page plays, said once to every agent (publish_page) and again when the phone measured a page sending the person
+ * elsewhere (FIX_SAYS ELSEWHERE): it holds whether or not a missing feature has been filled in where pages play.
+ */
+export const ON_IPHONE = 'It plays where most people open tiffin: on an iPhone, in Safari\'s engine (every iPhone browser is), at a phone\'s size and by touch. A work made for a desktop browser (a feature only Chrome or Edge has, hover, a keyboard, a wide window) is made to play there before it goes up; a screen that asks the person to open it on a computer, or plays a recording instead, is not the work. Never choose what to show by device, browser name or user agent: detect each feature the work uses, and where one is missing keep a path that plays the work at 390 by 844 by touch.';
 /** The wide screen the front is also played on (a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
 /** Under this share of the wide screen's width, the front keeps to one side. */
@@ -50,7 +66,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -72,17 +88,21 @@ export const ERRS = '(window.__tiffinErrs||[])';
 
 const settle = 'new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(r,120)})})})';
 const seek = (t: number): string => `(dispatchEvent(new CustomEvent('tiffinseek',{detail:{t:${t}}})), ${settle})`;
-/** A finger drags across the largest thing on the screen that takes touch (a canvas, or what has touch-action none). */
-const DRAG = `(async function(){
+/** The largest thing on the screen that takes touch (a canvas, a range, or what has touch-action none), or null. */
+export const TOUCHABLE = `(function(){
   var best=null,area=0;document.querySelectorAll('canvas,[style*="touch-action"],input[type=range],*').forEach(function(e){
     var s=getComputedStyle(e);if(!(e.tagName==='CANVAS'||s.touchAction==='none'||e.type==='range'))return;
     var b=e.getBoundingClientRect();if(s.visibility==='hidden'||+s.opacity===0||b.width<40||b.height<40)return;
     var a=Math.min(b.width,390)*Math.min(b.height,844);if(a>area){area=a;best=e}});
+  return best})()`;
+/** A finger drags across the largest thing on the screen that takes touch (a canvas, or what has touch-action none). */
+const DRAG = `(async function(){
+  var best=${TOUCHABLE};
   if(!best)return false;var b=best.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
   function p(t,dx,dy){best.dispatchEvent(new PointerEvent(t,{pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true,clientX:x+dx,clientY:y+dy,buttons:t==='pointerup'?0:1}))}
   p('pointerdown',0,0);for(var i=1;i<=10;i++){await new Promise(function(r){requestAnimationFrame(r)});p('pointermove',i*14,i*4)}p('pointerup',140,40);
   await new Promise(function(r){setTimeout(r,450)});return true;})()`;
-const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
+export const FRAMES = `(function(){var v=Object.values(window.__tiffinFrames||{}).slice(10).sort(function(a,b){return a-b});return v.length?v[Math.floor(v.length*.95)]:null})()`;
 /*
  * How far across a wide screen the front reaches. What it shows is its words, by their own extent (a range
  * over each text node, not the block that holds it, which runs the full width), and its pictures, drawings and media.
@@ -100,7 +120,8 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
  * and under nine tenths of the screen, painted in one flat fill or a border, holding no words, no picture, no drawing,
  * and nothing painted inside it (a band drawn of painted parts is a drawing, not a void), and not see-through (a
  * translucent slab is a shade laid over something, as a carousel dims its far cards; so is a fill seen through by its own
- * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17). A picture that did not load and a
+ * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17), and not inside a box
+ * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). A picture that did not load and a
  * canvas that never drew are GEOMETRY's (src/make/geometry.ts).
  * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
  */
@@ -113,6 +134,7 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
     var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity)<1||s.mixBlendMode!=='normal'||/rgba\\([^)]*,\\s*0?\\.\\d+\\)/.test(s.backgroundColor))return;
     function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
     if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
+    for(var up=e.parentElement;up;up=up.parentElement){if(parseFloat(getComputedStyle(up).opacity)===0)return}
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
     if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
   return out.slice(0,6)})()`;
@@ -175,17 +197,43 @@ export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face
 // The phone plays at PHONE_DPR, so its picture has four times the pixels: a lower last quality keeps it under the cap.
 const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 
-/** The page as the look plays it: its own files inline (it has no address of its own there), and the meter first. */
-export function forLook(html: string, files: readonly { name: string; base64: string; type?: string }[] = []): string {
+/** The most a look's page may be, in characters: C-Side's box refuses a body over 24 MB (cside/box/server.mjs MAX_BODY). */
+export const LOOK_MAX = 23_000_000;
+
+/**
+ * Where the look's page finds its own files: C-Side answers every request under it from the files sent beside the page
+ * (cside/box/page.mjs OWN), at every path the page plays them at when served (/play/<id>/<path>, src/page/paths.ts), so a
+ * folder path, a bare name, a script's fetch or import, a worker and a style's url() all find them, as on tiffin. Its
+ * host never resolves: nothing under it leaves the box.
+ */
+export const LOOK_BASE = 'https://look.tiffin.invalid/play/look/';
+
+type LookFile = { name: string; base64: string; type?: string };
+/** The files as the box takes them, beside the page: each by its path and type. */
+const sent = (files: readonly LookFile[]): { name: string; type: string; base64: string }[] =>
+  files.map((f) => ({ name: f.name, base64: f.base64, type: f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg') }));
+
+/** The page as the look plays it: under LOOK_BASE, where its own files are (sent beside it), and the meter first. */
+/**
+ * The page without the Google Fonts stylesheets tiffin keeps for it (src/play/googlefonts.ts withGoogleHome): they sit at
+ * /assets/fonts/g/, which under the look's base resolves outside it, where the box answers 404 and the look would hear the
+ * page throw (Kudos Garden, staging 2026-12-21). The look plays it in its fallback typeface, as it does a preset family.
+ */
+const DIR = GOOGLE_DIR.replace(/[/.]/g, '\\$&');
+const KEPT_LINK = new RegExp(`<link\\b[^>]*\\bhref\\s*=\\s*["']?${DIR}[^>]*>`, 'gi');
+const KEPT_IMPORT = new RegExp(`@import\\s+url\\(\\s*["']?${DIR}[^)]*\\)\\s*;?`, 'gi');
+export const withoutKeptFonts = (html: string): string => html.replace(KEPT_LINK, '').replace(KEPT_IMPORT, '');
+
+export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
-  let h = withFloor(pinnedThree(withKitInline(namedScripts(html)), LOOKED));
-  for (const f of files) {
-    const type = f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg');
-    h = h.split('assets/' + f.name).join(`data:${type};base64,${f.base64}`);
-  }
-  const head = h.match(/<head[^>]*>/i);
-  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + METER + h.slice(head.index + head[0].length) : METER + h;
+  // And the store and the workers it is played with (src/play/bridge.ts withStore, src/play/workers.ts): a page that
+  // keeps things or starts a worker on its own file is not heard throwing here alone.
+  // And the HTML-in-Canvas polyfill where the page names the API, where /play puts it (src/play/canvas.ts withCanvas): the
+  // look plays as an iPhone in a box with none of it, so without it a page an iPhone plays was refused for a blank canvas.
+  const h = withWorkers(withStore(withCanvas(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED)))));
+  const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
+  return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
 
 /** The first screen's whole look, in order, each step by its name (so an answer is found by name, not by place). */
@@ -202,56 +250,94 @@ export const PHONE = (() => {
 /** What each Duo screen gets: the front at 6 s and the back at the end, measured by layout (src/make/geometry.ts). */
 const DUO = [{ eval: seek(6) }, { eval: GEOMETRY('front') }, { eval: `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})` }, { eval: GEOMETRY('back') }];
 
+/** The phone's load: the first screen's whole look, at the phone's pixels. */
+const phoneLoad = (): Record<string, unknown> => ({ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: PHONE.steps });
+/** The other screens' loads, in order: the Duo's three and the upright iPad, then the front on a wide screen. */
+const otherLoads = (): Record<string, unknown>[] => [
+  ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
+  // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
+  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+];
+type Out = { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown };
+
+/** How a look is asked for. `rest`: the phone is played first, alone, and the other screens only when it says yes. */
+export interface LookAsk { rest?: (phone: Look) => boolean }
+
 /**
  * Plays the page in C-Side on the screens of VIEWPORTS and measures it, with no model: the first screen gets the whole look
  * (the front early and late, a drag, the back, the void finder, the floor, the back's use, each face's geometry), the Duo's
  * screens and the upright iPad the geometry of each face, and a wide screen the spread of the front. The pictures C-Side takes are only
  * compared with each other (the front moving, a drag changing anything); nothing reads them.
+ *
+ * With `ask.rest` (an upload, src/make/inspect.ts played): the phone is played first, alone, in the same box, and the other
+ * screens only when `rest` passes what the phone saw, so a page that never plays costs one screen (docs/UPLOAD_CHECK.md,
+ * least cost). Such a look says `screens: 1` when the others were not played.
  */
-export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ask: LookAsk = {}): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const { names, steps } = PHONE;
-  const t0 = Date.now();
-  try {
-    const r = await env.CSIDE.fetch('https://cside/load', {
+  const t0 = Date.now(), page = forLook(html), own = sent(files);
+  const call = async (loads: Record<string, unknown>[]): Promise<Out[] | null | 'down'> => {
+    const r = await env.CSIDE!.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      // The page, its photos inlined, goes once and the box plays it on every screen: five copies of a page with a few
+      // The page and its files go once and the box plays it on every screen: five copies of a page with a few
       // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
-      body: JSON.stringify({ page: forLook(html, files), loads: [
-        { net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps },
-        ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
-        // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
-        { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
-      ] }),
+      body: JSON.stringify({ page, files: own, loads }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
-    if (!r.ok) return await down('page.look.down', box, r);
-    const outs = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown }[] }).outs, o = outs?.[0];
-    if (!o?.ok || !Array.isArray(o.outputs)) return null;
-    const out = (n: string): unknown => o.outputs![names.indexOf(n)];
-    const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
-    const pics = ['p1', 'p2', 'p3', 'p4'].map(out);
-    if (!pics.some((b) => typeof b === 'string' && b)) return null;
-    const ms = out('frames');
-    // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
-    const seen = new Map<string, Defect>();
-    const read = (at: string, answer: unknown): void => {
-      for (const d of Array.isArray(answer) ? answer : []) {
-        const x = d as Partial<Defect> | null;
-        if (!x || typeof x.kind !== 'string' || typeof x.selector !== 'string') continue;
-        const key = `${x.kind}|${x.selector}`, was = seen.get(key);
-        if (was) { if (!was.at.includes(at)) was.at += `, ${at}`; continue; }
-        seen.set(key, { kind: x.kind.slice(0, 20), selector: x.selector.slice(0, 80), px: String(x.px ?? '').slice(0, 80), css: String(x.css ?? '').slice(0, 200), at });
-      }
-    };
-    read(`${VIEWPORTS[0].name} front`, out('front')); read(`${VIEWPORTS[0].name} back`, out('geoback'));
-    VIEWPORTS.slice(1).forEach((v, i) => { const d = outs?.[i + 1]; if (d?.ok && Array.isArray(d.outputs)) { read(`${v.name} front`, d.outputs[1]); read(`${v.name} back`, d.outputs[3]); } });
-    const wo = outs?.[VIEWPORTS.length];
-    const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
-    const front = jpeg('p2'), back = jpeg('p4');
-    return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ms: Date.now() - t0 };
+    if (!r.ok) { await down('page.look.down', box, r); return 'down'; }
+    return ((await r.json()) as { outs?: Out[] }).outs ?? null;
+  };
+  try {
+    const first = await call(ask.rest ? [phoneLoad()] : [phoneLoad(), ...otherLoads()]);
+    if (first === 'down') return null;
+    const look = phoneOf(html, first?.[0]);
+    if (!look) return null;
+    let others = ask.rest ? null : first!.slice(1);
+    if (ask.rest) {
+      if (!ask.rest(look)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      // A box that does not answer for the other screens leaves the phone's look as it is: measured, on one screen.
+      const second = await call(otherLoads()).catch((e: unknown) => down('page.look.down', box, e));
+      if (!Array.isArray(second)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      others = second;
+    }
+    return { ...withOthers(look, others ?? []), ms: Date.now() - t0 };
   } catch (e) { return await down('page.look.down', box, e); }
+}
+
+/** The phone's own look, read from its load's outputs by name; null when it took no picture. */
+function phoneOf(html: string, o: Out | undefined): Look | null {
+  if (!o?.ok || !Array.isArray(o.outputs)) return null;
+  const { names } = PHONE;
+  const out = (n: string): unknown => o.outputs![names.indexOf(n)];
+  const same = (a: unknown, b: unknown): boolean => typeof a === 'string' && a !== '' && a === b;
+  const pics = ['p1', 'p2', 'p3', 'p4'].map(out);
+  if (!pics.some((b) => typeof b === 'string' && b)) return null;
+  const ms = out('frames');
+  const defects = new Map<string, Defect>();
+  readDefects(defects, `${VIEWPORTS[0].name} front`, out('front')); readDefects(defects, `${VIEWPORTS[0].name} back`, out('geoback'));
+  const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
+  const front = jpeg('p2'), back = jpeg('p4'), card = coverOf(out('p1'), out('p2'));
+  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...(card ? { card } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
+}
+
+/** The phone's look with what the other screens said: the Duo's and the iPad's geometry, the wide screen's spread. */
+function withOthers(look: Look, outs: readonly (Out | undefined)[]): Look {
+  // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
+  const seen = new Map<string, Defect>((look.defects ?? []).map((d) => [`${d.kind}|${d.selector}`, { ...d }]));
+  VIEWPORTS.slice(1).forEach((v, i) => { const d = outs[i]; if (d?.ok && Array.isArray(d.outputs)) { readDefects(seen, `${v.name} front`, d.outputs[1]); readDefects(seen, `${v.name} back`, d.outputs[3]); } });
+  const wo = outs[VIEWPORTS.length - 1];
+  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12) };
+}
+
+function readDefects(seen: Map<string, Defect>, at: string, answer: unknown): void {
+  for (const d of Array.isArray(answer) ? answer : []) {
+    const x = d as Partial<Defect> | null;
+    if (!x || typeof x.kind !== 'string' || typeof x.selector !== 'string') continue;
+    const key = `${x.kind}|${x.selector}`, was = seen.get(key);
+    if (was) { if (!was.at.includes(at)) was.at += `, ${at}`; continue; }
+    seen.set(key, { kind: x.kind.slice(0, 20), selector: x.selector.slice(0, 80), px: String(x.px ?? '').slice(0, 80), css: String(x.css ?? '').slice(0, 200), at });
+  }
 }
 
 /**
@@ -280,7 +366,7 @@ export async function smokeAt(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return await down('page.smoke.down', box, r);
@@ -297,9 +383,18 @@ const askedOf = (v: unknown): { asked?: string[] } => (Array.isArray(v) ? { aske
 const THREE_FRAMES = 'new Promise(function(r){var n=0;(function f(){if(++n>3)return r(n);requestAnimationFrame(f)})()})';
 
 /**
- * The page's front as the look shoots it (the first screen at 6 s, p2), alone: one load, no measure. A page kept
- * before its look's front became its picture is given one this way (src/page/covers.ts). Base64 JPEG, or null when
- * the box played the page and took no picture; a box that did not answer throws, saying why.
+ * A shot under this many base64 characters is one colour: a 390×844 JPEG of one colour is under 4 KB (staging 2026-12-21:
+ * an all-black shot 2,745 B; the emptiest real page 4,971 B). Never a cover.
+ */
+export const FLAT_CHARS = Math.ceil(4096 / 3) * 4;
+/** A card's picture from the first screen at 1.5 s, or at 6 s where that was one colour (a page still starting): a JPEG, never a flat one. */
+export const coverOf = (...shots: unknown[]): string | null =>
+  shots.find((s): s is string => typeof s === 'string' && s.startsWith('/9j/') && s.length >= FLAT_CHARS) ?? null;
+/**
+ * The page's front, alone: one load, no measure. A page kept before its look's front became its picture is given one this way
+ * (src/page/covers.ts). The first screen at 1.5 s, as sightOf sees the front: at 6 s a page that tells its story in time can
+ * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
+ * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
  */
 export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ms = CSIDE_MS): Promise<string | null> {
   if (!env.CSIDE) return null;
@@ -307,12 +402,12 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ loads: [{ html: forLook(html, files), net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(6) }, SHOOT] }] }),
+      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }] }),
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0], shot = o?.ok ? o.outputs?.[1] : null;
-    return typeof shot === 'string' && shot.startsWith('/9j/') ? shot : null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
+    return o?.ok ? coverOf(o.outputs?.[1], o.outputs?.[3]) : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }
 
@@ -328,7 +423,7 @@ export async function sightOf(env: CSideEnv, box: string, html: string, files: r
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html, files), loads: [{ net: 'work', settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
+      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return []; }
@@ -380,7 +475,7 @@ export function machineFaults(look: Look, frameMs = 11): string[] {
     ...(look.wide && look.wide.span < WIDE_SPAN_MIN ? [`on a wide screen (${WIDE.width} by ${WIDE.height}) the front shows something only from x ${look.wide.from} to x ${look.wide.to}, ${Math.round(look.wide.span * 100)}% of the width, and leaves the rest as bare background: compose the front for the width too (with a media query), setting its pictures, type and moving parts across the screen, not a phone column on one side`] : []),
     ...(look.floor ?? []).flatMap((f) => (FLOOR_SAYS[f.code] ? [FLOOR_SAYS[f.code]!(f.at)] : [])),
     ...(look.defects ?? []).map((d) => `layout defect ${JSON.stringify({ kind: d.kind, selector: d.selector, px: d.px, css: d.css, at: d.at })}`),
-    ...(look.frameMs !== null && look.frameMs > frameMs ? [`the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget: build geometry, materials and gradients once, never inside a frame`] : []),
+    ...(look.frameMs !== null && look.frameMs > frameMs ? [`advice: the page's own work in a frame is ${look.frameMs} ms at the 95th percentile, over the ${frameMs} ms budget, measured in tiffin's browser without a GPU, so work a phone's GPU does reads slower here: build geometry, materials and gradients once, never inside a frame`] : []),
   ];
 }
 
@@ -392,10 +487,15 @@ export interface Shots { front?: string; back?: string }
 export type Refined = ({ html: string; rounds: number; looked: boolean; smoked?: boolean; left?: string[] } | { failed: string[]; rounds: number }) & { repair?: Repair; before?: Shots; after?: Shots };
 
 /** What the machine measured that is never kept: a page that throws, an empty canvas or box, a broken picture. */
-const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT', 'GLASS'];
+const NEVER_KEPT = ['IMG_BROKEN', 'CANVAS_BLANK', 'CANVAS_FLAT', 'GLASS', 'ELSEWHERE'];
+/**
+ * The defect never kept that is said first: a screen that sends the person elsewhere before anything else, since what it
+ * covers (a canvas that never drew under the card, staging 12-21) only follows from it.
+ */
+export const firstFatal = (ds: readonly Defect[] = []): Defect | undefined => ds.find((d) => d.kind === 'ELSEWHERE') ?? ds.find(fatal);
 /** A defect never kept, whatever its size; a canvas under-buffered is fatal only where it is the face's main canvas. */
 export const fatal = (d: Pick<Defect, 'kind' | 'px'>): boolean => NEVER_KEPT.includes(d.kind) || (d.kind === 'CANVAS_SCALE' && d.px.startsWith('main canvas: '));
-export const unkeepable = (look: Look): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some(fatal);
+export const unkeepable = (look: Look, plays: readonly string[] = []): boolean => look.errors.length > 0 || (look.voids?.length ?? 0) > 0 || (look.defects ?? []).some((d) => fatal(d) && !plays.includes(d.kind));
 
 /**
  * What the 390 by 844 screen never keeps (G5): words or a control off the side, words cut, a page that
@@ -407,9 +507,10 @@ export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.include
 
 /** What each defect that is never kept asks of the builder, as the one line of its repair. */
 const FIX_SAYS: Record<string, string> = {
-  CANVAS_SCALE: 'call renderer.setSize(w, h, false) and renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) once, before the first frame (a 2D canvas: width and height = its box times min(devicePixelRatio, 2))',
+  CANVAS_SCALE: 'set the canvas\'s width and height to its box times min(devicePixelRatio, 2), and again when the box changes (with three.js: renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) and renderer.setSize(w, h, false))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
+  ELSEWHERE: ON_IPHONE + ' On an iPhone this page showed a screen that sends the person elsewhere in place of the work',
   GLASS: 'take it out: a small blurred glass control is the app\'s own material, and a page that wears it passes for tiffin; give the control the page\'s own look',
   CHROME: 'take it out: the app alone draws its header, its ✕, the page dots, the arrows that turn pages and its blurred glass controls; the page draws only its subject, its own controls in its own look',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',
@@ -429,8 +530,9 @@ const GATE_FAULT = /^(the turn does not show the back|the front still shows|the 
 export function oneLine(look: Look): string | null {
   const thrown = look.errors[0];
   if (thrown) return `the page throws: ${thrown}`.replace(/\s+/g, ' ').slice(0, 240);
-  const dead = (look.defects ?? []).find(fatal) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
-  if (dead) return `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}; ${FIX_SAYS[dead.kind] ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 240);
+  const dead = firstFatal(look.defects) ?? (look.smoke ? undefined : (look.defects ?? []).find(screenFault));
+  // The way out whole, first, then what was measured, cut to what is left (12-21: the fix was cut mid-sentence behind the evidence).
+  if (dead) { const fix = FIX_SAYS[dead.kind]; const seen = `layout defect ${JSON.stringify({ kind: dead.kind, selector: dead.selector, px: dead.px, css: dead.css })}`.replace(/\s+/g, ' '); return fix ? `${fix}; ${seen.slice(0, Math.max(160, 360 - fix.length))}` : seen.slice(0, 240); }
   return machineFaults(look).find((f) => GATE_FAULT.test(f))?.replace(/\s+/g, ' ').slice(0, 240) ?? null;
 }
 

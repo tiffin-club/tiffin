@@ -4,17 +4,24 @@
  * It runs only Campsite's own code (the page-side strings in worker/agents/siteqa.ts, brandSeen.ts, pages.ts): no
  * model-written script runs here (that was check-sandbox, option B).
  *
- *   POST /load  { page?, loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
+ *   POST /load  { page?, files?: [{ name, type, base64 }], loads: [{ html | url, viewport, net, ua?, stub?, settleMs?, settle?: 'words', openMs?, steps: [step] }] }
+ *               files: the page's own, answered under page.mjs OWN (the page sends <base href="OWN">) to every load
  *               every load in its own context, in parallel; one load gives many outputs. A load with neither html nor url
  *               plays the top-level page, so a look sends its page (photos inlined) once, not once per screen:
- *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number } } | { text: number }
+ *               step = { eval: string } | { seek: number } | { shot: { qualities: number[], maxChars: number, css?: true } } | { text: number }
+ *                    css: the shot at the page's own pixels, whatever deviceScaleFactor it plays at
  *                    | { frames: { at: [seconds] } }  stills of a YouTube watch page's player, at those seconds: [{ t, type, b64 }]
+ *                    | { touch: { path: [[x, y], ...] | string, ms? } }  a real finger along the path (hand.mjs), one point a tap; a
+ *                      string is page code that answers the path. Gives the path touched, or false where there was none
  *                    | { pictures: { max } }  the photographs the page shows, as received: [{ src, alt, w, h, type, b64 }]
+ *               a load may also say maxMs (its steps stop there: what was done comes back, the rest null, with cut: true) and
+ *               compare: true (seen: each shot against the one before, { moved: 0..1, flat }; hand.mjs COMPARE)
  *   POST /captions { ids: [youtubeId] }  what each clip says, by time, from its own captions (watch/captions.py):
  *               { clips: [{ id, lang, lines: [[seconds, text]] }] }, a clip without captions or refused gives no lines
  *   GET  /stats { aliveMs, cpuMs, peakMb }  what this box used since it started, for the run's ledger line
  *   GET  /health
- * Settling: no fixed sleep. A work settles when it says it has drawn (window.__campsiteDrawn) or its frames go quiet; a web
+ * Settling: no fixed sleep. A work settles when it says it has drawn (window.__campsiteDrawn, or window.__frameReady = true)
+ * or its frames go quiet; a web
  * page when its network has been idle for a moment and its words have stopped changing, or (settle 'words', an article
  * read for its words) once its words have stopped changing (settle.mjs). Both are capped (settleMs), and the time it took
  * is returned. A site that does not open in openMs (3–15 s, default 15) is given up.
@@ -25,9 +32,11 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { withStub, STUB, allowedHost } from './page.mjs';
+import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 import { webSettled } from './settle.mjs';
+import { BARE_PLAYER } from './still.mjs';
+import { COMPARE, pathOf, touch } from './hand.mjs';
 
 const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 24_000_000, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
@@ -67,7 +76,8 @@ async function settle(page, kind, cap, inflight, words = false) {
   if (kind === 'work') {
     let calls = -1;
     while (performance.now() < end) {
-      const s = await page.evaluate('({ d: !!window.__campsiteDrawn, c: window.__campsiteTimeCalls || 0 })').catch(() => ({ d: false, c: 0 }));
+      // A page may say it has drawn its first full frame (docs/UPLOAD_CHECK.md, the frame contract, optional): either name.
+      const s = await page.evaluate('({ d: !!(window.__campsiteDrawn || window.__frameReady === true), c: window.__campsiteTimeCalls || 0 })').catch(() => ({ d: false, c: 0 }));
       if (s.d) return { by: 'drawn', ms: Math.round(performance.now() - t) };
       // A work that reports its clock and has run a few frames is playing; that is enough to measure it.
       if (s.c > 0 && s.c === calls) return { by: 'clock', ms: Math.round(performance.now() - t) };
@@ -105,6 +115,9 @@ async function stills(page, o) {
   // An advertisement plays first on some clips: wait it out, never longer than a few seconds.
   await page.waitForFunction("!document.querySelector('.ad-showing')", undefined, { timeout: 8000 }).catch(() => undefined);
   await page.evaluate("(function () { var v = document.querySelector('video'); v.muted = true; v.pause(); })()").catch(() => undefined);
+  // The player's own chrome off the picture, and the pointer off the player so none comes back on hover (still.mjs).
+  await page.addStyleTag({ content: BARE_PLAYER }).catch(() => undefined);
+  await page.mouse.move(0, 0).catch(() => undefined);
   const out = [];
   for (const t of at) {
     const seeked = await page.evaluate(`new Promise(function (done) { var v = document.querySelector('video'), to = setTimeout(function () { done(false); }, 6000); v.addEventListener('seeked', function () { clearTimeout(to); requestAnimationFrame(function () { done(true); }); }, { once: true }); v.currentTime = ${t}; })`).catch(() => false);
@@ -115,7 +128,13 @@ async function stills(page, o) {
   return out;
 }
 
-async function one(b, l, page0) {
+/** The load's shots, each against the one before (hand.mjs COMPARE), in a blank page of its own; null where it could not. */
+async function compared(b, shots) {
+  const context = await b.newContext({ serviceWorkers: 'block' });
+  try { return await (await context.newPage()).evaluate(`${COMPARE}(${JSON.stringify(shots)})`); } catch { return null; } finally { await context.close().catch(() => undefined); }
+}
+
+async function one(b, l, page0, files = new Map()) {
   const t0 = performance.now();
   const { width = 390, height = 844, deviceScaleFactor = 1, isMobile = false, hasTouch = false } = l.viewport ?? {};
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
@@ -125,6 +144,9 @@ async function one(b, l, page0) {
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
+      // The page's own files, before anything is logged or let out: they are where it plays, not a site it reached for.
+      const own = ownFile(u, files);
+      if (own) return r.fulfill(own);
       let ok = u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('about:');
       if (!ok && asked.size < 30 && ['script', 'fetch', 'xhr', 'websocket'].includes(type)) asked.add(u.slice(0, 300));
       if (!ok && l.net === 'work') { try { ok = ['script', 'stylesheet', 'font'].includes(type) && allowedHost(new URL(u).hostname); } catch { ok = false; } }
@@ -153,13 +175,14 @@ async function one(b, l, page0) {
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
     const settled = await settle(page, l.net === 'work' ? 'work' : 'web', Math.min(8000, Math.max(200, +l.settleMs || 3000)), inflight, l.settle === 'words');
-    const outputs = [];
-    for (const s of l.steps ?? []) {
+    const outputs = [], steps = l.steps ?? [], end = +l.maxMs > 0 ? t0 + +l.maxMs : Infinity;
+    let cdp = null;
+    const step = async (s) => {
       if (typeof s.eval === 'string') outputs.push(await page.evaluate(s.eval));
       else if (typeof s.seek === 'number') { await page.evaluate(`dispatchEvent(new CustomEvent('campsiteseek',{detail:{t:${+s.seek}}}))`); await frames(page); await new Promise((r) => setTimeout(r, 150)); await frames(page); outputs.push(true); }
       else if (s.shot) {
         let got = null;
-        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
+        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
       } else if (s.frames) {
         outputs.push(await stills(page, s.frames));
@@ -168,22 +191,41 @@ async function one(b, l, page0) {
         await page.evaluate(SCROLL_JS).catch(() => undefined);
         await new Promise((r) => setTimeout(r, 400));
         const found = await page.evaluate(FIND_JS).catch(() => []);
-        const get = async (u) => { if (!publicHttps(u)) return null; const x = await context.request.get(u, { timeout: 8000, headers: { referer: page.url() } }); return x.ok() ? { type: (x.headers()['content-type'] ?? '').split(';')[0].trim(), bytes: await x.body() } : null; };
+        const get = async (u) => { if (!publicHttps(u)) return null; const x = await context.request.get(u, { timeout: 8000, headers: { referer: page.url(), accept: 'image/webp,image/png,image/jpeg' } }); return x.ok() ? { type: (x.headers()['content-type'] ?? '').split(';')[0].trim(), bytes: await x.body() } : null; };
         outputs.push(await pickPictures(found, (u) => received.get(u), get, { max: Math.min(8, +s.pictures.max || 6), kind: s.pictures.kind === 'logo' || s.pictures.kind === 'portrait' ? s.pictures.kind : undefined, about: typeof s.pictures.about === 'string' ? s.pictures.about.slice(0, 120) : undefined }));
       } else if (typeof s.text === 'number') outputs.push(await page.evaluate(`({ title: document.title || '', text: ((document.body && document.body.innerText) || '').slice(0, ${Math.min(100_000, +s.text)}) })`));
-      else outputs.push(null);
+      else if (s.touch) {
+        const path = pathOf(typeof s.touch.path === 'string' ? await page.evaluate(s.touch.path) : s.touch.path, { width, height });
+        // What the finger did is drawn before the next step looks.
+        if (path) { await touch(cdp ??= await context.newCDPSession(page), path, Math.min(2000, Math.max(80, +s.touch.ms || 240))); await frames(page); await frames(page); }
+        outputs.push(path ?? false);
+      } else outputs.push(null);
+    };
+    // With maxMs a step that never answers (a page in an endless loop) is left behind, and what came before it still comes back.
+    let cut = false;
+    for (const [i, s] of steps.entries()) {
+      if (end === Infinity) { await step(s); continue; }
+      let timer;
+      const late = new Promise((r) => { timer = setTimeout(() => r(true), Math.max(0, end - performance.now())); });
+      const run = step(s).then(() => false);
+      run.catch(() => undefined);
+      cut = await Promise.race([run, late]);
+      clearTimeout(timer);
+      if (cut) { outputs.length = Math.min(outputs.length, i); break; }
     }
-    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs, errors, asked: [...asked] };
+    const done = cut ? [...outputs, ...Array(steps.length - outputs.length).fill(null)] : outputs;
+    const seen = l.compare ? await compared(b, steps.flatMap((s, i) => (s.shot ? [done[i]] : []))) : undefined;
+    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs: done, errors, asked: [...asked], ...(cut ? { cut } : {}), ...(seen ? { seen } : {}) };
   } catch (e) {
     return { ok: false, error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
-  } finally { await context.close().catch(() => undefined); }
+  } finally { await Promise.race([context.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3000).unref())]); }
 }
 
 async function load(body) {
   const loads = Array.isArray(body?.loads) ? body.loads.slice(0, MAX_LOADS) : [];
   const t0 = performance.now(), b = await getBrowser(), launchMs = Math.round(performance.now() - t0);
-  const page = typeof body?.page === 'string' ? body.page : null;
-  const outs = await Promise.all(loads.map((l) => one(b, l, page)));
+  const page = typeof body?.page === 'string' ? body.page : null, files = filesOf(body?.files);
+  const outs = await Promise.all(loads.map((l) => one(b, l, page, files)));
   return { outs, launchMs, ms: Math.round(performance.now() - t0) };
 }
 

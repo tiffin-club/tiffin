@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { profile } from '../src/account/profile.js';
-import { TURNS, keptTurning } from '../web/src/turning.js';
+import { CHOICES, TURNS, keptTurning } from '../web/src/turning.js';
 import { TurnPicker, turnName, turnWord } from '../web/src/Turnings.js';
 import { d1 } from './d1.js';
 
@@ -44,10 +44,12 @@ describe('the turn, kept on the account', () => {
     expect(src).toContain(`const TURNS = [${TURNS.map((t) => `'${t}'`).join(', ')}];`);
   });
   it('the account\'s turn is the one shown once signed in; with none there, the device\'s', () => {
-    expect(keptTurning('cube', 'fade')).toBe('cube');
+    expect(keptTurning('push', 'fade')).toBe('push');
     expect(keptTurning(null, 'fade')).toBe('fade');
-    expect(keptTurning(undefined, null)).toBe('push');
-    expect(keptTurning('cut', 'cover')).toBe('push');
+    expect(keptTurning(undefined, null)).toBe('paper');
+    expect(keptTurning('cut', 'cover')).toBe('paper');
+    // A cube kept on the account before reads as paper: the cube is the pill's alone (owner 2026-12-20); the device's pick shows over it.
+    expect(keptTurning('cube', 'fade')).toBe('fade');
   });
 });
 
@@ -61,18 +63,22 @@ describe('the row and its page', () => {
     expect(css).not.toMatch(/\.turnings/);
     expect(css).not.toMatch(/animation-iteration-count: infinite;[^}]*\}\s*\.turnings/);
   });
-  it('the page shows the four by name, the chosen one checked, and no sentence about them', () => {
-    const html = renderToStaticMarkup(createElement(TurnPicker, { on: 'cube', ko: true, onPick: () => undefined }));
-    expect(html.match(/role="radio"/g)).toHaveLength(4);
-    expect(html).toMatch(/aria-checked="true" data-turn="cube">큐브</);
-    expect(html.replace(/<[^>]+>/g, '')).toBe('밀기종이큐브페이드');
+  it('the page shows paper, push and fade by name and the two ways, the chosen ones checked, and no sentence about them', () => {
+    const html = renderToStaticMarkup(createElement(TurnPicker, { on: 'cube', ko: true, onPick: () => undefined, way: 'down', onWay: () => undefined }));
+    expect(html.match(/role="radio"/g)).toHaveLength(5);
+    // A cube kept from before is shown as paper, the turn it plays.
+    // P1-1 (audit 12-21): English on a Korean phone too.
+    expect(html).toMatch(/aria-checked="true" data-turn="paper">Paper</);
+    expect(html).toMatch(/aria-checked="true" data-way="down">Up and down</);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('PaperPushFadeAcrossUp and down');
     expect(html).toContain('class="turn-sample"');
     expect(html.match(/class="turn-card"/g)).toHaveLength(2);
   });
-  it('its word and names follow the talk', () => {
-    expect(turnWord(true)).toBe('넘김');
+  it('its word and names are the app\'s English, whatever the talk speaks (P1-1)', () => {
+    expect(turnWord(true)).toBe('Page turn');
+    expect(turnName('paper', true)).toBe('Paper');
     expect(turnWord(false)).toBe('Page turn');
-    expect(TURNS.map((t) => turnName(t, false))).toEqual(['Push', 'Paper', 'Cube', 'Fade']);
+    expect(CHOICES.map((t) => turnName(t, false))).toEqual(['Paper', 'Push', 'Fade']);
   });
   it('a pick plays at once, is kept on this device and, signed in, on the account', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');

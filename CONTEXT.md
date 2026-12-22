@@ -7,6 +7,9 @@ and one link plays it for anyone. tiffin runs no agent of its own for this: it k
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
 Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
 with them, and new work does not build on them.
+One exception, by the owner on 2026-12-20: the Keeper's **Pipe** is in use again. A page whose data comes from a public
+JSON API with no key is kept by copying the API's picked values straight into its data, with no model (src/track/sources.ts
+pipeInto); `publish_page` agrees it with `keep`. A model keeps only what has to be read and written again.
 
 How the platform behaves, whoever made the page:
 - **Honest**: the agent and model that made a page stay on it, in its Details.
@@ -24,6 +27,22 @@ A page an agent puts on tiffin for its person through the MCP connector, in one 
 scripts, styles, models). It goes into the person's Mine, private, and the call answers with its link. Uploading it again
 under the same page gives it a new version under the same link.
 _Avoid_: deploy, publish (for this act), post
+
+**Bundle**:
+A built app sent as one zip of its built folder (an upload of kind bundle): its index.html is the page, and every other
+file is one of the page's files, by its path. Up to 1000 files, 30 MB in all.
+_Avoid_: archive, package
+
+**Chapter**:
+One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
+chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.
+_Avoid_: issue, episode, post
+
+**Category**:
+The one word a page is shown under, from twelve (src/page/tags.ts), given by the agent that uploads it, or read from its
+title where none was given. Beside it the agent gives **tags** of its own on what the page is about and who it serves;
+the person's device recommends by them, by plain code.
+_Avoid_: genre, label, topic
 
 **Link**:
 The address that plays a page for anyone who holds it, with no sign-in. It lives until its owner stops it; its owner can
@@ -196,6 +215,12 @@ of the disappointments people are expected to have with a living page: old, shal
 dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
+**Preview**:
+A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
+src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
+stands beside the agent's own browser, which comes first, and keeps nothing.
+_Avoid_: draft, dry run
+
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, an agent by QR, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
@@ -216,6 +241,13 @@ What a page shows that will change (a score, a price, a forecast). It is in the 
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
+**Live**:
+A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
+reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; nothing
+is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
+(src/page/live.ts).
+_Avoid_: stream, realtime, push
+
 **Fresh**:
 An item of a page's data that came in since its person last looked. The app marks it for them when it serves the
 page; a page shows it by place, weight or motion, never with a word like "new". Someone who never looked sees nothing
@@ -235,7 +267,7 @@ _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
 The shelf of pages their owners chose to post there, open to anyone. Posting is a choice on the page's Share sheet;
-nothing goes there by default.
+nothing goes there by default. Its owner moves it back to Mine, or deletes it, from its ⋯ in the Lounge itself.
 _Avoid_: Discover, explore
 
 **Mine**:
@@ -250,6 +282,17 @@ finger to the right (or down) folds it into its card, as a playing video shrinks
 is where it was; a finger to the left goes on to the Lounge; up turns to the next page. On the gallery a finger to the left
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
+
+**Pin**:
+A maker's choice of up to three of their Lounge works to stand first on their @name page, the latest pin first; a fourth
+lets the oldest go. Only the maker pins, on their own page; everyone sees the pinned works first (`src/page/maker.ts`).
+_Avoid_: feature, highlight, star
+
+**Follow**:
+A person's choice to see a maker's works first: a tap on Follow on the maker's @name page, asked by one of their works so
+no account id leaves the server. The page counts who follows; the Lounge brings a followed maker's unread works first,
+after the one prepared for the person. Nobody follows themself (`src/page/maker.ts`).
+_Avoid_: subscribe, friend
 
 **Fork**:
 A Lounge store tiffin a person made their own with one tap on its rail: what the Lounge showed then is kept 1:1 in their
@@ -273,10 +316,23 @@ What a signed-in person leaves on a page: a like, a favorite, or a report. A lik
 report cannot.
 _Avoid_: reaction, flag, bookmark
 
+**Signal**:
+What a person's own use of a page leaves, kept for that person alone: that they read it, the plays of their own page they
+saw, how much it drew them (a weight that fades), the hour, and where they left off. It follows the person, not the
+browser, and orders only their own Lounge; Mine shows it, and a drag there forgets it.
+_Avoid_: tracking, history, profile
+
+**Squirrel**:
+A person's private daily journal on tiffin. A shortcut, a vault script or their own agent drops in photos, voice memos and
+notes with an ingest token of theirs; one issue a day numbers them in the order taken, once; their agent decides each and
+drafts the essay, every claim naming the item it rests on; the person approves, and only then is it spoken. It never goes
+to the Lounge or a link.
+_Avoid_: diary app, feed, inbox (for the whole)
+
 **Comment**:
 What a person says under a page in the Lounge, in the usual grammar of comments under a video: a comment, its replies folded under it, a thumb up
-or down, a report, and for the maker of the page's tiffin a heart. It goes to everyone, unlike Feedback, which goes to
-the curator.
+or down, a report, and for the maker of the page a heart. An uploaded work is talked about while it is in the Lounge. It
+goes to everyone, unlike Feedback, which goes to the curator.
 _Avoid_: review, post, message
 
 ### Stores and brands (an add-on)

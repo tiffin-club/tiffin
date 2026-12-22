@@ -7,7 +7,6 @@ const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')
 const curtainSrc = readFileSync(new URL('../web/src/Curtain.tsx', import.meta.url), 'utf8');
 const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8');
 const viewport = readFileSync(new URL('../web/src/viewport.ts', import.meta.url), 'utf8');
-const composer = readFileSync(new URL('../web/src/Composer.tsx', import.meta.url), 'utf8');
 
 describe('the window decides where the talk lives, not the device', () => {
   it('the talk docks at the side only where the stage keeps a phone’s width beside it', () => {
@@ -85,7 +84,6 @@ describe('a hardware keyboard talks to the panel without a tap', () => {
   });
   it('the app asks keyDoes, and the line takes the cursor when a mouse opened the panel', () => {
     expect(app).toContain('keyDoes(');
-    expect(composer).toContain('autoFocus');
   });
 });
 
@@ -130,20 +128,12 @@ describe('the arrows stay inside the tiffin; Ctrl or Cmd with them steps Mine an
     expect(pages).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true }))");
     const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
     expect(bridge).toContain('say({ tiffin: "key", key: k, across: true })');
-    expect(app).toContain('across: across(e)');
-    expect(app).toContain("ground: floor === 'gallery'");
   });
   it('not under an open curtain, not where a tab has no line, not in a field', () => {
     expect(keyDoes(ctrl('ArrowRight'), 'open', 0, true)).toBeNull();
     expect(keyDoes(ctrl('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();
     expect(keyDoes(ctrl('ArrowRight', { editing: true }), 'open', dock, true)).toBeNull();
     expect(keyDoes(k('ArrowRight', { ground: true, editing: true }), 'closed', dock, true)).toBeNull();
-  });
-  it('the rail stands upright where the panel docks, floating over a stage that keeps the whole width', () => {
-    expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*flex-direction: column[^}]*\}/);
-    expect(css).toMatch(/data-posture='medium'\] \.tiffins[^{]*\{[^}]*overflow-y: auto/);
-    expect(css).not.toMatch(/data-posture='[a-z]+'\] \.stage[^{]*\{[^}]*left:/);
-    expect(app).toMatch(/moveOf\(tab, floor/);
   });
 });
 

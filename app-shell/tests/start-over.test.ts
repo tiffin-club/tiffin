@@ -12,7 +12,7 @@ describe('a page being made stays in the talk when it starts over (outside revie
     expect(startOver<T>([{ step: 'talk' }], { step: 'about' })).toEqual([{ step: 'about' }]);
   });
   it('the app starts the talk over this way, by a new step and by a fold', () => {
-    expect(app).toMatch(/const begin = \(step: string, open = true\): void => \{ setTurns\(\(t\) => startOver\(t, \{ step \}\)\)/);
+    expect(app).toMatch(/const begin = \(step: string, open = true\): void => \{ setTurns\(\(t\) => startOver\(t, \{ step: stepOr\(step, /);
     expect(app).toMatch(/setTurns\(\(t\) => startOver\(t, \{ step: me\?\.person \? 'home' : 'hello' \}\)\)/);
   });
 });

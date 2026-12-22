@@ -4,6 +4,282 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-21: a page that shows a phone "open this on a computer" in place of the work is refused
+
+**Why.** Most people open tiffin on an iPhone, where every browser is Safari's engine. Staging "Exploded View", uploaded
+from claude.ai, picked what to show by the user agent (`Unsupported.gate({ computerOnly: true })`). On any phone it
+showed a poster, a recording and "Open this on a computer, in Chrome or Edge 157". The look played phones with a desktop
+Chromium's user agent, so the page showed tiffin the work and was kept, and the owner's iPhone got the card.
+
+**What changes.**
+- The look plays every phone-size screen (the phone, the Duo, the iPad, the smoke and the cover shots) with a plain
+  iPhone Safari user agent (`PHONE_UA`, `app-shell/src/make/critic.ts`). The wide screen stays a desktop.
+- On each face, the phone reads the words on top of its screen, shadow roots included. It does not read what lies under
+  a cover. Words that send the person elsewhere are measured as `ELSEWHERE`: open this on a computer, desktop only, this
+  device is not supported (`ELSEWHERE_SAID`, `app-shell/src/make/geometry.ts`). They count only where what holds them
+  covers the screen. A subject's own words ("shipped in Chrome 111", "not yet supported in Safari") are not measured, and
+  neither is a note beside a work that plays.
+- `ELSEWHERE` is never kept, as GLASS is not, for every maker and for an update as for a new page. The refusal tells the
+  agent where pages play. It must never choose what to show by device, browser name or user agent. It should detect each
+  feature the work uses, and keep a path that plays at 390 by 844 by touch where a feature is missing (`ON_IPHONE`).
+
+**Effect.** Of 26 staging pages replayed with both user agents, only Exploded View changes. 25 answer the same. Pages
+already up are unchanged.
+
+## 2026-12-21: a report that a child is endangered stops the page at once
+
+**Why.** Such a report only held the page out of the Lounge, and it went on playing by its link until a person decided
+(security review 2026-12-21, S10).
+
+**What changes.** One open report of `child` stops the page on every route, for everyone and its owner too: its html
+plays a notice that it is under review, and its files are not served (`app-shell/src/page/report.ts` `childHeld`). Nothing
+of it is deleted. A person's decision to keep it plays it again, and taking it down is as before. The legal report and
+matching against known material are not part of this change.
+
+**Effect.** Applies to every page with such a report from now on, whenever the page was uploaded: it decides whether a
+page plays while it waits for a person, not what the gate refuses.
+
+## 2026-12-21: a connected agent's slop is sent back to it once, quietly
+
+**Why.** Pages that play but read as slop went up through MCP: a still poster of words and boxes, a screen that is a
+wall of text, Korean words cut in half at the line's end. tiffin passes on what agents make, and slop filling it is the
+experience people leave with. The gate refuses only what does not play (D2), so these were kept. The owner labeled 24
+staging pages (2026-12-21) and asked that such a page go back to the agent that made it, between tiffin and the agent,
+without the person seeing it, and without limiting what an agent may make.
+
+**What changes.**
+- The phone's look measures two more things on each face, as advice that never refuses: two or more Korean words cut
+  over two lines (`WORD_BROKEN`), and 480 characters of words or more on one screen (`TEXT_WALL`)
+  (`app-shell/src/make/geometry.ts`).
+- A connected agent's new page (`by` `app:*`) that the phone saw as a still poster with no photograph, clip or drawn
+  scene, or that shows `TEXT_WALL` or `WORD_BROKEN` on the phone, is answered with what was measured and the phone's
+  frames, and nothing is kept, counted or shown (`app-shell/src/make/polish.ts`, `app-shell/src/page/bundle.ts`). It is
+  not an error. The same title in the same tiffin sent again within a day, or sent with `keep_as_is`, is kept as it is,
+  with what was found as advice.
+- Nothing is sent back for a person's own upload, for an update, for Hermes, or where the phone did not look.
+
+**Effect.** No page is refused for this. Of the 24 labeled pages, 4 are sent back once, all labeled slop or not welcome;
+none rated 5/10 or better is. Pages already up are unchanged.
+
+## 2026-12-21: a canvas drawn under its box's resolution is advice on someone's own page
+
+**Why.** An agent's own page, Deep Time, was refused because its main canvas was drawn at under its box's resolution on
+the phone (CANVAS_SCALE). A soft canvas plays: refusing it broke the promise that only what does not play is refused.
+The same answer listed the frame time with the reasons, though it never refuses, and cut the canvas fix mid-sentence
+(2026-12-21).
+
+**What changes.**
+- On a person's own page, an under-buffered main canvas fails G3 and is said as advice; it no longer refuses the page
+  (`app-shell/src/make/verdict.ts` `ownKeepable`). The house's own pages are still held to it.
+- The frame time says it is advice, measured in tiffin's browser without a GPU (`app-shell/src/make/critic.ts`).
+- The one line to fix gives the way out whole, first, then what was measured. The canvas fix reads for any canvas, with
+  three.js as one way.
+- Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before. Pages already up are unchanged.
+
+## 2026-12-21: a page's canvas reads its own pictures
+
+**Why.** A page plays with no origin, so its own files are another site's to it. A canvas that drew the page's own
+picture was tainted, and reading it back threw: NOCTURNE No. 04 (getImageData) and SILVER HALIDE (WebGL texImage2D)
+broke on tiffin, and the look refused them on G2 for it (2026-12-21).
+
+**What changes.** Where a page has no origin, its own pictures and media (the same site as its files) are asked for in
+CORS mode, unless the page chose a mode itself (`app-shell/src/play/store.client.js`), on tiffin and in the look. tiffin
+already serves a page's files to anyone. Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
+## 2026-12-21: Google Fonts kept by tiffin, files a page reads taken, http links made https
+
+**Why.** Nine Explore works copied to staging through claude.ai on 2026-12-21: every chat took its Google Fonts links
+out by hand (so the page lost its typeface), Universal File Converter and Sportifacts 3D were refused for `.ttf`, `.txt`,
+`.md`, `.csv`, `.pdf` and `.xml` files (data, licence notices, fonts), and Trajectory Lab was refused whole for a credit
+link to `http://medicaldecathlon.com/` (`DEAD_TAP`).
+
+**What changes.**
+- A Google Fonts stylesheet a page links or `@import`s is read once at upload, with its font files, and kept by tiffin
+  (`app-shell/src/play/googlefonts.ts`, R2 `fonts/g/`, served at `/assets/fonts/g/`). The page's `index.html` points there
+  and its preconnects go; `sent.html` keeps it as sent. Fifty families are presets a page may name in `font-family` with
+  no link. A stylesheet Google does not give is taken out and said back as advice. Only `fonts.googleapis.com` and
+  `fonts.gstatic.com` are read.
+- A page may carry `.txt .md .csv .xml .pdf .ttf .otf` as its own files, served sandboxed like the rest
+  (`app-shell/src/page/bundle.ts` `KINDS`). `.txt .md .csv .xml` are read for secrets as scripts are, except a `.txt` or
+  `.csv` that is one block of base64 data.
+- A link to `http://` is made `https://` at upload and said back, never refused (`httpsLinks`).
+
+**Effect.** The gate refuses no page it let through before. Still refused: a link that is not https or http, a page
+that reaches any server as it plays. Pages already up are unchanged.
+## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
+
+**Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was
+often spent too, so uploads stayed unchecked for days: 44 pages of 12-20 and 64 of 12-21 (2026-12-21).
+
+**What changes.**
+- The clock's tick plays the looks put off as soon as the day's budget has room, on the same day too, oldest first
+  (`app-shell/src/page/due.ts`). A tick plays up to 12, and starts none after 10 minutes.
+- Nothing else changes: the same look, the same gates, kept on the page's meta. The page is not taken down for what that
+  late look finds.
+
+**Effect.** The gate refuses no page it let through before. Pages already up are unchanged, only looked at sooner.
+
+## 2026-12-21: a page's own script is taken at any path it plays at
+
+**Why.** A page's own files play at any path the page names (`js/fonts.js`, `color.js`, `assets/js/app.js`), but the
+static check took a script only at `assets/<name>.js`. A claude.ai copy of Draw Anything (`js/fonts.js`, `js/core.js`,
+`js/ui.js`) was refused three times, and Good Company Color Palettes (a root `color.js`) passed only after its scripts
+were moved by hand (2026-12-21).
+
+**What changes.** `scriptAllowed` (`app-shell/src/track/character.ts`) takes a `.js` or `.mjs` source at any path that
+`fileOf` takes (`app-shell/src/page/paths.ts`), with a leading `./` and a `?` or `#` part ignored. Still refused: `..`,
+a path from the root (`/js/x.js`), a hidden folder, another site, and anything that is not a script.
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
+## 2026-12-21: the look finds a page's own files wherever the page asks for them, as tiffin serves them
+
+**Why.** A page's files play at `/play/<id>/<path>` (folder paths, bare names, `assets/<path>`), but the look that
+judges a page put a file in only where its html wrote `assets/<name>`. A page that names `img/pic.jpg`, or whose script
+fetches `sub/data.json`, played on tiffin and looked broken in the gate, where it could be refused or judged on a broken
+render (2026-12-21).
+
+**What changes.**
+- The look sends a page with its files beside it, under one address that C-Side answers from those files, at every path
+  the page plays them at (`cside/box/page.mjs` `OWN`, `app-shell/src/make/critic.ts` `forLook`). That covers the html, a
+  script's fetch or import, a worker and a style's `url()`. A file it does not have is a 404, as on tiffin, and nothing
+  under that address leaves the box.
+- The look starts a page's workers the way tiffin serves them (`app-shell/src/play/workers.ts`).
+- Every file of a page goes to the look, not only those its html names. Past the box's 23 MB, the files its html or
+  its text files name go instead.
+- Looks kept before this are not reused (`LOOK_VERSION`).
+
+**Effect.** The gate refuses no page it let through before, for this. Pages already up are unchanged.
+
+## 2026-12-21: a page carries up to 1000 files, and a built app goes up as one zip
+
+**Why.** 46 works sent from claude.ai stopped at a cap of 40 files a page; a built web app (a Vite or three.js build)
+carries hundreds: code-split chunks, sprites, textures, fonts. One tool call carries about 64 KB, so sending them one
+by one was hundreds of calls.
+
+**What changes.**
+- A page carries up to 1000 files (`PAGE_FILES_MAX`, `app-shell/src/page/limits.ts`); past that it is refused with
+  `TOO_MANY_FILES`. Sizes are unchanged: 10 MB of html, 16 MB a file, 30 MB in all.
+- An upload of kind `bundle` is a zip of the built folder, unpacked on tiffin (`app-shell/src/page/unzip.ts`). Its
+  index.html is the page and its files keep their paths. A file of a kind a page does not carry (a source map, a
+  favicon) is left out and named in the answer, not refused.
+- A page whose html and the files it names are too large for the look's box (over 23 MB) is kept unchecked, told so,
+  instead of being sent to a box that refuses it unseen.
+
+**Effect.** No page that was kept before is refused by this; pages already up are unchanged.
+
+## 2026-12-21: a page keeps cookies and IndexedDB for its visit, and the look plays it with the same store
+
+**Why.** A page plays with no origin, where `document.cookie` and `indexedDB.open` throw. A page made elsewhere with
+idb-keyval, Dexie or idb stopped on its first call, in tiffin and in the look that judges it (C-Side, also no origin),
+where it was heard as "the page throws" (probe on hermes, 2026-12-21).
+
+**What changes.** Where the browser denies them, a page gets Web Storage, cookies and IndexedDB kept in memory for the
+visit (`app-shell/src/play/store.client.js`), added before it plays and before the look plays it. Nothing is kept past the
+visit and nothing reaches a server. Where the browser allows them, nothing is touched.
+
+**Effect.** No page is refused by this; a page that threw only because it was denied storage no longer throws in the look.
+## 2026-12-21: a page's own files may be named with folders
+
+**Why.** A built web app names its files with folders (`img/pic.jpg`, `sub/data.json`, `assets/index-a1.js`). tiffin
+refused such a name (`BAD_ASSET`) or, sent flat, the page asked for a path that answered 404, so an upload did not play
+as it did where it was made.
+
+**What changes.** An asset is named by its path beside the html: up to eight parts and 200 characters, each part
+letters, digits, `_`, `.` and `-` (none starting with a dot), no `..`, no leading `/`, no empty part, no backslash or
+`%`, the last part ending in an extension the page may carry (`app-shell/src/page/paths.ts`). A leading `assets/` is the
+same file without it. It is kept under the page and played at `/play/<id>/<path>` and `/play/<id>/assets/<path>`.
+
+**Effect.** Nothing that went up before is changed; an upload that was refused for a folder in a name now goes in.
+
+## 2026-12-20: anyone can report a page with a reason; people review reports and take pages down; owners appeal once
+
+**Why.** A page could be reported only by someone signed in, with no reason, and nothing read the reports. Taking a page
+down was a database command, and its owner was never told why (docs/UPLOAD_CHECK.md, Reports, review, appeal; owner,
+2026-12-19).
+
+**What changes.**
+- Anyone a page plays for reports it from its More menu, signed in or not, choosing one reason: a fake sign-in or
+  payment, harmful or dangerous, illegal goods or services, hate or harassment, sexual content, puts a child at risk,
+  uses my work, something else. Once a page per reporter; ten a day per reporter and thirty per network
+  (`app-shell/src/page/report.ts`, migration 0045).
+- Reports wait in one queue in /admin, a child's safety first. Until a person decides, a page with three open reports, or
+  one report that a child is at risk, is held out of the Lounge and plays by its link alone.
+- A person keeps the page, or takes it down with the reason it broke. Its owner's agent reads the decision and appeals
+  once (`page_status`); another person reads the appeal where /admin has more than one, and restores the page or upholds
+  the take-down, which is final.
+- Appeals of uploads refused by the static purpose check are answered in the same queue.
+
+**Not decided here (legal review).** What the law requires when a report says a child is at risk (preserving and
+reporting to the body the law names), the notice and counter-notice steps for copyright, and whether repeat take-downs
+close an account. Until counsel settles them, such a report is first in the queue and held from the Lounge, and nothing
+is sent anywhere.
+
+**Effect.** No page is refused or taken down by this alone; a person decides each take-down.
+
+## 2026-12-20: a page built to take a sign-in or a card is refused, and the refusal can be appealed
+
+**Why.** A page plays for anyone with its link. It cannot submit a form or reach a server, but it can still teach a
+person to type a password into a look-alike sign-in screen, and what is typed can leave through the bridge to the
+uploader. Stage S3 of the upload check (docs/UPLOAD_CHECK.md) was spec only (owner, 2026-12-19).
+
+**What changes.**
+- New refusal (S3), code `PHISHING`: an upload whose html or scripts hold a field for a password or for a card number
+  or security code, together with either the words a fake sign-in or billing screen uses to rush a person (verify your
+  account, your account is locked, re-enter your password, update your payment details) or a script that reads what
+  was typed and passes it on (the bridge, postMessage, a beacon, a request) (`app-shell/src/make/purpose.ts`).
+- A login or checkout screen drawn as a design, with neither sign, is not refused.
+- The refusal says how to appeal: send the same page again with one line on what it is for. A person reads it and
+  allows that exact upload or upholds the refusal, which is final; the uploader's agent reads the answer by sending the
+  page again (`app-shell/src/page/appeal.ts`, migration 0044).
+- Instructions to harm are not refused by rules: words alone cannot tell a lesson from a manual without many wrong
+  refusals. They are caught by reports and the review queue.
+
+**Effect.** Pages already up are not scanned again. An upload that would be refused now was kept before.
+
+## 2026-12-19: a secret in an upload refuses it; the look is spent once, and put off past the day's budget
+
+**Why.** A page is played for anyone with its link, so a private key or an access token left in it is read by
+whoever opens it. And the look in C-Side is the one costly step of the upload check: the same upload was played again
+each time it was sent, a page refused by its own text was played anyway, and every screen was played even when the
+phone showed the page never plays (docs/UPLOAD_CHECK.md, least cost; owner 2026-12-19).
+
+**What changes.**
+- New refusal (S1): an upload whose html or text files (scripts, styles, data, drawings) hold a private key block, an
+  access token in the shape a service issues it, or an `.env` line that sets a secret is refused with code `SECRET`,
+  naming the file and the line, never the secret (`app-shell/src/make/hygiene.ts`). A path on the maker's machine is told,
+  never refused.
+- Not a new refusal, an earlier one: an import from a host a page may not reach (G1) or a script that does not parse (G2)
+  refuses the page before it is played, where it was refused after (`app-shell/src/make/inspect.ts` `played`).
+- The same html and files are looked at once: an upload sent again reuses that look's verdict, a refusal for a day and a
+  kept page for 30 days (`app-shell/src/make/looks.ts`).
+- The phone is played first; the other screens only when it plays.
+- Past the day's C-Side budget nothing is refused for the budget: the page goes up on the static stages, marked
+  unchecked, and is played the next UTC day, oldest first; its gates are kept on its meta, and the page is not taken
+  down for what that late look finds (`app-shell/src/page/due.ts`).
+
+**Effect.** Pages already up are not scanned again. An upload that holds a secret, refused from now on, was kept before.
+
+## 2026-12-19: the Lounge is one shelf, newest first; Mine is only what the person keeps (the strip)
+
+**Why.** The home becomes one strip (owner 2026-12-19): Mine above, the Lounge below. The Lounge's order is a public rule,
+so it is written here.
+
+**What changes.**
+- The Lounge is listed newest post first: a page by when its owner sent it, a store's tiffin by when it was made, a
+  store's pages kept together (`byPosted`, `app-shell/src/store/routes.ts`; `app-shell/tests/lounge-order.test.ts`).
+  tiffin's own house pages carry no post date and stand after every post.
+- Mine holds only what the person keeps (Shared and Received). Someone with nothing there is shown an empty Mine that
+  leads to connecting their agents, never the Lounge's pages in its place.
+- Mine tells its owner, by a ring on the card, that someone else played their page since they last opened it here. Who
+  played it, and how often, stays in that page's Details.
+
+**Effect.** No page is refused or let through by this; it changes only where pages stand on the home.
+
 ## 2026-12-19: the floor is one, and it is advice beyond what never plays (decisions D2, D3)
 
 **Why.** tiffin turns from a curator that makes pages into the place where any agent's web app is uploaded and shared.

@@ -1,6 +1,6 @@
 # Tiffin (tiffin.club) — agent rules
 
-**tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Agents.tsx`); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
+**tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Connect.tsx`, a dial of their marks that turns on its own); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
 
 Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
 This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.
@@ -48,7 +48,7 @@ Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` unti
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
-| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging; the agent version, with what is asked for it alone |
 
 Deploy:
 
@@ -59,6 +59,8 @@ cd ../staging-shell && wrangler deploy
 ```
 
 **Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
+
+**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, switched on only where `env.PLACE === 'hermes'` (`wrangler.toml` `[env.hermes]`), and a test shows it off on staging.
 
 ## Infra / ERD (do not tangle)
 
@@ -92,6 +94,8 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
    It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
+6. **Do all of it at once.** When several options or fixes do not exclude each other, apply them all in the same run (independent calls together, parallel branches, still one task per PR) instead of asking which comes first. Never end a turn with "which one first?" or "shall I go to the next step?"; when a step fails, fix it and keep going. Ask only when two options truly exclude each other, with your pick and why, or for the exceptions in 4 (owner, 2026-12-21).
+7. **Archive only when nothing is left.** Never ask to archive or close the session while any work remains: an open or unmerged PR, a release not yet checked, a follow-up you found, a before/after not yet shown. Do those first, on your own. Ask about archive once, at the very end, with the before/after, when there is truly nothing left to do (owner, 2026-12-21).
 
 ## Where the model goes
 

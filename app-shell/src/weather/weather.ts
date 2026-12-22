@@ -1,16 +1,31 @@
 /*
  * The first page a person sees: today's weather (the made-up tide page was the worst opening; show the
  * weather of the country's capital first, and once the person shares where they are, the detail there). Read from
- * Open-Meteo (free, no key, open-meteo.com) by the worker; the page itself reaches nothing and draws every picture.
- * What it shows is what Open-Meteo answered, never a stand-in: with no answer the page is not served.
+ * MET Norway's Locationforecast 2.0 (api.met.no, free, no key, CC BY 4.0 / NLOD — attribution is shown on the page,
+ * and the User-Agent names tiffin.club as the API asks) by the worker; place names and search come from OpenStreetMap
+ * Nominatim (ODbL), never from a non-commercial source. The page itself reaches nothing and draws every picture.
+ * What it shows is what MET Norway answered, never a stand-in: with no answer the page is not served.
  */
+import { zoneOf } from './tz.js';
+
 export type Unit = 'C' | 'F';
-export interface Place { name: string; lat: number; lon: number; unit: Unit; /** The person's own place, not the capital. */ here: boolean }
+export interface Place {
+  name: string; lat: number; lon: number; unit: Unit;
+  /** The person's own place, not the capital. */ here: boolean;
+  /** The country's code (uppercase), for its clock and unit; '' where it is not known. */ country: string;
+}
 export type Kind = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
 /** One hour ahead: its sky, and what its detail shows when tapped (feels-like, wind, UV, rain in mm, humidity in %). */
 export interface Hour { at: string; temp: number; kind: Kind; rain: number; feels: number; wind: number; uv: number; mm: number; humidity: number }
 export interface Weather { now: number; feels: number; kind: Kind; day: boolean; hi: number; lo: number; wind: number; uv: number; sunrise: string; sunset: string; hours: Hour[] }
 export type Fetch = (u: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+/** Who asks MET Norway and OpenStreetMap: their policy wants a User-Agent naming the app and where to reach it. */
+export const WEATHER_UA = 'tiffin.club weather (+https://tiffin.club)';
+/** MET Norway's licence (CC BY 4.0 / NLOD) and OpenStreetMap's (ODbL) require this credit wherever the weather is shown. */
+export const WEATHER_CREDIT = 'Weather data from MET Norway (CC BY 4.0 / NLOD) · Place names © OpenStreetMap contributors (ODbL)';
+const FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
+const OSM = 'https://nominatim.openstreetmap.org';
 
 /** Capitals by Cloudflare's country code: name, latitude, longitude. */
 const CAPITALS: Readonly<Record<string, readonly [string, number, number]>> = {
@@ -43,9 +58,9 @@ export function placeOf(country: string, at?: string | null): Place {
   const m = at?.match(/^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/);
   if (m) {
     const y = Number(m[1]), x = Number(m[2]);
-    if (Math.abs(y) <= 90 && Math.abs(x) <= 180) return { name: 'Here', lat: Math.round(y * 100) / 100, lon: Math.round(x * 100) / 100, unit, here: true };
+    if (Math.abs(y) <= 90 && Math.abs(x) <= 180) return { name: 'Here', lat: Math.round(y * 100) / 100, lon: Math.round(x * 100) / 100, unit, here: true, country: c };
   }
-  return { name, lat, lon, unit, here: false };
+  return { name, lat, lon, unit, here: false, country: CAPITALS[c] ? c : 'GB' };
 }
 
 /**
@@ -58,7 +73,9 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
   if (!p.here) return null;
   const q = new URLSearchParams({ format: 'jsonv2', lat: String(p.lat), lon: String(p.lon), zoom: '10', 'accept-language': 'en' });
   try {
-    const res = await get('https://nominatim.openstreetmap.org/reverse?' + q.toString(), { headers: { accept: 'application/json', 'user-agent': 'tiffin.club weather' }, cf: { cacheTtl: 7 * 86400, cacheEverything: true } } as RequestInit);
+    const res = await get(`${OSM}/reverse?` + q.toString(), { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 7 * 86400, cacheEverything: true } } as RequestInit);
+    // workerd accepts only 'follow' or 'manual' (it throws on 'error'): under 'manual' a 3xx comes back as the answer and is refused here, never followed.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
     const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
     const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? null;
@@ -68,24 +85,31 @@ export async function cityOf(p: Place, get: Fetch = fetch): Promise<string | nul
 }
 
 /**
- * A place the person asks about by name, from Open-Meteo's geocoder (no key), kept to two decimals and read in the unit
- * its country reads. Asked in the language the name is written in (the geocoder finds "부산" only in Korean). Null for an
- * empty name, no match, or no answer: the page then says nothing was found, and never guesses a place.
+ * A place the person asks about by name, from OpenStreetMap's Nominatim (no key, ODbL; the same geocoder the reverse
+ * lookup uses), kept to two decimals and read in the unit its country reads. Asked in the language the name is written
+ * in (accept-language ko for Korean). Null for an empty name, no match, or no answer: the page then says nothing was
+ * found, and never guesses a place.
  */
 export async function placeFound(q: string, get: Fetch = fetch): Promise<Place | null> {
   const name = q.trim().slice(0, 60);
   if (!name) return null;
   const language = /[\u3131-\uD7A3]/.test(name) ? 'ko' : 'en';
+  const params = new URLSearchParams({ format: 'jsonv2', q: name, limit: '1', addressdetails: '1', 'accept-language': language });
   try {
-    const res = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${language}&format=json`, { headers: { accept: 'application/json' }, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    const res = await get(`${OSM}/search?${params}`, { headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000), cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    // A redirect is never followed: a 3xx is no answer.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
-    const hit = ((await res.json()) as { results?: { name: string; latitude: number; longitude: number; country_code?: string }[] }).results?.[0];
-    if (!hit || !Number.isFinite(hit.latitude) || !Number.isFinite(hit.longitude)) return null;
-    return { name: String(hit.name).slice(0, 40), lat: Math.round(hit.latitude * 100) / 100, lon: Math.round(hit.longitude * 100) / 100, unit: FAHRENHEIT.has((hit.country_code ?? '').toUpperCase()) ? 'F' : 'C', here: false };
+    const hits = (await res.json()) as { name?: string; display_name?: string; lat?: string; lon?: string; address?: { country_code?: string } }[];
+    const hit = Array.isArray(hits) ? hits[0] : undefined;
+    const lat = Number(hit?.lat), lon = Number(hit?.lon);
+    if (!hit || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    const country = String(hit.address?.country_code ?? '').toUpperCase();
+    return { name: (hit.name || String(hit.display_name ?? '').split(',')[0] || name).trim().slice(0, 40), lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, unit: FAHRENHEIT.has(country) ? 'F' : 'C', here: false, country };
   } catch { return null; }
 }
 
-/** The sky a WMO weather code names (open-meteo.com/en/docs, "WMO Weather interpretation codes"). */
+/** The sky a WMO weather code names ("WMO Weather interpretation codes"). Kept for code that still hands one in. */
 export function kindOf(code: number): Kind {
   if (code <= 2) return 'clear';
   if (code === 3) return 'cloud';
@@ -95,52 +119,135 @@ export function kindOf(code: number): Kind {
   return 'rain';
 }
 
-const r = (n: unknown): number => Math.round(Number(n) || 0);
-const r1 = (n: unknown): number => Math.round((Number(n) || 0) * 10) / 10;
-const clock = (iso: unknown): string => String(iso ?? '').slice(11, 16);
+/** The sky a MET Norway symbol code names ("clearsky_day", "partlycloudy_night", "lightrain", "sleet"...). */
+export function kindOfSymbol(symbol: unknown): Kind {
+  const s = String(symbol ?? '').toLowerCase().split('_')[0]!;
+  if (s.includes('thunder')) return 'storm';
+  if (s.includes('snow') || s.includes('sleet')) return 'snow';
+  if (s.includes('rain')) return 'rain';
+  if (s === 'fog') return 'fog';
+  if (s === 'cloudy') return 'cloud';
+  return 'clear';
+}
+
+/** Minutes east of UTC at an instant in an IANA time zone, daylight saving at that date included. */
+function shiftOf(tz: string, at: number): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(at));
+    const p: Record<string, number> = {};
+    for (const x of parts) if (x.type !== 'literal') p[x.type] = Number(x.value);
+    const utc = Date.UTC(p.year!, p.month! - 1, p.day!, (p.hour ?? 0) % 24, p.minute!, p.second!);
+    return Math.round((utc - Math.floor(at / 1000) * 1000) / 60000);
+  } catch { return 0; }
+}
+const clockAt = (ms: number, shift: number): string => new Date(ms + shift * 60_000).toISOString().slice(11, 16);
+const dateAt = (ms: number, shift: number): string => new Date(ms + shift * 60_000).toISOString().slice(0, 10);
 
 /**
- * Today's weather and the next twelve hours at the place; null when Open-Meteo does not answer. An answer is kept ten
- * minutes at Cloudflare's edge, by place (already rounded to a kilometre): the first page of every new person is this one,
- * and the same place is not asked of Open-Meteo for each of them (speed). `fresh` asks the source itself,
- * for the system's heartbeat, which must prove the source answers and not that a copy does (src/beat/beat.ts).
+ * Sunrise and sunset for a place's local date, by the standard solar-position calculation (NOAA; about a minute of the
+ * observatory's own tables). Null at a pole in the polar day or night, where there is no rise or set to give.
+ */
+export function sunTimes(lat: number, lon: number, day: string, shift: number): { rise: number; set: number } | null {
+  const [y, m, d] = day.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const rad = Math.PI / 180;
+  const localNoonUtc = Date.UTC(y, m - 1, d, 12) - shift * 60_000;
+  const JD = localNoonUtc / 86_400_000 + 2440587.5;
+  const n = Math.round(JD - 2451545.0 + 0.0008);
+  const Js = n - lon / 360;
+  const M = (357.5291 + 0.98560028 * Js) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const lam = (M + C + 180 + 102.9372) % 360;
+  const Jt = 2451545.0 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * lam * rad);
+  const sd = Math.sin(lam * rad) * Math.sin(23.44 * rad), cd = Math.sqrt(1 - sd * sd);
+  const cosw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * sd) / (Math.cos(lat * rad) * cd);
+  if (!Number.isFinite(cosw) || Math.abs(cosw) > 1) return null;
+  const w = Math.acos(cosw) / rad / 360;
+  const at = (J: number): number => (J - 2440587.5) * 86_400_000;
+  return { rise: at(Jt - w), set: at(Jt + w) };
+}
+
+interface MetPoint {
+  time?: string;
+  data?: {
+    instant?: { details?: Record<string, number | undefined> };
+    next_1_hours?: { summary?: { symbol_code?: string }; details?: Record<string, number | undefined> };
+    next_6_hours?: { summary?: { symbol_code?: string }; details?: Record<string, number | undefined> };
+  };
+}
+
+/**
+ * Today's weather and the next twelve hours at the place, from MET Norway's Locationforecast 2.0 ("complete": it
+ * carries apparent temperature, UV and precipitation probability too), converted to the place's unit and clock.
+ * Null when MET Norway does not answer. An answer is kept ten minutes at Cloudflare's edge, by place (already
+ * rounded to a kilometre): the first page of every new person is this one, and the same place is not asked again for
+ * each of them. `fresh` asks the source itself, for the system's heartbeat, which must prove the source answers and
+ * not that a copy does (src/beat/beat.ts).
  */
 export async function readWeather(p: Place, get: Fetch = fetch, fresh = false): Promise<Weather | null> {
-  const q = new URLSearchParams({
-    latitude: String(p.lat), longitude: String(p.lon), timezone: 'auto', forecast_days: '1', forecast_hours: '12',
-    current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
-    hourly: 'temperature_2m,weather_code,precipitation_probability,apparent_temperature,wind_speed_10m,uv_index,precipitation,relative_humidity_2m',
-    daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max',
-    ...(p.unit === 'F' ? { temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' } : {}),
-  });
+  const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon) });
   try {
-    const res = await get('https://api.open-meteo.com/v1/forecast?' + q.toString(), { headers: { accept: 'application/json' }, ...(fresh ? {} : { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } } }) } as RequestInit);
+    const res = await get(`${FORECAST}?${q}`, {
+      headers: { accept: 'application/json', 'user-agent': WEATHER_UA }, redirect: 'manual', signal: AbortSignal.timeout(6000),
+      ...(fresh ? {} : { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '400-599': 0 } } }),
+    } as RequestInit);
+    // A redirect is never followed: a 3xx is no answer.
+    if (res.status >= 300 && res.status < 400) return null;
     if (!res.ok) return null;
-    const a = (await res.json()) as {
-      current: Record<string, number>;
-      hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; precipitation_probability: number[]; apparent_temperature: number[]; wind_speed_10m: number[]; uv_index: number[]; precipitation: number[]; relative_humidity_2m: number[] };
-      daily: { temperature_2m_max: number[]; temperature_2m_min: number[]; sunrise: string[]; sunset: string[]; uv_index_max: number[] };
-    };
-    const c = a.current, h = a.hourly, d = a.daily;
-    if (!c || !h?.time || !d) return null;
+    const a = (await res.json()) as { properties?: { timeseries?: MetPoint[] } };
+    const series = a.properties?.timeseries;
+    if (!Array.isArray(series) || !series.length) return null;
+    const t0 = Date.parse(series[0]!.time ?? '');
+    if (!Number.isFinite(t0)) return null;
+    const shift = shiftOf(zoneOf(p.country, p.lon), t0);
+    const today = dateAt(t0, shift);
+    const deg = (c: number): number => (p.unit === 'F' ? Math.round(c * 9 / 5 + 32) : Math.round(c));
+    const speed = p.unit === 'F' ? 2.23694 : 3.6; // m/s to mph or km/h
+    type Row = { ms: number; temp: number; feels: number; wind: number; uv: number; hum: number; kind: Kind; rain: number; mm: number; max: number; min: number; localDay: string };
+    const rows: Row[] = [];
+    for (const e of series) {
+      const ms = Date.parse(e.time ?? '');
+      const d = e.data ?? {}, inst = d.instant?.details ?? {}, n1 = d.next_1_hours?.details ?? {}, n6 = d.next_6_hours?.details ?? {};
+      const temp = Number(inst.air_temperature);
+      if (!Number.isFinite(ms) || !Number.isFinite(temp)) continue;
+      const feels = Number(inst.apparent_air_temperature), wind = Number(inst.wind_speed), uv = Number(inst.ultraviolet_index_clear_sky), hum = Number(inst.relative_humidity);
+      rows.push({
+        ms, temp, feels: Number.isFinite(feels) ? feels : temp, wind: Number.isFinite(wind) ? wind : 0, uv: Number.isFinite(uv) ? uv : 0, hum: Number.isFinite(hum) ? hum : 0,
+        kind: kindOfSymbol(d.next_1_hours?.summary?.symbol_code ?? d.next_6_hours?.summary?.symbol_code),
+        rain: Math.round(Number(n1.probability_of_precipitation) || 0), mm: Math.round((Number(n1.precipitation_amount) || 0) * 10) / 10,
+        max: Number(n6.air_temperature_max), min: Number(n6.air_temperature_min), localDay: dateAt(ms, shift),
+      });
+    }
+    if (!rows.length) return null;
+    const first = rows[0]!, todays = rows.filter((r) => r.localDay === today);
+    const hourTemps = (todays.length ? todays : rows).map((r) => r.temp);
+    const maxes = todays.map((r) => r.max).filter(Number.isFinite), mins = todays.map((r) => r.min).filter(Number.isFinite);
+    const hiC = maxes.length ? Math.max(...maxes) : Math.max(...hourTemps), loC = mins.length ? Math.min(...mins) : Math.min(...hourTemps);
+    const uvMax = Math.max(...(todays.length ? todays : rows).map((r) => r.uv));
+    const sun = sunTimes(p.lat, p.lon, today, shift);
+    const sunrise = sun ? clockAt(sun.rise, shift) : '', sunset = sun ? clockAt(sun.set, shift) : '';
+    const nowHm = clockAt(first.ms, shift);
+    const day = sunrise && sunset ? nowHm > sunrise && nowHm < sunset : true;
     return {
-      now: r(c.temperature_2m), feels: r(c.apparent_temperature), kind: kindOf(Number(c.weather_code)), day: c.is_day === 1,
-      hi: r(d.temperature_2m_max[0]), lo: r(d.temperature_2m_min[0]), wind: r(c.wind_speed_10m), uv: r(d.uv_index_max[0]),
-      sunrise: clock(d.sunrise[0]), sunset: clock(d.sunset[0]),
-      hours: h.time.slice(0, 12).map((t, i) => ({ at: clock(t), temp: r(h.temperature_2m[i]), kind: kindOf(Number(h.weather_code[i])), rain: r(h.precipitation_probability[i]), feels: r(h.apparent_temperature?.[i]), wind: r(h.wind_speed_10m?.[i]), uv: r1(h.uv_index?.[i]), mm: r1(h.precipitation?.[i]), humidity: r(h.relative_humidity_2m?.[i]) })),
+      now: deg(first.temp), feels: deg(first.feels), kind: first.kind, day, hi: deg(hiC), lo: deg(loC),
+      wind: Math.round(first.wind * speed), uv: Math.round(uvMax), sunrise, sunset,
+      hours: rows.slice(0, 12).map((r) => ({ at: clockAt(r.ms, shift), temp: deg(r.temp), kind: r.kind, rain: r.rain, feels: deg(r.feels), wind: Math.round(r.wind * speed), uv: Math.round(r.uv * 10) / 10, mm: r.mm, humidity: Math.round(r.hum) })),
     };
   } catch { return null; }
 }
 
 /**
- * The hour the front travels to: the first hour rain is most likely, when it is at least even odds' worth (30%);
- * otherwise the hour furthest from now in temperature. Never now itself, so the front always goes somewhere.
+ * The hour the front travels to: the first hour rain is most likely, when it is at least even odds' worth (30%); else
+ * the wettest hour when rain is forecast in millimetres (MET Norway does not always give a probability); otherwise the
+ * hour furthest from now in temperature. Never now itself, so the front always goes somewhere.
  */
 export function momentOf(w: Weather): number {
   const hs = w.hours.slice(1);
   if (!hs.length) return 0;
   const wet = Math.max(...hs.map((h) => h.rain));
   if (wet >= 30) return 1 + hs.findIndex((h) => h.rain === wet);
+  const mm = Math.max(...hs.map((h) => h.mm));
+  if (mm >= 0.5) return 1 + hs.findIndex((h) => h.mm === mm);
   const far = Math.max(...hs.map((h) => Math.abs(h.temp - w.now)));
   return 1 + hs.findIndex((h) => Math.abs(h.temp - w.now) === far);
 }
@@ -272,6 +379,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
   .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22vmin, 1fr)); gap: 3vh 4vw; }
   .facts dd.swap { animation: swap .28s ease; } @keyframes swap { from { opacity: 0; transform: translateY(1vmin); } }
   .facts dt { font-size: 3vmin; opacity: .7; } .facts dd { margin: .6vh 0 0; font-size: 5.4vmin; font-weight: 500; }
+  .credit { margin: 0; font-size: 2.6vmin; opacity: .55; }
   .locate { align-self: flex-start; display: inline-flex; align-items: center; gap: 2vmin; border: 0; border-radius: 999px; padding: 2vh 5vmin; font: 600 4vmin/1 inherit; color: #141414; background: #fff; cursor: pointer; }
   .search { display: flex; align-items: center; gap: 2.4vmin; box-sizing: border-box; width: 100%; max-width: 70vmin; padding: 0 3.6vmin; height: 7.4vh; min-height: 44px; border-radius: 999px; background: #ffffff1f; color: #fff; }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: 500 4vmin/1 inherit; -webkit-appearance: none; appearance: none; }
@@ -310,6 +418,7 @@ export function weatherPage(p: Place, w: Weather, readAt: number = Date.now(), m
     <h2>${esc(p.name)}<small><b data-t="${w.now}">${w.now}°</b> · ${WORD[w.kind]}</small></h2>
     ${search}
     ${back}
+    <p class="credit">${esc(WEATHER_CREDIT)}</p>
   </div></section>
   <button class="units" type="button" aria-label="Temperature unit" data-units><span data-u="C"${p.unit === 'C' ? ' class="on"' : ''}>°C</span><span data-u="F"${p.unit === 'F' ? ' class="on"' : ''}>°F</span><i></i></button>
 <script>

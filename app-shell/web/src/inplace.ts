@@ -1,0 +1,65 @@
+/*
+ * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
+ * next tiffin down is loaded and held, so it is ready when the turn comes; every other card stays a poster. A page drawn
+ * crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
+ */
+
+/** How far a card is from the screen: 0 on it, 1 next down (loaded, held), 2 and more poster only. */
+export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): number {
+  if (rel === 0) return parent;
+  return parent + (rel === 1 && way === 'down' ? 1 : 2);
+}
+
+/**
+ * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
+ * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
+ * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
+ */
+export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
+  if (still || staged > 1) return null;
+  return staged === 0 && !quiet ? 'live' : 'held';
+}
+
+/** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
+export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
+
+/**
+ * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
+ * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
+ * (owner 12-21: Focus showed an iPhone the old page).
+ */
+export const playSrc = (id: string, key?: string, safe?: string, v?: number): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+  return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
+};
+
+/*
+ * Focus goes on with the page in place (owner 12-21: a slow press into Focus loaded the page again from its start). A card's
+ * page that has played on screen is offered by its id; Focus, opening on that page, takes the same frame as it stands (an
+ * iframe moved in the DOM loads again, so it stays where it is and is laid over Focus's stage), answers its asks and tells it
+ * the stage; Focus closed or turned away, it hands it back to the card, held. One page is taken at a time.
+ */
+const offered = new Map<string, Set<unknown>>();
+let taken: { id: string; frame: unknown } | null = null;
+const heard = new Set<() => void>();
+/** A card offers its frame for a page; the same page may stand on two cards (a shelf and the featured one), each its own frame. */
+export function offer(id: string, frame: unknown): void { offered.set(id, (offered.get(id) ?? new Set()).add(frame)); }
+/** A card takes its offer back. */
+export function withdraw(id: string, frame: unknown): void { const s = offered.get(id); s?.delete(frame); if (s && !s.size) offered.delete(id); }
+/** The frames cards offer for a page. */
+export const offersOf = <T>(id: string): T[] => [...(offered.get(id) ?? [])] as T[];
+/** Focus takes one frame of a page, or gives it back (null): only that frame is Focus's, never another card's of the same page. */
+export function take(id: string | null, frame?: unknown): void {
+  if ((taken?.id ?? null) === id && (id === null || taken?.frame === frame)) return;
+  taken = id === null ? null : { id, frame }; for (const f of heard) f();
+}
+let lastCard: unknown = null;
+/** The card a person last pressed or chose (its slot): of a page's cards, Focus takes that one's frame. */
+export function pressedOn(slot: unknown): void { lastCard = slot; }
+export const pressedNow = (): unknown => lastCard;
+/** The page whose frame Focus holds now. */
+export const takenNow = (): string | null => taken?.id ?? null;
+/** The frame Focus holds now. */
+export const takenFrame = (): unknown => taken?.frame ?? null;
+/** Hears each take and give back (for useSyncExternalStore). */
+export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };

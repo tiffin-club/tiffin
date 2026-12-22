@@ -14,7 +14,7 @@ const TICK = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
 const markOf = (id: string, name: string): JSX.Element => (id === 'hermes' ? <HermesMark size={20} /> : AGENTS.find((a) => a.id === id)?.face ?? face(name));
 
 export function Linkup({ want }: { /** The AI the person said they talk to most, if they said. */ want?: string }): JSX.Element {
-  const [apps, setApps] = useState<{ name: string; live: boolean }[]>([]);
+  const [apps, setApps] = useState<{ name: string; live: boolean; on?: boolean; linked?: boolean }[]>([]);
   const [rows, setRows] = useState<Connection[]>([]);
   const [all, setAll] = useState(false);
   // A Hermes with a seat there now is connected too (spec 12-11): a ✓ chip; one that is not is set up in its own step, not here.
@@ -22,7 +22,7 @@ export function Linkup({ want }: { /** The AI the person said they talk to most,
   useEffect(() => {
     const read = (): void => {
       if (document.visibilityState !== 'visible') return;
-      void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>).then((c) => setApps(c.apps), () => undefined);
+      void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean; on?: boolean; linked?: boolean }[] }>).then((c) => setApps(c.apps), () => undefined);
       void api.connections().then(setRows, () => undefined);
       void api.hermes().then((h) => setHermes(Boolean(h?.seats.some((x) => x.live))), () => undefined);
     };
@@ -33,9 +33,11 @@ export function Linkup({ want }: { /** The AI the person said they talk to most,
   const links: Link[] = [
     ...(hermes ? [{ id: 'hermes', name: 'Hermes', state: 'on' } satisfies Link] : []),
     ...rows.map((c): Link => ({ id: c.id, name: c.name, state: c.fix ? (c.fix === 'reconnect' ? 'fix' : 'off') : 'on' })),
-    ...AGENTS.map((a): Link => { const mine = apps.filter((x) => a.seen.test(x.name)); return { id: a.id, name: a.name, state: mine.some((x) => x.live) ? 'on' : mine.length ? 'fix' : 'off' }; }),
+    ...AGENTS.map((a): Link => { const mine = apps.filter((x) => a.seen.test(x.name)); return { id: a.id, name: a.name, state: mine.some((x) => x.live || x.linked) ? 'on' : mine.length ? 'fix' : 'off' }; }),
   ];
   const { on, next, rest } = linkupOf(links, want);
+  // An AI app the person switched off (Connections.tsx AppRow) is still connected, dimmed as a paused connection is.
+  const paused = (id: string): boolean => { const a = AGENTS.find((x) => x.id === id); const mine = a ? apps.filter((x) => x.linked && a.seen.test(x.name)) : []; return mine.length > 0 && mine.every((x) => x.on === false); };
   const url = location.origin + '/mcp';
   const go = (l: Link): void => {
     if (l.id === 'google' && l.state !== 'on') { location.assign('/auth/google/workspace/start'); return; }
@@ -47,13 +49,13 @@ export function Linkup({ want }: { /** The AI the person said they talk to most,
   };
   return <div className="linkup">
     {on.length > 0 && <ul className="linked" aria-label="Connected">{on.map((l) => <li key={l.id}>
-      <button className="tap chip" type="button" aria-label={`${l.name}, connected`} data-paused={rows.find((r) => r.id === l.id && !r.on) ? '' : undefined} onClick={() => go(l)}>
+      <button className="tap chip" type="button" aria-label={`${l.name}, connected`} data-paused={rows.find((r) => r.id === l.id && !r.on) || paused(l.id) ? '' : undefined} onClick={() => go(l)}>
         <span className="chip-face">{markOf(l.id, l.name)}</span><span>{l.name}</span>{TICK}
       </button></li>)}</ul>}
     {next && <button className="tap next-link" type="button" aria-label={`Connect ${next.name}`} data-fix={next.state === 'fix' || undefined} onClick={() => go(next)}>
       <span className="next-face">{markOf(next.id, next.name)}</span><span className="next-name">{next.name}</span><span className="next-plus">{PLUS}</span>
     </button>}
     {(rest.length > 0 || on.length > 0) && <button className="tap all-links" type="button" aria-expanded={all} onClick={() => setAll((x) => !x)}>All</button>}
-    <div className="all-fold" hidden={!all}><Connect /><Connections skip={next?.name} /></div>
+    <div className="all-fold" hidden={!all}><Connect /><Connections skip={next?.name} onApps={setApps} /></div>
   </div>;
 }
