@@ -16,7 +16,7 @@ const OLD: Record<string, { args: string[]; required: string[] }> = {
   set_page_data: { args: ['id', 'data'], required: ['id', 'data'] },
   publish_page: { args: ['tiffin', 'subject', 'title', 'subtitle', 'html', 'assets', 'data', 'cover', 'color', 'meta'], required: ['title', 'html'] },
 };
-const ORIGIN = 'https://staging.tiffin.club', GPT = 'g'.repeat(32), OTHER = 'o'.repeat(32);
+const ORIGIN = 'https://staging.tiffin.club', GPT = 'g'.repeat(32), EDITS = 'e'.repeat(32), OTHER = 'o'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const idOf = (r: { head: string }): string => r.head.match(/id: (pg_[a-z0-9]+)/)![1]!;
@@ -32,7 +32,7 @@ async function world() {
   };
   for (const p of ['pA', 'pB']) raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_gpt', 'ChatGPT', '[]', 0)").run();
-  for (const [t, p, scope] of [[GPT, 'pA', 'pages:create'], [OTHER, 'pB', null]] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', ?, 'c_gpt', ?, ?)").run(await sha(t), p, Date.now() + 3_600_000, scope);
+  for (const [t, p, scope] of [[GPT, 'pA', 'pages:create'], [EDITS, 'pA', 'pages:create pages:edit'], [OTHER, 'pB', null]] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', ?, 'c_gpt', ?, ?)").run(await sha(t), p, Date.now() + 3_600_000, scope);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: Buffer.alloc(32, 7).toString('base64') };
   const call = async (name: string, args: Record<string, unknown>, token = GPT) => {
     const has = OLD[name];
@@ -45,7 +45,7 @@ async function world() {
   const row = (id: string) => raw.prepare('SELECT track_id, take_of FROM pages WHERE id = ?').get(id) as { track_id: string; take_of: string | null };
   const list = async () => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never)).json()) as { result: { tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[] } }).result.tools;
   const file = (id: string, path: string): string | null => { const o = kept.get(`pages/${id}/assets/${path}`); return o ? new TextDecoder().decode(o) : null; };
-  return { raw, call, made, row, list, file };
+  return { env, raw, call, made, row, list, file };
 }
 
 describe('an app holding the tool list of before 2026-12-17', () => {
@@ -117,6 +117,51 @@ describe('an app holding the tool list of before 2026-12-17', () => {
 });
 
 /*
+ * Owner 2026-12-22: 40 works with a new score to go on their own links, and the app's list had no update_page. What it can
+ * send, publish_page with a page's id as tiffin, makes a take of it; with the word update after the id, it changes the page.
+ */
+describe('a page changed in place from an old list', () => {
+  const b64 = (t: string): string => Buffer.from(t).toString('base64');
+  const linkOf = (r: { head: string }): string => r.head.match(/https:\/\/\S+[?&]k=[\w.-]+/)![0];
+  const scored = { data: { bpm: 96 }, assets: [{ name: 'audio/score.json', base64: b64('"the first"') }, { name: 'audio/tap.json', base64: b64('"a tap"') }] };
+  const html = floorPage('<script>fetch("audio/score.json"); fetch("audio/tap.json")</script>');
+
+  it('is told how, beside the pages it lists', async () => {
+    const w = await world();
+    await w.made(html);
+    expect((await w.call('tiffin_pages', { tiffin: 'Tides' })).head).toMatch(/publish_page with "pg_\.\.\. update: what changed" as tiffin/);
+  });
+
+  it('keeps its id, its link, its data and the files not sent; the file sent takes the place of the old', async () => {
+    const w = await world();
+    const first = await w.call('publish_page', { subject: 'Tides', title: 'Low tide', html, ...scored }, EDITS), id = idOf(first);
+    const out = await w.call('publish_page', { tiffin: `${id} update: A new score`, title: 'Low tide', html, assets: [{ name: 'audio/score.json', base64: b64('"the second"') }] }, EDITS);
+    expect(out.bad).toBe(false);
+    expect([idOf(out), linkOf(out)]).toEqual([id, linkOf(first)]);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
+    expect([w.file(id, 'audio/score.json'), w.file(id, 'audio/tap.json')]).toEqual(['"the second"', '"a tap"']);
+    expect((await w.call('tiffin_pages', { tiffin: `${id} data` }, EDITS)).body).toBe('{"bpm":96}');
+    expect(w.raw.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').get(id)).toEqual({ message: 'A new score' });
+    expect(w.raw.prepare('SELECT lounge_at FROM pages WHERE id = ?').get(id)).toEqual({ lounge_at: null });
+  });
+
+  it('says in the history which app changed it, where it gave no word on what', async () => {
+    const w = await world(), id = await w.made(html);
+    expect((await w.call('publish_page', { tiffin: `${id} update`, title: 'Low tide', html }, EDITS)).bad).toBe(false);
+    expect(w.raw.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').get(id)).toEqual({ message: 'Changed from ChatGPT' });
+  });
+
+  it('is refused to an app not let change pages, by the call or by an upload\'s then, and for a page of someone else', async () => {
+    const w = await world(), id = await w.made(html), sent = { tiffin: `${id} update: x`, title: 'Low tide', html: floorPage('<p>other</p>') };
+    expect((await w.call('publish_page', sent)).head).toMatch(/did not let this app change pages/);
+    expect((await w.call('publish_page', sent, OTHER)).head).toMatch(/Only the person a page was made for can change it/);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'start_page_upload', arguments: { kind: 'html', then: { tool: 'publish_page', arguments: { tiffin: sent.tiffin, title: 'Low tide' } } } } }) }), w.env as never);
+    expect(JSON.stringify(await r.json())).toMatch(/did not let this app change pages/);
+    expect((await w.call('tiffin_pages', { tiffin: id })).body).toBe(html);
+  });
+});
+
+/*
  * What came after OLD, each with how an app holding OLD does it now, or REFRESH where it cannot until its person presses
  * Refresh. A tool or a publish_page argument added later fails here until it is given one: a read goes through tiffin_pages,
  * a write through publish_page, never a write through a tool marked as reading.
@@ -124,9 +169,9 @@ describe('an app holding the tool list of before 2026-12-17', () => {
 const REFRESH = 'refresh';
 const SINCE: Record<string, string> = {
   get_page_source: 'tiffin_pages tiffin "pg_..."', 'publish_page.take_of': 'publish_page tiffin "pg_..."',
-  'publish_page.keep': 'declared in the head (tiffin-keep)',
+  update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)',
   ...Object.fromEntries(['find_capabilities', 'publish_page.lounge', 'publish_page.upload_id', 'publish_page.category', 'publish_page.tags', 'publish_page.audience',
-    'publish_page.keep_as_is', 'publish_page.appeal', 'update_page', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
+    'publish_page.keep_as_is', 'publish_page.appeal', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
     'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note'].map((n) => [n, REFRESH])),
 };
 
