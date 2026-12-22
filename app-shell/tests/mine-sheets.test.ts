@@ -5,7 +5,7 @@ const read = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.
 
 describe('Mine\'s covers', () => {
   it("draws nothing over a cover's picture: its name and its count stand under it, in tiffin's colours (CONTENT_BOUNDARY)", () => {
-    const css = read('styles.css'), tsx = read('MineCovers.tsx');
+    const css = read('styles.css'), tsx = read('CoverGrid.tsx');
     expect(css).not.toMatch(/\.cover::after/);
     expect(css).toMatch(/\.cover \{[^}]*display: flex; flex-direction: column;/);
     expect(css).toMatch(/\.cover-face \{[^}]*flex: 1;[^}]*border-radius/);

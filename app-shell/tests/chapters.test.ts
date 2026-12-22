@@ -150,7 +150,7 @@ describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
   it('Mine is the person\'s tiffins as covers on one screen; one chapter plays on a tap, several are laid out in Mine', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} looked=\{looked\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
+    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
   });
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {
@@ -158,13 +158,14 @@ describe('on the screen', () => {
   });
   it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/onChapters=\{page\.tr && hasChapters\(chapterCount\(page\.tr, covers, lounge\)\) \? \(\) => setSheetOf\(\{ tr: page\.tr!, on: page\.id \}\) : undefined\}/);
-    expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(null\); setFocused\(\{ line: chapters, id \}\); \}\}/);
+    expect(app).toMatch(/onChapters=\{hasChapters\(many\) \? \(\) => setSheetOf\(true\) : undefined\}/);
+    expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(false\); setFocused\(\{ line: chapters, id, mine: focused\?\.mine \}\); \}\}/);
     expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" title="Chapters" onClick=\{onChapters\}/);
-    expect(read('ChapterSheet.tsx')).toMatch(/data-on=\{c\.id === on \? '' : undefined\}/);
   });
   it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {
-    expect(read('ChapterSheet.tsx')).toMatch(/\{sheet && !sheet\.tiffin\.own && !given && <button className="tap" type="button" aria-label=\{saved \? 'Saved to Mine' : 'Save to Mine'\}/);
+    const sheet = read('ChapterSheet.tsx');
+    expect(sheet).toMatch(/if \(tiffin\.own\) return null;/);
+    expect(sheet).toMatch(/aria-label=\{saved \? 'Saved to Mine' : 'Save to Mine'\} aria-pressed=\{saved\}/);
   });
 });
 

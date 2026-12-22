@@ -5,6 +5,8 @@ import { cardOf, dotsOf, gridOf, lastVisit, shelvesOf } from '../web/src/shelves
 const DAY = 24 * 3600_000;
 
 const read = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+/** Mine's shelves and the grid they open into. */
+const both = () => read('MineCovers.tsx') + read('CoverGrid.tsx');
 const c = (tr: string, o: { count?: number; seen?: number; fresh?: boolean; latest?: number; began?: number } = {}) => ({ tr, count: 1, seen: 0, fresh: false, latest: 0, began: 0, ...o });
 
 /*
@@ -46,14 +48,14 @@ describe('Mine as New, Continue and All', () => {
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('lays the shelves one above the other on one screen, each going sideways, and folds a shelf with nothing in it', () => {
-    const css = read('styles.css'), tsx = read('MineCovers.tsx');
+    const css = read('styles.css'), tsx = both();
     expect(css).toMatch(/\.covers \{ position: absolute; inset: 0; overflow: hidden; \}/);
     expect(css).toMatch(/\.mshelf-row \{[^}]*overflow-x: auto; overflow-y: hidden;[^}]*scroll-snap-type: x mandatory;[^}]*overscroll-behavior-x: contain;/);
     expect(tsx).toMatch(/\.filter\(\(\[, list\]\) => list\.length\)/);
     for (const name of ['New', 'Continue', 'All']) expect(tsx).toContain(`'${name}'`);
   });
   it('says how many a tiffin holds, and where Continue goes on, beside its name under the picture', () => {
-    const tsx = read('MineCovers.tsx');
+    const tsx = both();
     expect(tsx).toMatch(/<span className="cover-tag">[^\n]*className="cover-n">\{c\.count\}/);
     expect(tsx).toContain('count: `${c.at}/${c.count}`');
   });
@@ -63,7 +65,7 @@ describe('Mine as New, Continue and All', () => {
 // at 60 tiffins without a word. A shelf shows twelve; a shelf with more opens as a grid of pages, a button a page.
 describe('a shelf of more than twelve', () => {
   it('shows twelve on the shelf, and its name opens every one of them', () => {
-    const tsx = read('MineCovers.tsx');
+    const tsx = both();
     expect(tsx).toMatch(/list\.slice\(0, SHELF\)/);
     expect(tsx).toMatch(/const SHELF = 12;/);
     expect(tsx).toMatch(/list\.length > SHELF/);
@@ -74,7 +76,7 @@ describe('a shelf of more than twelve', () => {
     expect(gridOf(0, 0)).toEqual({ cols: 2, rows: 1 });
   });
   it('turns its pages by a button each, the arrow keys, and Escape goes back to the shelves (a button for every gesture)', () => {
-    const tsx = read('MineCovers.tsx');
+    const tsx = both();
     expect(tsx).toMatch(/aria-label=\{`Page \$\{i \+ 1\}`\}/);
     expect(tsx).toMatch(/ArrowRight/);
     expect(tsx).toMatch(/Escape/);
@@ -85,7 +87,7 @@ describe('a shelf of more than twelve', () => {
     expect(gridOf(366, 660, 9, 44).cols).toBe(3);
     // No card taller than its picture's shape: a stretched one cut the picture's sides off.
     expect(cardOf(366, 2, 44)).toBeCloseTo(178 / 0.7 + 44);
-    expect(read('MineCovers.tsx')).toMatch(/minmax\(0, \$\{cardOf\(size\.w - 24, cols, foot\)\}px\)/);
+    expect(both()).toMatch(/minmax\(0, \$\{cardOf\(size\.w - 24, cols, below\)\}px\)/);
     expect(gridOf(1416, 760, 3, 44)).toEqual({ cols: 3, rows: 1 });
   });
   // Staging 12-21: the owner's 103 tiffins made 18 pages, and their dots wrapped into three rows that took a row of covers.
@@ -94,14 +96,14 @@ describe('a shelf of more than twelve', () => {
     expect(dotsOf(18, 9, 8)).toEqual([5, 13]);
     expect(dotsOf(18, 17, 8)).toEqual([10, 18]);
     expect(dotsOf(3, 1, 8)).toEqual([0, 3]);
-    expect(read('MineCovers.tsx')).toMatch(/dotsOf\(pages\.length, at, Math\.floor\(size\.w \/ 44\)\)/);
+    expect(both()).toMatch(/dotsOf\(pages\.length, at, Math\.floor\(size\.w \/ 44\)\)/);
     expect(read('styles.css')).toMatch(/\.mgrid-dots \{[^}]*flex-wrap: nowrap/);
   });
 });
 
 // Owner 12-22: 40 works stood behind one picture that played one of them ("안 보이는 것들이 너무 많아 … 구분이 좀 이상해").
 describe('what a card in Mine does is what it shows', () => {
-  const tsx = read('MineCovers.tsx');
+  const tsx = both();
   it('one picture plays it; several are a tiffin of several, laid out by a tap', () => {
     expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], go: \(\) => onCover\(c\) \}/);
   });

@@ -251,7 +251,9 @@ try {
   // A second chapter in the same tiffin: the rail's Chapters stands only where there is another chapter to go to (P1-5).
   const next = await app.evaluate(async (tr) => (await fetch('/api/pages', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ title: 'Banff, next week', html: '<!doctype html><html><body><h1>Next week</h1></body></html>', tiffin: tr }) })).json().catch(() => null), made.tiffin);
   if (!next?.id) fail('second chapter: ' + JSON.stringify(next));
-  // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters opens its chapters side by side, the page among them.
+  const kyoto = await app.evaluate(async () => (await fetch('/api/pages', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ title: 'Kyoto, slowly', subject: 'Kyoto', html: '<!doctype html><html><body><h1>Kyoto</h1></body></html>' }) })).json().catch(() => null));
+  if (!kyoto?.id) fail('second tiffin: ' + JSON.stringify(kyoto));
+  // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
   await toFace(app, 'Mine', 'profile');
@@ -272,9 +274,21 @@ try {
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
   await reveal(app);
   await app.getByRole('button', { name: 'Chapters', exact: true }).click();
-  await app.locator('.chapters .chapter').first().waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not open the tiffin\'s chapters'));
-  if ((await app.locator('.chapters .chapter-title').first().textContent()) !== 'Banff, this week') fail('the cover\'s chapters do not hold the published page');
-  await app.locator('.chapters-exit').click();
+  const all = app.locator('.chapters .mgrid-page .cover');
+  await all.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not lay the tiffin out'));
+  if ((await all.first().locator('.cover-name').textContent()) !== 'Banff, this week') fail('the tiffin\'s chapters do not hold the published page');
+  if ((await app.locator('.chapters [aria-current] .cover-name').first().textContent()) !== 'Banff, this week') fail('the chapter on stage is not marked');
+  await app.keyboard.press('Escape');
+  await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
+  // Where it stands and the ways on (Place.tsx): next goes to its second chapter and back; before its first, the tiffin on the
+  // shelf above (New) is named on the way before it is taken, and the turn straight back is to the very chapter left.
+  const place = app.locator('.place'), on = place.locator('.place-on b');
+  const stands = (t) => on.filter({ hasText: t }).waitFor({ timeout: 5000 }).catch(async () => fail(`${t} is not on stage: ` + (await place.textContent())));
+  await stands('Banff, this week'); await reveal(app);
+  await place.getByRole('button', { name: 'Next: Banff, next week' }).click(); await stands('Banff, next week');
+  await reveal(app); await place.getByRole('button', { name: 'Previous: Banff, this week' }).click(); await stands('Banff, this week');
+  await reveal(app); await place.getByRole('button', { name: 'Previous tiffin: Kyoto' }).click(); await stands('Kyoto, slowly');
+  await reveal(app); await place.getByRole('button', { name: 'Next tiffin: Banff trip' }).click(); await stands('Banff, this week');
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).first().click();
 

@@ -14,6 +14,7 @@ describe('the Chapters button', () => {
     expect(hasChapters(1)).toBe(false);
     expect(hasChapters(2)).toBe(true);
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/onChapters=\{page\.tr && hasChapters\(chapterCount\(page\.tr, covers, lounge\)\) \?/);
+    expect(app).toMatch(/const many = page\?\.tr \? chapterCount\(page\.tr, covers, lounge\) : 1;/);
+    expect(app).toMatch(/onChapters=\{hasChapters\(many\) \?/);
   });
 });
