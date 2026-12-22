@@ -91,6 +91,20 @@ describe('publish_page tells its agent, and only it, where the page has problems
   });
 });
 
+describe('a page kept without being played', () => {
+  it('tells its agent every screen is unchecked, never ok', async () => {
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'p1@x', 'p1', '', 0)").run();
+    raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+    raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
+    const R2 = { put: async () => ({}), get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
+    const res = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { subject: 'Tides', title: 'Unplayed', html: floorPage('<p>x</p>') } } }) }), { DB: db, R2, APP_ORIGIN: ORIGIN } as never);
+    const r = ((await res.json()) as { result: { structuredContent: { devices: Devices }; content: { text?: string }[] } }).result;
+    expect([r.structuredContent.devices.phone.verdict, r.structuredContent.devices.tablet.verdict, r.structuredContent.devices.web.verdict]).toEqual(['unchecked', 'unchecked', 'unchecked']);
+    expect(r.content[0]!.text).toMatch(/phone unchecked, tablet unchecked, web unchecked/);
+  });
+});
+
 describe('preview_page plays one screen of each kind beside the phone', () => {
   it('a tablet held upright and the wide screen, each measured for its layout', async () => {
     const { deviceLoads, TABLET } = await import('../src/page/preview.js');

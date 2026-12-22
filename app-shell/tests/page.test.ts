@@ -86,8 +86,11 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     // The card the feed shows; the gates it was judged by are said to the one who published it (tests/upload-gates.test.ts).
-    const { gates: _gates, advice: _advice, about: _about, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown };
-    expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(card);
+    // Where it has problems by screen (devices) is said to the one who published it alone: the card others read has none.
+    const { gates: _gates, advice: _advice, about: _about, devices: _devices, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown; devices?: unknown };
+    const shown = await (await go(`/api/pages/${m.id}`)).json();
+    expect(shown).toMatchObject(card);
+    expect(shown).not.toHaveProperty('devices');
   });
 
   it('brings the pictures home when it is made, so playing it never reaches another site', async () => {

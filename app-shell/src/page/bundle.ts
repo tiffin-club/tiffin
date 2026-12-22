@@ -39,7 +39,7 @@ import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
 import type { Gates } from '../make/verdict.js';
-import type { Devices } from '../make/devices.js';
+import { devicesOf, type Devices } from '../make/devices.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -437,7 +437,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const look = playedBy(by);
   const files = look ? lookFilesOf(html, assets) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
-  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);

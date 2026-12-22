@@ -67,18 +67,18 @@ export interface Played { /** What the look and the text show of slop on a page 
  */
 export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], box = 'publish-' + person): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
-  if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked };
-  if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked };
+  if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
+  if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked, devices: devicesOf(null) };
   const hash = await lookKey(html, files);
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
-  if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, deferred: true };
-  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked };
+  if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, deferred: true, devices: devicesOf(null) };
+  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
   const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);
   const gates = verdictOf({ html, look });
-  if (!look) return { faults: [], looked: false, gates };
+  if (!look) return { faults: [], looked: false, gates, devices: devicesOf(null) };
   const devices = devicesOf(look);
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
   // Every page is held to what never plays (verdict.ts keepable), whoever made it, and to nothing more.
