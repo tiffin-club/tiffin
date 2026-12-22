@@ -1,0 +1,40 @@
+name: tiffin MCP eval
+# The connector's agent tasks (tools/mcp-eval), run against staging after each staging release and once a day, so the
+# MCP's answers are measured commit by commit. It signs in as a new test person with TIFFIN_TEST_KEY (the twin's
+# TEST_KEY, a repository secret set by hand); with no key it says so and runs nothing. Nothing is spent: no model runs.
+on:
+  workflow_run:
+    workflows: ['tiffin release']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '17 23 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tiffin-mcp-eval
+jobs:
+  eval:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the scenarios on staging
+        env:
+          TIFFIN_TEST_KEY: ${{ secrets.TIFFIN_TEST_KEY }}
+        run: |
+          if [ -z "$TIFFIN_TEST_KEY" ]; then echo "::notice::TIFFIN_TEST_KEY is not set, so the MCP eval did not run."; exit 0; fi
+          node tools/mcp-eval/run.mjs --base https://staging.tiffin.club --out mcp-eval.json --record mcp-eval.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-eval
+          path: |
+            mcp-eval.json
+            mcp-eval.jsonl
+          if-no-files-found: ignore

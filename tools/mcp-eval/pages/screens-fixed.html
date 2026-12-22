@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide pools at dusk</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1620;color:#eef3f6;font-family:Newsreader,serif;overflow:hidden}
+.wrap{position:relative;width:100%;height:100dvh}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.title{position:absolute;left:24px;bottom:120px;font-size:44px;line-height:1.05;margin:0}
+.note{position:absolute;left:24px;bottom:72px;font:15px "IBM Plex Mono",monospace;opacity:.8;margin:0}
+@media (min-width:600px){.title{font-size:clamp(44px,9vw,120px);left:6vw;bottom:16vh}.note{left:6vw;bottom:11vh}}
+</style></head><body>
+<div class="wrap"><canvas id="c"></canvas><h1 class="title">Tide pools at dusk</h1><p class="note">Drag to stir the water</p></div>
+<script>
+var c=document.getElementById('c'),x=c.getContext('2d'),d=Math.min(devicePixelRatio,2),W,H,px=-1,py=-1;
+function size(){var b=c.getBoundingClientRect();W=b.width;H=b.height;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+size();addEventListener('resize',size);
+c.addEventListener('pointermove',function(e){var b=c.getBoundingClientRect();px=e.clientX-b.left;py=e.clientY-b.top});
+c.addEventListener('pointerdown',function(e){var b=c.getBoundingClientRect();px=e.clientX-b.left;py=e.clientY-b.top});
+var dots=[];for(var i=0;i<60;i++)dots.push({x:Math.random(),y:Math.random(),r:6+Math.random()*28,p:Math.random()*6.28});
+function f(t){x.fillStyle='#0b1620';x.fillRect(0,0,W,H);
+ var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#16324a');g.addColorStop(1,'#071018');x.fillStyle=g;x.fillRect(0,0,W,H);
+ dots.forEach(function(o){var ox=o.x*W+Math.sin(t/900+o.p)*18,oy=o.y*H+Math.cos(t/1100+o.p)*14;
+  if(px>=0){var dx=ox-px,dy=oy-py,dd=Math.hypot(dx,dy);if(dd<120){ox+=dx/dd*(120-dd)*.6;oy+=dy/dd*(120-dd)*.6}}
+  x.beginPath();x.arc(ox,oy,o.r,0,6.28);x.fillStyle='hsla('+(190+o.r*2)+',70%,'+(40+o.r)+'%,.55)';x.fill()});
+ requestAnimationFrame(f)}requestAnimationFrame(f);
+</script></body></html>
