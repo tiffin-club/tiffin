@@ -59,7 +59,7 @@ describe('the look plays a page from its own files, at every path it names them'
   it('a change to what GEOMETRY measures comes with a new LOOK_VERSION, so no refusal kept under the old one is reused', () => {
     expect(LOOK_VERSION).not.toBe('look-2026-12-21i-canvas');
     const measured = createHash('sha256').update(GEOMETRY('front') + GEOMETRY('back')).digest('hex').slice(0, 12);
-    expect({ LOOK_VERSION, measured }).toEqual({ LOOK_VERSION: 'look-2026-12-22-lined', measured: '022328122708' });
+    expect({ LOOK_VERSION, measured }).toEqual({ LOOK_VERSION: 'look-2026-12-22-devices', measured: '022328122708' });
   });
 
   it('a look kept under the old way of sending files is never reused', () => {

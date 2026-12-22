@@ -34,8 +34,9 @@ import { hold, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
 import { roomFor } from '../make/meter.js';
 import { howPeopleRead } from '../make/kept.js';
-import { ON_IPHONE, SHOT } from '../make/critic.js';
-import { AT_MOST, PLAY_MOST, TOUCHES_MOST, previewPage, type Frame, type Preview } from '../page/preview.js';
+import { ON_IPHONE, SHOT, WIDE } from '../make/critic.js';
+import { AT_MOST, PLAY_MOST, TABLET, TOUCHES_MOST, previewPage, type Frame, type Preview } from '../page/preview.js';
+import { devicesSaid, type Devices } from '../make/devices.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { KIT_NOTE } from '../play/microkit.js';
@@ -69,6 +70,18 @@ const NAMED = 'It is the tiffin\'s name: say what it is about, in any words or l
 const gatesLine = (g: Gates): string => `gates (played on a 390 by 844 screen): ${GATES.map((k) => `${k.toUpperCase()} ${g[k]}`).join(', ')}${g.says.length ? `; ${g.says.join('; ')}` : ''}`;
 /** What publishing said of the gates, where it said anything. */
 const judgedOf = (o: object): { gates?: Gates; repair?: { line: string } } => o as { gates?: Gates; repair?: { line: string } };
+/** Where the page has problems on phone, tablet and web (src/make/devices.ts), for the agent that sent it alone. */
+const devicesIn = (o: object): Devices | undefined => (o as { devices?: Devices }).devices;
+/** The same answer for an agent whose app reads structuredContent: the page, its link, and what to fix, by screen. */
+const shaped = (o: { id: string; title: string; link?: string; appUrl?: string; advice?: string[] }): Record<string, unknown> => {
+  const d = devicesIn(o);
+  return { page: o.id, title: o.title, link: o.link ?? o.appUrl ?? null, kept: true, ...(o.advice?.length ? { advice: o.advice } : {}), ...(d ? { devices: d } : {}) };
+};
+/** A refusal, with what the look found by screen where it played. */
+const refusedWith = (out: object, lines: string[]): unknown => {
+  const d = devicesIn(out);
+  return { ...(text([...lines, ...(d ? [devicesSaid(d)] : [])].join('\n'), true) as object), ...(d ? { structuredContent: { kept: false, devices: d } } : {}) };
+};
 /**
  * What an app is told tiffin is, once, when it connects (the upload pivot, 2026-12-19): a plain account of uploading and
  * sharing. tiffin runs no curator voice through someone else's agent.
@@ -412,7 +425,7 @@ const TOOLS = [
 const EYES = [
   {
     name: 'preview_page',
-    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; and whether publish_page would send it back. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is one phone screen in Chromium with no GPU: publish_page still plays the page on its other screens, and Safari itself is seen only on an iPhone.`,
+    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
@@ -577,14 +590,14 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     const [out] = await updatePage(at, person, String(args.id ?? ''), up.args, get, by);
-    if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
+    if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     const keep = up.args.keep && typeof up.args.keep === 'object' ? up.args.keep as Record<string, unknown> : typeof up.args.html === 'string' ? keepOfHtml(up.args.html) : null;
     const piped = keep ? await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get) : '';
-    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + piped) as object), structuredContent: { page: out.id, title: out.title } });
+    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + piped) as object), structuredContent: shaped(out) });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -601,12 +614,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const keep = name === 'publish_page' ? (given.keep && typeof given.keep === 'object' ? given.keep as Record<string, unknown> : typeof given.html === 'string' ? keepOfHtml(given.html) : null) : null;
     if (keep && !('error' in out)) piped = await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get);
     // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
-    const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[] } : null;
+    const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[]; devices?: Devices } : null;
     if (back?.polish) return { content: [
-      { type: 'text', text: `${SENT_BACK} Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\n${BEST}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
+      { type: 'text', text: `${SENT_BACK} Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}${back.devices ? `\n${devicesSaid(back.devices)}` : ''}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\n${BEST}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
       ...(back.shots ?? []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' })),
-    ] };
-    if ('error' in out) return (text([SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])].join('\n'), true));
+    ], ...(back.devices ? { structuredContent: { kept: false, devices: back.devices } } : {}) };
+    if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
@@ -614,9 +627,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: { page: out.id, title: out.title } } : said);
+    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : said);
   }
   return text('Unknown tool', true);
 }
@@ -629,14 +642,15 @@ const frameLine = (f: Frame): string => {
   return `${what}${f.moved === null ? '' : `: ${Math.round(f.moved * 1000) / 10}% of the screen changed`}${f.flat ? '; the screen is one colour' : ''}. Words: ${f.words ? `"${quoted(f.words, 600)}"` : 'none'}`;
 };
 /** What a preview says, each picture under its line. */
-export const previewSaid = (v: Preview): { content: unknown[] } => ({ content: [
-  { type: 'text', text: ['Seen on one phone screen, as tiffin plays it. Nothing was published or kept.',
+export const previewSaid = (v: Preview): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
+  { type: 'text', text: ['Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
     v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
-    ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : [])].join('\n') },
+    ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : []),
+    ...(v.devices ? [devicesSaid(v.devices)] : [])].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
-] });
+], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.devices ? { devices: v.devices } : {}) } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {

@@ -50,6 +50,8 @@ export const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) 
 export const ON_IPHONE = 'It plays where most people open tiffin: on an iPhone, in Safari\'s engine (every iPhone browser is), at a phone\'s size and by touch. A work made for a desktop browser (a feature only Chrome or Edge has, hover, a keyboard, a wide window) is made to play there before it goes up; a screen that asks the person to open it on a computer, or plays a recording instead, is not the work. Never choose what to show by device, browser name or user agent: detect each feature the work uses, and where one is missing keep a path that plays the work at 390 by 844 by touch.';
 /** The wide screen the front is also played on (a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
+/** The wide screen as a defect names where it was seen. */
+export const WIDE_NAME = 'Wide 1440';
 /** Under this share of the wide screen's width, the front keeps to one side. */
 export const WIDE_SPAN_MIN = 0.5;
 /**
@@ -66,7 +68,7 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; /** The wide screen's own layout (GEOMETRY on WIDE): advice for the web, never what decides keeping. */ web?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
@@ -256,7 +258,8 @@ const phoneLoad = (): Record<string, unknown> => ({ net: 'work', ua: PHONE_UA, s
 const otherLoads = (): Record<string, unknown>[] => [
   ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
   // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
-  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+  // Its layout too, said to the agent as the web's advice (src/make/devices.ts); it never decides keeping.
+  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }, { eval: GEOMETRY('front') }] },
 ];
 type Out = { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown };
 
@@ -326,8 +329,9 @@ function withOthers(look: Look, outs: readonly (Out | undefined)[]): Look {
   // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
   const seen = new Map<string, Defect>((look.defects ?? []).map((d) => [`${d.kind}|${d.selector}`, { ...d }]));
   VIEWPORTS.slice(1).forEach((v, i) => { const d = outs[i]; if (d?.ok && Array.isArray(d.outputs)) { readDefects(seen, `${v.name} front`, d.outputs[1]); readDefects(seen, `${v.name} back`, d.outputs[3]); } });
-  const wo = outs[VIEWPORTS.length - 1];
-  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12) };
+  const wo = outs[VIEWPORTS.length - 1], web = new Map<string, Defect>();
+  if (wo?.ok && Array.isArray(wo.outputs)) readDefects(web, `${WIDE_NAME} front`, wo.outputs[2]);
+  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ...(web.size ? { web: [...web.values()].slice(0, 12) } : {}) };
 }
 
 function readDefects(seen: Map<string, Defect>, at: string, answer: unknown): void {
@@ -506,7 +510,7 @@ export const onPhone = (d: Pick<Defect, 'at'>): boolean => d.at.split(', ').some
 export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.includes(d.kind) || (d.kind === 'TEXT_OVERLAP' && d.px.startsWith('a heading crossed: ')));
 
 /** What each defect that is never kept asks of the builder, as the one line of its repair. */
-const FIX_SAYS: Record<string, string> = {
+export const FIX_SAYS: Record<string, string> = {
   CANVAS_SCALE: 'set the canvas\'s width and height to its box times min(devicePixelRatio, 2), and again when the box changes (with three.js: renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) and renderer.setSize(w, h, false))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',

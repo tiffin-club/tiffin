@@ -111,7 +111,7 @@ describe('a private page, opened in the chat that made it', () => {
     const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble'), data: { names: ['A', 'B'] } } });
     expect(made.result!.isError).toBeFalsy();
     const card = made.result!.structuredContent as { page: string; title: string };
-    expect(card).toEqual({ page: expect.stringMatching(/^pg_/), title: 'Marble Grand Prix' });
+    expect(card).toMatchObject({ page: expect.stringMatching(/^pg_/), title: 'Marble Grand Prix', kept: true });
     // Nothing the chat keeps from publishing holds the page itself, or a key to it.
     const kept = JSON.stringify(made.result);
     expect(kept).not.toContain('<html');

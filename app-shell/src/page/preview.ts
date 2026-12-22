@@ -2,7 +2,8 @@ import { bringAll, lookFilesOf, openSent, withInitialData } from './bundle.js';
 import { hygiene } from '../make/hygiene.js';
 import { purpose } from '../make/purpose.js';
 import { GEOMETRY, type Defect } from '../make/geometry.js';
-import { ERRS, FRAMES, LOOK_BASE, LOOK_MAX, PHONE_DPR, PHONE_UA, SHOT, TOUCHABLE, VOIDS, forLook, heard, machineFaults, type Look } from '../make/critic.js';
+import { ERRS, FRAMES, LOOK_BASE, LOOK_MAX, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, VIEWPORTS, VOIDS, WIDE, WIDE_NAME, forLook, heard, machineFaults, type Look, type Spread } from '../make/critic.js';
+import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
 import { keepable, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
 import { htmlFaults } from '../track/character.js';
@@ -29,7 +30,7 @@ export const AT_MOST = 6, TOUCHES_MOST = 4, PLAY_MOST = 20;
 
 type Path = [number, number][];
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean }
+export interface Preview { frames: Frame[]; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean; /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices }
 export type PreviewError = { error: string; faults?: { code: string; at: string; says: string }[] };
 
 /** What the agent asked to see, read strictly; null for anything it cannot be. Left out: 1.5 s and 6 s, and one drag. */
@@ -75,10 +76,19 @@ export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { name
   return { names, load: { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, compare: true, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps } };
 }
 
+/** The tablet and the web, beside the phone, for where the page has problems on each (owner 12-19): one screen of each, its layout at 6 s. */
+export const TABLET = VIEWPORTS[4];
+export function deviceLoads(): Record<string, unknown>[] {
+  const at6 = { eval: GOTO(6) };
+  return [
+    { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, viewport: { width: TABLET.width, height: TABLET.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [at6, { eval: GEOMETRY('front') }] },
+    { net: 'work', settleMs: 200, maxMs: PREVIEW_MS, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [at6, { eval: SPREAD }, { eval: GEOMETRY('front') }] },
+  ];
+}
 type Out = { ok?: boolean; error?: string; outputs?: unknown[]; errors?: unknown[]; asked?: unknown; cut?: boolean; seen?: ({ moved?: unknown; flat?: unknown } | null)[] | null };
 
 /** What the box answered, as the agent is told it. Null where it took no picture. */
-export function previewOf(html: string, files: readonly { name: string }[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined): Preview | null {
+export function previewOf(html: string, files: readonly { name: string }[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = []): Preview | null {
   if (!o?.ok || !Array.isArray(o.outputs)) return null;
   const out = (n: string): unknown => o.outputs![names.indexOf(n)] ?? null;
   const shots = names.filter((n) => /shot\d+$/.test(n)), frames: Frame[] = [];
@@ -111,7 +121,20 @@ export function previewOf(html: string, files: readonly { name: string }[], ask:
   const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
   const once = polishOf(html, files, look).map((p) => p.says);
   const found = [...new Set([...gates.says, ...machineFaults(moving)])];
-  return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1) };
+  return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1), devices: devicesBeside(moving, measured, others) };
+}
+
+/** The phone's look with the tablet's and the web's layout beside it, as the agent reads it by screen. */
+function devicesBeside(look: Look, measured: boolean, [tablet, web]: readonly (Out | undefined)[]): Devices {
+  const read = (o: Out | undefined, i: number, at: string): Defect[] | null => (o?.ok && Array.isArray(o.outputs) && Array.isArray(o.outputs[i])
+    ? (o.outputs[i] as Partial<Defect>[]).filter((d) => d && typeof d.kind === 'string' && typeof d.selector === 'string')
+      .map((d): Defect => ({ kind: d.kind!.slice(0, 20), selector: d.selector!.slice(0, 80), px: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200), at }))
+    : null);
+  const t = read(tablet, 1, `${TABLET.name} front`), w = read(web, 2, `${WIDE_NAME} front`);
+  const s = web?.ok && Array.isArray(web.outputs) ? web.outputs[1] as Partial<Spread> | null : null;
+  const wide = s && [s.span, s.from, s.to].every((x) => typeof x === 'number') ? { span: s.span!, from: s.from!, to: s.to! } : null;
+  const played: DeviceKind[] = [...(measured ? ['phone' as const] : []), ...(t ? ['tablet' as const] : []), ...(w ? ['web' as const] : [])];
+  return devicesOf({ ...look, defects: [...(look.defects ?? []), ...(t ?? [])], ...(w ? { web: w } : {}), wide }, played, { phone: [VIEWPORTS[0].name], tablet: [TABLET.name], web: [WIDE_NAME] });
 }
 
 /** Plays a page as it was sent, publishes nothing, and says what was seen. */
@@ -139,9 +162,9 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const { names, load } = previewLoad(ask), t0 = Date.now();
   let why = '';
   try {
-    const r = await env.CSIDE.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': 'application/json', 'x-box': box }, body: JSON.stringify({ page, files, loads: [load] }), signal: AbortSignal.timeout(WAIT_MS) });
+    const r = await env.CSIDE.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': 'application/json', 'x-box': box }, body: JSON.stringify({ page, files, loads: [load, ...deviceLoads()] }), signal: AbortSignal.timeout(WAIT_MS) });
     if (r.ok) {
-      const o = ((await r.json()) as { outs?: Out[] }).outs?.[0], seen = previewOf(opened.html, files, ask, names, o);
+      const outs = ((await r.json()) as { outs?: Out[] }).outs ?? [], o = outs[0], seen = previewOf(opened.html, files, ask, names, o, outs.slice(1));
       console.log(JSON.stringify({ level: 'info', event: 'page.preview', ms: Date.now() - t0, frames: seen?.frames.length ?? 0, cut: seen?.cut ?? null, refused: Boolean(seen?.refused) }));
       if (seen) return seen;
       why = o?.error ?? 'no picture';
