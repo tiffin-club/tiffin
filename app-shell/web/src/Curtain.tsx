@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { MakeAsk, MakingStep, Meanwhile } from './api.js';
 import { Brolly } from './Brolly.js';
-import { Back, GoogleG } from './icons.js';
+import { Back, Close, GoogleG } from './icons.js';
 import { McpLogo } from './Connect.js';
 import { Markdown } from './Words.js';
 import { backOf } from './talked.js';
@@ -36,7 +36,7 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
 export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, docked, ko = false, first = false }: {
   /** The person's language is Korean: the curtain's own words are too. */ ko?: boolean;
   /** The first visit on this device: open, its grip says what it is. */ first?: boolean;
-  state: CurtainState; /** A panel beside the stage: folded, its lip stays hanging in the column and is the way in. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+  state: CurtainState; /** A panel beside the stage: named and closed at its head, where a window is, with no grip. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string) => void; onBack: () => void; onBottom: (px: number) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
@@ -193,15 +193,16 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed' && !docked}
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed'}
     style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
     {/* Closed, its talk is out of reach of the keyboard and screen readers too (audit 2 P2-2): only the way to open it stays. */}
     <div className="curtain-body" ref={body} role="dialog" aria-label="Connect your agents" aria-hidden={state === 'closed' || undefined} inert={state === 'closed' || undefined}>
       <div className="col curtain-top">
-        {/* One way to close (owner spec 12-13): the grip. The top keeps only the way back a step. */}
+        {/* One way to close (owner spec 12-13): the grip, under a thumb. The top keeps only the way back a step. Docked there is no
+            thumb and nothing to pull: the way to close is the ✕ at its head (owner 12-22). */}
         {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
-        <img src="/wordmark.png" alt="" width="42" height="18" />
-        <span className="spacer" />
+        {docked && last?.step === 'home' ? <b>{chromeWords(ko).ask}</b> : <img src="/wordmark.png" alt="" width="42" height="18" />}
+        {docked ? <button className="round tap" type="button" data-sound="none" aria-label="Close" onClick={() => onState('closed')}><Close /></button> : <span className="spacer" />}
       </div>
       <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
         {/* Leaning in, it shows only the first words of where the talk stands. */}
@@ -230,10 +231,10 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           const rest = restOf(dy, e.timeStamp - (k?.t ?? 0) > 100 ? 0 : k?.v ?? 0, k?.h ?? innerHeight, full);
           if (rest === 'closed') onState('closed'); else { setFull(rest === 'full'); onBottom(body.current?.offsetHeight ?? 0); } }}
         onPointerCancel={() => { drag.current = null; hand.current = null; setHeld(null); onBottom(body.current?.offsetHeight ?? 0); }}
-        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><McpLogo size={16} />{docked ? chromeWords(ko).ask : chromeWords(ko).hint}</span></button>
+        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><McpLogo size={16} />{chromeWords(ko).hint}</span></button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
-    {(state === 'peek' || (docked && state === 'closed')) && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}
+    {state === 'peek' && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}
   </div>;
 }
 

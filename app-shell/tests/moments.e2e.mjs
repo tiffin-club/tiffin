@@ -151,7 +151,7 @@ try {
       const curtainBox = () => { const c = document.querySelector('.curtain'); const p = document.querySelector('.face[data-on] .pages'); const r = c ? c.getBoundingClientRect() : null; const q = p ? p.getBoundingClientRect() : null; return `${r ? Math.round(r.bottom) : ''}/${c?.dataset.state ?? ''}/${q ? Math.round(q.top) : ''}`; };
       await app.evaluate((src) => { window.__box = new Function('return (' + src + ')()'); }, curtainBox.toString());
       const before = await app.evaluate(() => [...document.querySelectorAll('.face[data-on] .pages iframe')].find((f) => /\(calc\(0%/.test(f.style.transform))?.title);
-      const talk = await app.locator(view.touch ? '[aria-label="Connect your agents"]' : '.curtain .grip').boundingBox();
+      const talk = await app.locator('[aria-label="Connect your agents"]').boundingBox();
       await watch(app, () => window.__box());
       await tap(s, talk.x + talk.width / 2, talk.y + talk.height / 2);
       await app.waitForTimeout(130);
@@ -197,7 +197,7 @@ try {
     if (WANT.includes('arrival')) {
       // Arrival: a page asked for in the talk; the screen while it is made (3 s, a stand-in run); then opened onto the stage.
       const s = await open(); const { app } = s;
-      const talk = await app.locator(view.touch ? '[aria-label="Connect your agents"]' : '.curtain .grip').boundingBox();
+      const talk = await app.locator('[aria-label="Connect your agents"]').boundingBox();
       await tap(s, talk.x + talk.width / 2, talk.y + talk.height / 2);
       await app.locator('.curtain input[type="text"]').waitFor();
       await app.waitForTimeout(700);
