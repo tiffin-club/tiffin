@@ -38,6 +38,8 @@ type Face = { id: string; title: string; color: string; cover?: string };
 export type Cover = Face & { tr: string; subject: string; own: boolean; count: number; latest: number; at: number;
   /** Its latest chapters, newest first: what a tiffin of several shows before it is laid out (web/src/MineCovers.tsx). */
   faces: Face[];
+  /** All of its chapters, first to latest, so Mine lays them out with nothing more to ask. */
+  line: (Face & { lounge?: true; seen?: true })[];
   /** How many of its chapters the person has seen (page_seen), whether its latest is still new to them, and when its first chapter came: Mine's shelves (web/src/shelves.ts). */
   seen: number; fresh: boolean; began: number };
 
@@ -47,11 +49,11 @@ const FACES = 4;
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
  * (P2-20, audit 12-21: Mine stopped at 60 without a word); 10,000 chapters only bounds a runaway account. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
-  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, s.at AS seen_at
+  const rows = (await db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, p.lounge_at, s.at AS seen_at
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; seen_at: number | null }>()).results;
+    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; seen_at: number | null }>()).results;
   // Latest first within a tiffin, and the tiffins in the order of their latest: the Map keeps it.
   const by = new Map<string, typeof rows>();
   for (const r of rows) by.get(r.tr)?.push(r) ?? by.set(r.tr, [r]);
@@ -60,7 +62,7 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
     const top = all[0]!, first = all[all.length - 1]!;
     const on = all.reduce((a, b) => ((b.seen_at ?? 0) > (a.seen_at ?? 0) ? b : a), first);
     return { ...face(on), tr: top.tr, subject: top.subject, own: Boolean(top.own), count: all.length, latest: top.made_at, at: all.length - all.indexOf(on),
-      faces: all.slice(0, FACES).map(face), seen: all.filter((r) => r.seen_at !== null).length, fresh: top.seen_at === null, began: first.made_at };
+      faces: all.slice(0, FACES).map(face), line: all.map((r) => ({ ...face(r), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.seen_at !== null ? { seen: true as const } : {}) })).reverse(), seen: all.filter((r) => r.seen_at !== null).length, fresh: top.seen_at === null, began: first.made_at };
   });
 }
 

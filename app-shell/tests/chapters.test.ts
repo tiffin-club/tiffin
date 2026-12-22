@@ -108,7 +108,7 @@ describe('a tiffin of several in Mine', () => {
     const w = await world(), ids: string[] = [];
     for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) ids.push((await publish(w, { subject: 'Recipes', title })).id);
     w.raw.prepare('UPDATE pages SET made_at = made_at + rowid').run();
-    const cover = async () => ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { id: string; tr: string; title: string; at: number; count: number; seen: number; faces: { title: string }[] }[] }).tiffins[0]!;
+    const cover = async () => ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { id: string; tr: string; title: string; at: number; count: number; seen: number; faces: { title: string }[]; line: { id: string; title: string; color: string; seen?: true }[] }[] }).tiffins[0]!;
     return { w, ids, cover };
   };
   it('shows its latest four chapters, and is gone on from the first while none was looked at', async () => {
@@ -116,6 +116,13 @@ describe('a tiffin of several in Mine', () => {
     const c = await cover();
     expect(c.faces.map((f) => f.title)).toEqual(['Five', 'Four', 'Three', 'Two']);
     expect(c).toMatchObject({ id: ids[0], title: 'One', at: 1, count: 5 });
+  });
+  it('comes with every chapter it lays out, in the order and with the marks the chapters themselves come with', async () => {
+    const { w, cover, ids } = await four();
+    await w.go(`/api/pages/${ids[1]}/seen`, { method: 'POST' });
+    const c = await cover(), { chapters } = (await (await w.go(`/api/tiffins/${c.tr}/chapters`)).json()) as { chapters: Record<string, unknown>[] };
+    expect(c.line).toEqual(chapters.map(({ id, title, color, seen, cover: picture, lounge }) => ({ id, title, color, ...(picture ? { cover: picture } : {}), ...(lounge ? { lounge } : {}), ...(seen ? { seen } : {}) })));
+    expect(c.line.map((p) => [p.title, Boolean(p.seen)])).toEqual([['One', false], ['Two', true], ['Three', false], ['Four', false], ['Five', false]]);
   });
   it('is gone on from the chapter looked at last, not the newest one made', async () => {
     const { w, cover, ids } = await four();
