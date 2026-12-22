@@ -13,10 +13,18 @@ REPO="https://github.com/tiffin-club/tiffin-plugin.git"
 SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 command -v claude >/dev/null || { echo "Claude Code is needed: https://claude.com/claude-code" >&2; exit 2; }
 
+# A marketplace "tiffin" added from tiffin's private repository, before the public one: it gives its name to this one.
+OLD=""
+if claude plugin marketplace list | grep -Eq 'tiffin-club/tiffin(\.git)?\)'; then
+  if claude plugin list | grep -Eq 'tiffin@tiffin$'; then OLD="tiffin@tiffin"; fi
+  claude plugin marketplace remove tiffin
+fi
+
 claude plugin marketplace add "$REPO"
 claude plugin marketplace update tiffin >/dev/null
 claude plugin install "$PLUGIN@tiffin"
 claude plugin update "$PLUGIN@tiffin"
+if [ -n "$OLD" ] && [ "$OLD" != "$PLUGIN@tiffin" ]; then claude plugin install "$OLD"; fi
 
 # The install before this one: a copy in ~/.tiffin/claude, which never updated by itself.
 if claude plugin uninstall tiffin@tiffin-hermes >/dev/null 2>&1; then echo "Replaced the older tiffin@tiffin-hermes."; fi
