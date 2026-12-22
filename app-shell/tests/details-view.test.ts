@@ -51,3 +51,14 @@ describe('Details of what a page was made with', () => {
     for (const by of [{ source: 'ChatGPT', models: [] }, { source: 'Claude', models: ['Claude'] }, null]) expect(view(by)).not.toMatch(/Made with|unknown/i);
   });
 });
+
+/* On staging, 12-22: someone signed out read "Uploaded by you" on a page another person had put up themself. */
+describe('Details of a page its maker put up with no agent', () => {
+  const d = { saved: 0, likes: 0, comments: 0, files: { n: 2, bytes: 77_702 }, by: { source: 'person', models: [] } };
+  it('says you to its maker, and nothing of it to anyone else', () => {
+    expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, views: 0, people: 0 } }))).toContain('Uploaded by you</span> · <span>2 files');
+    const other = renderToStaticMarkup(createElement(DetailsView, { d }));
+    expect(other).not.toMatch(/Uploaded by/);
+    expect(other).toContain('<small class="made-by"><span>2 files · 76 KB</span></small>');
+  });
+});
