@@ -74,6 +74,8 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
   if (path.startsWith('/assets/') && r.ok) h.set('cache-control', path === KIT_JS_PATH || path === KIT_CSS_PATH ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
   // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
   if (path.startsWith('/sounds/') && r.ok) h.set('cache-control', 'public, max-age=3600');
+  // Named by its content (vite.config.ts): a changed look.js is a new address.
+  if (path === '/look.js' && r.ok && /^\?v=[0-9a-f]{10}$/.test(new URL(request.url).search)) h.set('cache-control', 'public, max-age=31536000, immutable');
   // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
   // three.js is imported as a module by a page with no origin, which asks across origins (src/play/three.ts).
   if ((path.startsWith(FONT_DIR) || path.startsWith(THREE_DIR)) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
