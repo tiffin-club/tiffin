@@ -5,7 +5,7 @@ import { marks } from '../src/marks/marks.js';
 import { pages, publishPage } from '../src/page/bundle.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
-import { mineTiffins } from '../src/page/chapters.js';
+import { chaptersOf, mineTiffins } from '../src/page/chapters.js';
 
 /*
  * A tiffin as a magazine (owner 2026-12-20, plan items 3 and 5): its chapters first to latest, for the sheet Focus and Mine
@@ -103,11 +103,54 @@ describe('Mine\'s tiffins', () => {
   });
 });
 
+describe('a tiffin of several in Mine', () => {
+  const four = async () => {
+    const w = await world(), ids: string[] = [];
+    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) ids.push((await publish(w, { subject: 'Recipes', title })).id);
+    w.raw.prepare('UPDATE pages SET made_at = made_at + rowid').run();
+    const cover = async () => ((await (await w.go('/api/mine/tiffins')).json()) as { tiffins: { id: string; tr: string; title: string; at: number; count: number; seen: number; faces: { title: string }[] }[] }).tiffins[0]!;
+    return { w, ids, cover };
+  };
+  it('shows its latest four chapters, and is gone on from the first while none was looked at', async () => {
+    const { cover, ids } = await four();
+    const c = await cover();
+    expect(c.faces.map((f) => f.title)).toEqual(['Five', 'Four', 'Three', 'Two']);
+    expect(c).toMatchObject({ id: ids[0], title: 'One', at: 1, count: 5 });
+  });
+  it('is gone on from the chapter looked at last, not the newest one made', async () => {
+    const { w, cover, ids } = await four();
+    for (const [i, at] of [[3, 100], [2, 200]] as const) {
+      await w.go(`/api/pages/${ids[i]}/seen`, { method: 'POST' });
+      w.raw.prepare('UPDATE page_seen SET at = ? WHERE page_id = ?').run(at, ids[i]!);
+    }
+    expect(await cover()).toMatchObject({ id: ids[2], title: 'Three', at: 3, seen: 2 });
+    // Looked at again, the fourth is the one left last.
+    w.raw.prepare('UPDATE page_seen SET at = 300 WHERE page_id = ?').run(ids[3]!);
+    expect(await cover()).toMatchObject({ id: ids[3], at: 4 });
+  });
+  it('lays out the chapters its cover counts: none hidden from Mine, each saying whether it was looked at', async () => {
+    const { w, cover, ids } = await four();
+    await w.go(`/api/pages/${ids[0]}/seen`, { method: 'POST' });
+    w.raw.prepare('UPDATE pages SET mine_hidden_at = 9 WHERE id = ?').run(ids[4]!);
+    const c = await cover();
+    const s = (await (await w.go(`/api/tiffins/${c.tr}/chapters`)).json()) as { chapters: { title: string; seen?: true }[] };
+    expect(c.count).toBe(4);
+    expect(s.chapters.map((x) => [x.title, x.seen])).toEqual([['One', true], ['Two', undefined], ['Three', undefined], ['Four', undefined]]);
+  });
+  it('lays out every chapter of a long one, the latest too', async () => {
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+    raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_1', 'g_1', 'k', 'Long', 1, 1)").run();
+    for (let i = 1; i <= 75; i++) raw.prepare('INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(`pg_${i}`, 'tr_1', 'g_1', `P${i}`, i, i);
+    expect((await chaptersOf(db, 'tr_1', 'g_1'))!.chapters).toHaveLength(75);
+  });
+});
+
 describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-  it('Mine is the person\'s tiffins as covers on one screen; a tap plays the page the cover shows, with no sheet first', () => {
+  it('Mine is the person\'s tiffins as covers on one screen; one chapter plays on a tap, several are laid out in Mine', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} onCover=\{playCover\} onOpen=\{\(chapters, id\) => setFocused\(\{ line: chapters, id \}\)\}/);
+    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{mine\.filter\(\(p\) => p\.kept && p\.key\)\} looked=\{looked\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
   });
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {

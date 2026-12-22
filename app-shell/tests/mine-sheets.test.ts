@@ -11,7 +11,7 @@ describe('Mine\'s covers', () => {
     expect(css).toMatch(/\.cover-face \{[^}]*flex: 1;[^}]*border-radius/);
     for (const c of ['cover-name', 'cover-n']) expect(css).not.toMatch(new RegExp(`\\.${c} \\{[^}]*position: absolute`));
     expect(css).toMatch(/\.cover-name \{[^}]*color: var\(--t1\)/);
-    expect(tsx).toMatch(/<i className="cover-face"[^>]*>[^\n]*<\/i>\s*<span className="cover-tag">/);
+    expect(tsx).toMatch(/<Picture faces=\{c\.faces\} \/><Tag c=\{c\} \/>/);
   });
   it('puts the chapter sheet on the body, above the top bar it sat under in Mine', () => {
     expect(read('ChapterSheet.tsx')).toMatch(/return createPortal\(<div className="chapters"[\s\S]*<\/div>, document\.body\);/);
