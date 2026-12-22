@@ -4,6 +4,20 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-22: a dark canvas drawn in thin lines is no longer called undrawn
+
+**Why.** Three staging pages that play (a subway-line comparison, a Mandarin tone trainer, a timeline) were sent again
+unchanged and refused as `CANVAS_FLAT`, "the scene is not drawn". Each is a dark ground with its work in lines and dots a
+few pixels wide. On the tablet's 820 by 1180 screen the canvas was read at 48 by 48, nearest pixel, and the lines fell
+between the samples: the centre read as one tone, or the whole canvas as one colour (`CANVAS_BLANK`).
+
+**What changes.** Before either is said, the canvas is read again at its own pixels (every third): the centre half for
+`CANVAS_FLAT`, all of it for `CANVAS_BLANK`. Where 0.5% of them stand 16 or more off the ground's luma, it is drawn, and
+neither is said (`lined`, `app-shell/src/make/geometry.ts`). A bare gradient and a canvas of one colour are refused as
+before.
+
+**Effect.** The three pages measure clean on every screen. Pages already up are unchanged.
+
 ## 2026-12-21: a page that shows a phone "open this on a computer" in place of the work is refused
 
 **Why.** Most people open tiffin on an iPhone, where every browser is Safari's engine. Staging "Exploded View", uploaded
