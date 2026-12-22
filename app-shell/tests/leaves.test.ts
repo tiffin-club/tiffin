@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { foldAlong, foldOf, mirrorOf, reflectOf, type Pt } from '../web/src/fold.js';
 import { leafPose } from '../web/src/leaf.js';
+import { SLOP, pressOf } from '../web/src/shield.js';
 
 /*
  * The Lounge's turn from one work to the next (owner 2026-12-20: "위아래 양옆 선택권은 줘 기본효과 동의하는데 지금
@@ -57,7 +58,9 @@ describe('where each work stands in a turn', () => {
 describe('how it is played', () => {
   const leaves = read('Leaves.tsx'), css = read('styles.css');
   it('follows the finger along the way only, past the slop; a drag across it is the card\'s own', () => {
-    expect(leaves).toMatch(/if \(Math\.hypot\(dx, dy\) < SLOP\) return;\n      q\.lock = Math\.abs\(along\) > Math\.abs\(cross\);/);
+    // At exactly the slop both the press and the turn had the finger, and a slow drag broke into Focus (12-22).
+    expect(pressOf(100, SLOP, false)).toBe('hold');
+    expect(leaves).toMatch(/if \(Math\.hypot\(dx, dy\) <= SLOP\) return;\n      q\.lock = Math\.abs\(along\) > Math\.abs\(cross\);/);
   });
   it('settles at the paper\'s own pace, slow where its way is long; a push or a fade glides and comes to rest, never a flat snap', () => {
     expect(leaves).toMatch(/played === 'paper' \? settleMs\(dist, v, ext\) : Math\.max\(220, PLAIN_MS \* dist\)/);
