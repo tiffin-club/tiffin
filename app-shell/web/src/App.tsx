@@ -356,6 +356,8 @@ export function App(): JSX.Element {
   // Where the curtain goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
   const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); if (open) setCurtain('open'); };
+  /** Joined: the curtain did what it opened for, so it goes and the work they came from is there; connecting an agent is the header's own button. */
+  const joined = (): void => { begin('home', false); setCurtain('closed'); };
   // Signed out (or never in), the curtain does not stay on a step for a person: it goes back to the start, where Google is.
   useEffect(() => {
     if (!me) return;
@@ -382,7 +384,7 @@ export function App(): JSX.Element {
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
         lines: [],
-        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); advance('Agreed', currentLook() === 'dark' ? 'tone' : 'home'); }} />,
+        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); if (currentLook() === 'dark') advance('Agreed', 'tone'); else joined(); }} />,
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
@@ -410,7 +412,7 @@ export function App(): JSX.Element {
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
-      if (arrival.google && m.person) { notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' }); begin('home'); }
+      if (arrival.google && m.person) notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' });
     }).catch(() => undefined).finally(() => setAsked(true));
   }, []);
 
@@ -465,6 +467,7 @@ export function App(): JSX.Element {
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.href) { location.href = c.href; return; }
     if (c.go === 'test') { advance(c.label, 'test'); void api.testIn(bring ? bringBack(bring, bring === sharedPage ? sharedKey : null) : undefined).then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'home') { joined(); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
     if (c.fold) setCurtain('closed');
@@ -473,10 +476,10 @@ export function App(): JSX.Element {
     if (backOf(turns) === 'fold') { setCurtain('closed'); return; }
     setTurns((t) => t.slice(0, -1).map((x, i, a) => (i === a.length - 1 ? { step: x.step, ...(x.lines ? { lines: x.lines } : {}), ...(x.making ? { making: x.making } : {}) } : x)));
   };
-  // Folding after the curtain's steps ended starts them over next time it opens.
+  // Folding after the curtain's steps ended starts them over next time it opens; folding on the tone keeps the one that shows.
   useEffect(() => {
     const now = turns[turns.length - 1]?.step ?? '';
-    if (curtain === 'closed' && (!steps[now] || steps[now]?.foldAfter || now === 'young')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
+    if (curtain === 'closed' && (!steps[now] || steps[now]?.foldAfter || now === 'young' || now === 'tone')) setTurns((t) => startOver(t, { step: me?.person ? 'home' : 'hello' }));
   }, [curtain]);
 
   // The line Focus goes along, and the page on stage. A page gone from it (hidden, deleted) leads out of Focus.
