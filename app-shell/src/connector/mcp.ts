@@ -661,7 +661,7 @@ export const previewSaid = (v: Preview): { content: unknown[]; structuredContent
     ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : []),
     ...(v.devices ? [devicesSaid(v.devices)] : [])].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
-], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.devices ? { devices: v.devices } : {}) } });
+], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}) } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {

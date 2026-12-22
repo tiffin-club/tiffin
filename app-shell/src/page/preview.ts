@@ -7,6 +7,7 @@ import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
 import { keepable, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
 import { htmlFaults } from '../track/character.js';
+import { threeFaults } from '../make/gate.js';
 import { roomFor, type MeterEnv } from '../make/meter.js';
 import { spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
@@ -120,7 +121,8 @@ export function previewOf(html: string, files: readonly { name: string }[], ask:
   // and it is advice (G3), so whether the page would be kept reads the same without it.
   const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
   const once = polishOf(html, files, look).map((p) => p.says);
-  const found = [...new Set([...gates.says, ...machineFaults(moving)])];
+  // What no screen shows of a 3D page (a view sized once, three from a CDN) is said too, after what the screens found (make/gate.ts).
+  const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says)])];
   return { frames, untouchable, measured, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1), devices: devicesBeside(moving, measured, others) };
 }
 
