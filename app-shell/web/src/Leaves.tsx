@@ -33,7 +33,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks); a push or fade glides out and comes to rest. */
 const easeOf = (kind: Turning) => (t: number): number => (kind === 'paper' ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 4);
 
-export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false }: {
+export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, named }: {
+  /** What one leaf is called ("work", "chapter"): with a mouse, the turn has a button each way, by that name. */
+  named?: string;
   leaves: Leaf[]; turn: Turning; way: Way;
   /** One axis of two (the Lounge's magazines, magazine.ts): it takes only its own way's keys and wheel; the other's keys go
    * on to the turn standing in its work (its chapters across, inside a tiffin that turns up and down). */
@@ -184,5 +186,11 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={0}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={onWheel} onKeyDown={key}>
     {shown}
+    {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}
+    {named && n > 1 && parent === 0 && <span className="turns" data-way={way} onPointerDown={(e) => e.stopPropagation()}>
+      {([[-1, 'Previous', at === 0], [1, 'Next', at === n - 1]] as const).map(([d, word, end]) => <button key={word} className="tap" type="button" aria-label={`${word} ${named}`} title={`${word} ${named}`} disabled={end} onClick={() => { if (!sRef.current) go(d); }}><Arrow /></button>)}
+    </span>}
   </div>;
 }
+
+const Arrow = (): JSX.Element => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;

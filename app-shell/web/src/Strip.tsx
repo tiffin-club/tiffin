@@ -176,8 +176,8 @@ export const Strip = forwardRef<HTMLDivElement, {
       {m.chapters.length > 1 && <span className="chapter-dots" aria-label={`Chapter ${j + 1} of ${m.chapters.length}`}>{m.chapters.map((c, k) => <i key={c.id} data-on={k === j ? '' : undefined} />)}</span>}
     </section> });
     return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="" data-opening={opening ? '' : undefined}>
-      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
-        node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
+      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} named="work" leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
+        node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} named="chapter" leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
         : empty}
     </div>;
   }
