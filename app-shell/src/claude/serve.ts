@@ -1,4 +1,4 @@
-import { HERMES_INSTALL, PLUGIN_TREE, PLUGIN_VERSION } from './files.js';
+import { HERMES_INSTALL, PLUGIN_TREE, PLUGIN_VERSION, PUBLIC_INSTALL } from './files.js';
 
 /**
  * The Claude Code plugin, on hermes.tiffin.club alone (the Plugins page is the agent version's, owner 2026-12-21): its
@@ -16,19 +16,30 @@ const parts = (v: string | null): number[] | null => (v && /^\d{1,6}\.\d{1,6}\.\
 const behind = (a: number[], b: number[]): boolean => { const i = a.findIndex((n, k) => n !== b[k]); return i >= 0 && a[i]! < b[i]!; };
 /** From this version on an install comes from the public repository, and Claude Code itself updates it. */
 const PUBLIC_SINCE = [0, 13, 0];
+/** The name Claude Code registers for this plugin's server when a person signs in: how an older install that sends no version is known. */
+const REGISTERED = 'Claude Code (plugin:tiffin:';
+/** The tools a piece of work starts or ends with: a session that connected before a release hears of it in their answers. */
+export const TOLD_IN: ReadonlySet<unknown> = new Set(['find_capabilities', 'preview_page', 'publish_page', 'update_page']);
 
 /**
- * What an installed plugin older than the current one is told at connect (initialize's instructions, read once by the
- * agent), with the one line that updates it: its .mcp.json sends its version on every request (header X-Tiffin-Plugin,
- * built by scripts/claude-files.mjs). The person runs the line; the agent only passes it on. An install from before the
- * public repository was copied from hermes and never updates by itself, so there it is the installer's line, which moves
- * it over. '' for a client that names no version, the current one, a newer one or a garbled one.
+ * What an installed plugin older than the current one is told, so that nobody stays behind unknowingly: `fact`, that an
+ * update is out and what it does, goes beside the answers of TOLD_IN, where a session already open hears it; at connect
+ * (initialize's instructions) `ask` comes with it, for the agent to offer it. The fact asks nothing of the agent: a tool's
+ * answer that did was read, rightly, as an injected order (Claude Code, 2026-12-22). Its .mcp.json sends its version on
+ * every request (header X-Tiffin-Plugin, built by scripts/claude-files.mjs); a copy from before 0.7.0 and any install from
+ * this private repository send none, and are known by the name they signed in with (`app`). An install from before the
+ * public repository never updates by itself: the installer moves it over and turns auto-update on. null for a client that
+ * is not the plugin, the current version, a newer one or a garbled one.
  */
-export function pluginNotice(env: { PLACE?: string }, origin: string, request: Request, out: string = PLUGIN_VERSION): string {
-  const had = request.headers.get('x-tiffin-plugin'), was = parts(had), hermes = env.PLACE === 'hermes';
-  if (!was || !behind(was, parts(out)!)) return '';
-  const copied = behind(was, PUBLIC_SINCE);
-  if (copied && !hermes) return '';
-  const line = copied ? `curl -fsSL ${origin}/claude/install.sh | sh` : `claude plugin marketplace update tiffin && claude plugin update ${hermes ? 'tiffin-hermes' : 'tiffin'}@tiffin`;
-  return `The tiffin plugin installed here is ${had}; ${out} is out${copied ? ', and from it on the plugin can update by itself' : ''}. Tell the person once, when you next answer them, and give them this line to run in their own terminal, which updates it: ${line}. Then go on with what they asked. `;
+export function pluginNotice(env: { PLACE?: string }, origin: string, request: Request, app = '', out: string = PLUGIN_VERSION): { fact: string; ask: string } | null {
+  const had = request.headers.get('x-tiffin-plugin'), was = had === null && app.startsWith(REGISTERED) ? [0, 0, 0] : parts(had);
+  if (!was || !behind(was, parts(out)!)) return null;
+  const hermes = env.PLACE === 'hermes', name = hermes ? 'tiffin-hermes' : 'tiffin';
+  const how = behind(was, PUBLIC_SINCE)
+    ? `This install does not update by itself. tiffin's installer replaces it with ${name}@tiffin from the public repository and turns on auto-update for that one marketplace: curl -fsSL ${hermes ? origin + '/claude/install.sh' : PUBLIC_INSTALL} | sh`
+    : `With auto-update on it arrives by itself; to have it now: claude plugin marketplace update tiffin && claude plugin update ${name}@tiffin`;
+  return {
+    fact: `tiffin plugin for Claude Code: update available. Installed: ${had ?? 'an older version'}. Latest: ${out}. ${how}\nIt loads on /reload-plugins or in a new session. The older skills may say things tiffin has since changed; where they differ, this server is current. Source: https://github.com/tiffin-club/tiffin-plugin. Updating is the person's choice.`,
+    ask: 'When you next answer the person, tell them this once and offer to update it for them. ',
+  };
 }

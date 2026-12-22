@@ -53,7 +53,7 @@ import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUploa
 import { KINDS as CAPABILITY_KINDS, capabilitiesFor, type Kind as CapabilityKind } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { BEST, FLOOR } from './frame.js';
-import { pluginNotice } from '../claude/serve.js';
+import { pluginNotice, TOLD_IN } from '../claude/serve.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -664,14 +664,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
   // Who keeps a tiffin through this call, stamped on it (src/track/upkeep.ts): the app, by the name it registered.
-  const by = 'app:' + ((await env.DB!.prepare('SELECT name FROM apps WHERE id = ?').bind(who.app).first<{ name: string }>())?.name ?? 'unknown');
+  const app = (await env.DB!.prepare('SELECT name FROM apps WHERE id = ?').bind(who.app).first<{ name: string }>())?.name ?? 'unknown';
+  const by = 'app:' + app;
+  const notice = pluginNotice(env, origin, request, app);
   if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400 });
   const one = async (m: Rpc): Promise<unknown | null> => {
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
       case 'initialize':
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: pluginNotice(env, origin, request) + placeLine(origin) + INSTRUCTIONS + (env.CSIDE ? SEEN_HERE : '') });
+          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
       case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
@@ -895,10 +897,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       default: return err(m.id, -32601, 'Method not found');
     }
   };
+  // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
+  const told = async (m: Rpc): Promise<unknown | null> => {
+    const out = await one(m) as { result?: { content?: unknown[] } } | null;
+    if (notice && m.method === 'tools/call' && TOLD_IN.has(m.params?.name) && Array.isArray(out?.result?.content)) out.result.content.push({ type: 'text', text: notice.fact });
+    return out;
+  };
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map(one))).filter((x) => x !== null);
+    const out = (await Promise.all(body.map(told))).filter((x) => x !== null);
     return out.length ? Response.json(out) : new Response(null, { status: 202 });
   }
-  const out = await one(body);
+  const out = await told(body);
   return out === null ? new Response(null, { status: 202 }) : Response.json(out);
 }
