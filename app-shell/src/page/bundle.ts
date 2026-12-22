@@ -2,7 +2,7 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
-import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
+import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
@@ -1036,7 +1036,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       // its live link's, or asked for under the files key the page plays with. Stopped or never shared, they are not there.
       const row = (await rowOf(env.DB, id, here))!;
       const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
-      const file = keyed ? keyed[2]! : play[2];
+      // The stamp of the page's files, in its base (link.ts filesAt), only makes another address of another file.
+      const asIs = keyed ? keyed[2]! : play[2], stamped = asIs.match(/^~v([0-9a-f]{10})\/(.+)$/);
+      const file = stamped ? stamped[2]! : asIs;
       const open = await filesOpenToAll(env, row);
       if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
       // The page's html as its maker's agent may send it again (source.ts), as text: whoever has this address plays the page.
@@ -1046,15 +1048,24 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       }
       const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
-      const asked = request.headers.has('range');
-      const o = type ? await env.R2.get(key(id, 'assets/' + fileOf(file)), asked ? { range: request.headers } : {}) : null;
+      const at = key(id, 'assets/' + fileOf(file)), since = request.headers.get('if-range');
+      let asked = request.headers.has('range');
+      let o = type ? await env.R2.get(at, asked ? { range: request.headers } : {}) : null;
+      // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.
+      if (o && asked && since !== null && since !== o.httpEtag) { await o.body?.cancel(); asked = false; o = await env.R2.get(at); }
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
+      // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
+      // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
+      const lasting = open && !!stamped && fileOf(file) !== COVER_NAME && stamped[1] === await filesStamp(env.DB, id);
       const headers = new Headers({
-        // Kept a year where anyone may have it; a private page's a short while in the asker's own browser, so a stopped link ends soon.
-        'content-type': type!, 'cache-control': open ? 'public, max-age=31536000, immutable' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
+        // Else a short while, then asked again by its ETag: a cover in a feed; a private page's file, in the asker's own browser, so a stopped link ends soon.
+        'content-type': type!, 'cache-control': lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=600`, ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
         // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
       });
+      // What the asker holds is what there is (the edge weakens an ETag where it compresses the file).
+      const holds = request.headers.get('if-none-match')?.split(',').map((t) => t.trim().replace(/^W\//, ''));
+      if (o.httpEtag && holds?.some((t) => t === o.httpEtag || t === '*')) { await o.body.cancel(); return new Response(null, { status: 304, headers }); }
       const r = asked ? o.range as { offset?: number; length?: number; suffix?: number } | undefined : undefined;
       if (!r) return new Response(o.body, { headers });
       const from = r.suffix !== undefined ? Math.max(0, o.size - r.suffix) : r.offset ?? 0, length = r.suffix !== undefined ? o.size - from : r.length ?? o.size - from;
@@ -1066,7 +1077,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(env, row));
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(store, row));
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');

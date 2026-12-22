@@ -6,6 +6,7 @@
  * and gone when the page is deleted. Its files are the page's own, copied (its front, og:image, comes with them).
  */
 import { LINES, noted, type Change } from './changes.js';
+import { current, filesStamp, record, stampOf } from './versions.js';
 
 export const SHARED = 'share';
 
@@ -16,16 +17,17 @@ export async function copyIdOf(id: string): Promise<string> {
 }
 
 interface CopyEnv { DB: D1Database; R2: R2Bucket; PLACE?: string }
-type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; feat: string | null; datasets: string | null; remixed_from: string | null };
+type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; feat: string | null; datasets: string | null; remixed_from: string | null };
 
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */
 export async function shareCopy(env: CopyEnv, personId: string, id: string, now = Date.now()): Promise<[{ id: string } | { error: string }, number]> {
-  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, feat, datasets, remixed_from FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
+  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, updated_at, feat, datasets, remixed_from FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
     .bind(id, personId, env.PLACE ?? '', SHARED).first<Row>();
   if (!r) return [{ error: 'NOT_FOUND' }, 404];
   const to = await copyIdOf(id);
   // Brought up to date: a change of the copy's only when the page has changed since the copy was last made.
   const had = await env.DB.prepare('SELECT (SELECT MAX(at) FROM page_versions WHERE page_id = ?2) AS last, updated_at FROM pages WHERE id = ?1').bind(to, id).first<{ last: number | null; updated_at: number }>();
+  const now0 = await current(env, r);
   for (let cursor: string | undefined, more = true; more;) {
     const l = await env.R2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
     for (const o of l.objects) {
@@ -37,6 +39,8 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
   await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
     .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from).run();
+  // Its files as they were copied, so what a browser kept of the copy is asked for anew when one of them changed (link.ts filesAt).
+  if (await stampOf(now0.files) !== await filesStamp(env.DB, to)) await record(env.DB, to, { ...now0, by: 'person', via: 'http', message: null }, now);
   if (!had) await noted(env.DB, to, { at: now, by: 'person', via: 'publish', line: LINES.publish(r.title) });
   else if ((had.last ?? 0) > had.updated_at) await noted(env.DB, to, { at: now, by: 'person', via: 'update', line: LINES.update(null) });
   return [{ id: to }, 200];

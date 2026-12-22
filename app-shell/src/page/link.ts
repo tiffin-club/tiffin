@@ -12,8 +12,11 @@
  * cookie, so its html is given <base href="/play/<id>/~<files key>/">: the key is signed for the page and its link number,
  * so Stop link and New link shut the files of the old link with the page. Without the secret, a twin's files stay open as
  * before; production's private pages' files are shut, and /api/health says SECRET_MISSING (review 12-21, S3).
+ * The base ends in a stamp of the page's files, ~v<10 hex>/ (owner 12-22: a file replaced under its own name stayed the old
+ * one in a browser that had kept it): another file, another address. The stamp opens nothing; the route takes it off.
  */
 import { isProduction } from '../gate.js';
+import { filesStamp } from './versions.js';
 
 export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string }
 
@@ -83,8 +86,9 @@ export async function filesOpenToAll(env: LinkEnv, page: { id: string; link_gen:
   return (await filesKey(env, page.id, page.link_gen)) === null && !isProduction(env);
 }
 
-/** Where a page plays and asks for its files: its plain path in the Lounge (or without the secret), else under its files key. */
-export async function filesAt(env: LinkEnv, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<string> {
+/** Where a page asks for its files as it plays: under its files key unless it is in the Lounge (or without the secret), then under its files' stamp. */
+export async function filesAt(env: LinkEnv & { DB: D1Database }, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<string> {
   const k = page.lounge_at === null ? await filesKey(env, page.id, page.link_gen) : null;
-  return k ? `/play/${page.id}/~${k}/` : `/play/${page.id}/`;
+  const stamp = await filesStamp(env.DB, page.id);
+  return `/play/${page.id}/${k ? `~${k}/` : ''}${stamp ? `~v${stamp}/` : ''}`;
 }
