@@ -30,12 +30,16 @@ to what refuses a page is written in `POLICY_CHANGELOG.md` and holds only for up
   looks a person a day (`app-shell/src/make/held.ts` `LOOKS_PER_DAY`). A page that says it has drawn
   (`window.__campsiteDrawn`) settles at once; otherwise when its frames go quiet (`cside/box/server.mjs` `settle`).
 - **Taking a page down:** `pages.disabled_at` hides a page everywhere it is read (`app-shell/src/page/share.ts`,
-  `bundle.ts`). Comments can be reported (`app-shell/migrations/0023_comment_heart_report.sql`). Pages cannot.
+  `bundle.ts`). Comments can be reported (`app-shell/migrations/0023_comment_heart_report.sql`).
 - **Text a page holds is data:** what an agent reads is fenced and stripped of hidden characters
   (`app-shell/src/safety/outside.ts`).
 
-Not held anywhere: a check of a page's pictures, words or purpose for unlawful content; a secret or personal-data scan;
-a way to report a page; an appeal; an advice tool.
+Landed since this spec was written (main, 2026-12-22): S1 hygiene (`app-shell/src/make/hygiene.ts`), S3 static
+purpose (`app-shell/src/make/purpose.ts`, appeal `app-shell/src/page/appeal.ts`), never the same look twice
+(`app-shell/src/make/looks.ts`, `looks` table), reports, review and appeal (`app-shell/src/page/report.ts`,
+`page_reports`), and the frame contract in the box (`cside/box/server.mjs`).
+
+Not held yet: S2 known unlawful media, S6 words classifier, the service-wide daily ceiling, the advice tool.
 
 ## Order and cost: cheap first
 
