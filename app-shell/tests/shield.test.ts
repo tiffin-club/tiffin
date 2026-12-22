@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BACK_MS, HOLD_MS, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, pressOf, pullOf } from '../web/src/shield.js';
+import { BACK_MS, HOLD_MS, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, liftUnheard, pressOf, pullOf } from '../web/src/shield.js';
 
 /*
  * The shield over a Lounge card (owner 2026-12-19/20: a slow press breaks through into Focus, a quick tap opens the card menu;
@@ -63,6 +63,14 @@ describe('how it looks and answers', () => {
     expect(strip).toMatch(/const p = depthOf\(ms\);\n      depthOn\(el, p\); skin\.depth\(p\);/);
     expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
+  });
+  it('the finger that broke through is the card\'s until it lifts: its lift makes no click on the page now under it (12-22: held a second, it clicked it)', () => {
+    expect(read('Strip.tsx')).toMatch(/q\.done = true; end\(true\);\n        if \(touch\) liftUnheard\(el\);/);
+    const el = new EventTarget(), lift = (): boolean => el.dispatchEvent(new Event('touchend', { cancelable: true }));
+    liftUnheard(el);
+    expect(lift()).toBe(false);
+    // That one lift only: the next touch is its own.
+    expect(lift()).toBe(true);
   });
   it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
     expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ pressedOn\(e\.currentTarget\.parentElement\); if \(tapOpens\) onOpen\(p\.id, s\); else onMenu\(p\.id, s\); \} \}\}/);

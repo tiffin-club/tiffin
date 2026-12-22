@@ -4,7 +4,7 @@ import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
-import { depthOf, pressOf } from './shield.js';
+import { depthOf, liftUnheard, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Leaf } from './Leaves.js';
 import { InPlace } from './InPlace.js';
@@ -90,7 +90,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
     const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
     press.current = q;
-    const t0 = performance.now();
+    const t0 = performance.now(), touch = e.pointerType === 'touch';
     const tick = (now: number): void => {
       if (press.current !== q) return;
       const ms = now - t0;
@@ -99,6 +99,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       if (pressOf(ms, q.moved, false) === 'focus') {
         // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
         q.done = true; end(true);
+        if (touch) liftUnheard(el);
         feel('breach'); skin.tear();
         el.removeAttribute('data-held'); depthOn(el, 0);
         onOpen(id, shelf, !still.current);

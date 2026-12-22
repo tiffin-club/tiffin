@@ -33,6 +33,9 @@ export function pressOf(ms: number, moved: number, up: boolean): 'hold' | 'focus
   return up ? 'menu' : 'hold';
 }
 
+/** After the breach the finger is still the card's until it lifts, however long it stays: its lift makes no click, which would land on the page now under it. */
+export const liftUnheard = (el: EventTarget): void => el.addEventListener('touchend', (up: Event) => up.preventDefault(), { once: true, passive: false });
+
 /** How far the membrane is drawn in toward the finger, 0 to 1: nothing early, gathering toward the commit. */
 export const pullOf = (depth: number): number => { const t = Math.min(1, Math.max(0, (depth - PULL_FROM) / (1 - PULL_FROM))); return t * t; };
 
