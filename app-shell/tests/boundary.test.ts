@@ -7,6 +7,7 @@ import { fatal, forLook, oneLine } from '../src/make/critic.js';
 import { GEOMETRY, type Defect } from '../src/make/geometry.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAYBOOK } from '../src/page/make.js';
+import { FRAME } from '../src/connector/frame.js';
 
 /*
  * tiffin.club and what it holds (owner 12-19, CONTENT_BOUNDARY.md): the app draws its chrome, a page draws only its
@@ -16,10 +17,10 @@ import { PLAYBOOK } from '../src/page/make.js';
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 describe('every call that makes a page is told where the app ends', () => {
-  it('the in-app maker, Hermes, the connector\'s publish_page and the plugin skill', () => {
+  it('the in-app maker, Hermes, the connector\'s publish_page and find_capabilities\' frame, which the plugin skill reads', () => {
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text).toContain(BOUNDARY);
     expect(read('../src/connector/mcp.ts')).toMatch(/name: 'publish_page',\n.*\+ BOUNDARY \+/);
-    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toMatch(/content inside the tiffin app, never the app/);
+    expect(FRAME.holds.app).toBe(BOUNDARY);
     expect(read('../../CONTENT_BOUNDARY.md')).toContain('src/make/boundary.ts');
   });
   it('a page that wears the app\'s glass is never kept; its own bar, ✕, dots or arrows are advice (decision D3)', () => {

@@ -11,7 +11,7 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 
 ## The rule, in code
 
-- **Told:** `BOUNDARY` (`app-shell/src/make/boundary.ts`) goes to every call that makes a page: the in-app maker (`page/make.ts`, `make/maker.ts`), Hermes (`hermes/gateway.ts`), the connector's `publish_page` (`connector/mcp.ts`), and the plugin skill (`plugins/tiffin/skills/make-page/SKILL.md`).
+- **Told:** `BOUNDARY` (`app-shell/src/make/boundary.ts`) goes to every call that makes a page: the in-app maker (`page/make.ts`, `make/maker.ts`), Hermes (`hermes/gateway.ts`), and the connector's `publish_page` and `find_capabilities` kind `frame` (`connector/mcp.ts`, `connector/frame.ts`), which the plugin's skills point to and never copy.
 - **Measured:** `CHROME` in the same file runs inside the look's geometry (`make/geometry.ts`). It finds these in a page:
   - a bar fixed across the top or the bottom;
   - a close mark at the top right;

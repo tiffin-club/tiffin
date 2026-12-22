@@ -4,6 +4,7 @@ import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { fromPage, limiter } from '../src/sound/bridge.js';
 import { AMBIENCE, SFX, SOUND_NOTE } from '../src/sound/catalog.js';
+import { FRAME } from '../src/connector/frame.js';
 
 /*
  * What a page may ask of the app's sound. A page is other people's code: only the catalog's names get through, a volume
@@ -50,7 +51,7 @@ describe('what a page asks of the sound', () => {
     for (const n of [...SFX, ...AMBIENCE]) expect(SOUND_NOTE).toContain(n);
     expect(SOUND_NOTE.length).toBeLessThan(800);
     expect(PLAYBOOK).toContain(SOUND_NOTE);
-    expect(readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8')).toContain(SOUND_NOTE);
+    expect(FRAME.in_the_page.sound).toBe(SOUND_NOTE);
     expect(readFileSync(new URL('../src/make/maker.ts', import.meta.url), 'utf8')).toContain('SOUND_NOTE');
   });
 });

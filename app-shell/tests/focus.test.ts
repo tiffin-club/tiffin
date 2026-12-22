@@ -6,6 +6,7 @@ import { MAKE } from '../src/make/maker.js';
 import { PLAY } from '../src/make/safe.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { boxOf } from '../web/src/safe.js';
+import { FRAME } from '../src/connector/frame.js';
 
 /*
  * Focus: a game or a 3D simulator is steered with the hands, and the rail, the header and the app's own swipes
@@ -88,9 +89,9 @@ describe('the way in and the way out', () => {
 });
 
 describe('every call that makes a page says how to declare one played with the hands', () => {
-  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in the make-page skill', () => {
+  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in find_capabilities\' frame', () => {
     expect(PLAY).toContain('<meta name="tiffin-mode" content="play">');
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(PLAY).length - 1).toBe(1);
-    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toContain('<meta name="tiffin-mode" content="play">');
+    expect(FRAME.in_the_page.played).toBe(PLAY);
   });
 });
