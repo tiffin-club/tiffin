@@ -1,7 +1,7 @@
 import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
-import { COVER_NAME, coverNow } from './covers.js';
+import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { SHARED, copyIdOf, shareCopy } from './copy.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
@@ -532,7 +532,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   else await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), u.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
-  const ours = !u.coverGiven && (u.cover === null || u.cover === COVER_NAME);
+  const ours = !u.coverGiven && shotByTiffin(u.cover);
   if (ours && u.card) { await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } }); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
