@@ -10,8 +10,10 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
  * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
- * stays the agent's. Three parts, each its own kind:
+ * stays the agent's. Four parts, each its own kind:
  *
+ * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
+ *   had grown to most of the answer, with nothing on where to read).
  * - data: the keyless APIs of the 100-API catalog (docs/open-apis-100) a subject matches, with the keep publish_page takes
  *   to feed a page from one. The catalog holds no JSON paths, so a keep is offered with its url and gives only; pick and
  *   into are paths in the API's own answer, which the agent reads.
@@ -19,7 +21,7 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - rendering: what a page can load as it plays, from the constants the server serves it by, and the open tools an agent
  *   can make one with (src/connector/tools.ts).
  */
-export const KINDS = ['data', 'pictures', '3d', 'motion'] as const;
+export const KINDS = ['reading', 'data', 'pictures', '3d', 'motion'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** At most this many APIs come back for a subject. */
@@ -184,8 +186,19 @@ const ANY_SUBJECT = ['wikimedia-commons', 'openverse'];
 const PICTURE_APIS = OFFERED.filter((c) => /\b(image|photo)\b/.test(WORDS[c.id] ?? ''))
   .sort((a, b) => Number(ANY_SUBJECT.includes(b.id)) - Number(ANY_SUBJECT.includes(a.id)) || ANY_SUBJECT.indexOf(a.id) - ANY_SUBJECT.indexOf(b.id));
 
+/** The APIs that search any subject for what has been written on it, the general reference first. */
+export const READING: readonly string[] = ['mediawiki-action', 'openalex', 'crossref', 'internet-archive', 'gdelt'];
+const GIVES_READING: Record<string, string> = {
+  'mediawiki-action': 'encyclopedia articles, and the sources each one cites',
+  openalex: 'research on the subject, with its authors, year and abstract',
+  crossref: 'journal articles and books, by DOI',
+  'internet-archive': 'old books, newspapers, films and recordings',
+  gdelt: 'recent news coverage, by publisher and date',
+};
+
 export interface Capabilities {
   subject: string;
+  reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
   data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
   rendering?: {
@@ -212,6 +225,12 @@ const MADE = {
 export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: boolean): Capabilities {
   const s = String(subject ?? '').slice(0, 200);
   const out: Capabilities = { subject: s };
+  if (!kind || kind === 'reading') {
+    out.reading = {
+      how: 'Where what happened, the figures and the people of a subject can be read before its page is written; each source read can be linked from the page. These search any subject: sample is an address the catalog verified, and the same host takes the subject\'s own words.' + (eyes ? ' watch_video gives what a YouTube clip says, by time.' : '') + ' The subject\'s own official pages and your own web search go beyond this list.',
+      apis: READING.map((id) => OFFERED.find((c) => c.id === id)!).map((c) => ({ id: c.id, name: shortName(c), gives: GIVES_READING[c.id]!, license: c.license, sample: c.sampleEndpoint! })),
+    };
+  }
   if (!kind || kind === 'data') {
     const apis = matched(s, OFFERED).map(apiOf);
     out.data = {

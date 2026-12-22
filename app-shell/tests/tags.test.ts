@@ -49,6 +49,13 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(m).toMatch(/Returns the page\\'s card and where to open it\. ' \+ CHAPTER \+ ' ' \+ FLOOR/);
     expect(m).toMatch(/const INSTRUCTIONS = [^\n]*one subject\\'s magazine and each page is its next chapter/);
   });
+  it('a chapter is read as well as played: it reports its subject from sources, and may run on (owner 12-22)', async () => {
+    const { CHAPTER } = await import('../src/make/magazine.js');
+    expect(CHAPTER).toMatch(/read as well as played[\s\S]*sources[\s\S]*as many screens as the story needs/);
+    const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
+    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*worth reading and alive to the touch[^\n]*where its facts can be read/);
+    expect(m).toMatch(/Any web app is welcome: a reported story, a game, a tool, a 3D scene/);
+  });
   it('names no other brand than the players the app plays', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER.replace(/YouTube, Spotify, Apple Music or SoundCloud/, '')).not.toMatch(/\b[A-Z][a-z]+[A-Z]\w*\b/);

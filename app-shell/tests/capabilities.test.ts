@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { NOT_KEPT, OFFERED, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
+import { NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
 import { CATALOG } from '../src/make/catalog.js';
 import { sourceOf } from '../src/track/sources.js';
 import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
@@ -158,6 +158,20 @@ describe('find_capabilities', () => {
     const line = capabilitiesFor('a moon', undefined, false).rendering!.open_tools as string;
     expect(line).toMatch(/kind motion or 3d.*GSAP.*Playwright/);
     expect(line.length).toBeLessThan(500);
+  });
+
+  it('says where a subject\'s facts are read, before what a page can load (owner 12-22: the informative editorial had gone)', () => {
+    for (const subject of ['history of the Suez canal', 'zzqx florp']) {
+      const a = capabilitiesFor(subject, undefined, false);
+      expect(Object.keys(a).slice(0, 2)).toEqual(['subject', 'reading']);
+      expect(a.reading!.apis.map((x) => x.id)).toEqual(READING);
+    }
+    // Each one searches any subject, needs no key, and is the catalog's own.
+    for (const id of READING) expect(OFFERED.some((c) => c.id === id), id).toBe(true);
+    expect(capabilitiesFor('quakes', 'reading', false).rendering).toBeUndefined();
+    expect(capabilitiesFor('quakes', '3d', false).reading).toBeUndefined();
+    expect(capabilitiesFor('quakes', 'reading', false).reading!.how).not.toMatch(/watch_video/);
+    expect(capabilitiesFor('quakes', 'reading', true).reading!.how).toMatch(/watch_video/);
   });
 
   it('a kind narrows the answer to it', () => {

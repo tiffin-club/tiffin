@@ -69,6 +69,13 @@ describe('the quiet return (src/make/polish.ts)', () => {
     expect(polishOf(POSTER, [], null)).toEqual([]);
   });
 
+  it('asks to take away what says nothing, never the facts or the story (owner 12-22)', () => {
+    const said = howPeopleRead();
+    expect(said).toMatch(/Something learned:[^\n]*source/);
+    expect(said).not.toMatch(/too much, not too little|screens of scrolling go unread|the second colour, the paragraph\./);
+    expect(said).toMatch(/The facts and their sources stay/);
+  });
+
   it('a connected agent\'s new page is sent back once, with its frames, not as an error, and nothing is kept', async () => {
     const w = await world(STILL());
     const back = await w.call({ title: 'Morning radio', html: POSTER });
