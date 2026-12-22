@@ -26,6 +26,6 @@ TIFFIN_MCP_TOKEN=... node tools/mcp-eval/run.mjs --base https://staging.tiffin.c
 
 `--only id,id` runs some, `--record <file>` appends one line per run (the history), `--keep` leaves the pages it made (otherwise they go to the Trash). Exit 0 all passed, 1 one failed, 2 could not connect.
 
-CI: `.github/workflows/mcp-eval.yml` runs it after each staging release and daily, when the repository secret `TIFFIN_TEST_KEY` is set, and keeps each run's result as the `mcp-eval` artifact. `app-shell/tests/mcp-eval.test.ts` runs the same scenarios against the connector's own code on every PR.
+CI: `app-shell/tests/mcp-eval.test.ts` runs the same scenarios against the connector's own code on every PR. There is no scheduled run on staging (owner 12-22): run it by hand when a change needs the live connector.
 
 Compare runs with `--record`: one JSON line per run, its release, and each scenario's pass, time and metrics.
