@@ -15,7 +15,6 @@ const fail = (m) => { throw new Error(m); };
  * and said aloud; once the app is mended the script fails here, until the check is a plain `fail` again and its line is gone. */
 const KNOWN = {
   LOUNGE_CANCEL: 'the Lounge takes a cancelled finger for one let go (Leaves.tsx onPointerCancel={up})',
-  KEYS_LEFT: 'the card\'s page keeps the keyboard after Focus turns away from it, and what it hands up is dropped (Pages.tsx, e.source !== win()): Ctrl+arrows and Escape are dead',
 };
 const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
@@ -123,12 +122,7 @@ try {
       if ((await pose()) !== still || inFocus() !== 'words' || (await loaded()).length !== 1) bad(`a drag the page only said moved the app: ${await pose()} on ${app.url()}, loaded ${await loaded()}`);
     }
 
-    // 4. A key turns too: the page it goes to is loaded, and after the turn one page is. First with the keys where the person's last tap
-    //    left them, in a page turned away from since; then from the app's own window.
-    await app.keyboard.press('Control+ArrowRight');
-    await app.waitForTimeout(1500);
-    knownFault('KEYS_LEFT', inFocus() === 'words', `${at}Ctrl+→ after a turn away from a page that had been tapped stays on ${inFocus()}`);
-    await app.evaluate(() => document.activeElement?.blur?.());
+    // 4. A key turns too: the page it goes to is loaded, and after the turn one page is. The page tapped before the turn away from it no longer has the keys.
     await app.keyboard.press('Control+ArrowRight');
     await app.waitForFunction(() => new URL(location.href).searchParams.get('p') === 'plain', null, { timeout: 2000 }).catch(() => bad('the key did not turn: ' + app.url()));
     await one('after the key');

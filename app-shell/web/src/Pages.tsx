@@ -356,12 +356,14 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
     w?.postMessage({ tiffin: 'inside', on: true }, '*'); onFirst();
   }, [focus, current?.id]);
+  /** The keys go back to the app from a page no longer on stage: it stays loaded in its card, and what it hands up is not heard. */
+  const freeKeys = (el: Element | null | undefined): void => { if (el && document.activeElement === el) (el as HTMLElement).blur(); };
   // Given back once Focus is on another page and the turn away has settled, or closes: its pose here is taken off.
   const giveBack = (): void => {
     const id = takenNow(); if (!id) return;
     const el = frames.current[id];
     // Out of Focus it is a card's page again, and hears so: held it stops, and its guard over the press that leads in is set anew.
-    if (el) { el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
+    if (el) { freeKeys(el); el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
     takenLook.current = null; take(null);
   };
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
@@ -418,7 +420,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     backNow.current = false;
     timed.current = current ? backs.current.has(current.id) : false;
     if (line.current) line.current.style.transform = 'scaleX(0)';
-    for (const p of pages) if (p.id !== current?.id) frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*');
+    for (const p of pages) if (p.id !== current?.id) { freeKeys(frames.current[p.id]); frames.current[p.id]?.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }
     // A page comes on from its start, but the page in place taken into Focus goes on from where it was.
     if (!current || takenNow() !== current.id) tell({ tiffin: 'seek', t: 0 });
   }, [at]);

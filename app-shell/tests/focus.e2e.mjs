@@ -235,6 +235,7 @@ try {
   if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('the page did not take the keys (the test is wrong)');
   await app.keyboard.press('Escape');
   await isOut('Escape in the page', 'pg_first');
+  if (await app.evaluate(() => document.activeElement?.tagName === 'IFRAME')) fail('out of Focus the page in its card still has the keys');
   // The system's back.
   await enter();
   await app.goBack();

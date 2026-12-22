@@ -68,6 +68,10 @@ describe('Focus on a page it took', () => {
     // Untold, a page back in its card ran on under the curtain, and the press that led in again clicked it (12-22).
     expect(pages).toMatch(/const giveBack = [\s\S]{0,300}postMessage\(\{ tiffin: 'inside', on: false \}, '\*'\); delete frames\.current\[id\];[\s\S]{0,240}take\(null\);/);
   });
+  it('takes the keys back from a page no longer on stage, as the turn begins and as it is given back (12-22: Ctrl+→ and Escape were dead after a turn)', () => {
+    expect(pages).toMatch(/if \(p\.id !== current\?\.id\) \{ freeKeys\(frames\.current\[p\.id\]\);/);
+    expect(pages).toMatch(/if \(el\) \{ freeKeys\(el\);/);
+  });
   it('gives it back, its pose taken off, when it closes or has turned away', () => {
     expect(pages).toMatch(/if \(id && !\(focus && \(id === current\?\.id \|\| id === pair\)\)\) giveBack\(\);/);
     expect(pages).toMatch(/useEffect\(\(\) => giveBack, \[\]\);/);
