@@ -64,6 +64,10 @@ describe('Focus on a page it took', () => {
     expect(pages).toMatch(/postMessage\(\{ tiffin: 'pause', on: coveredRef\.current \}, '\*'\);\n    w\?\.postMessage\(\{ tiffin: 'inside', on: true \}, '\*'\);/);
     expect(pages).toMatch(/if \(!current \|\| takenNow\(\) !== current\.id\) tell\(\{ tiffin: 'seek', t: 0 \}\);/);
   });
+  it('tells the page it gives back that it left Focus, before the card holds or plays it', () => {
+    // Untold, a page back in its card ran on under the curtain, and the press that led in again clicked it (12-22).
+    expect(pages).toMatch(/const giveBack = [\s\S]{0,300}postMessage\(\{ tiffin: 'inside', on: false \}, '\*'\); delete frames\.current\[id\];[\s\S]{0,240}take\(null\);/);
+  });
   it('gives it back, its pose taken off, when it closes or has turned away', () => {
     expect(pages).toMatch(/if \(id && !\(focus && \(id === current\?\.id \|\| id === pair\)\)\) giveBack\(\);/);
     expect(pages).toMatch(/useEffect\(\(\) => giveBack, \[\]\);/);

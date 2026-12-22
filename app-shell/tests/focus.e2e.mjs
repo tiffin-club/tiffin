@@ -16,7 +16,6 @@ const fail = (m) => { throw new Error(m); };
 /** A fault of the app's own, found by a check here and reported, that a change to a script cannot mend. Its check is asked whole each time
  * and said aloud; once the app is mended the script fails here, until the check is a plain `fail` again and its line is gone. */
 const KNOWN = {
-  PRESS_AGAIN: 'a page back in its card is never told it left Focus (Pages.tsx giveBack), so its guard over the press that leads in is armed on the first way in only',
   LONG_PRESS: 'the guard over the press that leads in lasts 450 ms from Focus (bridge.client.js SECOND), not until the finger lifts',
 };
 const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
@@ -188,7 +187,7 @@ try {
   // In again, the press is the way in as it was the first time, and no more the game's.
   const h2 = await heard();
   await press(...mid); await app.waitForTimeout(500);
-  knownFault('PRESS_AGAIN', (await heard()) !== h2, `the press that led in again reached the game (${(await heard()) - h2})`);
+  if ((await heard()) !== h2) fail(`the press that led in again reached the game (${(await heard()) - h2})`);
   await app.keyboard.press('Escape');
   await isOut('Escape', 'pg_steer');
   const pagerAt = () => app.evaluate(() => Number(document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at));

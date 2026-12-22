@@ -360,7 +360,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
   const giveBack = (): void => {
     const id = takenNow(); if (!id) return;
     const el = frames.current[id];
-    if (el) { delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
+    // Out of Focus it is a card's page again, and hears so: held it stops, and its guard over the press that leads in is set anew.
+    if (el) { el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
     takenLook.current = null; take(null);
   };
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
