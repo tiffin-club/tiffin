@@ -3,7 +3,7 @@ import { turnsPage } from './posture.js';
 import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
-import { boxOf, footUp, safeQuery, type Mark, type Safe } from './safe.js';
+import { boxOf, FOOT_AIR, footAt, safeQuery, type Mark, type Safe } from './safe.js';
 import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
@@ -298,16 +298,16 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     if (!el) return null;
     const at = el.getBoundingClientRect(), face = el.closest('.face') ?? document, app = el.closest('.app') ?? document;
     const marks: Mark[] = [];
-    const add = (e: Element | null, edge?: keyof Safe): void => {
+    const add = (e: Element | null, edge?: keyof Safe, air = 0): void => {
       if (!(e instanceof HTMLElement) || getComputedStyle(e).display === 'none') return;
       // Offsets, not the box on screen: a mark fading in or out (Focus's ⛶ grows from .8) is measured where it will stand.
       let x = 0, y = 0;
       for (let o: HTMLElement | null = e; o; o = o.offsetParent as HTMLElement | null) { x += o.offsetLeft; y += o.offsetTop; }
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
-      marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y, w, h, ...(edge ? { edge } : {}) });
+      marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
     // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only, so the page keeps its width.
-    if (focusRef.current) { add(app.querySelector('.focus-exit'), 'bottom'); add(app.querySelector('.rail')); }
+    if (focusRef.current) { add(app.querySelector('.focus-exit'), 'bottom', FOOT_AIR); add(app.querySelector('.rail')); }
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.width, at.height, focusRef.current ? insets : { ...insets, top: 0 });
@@ -316,7 +316,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), o = (current ? frames.current[current.id] : null)?.getBoundingClientRect(); if (!app || !o) return;
     const words = at.slice(0, 200).flatMap((b) => { const [x, y, w, h] = Array.isArray(b) ? b as unknown[] : []; return typeof x === 'number' && typeof y === 'number' && typeof w === 'number' && typeof h === 'number' ? [{ x: x + o.x, y: y + o.y, w, h }] : []; });
-    for (const e of app.querySelectorAll<HTMLElement>('.focus-exit, .place')) e.style.setProperty('--foot-up', footUp({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }, words) + 'px');
+    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .place')], up = footAt(foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })), words, app.offsetHeight);
+    foot.forEach((e, i) => e.style.setProperty('--foot-up', up[i] + 'px'));
   };
   const [safe, setSafe] = useState<Safe | null>(null);
   const now = safe ? safeQuery(safe) : '';

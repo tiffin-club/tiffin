@@ -8,8 +8,8 @@ import { FOCUS_BOX, inFocusBox, shotByTiffin } from '../src/page/covers.js';
  */
 describe('the card\'s picture', () => {
   it('is shot told the Focus box: island on top, the rail on the right, the way out at the foot', () => {
-    expect(FOCUS_BOX).toEqual({ top: 59, right: 56, bottom: 98, left: 0 });
-    expect(inFocusBox('<html><head><title>x</title></head></html>')).toMatch(/^<html><head><style data-tiffin="box">:root\{--tf-safe-top:59px;--tf-safe-right:56px;--tf-safe-bottom:98px;--tf-safe-left:0px;--tf-top:59px\}<\/style><title>/);
+    expect(FOCUS_BOX).toEqual({ top: 59, right: 56, bottom: 110, left: 0 });
+    expect(inFocusBox('<html><head><title>x</title></head></html>')).toMatch(/^<html><head><style data-tiffin="box">:root\{--tf-safe-top:59px;--tf-safe-right:56px;--tf-safe-bottom:110px;--tf-safe-left:0px;--tf-top:59px\}<\/style><title>/);
   });
   it('is the shot the upload check took, or shot right after upload where no check played it, and older covers are shot again in the box', () => {
     expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && wait && env\.CSIDE\) wait\(coverNow\(/);

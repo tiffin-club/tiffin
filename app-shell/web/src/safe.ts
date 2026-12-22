@@ -35,6 +35,9 @@ export function boxOf(marks: readonly Mark[], width: number, height: number, dev
   return { top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom), left: Math.round(box.left) };
 }
 
+/** The air between Focus's ✕ and a page that keeps the safe box: told the button's own edge, a page set its last line on it (owner 12-22, "Rises 4:18"). */
+export const FOOT_AIR = 12;
+
 /** How far up a mark of Focus's foot may stand, and the room it keeps from a page's words. */
 export const FOOT_UP_MAX = 220;
 const FOOT_GAP = 8;
@@ -49,6 +52,24 @@ export function footUp(mark: Rect, words: readonly Rect[]): number {
   const on = (up: number): boolean => over.some((w) => w.y < mark.y - up + mark.h && w.y + w.h > mark.y - up);
   if (!on(0)) return 0;
   return over.map((w) => Math.ceil(mark.y + mark.h - w.y + FOOT_GAP)).filter((u) => u > 0 && u <= FOOT_UP_MAX).sort((a, b) => a - b).find((u) => !on(u)) ?? 0;
+}
+
+/** How near the screen's edge the foot may come: clear of the home bar's own line. */
+export const FOOT_LOW = 16;
+/** The least room between a page's last line and the foot that sits under it. */
+const FOOT_NEAR = 6;
+
+/**
+ * Where Focus's marks stand for a page's words, as how far up each goes (below nought: down). Most often a last line only
+ * brushes them: then all of them sit down together, on one line still, under it. Only where that gives no room does a mark
+ * stand up over the words, by itself.
+ */
+export function footAt(marks: readonly Rect[], words: readonly Rect[], height: number): number[] {
+  const near = (down: number, room: number): boolean => marks.some((m) => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + down + m.h && w.y + w.h + room > m.y + down));
+  if (!near(0, FOOT_NEAR)) return marks.map(() => 0);
+  const most = Math.floor(Math.min(...marks.map((m) => height - m.y - m.h)) - FOOT_LOW);
+  for (let down = 1; down <= most; down++) if (!near(down, FOOT_NEAR)) return marks.map(() => -down);
+  return marks.map((m) => footUp(m, words));
 }
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */

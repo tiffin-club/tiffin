@@ -37,9 +37,9 @@ export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
 export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
  * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
- * way out at the foot on the left (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
+ * way out at the foot on the left and the air above it (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
  */
-export const FOCUS_BOX = { top: 59, right: 56, bottom: 98, left: 0 } as const;
+export const FOCUS_BOX = { top: 59, right: 56, bottom: 110, left: 0 } as const;
 /** A page's html, told the Focus box from its first frame, as the bridge tells it in the app. */
 export function inFocusBox(html: string): string {
   const b = FOCUS_BOX, css = `<style data-tiffin="box">:root{--tf-safe-top:${b.top}px;--tf-safe-right:${b.right}px;--tf-safe-bottom:${b.bottom}px;--tf-safe-left:${b.left}px;--tf-top:${b.top}px}</style>`;
