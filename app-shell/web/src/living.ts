@@ -8,7 +8,7 @@
 export interface LivingItem {
   id: string; title: string; tr: string; tiffin: string; color: string; cover?: string | null;
   kind: 'pin' | 'subscribe'; at: number; muted: boolean;
-  updated_at: number; changed_at: number | null; change_id: number | null; changelog_line: string; version: number | null;
+  updated_at: number; changed_at: number | null; change_id: number | null; changelog_line: string; /** The values its last change moved, where it was one of its data. */ moved?: Moved[] | null; version: number | null;
   unread: boolean; unread_changes: number; /** The page's address, with its key where only a link opens it. */ link?: string | null;
 }
 export interface LivingAnswer { at: number; cursor: number | null; items: LivingItem[]; removed: { id: string; removed_at: number }[] }
@@ -55,11 +55,32 @@ export function ago(at: number, now = Date.now()): string {
   return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
 }
 
+/** A plain value of a page's data that a change moved (src/page/changes.ts Moved). */
+export type Moved = readonly [name: string, was: string | number | boolean | null, now: string | number | boolean | null];
+
+/** The page's own name for a value, as words: `snowLine` is "snow line". */
+const named = (key: string): string => key.split('.').filter((k) => !/^\d+$/.test(k)).at(-1)?.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase() ?? '';
+const shown = (v: string | number | boolean): string => (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : typeof v === 'boolean' ? (v ? 'on' : 'off') : v);
+/** One value: where it was and where it is. Words the page wrote are their own news: only the new ones, as they stand. */
+const step = ([key, was, now]: Moved): string => {
+  if (typeof now === 'string' && /\s/.test(now)) return `“${now}”`;
+  return [named(key), now === null ? 'gone' : was === null || (typeof was === 'string' && was.length > 24) ? shown(now) : `${shown(was)} → ${shown(now)}`].filter(Boolean).join(' ');
+};
+const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
- * A change's line on screen. What an agent or a person said of it stands as they said it; the words the server keeps for a
- * change nobody described (src/page/changes.ts LINES, in Korean) are said in the app's own language, with no version of ours
- * or name of a page's own data in them.
+ * A change as the screen says it. What an agent or a person said of it stands as they said it. Where nobody did, the server's
+ * words (src/page/changes.ts LINES, in Korean) give way to what in the page changed: the values themselves where it kept
+ * them, else the names its line carries. Never only that something did.
  */
-const PLAIN: [RegExp, string][] = [[/^처음 올라감(?: — .*)?$/, 'Uploaded'], [/^(?:내용 수정(?: — 판 \d+)?|변경)$/, 'Changed'], [/^데이터 수정(?: — .*)?$/, 'New data'], [/^자동 갱신(?: — .*)?$/, 'Refreshed'],
-  [/^판 (\d+)로 되돌림$/, 'Back to version $1'], [/^데이터 되돌림$/, 'Data brought back'], [/^tiffin이 다듬음$/, 'Made better by tiffin']];
-export const lineOf = (line: string): string => { const p = PLAIN.find(([k]) => k.test(line)); return p ? line.replace(p[0], p[1]) : line; };
+const DATA = /^(?:데이터 수정|자동 갱신|데이터 되돌림)(?: — (.*))?$/;
+const PLAIN: [RegExp, string][] = [[/^처음 올라감(?: — .*)?$/, 'Uploaded'], [/^(?:내용 수정(?: — 판 \d+)?|변경)$/, 'Changed'], [/^판 (\d+)로 되돌림$/, 'Back to version $1'], [/^tiffin이 다듬음$/, 'Made better by tiffin']];
+export function sayOf(line: string, moved?: readonly Moved[] | null): string {
+  const data = DATA.exec(line);
+  if (data) {
+    if (moved?.length) return upper(moved.map(step).join(', '));
+    const keys = [...new Set((data[1] ?? '').split(', ').map(named).filter(Boolean))];
+    return keys.length ? `${upper(keys.join(', '))} changed` : line.startsWith('데이터 되돌림') ? 'Data brought back' : 'Same page, new data';
+  }
+  const p = PLAIN.find(([k]) => k.test(line)); return p ? line.replace(p[0], p[1]) : line;
+}

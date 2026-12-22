@@ -3,7 +3,7 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
+import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
@@ -720,7 +720,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // still kept by hash in page_revisions.
   // Each is a change on the page's ledger (changes.ts), unless the data is what the page already showed.
   const keys = keysOf(was, data, paths), pipe = by === 'pipe';
-  const change = { via: pipe ? 'pipe' as const : 'data' as const, line: note ?? (pipe ? LINES.pipe(keys) : LINES.data(keys)), dataSha: sha, keys }, moved = JSON.stringify(was) !== json;
+  const change = { via: pipe ? 'pipe' as const : 'data' as const, line: note ?? (pipe ? LINES.pipe(keys) : LINES.data(keys)), dataSha: sha, keys, moved: movedOf(was, data, paths) }, moved = JSON.stringify(was) !== json;
   let noticed: number | null = null;
   if (sha !== prev.data && !SCHEDULED.has(by)) noticed = (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now, moved ? change : undefined)).change;
   else if (moved) noticed = await noted(env.DB, id, { ...change, at: now, by });
@@ -750,7 +750,7 @@ export async function restoreData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
   await revise(env, id, json, by, now);
-  const change = { via: 'restore' as const, line: note ?? LINES.dataBack, dataSha: sha, keys: keysOf(JSON.parse(was), JSON.parse(json)) };
+  const change = { via: 'restore' as const, line: note ?? LINES.dataBack, dataSha: sha, keys: keysOf(JSON.parse(was), JSON.parse(json)), moved: movedOf(JSON.parse(was), JSON.parse(json)) };
   // As new data is (patchData): a version, unless it is the data its newest version already names.
   const made = sha !== prev.data ? (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'Data brought back' }, now, change)).change : await noted(env.DB, id, { ...change, at: now, by });
   await copyTakes(env, personId, id, json, { ...change, line: LINES.dataBack, at: now, by });

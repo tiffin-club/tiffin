@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keepTiffin } from '../src/keep/keeper.js';
 import { patchData, replaceHtml } from '../src/page/bundle.js';
-import { CHANGES_KEPT, keysOf, oneLine, purgeChanges, type ChangeRow } from '../src/page/changes.js';
+import { CHANGES_KEPT, keysOf, movedOf, oneLine, purgeChanges, type ChangeRow } from '../src/page/changes.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { floorPage } from './floor.js';
 import { sha256, twinWorld, type TwinWorld } from './twin-world.js';
@@ -20,6 +20,13 @@ async function refill(w: TwinWorld, p: { id: string; tiffin: string }, answer: u
 }
 
 describe('a page\'s changes', () => {
+  it('keeps at most three plain values of what moved, a list\'s under the list\'s name, long words cut', () => {
+    expect(movedOf({ rows: [['21:58', 'Vienna'], ['22:14', 'Venice']] }, { rows: [['22:05', 'Vienna'], ['22:14', 'Venice']] })).toEqual([['rows', '21:58', '22:05']]);
+    expect(movedOf({ a: 1, b: 2, c: 3, d: 4 }, { a: 2, b: 3, c: 4, d: 5 })).toHaveLength(3);
+    expect(movedOf(null, { a: { b: 1 } })).toEqual([['b', null, 1]]);
+    expect((movedOf({ t: 'x' }, { t: 'y'.repeat(500) })[0]![2] as string).length).toBeLessThanOrEqual(60);
+    expect(movedOf({ a: 1 }, { a: 1 })).toEqual([]);
+  });
   it('one row for each way a page is written, newest first, each with its line, keys and version', async () => {
     const w = await twinWorld(), p = await w.page('staging', 'Quakes', 'Quakes now', { data: { now: { mag: 1, at: 'a' }, place: 'Jeju', left: 1 } }), env = w.envOf('staging') as never;
     await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'New chart\nand  wording' });
@@ -37,6 +44,8 @@ describe('a page\'s changes', () => {
       ['publish', 'app:Claude', 1, '처음 올라감 — Quakes now', null],
     ]);
     expect(rows.map((r) => r.id)).toEqual([...rows.map((r) => r.id)].sort((a, b) => b - a));
+    // What moved, by its values: the pipe's own paths, the person's anywhere in the data; none where no data changed.
+    expect(rows.map((r) => r.moved)).toEqual([null, null, [['mag', 2, 3], ['at', 'a', 'b']], [['mag', 1, 2], ['left', 1, 2]], null, null]);
     expect(rows[2]!.data_sha).toBe(sha256(JSON.stringify({ now: { mag: 3, at: 'b' }, place: 'Jeju', left: 2 })));
     // Newer than one read already, and no more than asked.
     expect((await ledger(w, p.id, `?after=${rows[2]!.id}`)).map((r) => r.id)).toEqual([rows[0]!.id, rows[1]!.id]);
