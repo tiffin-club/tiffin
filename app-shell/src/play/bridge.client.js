@@ -369,8 +369,18 @@
     if (e.defaultPrevented || e.button) return;
     var a = e.target && e.target.closest && e.target.closest("a[href]");
     if (!a) return;
-    var h = a.href;
-    if (!/^https:/.test(h) || (a.getAttribute("href") || "").charAt(0) === "#") return;
+    var h = a.href, to = a.getAttribute("href") || "";
+    // A #link is a place in this page. Under the <base> of a page with files it named their folder instead, and the tap
+    // left the work for a 404 (12-22, measured): it is followed in the page itself.
+    if (to.charAt(0) === "#") {
+      var here = location.href.split("#")[0];
+      if (String(h).split("#")[0] !== here) {
+        e.preventDefault();
+        location.href = here + to;
+      }
+      return;
+    }
+    if (!/^https:/.test(h)) return;
     e.preventDefault();
     say({ tiffin: "open", url: h });
   });
