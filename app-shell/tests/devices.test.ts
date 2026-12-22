@@ -32,6 +32,14 @@ describe('devicesOf', () => {
     expect(d.tablet.fixes.map((f) => f.code)).toEqual(['H_OVERFLOW']);
   });
 
+  it('refuses only what keeping refuses: never on the web, and never a soft canvas', () => {
+    const blank = { kind: 'CANVAS_BLANK', selector: 'canvas#c', px: 'nothing was drawn', css: '' }, soft = { kind: 'CANVAS_SCALE', selector: 'canvas#c', px: 'main canvas: 300×150 of buffer', css: '' };
+    const d = devicesOf(look({ defects: [{ ...blank, at: IPAD }, { ...soft, at: PHONE_AT }], web: [{ ...blank, at: `${WIDE_NAME} front` }] }));
+    expect(d.tablet.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_BLANK', true]]);
+    expect(d.phone.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_SCALE', false]]);
+    expect(d.web.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_BLANK', false]]);
+  });
+
   it('the wide screen\'s own layout is the web\'s, and never a phone\'s or a tablet\'s', () => {
     const d = devicesOf(look({ web: [{ ...OVER, at: `${WIDE_NAME} front` }] }));
     expect(d.web.fixes.map((f) => [f.code, f.screen])).toEqual([['H_OVERFLOW', WIDE_NAME]]);
