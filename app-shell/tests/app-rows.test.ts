@@ -21,6 +21,13 @@ describe('a connected AI app\'s row', () => {
     expect(html).not.toMatch(/>Disconnect</);
     expect(row(false, false)).toMatch(/data-on="false"/);
   });
+  it('says under its name what it was allowed, a word each; nothing where the server has not said', () => {
+    const may = (m?: string[]): string => renderToStaticMarkup(createElement(AppRow, { app: { name: 'Claude', on: true, may: m }, asking: false, onFlip: noop, onAsk: noop, onDrop: noop }));
+    expect(may(['journal', 'pages:create'])).toContain('<small>Add · Journal</small>');
+    expect(may(['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'])).toContain('<small>Full access</small>');
+    expect(may([])).toContain('<small>View only</small>');
+    expect(may()).not.toContain('<small>');
+  });
   it('asks once more before it disconnects: the button becomes the red word', () => {
     const html = row(true, true);
     expect(html).toMatch(/data-asking="true"/);
