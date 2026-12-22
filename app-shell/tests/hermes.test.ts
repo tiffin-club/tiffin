@@ -732,13 +732,13 @@ ${tool}
     const out = JSON.parse(r.stdout);
     expect(out.platforms).toEqual(['tiffin']);
     const one = ['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset'];
-    expect(out.tools).toEqual([one, one]);
+    expect(out.tools).toEqual([one, one, one]);
     expect(r.stderr).toContain('does not take default_platforms');
   });
-  it('registers the guide and the look, the two things a page is made with', async () => {
+  it('registers the guide, the look and the page, what a page is made and changed with', async () => {
     const r = await load(PLAIN_ENTRY);
     const names = JSON.parse(r.stdout).tools.length;
-    expect(names).toBe(2);
+    expect(names).toBe(3);
     const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
     expect(adapter).toContain('"name": "tiffin_look"');
   });

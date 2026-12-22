@@ -26,7 +26,7 @@ export const QUIET_MS = 90_000;
 export const hasGoneQuiet = (since: number, working: boolean, now = Date.now()): boolean => since > 0 && !working && now - since > QUIET_MS;
 
 /** What Hermes is doing, as the curtain says it (src/hermes/gateway.ts Step): a few words beside the umbrella, nothing for a step it does not know. */
-const DOING: Readonly<Record<string, string>> = { guide: 'Planning the page', look: 'Finding pictures', write: 'Building the page' };
+const DOING: Readonly<Record<string, string>> = { read: 'Reading the page', guide: 'Planning the page', look: 'Finding pictures', write: 'Building the page' };
 export const doingOf = (step: unknown): string | null => (typeof step === 'string' && Object.hasOwn(DOING, step) ? DOING[step]! : null);
 
 /**
