@@ -65,7 +65,7 @@ export type MakeAsk = { brief: string; into?: string; /** A twist: the page of t
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 /** An AI app connected through the MCP address: `linked` while its refresh token lasts, `on` unless the person switched it off, `live` both. */
-export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean }
+export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean; /** What the person allowed it when they connected it (src/connector/oauth.ts SCOPES). */ may?: string[] }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; /** On opening (wake home): the sources that answered, named by the server, and the page offered as a card. */ sources?: string[]; card?: MakeAsk; error?: undefined } | { error: string; sources?: undefined; card?: undefined; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
 /** What the making does, as it does it. */

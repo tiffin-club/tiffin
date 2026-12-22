@@ -25,10 +25,14 @@ export const face = (name: string): JSX.Element => {
  * its tokens. That one is asked twice, as iOS asks before a row is deleted: the first tap grows the button into the red
  * word, the second disconnects. The state is the button's shape and colour.
  */
-export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
+/** What an app may do, a word each, in the order the consent screen asks (src/connector/consent.ts). */
+const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal']];
+const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
+
+export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
   return <li data-on={app.on} data-asking={asking || undefined}>
     <span className="conn-face">{face(app.name)}</span>
-    <span className="conn-name">{app.name}</span>
+    <span className="conn-name">{app.name}{app.may && <small>{mayOf(app.may)}</small>}</span>
     {!asking && <button className="tap switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><i /></button>}
     {asking
       ? <button className="tap drop" type="button" onClick={onDrop}>Disconnect</button>

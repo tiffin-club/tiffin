@@ -32,10 +32,18 @@ describe('a person\'s switch on an app they connected', () => {
     const off = await w.A('POST', { name: 'Claude', on: false });
     expect(off.status).toBe(200);
     // Still linked, so its row stays in AI apps with its switch off (P0-4).
-    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true }]);
+    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'] }]);
     expect(await w.call(TA)).toBe(401);
     expect((await w.A('POST', { name: 'Claude', on: true })).status).toBe(200);
     expect(await w.call(TA)).toBe(200);
+  });
+  it('comes with what the person allowed it; a token used or run out says nothing', async () => {
+    const w = await world(), may = async () => ((await (await w.A('GET', undefined)).json()) as { apps: { may: string[] }[] }).apps[0]!.may;
+    w.raw.prepare("UPDATE app_tokens SET scope = 'pages:create journal' WHERE person_id = 'pA'").run();
+    w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES ('old', 'access', 'pA', 'c_1', 1, 'pages:trash')").run();
+    expect(await may()).toEqual(['pages:create', 'journal']);
+    w.raw.prepare("UPDATE app_tokens SET scope = '' WHERE person_id = 'pA'").run();
+    expect(await may()).toEqual([]);
   });
   it('disconnected, every token it holds for that person is gone, and no one else\'s', async () => {
     const w = await world();
