@@ -77,14 +77,34 @@ describe('the same upload sent again', () => {
     expect(w.pages()).toBe(1);
   });
 
-  it('is a new page where the title or the html differs, and after the first was refused', async () => {
+  it('from a connected app: the same content under another title, tiffin or app is the page already in Mine, and no tiffin is left behind', async () => {
+    const w = world(), env = { DB: w.db, R2: w.R2, CSIDE: box().CSIDE, VAULT_SECRET: SECRET };
+    const [first] = await publishPage(env, 'g_1', up(), fetch, 'app:Claude');
+    const tiffins = (): number => (w.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get() as { n: number }).n;
+    for (const [sent, by] of [[up({ title: 'Glass, chapter 2' }), 'app:Claude'], [up({ subject: 'Elsewhere', title: 'Other' }), 'app:ChatGPT']] as const) {
+      expect((await publishPage(env, 'g_1', sent, fetch, by))[0]).toMatchObject({ id: (first as Out).id, tiffin: (first as { tiffin: string }).tiffin, title: 'Glass text editor', again: 'up' });
+    }
+    expect([w.pages(), tiffins()]).toEqual([1, 1]);
+    // Other data, or other files, is another page: chapters made from one template are told apart by what they hold.
+    expect((await publishPage(env, 'g_1', up({ title: 'Two', data: { n: 2 } }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
+    expect((await publishPage(env, 'g_1', up({ title: 'Three', assets: [{ name: 'app.js', base64: btoa('console.log(3)') }] }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
+    expect(w.pages()).toBe(3);
+  });
+
+  it('from tiffin itself: a template started again under another title is a new page', async () => {
+    const w = world(), env = { DB: w.db, R2: w.R2 };
+    await publishPage(env, 'g_1', up(), fetch, 'person');
+    expect((await publishPage(env, 'g_1', up({ title: 'Glass again' }), fetch, 'person'))[0]).not.toHaveProperty('again');
+    expect(w.pages()).toBe(2);
+  });
+
+  it('is a new page where the html differs, and after the first was refused', async () => {
     const w = world(), env = { DB: w.db, R2: w.R2, CSIDE: box().CSIDE, VAULT_SECRET: SECRET };
     await publishPage(env, 'g_1', up(), fetch, 'app:Claude');
-    expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 2' }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
     // The same title with other html is not the same upload; it is another chapter's title, sent back (chapter-titles.test.ts).
     expect(await publishPage(env, 'g_1', up({ html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude')).toEqual([{ error: 'TITLE_TAKEN' }, 409]);
     expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 3', html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
-    expect(w.pages()).toBe(3);
+    expect(w.pages()).toBe(2);
     const bad = { DB: w.db, R2: w.R2, CSIDE: box(['ReferenceError: three is not defined']).CSIDE };
     const page = up({ title: 'Kudos', html: GOOD.replace('Glass', 'Kudos') });
     expect((await publishPage(bad, 'g_1', page, fetch, 'app:Claude'))[1]).toBe(422);

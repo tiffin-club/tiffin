@@ -100,7 +100,7 @@ describe('the phone first, and never the same look twice', () => {
   it('the same html and files sent again reuse the look: no call, the same gates; a changed page is looked at once', async () => {
     const w = world(), b = box();
     const [first] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD), fetch, 'person');
-    const [again, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD, { title: 'Banff again' }), fetch, 'app:Claude');
+    const [again, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD, { title: 'Banff again' }), fetch, 'hermes');
     expect(status).toBe(200);
     expect(b.n.calls).toBe(2);
     expect((again as { gates: object }).gates).toMatchObject({ g1: (first as { gates: { g1: string } }).gates.g1, g2: 'pass', g3: 'pass' });
