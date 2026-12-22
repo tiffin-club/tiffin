@@ -974,6 +974,13 @@ body[data-player-full] { overflow: hidden; }
 @keyframes fan { from { transform: rotate(0) translateY(6px); opacity: 0; } to { transform: rotate(var(--r)); } }
 .first-ask { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .first .btn { flex: none; }
+/* With nothing in Mine yet and room to spare, the bar at the foot was lost on a computer: the same three stand in the middle, larger. */
+@media (min-width: 720px) {
+  .covers > .first, .strip > .first { inset: 0; height: auto; max-width: none; flex-direction: column; justify-content: center; gap: 20px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .covers > .first .first-stack, .strip > .first .first-stack { width: 96px; height: 128px; }
+  .covers > .first .first-stack i, .strip > .first .first-stack i { inset: 4px 8px; border-radius: 12px; }
+  .covers > .first .first-ask, .strip > .first .first-ask { flex: none; font-size: 18px; line-height: 28px; text-align: center; }
+}
 @media (prefers-reduced-motion: reduce) { .first-stack i { animation: none; transform: rotate(var(--r)); } }
 
 /* Mini.tsx: one small moving screen in onboarding, played once. */
@@ -1324,7 +1331,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .28); transition: background-color .2s cubic-bezier(0.22, 1, 0.36, 1); }
 .mgrid-dots [aria-current] i { width: 18px; background: rgb(var(--ink) / .85); }
 @media (prefers-reduced-motion: reduce) { .mgrid-dots i { transition: none; } }
-.mshelf-row > .cover { flex: none; height: 100%; aspect-ratio: 0.7; scroll-snap-align: start; }
+/* min-width 0: a long name is cut with an ellipsis; without it the name set the card's width, and its picture lost the shape. */
+.mshelf-row > .cover { flex: none; height: 100%; min-width: 0; aspect-ratio: 0.7; scroll-snap-align: start; }
 @media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
