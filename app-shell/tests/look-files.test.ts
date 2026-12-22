@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LOOK_BASE, forLook, frontOf, lookAt, sightOf, smokeAt } from '../src/make/critic.js';
+import { createHash } from 'node:crypto';
+import { GEOMETRY } from '../src/make/geometry.js';
 import { LOOK_VERSION } from '../src/make/looks.js';
 import { lookFilesOf } from '../src/page/bundle.js';
 
@@ -50,6 +52,14 @@ describe('the look plays a page from its own files, at every path it names them'
       expect(s.files?.map((f) => [f.name, f.type])).toEqual(files.map((f) => [f.name, f.type]));
       expect((s.page ?? s.loads[0]!.html)!).toContain(`<base href="${LOOK_BASE}">`);
     }
+  });
+
+  // Staging 12-22: #973 read thin-line canvases at their own pixels but kept LOOK_VERSION, so three pages it lets through got
+  // their refusal of an hour before back for a day. What the look measures is pinned to its version: change one, change both.
+  it('a change to what GEOMETRY measures comes with a new LOOK_VERSION, so no refusal kept under the old one is reused', () => {
+    expect(LOOK_VERSION).not.toBe('look-2026-12-21i-canvas');
+    const measured = createHash('sha256').update(GEOMETRY('front') + GEOMETRY('back')).digest('hex').slice(0, 12);
+    expect({ LOOK_VERSION, measured }).toEqual({ LOOK_VERSION: 'look-2026-12-22-lined', measured: '022328122708' });
   });
 
   it('a look kept under the old way of sending files is never reused', () => {
