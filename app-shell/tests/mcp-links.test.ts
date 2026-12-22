@@ -96,6 +96,16 @@ describe('the links the connector gives', () => {
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toMatchObject({ n: 1 });
   });
 
+  it('keep a page private when an app with an older tool list sends private as text', async () => {
+    const w = await world();
+    for (const [i, value] of ['true', 'True', 1].entries()) {
+      const made = await w.said('publish_page', { subject: 'Deep Time', title: `Text ${i}`, html: floorPage(`<p>Text ${i}</p>`), private: value });
+      expect(made).not.toContain('&k=');
+    }
+    expect(w.raw.prepare('SELECT DISTINCT link_gen FROM pages').all()).toEqual([{ link_gen: -1 }]);
+    expect(links(await w.said('publish_page', { subject: 'Deep Time', title: 'Open', html: floorPage('<p>Open</p>'), private: 'false' }))).toHaveLength(1);
+  });
+
   it('say so when the person stopped the link, and give no key', async () => {
     const w = await world();
     const id = (await w.said('publish_page', { subject: 'Deep Time', title: 'Strata', html: floorPage('<p>Strata</p>') })).match(/id: (pg_[a-z0-9]+)/)![1]!;

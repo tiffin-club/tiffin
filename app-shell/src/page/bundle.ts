@@ -390,6 +390,12 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
 }
 
 /**
+ * Whether an upload asks to be private. Read closed: an app whose tool list is from before `private` sends it as the text
+ * "true" (12-22: such a call was published with a live link), and whatever else is said there is not a yes to a link.
+ */
+export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== null && v !== false && String(v).trim().toLowerCase() !== 'false';
+
+/**
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
@@ -414,7 +420,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A private upload (owner 12-22: an agent unsure of the rights to a page stopped, as every upload got a link at once) is
   // kept with its link off (src/page/link.ts): its owner alone plays it, signed in, until they make one in tiffin. It is in
   // neither the Lounge nor a take, which is listed there with its first page.
-  const hidden = !was && b.private === true;
+  const hidden = !was && askedPrivate(b.private);
   if (hidden && b.lounge === true) return [{ error: 'PRIVATE_LOUNGE' }, 400];
   if (hidden && takeOf) return [{ error: 'PRIVATE_TAKE' }, 400];
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
