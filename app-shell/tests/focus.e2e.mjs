@@ -209,6 +209,21 @@ try {
   knownFault('LONG_PRESS', (await next.evaluate(() => window.__clicks)) > 0, 'the lift of a press held 1.2 s clicked the page it led into');
   await app.keyboard.press('Escape');
   await isOut('Escape', 'pg_first');
+  // The Lounge under Focus stands still: for a key pressed with the card, not the page, holding the keys, and for the finger that broke through and moves on.
+  const tiffinOn = () => app.evaluate(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at);
+  await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(700); await app.mouse.up(); await app.waitForTimeout(500);
+  if (!(await app.evaluate(() => document.activeElement?.classList.contains('card')))) fail('the card pressed with a mouse does not hold the keys (the test is wrong)');
+  const stoodOn = await tiffinOn();
+  await app.keyboard.press('ArrowDown'); await app.waitForTimeout(1200);
+  if ((await tiffinOn()) !== stoodOn || (await app.locator(FOCUSED).count()) !== 1) fail('↓ in Focus turned the Lounge under it');
+  await app.keyboard.press('Escape');
+  await isOut('Escape', 'pg_first');
+  await touch('touchStart', 60, mid[1]); await app.waitForTimeout(700);
+  for (let i = 1; i <= 8; i++) { await touch('touchMove', 60 + 28 * i, mid[1]); await app.waitForTimeout(16); }
+  await touch('touchEnd'); await app.waitForTimeout(1200);
+  if (!(await focused()) || (await cardOn()) !== 'pg_first') fail(`the finger that led into Focus turned the Lounge under it to ${await cardOn()}`);
+  await app.keyboard.press('Escape');
+  await isOut('Escape', 'pg_first');
   // Open on the card's rail is the slow press's button (spec §2: every gesture has one). Escape leads out too.
   await tap(...mid); await open.click({ timeout: 3000 });
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Open on the card\'s rail did not lead into Focus'));

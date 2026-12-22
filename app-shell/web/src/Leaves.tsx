@@ -33,7 +33,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks); a push or fade glides out and comes to rest. */
 const easeOf = (kind: Turning) => (t: number): number => (kind === 'paper' ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 4);
 
-export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, named }: {
+export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, covered = false, named }: {
+  /** Something lies over it (Focus, a sheet, the curtain): no key, wheel or finger still down from before turns it. */
+  covered?: boolean;
   /** What one leaf is called ("work", "chapter"): with a mouse, the turn has a button each way, by that name. */
   named?: string;
   leaves: Leaf[]; turn: Turning; way: Way;
@@ -129,17 +131,20 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const can = (d === 1 && atRef.current < n - 1) || (d === -1 && atRef.current > 0);
     settle(can ? d : 0, v);
   };
+  // The finger that broke through into Focus is still down on the card: what it does next turns nothing under it.
+  useLayoutEffect(() => { if (covered && hand.current) { hand.current = null; settle(0); } }, [covered]);
   const played0 = useRef(play);
   useEffect(() => { if (play === played0.current) return; played0.current = play; go(atRef.current < n - 1 ? 1 : -1); }, [play]);
   const wheel = useRef(wheeler());
   const onWheel = (e: WheelEvent<HTMLDivElement>): void => {
+    if (covered) return;
     if (axisOnly && (way === 'across') !== (Math.abs(e.deltaX) > Math.abs(e.deltaY))) return;
     const d = way === 'across' && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const st = wheel.current(d, e.timeStamp);
     if (st) go(st);
   };
   const key = (e: Key<HTMLDivElement>): void => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (covered || e.ctrlKey || e.metaKey || e.altKey) return;
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' ? -1 : 0;
     if (!d) return;
     const native = e.nativeEvent as KeyboardEvent & { tiffinBeyond?: 1 | -1 };

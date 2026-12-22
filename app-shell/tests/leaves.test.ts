@@ -77,6 +77,12 @@ describe('how it is played', () => {
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="across" axisOnly onMove=\{onTurn\} start=\{m\.at\}/);
   });
+  it('under Focus, a sheet or the curtain it turns for no key, no wheel and no finger still down (12-22: ↓ in Focus turned the Lounge, and the page in Focus went with it)', () => {
+    expect(read('Strip.tsx').match(/<Leaves [^>]*covered=\{quiet\}/g)).toHaveLength(2);
+    expect(leaves).toMatch(/if \(covered && hand\.current\) \{ hand\.current = null; settle\(0\); \} \}, \[covered\]\);/);
+    expect(leaves).toMatch(/const onWheel = [^\n]*\n    if \(covered\) return;/);
+    expect(leaves).toMatch(/if \(covered \|\| e\.ctrlKey/);
+  });
   it('the pager fills the face as the strip does: nothing sets its own position, so the leaves have the whole screen', () => {
     const rule = css.match(/\.strip\[data-pager\] \{[^}]*\}/)?.[0] ?? '';
     expect(rule).not.toMatch(/position:/);
