@@ -1,4 +1,5 @@
 import { subscriptions } from './page/subscriptions.js';
+import { maintainDue, maintainers } from './page/maintainer.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
 import { lookDue } from './page/due.js';
@@ -93,7 +94,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
@@ -191,6 +192,8 @@ export default {
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
     // A page 30 days in the Trash is erased (src/page/trash.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
+    // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
+    if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));
     if (db && env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
     else if (db) ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
   },

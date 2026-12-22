@@ -72,6 +72,13 @@ export async function pipeOf(db: D1Database, page: string): Promise<Source | nul
 }
 export const saidOf = (s: Source): PipeSaid => ({ url: s.url, host: new URL(s.url).host, ...(s.every ? { every: s.every } : {}), pick: s.pick ?? [], into: s.into ?? {} });
 
+/** Reads a page's pipe now and puts its values into the page; false where the API gave none, or the page would not take them. */
+export async function fillFrom(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, person: string, page: string, s: Source, get: Fetch = fetch): Promise<boolean> {
+  const read = await readSource(s, {}, get).catch(() => null);
+  const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, s.into!) : null;
+  return next !== null && !('error' in (await patchData(env, person, page, next, 'pipe', null, Object.keys(s.into!)))[0]);
+}
+
 /** Agrees a pipe for a page: its tiffin reads the API on its cadence (or, with `every`, while it is watched), the picked values go into the page, no model. */
 export async function setPipe(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, person: string, page: string, tiffin: string, title: string, keep: Record<string, unknown>, get: Fetch = fetch, by = 'person'): Promise<PipeResult> {
   const db = env.DB, asked = keepAsked({ keep }, page);
@@ -89,11 +96,9 @@ export async function setPipe(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEn
   const now = r.upkeep?.sources.find((s) => s.page === page && s.into) ?? src;
   // How it is kept (0064): a page someone already set a policy for keeps that policy.
   const at = Date.now();
-  await db.prepare("INSERT INTO page_maintainers (page_id, place, mode, trigger, created_at, updated_at, updated_by) SELECT id, place, 'keep', 'manual', ?2, ?2, ?3 FROM pages WHERE id = ?1 ON CONFLICT (page_id) DO NOTHING").bind(page, at, by).run();
+  await db.prepare("INSERT INTO page_maintainers (page_id, place, mode, trigger, created_at, updated_at, updated_by) SELECT id, place, 'keep', 'manual', ?2, ?2, ?3 FROM pages WHERE id = ?1 ON CONFLICT (page_id) DO UPDATE SET last_error = CASE last_error WHEN 'NO_PIPE' THEN NULL ELSE last_error END").bind(page, at, by).run();
   // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
-  const read = await readSource(now, {}, get).catch(() => null);
-  const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, now.into!) : null;
-  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe', null, Object.keys(now.into!)))[0]);
+  const filled = await fillFrom(env, person, page, now, get);
   const live = now.every ? ` Live: while someone watches it, tiffin reads the API every ${now.every} s, once for every viewer, and the page hears each value through tiffin.live(fn).` : '';
   const u = new URL(now.url), pace = (s: Source): string => (s.every ? `every ${s.every} s` : 'every 없음');
   const line = `keep: api ${u.host}${u.pathname} → ${Object.keys(now.into!).join(', ')}; ${now.every ? `every ${now.every} s (live)` : 'every 없음 (일일 keep)'} — ${!old ? 'new pipe' : old.page === page ? `replaced the earlier pipe (${pace(old)})` : `taken over from ${old.page} (${pace(old)}), which this API no longer moves`}`;

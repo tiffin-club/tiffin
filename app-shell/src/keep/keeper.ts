@@ -3,6 +3,7 @@ import { ask, type Rails } from '../model/ask.js';
 import { houseRail, type HouseEnv } from '../model/rails/house.js';
 import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
 import { pagesIn, patchData, placeOfTrack, publishPage, type PageEnv } from '../page/bundle.js';
+import { sourceChanged, stillOf } from '../page/maintainer.js';
 import { ANY_PLACE } from '../page/place.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { noNewSites, quoted, withoutUnread, type Part } from '../safety/outside.js';
@@ -97,9 +98,13 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
     };
     // A pipe moves its page's data itself, with no model (sources.ts pipeInto): only what still has to be read is left for one.
     let piped = 0;
+    const still = await stillOf(db, read.flatMap((r) => (r.source.into && r.source.page ? [r.source.page] : [])));
     for (const r of read) {
       const pipe = r.source.into && r.source.page ? { into: r.source.into, page: r.source.page } : null;
       if (!pipe || r.same || !r.text) continue;
+      // The page's own agent is woken on this same read, where its policy says so; a page whose pipe stands still is not moved.
+      await sourceChanged(db, pipe.page, r.source, now);
+      if (still.has(pipe.page)) continue;
       const was = JSON.parse((await (await env.R2.get(`pages/${pipe.page}/data.json`))?.text()) ?? 'null') as unknown;
       const next = pipeInto(was, r.text, pipe.into);
       if (next === null) continue;

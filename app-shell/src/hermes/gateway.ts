@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
-import { publishPage } from '../page/bundle.js';
+import { publishPage, updatePage } from '../page/bundle.js';
 import { placeOf } from '../page/place.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
@@ -31,6 +31,7 @@ import { floorOf, VOICE } from '../model/persona.js';
  * Hermes runs on the person's machine and nothing can call it, so it asks:
  *   GET  /api/channel/updates?after=&wait=   the person's words after the cursor (a long poll, 25 s at most)
  *   POST /api/channel                        an answer {text}, or a page (text/html, or {html, title})
+ *                                            with X-Page-Id, that page of theirs changed in place, on Hermes alone
  *   POST /api/channel/typing {on}            it is working on it
  *   POST /api/channel/look {url}             the pictures a page shows, as C-Side's browser received them (staging only), kept an hour
  *   GET  /api/channel/me | /api/channel/guide
@@ -66,6 +67,7 @@ const stepIs = (db: D1Database, person: string, step: Step | null): Promise<void
 
 /** A picture C-Side kept for this person, named in a page by its file (assets/cap_….jpg). */
 const KEPT = /assets\/(cap_[0-9a-z]{21})\.(jpg|png|webp|avif)/g;
+const picturesOf = (html: string): { name: string; capture: string }[] => [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
 // No 0/O, 1/I/L, 2/Z, 5/S, 8/B: four letters a person compares at a glance.
 const LETTERS = 'ACDEFGHJKMNPQRTUVWXY34679';
 const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,64}$/, CODE_RE = /^tp_[A-Za-z0-9_-]{12,40}$/, TOKEN_RE = /^tf_[A-Za-z0-9_-]{20,64}$/;
@@ -319,6 +321,17 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       if (!html || !/<\/html>/i.test(html) || !env.R2) return json({ error: 'BAD_HTML' }, 400, CORS);
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
+      // A page it was woken for is changed in place (X-Page-Id, src/page/maintainer.ts): one of the person's own Hermes pages, on Hermes alone.
+      const again = request.headers.get('x-page-id');
+      if (again !== null) {
+        if (env.PLACE !== 'hermes' || !(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND place = 'hermes' AND deleted_at IS NULL").bind(again.trim(), person).first())) return json({ error: 'NOT_FOUND' }, 404, CORS);
+        // A picture is held an hour: one the page already has is its own file, and is not asked for again.
+        const have = env.R2, id = again.trim(), fresh = await Promise.all(picturesOf(html).map(async (a) => ((await have.head(`pages/${id}/assets/${a.name}`)) ? [] : [a])));
+        const [out, status] = await updatePage({ ...env, DB: db, R2: env.R2 }, person, id, { html, assets: fresh.flat(), ...(title.trim() ? { title: title.trim().slice(0, 80) } : {}), ...(/<meta\s+name=["']theme-color["']/i.test(html) ? { color } : {}) }, fetch, 'hermes');
+        if ('error' in out) return json('faults' in out && out.error === 'CHECK_FAILED' ? refused(out.faults as Fault[]) : out, status, CORS);
+        await done.run();
+        return json({ ok: true, page: out.id, version: 'version' in out ? out.version : null }, 201, CORS);
+      }
       // A page that just appears, like a static document, is not made (the guide says how it arrives; this holds the floor).
       // The page names the tiffin it belongs to (<meta name="tiffin" content="F1 2026">): one a subject, never one basket for all
       // of Hermes's pages (owner 12-10; spec 12-11 baseline 2). One that names none, or names the basket, is sent back to be named.
@@ -328,7 +341,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       // Naming the tiffin is Hermes's own door; the floor itself is the one gate, where the page is published (src/page/bundle.ts).
       if (!subject) return json(refused([{ code: 'NO_TIFFIN', at: 'head', says: 'name the tiffin this page belongs to: <meta name="tiffin" content="F1 2026">, the subject in a few words, the same name for every page on it, never Hermes' }, ...inspect(html)]), 422, CORS);
       // The pictures the page names (tiffin_look) become its own files; one gone or not this person's refuses the page.
-      const assets = [...new Set([...html.matchAll(KEPT)].map((x) => x[0].slice('assets/'.length)))].map((name) => ({ name, capture: name.slice(0, name.indexOf('.')) }));
+      const assets = picturesOf(html);
       const [out, status] = await publishPage({ ...env, DB: db, R2: env.R2 }, person, { subject, title: (title.trim() || named || 'A page from ' + seat.name).slice(0, 80), html, color, assets }, fetch, 'hermes');
       if ('error' in out) return json('faults' in out && out.error === 'CHECK_FAILED' ? refused(out.faults as Fault[]) : out, status, CORS);
       // It stands in the talk of the tiffin it went in.

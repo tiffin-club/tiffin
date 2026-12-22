@@ -261,6 +261,14 @@ A page a person fixed to look at again, theirs or anyone's they may see: what la
 whether they have looked since (src/page/subscriptions.ts). It moves nothing into Mine and tells its maker nothing.
 _Avoid_: shelf (the Lounge's and Mine's rows are shelves), follow (that is of a maker), pin (a maker's own three)
 
+**Maintainer**:
+How one page is kept alive in place, its link and id the same (owner 2026-12-22): by its pipe with no model, by its owner's
+own agent changing it when **woken**, by both, or paused (src/page/maintainer.ts). A wake waits for that agent to ask for
+it; what it may cost is code: one open wake a page, a rest after a rewrite, so many a day, a day to answer, and after
+three unanswered the page is left alone until its owner says to go on.
+_Avoid_: upkeep (a whole tiffin's, kept by the keeper), trigger (the wake, in the API and the table only)
+
+
 **Live**:
 A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
 reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; an API
