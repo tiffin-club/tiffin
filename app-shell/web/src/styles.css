@@ -211,19 +211,20 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
    only clear and untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches them. */
 .app[data-chrome='off'] .rail, .app[data-chrome='off'] .focus-exit[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
-/* Focus's place in its tiffin (ChapterBar.tsx): a thin segment a chapter along the top, the one on stage lit; each 24px tall to the touch. */
-.chapter-bar { position: absolute; z-index: 11; top: calc(var(--safe-top) + 4px); left: max(12px, calc(env(safe-area-inset-left) + 12px)); right: max(12px, calc(env(safe-area-inset-right) + 12px)); display: flex; gap: 3px; height: 24px; align-items: center; transition: opacity 240ms var(--ease); }
-.chapter-bar[data-many] { gap: 1px; }
-.chapter-bar button { flex: 1 1 0; min-width: 0; height: 24px; padding: 0; border: 0; background: none; display: grid; align-items: center; cursor: pointer; }
-.chapter-bar i { display: block; height: 3px; border-radius: 1.5px; background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .16); transition: background-color 200ms var(--ease); }
-.chapter-bar button[data-read] i { background: rgba(255, 255, 255, .6); }
-.chapter-bar button[aria-current] i { background: #fff; }
-:root[data-light-page] .chapter-bar i { background: rgba(28, 28, 30, .22); box-shadow: none; }
-:root[data-light-page] .chapter-bar button[data-read] i { background: rgba(28, 28, 30, .5); }
-:root[data-light-page] .chapter-bar button[aria-current] i { background: #1c1c1e; }
-.chapter-bar button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
-.app[data-chrome='off'] .chapter-bar { opacity: 0; pointer-events: none; }
-.app[data-chrome='off'] .chapter-bar:focus-within { opacity: 1; pointer-events: auto; }
+/* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
+   own, dark enough for its words over any page. */
+.place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 420px; height: 44px; margin: 0 auto; display: flex; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
+.place-way { flex: none; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; color: inherit; touch-action: manipulation; }
+.place-way[data-step='1'] { flex-direction: row-reverse; }
+.place-way[data-step='1'] svg { transform: scaleX(-1); }
+.place-way:disabled { opacity: .3; }
+.place-way i { width: 24px; height: 32px; border-radius: 6px; background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+.place-on { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; text-align: center; color: inherit; touch-action: manipulation; }
+.place-on b { font-size: 13px; line-height: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-on > span { display: flex; justify-content: center; gap: 6px; font-size: 11px; line-height: 14px; font-weight: 500; color: rgba(255, 255, 255, .82); font-variant-numeric: tabular-nums; }
+.place-on em { min-width: 0; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app[data-chrome='off'] .place { opacity: 0; pointer-events: none; transition-duration: 240ms; }
+.app[data-chrome='off'] .place:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .app[data-focus]:not([data-chrome='off']) .rail { transition: opacity 160ms var(--ease); }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
@@ -507,7 +508,7 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail { transition: none; }
+  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail, .place { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -1159,7 +1160,7 @@ body[data-player-full] { overflow: hidden; }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
-.scene[data-behind] .rail { opacity: 0; pointer-events: none; }
+.scene[data-behind] .rail, .scene[data-behind] .place { opacity: 0; pointer-events: none; }
 /* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
    under the finger and sinks as one body while held, its shadow deepening; near the end membrane.ts draws the membrane in
    toward the finger, so the picture bends into it. At about 600 ms a ragged hole tears there and opens past the screen.
@@ -1332,7 +1333,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: inherit; }
 .mgrid-pages { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .mgrid-pages::-webkit-scrollbar { display: none; }
-.mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 0 12px; scroll-snap-align: start; }
+.mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
 .mgrid-page > .cover { min-width: 0; }
 .mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
 .mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
@@ -1369,23 +1370,17 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid[data-works] .cover-name { font-size: 13px; line-height: 17px; font-weight: 500; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cover-new { flex: none; align-self: flex-start; width: 6px; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--accent); }
 .cover[aria-current] .cover-face { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--t1); }
-/* A tiffin's chapters side by side (ChapterSheet.tsx): from Focus's rail and from a cover in Mine, the one on stage marked. */
-.chapters { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; background: rgba(8, 8, 10, .96); animation: chapters-in 240ms var(--ease) both; }
+/* A tiffin laid out over the page playing (ChapterSheet.tsx): Mine's grid, and the tiffins beside it along the foot. */
+.chapters { position: fixed; inset: 0; z-index: 40; background: var(--page); animation: chapters-in 240ms var(--ease) both; }
 @keyframes chapters-in { from { opacity: 0; } }
-.chapters-head { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 14px) 16px 0 20px; }
-.chapters-head h2 { flex: 1; margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; color: #fff; }
-.chapters-head button { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
-.chapters-strip { display: flex; align-items: center; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 19vw calc(var(--safe-bottom) + 124px); scrollbar-width: none; overscroll-behavior-x: contain; }
-.chapters-strip::-webkit-scrollbar { display: none; }
-/* P1-6: the chapters by number, along the foot beside the ✕; a tap opens that one. */
-.chapters-index { position: absolute; left: 64px; right: 16px; bottom: calc(var(--safe-bottom) + 20px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.chapters-index button { min-width: 36px; height: 36px; padding: 0 6px; border-radius: 18px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
-.chapters-index button[aria-current] { background: #fff; color: #000; }
-.chapter { position: relative; flex: 0 0 auto; width: min(62vw, 320px, calc(100vw - 48px)); scroll-snap-align: center; display: grid; gap: 8px; text-align: left; color: #fff; }
-.chapter-face { display: block; aspect-ratio: 390 / 844; max-height: 62dvh; border-radius: 16px; background-color: var(--deep); background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
-.chapter[data-on] .chapter-face { box-shadow: 0 0 0 2px #fff; }
-.chapter-n { position: absolute; top: 10px; left: 12px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
-.chapter-title { font-size: 14px; line-height: 18px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.chapters-exit { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; }
-.chapters-exit i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+.chapters .mgrid { padding-top: calc(var(--safe-top) + 8px); }
+.chapters-save { flex: none; width: 44px; height: 44px; margin-left: auto; display: grid; place-items: center; color: inherit; }
+.chapters-beside { flex: none; height: 124px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 12px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; border-top: 1px solid var(--line); }
+.chapters-beside::-webkit-scrollbar { display: none; }
+.chapters-beside > .cover { flex: none; width: 72px; gap: 4px; scroll-snap-align: start; }
+.chapters-beside .cover-face { border-radius: 10px; }
+.mgrid .chapters-beside .cover-tag { height: auto; padding: 0; }
+.mgrid .chapters-beside .cover-name { display: block; font-size: 11px; line-height: 14px; color: var(--t2); white-space: nowrap; }
+.mgrid .chapters-beside [aria-current] .cover-name { color: var(--t1); }
+.chapters-beside .face-title { margin: 6px; font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { .chapters { animation: none; } }

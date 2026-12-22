@@ -36,6 +36,9 @@ _Avoid_: archive, package
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
 chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.
+In Focus its **place** stands at the foot, with the rail: the work's name, its tiffin and where it is in it (16/40), a button
+each way, and a tap that lays the tiffin out. Playing from Mine, a turn past a tiffin's end goes into the one beside it, where
+that one was left, and its face stands on the button before; the turn straight back is to the very chapter the person left.
 _Avoid_: issue, episode, post
 
 **Category**:

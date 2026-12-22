@@ -1,0 +1,130 @@
+import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { chaptersOf, type PageInfo, type Sheet } from './api.js';
+import { cardOf, dotsOf, gridOf } from './shelves.js';
+import { faceOf } from './badge.js';
+import { backCloses } from './opener.js';
+import { Back } from './icons.js';
+
+/*
+ * Cards of tiffins and of chapters, and the one grid that lays them out: a long shelf of Mine's and a tiffin's chapters in
+ * Mine's place (MineCovers.tsx), and the same chapters over the page playing (ChapterSheet.tsx).
+ */
+type Look = { look: CSSProperties; title?: string };
+export type Card = {
+  key: string; name: string; label: string; faces: Look[]; go: () => void;
+  /** Said beside the name: how many it holds, or where Continue goes on. */
+  count?: string;
+  /** Continue's name: lays the whole tiffin out, where its picture plays one chapter. */
+  all?: () => void;
+  /** A chapter laid out: not looked at yet, or the one left off. */
+  unseen?: boolean; on?: boolean;
+};
+
+const Picture = ({ faces }: { faces: Look[] }): JSX.Element => faces.length === 1
+  ? <i className="cover-face" style={faces[0]!.look}>{faces[0]!.title && <b className="face-title" aria-hidden="true">{faces[0]!.title}</b>}</i>
+  : <i className="cover-face cover-many" data-n={faces.length}>{faces.map((f, i) => <i key={i} style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)}</i>;
+const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
+
+export const Face = ({ c }: { c: Card }): JSX.Element => c.all
+  ? <div className="cover">
+    <button className="cover-play tap" type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
+    <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
+  </div>
+  : <button className="cover tap" type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
+
+export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
+
+/**
+ * One tiffin laid out: all its chapters, first to latest, opened at the one on stage or left off (`page`). Their places stand
+ * until they come. The tiffin can change under it (Focus went on to another): the grid stays, and its way back with it.
+ */
+export function Laid({ tr, name, count, page, marked, looked, onOpen, head, ...grid }: {
+  tr: string; name: string; count: number; page: PageInfo;
+  /** The page is on stage: ringed even in a tiffin not begun. */
+  marked?: boolean;
+  /** The pages on stage this visit, seen before the server says so. */
+  looked: ReadonlySet<string>; onOpen: (line: PageInfo[], id: string) => void;
+  /** What stands at the end of the title's line, once the tiffin is known. */
+  head?: (sheet: Sheet) => ReactNode; foot?: ReactNode; awake: boolean; here: boolean; onBack: () => void;
+}): JSX.Element {
+  const [got, setGot] = useState<{ tr: string; sheet: Sheet | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void chaptersOf(tr).then((sheet) => { if (live) setGot({ tr, sheet }); });
+    return () => { live = false; };
+  }, [tr]);
+  const sheet = got?.tr === tr ? got.sheet : undefined, line = sheet === undefined ? null : sheet?.chapters ?? [page];
+  const begun = Boolean(line?.some((p) => p.seen || looked.has(p.id)));
+  const list = line
+    ? line.map((p, i): Card => ({ key: p.id, name: p.title, label: `${i + 1}. ${p.title}`, faces: [faceOf(p, p.title)], go: () => onOpen(line, p.id), unseen: begun && !p.seen && !looked.has(p.id), on: (marked || begun) && p.id === page.id }))
+    : Array.from({ length: count }, () => null);
+  return <Grid works name={name} count={line?.length ?? count} start={line ? Math.max(0, line.findIndex((p) => p.id === page.id)) : undefined} list={list} head={sheet ? head?.(sheet) : undefined} {...grid} />;
+}
+
+/** Every card of a shelf or a tiffin, as pages of a grid that fits the screen (shelves.ts gridOf), one page across at a time. */
+export function Grid({ name, count, list, start, works = false, under = false, head: extra, foot, awake, here, onBack }: {
+  name: string; count?: number; /** Null: its place, until it comes. */ list: (Card | null)[];
+  /** The card to open at, by its place: its page is turned to, again whenever it changes. */
+  start?: number;
+  /** Chapters, whose names take two lines; else tiffins. */
+  works?: boolean;
+  /** At the end of the title's line, and under the pages. */
+  head?: ReactNode; foot?: ReactNode;
+  /** Another grid lies over this one. */
+  under?: boolean; awake: boolean; here: boolean; onBack: () => void;
+}): JSX.Element {
+  const box = useRef<HTMLDivElement>(null), head = useRef<HTMLButtonElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [at, setAt] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const read = (): void => setSize({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  // The page keeps 12 px at each side, as the shelves do, and 4 above for the ring on a card.
+  const below = works ? 44 : 30, { cols, rows } = gridOf(size.w - 24, size.h - 4, list.length, below);
+  const per = cols * rows;
+  const pages = Array.from({ length: Math.ceil(list.length / per) }, (_, i) => list.slice(i * per, (i + 1) * per));
+  useLayoutEffect(() => {
+    if (start === undefined || !size.w) return;
+    const to = Math.floor(start / per);
+    box.current!.scrollLeft = to * size.w; setAt(to);
+  }, [start, per, size.w]);
+  const go = (i: number): void => {
+    const el = box.current; if (!el) return;
+    const to = Math.max(0, Math.min(pages.length - 1, i));
+    el.scrollTo({ left: to * el.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  const turn = useRef(go); turn.current = go;
+  const now = useRef(at); now.current = at;
+  useEffect(() => {
+    if (!awake || under) return;
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); onBack(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); turn.current(now.current + (e.key === 'ArrowRight' ? 1 : -1)); }
+    };
+    addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
+  }, [awake, under]);
+  useEffect(() => (here ? backCloses(onBack) : undefined), [here]);
+  // The keyboard goes in with the grid, and back to the card that opened it.
+  useEffect(() => {
+    const was = document.activeElement as HTMLElement | null;
+    head.current?.focus({ preventScroll: true });
+    return () => was?.focus?.({ preventScroll: true });
+  }, []);
+  return <section className="mgrid" aria-label={name} data-works={works ? '' : undefined} inert={under}>
+    <h2 className="mgrid-head"><button ref={head} className="mgrid-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button><span className="mgrid-name">{name}</span>{count !== undefined && <span className="cover-n">{count}</span>}{extra}</h2>
+    <div className="mgrid-pages" ref={box} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+      {size.w > 0 && pages.map((page, i) => <div key={i} className="mgrid-page" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, ${cardOf(size.w - 24, cols, below)}px))` }}>
+        {/* Only the page shown and those beside it: a long tiffin's pictures are fetched as they are turned to. */}
+        {Math.abs(i - at) < 2 && page.map((c, j) => (c ? <Face key={c.key} c={c} /> : <span key={j} className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>))}
+      </div>)}
+    </div>
+    {pages.length > 1 && <nav className="mgrid-dots" aria-label="Pages">
+      {pages.map((_, i) => i).slice(...dotsOf(pages.length, at, Math.floor(size.w / 44))).map((i) => <button key={i} className="tap" type="button" aria-label={`Page ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><i /></button>)}
+    </nav>}
+    {foot}
+  </section>;
+}
