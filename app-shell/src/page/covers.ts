@@ -33,6 +33,8 @@ export const COVER_NAME = 'tiffin-front.jpg';
 /** The names tiffin's covers had before: with no box (look-front), then at 6 s, the back of a page that tells on (front-focus,
  *  KINETIC ZERO). Shot again, a few a tick. A name an uploader chose is never one of them. */
 export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
+/** A cover tiffin shot (or none yet): shot again when the page's first screen changes; any other name is the uploader's and stays. */
+export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
  * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
  * way out at the foot on the left (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).

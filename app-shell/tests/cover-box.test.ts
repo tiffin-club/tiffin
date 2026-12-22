@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FOCUS_BOX, inFocusBox } from '../src/page/covers.js';
+import { FOCUS_BOX, inFocusBox, shotByTiffin } from '../src/page/covers.js';
 
 /*
  * The card's picture is the work as Focus first shows it (owner 12-20, from his recording: "왜 화면이 전채에서 작아지는가"; plan
@@ -14,5 +14,12 @@ describe('the card\'s picture', () => {
   it('is the shot the upload check took, or shot right after upload where no check played it, and older covers are shot again in the box', () => {
     expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && wait && env\.CSIDE\) wait\(coverNow\(/);
     expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(p\.cover IS NULL OR p\.cover IN \(\?, \?\)\)/);
+  });
+  // Exploded Fab, staging 12-22: v1's tiffin shot (front-focus.jpg) stood as the card of v2 and flashed the old work before
+  // the new one drew: an update kept a cover tiffin had shot under an older name, as if the uploader had chosen it.
+  it('is shot again when the page changes, whatever name tiffin shot it under; a name the uploader chose stays', () => {
+    for (const c of [null, 'tiffin-front.jpg', 'front-focus.jpg', 'look-front.jpg']) expect(shotByTiffin(c)).toBe(true);
+    for (const c of ['cover.jpg', 'web-1.jpg', 'poster.jpg']) expect(shotByTiffin(c)).toBe(false);
+    expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/const ours = !u\.coverGiven && shotByTiffin\(u\.cover\);/);
   });
 });
