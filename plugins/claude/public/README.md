@@ -36,8 +36,8 @@ The first tiffin tool call opens the sign-in in your browser. Then ask Claude to
   no file here, so an install is never behind on them.
 - **The files here** follow the server: this repository is written by its own workflow from what the server has released,
   and each change is a new version.
-- An install that has fallen behind is told so, when it connects and in a session already open: Claude offers the update and
-  makes it when you say yes.
+- With auto-update on, a new version arrives by itself and nothing asks you about it. An older install, from before this
+  repository, cannot update itself: Claude offers to move it here, once, when you say yes.
 
 How a page is made is left to the model. tiffin holds only the frame: that a page plays, its shape, its quality and its
 safety.
