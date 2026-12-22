@@ -260,8 +260,11 @@ try {
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   // It holds two, so a tap lays them out in Mine's place; a chapter plays, and ✕ comes back to them. One chapter left
-  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out.
-  await (await cover.locator('.cover-all').count() ? cover.locator('.cover-all') : cover).click();
+  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out. Mine is asked again as
+  // Focus shuts, and until it answers the card is the one from before the second chapter: wait for the name's own button.
+  const all2 = cover.locator('.cover-all');
+  await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
+  await all2.click();
   const laid = app.locator('.mgrid .cover');
   await laid.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('the tiffin did not lay its chapters out'));
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
