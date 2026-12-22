@@ -146,7 +146,8 @@ simple = { limit = 30, period = 60 }
 binding = "DB"
 database_name = "tiffin-staging"
 database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
-migrations_dir = "migrations"
+# This database is migrated by the staging release alone (release.yml, --env staging). Hermes declares no migrations and
+# none is ever applied with --env hermes: the same file would run from two places on one database.
 
 [[env.hermes.r2_buckets]]
 binding = "R2"

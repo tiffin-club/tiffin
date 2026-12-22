@@ -44,6 +44,17 @@ describe('staging and Hermes ship together', () => {
     expect(pick(h, /bucket_name = "([^"]+)"/)).toBe(pick(s, /bucket_name = "([^"]+)"/));
   });
 
+  it('Hermes declares no migrations and the release never migrates Hermes: staging alone owns the shared database', () => {
+    expect(env('hermes')).not.toMatch(/migrations_dir/);
+    for (const s of [release, ...Object.values(scripts)]) expect(s).not.toMatch(/d1 migrations apply[^\n]*--env hermes/);
+    // One line for both targets: staging with --env staging, production without.
+    expect(release.match(/d1 migrations apply DB --remote[^\n]*/g)).toEqual(["d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}"]);
+  });
+
+  it('Hermes has no clock of its own: staging keeps the pages of every place', () => {
+    expect(env('hermes')).toMatch(/^triggers = \{ crons = \[\] \}/m);
+  });
+
   it('a hand deploy of staging takes Hermes too', () => {
     const deploys = Object.entries(scripts).filter(([, s]) => /--env staging/.test(s) && /wrangler deploy/.test(s));
     expect(deploys.length).toBeGreaterThan(0);
