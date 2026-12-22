@@ -7,7 +7,7 @@ import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 /*
  * The page's More (it did nothing; Campsite's opened Description, Favorite, Report). A small menu grown out of the ⋯, as iOS
  * opens a button's menu (owner 12-13: a sheet over the whole foot, naming the page again, was too much): keep it as a favorite,
- * see its Details; report someone else's, or hide or delete one's own. Like, the Lounge, Share (its link) and Turn over are on the rail beside the page (owner 2026-12-20). State is shape: a filled star, a report that dims once sent. The page holds while it is up.
+ * see its Details; report someone else's, or hide, move back to Mine or delete one's own. Like, the Lounge, Share (its link) and Turn over are on the rail beside the page (owner 2026-12-20). State is shape: a filled star, a report that dims once sent. The page holds while it is up.
  * A report takes two taps (report.ts).
  */
 
@@ -23,6 +23,14 @@ export function HideRow({ onHide }: { onHide: () => void }): JSX.Element {
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   return <button className="row tap" type="button" data-armed={armed ? '' : undefined} aria-label={armed ? 'Hide from Mine now' : 'Hide from Mine'}
     onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onHide(); } }}><span className="row-mark"><Hide /></span>Hide from Mine</button>;
+}
+
+/** From the Lounge back to its owner's Mine, armed on the first tap like Delete: its link goes on. */
+export function ToMineRow({ onToMine }: { onToMine: () => void }): JSX.Element {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
+  return <button className="row tap" type="button" data-armed={armed ? '' : undefined} aria-label={armed ? 'Move to Mine now' : 'Move to Mine'}
+    onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onToMine(); } }}><span className="row-mark"><Down /></span>Move to Mine</button>;
 }
 
 export function DeleteRow({ onDelete }: { onDelete: () => void }): JSX.Element {
@@ -101,10 +109,10 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onShown, onDelete, viaKey = null, onKey, head, from }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from }: {
   /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
-  /** Its owner's alone: hide it out of Mine, or delete it (both with ten seconds to undo). */ onHide?: () => void; onDelete?: () => void;
+  /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
   /** A page its owner hid from Mine is back there (D3). */ onShown?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
 }): JSX.Element {
@@ -175,8 +183,9 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       {own?.hidden && <div className="rows">
         <button className="row tap" type="button" onClick={() => { void api.hidePage(page.id, false).then((ok) => { if (ok) { setOwn({ made: own.made }); onShown?.(); } }); }}><span className="row-mark"><Eye /></span>Show in Mine</button>
       </div>}
-      {own && !own.hidden && (onHide || onDelete) && <div className="rows">
-        {onHide && <HideRow onHide={onHide} />}
+      {own && ((onHide && !own.hidden) || onToMine || onDelete) && <div className="rows">
+        {onHide && !own.hidden && <HideRow onHide={onHide} />}
+        {onToMine && <ToMineRow onToMine={() => onToMine(Boolean(own.hidden))} />}
         {onDelete && <DeleteRow onDelete={onDelete} />}
       </div>}
       </>}

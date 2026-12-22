@@ -566,6 +566,26 @@ export function App(): JSX.Element {
     setSent((s) => ({ ...s, [p.id]: to }));
     void api.loungePage(p.id, to).then((ok) => { if (!ok) setSent((s) => ({ ...s, [p.id]: !to })); else setFresh((f) => f + 1); });
   };
+  // The person's own page taken away from its ⋯, wherever it was opened: from the Lounge back to Mine (shown there again if it was hidden), or into the
+  // Trash (src/page/trash.ts, 30 days to bring it back from Profile → Trash). It leaves the stage and the shelves at once;
+  // the notice says so once the server has done it, and undoes it; a refusal puts it back.
+  const takeAway = (p: PageInfo, to: 'mine' | 'trash', hidden = false): void => {
+    const trash = to === 'trash', was = { mine, lounge }, without = (a: PageInfo[]): PageInfo[] => a.filter((x) => x.id !== p.id);
+    const again = (): void => { setFresh((f) => f + 1); void mineTiffins().then(setCovers); };
+    setMore(false); setPick(null);
+    setFocused(null);
+    setLounge(without);
+    if (trash) setMine(without); else setSent((s) => ({ ...s, [p.id]: false }));
+    void (trash ? api.deletePage(p.id) : api.loungePage(p.id, false).then((ok) => (ok && hidden ? api.hidePage(p.id, false).then(() => true) : ok))).then((ok) => {
+      if (!ok) { setLounge(was.lounge); if (trash) setMine(was.mine); else setSent((s) => ({ ...s, [p.id]: true })); notify({ title: 'That did not go through' }); return; }
+      // A page its address named is not stood on its shelf again.
+      if (trash && named.current?.page.id === p.id) named.current = null;
+      again();
+      notify({ title: trash ? 'Moved to Trash' : 'Moved to Mine', line: 'Tap to undo', ms: 10_000, onTap: () => {
+        void (trash ? api.untrash(p.id) : api.loungePage(p.id, true).then(() => (hidden ? api.hidePage(p.id, true) : true))).then(() => { if (!trash) setSent((s) => ({ ...s, [p.id]: true })); again(); });
+      } });
+    });
+  };
   // Marking needs an account: someone not signed in is brought to the curtain, where signing in is.
   const mark = (kind: keyof Marks, yes: boolean): void => {
     if (!page) return;
@@ -682,15 +702,11 @@ export function App(): JSX.Element {
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
-      onHide={on === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
+      onHide={on === 'mine' && tab === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
       onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
-      onDelete={on === 'mine' ? () => {
-        // Into the Trash at once (src/page/trash.ts), 30 days to bring it back from Profile → Trash; the toast undoes it now.
-        const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id));
-        const gone = api.deletePage(id);
-        notify({ title: 'Moved to Trash', line: 'Tap to undo', ms: 10_000, onTap: () => void gone.then(() => api.untrash(id)).then(() => setFresh((f) => f + 1)) });
-      } : undefined} />}
+      onToMine={tab === 'lounge' && inLounge && page.id.startsWith('pg_') ? (hidden) => takeAway(page, 'mine', hidden) : undefined}
+      onDelete={page.id.startsWith('pg_') ? () => takeAway(page, 'trash') : undefined} />}
     {profile && me && <Profile me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       autoNext={autoNext} onAutoNext={(yes) => { localStorage.setItem(NEXT, yes ? '1' : '0'); setAutoNext(yes); }}
