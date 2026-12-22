@@ -51,4 +51,4 @@ export const SOUNDS = {
   made_as_it_plays: 'Tone.js (kind motion has its address) and Web Audio make sound with no file: synthesis, and also filters, a ConvolverNode\'s room and mixing over recordings.',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const SOUNDS_LINE = 'Ask again with kind sound for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain) and a search of open audio, each with its addresses, and how a page plays them.';
+export const SOUNDS_LINE = 'Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain) and a search of open audio, each with its addresses, and how a page plays them.';

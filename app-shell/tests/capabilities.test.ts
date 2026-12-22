@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
+import { KINDS, NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
 import { CATALOG } from '../src/make/catalog.js';
 import { sourceOf } from '../src/track/sources.js';
 import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
@@ -56,6 +56,31 @@ describe('find_capabilities', () => {
     for (const x of a.data!.apis) {
       expect(item(x.id).category).toBe('space');
       expect(x.sample).toBe(item(x.id).sampleEndpoint);
+    }
+  });
+
+  // Owner 2026-12-22: tiffin updates without its people noticing. ChatGPT keeps the tool list it read when it connected until
+  // someone presses Refresh, and refuses a value that list does not name, so a part added later is asked for in about, a plain
+  // string since the first day.
+  it('gives every part to a connection that still holds an older tool list, and lists no kinds a client would freeze', async () => {
+    const tools = (await rpc('tools/list', {})).result.tools as { name: string; inputSchema: { properties: Record<string, { type?: string; enum?: unknown }> } }[];
+    const { kind } = tools.find((x) => x.name === 'find_capabilities')!.inputSchema.properties;
+    expect(kind).toMatchObject({ type: 'string' });
+    expect(kind!.enum).toBeUndefined();
+    for (const k of KINDS) {
+      const asked = JSON.parse((await call({ about: `${k}: a koi pond in the rain` })).text) as object;
+      expect(asked, k).toEqual(JSON.parse((await call({ about: 'a koi pond in the rain', kind: k })).text));
+    }
+    // The whole answer says so, in words that hold for a client of any age.
+    const whole = JSON.parse((await call({ about: 'a koi pond in the rain' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.sound).toContain('"sound:');
+    expect(whole.frame).toContain('"frame:');
+    expect(whole.rendering!.open_tools).toContain('"motion:');
+    // A subject that only holds such a word, or a kind tiffin does not know, is answered whole.
+    for (const args of [{ about: 'sound of rain on a roof' }, { about: 'Dune: Part Two' }, { about: 'koi', kind: 'smell' }]) {
+      const a = JSON.parse((await call(args)).text) as ReturnType<typeof capabilitiesFor>;
+      expect(a.subject).toBe(args.about);
+      expect(a.reading && a.pictures && a.rendering).toBeTruthy();
     }
   });
 

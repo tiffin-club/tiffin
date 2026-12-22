@@ -28,6 +28,19 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 export const KINDS = ['frame', 'reading', 'data', 'pictures', 'sound', '3d', 'motion'] as const;
 export type Kind = (typeof KINDS)[number];
 
+/**
+ * The part asked for, by kind or by an about that opens with its name ("sound: a koi pond"). ChatGPT keeps the tool list
+ * it read as it connected until its person presses Refresh, and an agent holding an old list cannot send a kind that list
+ * does not name; about has been a plain string since the first day, so a part added later is reached by every connection,
+ * with nothing for its person to do (owner 2026-12-22). For the same reason kind is listed as a string and not an enum.
+ */
+export function askedOf(args: { about?: unknown; kind?: unknown }): { subject: string; kind: Kind | undefined } {
+  const about = String(args.about ?? ''), known = (k: unknown): Kind | undefined => KINDS.find((x) => x === String(k ?? '').trim().toLowerCase());
+  const named = known(args.kind);
+  const at = about.indexOf(':'), opens = at > 0 ? known(about.slice(0, at)) : undefined;
+  return opens && (!named || named === opens) ? { subject: about.slice(at + 1).trim(), kind: opens } : { subject: about, kind: named };
+}
+
 /** At most this many APIs come back for a subject. */
 export const MOST = 5;
 
