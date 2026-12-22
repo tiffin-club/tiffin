@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FOOT_UP_MAX, footUp } from '../web/src/safe.js';
+import { FOCUS_BOX } from '../src/page/covers.js';
+import { FOOT_AIR, FOOT_LOW, FOOT_UP_MAX, footAt, footUp } from '../web/src/safe.js';
 
 /*
  * Owner 2026-12-22: Focus's ✕ lay on a page's own words ("Rises 4:18"). A page that keeps no safe box (safe.ts) is not
@@ -27,6 +28,19 @@ describe('Focus\'s foot stands clear of what the page says', () => {
     expect(footUp(exit, Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 500 + i * 20, w: 300, h: 18 })))).toBe(0);
     expect(footUp(exit, [{ x: Number.NaN, y: 840, w: 70, h: 18 }])).toBe(0);
     expect(FOOT_UP_MAX).toBeLessThanOrEqual(240);
+  });
+  it('sits down under a last line that only brushes it, all on one line still, and stands up only where there is no room below', () => {
+    const phone = [{ x: 12, y: 746, w: 44, h: 44 }, { x: 64, y: 746, w: 258, h: 44 }], rises = { x: 30, y: 758, w: 74, h: 18 }, head = { x: 28, y: 690, w: 200, h: 48 };
+    expect(footAt(phone, [rises, head], 844)).toEqual([-36, -36]);
+    expect(844 - 790 - 36).toBeGreaterThanOrEqual(FOOT_LOW);
+    expect(footAt(phone, [{ ...rises, y: 700 }], 844)).toEqual([0, 0]);
+    expect(footAt(phone, [{ ...rises, y: 790 }], 844)).toEqual([0, 0]);
+    expect(footAt(phone, [{ ...rises, y: 780 }], 844)).toEqual([18, 18]);
+    expect(footAt([exit, place], [{ x: 30, y: 826, w: 70, h: 18 }], 900)[1]).toBe(0);
+  });
+  it('and a page that keeps the safe box is told of the air above ✕ too, so its last line never sits on the button', () => {
+    expect(read('web/src/Pages.tsx')).toMatch(/add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\)/);
+    expect(FOCUS_BOX.bottom).toBe(34 + 20 + 44 + FOOT_AIR);
   });
   it('is told where the words are, never what they say, and moves by transform alone', () => {
     expect(read('src/play/bridge.client.js')).toMatch(/say\(\{ tiffin: "words", at: at \}\)/);

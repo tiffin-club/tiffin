@@ -36,7 +36,7 @@ describe('the box the app tells a page', () => {
   });
   it('measures what the app draws in the mode it is in: all its marks, in focus the button back and the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\), 'bottom'\); add\(app\.querySelector\('\.rail'\)\); \}/);
+    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\); add\(app\.querySelector\('\.rail'\)\); \}/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
