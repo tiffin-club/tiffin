@@ -7,9 +7,10 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { bearer, type Scope } from './oauth.js';
-import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
+import { historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
+import { changesOf } from '../page/changes.js';
 import { DATA, sourceOf as pageSource } from '../page/source.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
 import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows, datasetsOn, DATASET_TOOLS } from '../page/datasets.js';
@@ -116,7 +117,7 @@ export async function pipeFor(env: Parameters<typeof patchData>[0], person: stri
   // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
   const read = await readSource(src, {}, get).catch(() => null);
   const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, src.into!) : null;
-  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe'))[0]);
+  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe', null, Object.keys(src.into!)))[0]);
   const live = src.every ? ` Live: while someone watches it, tiffin reads the API every ${src.every} s, once for every viewer, and the page hears each value through tiffin.live(fn).` : '';
   return `\nKept from its API daily, with no model: the picked values go straight into its data${filled ? ', and its data was filled from the API now' : ''}.${live}`;
 }
@@ -283,7 +284,7 @@ const TOOLS = [
   {
     name: 'revert_page',
     description: 'Bring a page back to one of its versions, under the same link, when the person asks to undo a change. It is kept as a new version, so the one it leaves can be brought back too.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id', 'version'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, data_sha: { type: 'string', description: 'In place of version: bring back only the page\'s data, as list_page_versions names it (a refill from the page\'s API is not a version)' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'Bring back a version of my page', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
@@ -653,10 +654,16 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
     const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : said);
+    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null } });
   }
   return text('Unknown tool', true);
 }
+
+/** The refills of a page's data that made no version, newest first, each named by the data it brought (revert_page data_sha). */
+const dataSince = async (db: D1Database, page: string): Promise<string> => {
+  const refills = (await changesOf(db, page)).filter((c) => c.version === null && c.data_sha).slice(0, 10);
+  return refills.length ? '\nIts data alone, refilled since (no version; revert_page with data_sha brings one back):\n' + refills.map((c) => `${new Date(c.at).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${c.line}; data_sha ${c.data_sha}`).join('\n') : '';
+};
 
 /** One frame in a line: when, or what the finger did, and what changed. */
 const frameLine = (f: Frame): string => {
@@ -909,7 +916,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const when = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
           if (name === 'list_page_versions') {
             const h = await historyOf(at, row);
-            return ok(m.id, text(h.map((v) => `version ${v.version}${v.current ? ' (now)' : ''}: ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}`).join('\n')));
+            return ok(m.id, text(h.map((v) => `version ${v.version}${v.current ? ' (now)' : ''}: ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}`).join('\n') + (await dataSince(at.DB, page))));
           }
           if (name === 'get_page_version') {
             const [v, now] = [await versionOf(at.DB, page, n), await current(at, row)];
@@ -920,6 +927,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
             return ok(m.id, text(`version ${v.version} of ${row.title}${v.version === now.version ? ' (now)' : ''}: "${v.title}", ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}\n${Object.keys(v.files).length} files; against now: html ${v.html === now.html ? 'the same' : 'different'}, data ${v.data === now.data ? 'the same' : 'different'}, ${diff.changed} files different, ${diff.gone} files it had that the page no longer has, ${diff.added} files the page has that it did not`));
           }
           const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null;
+          if (args.version === undefined && typeof args.data_sha === 'string') {
+            const [out] = await restoreData(at, who.person, page, args.data_sha, by, note);
+            if ('error' in out) return ok(m.id, text(out.error === 'VERSION_GONE' ? 'That data is not this page\'s, or is no longer kept: list_page_versions names what is.' : SAID[out.error] ?? out.error, true));
+            return ok(m.id, { ...(text(`${out.title} has that data again, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title, data_sha: out.data_sha, change_id: out.change_id ?? null } });
+          }
           const [out] = await revertPage(at, who.person, page, n, by, note);
           if ('error' in out) return ok(m.id, text(out.error === 'NO_VERSION' ? 'That page has no such version: list_page_versions names the ones kept.' : out.error === 'VERSION_GONE' ? 'That version\'s files are no longer kept.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });

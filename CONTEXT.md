@@ -250,6 +250,12 @@ What a page shows that will change (a score, a price, a forecast). It is in the 
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
+**Change**:
+One thing that happened to a page that a person can see, kept in order with one line that says it (put up, changed, new
+data, a pipe's refill, brought back, made better by tiffin). A version can be brought back whole; a pipe's refill is a
+change and no version, and its data alone can be brought back by its hash (src/page/changes.ts).
+_Avoid_: log, event, activity
+
 **Live**:
 A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
 reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; nothing

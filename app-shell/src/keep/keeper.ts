@@ -103,7 +103,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       const was = JSON.parse((await (await env.R2.get(`pages/${pipe.page}/data.json`))?.text()) ?? 'null') as unknown;
       const next = pipeInto(was, r.text, pipe.into);
       if (next === null) continue;
-      const [out] = await patchData(env, due.person, pipe.page, next, 'pipe');
+      const [out] = await patchData(env, due.person, pipe.page, next, 'pipe', null, Object.keys(pipe.into));
       if (!('error' in out)) piped++;
     }
     const left = read.filter((r) => !(r.source.into && r.source.page));
