@@ -220,7 +220,8 @@ _Avoid_: lint error, warning, validation
 **Frame**:
 What tiffin holds a connected agent's page to, and all it holds it to: that it plays, its shape in the card, how people
 read it, and what is safe (src/connector/frame.ts). An agent reads it live (`find_capabilities`, kind frame), as it stands
-that day. How a page is made is never in it: that is the agent's, at the best it can do now.
+that day; a connection that still holds an older tool list asks for it in words (`about` opening "frame:"), as for every
+kind, so nobody has to refresh one. How a page is made is never in it: that is the agent's, at the best it can do now.
 _Avoid_: harness, guide, playbook, recipe
 
 **Preview**:

@@ -50,7 +50,7 @@ import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish } from './uploads.js';
-import { KINDS as CAPABILITY_KINDS, capabilitiesFor, type Kind as CapabilityKind } from './capabilities.js';
+import { askedOf, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { BEST, FLOOR } from './frame.js';
 import { pluginNotice, TOLD_IN } from '../claude/serve.js';
@@ -116,7 +116,7 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
-        description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
+        description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm and Gaussian splats ply spz splat, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
   category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'The one category it is shown under: ' + Object.entries(CATEGORIES).map(([k, v]) => `${k} (${v})`).join(', ') + '. Pick the closest; tiffin uses it to introduce and recommend the page' },
   tags: { type: 'array', maxItems: TAGS_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'A few short tags of your own on what it is about (subject, place, people, kind of work), lower case, such as "f1", "2026 season", "data story". tiffin recommends by them, by plain code' },
@@ -160,10 +160,10 @@ const TOOLS = [
   },
   {
     name: 'find_capabilities',
-    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: where its facts and sources can be read, public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), with open tools and libraries to make one with, each with its version, licence and what it needs; and, with kind frame, what tiffin holds a page to today and how people read one. kind narrows it to one part.',
+    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: where its facts and sources can be read, public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, where recorded sound comes from (instruments, places, effects), and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), with open tools and libraries to make one with, each with its version, licence and what it needs; and, with kind frame, what tiffin holds a page to today and how people read one. kind narrows it to one part.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"' },
-      kind: { type: 'string', enum: [...CAPABILITY_KINDS], description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), reading (facts and sources), data, pictures, or 3d and motion (what a page can load)' },
+      kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), reading (facts and sources), data, pictures, sound (recordings a page can carry, and how it plays them), or 3d and motion (what a page can load)' },
     }, required: ['about'], additionalProperties: false },
     annotations: { title: 'What tiffin can give a page', readOnlyHint: true, openWorldHint: false },
   },
@@ -697,8 +697,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'find_capabilities') {
-          const kind = (CAPABILITY_KINDS as readonly string[]).includes(String(args.kind)) ? args.kind as CapabilityKind : undefined;
-          return ok(m.id, text(JSON.stringify(capabilitiesFor(String(args.about ?? ''), kind, Boolean(env.CSIDE)))));
+          const { subject, kind } = askedOf(args);
+          return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE)))));
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.

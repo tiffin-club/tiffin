@@ -35,4 +35,4 @@ export const FRAME = {
   in_the_page: IN_THE_PAGE,
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const FRAME_LINE = 'Ask again with kind frame for what tiffin holds a page to today (that it plays, its shape in the card, what is safe), how people on tiffin read a page, and what a page can ask of the app.';
+export const FRAME_LINE = 'Ask again with kind frame, or with about opening "frame:", for what tiffin holds a page to today (that it plays, its shape in the card, what is safe), how people on tiffin read a page, and what a page can ask of the app.';

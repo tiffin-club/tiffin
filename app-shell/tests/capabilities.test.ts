@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
+import { KINDS, NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
 import { CATALOG } from '../src/make/catalog.js';
 import { sourceOf } from '../src/track/sources.js';
 import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
@@ -8,6 +8,7 @@ import { THREE_VERSION } from '../src/play/three.js';
 import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
+import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
 import { d1 } from './d1.js';
 
 /*
@@ -55,6 +56,31 @@ describe('find_capabilities', () => {
     for (const x of a.data!.apis) {
       expect(item(x.id).category).toBe('space');
       expect(x.sample).toBe(item(x.id).sampleEndpoint);
+    }
+  });
+
+  // Owner 2026-12-22: tiffin updates without its people noticing. ChatGPT keeps the tool list it read when it connected until
+  // someone presses Refresh, and refuses a value that list does not name, so a part added later is asked for in about, a plain
+  // string since the first day.
+  it('gives every part to a connection that still holds an older tool list, and lists no kinds a client would freeze', async () => {
+    const tools = (await rpc('tools/list', {})).result.tools as { name: string; inputSchema: { properties: Record<string, { type?: string; enum?: unknown }> } }[];
+    const { kind } = tools.find((x) => x.name === 'find_capabilities')!.inputSchema.properties;
+    expect(kind).toMatchObject({ type: 'string' });
+    expect(kind!.enum).toBeUndefined();
+    for (const k of KINDS) {
+      const asked = JSON.parse((await call({ about: `${k}: a koi pond in the rain` })).text) as object;
+      expect(asked, k).toEqual(JSON.parse((await call({ about: 'a koi pond in the rain', kind: k })).text));
+    }
+    // The whole answer says so, in words that hold for a client of any age.
+    const whole = JSON.parse((await call({ about: 'a koi pond in the rain' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.sound).toContain('"sound:');
+    expect(whole.frame).toContain('"frame:');
+    expect(whole.rendering!.open_tools).toContain('"motion:');
+    // A subject that only holds such a word, or a kind tiffin does not know, is answered whole.
+    for (const args of [{ about: 'sound of rain on a roof' }, { about: 'Dune: Part Two' }, { about: 'koi', kind: 'smell' }]) {
+      const a = JSON.parse((await call(args)).text) as ReturnType<typeof capabilitiesFor>;
+      expect(a.subject).toBe(args.about);
+      expect(a.reading && a.pictures && a.rendering).toBeTruthy();
     }
   });
 
@@ -116,6 +142,26 @@ describe('find_capabilities', () => {
     expect((await call({ about: 'lake louise', kind: 'pictures' }, true)).text).toMatch(/look_at_page[\s\S]*watch_video/);
   });
 
+  it('says where recorded sound comes from, by kind sound, and in a line otherwise (2026-12-22: no Lounge page played a recording)', async () => {
+    const { text } = await call({ about: 'a night city that plays music', kind: 'sound' });
+    const a = JSON.parse(text) as ReturnType<typeof capabilitiesFor>;
+    expect(a.sound).toEqual(JSON.parse(JSON.stringify(SOUNDS)));
+    expect([a.data, a.pictures, a.rendering]).toEqual([undefined, undefined, undefined]);
+    const line = capabilitiesFor('a night city that plays music', undefined, false).sound as string;
+    expect(line).toMatch(/kind sound/);
+    expect(line.length).toBeLessThan(500);
+    // Every file it names is one publish_page takes by its address, as a kind of sound a page carries.
+    const files = [...INSTRUMENTS.map((x) => x.sample), SOUNDS.places.sample];
+    for (const u of files) {
+      expect(new URL(u).href, u).toBe(u);
+      expect(new URL(u).protocol).toBe('https:');
+      expect(kindOf('a.' + u.split('.').pop()), u).toMatch(/^audio\/(mp4|mpeg)$/);
+    }
+    // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
+    for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.search]) expect(x.license).not.toBe('');
+    for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);
+  });
+
   it('says how what an agent makes in its own session goes up: a 3D model with its animation, and a film', () => {
     // Owner 12-21: what a session checked on staging (an animated GLB in three.js; a ManimGX film at the phone's ratio)
     // is told to every connected agent, not only to the plugin's skills.
@@ -150,6 +196,17 @@ describe('find_capabilities', () => {
     expect(say).toMatch(/not open source/);
     expect(say).toMatch(/GPL and LGPL parts/);
     expect(say).toMatch(/AGPL-3\.0/);
+    // Owner 12-22: the open 3D generators he found go to every agent, each with what its licence allows of what it makes.
+    const by = (n: string) => SESSION.find((t) => t.name === n)!;
+    expect(by('ActionMeshV2').license).toMatch(/research only, its outputs too/);
+    expect(by('Hunyuan3D 2.1').license).toMatch(/South Korea/);
+    expect(by('ActionMeshV2').get).toMatch(/on_mode[\s\S]*on_own_files[\s\S]*on_animate/);
+    for (const n of ['TRELLIS.2', 'TripoSG', 'Hunyuan3D 2.1', 'Stable Fast 3D', 'ActionMeshV2']) expect(by(n).needs, n).toMatch(/Hugging Face token/);
+    expect(by('Blender').ran).toBe(true);
+    // A splat renderer, and the splat files it reads go up as the page's own.
+    expect(LIBRARIES.find((l) => l.name === 'GaussianSplats3D')!.note).toMatch(/three\.js tiffin serves[\s\S]*sharedMemoryForWorkers: false[\s\S]*SceneFormat/);
+    const splats = capabilitiesFor('a room', '3d', false).rendering!.made!.splats;
+    for (const ext of splats.match(/\.(ply|spz|splat)\b/g)!) expect(kindOf('x' + ext), ext).not.toBeNull();
   });
 
   it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
