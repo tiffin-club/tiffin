@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
+import { pluginNotice } from '../src/claude/serve.js';
 import { d1 } from './d1.js';
 
 /*
  * The installed Claude Code plugin's version notice (owner 2026-12-21: whoever installed it gets the updates without
- * taking care of it). The served .mcp.json sends the plugin's version on every request (header X-Tiffin-Plugin); an older one is told, once, at
- * connect (initialize's instructions), the one line that updates it. Hermes alone serves the plugin, so hermes alone
- * says it; a client that names no version (ChatGPT, claude.ai) sees nothing different.
+ * taking care of it). Its .mcp.json sends its version on every request (header X-Tiffin-Plugin); an older one is told,
+ * once, at connect (initialize's instructions), the one line that updates it. Since 0.13.0 it installs from the public
+ * repository and Claude Code updates it; before, it was a copy from hermes, which the installer moves over. A client that
+ * names no version (ChatGPT, claude.ai) sees nothing different.
  */
 const HERMES = 'https://hermes.tiffin.club', STAGING = 'https://staging.tiffin.club', T = 't'.repeat(32);
 const SERVED = (JSON.parse(readFileSync(new URL('../../plugins/tiffin/.claude-plugin/plugin.json', import.meta.url), 'utf8')) as { version: string }).version;
-const LINE = `curl -fsSL ${HERMES}/claude/install.sh | sh`;
+const LINE = `curl -fsSL ${HERMES}/claude/install.sh | sh`, COPIED = '0.12.0';
+const NEXT = SERVED.replace(/\d+$/, (n) => String(Number(n) + 1));
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 const older = (v: string): string => { const [a, b, c] = v.split('.').map(Number) as [number, number, number]; return c ? `${a}.${b}.${c - 1}` : b ? `${a}.${b - 1}.9` : `${a - 1}.9.9`; };
 
@@ -28,10 +31,10 @@ async function world(origin: string, place?: string) {
 }
 
 describe('the installed plugin is told when it is behind', () => {
-  it('an older version hears, at connect, the one line that updates it, naming this host', async () => {
+  it('a copy from hermes hears, at connect, the one line that moves it to the public repository', async () => {
     const call = await world(HERMES, 'hermes');
-    const was = older(SERVED);
-    const { instructions } = await call(`${was}`);
+    const was = COPIED;
+    const { instructions } = await call(was);
     expect(instructions).toContain(LINE);
     expect(instructions).toContain(`tiffin plugin installed here is ${was}; ${SERVED} is out`);
     expect(instructions!.split(LINE)).toHaveLength(2);
@@ -54,8 +57,15 @@ describe('the installed plugin is told when it is behind', () => {
     expect(JSON.stringify(await call(`${older(SERVED)}`, 'ping'))).not.toContain('install.sh');
     expect(JSON.stringify(await call(`${older(SERVED)}`, 'tools/list'))).not.toContain('install.sh');
   });
-  it('is off on staging, which serves no plugin', async () => {
+  it('says nothing of a copy on staging, which never served one', async () => {
     const call = await world(STAGING);
-    expect((await call(`${older(SERVED)}`)).instructions).not.toContain('install.sh');
+    expect((await call(COPIED)).instructions).toBe((await call(null)).instructions);
+  });
+  it('an install from the public repository hears Claude Code\'s own commands, for the plugin of that host', () => {
+    // Read by the function itself, against a version that is out later than this one.
+    const line = (place: string | undefined, had: string) => pluginNotice(place ? { PLACE: place } : {}, place ? HERMES : STAGING, new Request(HERMES, { headers: { 'x-tiffin-plugin': had } }), NEXT);
+    expect(line('hermes', SERVED)).toContain('claude plugin marketplace update tiffin && claude plugin update tiffin-hermes@tiffin.');
+    expect(line(undefined, SERVED)).toContain('claude plugin marketplace update tiffin && claude plugin update tiffin@tiffin.');
+    for (const p of ['hermes', undefined]) { expect(line(p, SERVED)).not.toContain('curl'); expect(line(p, NEXT)).toBe(''); }
   });
 });

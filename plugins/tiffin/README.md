@@ -1,15 +1,14 @@
-# tiffin plugin
+# tiffin plugin (source)
 
-Claude Code (and Cowork) plugin: the tiffin MCP server a `make-page` skill (upload a web app you made to tiffin,
-where one link plays it for anyone) and a `see-it-play` skill (play the page in your own session on a phone screen,
-look at its frames beside a reference's, and make it again before it goes up).
+The source of the Claude Code plugin people install from the public repository
+[tiffin-club/tiffin-plugin](https://github.com/tiffin-club/tiffin-plugin). Change it here, never there:
 
-Install from this repository:
+1. Edit `plugins/tiffin/` (the skills) or `plugins/claude/` (the installer, the public README), raise `version` in
+   `.claude-plugin/plugin.json`, and run `npm run claude` in `app-shell`.
+2. The merge releases it: hermes.tiffin.club serves the whole public repository as `/claude/tree.json`.
+3. The public repository's workflow copies it within the hour and commits what changed. Each commit is a new version, so
+   an install with auto-update takes it by itself; one without is told at connect, by `pluginNotice`
+   (`app-shell/src/claude/serve.ts`), when its version is behind.
 
-```
-/plugin marketplace add tiffin-club/tiffin
-/plugin install tiffin@tiffin
-```
-
-The first tool call opens tiffin's sign-in (Google) in the browser; tiffins made after that are in that person's Mine.
-The server is staging (`https://staging.tiffin.club/mcp`) until production is promoted; then change `.mcp.json`.
+What tiffin asks of a page, its tools and its limits are never written in a skill: they are on the MCP server
+(`app-shell/src/connector/frame.ts`), read live, so an install cannot be behind on them.

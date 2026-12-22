@@ -130,7 +130,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
   if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
   // The Claude Code plugin and its installer, on hermes alone (src/claude/serve.ts): curl -fsSL <origin>/claude/install.sh | sh
-  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, url.pathname) ?? new Response('Not found', { status: 404 });
   // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
   if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);

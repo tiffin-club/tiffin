@@ -127,7 +127,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `brand/` — wordmark assets
 - `tools/sound/` — `ingest-suno.mjs`: a sheet of sounds (one WAV) split, levelled and placed in `app-shell/web/public/sounds/`, and the catalog's `PRESENT` updated
 - `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
-- `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
+- `plugins/tiffin/` — source of the Claude plugin (tiffin MCP, make-page, see-it-play). People install it from the public `tiffin-club/tiffin-plugin`, which copies each release by itself; never edit it there. How: `plugins/tiffin/README.md`
 - `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
 
 ## Relationship to Campsite
