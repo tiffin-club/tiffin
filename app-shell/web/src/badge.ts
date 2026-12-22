@@ -36,10 +36,10 @@ export function inkOn(hex: string): '#fff' | '#1c1c1e' {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
 }
 
-/** A card's look: its page's picture, whole, where it has one, else the page's tint. Its name stands under it (Gallery.tsx). */
+/** A card's look: its page's picture where it has one, else the page's tint. How the picture lies in the card is the card's own (styles.css `.card`). */
 export function cardLook(p: { color: string; cover?: string }): CSSProperties {
   return p.cover
-    ? { '--tint': p.color, backgroundImage: `url("${p.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } as CSSProperties
+    ? { '--tint': p.color, backgroundImage: `url("${p.cover}")` } as CSSProperties
     : { '--tint': p.color } as CSSProperties;
 }
 

@@ -1,4 +1,4 @@
-import { SPEED, LAMBDA, WIDEN, SHIFT, CORE, WAVE_FADE, durationOf } from './wave.js';
+import { fitOf, SPEED, LAMBDA, WIDEN, SHIFT, CORE, WAVE_FADE, durationOf } from './wave.js';
 import { TEAR_MS, holeAt, pullOf } from './shield.js';
 
 /*
@@ -81,7 +81,8 @@ void main() {
     alpha = uFade * (1.0 - 0.5 * near * uOpen);
   }
   vec2 q = clamp(s - uCard.xy, vec2(0.0), uCard.zw);
-  vec4 c = uHasTex > 0.5 ? texture2D(uTex, (q - uFit.xy) / uFit.zw) : vec4(uTint, 1.0);
+  vec2 uv = (q - uFit.xy) / uFit.zw, off = abs(uv - 0.5);
+  vec4 c = uHasTex > 0.5 && max(off.x, off.y) < 0.5005 ? texture2D(uTex, uv) : vec4(uTint, 1.0);
   gl_FragColor = vec4(c.rgb * light * alpha * c.a, alpha * c.a);
 }`;
 
@@ -120,7 +121,9 @@ function ready(): GL | null {
   return gl;
 }
 
-/** The card's picture, as its CSS has it (badge.ts cardLook: cover, centre top), or null for a card that is its colour. */
+const wholeIn = (el: HTMLElement): boolean => getComputedStyle(el).backgroundSize === 'contain';
+
+/** The card's picture, or null for a card that is its colour. */
 const urlOf = (el: HTMLElement): string | null => /url\(["']?([^"')]+)["']?\)/.exec(el.style.backgroundImage || getComputedStyle(el).backgroundImage)?.[1] ?? null;
 /** Starts loading a card's picture, so a press finds it ready (the browser has it already: the card shows it). */
 export function prime(el: HTMLElement): Pic | null {
@@ -141,7 +144,7 @@ const tintOf = (el: HTMLElement): [number, number, number] => {
 /** What one draw needs. Positions are in the canvas's CSS pixels. */
 type Scene = {
   card: DOMRect | { x: number; y: number; width: number; height: number }; size: { w: number; h: number }; tap: { x: number; y: number };
-  pic: Pic | null; tint: [number, number, number]; seed: [number, number, number];
+  pic: Pic | null; whole: boolean; tint: [number, number, number]; seed: [number, number, number];
   ripple?: { t: number; reach: number; life: number }; pull?: number; hole?: { r: number; open: number; fade: number }; over?: boolean;
 };
 function draw(s: Scene): void {
@@ -158,8 +161,7 @@ function draw(s: Scene): void {
     try { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, s.pic.img); texOf = s.pic.url; } catch { texOf = ''; s.pic.ready = false; return; }
   }
   const cw = s.card.width, ch = s.card.height;
-  let fit = [0, 0, cw, ch];
-  if (has && s.pic) { const iw = s.pic.img.naturalWidth, ih = s.pic.img.naturalHeight, k = Math.max(cw / iw, ch / ih); fit = [(cw - iw * k) / 2, 0, iw * k, ih * k]; }
+  const fit = has && s.pic ? fitOf(cw, ch, s.pic.img.naturalWidth, s.pic.img.naturalHeight, s.whole) : [0, 0, cw, ch];
   g.uniform1i(loc.uTex!, 0); g.uniform1f(loc.uHasTex!, has && texOf ? 1 : 0); g.uniform3f(loc.uTint!, ...s.tint);
   g.uniform2f(loc.uSize!, s.size.w, s.size.h); g.uniform4f(loc.uCard!, s.card.x, s.card.y, cw, ch); g.uniform4f(loc.uFit!, fit[0]!, fit[1]!, fit[2]!, fit[3]!);
   g.uniform2f(loc.uTap!, s.tap.x, s.tap.y); g.uniform3f(loc.uSeed!, ...s.seed);
@@ -187,7 +189,7 @@ function lay(on: HTMLElement | null): void {
 export function ripple(el: HTMLElement, x: number, y: number, reach: number): void {
   live?.stop();
   if (!ready()) return;
-  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), seed = seedOf(), life = durationOf(reach), t0 = performance.now();
+  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), whole = wholeIn(el), seed = seedOf(), life = durationOf(reach), t0 = performance.now();
   let frame = 0, on = true;
   const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); } };
   const me = { stop };
@@ -199,7 +201,7 @@ export function ripple(el: HTMLElement, x: number, y: number, reach: number): vo
     if (!pic || pic.ready) {
       const w = el.offsetWidth, h = el.offsetHeight;
       lay(over ?? el);
-      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, ripple: { t, reach, life }, over: Boolean(over) });
+      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, whole, tint, seed, ripple: { t, reach, life }, over: Boolean(over) });
     }
     frame = requestAnimationFrame(tick);
   };
@@ -212,7 +214,7 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
   const none: Hold = { depth: () => undefined, tear: () => undefined, drop: () => undefined };
   live?.stop();
   if (!ready()) return none;
-  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), seed = seedOf();
+  const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), whole = wholeIn(el), seed = seedOf();
   let pull = 0, on = true, frame = 0;
   const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); } };
   const me = { stop };
@@ -225,7 +227,7 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
       // Inside the card, which sinks by a transform: its own unscaled box, so the canvas sinks with it.
       const w = el.offsetWidth, h = el.offsetHeight;
       lay(over ?? el);
-      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, tint, seed, pull, over: Boolean(over) });
+      draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, whole, tint, seed, pull, over: Boolean(over) });
     },
     tear: () => {
       if (!on || (pic && !pic.ready)) { stop(); return; }
@@ -239,7 +241,7 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
         if (!on) return;
         const t = now - t0, u = Math.min(1, t / TEAR_MS);
         if (u >= 1) { stop(); return; }
-        draw({ card, size: { w: W, h: H }, tap, pic, tint, seed, pull: from * (1 - u), hole: { r: holeAt(t, reach), open: u, fade: 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4 }, over: Boolean(over) });
+        draw({ card, size: { w: W, h: H }, tap, pic, whole, tint, seed, pull: from * (1 - u), hole: { r: holeAt(t, reach), open: u, fade: 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4 }, over: Boolean(over) });
         frame = requestAnimationFrame(tick);
       };
       tick(t0);
