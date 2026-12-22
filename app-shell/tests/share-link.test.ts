@@ -18,8 +18,8 @@ describe('a page a link names, that no feed brought', () => {
     expect(app).toMatch(/if \(a && 'page' in a\) named\.current = \{ page: a\.page, own: a\.own \};/);
     expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(\(was\) => stand\(ordered \?\? was, false\)\);/);
   });
-  it('a person\'s page in the Lounge has no comments (they take store pages only)', () => {
-    expect(app).toMatch(/const commentable = page && on === 'lounge' && !page\.id\.startsWith\('pg_'\);/);
+  it('a person\'s page is talked about while it is in the Lounge, and nowhere else (owner 12-22)', () => {
+    expect(app).toMatch(/const commentable = page && \(page\.id\.startsWith\('pg_'\) \? inLounge : /);
   });
   it('a link to a page that is gone says so, instead of landing on another page without a word', () => {
     expect(app).toMatch(/else \{ notify\(\{ title: 'That page is gone' \}\); lift\.current\?\.now\(\); \}/);
