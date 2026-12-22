@@ -18,11 +18,19 @@ const Face = ({ name, picture, size }: { name: string; picture: string; size: nu
   ? <img className="c-face" style={{ width: size, height: size }} src={picture} alt="" referrerPolicy="no-referrer" />
   : <span className="c-face" style={{ width: size, height: size, fontSize: size * .42 }}>{name.charAt(0).toUpperCase()}</span>;
 
-export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
+/** What was begun and not sent, by page: turning to the next work and back finds it, and a new release waits for it. */
+const drafts = new Map<string, string>();
+export const drafting = (): boolean => drafts.size > 0;
+/** Beside the stage: how long a work stays on it before its comments are asked for, and how often they are asked again. */
+const RESTS = 250, AGAIN = 20_000;
+
+/** A sheet over the page; or `docked`, a column beside the stage that stays while the works turn, its field at the head as on a computer. */
+export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false }: { docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => drafts.get(page.id) ?? '');
+  useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); }, [draft]);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -32,14 +40,14 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
   const [up, setUp] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   // Down with the finger to close, as the grip says (sheet.ts); the × and Escape stay.
-  useDragToClose(panel, list, onClose);
+  useDragToClose(panel, list, onClose, docked);
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   useEffect(() => { setArmed(false); }, [menu]);
   // With the keys up, the panel's foot rests on them (keyboard.ts lift).
   useEffect(() => {
     const vv = window.visualViewport, el = panel.current;
-    if (!vv || !el) return;
+    if (!vv || !el || docked) return;
     let calm = Math.max(innerHeight, vv.height);
     const follow = (): void => {
       const typing = document.activeElement === field.current;
@@ -54,16 +62,22 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
     field.current?.addEventListener('focus', follow); field.current?.addEventListener('blur', follow);
     return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); };
   }, []);
-  const take = (t: Thread): void => { setThread(t); onCount(t.count); };
+  /** Each answer to the person's own act, so a list asked for before it is not laid over it. */
+  const acts = useRef(0);
+  const take = (t: Thread): void => { acts.current++; setThread(t); onCount(t.count); };
   // An unread list is asked again, never shown as an empty one.
   useEffect(() => {
     let on = true, t = 0;
     const go = (): void => { api.comments(page.id).then((r) => { if (on) take(r); }, () => { if (on) t = window.setTimeout(go, 3000); }); };
-    go();
-    return () => { on = false; clearTimeout(t); };
+    if (docked) t = window.setTimeout(go, RESTS); else go();
+    // Left open beside the stage, it hears what others say meanwhile.
+    const again = docked ? window.setInterval(() => { if (document.hidden) return; const n = acts.current; void api.comments(page.id).then((r) => { if (on && n === acts.current) take(r); }, () => undefined); }, AGAIN) : 0;
+    return () => { on = false; clearTimeout(t); clearInterval(again); };
   }, [page.id]);
   // Escape closes the sheet before the app hears it, as More's does.
+  // Beside the stage it covers nothing: Escape is the app's, which shuts it in its turn (App.tsx).
   useEffect(() => {
+    if (docked) return;
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
@@ -118,13 +132,29 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
         </div></>}
     </div>
   </div>;
+  const compose = <>
+    {to && <div className="c-to"><span>@{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
+    <div className="c-compose">
+      {me ? <Face name={me.name} picture={me.picture} size={36} /> : <span className="c-face" style={{ width: 36, height: 36 }}><Person /></span>}
+      <div className="c-field">
+        {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
+        <input ref={field} type="text" enterKeyHint="send" maxLength={500} placeholder={to ? 'Add a reply…' : 'Add a comment…'} aria-label="Add a comment" value={draft} autoFocus={write}
+          readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }}
+          onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void post(); }} />
+        {draft.trim() && <button className="tap c-send" type="button" aria-label="Post" onClick={() => void post()}><Send /></button>}
+      </div>
+    </div>
+  </>;
   return <>
-    <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />
-    <section ref={panel} className="comments" role="dialog" aria-label="Comments">
-      <i className="sheet-grip" aria-hidden="true" />
+    {!docked && <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />}
+    <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined}>
+      {!docked && <i className="sheet-grip" aria-hidden="true" />}
       <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
         <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>
-      <div className="c-chips"><button className="tap" type="button" aria-pressed={sort === 'top'} onClick={() => setSort('top')}>Top</button><button className="tap" type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button></div>
+      {docked && <p className="c-of">{page.title}</p>}
+      {docked && compose}
+      {/* An order to choose only where there are two to put in order. */}
+      {items.length > 1 && <div className="c-chips"><button className="tap" type="button" aria-pressed={sort === 'top'} onClick={() => setSort('top')}>Top</button><button className="tap" type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button></div>}
       <div ref={list} className="c-list" aria-busy={thread === null}>
         {items.map((c) => <div key={c.id} className="c-thread">
           {row(c, c, false)}
@@ -132,17 +162,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn }: { page: P
           {open[c.id] && c.replies.map((r) => row(r, c, true))}
         </div>)}
       </div>
-      {to && <div className="c-to"><span>@{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
-      <div className="c-compose">
-        {me ? <Face name={me.name} picture={me.picture} size={36} /> : <span className="c-face" style={{ width: 36, height: 36 }}><Person /></span>}
-        <div className="c-field">
-          {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
-          <input ref={field} type="text" enterKeyHint="send" maxLength={500} placeholder={to ? 'Add a reply…' : 'Add a comment…'} aria-label="Add a comment" value={draft}
-            readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void post(); }} />
-          {draft.trim() && <button className="tap c-send" type="button" aria-label="Post" onClick={() => void post()}><Send /></button>}
-        </div>
-      </div>
+      {!docked && compose}
     </section>
   </>;
 }

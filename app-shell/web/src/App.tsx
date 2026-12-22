@@ -41,7 +41,7 @@ import { feel } from './feel.js';
 import type { Tap } from './wave.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
-import { Comments } from './Comments.js';
+import { Comments, drafting } from './Comments.js';
 import { addressOf, linkOf } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
@@ -217,6 +217,11 @@ export function App(): JSX.Element {
   const [more, setMore] = useState(false);
   // Whether the comments of the page on stage, or of the card whose rail was up, are open.
   const [said, setSaid] = useState(false);
+  /** Beside the stage (posture.ts) the comments are a column and not a sheet: shut until asked for, and then with whatever
+   * work is on stage. 'write': opened by the slash, straight into its field. */
+  const [column, setColumn] = useState<false | 'read' | 'write'>(false);
+  /** The Lounge's work on stage (InPlace.tsx). */
+  const [stand, setStand] = useState<string | null>(null);
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
   const [maker, setMaker] = useState<string | null>(null);
   useEffect(() => { document.body.toggleAttribute('data-maker', Boolean(maker)); }, [maker]);
@@ -438,7 +443,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     const read = (): Promise<string | null> => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json() as Promise<{ release?: string | null }>).then((b) => b.release ?? null, () => null);
     void read().then((r) => { opened.current = r; });
-    const back = (): void => { if (document.visibilityState !== 'visible') return; void read().then((r) => { if (staleOf(opened.current, r) && calm.current) location.reload(); }); };
+    const back = (): void => { if (document.visibilityState !== 'visible') return; void read().then((r) => { if (staleOf(opened.current, r) && calm.current && !drafting()) location.reload(); }); };
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
@@ -448,14 +453,21 @@ export function App(): JSX.Element {
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';
   useEffect(() => { if (open) localStorage.setItem(TALKED, '1'); }, [open]);
+  // One column beside the stage: the agents' panel and the comments take turns in it.
+  useEffect(() => { if (open) setColumn(false); }, [open]);
+  // Turned on its side with the sheet up, a tablet has room beside the work: the sheet becomes the column.
+  useEffect(() => { if (panel && said) { setSaid(false); setColumn('read'); } }, [panel]);
+  /** The slash, and Escape, for the comments of the work on stage (set below, where that work is known). */
+  const slash = useRef<() => boolean>(() => false), shut = useRef<() => boolean>(() => false);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
       // In Focus the keys are the page's: Escape only leads out of it (the focus listener below), and Ctrl or Cmd with ← → turns to the next work.
       // P1-4 (audit 12-21): with the app's own window focused (the rail, or nothing), the page hears no key, so a plain ← → is the app's too.
       if (focusNow.current) { if ((across(e) || !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
+      if (e.key === 'Escape' && curtain === 'closed' && shut.current()) return;
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: false }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
-      else if (did === 'open') { e.preventDefault(); setCurtain('open'); }
+      else if (did === 'open' && slash.current()) e.preventDefault();
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
@@ -550,7 +562,13 @@ export function App(): JSX.Element {
   const sheet = useRef(false); sheet.current = more || said || sheetOf !== null;
   useEffect(() => {
     if (!focus) return;
-    const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !sheet.current) { e.stopImmediatePropagation(); setFocused(null); } };
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !sheet.current) {
+        e.stopImmediatePropagation();
+        // From within the column beside it, it shuts the column; from anywhere else it leads out of Focus.
+        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else setFocused(null);
+      }
+    };
     addEventListener('keydown', esc, true);
     const undo = backCloses(() => setFocused(null));
     return () => { removeEventListener('keydown', esc, true); undo(); };
@@ -664,15 +682,25 @@ export function App(): JSX.Element {
   const inLounge = page ? isIn(page) : false;
   // What people say is under every page the Lounge shows, the person's own among them (src/marks/comments.ts `open`).
   const commentable = page && (page.id.startsWith('pg_') ? inLounge : on === 'lounge');
-  const talk = page && commentable ? { count: counts[page.id] ?? page.comments ?? 0, onOpen: () => setSaid(true) } : undefined;
+  const countOf = (p: PageInfo): number => counts[p.id] ?? p.comments ?? 0;
+  const turnColumn = (): void => { setCurtain('closed'); setColumn((c) => (c ? false : 'read')); };
+  const talk = page && commentable ? { count: countOf(page), onOpen: () => (panel ? turnColumn() : setSaid(true)) } : undefined;
+  /** The work the column beside the stage is about: Focus's, or the Lounge's on stage; none on Mine. */
+  const about = closed ? undefined : focused ? (commentable ? page : undefined) : tab === 'lounge' ? lounge.find((p) => p.id === stand) : undefined;
+  const beside = Boolean(panel && column && about && curtain === 'closed' && !profile && !maker);
+  shut.current = () => { if (beside) setColumn(false); return beside; };
+  slash.current = () => { if (!about) return false; setColumn('write'); document.querySelector<HTMLInputElement>('.comments input')?.focus(); return true; };
+  const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
+  const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
+  const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
   return <div className="app" data-focus={focus ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={focus && !chrome && !more && !said && !sheetOf ? 'off' : undefined}>
-    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
+    <div className="scene" data-behind={stage === 'pushed' ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} onMaker={setMaker} featured={featured} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
@@ -689,7 +717,7 @@ export function App(): JSX.Element {
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={closed ? 'none' : tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
@@ -715,7 +743,8 @@ export function App(): JSX.Element {
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit} docked={panel > 0} state={curtain} steps={steps} turns={turns} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
-    {said && page && <Comments page={page} me={me?.person ? { name: me.person.name, picture: me.person.picture } : null} onClose={() => setSaid(false)} onCount={(n) => setCounts((c) => ({ ...c, [page.id]: n }))} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
+    {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
+    {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
