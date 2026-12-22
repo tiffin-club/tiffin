@@ -1,6 +1,6 @@
 /*
- * The sound catalog (CONTEXT.md, Sound): the app's own small set of sounds, shared by the app chrome and, through the
- * bridge, by pages. Pure data, held by tests, so the engine (web/src/sound/engine.ts), the synth fallback
+ * The sound catalog (CONTEXT.md, Sound): the app's own small set of sounds. Nothing plays it today: the app is silent
+ * (tests/sound-off.test.ts), and a page brings its own sound (SOUND_NOTE). Pure data, held by tests, so the engine (web/src/sound/engine.ts), the synth fallback
  * (src/sound/synth.ts) and the ingest tool (tools/sound/ingest-suno.mjs) agree on the same names.
  *
  * The register is tactile foley: a paper page turned, a wooden lid closed, a ceramic cup set down. Short, dry, quiet.
@@ -29,8 +29,11 @@ export const fileOf = (slot: string): string => (isAmbience(slot) ? AMBIENCE_DIR
 export const isSfx = (v: unknown): v is Sfx => typeof v === 'string' && (SFX as readonly string[]).includes(v);
 export const isAmbience = (v: unknown): v is Ambience => typeof v === 'string' && (AMBIENCE as readonly string[]).includes(v);
 
-/** What a page maker is told of the sound it may ask for (the app plays it: quiet, and never when muted). Carried with the kit's note. */
-export const SOUND_NOTE = `Optional sound, never required: window.tiffin.sound(name, volume from 0 to 1) plays one short quiet foley sound of the app's own (${SFX.join(', ')}); window.tiffin.ambience(mood) keeps a quiet air (${AMBIENCE.join(', ')}, or 'off') while the page is on stage. They are heard only once the person has touched the app and never when it is muted, so the page works without them. Use them for a tap or a turn, never for music or a loop.`;
+/**
+ * What a page maker is told of sound: the page's own. The app is silent (tests/sound-off.test.ts), so window.tiffin.sound
+ * and window.tiffin.ambience, which older pages call, are heard by nobody and are offered to nobody.
+ */
+export const SOUND_NOTE = `Optional sound, never required: a page's sound is its own, music and ambience as much as a tap's. It plays its own recordings (mp3 or m4a among its files, in an <audio> or decoded with fetch and decodeAudioData) or makes sound with Web Audio, from the person's first tap on, and it is heard on an iPhone whose silent switch is on. The page stands whole in silence.`;
 
 /** Loudness the ingest tool brings each kind of file to (LUFS), before the engine's own quiet level is applied. */
 export const LUFS = { sfx: -16, ambience: -24 } as const;
