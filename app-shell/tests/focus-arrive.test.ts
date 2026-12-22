@@ -13,6 +13,6 @@ describe('a page opened by its link opens in Focus', () => {
     expect(app).toMatch(/const wanted = useRef<string \| null>\(sharedPage\);/);
     expect(app).toMatch(/if \(want\) \{ wanted\.current = null; if \(line\.some\(\(p\) => p\.id === want\)\) setFocused\(\{ line: bayOf\(want\), id: want \}\);/);
     // The curtain or the profile laid over it ends Focus; More and the comments are the page's own and keep it.
-    expect(app).toMatch(/if \(curtain !== 'closed' \|\| profile\) setFocused\(null\);/);
+    expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
   });
 });

@@ -62,8 +62,13 @@ async function answer(id: string, m: Said, to: Window): Promise<void> {
   to.postMessage({ tiffin: 'answer', n: m.n, ok, body }, '*');
 }
 
+/** How long a new version takes to come in over the one playing (styles.css `[data-coming]`). */
+const SWAP_MS = 360;
+/** How long after it was let go of a frame's own last word may still come. */
+const LET_GO_MS = 1000;
+
 /** What the foot asks of the pages: a step on or back as a key takes it, or the page a dot names. */
-export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void };
+export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void) => void };
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
@@ -204,6 +209,24 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     };
     return offersOf<HTMLIFrameElement>(id).filter((el) => el.isConnected && el.closest('.face')?.hasAttribute('data-on')).sort((a, b) => seen(b) - seen(a))[0];
   };
+  /*
+   * The page on stage changed while it plays (Hermes answered, or an earlier change was brought back). The new version loads
+   * unseen over the one playing, which stays as it stands, and comes in once it has drawn: no reload, no cover, no blink.
+   * `was`: this stage's own frame before it; none where the page playing is a card's own frame (inplace.ts).
+   */
+  const [swap, setSwap] = useState<{ id: string; n: number; was: { n: number; src: string } | null; card: HTMLIFrameElement | null; done?: () => void } | null>(null);
+  const swapRef = useRef(swap); swapRef.current = swap;
+  const turns = useRef<Record<string, number>>({}), letGo = useRef<Record<string, number>>({});
+  const freshen = (id: string, v: number, done?: () => void): void => {
+    if (current?.id !== id) return;
+    const on = swapRef.current?.id === id ? swapRef.current : null, n = turns.current[id] ?? 0, card = takenNow() === id ? frames.current[id] ?? null : null;
+    const was = on ? on.was : card ? null : { n, src: srcOf(current) };
+    turns.current[id] = n + 1;
+    srcs.current[id] = playSrc(id, current.key, now, v);
+    // The old frame drew; the new one has not, and is not shown until it says so.
+    setDrew((d) => new Map([...d].filter(([k]) => k !== id)));
+    setSwap({ id, n: n + 1, was, card: on ? on.card : card, ...(done ? { done } : {}) });
+  };
   const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
   /** How the taken frame stands this render: the pose its own frame here would have (a turn's slide, pose, fold), copied onto it. */
   const takenLook = useRef<CSSProperties | null>(null);
@@ -258,7 +281,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
+  if (hand) hand.current = { key, fresh: freshen, to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -341,6 +364,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
   };
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
   useEffect(() => giveBack, []);
+  // The new version has drawn: it is shown over the old one, which goes once it is covered.
+  const came = Boolean(swap && drawn(drew, swap.id, frames.current[swap.id]));
+  useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
+  useEffect(() => {
+    if (!swap || !came) return;
+    const t = window.setTimeout(() => {
+      // A card's frame under it goes back to its card. The stage keeps its place, with no coming in again (styles.css player-in).
+      if (swap.card) { const s = stage.current?.closest<HTMLElement>('.player-stage'); if (s) s.style.animation = 'none'; swap.card.style.cssText = ''; takenLook.current = null; take(null); }
+      letGo.current[swap.id] = Date.now(); setSwap(null); swap.done?.();
+    }, SWAP_MS);
+    return () => clearTimeout(t);
+  }, [swap, came]);
   // Every render, the taken frame stands as its own frame here would: still, or sliding, posed or folded through a turn.
   useLayoutEffect(() => {
     const id = takenNow(), el = id ? frames.current[id] : undefined, look = takenLook.current;
@@ -490,6 +525,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
       // the window the frame had, which may no longer be the frame's: it is known by the page it names.
       if (m?.tiffin === 'left' && typeof m.page === 'string') {
         const f = Object.hasOwn(frames.current, m.page) ? frames.current[m.page] : undefined;
+        // The version before, taken out by the app as the new one came in, says it left too: nothing is put back for it.
+        if (f && e.source !== f.contentWindow && Date.now() - (letGo.current[m.page] ?? 0) < LET_GO_MS) return;
         if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) f.src = srcs.current[m.page]!;
         return;
       }
@@ -622,7 +659,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
             : { transform: `translate${axis.toUpperCase()}(calc(${(i - at) * 100}% + ${drag}px))`, background: p.color || undefined };
       if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
-        {holds(p.id) ? null : <iframe ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
+        {swap?.id === p.id && swap.was && <iframe key={swap.was.n} src={swap.was.src} title="" sandbox="allow-scripts allow-pointer-lock" tabIndex={-1} aria-hidden="true" style={{ ...look, pointerEvents: 'none' }} />}
+        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered ? 0 : -1} aria-hidden={i !== at || covered}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
@@ -639,7 +677,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     })}
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
-    {current && <div className="wait" aria-hidden="true" data-gone={drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
+    {current && <div className="wait" aria-hidden="true" data-gone={swap?.id === current.id || drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;
 }

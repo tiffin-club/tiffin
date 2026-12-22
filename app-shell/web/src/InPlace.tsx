@@ -76,6 +76,8 @@ export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageI
   }, [staged, shown, mine, quiet]);
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
-  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
+  // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
+  // leaves Focus undid it: the card said the new version and showed the one before (12-22).
+  return <iframe key={version ?? 0} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
     data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }} />;
 }

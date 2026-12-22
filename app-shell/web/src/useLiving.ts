@@ -11,6 +11,7 @@ export interface Living {
   /** Null until the server has answered once; it stays null where the server has no such list. */
   items: LivingItem[] | null; order: string[]; seen: SeenTo;
   /** The person has the page in front of them: it stops standing out at once. */ look: (id: string) => void;
+  /** The page changed in front of them (StageTalk.tsx): seen as it is now, its new line in its place. */ again: (id: string) => Promise<void>;
   /** Kept long enough to be seen: the server is told. */ tell: (id: string) => void;
   has: (id: string) => boolean;
   /** Keeps a page here, or lets it go; false where the server refused, and the screen is put back. */ keep: (id: string, on: boolean, key?: string | null) => Promise<boolean>;
@@ -44,6 +45,7 @@ export function useLiving(on: boolean, awake: boolean): Living {
   const at = (id: string): LivingItem | undefined => now.current.items?.find((i) => i.id === id);
   const look = useCallback((id: string): void => { const c = at(id)?.change_id; if (c) setSeen((s) => ((s[id] ?? 0) >= c ? s : { ...s, [id]: c })); }, []);
   const tell = useCallback((id: string): void => { if (at(id)) void api.seen(id); }, []);
+  const again = useCallback(async (id: string): Promise<void> => { if (!at(id)) return; await api.seen(id); await since(false); look(id); }, []);
   const has = (id: string): boolean => Boolean(items?.some((i) => i.id === id));
   const keep = useCallback(async (id: string, yes: boolean, key?: string | null): Promise<boolean> => {
     const was = now.current.items ?? [];
@@ -52,5 +54,5 @@ export function useLiving(on: boolean, awake: boolean): Living {
     if (ok) await whole(); else put(was, false);
     return ok;
   }, []);
-  return { items, order, seen, look, tell, has, keep };
+  return { items, order, seen, look, again, tell, has, keep };
 }

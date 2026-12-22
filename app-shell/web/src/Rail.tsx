@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { Bubble, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
+import { Bubble, Canopy, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { arriveMs, type Tap } from './wave.js';
 
@@ -9,7 +9,8 @@ import { arriveMs, type Tap } from './wave.js';
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, arrive }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive }: {
+  /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
@@ -46,6 +47,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
     {onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick={onOpen}><Focus /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" title="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
+    {onTalk && <button className="tap" type="button" data-bare aria-label="Change with Hermes" title="Change with Hermes" onClick={onTalk}><Canopy size={26} /></button>}
     <button className="tap" type="button" data-bare aria-label="More" title="More" onClick={onMore}><More /></button>
   </div>;
 }

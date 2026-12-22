@@ -51,7 +51,7 @@ describe('the Lounge plays in place', () => {
   });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts); still no autoplay.
-    expect(strip).toMatch(/<iframe ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
+    expect(strip).toMatch(/<iframe key=\{version \?\? 0\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
     expect(strip).not.toMatch(/className="card-live"[^>]*allow="[^"]*autoplay/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
