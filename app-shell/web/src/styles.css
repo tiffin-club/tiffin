@@ -213,7 +213,7 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
-.place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 420px; height: 44px; margin: 0 auto; display: flex; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
+.place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; height: 44px; margin: 0 auto; display: flex; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
 .place-way { flex: none; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; color: inherit; touch-action: manipulation; }
 .place-way[data-step='1'] { flex-direction: row-reverse; }
 .place-way[data-step='1'] svg { transform: scaleX(-1); }
