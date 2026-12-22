@@ -2,8 +2,20 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExtern
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { liveOf, offer, onTake, playSrc, takenFrame, versionOf, withdraw } from './inplace.js';
-import { boxOf, safeQuery, type Mark } from './safe.js';
+import { boxOf, safeQuery, type Mark, type Safe } from './safe.js';
 import { deviceInsets } from './stage.js';
+
+/** The header's way back after Focus (styles.css `.app[data-focus] .header`, 360 ms), and a little. */
+const HEADER_BACK_MS = 420;
+
+/** The box the card's name, its maker and the header leave free of a card's page. */
+function measure(slot: HTMLElement): Safe {
+  const at = slot.getBoundingClientRect(), marks: Mark[] = [];
+  const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(); marks.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height, edge }); };
+  add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
+  document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
+  return boxOf(marks, at.width, at.height, deviceInsets());
+}
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
@@ -48,14 +60,20 @@ export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageI
   const anchor = useRef<HTMLElement>(null);
   const [box, setBox] = useState<string | null>(null);
   useLayoutEffect(() => {
-    if (!run || box) return;
-    const slot = anchor.current?.parentElement; if (!slot) return;
-    const at = slot.getBoundingClientRect(), marks: Mark[] = [];
-    const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(); marks.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height, edge }); };
-    add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
-    document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
-    setBox(safeQuery(boxOf(marks, at.width, at.height, deviceInsets())));
+    const slot = run && !box ? anchor.current?.parentElement : null;
+    if (slot) setBox(safeQuery(measure(slot)));
   }, [run, box]);
+  // Told again whenever that box may have moved: back from Focus (which told it the whole screen, Pages.tsx), beside a column
+  // that came or went, once a cover is off, and as it comes on stage. Again once the header has come back to its place.
+  useEffect(() => {
+    const f = frame.current, slot = f?.parentElement;
+    if (staged !== 0 || !shown || mine || !f || !slot) return;
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...measure(slot) }, '*'); };
+    tell();
+    const t = window.setTimeout(tell, HEADER_BACK_MS), ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
+    ro?.observe(slot);
+    return () => { clearTimeout(t); ro?.disconnect(); };
+  }, [staged, shown, mine, quiet]);
   if (!run) return null;
   if (!box) return <i ref={anchor} hidden />;
   return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
