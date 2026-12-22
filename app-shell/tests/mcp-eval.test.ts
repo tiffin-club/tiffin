@@ -6,7 +6,7 @@ import { d1 } from './d1.js';
 // @ts-expect-error: a plain module of the eval runner (tools/mcp-eval), with no types
 import { runAll, zip } from '../../tools/mcp-eval/run.mjs';
 // @ts-expect-error: as above
-import { SCENARIOS, answerOf } from '../../tools/mcp-eval/scenarios.mjs';
+import { SCENARIOS, answerOf, page } from '../../tools/mcp-eval/scenarios.mjs';
 
 /*
  * The MCP eval (tools/mcp-eval) runs on a twin against the live connector; here it runs against the connector's own code,
@@ -38,7 +38,7 @@ function eyes(): Fetcher {
       errors: throws ? ["TypeError: null is not an object (evaluating 'c.getContext')"] : [], asked: page.includes('example.com') ? ['https://example.com/tides.json'] : [] };
     return Response.json({ outs: b.loads.map((l) => l.viewport.width === 390 ? phone
       : l.viewport.width === 1440 ? { ok: true, outputs: [null, column ? { span: 0.3, from: 0, to: 430 } : { span: 0.96, from: 20, to: 1420 }, []] }
-        : { ok: true, outputs: [null, column && l.viewport.width >= 600 ? [OVER] : [], null, []] }) });
+        : { ok: true, outputs: [null, column && l.viewport.width >= 600 && l.viewport.width <= 1100 ? [OVER] : [], null, []] }) });
   } } as unknown as Fetcher;
 }
 
@@ -70,6 +70,11 @@ describe('the MCP eval, run against the connector\'s own code', () => {
     expect(by['fix-from-advice']).toEqual({ before: { tablet: 3, web: 1 }, after: { tablet: 0, web: 0 } });
     expect(by['upload-clean']).toMatchObject({ link_in_structured: true, devices: true, phone: 'ok', tablet: 'ok', web: 'ok' });
     expect(made.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the column fixture spills only between a phone and the web, so the web is measured for its column alone', () => {
+    // Staging 12-22: with the 150 px title on every wide screen too, the web's front spanned 81% and WIDE_COLUMN was never said.
+    expect(page('screens')).toContain('@media (min-width:600px) and (max-width:1100px)');
   });
 
   it('zips a built folder as a twin unzips it', () => {
