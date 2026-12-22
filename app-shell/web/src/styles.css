@@ -231,6 +231,8 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .place-on b { font-size: 13px; line-height: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place-on > span { display: flex; justify-content: center; gap: 6px; font-size: 11px; line-height: 14px; font-weight: 500; color: rgba(255, 255, 255, .82); font-variant-numeric: tabular-nums; }
 .place-on em { min-width: 0; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A page's own words are never under them: they stand up as far as those need (safe.ts footUp). */
+.focus-exit, .place { translate: 0 calc(-1 * var(--foot-up, 0px)); }
 .app[data-chrome='off'] .place { opacity: 0; pointer-events: none; transition-duration: 240ms; }
 .app[data-chrome='off'] .place:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .app[data-focus]:not([data-chrome='off']) .rail { transition: opacity 160ms var(--ease); }

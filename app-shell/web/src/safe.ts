@@ -35,6 +35,22 @@ export function boxOf(marks: readonly Mark[], width: number, height: number, dev
   return { top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom), left: Math.round(box.left) };
 }
 
+/** How far up a mark of Focus's foot may stand, and the room it keeps from a page's words. */
+export const FOOT_UP_MAX = 220;
+const FOOT_GAP = 8;
+type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * How far a mark of Focus's foot (✕, the page's name) stands up so that it lies on none of the page's words: for a page that
+ * keeps no safe box, which is never moved itself. The least that clears them all; none where nothing within reach would.
+ */
+export function footUp(mark: Rect, words: readonly Rect[]): number {
+  const over = words.filter((w) => [w.x, w.y, w.w, w.h].every(Number.isFinite) && w.w > 0 && w.h > 0 && w.x < mark.x + mark.w && w.x + w.w > mark.x);
+  const on = (up: number): boolean => over.some((w) => w.y < mark.y - up + mark.h && w.y + w.h > mark.y - up);
+  if (!on(0)) return 0;
+  return over.map((w) => Math.ceil(mark.y + mark.h - w.y + FOOT_GAP)).filter((u) => u > 0 && u <= FOOT_UP_MAX).sort((a, b) => a - b).find((u) => !on(u)) ?? 0;
+}
+
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {
   return [s.top, s.right, s.bottom, s.left].join(',');
