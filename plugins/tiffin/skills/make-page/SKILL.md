@@ -5,13 +5,16 @@ description: Put a web app the person made with you on tiffin with the tiffin MC
 
 # Put a page on tiffin
 
-A page is one web app, played on one screen. It can be anything html can be: a game, a tool, a story, a 3D scene. tiffin
+A page is one web app, played on one screen. It can be anything html can be: a reported story, a game, a tool, a 3D scene. tiffin
 asks for no motion, no second face and no source link; what its check finds beyond the floor comes back as advice. It
 plays sandboxed, so it is built to stand alone.
 
 1. Read first, draw second. Gather the real material (facts, prices, places, photographs, clips) before writing the
    html. Nothing made up: if something cannot be read now, leave it out.
+   A page on a real subject tells its reader something true they did not know, and links the sources it was read from;
+   `find_capabilities` with kind `reading` says where a subject can be read.
 2. Write one html document. Lock it to the screen: `height: 100dvh`, safe-area padding, no sideways overflow.
+   A story longer than one screen scrolls down inside the page.
    Show a photograph whole, `object-fit: contain`, in front of a blurred, darkened copy of itself when its shape is far from the screen's (a wide photograph on a tall screen); when it is close, `object-fit: cover` with `object-position` put on the subject.
    Put words and figures that sit on a photograph on a dark scrim (a `linear-gradient` from `rgba(0,0,0,.7)` to transparent, or a translucent backdrop) so they keep 4.5:1 against it.
    The page is content inside the tiffin app, never the app: no bar fixed across the top, no ✕ or close button at the top right, no row of page dots, no pair of arrows at the sides, no small blurred glass buttons. The app draws those; the page draws only its subject.

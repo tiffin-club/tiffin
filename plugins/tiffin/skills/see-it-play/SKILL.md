@@ -53,20 +53,21 @@ tiffin anything.
    page runs longer than it needs to; a tool may rest until it is touched. The numbers say where to look, never whether
    the page is good.
 
-   1. The point: in three seconds on a phone, someone can say what this is and why it is worth their time. When they cannot, the page holds too much, not too little.
-   2. One subject, deep: people stay where there is a world to move in, a subject they can turn, open, follow or play. One thing to explore beats five shallow panels.
-   3. Real material: photographs, video, lit 3D and real data read as real; flat vector shapes standing in for the subject read as filler.
-   4. Colour from the subject: neon on black and palettes that fight read as generated; fewer colours, taken from the subject, read as made.
-   5. Density, not volume: a wall of words or screens of scrolling go unread; the one figure or sentence that carries the point stays.
-   6. It answers the hand: a finger or a key changes something at once.
-   7. Motion that means something: motion that shows change, order or cause is kept; motion for its own sake is noise.
-   8. Framed for tiffin: the subject fills its card and is meant to be seen in it.
-   9. Alive without a model: a page fed by a free public API is new every day; data frozen at making ages fast.
-   10. Worth coming back to: a tool or a game someone opens again is the best page.
-   11. Fast: it answers within a frame or two.
-   12. Readable words: words stay whole at line ends (Korean: word-break keep-all), and type is set, not defaulted.
+   1. The point: in three seconds on a phone, someone can say what this is and why it is worth their time. When they cannot, the point is buried or was never there.
+   2. Something learned: people leave a page on a real subject knowing something true they did not know, a figure, a date, a name, a reason, and can open its source.
+   3. One subject, deep: people stay where there is a world to move in, a subject they can turn, open, follow or play. One thing to explore beats five shallow panels.
+   4. Real material: photographs, video, lit 3D and real data read as real; flat vector shapes standing in for the subject read as filler.
+   5. Colour from the subject: neon on black and palettes that fight read as generated; fewer colours, taken from the subject, read as made.
+   6. Density, not volume: a wall of words on one screen goes unread; a story told a screen at a time, each screen with a point of its own, is read on.
+   7. It answers the hand: a finger or a key changes something at once.
+   8. Motion that means something: motion that shows change, order or cause is kept; motion for its own sake is noise.
+   9. Framed for tiffin: the subject fills its card and is meant to be seen in it.
+   10. Alive without a model: a page fed by a free public API is new every day; data frozen at making ages fast.
+   11. Worth coming back to: a tool or a game someone opens again, an issue whose next chapter they wait for.
+   12. Fast: it answers within a frame or two.
+   13. Readable words: words stay whole at line ends (Korean: word-break keep-all), and type is set, not defaulted.
 
-   Change it by taking away first: the extra panel, the decorative shape, the second colour, the paragraph. Then sharpen what is left.
+   Change it by taking away first: the extra panel, the decorative shape, the second colour, the sentence that says nothing. The facts and their sources stay. Then sharpen what is left.
 
    Play it again, and stop when the frames show what you meant, not when the page runs. If a difference stays because
    the session lacks a means (a 3D model, a texture, a sound), say which and what would close it.
