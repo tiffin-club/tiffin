@@ -1,21 +1,32 @@
 #!/bin/sh
-# tiffin for Claude Code: the tiffin MCP server and its make-page skill, as a plugin.
+# tiffin for Claude Code: the tiffin MCP server and its skills, from https://github.com/tiffin-club/tiffin-plugin.
 #
-#   curl -fsSL __TIFFIN_ORIGIN__/claude/install.sh | sh
+#   curl -fsSL __TIFFIN_INSTALL__ | sh
 #
-# It puts the plugin's files in ~/.tiffin/claude (a marketplace of one plugin, from this host), adds that marketplace to
-# Claude Code and installs the plugin for this user. Run it again to update. The first tiffin tool call signs you in.
+# It adds that repository to Claude Code as the marketplace "tiffin", installs the plugin for this user, and turns on
+# auto-update for that one marketplace in your Claude Code settings, so later versions arrive by themselves (turn it off
+# in /plugin, Marketplaces). An older install from ~/.tiffin is replaced. The first tiffin tool call signs you in.
 set -eu
 
-ORIGIN="__TIFFIN_ORIGIN__"
-command -v curl >/dev/null || { echo "curl is needed" >&2; exit 2; }
+PLUGIN="__TIFFIN_PLUGIN__"
+REPO="https://github.com/tiffin-club/tiffin-plugin.git"
+SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 command -v claude >/dev/null || { echo "Claude Code is needed: https://claude.com/claude-code" >&2; exit 2; }
-DIR="${TIFFIN_HOME:-$HOME/.tiffin}/claude"
 
-for f in .claude-plugin/marketplace.json tiffin/.claude-plugin/plugin.json tiffin/.mcp.json tiffin/skills/make-page/SKILL.md tiffin/skills/see-it-play/SKILL.md tiffin/skills/see-it-play/scripts/frames.mjs; do
-  mkdir -p "$DIR/$(dirname "$f")"
-  curl -fsSL "$ORIGIN/claude/$f" -o "$DIR/$f"
-done
+claude plugin marketplace add "$REPO"
+claude plugin marketplace update tiffin >/dev/null
+claude plugin install "$PLUGIN@tiffin"
+claude plugin update "$PLUGIN@tiffin"
 
-claude plugin marketplace add "$DIR" >/dev/null 2>&1 || claude plugin marketplace update tiffin-hermes >/dev/null
-claude plugin install tiffin@tiffin-hermes
+# The install before this one: a copy in ~/.tiffin/claude, which never updated by itself.
+if claude plugin uninstall tiffin@tiffin-hermes >/dev/null 2>&1; then echo "Replaced the older tiffin@tiffin-hermes."; fi
+claude plugin marketplace remove tiffin-hermes >/dev/null 2>&1 || true
+
+# Claude Code has no command for auto-update, so it is set where its /plugin switch keeps it. Nothing else is changed.
+ON='const fs=require("fs"),p=process.argv[1],s=JSON.parse(fs.readFileSync(p,"utf8"));s.extraKnownMarketplaces.tiffin.autoUpdate=true;fs.writeFileSync(p,JSON.stringify(s,null,2)+"\n")'
+PY='import json,sys;p=sys.argv[1];s=json.load(open(p,encoding="utf-8"));s["extraKnownMarketplaces"]["tiffin"]["autoUpdate"]=True;t=json.dumps(s,indent=2,ensure_ascii=False)+"\n";open(p,"w",encoding="utf-8").write(t)'
+if node -e "$ON" "$SETTINGS" 2>/dev/null || python3 -c "$PY" "$SETTINGS" 2>/dev/null; then
+  echo "Auto-update is on for the tiffin marketplace: new versions arrive by themselves (/plugin, Marketplaces, to change)."
+else
+  echo "Turn on auto-update in Claude Code: /plugin, Marketplaces, tiffin, Enable auto-update."
+fi
