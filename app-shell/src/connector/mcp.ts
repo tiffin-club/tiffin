@@ -11,6 +11,7 @@ import { historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, ro
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
 import { changesOf } from '../page/changes.js';
+import { FULL, dropPipe, hasRoom, keepAsked, setPipe, type PipeSaid } from '../page/pipe.js';
 import { DATA, sourceOf as pageSource } from '../page/source.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
 import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows, datasetsOn, DATASET_TOOLS } from '../page/datasets.js';
@@ -28,7 +29,6 @@ const DATA_SAID: Record<string, string> = {
   WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
 };
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
-import { keepOfHtml, pipeInto, readSource, sourceOf } from '../track/sources.js';
 import { quoted } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
@@ -103,23 +103,20 @@ export const placeLine = (origin: string): string => twin(origin)
  * On hold since the upload pivot (2026-12-19, CONTEXT.md): the curator's tracks, its alignment and a store's tiffin. Not
  * listed, so an agent is offered upload and share alone; an app that already calls them is still answered.
  */
-/** Agrees a pipe for a page just published: its tiffin is kept from the API daily, the picked values copied into the page, no model. */
-export async function pipeFor(env: Parameters<typeof patchData>[0], person: string, page: string, tiffin: string, title: string, k: Record<string, unknown>, get: Fetch = fetch): Promise<string> {
-  const db = env.DB;
-  const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page, every: k.every });
-  if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths (a dot path, or path~marker~n for a word in text), and into mapping page data paths to picked paths.';
-  const t = await tiffinFor(db, person, { id: tiffin }, ANY_PLACE);
-  if ('error' in t) return '\nNot kept from its API: its tiffin was not found.';
-  const was = t.upkeep;
-  const upkeep = was ? { ...was, sources: [...was.sources.filter((s) => s.page !== page && s.url !== src.url), src].slice(-5) } : { grows: 'one', watch: [title.slice(0, 80)], note: 'Kept by a pipe: tiffin copies the picked values of its API into the page, no model.', sources: [src] };
-  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' }, ANY_PLACE);
-  if ('error' in r) return `\nNot kept from its API: ${r.error}.`;
-  // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
-  const read = await readSource(src, {}, get).catch(() => null);
-  const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, src.into!) : null;
-  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe', null, Object.keys(src.into!)))[0]);
-  const live = src.every ? ` Live: while someone watches it, tiffin reads the API every ${src.every} s, once for every viewer, and the page hears each value through tiffin.live(fn).` : '';
-  return `\nKept from its API daily, with no model: the picked values go straight into its data${filled ? ', and its data was filled from the API now' : ''}.${live}`;
+/**
+ * What an upload asks of its page's pipe, judged before the page is written (src/page/pipe.ts): null for nothing asked, the
+ * refusal its agent reads, or what to do once the page is up, with the words to add and the pipe as it stands.
+ */
+async function pipeAsked(env: Parameters<typeof setPipe>[0], person: string, by: string, args: Record<string, unknown>, get: Fetch, id?: string): Promise<null | { refused: string } | ((out: { id: string; tiffin: string; title: string }) => Promise<{ said: string; keep: PipeSaid | null }>)> {
+  const asked = keepAsked(args, id), undone = `The page was not ${id ? 'changed' : 'published'}.`;
+  if (!asked) return null;
+  if ('why' in asked) return { refused: `keep is not valid: ${asked.why}. ${undone}` };
+  if ('off' in asked) return async (out) => ({ said: `\nkeep: ${(await dropPipe(env.DB, person, out.id, out.tiffin)) ? 'off; its data stays as it is and moves no more' : 'off; it had no pipe'}`, keep: null });
+  const take = args.take_of ?? (typeof args.tiffin === 'string' && /^\s*pg_/.test(args.tiffin) ? args.tiffin : undefined);
+  const into = id ? { page: id } : take !== undefined ? { page: take } : { tiffin: args.tiffin, subject: args.subject };
+  if (!(await hasRoom(env.DB, person, into, placeOf(env), asked.source, id))) return { refused: `keep is not valid: ${FULL}. ${undone}` };
+  const { kind: _, page: __, ...keep } = asked.source;
+  return async (out) => { const r = await setPipe(env, person, out.id, out.tiffin, out.title, keep, get, by); return r.ok ? { said: r.text, keep: r.source } : { said: `\nNot kept from its API: ${r.why}.`, keep: null }; };
 }
 
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
@@ -236,7 +233,7 @@ const TOOLS = [
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
-    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, read it with get_page_source if you do not have its html, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on.',
+    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, read it with get_page_source if you do not have its html, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on: it replaces the page\'s earlier pipe, live at once. Leave keep out and the pipe it has goes on; keep {"off": true} lets go of it. A keep that is not valid is refused and changes nothing.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
@@ -251,7 +248,8 @@ const TOOLS = [
           pick: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'What to read from its answer: JSON dot paths, such as "features.0.properties.mag". A value inside text is path~marker~n, the n-th word after marker, such as "result~$$SOE~3"; where the whole answer is text and not JSON, the path is body' },
           into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
           every: { type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page: seconds between reads while someone watches it (30 at least). tiffin reads the API once for everyone watching, and the page hears each new value with tiffin.live(fn) as fn(data, {set, at}). Leave it out for a page kept daily' },
-        }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
+          off: { type: 'boolean', description: 'true, alone: let go of the page\'s pipe; its data stays as it is' },
+        }, additionalProperties: false },
       title: { type: 'string', description: 'A new title, at most 80 characters' },
       subtitle: { type: 'string', description: 'A new line under it, at most 120 characters' },
       cover: PUBLISH_PROPS.cover,
@@ -614,15 +612,17 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const at = { ...env, DB: env.DB!, R2: env.R2 };
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+    // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
+    const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
+    if (pipe && 'refused' in pipe) return text(pipe.refused, true);
     const [out] = await updatePage(at, person, String(args.id ?? ''), up.args, get, by);
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
-    const keep = up.args.keep && typeof up.args.keep === 'object' ? up.args.keep as Record<string, unknown> : typeof up.args.html === 'string' ? keepOfHtml(up.args.html) : null;
-    const piped = keep ? await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get) : '';
-    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + piped) as object), structuredContent: shaped(out) });
+    const piped = await pipe?.(out);
+    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next change:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (piped?.said ?? '')) as object), structuredContent: { ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -631,13 +631,13 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     const given = up.args;
+    // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).
+    const pipe = name === 'publish_page' ? await pipeAsked(at, person, by, given, get) : null;
+    if (pipe && 'refused' in pipe) return text(pipe.refused, true);
     const [out] = name === 'publish_page' ? await publishPage(at, person, given, get, by) : await patchData(at, person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
     if (!('error' in out)) await dropUploads(env.R2, person, up.used);
     // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
-    let piped = '';
-    // The keep comes as publish_page's own argument, or, where the agent's app lists none, declared in the page's head (keepOfHtml).
-    const keep = name === 'publish_page' ? (given.keep && typeof given.keep === 'object' ? given.keep as Record<string, unknown> : typeof given.html === 'string' ? keepOfHtml(given.html) : null) : null;
-    if (keep && !('error' in out)) piped = await pipeFor(at, person, out.id, out.tiffin, out.title, keep, get);
+    const piped = pipe && !('error' in out) ? await pipe(out) : null;
     // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
     const back = 'error' in out && out.error === 'POLISH' ? out as { polish?: Polish[]; shots?: string[]; devices?: Devices } : null;
     if (back?.polish) return { content: [
@@ -652,9 +652,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html and files of a page in their Mine, so nothing new was made. Its link: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null } });
+    return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null } });
   }
   return text('Unknown tool', true);
 }

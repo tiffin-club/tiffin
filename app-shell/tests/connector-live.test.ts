@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { pipeFor } from '../src/connector/mcp.js';
+import { setPipe } from '../src/page/pipe.js';
 import { publishPage } from '../src/page/bundle.js';
 import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
@@ -28,18 +28,21 @@ async function world() {
 const upkeepOf = (w: Awaited<ReturnType<typeof world>>) => JSON.parse((w.shared.raw.prepare('SELECT upkeep FROM tracks WHERE id = ?').get(w.t.id) as { upkeep: string }).upkeep) as { sources: { every?: number }[] };
 
 describe('an agent makes a live page through the connector', () => {
-  it('keeps every from keep, held to the floor, and says the page is live', async () => {
+  it('keeps every from keep, and says the page is live; one faster than the floor is refused', async () => {
     const w = await world();
-    const said = await pipeFor(w.env, 'p1', w.id, w.t.id, 'ISS overhead', { url: ISS, gives: ['where the ISS is'], pick: ['latitude', 'longitude'], into: { lat: 'latitude', lon: 'longitude' }, every: 10 }, w.get);
+    const keep = { url: ISS, gives: ['where the ISS is'], pick: ['latitude', 'longitude'], into: { lat: 'latitude', lon: 'longitude' } };
+    expect(await setPipe(w.env, 'p1', w.id, w.t.id, 'ISS overhead', { ...keep, every: 10 }, w.get)).toEqual({ ok: false, error: 'BAD_KEEP', why: 'every must be 30 to 3600 seconds, or left out for a page kept daily' });
+    const r = await setPipe(w.env, 'p1', w.id, w.t.id, 'ISS overhead', { ...keep, every: 30 }, w.get);
     expect(upkeepOf(w).sources[0]!.every).toBe(30);
-    expect(said).toMatch(/Live: while someone watches it, tiffin reads the API every 30 s/);
+    expect(r.ok && r.text).toMatch(/Live: while someone watches it, tiffin reads the API every 30 s/);
   });
 
   it('keeps a page with no every daily, as before', async () => {
     const w = await world();
-    const said = await pipeFor(w.env, 'p1', w.id, w.t.id, 'ISS overhead', { url: ISS, gives: ['where the ISS is'], pick: ['latitude'], into: { lat: 'latitude' } }, w.get);
+    const r = await setPipe(w.env, 'p1', w.id, w.t.id, 'ISS overhead', { url: ISS, gives: ['where the ISS is'], pick: ['latitude'], into: { lat: 'latitude' } }, w.get);
     expect(upkeepOf(w).sources[0]).not.toHaveProperty('every');
-    expect(said).not.toMatch(/Live/);
+    expect(r.ok && r.text).toMatch(/every 없음 \(일일 keep\) — new pipe$/);
+    expect(r.ok && r.text).not.toMatch(/Live/);
   });
 
   it('tells the agent how: keep.every in publish_page, and tiffin.live in the page', () => {

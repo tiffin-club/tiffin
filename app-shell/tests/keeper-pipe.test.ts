@@ -76,7 +76,6 @@ describe('a pipe keeps a page from its API with no model', () => {
     const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     expect(mcp).toMatch(/keep: \{ type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key/);
     expect(mcp).toMatch(/required: \['url', 'gives', 'pick', 'into'\]/);
-    expect(mcp).toMatch(/sourceOf\(\{ kind: 'api', url: k\.url, gives: k\.gives, pick: k\.pick, into: k\.into, page, every: k\.every \}\)/);
   });
   it('can be declared in the page itself, for an agent whose app sends no keep', () => {
     const k = { url: 'https://quakes.example/day.json', gives: ['latest quake'], pick: ['features.0.properties.mag'], into: { mag: 'features.0.properties.mag' } };
@@ -84,11 +83,10 @@ describe('a pipe keeps a page from its API with no model', () => {
     expect(keepOfHtml('<script type="application/json" id="tiffin-keep">{nope</script>')).toBeNull();
     expect(keepOfHtml('<body>no keep</body>')).toBeNull();
     const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(mcp).toMatch(/typeof given\.html === 'string' \? keepOfHtml\(given\.html\)/);
     expect(mcp).toMatch(/id=\\?"tiffin-keep\\?"/);
   });
   it('fills the page from its API the moment the pipe is agreed, still with no model', async () => {
-    const { pipeFor } = await import('../src/connector/mcp.js');
+    const { setPipe } = await import('../src/page/pipe.js');
     const shared = d1(), { r2, kept } = bucket();
     shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
     const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club' };
@@ -96,8 +94,8 @@ describe('a pipe keeps a page from its API with no model', () => {
     const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Latest quake', html: floorPage('q'), data: { mag: 1, where: 'sent with' } }, get, 'app:Claude');
     const id = (page as { id: string }).id;
     quake = { features: [{ properties: { mag: 5.4, place: 'off Java', time: 3 } }] };
-    const said = await pipeFor(env, 'p1', id, t.id, 'Latest quake', { url: 'https://quakes.example/day.json', gives: ['latest quake'], pick: ['features.0.properties.mag', 'features.0.properties.place'], into: { mag: 'features.0.properties.mag', where: 'features.0.properties.place' } }, get);
-    expect(said).toMatch(/its data was filled from the API now/);
+    const r = await setPipe(env, 'p1', id, t.id, 'Latest quake', { url: 'https://quakes.example/day.json', gives: ['latest quake'], pick: ['features.0.properties.mag', 'features.0.properties.place'], into: { mag: 'features.0.properties.mag', where: 'features.0.properties.place' } }, get);
+    expect(r.ok && r.text).toMatch(/its data was filled from the API now/);
     expect(JSON.parse(kept.get(`pages/${id}/data.json`)!)).toEqual({ mag: 5.4, where: 'off Java' });
     const kept_ = (await tiffinFor(shared.db, 'p1', { id: t.id }, '')) as { upkeep: { sources: { page?: string }[] } };
     expect(kept_.upkeep.sources[0]!.page).toBe(id);

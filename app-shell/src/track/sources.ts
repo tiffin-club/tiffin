@@ -100,14 +100,14 @@ export function sourceOf(raw: unknown): Source | null {
   return s;
 }
 
-const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
+export const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
 /**
  * What a source picks: a dot path, or a value inside text (owner 12-21: an ephemeris service answers its table as text within
  * JSON, and nothing could be kept from it): `path~marker~n`, the n-th word after the first place the text says marker.
  * Words are parted by spaces, commas, semicolons, tabs, bars and quotes. Never an expression of the agent's own to run.
  * Where the whole answer is text, not JSON, its path is `body`.
  */
-const PICK = /^[\w-]+(\.[\w-]+){0,7}(~[^~\u0000-\u001f]{1,60}~[1-9]\d{0,3})?$/;
+export const PICK = /^[\w-]+(\.[\w-]+){0,7}(~[^~\u0000-\u001f]{1,60}~[1-9]\d{0,3})?$/;
 /** The day in an address, in UTC: {today}, {today+1}, {today-30}, for an API that is asked by date. */
 const DAY = /(?:\{|%7B)today([+-]\d{1,3})?(?:\}|%7D)/gi;
 export const dated = (url: string, now: number): string => url.replace(DAY, (_, d?: string) => new Date(now + Number(d ?? 0) * 86_400_000).toISOString().slice(0, 10));
@@ -346,13 +346,14 @@ export function storedSeen(json: string | null): Seen {
   try { const v = JSON.parse(json) as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Seen) : {}; } catch { return {}; }
 }
 
+export const KEEP_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-keep["']\s*>([\s\S]*?)<\/script>/i;
 /**
  * A pipe declared in the page itself, for an agent whose app lists no keep: a JSON block in its head,
  * <script type="application/json" id="tiffin-keep">{"url", "gives", "pick", "into"}</script>, which nothing runs. The same
  * shape as publish_page's keep, checked the same way when it is agreed (sourceOf). Null where there is none or it is not JSON.
  */
 export function keepOfHtml(html: string): Record<string, unknown> | null {
-  const block = html.match(/<script\s+type=["']application\/json["']\s+id=["']tiffin-keep["']\s*>([\s\S]*?)<\/script>/i)?.[1];
+  const block = html.match(KEEP_BLOCK)?.[1];
   if (!block) return null;
   try { const k = JSON.parse(block) as unknown; return k && typeof k === 'object' && !Array.isArray(k) ? k as Record<string, unknown> : null; } catch { return null; }
 }
