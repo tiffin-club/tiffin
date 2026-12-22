@@ -7,8 +7,10 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { bearer, type Scope } from './oauth.js';
-import { historyOf, pagesIn, patchData, publishPage, revertPage, rowOf, updatePage } from '../page/bundle.js';
+import { historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
+import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
+import { changesOf } from '../page/changes.js';
 import { DATA, sourceOf as pageSource } from '../page/source.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
 import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows, datasetsOn, DATASET_TOOLS } from '../page/datasets.js';
@@ -106,16 +108,16 @@ export async function pipeFor(env: Parameters<typeof patchData>[0], person: stri
   const db = env.DB;
   const src = sourceOf({ kind: 'api', url: k.url, gives: k.gives, pick: k.pick, into: k.into, page, every: k.every });
   if (!src) return '\nNot kept from its API: keep needs a public https url with no key, one to three gives, the picked paths (a dot path, or path~marker~n for a word in text), and into mapping page data paths to picked paths.';
-  const t = await tiffinFor(db, person, { id: tiffin });
+  const t = await tiffinFor(db, person, { id: tiffin }, ANY_PLACE);
   if ('error' in t) return '\nNot kept from its API: its tiffin was not found.';
   const was = t.upkeep;
   const upkeep = was ? { ...was, sources: [...was.sources.filter((s) => s.page !== page && s.url !== src.url), src].slice(-5) } : { grows: 'one', watch: [title.slice(0, 80)], note: 'Kept by a pipe: tiffin copies the picked values of its API into the page, no model.', sources: [src] };
-  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' });
+  const r = await align(db, person, { tiffin, upkeep, cadence: t.cadence ?? 'daily' }, ANY_PLACE);
   if ('error' in r) return `\nNot kept from its API: ${r.error}.`;
   // The first values land now, so the page opens on what the API says today and not on the data it was sent with.
   const read = await readSource(src, {}, get).catch(() => null);
   const next = read?.text ? pipeInto(JSON.parse((await (await env.R2.get(`pages/${page}/data.json`))?.text()) ?? 'null') as unknown, read.text, src.into!) : null;
-  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe'))[0]);
+  const filled = next !== null && !('error' in (await patchData(env, person, page, next, 'pipe', null, Object.keys(src.into!)))[0]);
   const live = src.every ? ` Live: while someone watches it, tiffin reads the API every ${src.every} s, once for every viewer, and the page hears each value through tiffin.live(fn).` : '';
   return `\nKept from its API daily, with no model: the picked values go straight into its data${filled ? ', and its data was filled from the API now' : ''}.${live}`;
 }
@@ -282,7 +284,7 @@ const TOOLS = [
   {
     name: 'revert_page',
     description: 'Bring a page back to one of its versions, under the same link, when the person asks to undo a change. It is kept as a new version, so the one it leaves can be brought back too.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id', 'version'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' }, version: { type: 'integer', minimum: 1, description: 'The version to bring back, from list_page_versions' }, data_sha: { type: 'string', description: 'In place of version: bring back only the page\'s data, as list_page_versions names it (a refill from the page\'s API is not a version)' }, change_description: { type: 'string', maxLength: 200, description: 'Optional: why, in a line the person would read' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'Bring back a version of my page', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
@@ -587,11 +589,23 @@ function lacksOf(then: unknown): string[] {
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
 const SENT_BACK = 'Not kept yet.';
 
+/** The argument that names a page, of every tool that acts on one page. */
+const PAGE_ARG: Record<string, string> = {
+  update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
+  delete_page: 'id', restore_page: 'id', page_status: 'id', open_page: 'page', page_action: 'page',
+};
+/** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
+async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const arg = PAGE_ARG[name];
+  return arg && await elsewhere(env.DB!, args[arg], placeOf(env)) ? { ...args, [arg]: '' } : args;
+}
+
 /**
  * publish_page, update_page and set_page_data, as the tool call answers them. A put_url whose upload was started with
  * `then` runs the same call once its file arrives (src/connector/uploads.ts), so one approval publishes the page.
  */
-export async function pageCall(env: McpEnv, person: string, by: string, name: string, args: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
+export async function pageCall(env: McpEnv, person: string, by: string, name: string, asked: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
+  const args = await inPlace(env, name, asked);
   if (name === 'update_page') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
@@ -640,10 +654,16 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. Its link, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title } };
     const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. The gate found these in it; fix them in the next page:\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + piped) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : said);
+    return (name === 'publish_page' ? { ...said, structuredContent: shaped(out) } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null } });
   }
   return text('Unknown tool', true);
 }
+
+/** The refills of a page's data that made no version, newest first, each named by the data it brought (revert_page data_sha). */
+const dataSince = async (db: D1Database, page: string): Promise<string> => {
+  const refills = (await changesOf(db, page)).filter((c) => c.version === null && c.data_sha).slice(0, 10);
+  return refills.length ? '\nIts data alone, refilled since (no version; revert_page with data_sha brings one back):\n' + refills.map((c) => `${new Date(c.at).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${c.line}; data_sha ${c.data_sha}`).join('\n') : '';
+};
 
 /** One frame in a line: when, or what the finger did, and what changed. */
 const frameLine = (f: Frame): string => {
@@ -711,7 +731,7 @@ const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source, update_p
 /** A page of the person's read back (src/page/source.ts). old: asked through tiffin_pages, so what to send next is said in its one argument. */
 async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, origin: string, id: string, file: string | undefined, offset: number, old = false): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
-  const row = await rowOf(env.DB!, id);
+  const row = await rowOf(env.DB!, id, placeOf(env));
   if (!row || row.made_by !== who.person) return text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true);
   // A journal page is read only by an app the person let read the journal, as the journal itself is.
   if (row.origin === 'journal' && !who.scopes.includes('journal')) return text(`The person did not let this app ${DOES.journal} when they connected it.`, true);
@@ -755,19 +775,20 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const t = args.then as { tool?: unknown; arguments?: unknown }, later = t.arguments && typeof t.arguments === 'object' ? updateAsked(t.tool, t.arguments as Record<string, unknown>, app) : null;
           if (later) args = { ...args, then: { tool: 'update_page', arguments: later } };
         }
+        args = await inPlace(env, String(name), args);
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
-          const [out] = await keepTrack(env.DB!, who.person, args, env);
+          const [out] = await keepTrack(env.DB!, who.person, args, placeOf(env), env);
           if ('error' in out) return ok(m.id, text(SAID[out.error] ?? out.error, true));
           const t = out.track;
           return ok(m.id, text(`tiffin keeps ${t.subject} for this person, ${t.cadence}.${t.asked > 1 ? ` Asked for ${t.asked} times.` : ''}`));
         }
         if (name === 'my_tracks') {
-          const ts = await tiffinsOf(env.DB!, who.person);
+          const ts = await tiffinsOf(env.DB!, who.person, placeOf(env));
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'find_capabilities') {
@@ -776,7 +797,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
-          const kept = (await tiffinsOf(env.DB!, who.person)).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
+          const kept = (await tiffinsOf(env.DB!, who.person, placeOf(env))).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
@@ -800,15 +821,15 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'tiffin_pages' || name === 'alignment' || name === 'align') {
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
-            const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence });
+            const t = await align(env.DB!, who.person, { ...(by.id ? { tiffin: by.id } : { subject: by.subject }), ask: args.ask, upkeep: args.upkeep, cadence: args.cadence }, placeOf(env));
             if ('error' in t) return ok(m.id, text([SAID[t.error] ?? t.error, (t as { why?: string }).why].filter(Boolean).join(' '), true));
             return ok(m.id, text(`${t.subject} (${t.id}): ${args.ask ? 'asked; they answer in tiffin. ' : ''}${t.cadence}, kept: ${keptLine(t)}`));
           }
           // Reading never makes a tiffin.
-          const t = by.id ? await tiffinFor(env.DB!, who.person, by) : (await tiffinsOf(env.DB!, who.person)).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
+          const t = by.id ? await tiffinFor(env.DB!, who.person, by, placeOf(env)) : (await tiffinsOf(env.DB!, who.person, placeOf(env))).find((x) => x.subject.toLowerCase() === String(by.subject ?? '').trim().toLowerCase()) ?? { error: 'NOT_FOUND' };
           if ('error' in t) return ok(m.id, text(SAID.NO_TIFFIN!, true));
           if (name === 'tiffin_pages') {
-            const ps = await pagesIn(env.DB!, who.person, t.id, origin, env, 1000);
+            const ps = await pagesIn(env.DB!, who.person, t.id, placeOf(env), origin, env, 1000);
             const metas = await metasOf(env.DB!, who.person, ps.map((p) => p.id));
             return ok(m.id, text(ps.length ? ps.map((p) => `${p.title} (${p.id}), data ${new Date(p.updatedAt).toISOString().slice(0, 16)}Z: ${p.link ?? p.appUrl}${p.stopped ? ' (its link is stopped: it plays for them alone, signed in)' : ''}${p.about ? `\n  ${aboutLine(p.about)}` : ''}${metas.has(p.id) ? `\n  made: ${metaLine(metas.get(p.id)!)}` : ''}`).join('\n') + BY_PAGE : `No pages in ${t.subject} yet.`));
           }
@@ -890,7 +911,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(st.up ? `${id} is up.` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin) : pageAction(env.DB!, who.person, args.page, args.set)) : null;
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env)) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }
@@ -907,13 +928,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const at = { ...env, DB: env.DB!, R2: env.R2 };
           const page = String(args.id ?? ''), n = Number(args.version);
-          const row = await rowOf(at.DB, page);
+          const row = await rowOf(at.DB, page, placeOf(env));
           if (!row || row.made_by !== who.person) return ok(m.id, text(SAID[row ? 'NOT_YOURS' : 'NOT_FOUND']!, true));
           const whoOf = (by: string): string => (by === 'person' ? 'the person' : by === 'tiffin' ? 'tiffin' : by.startsWith('app:') ? by.slice(4) : by);
           const when = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
           if (name === 'list_page_versions') {
             const h = await historyOf(at, row);
-            return ok(m.id, text(h.map((v) => `version ${v.version}${v.current ? ' (now)' : ''}: ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}`).join('\n')));
+            return ok(m.id, text(h.map((v) => `version ${v.version}${v.current ? ' (now)' : ''}: ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}`).join('\n') + (await dataSince(at.DB, page))));
           }
           if (name === 'get_page_version') {
             const [v, now] = [await versionOf(at.DB, page, n), await current(at, row)];
@@ -924,6 +945,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
             return ok(m.id, text(`version ${v.version} of ${row.title}${v.version === now.version ? ' (now)' : ''}: "${v.title}", ${when(v.at)}, by ${whoOf(v.by)} over ${v.via}${v.message ? ` — ${v.message}` : ''}\n${Object.keys(v.files).length} files; against now: html ${v.html === now.html ? 'the same' : 'different'}, data ${v.data === now.data ? 'the same' : 'different'}, ${diff.changed} files different, ${diff.gone} files it had that the page no longer has, ${diff.added} files the page has that it did not`));
           }
           const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null;
+          if (args.version === undefined && typeof args.data_sha === 'string') {
+            const [out] = await restoreData(at, who.person, page, args.data_sha, by, note);
+            if ('error' in out) return ok(m.id, text(out.error === 'VERSION_GONE' ? 'That data is not this page\'s, or is no longer kept: list_page_versions names what is.' : SAID[out.error] ?? out.error, true));
+            return ok(m.id, { ...(text(`${out.title} has that data again, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title, data_sha: out.data_sha, change_id: out.change_id ?? null } });
+          }
           const [out] = await revertPage(at, who.person, page, n, by, note);
           if ('error' in out) return ok(m.id, text(out.error === 'NO_VERSION' ? 'That page has no such version: list_page_versions names the ones kept.' : out.error === 'VERSION_GONE' ? 'That version\'s files are no longer kept.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${out.title} is back to version ${n}, kept as version ${out.version}, under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}`) as object), structuredContent: { page: out.id, title: out.title } });

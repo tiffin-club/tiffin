@@ -16,9 +16,9 @@ const out = (r: Row): ChapterOut => ({ id: r.id, title: r.title, tiffin: r.subje
 export const CHAPTERS_SHOWN = 1000;
 
 /** A tiffin's chapters, first to latest: all its maker's own for its maker but those they hid from Mine, as Mine counts them
- *  (mineTiffins); for anyone else those in the Lounge. Null for none to show. */
-export async function chaptersOf(db: D1Database, tr: string, personId: string | null, place = ''): Promise<{ tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: ChapterOut[] } | null> {
-  const t = await db.prepare('SELECT id, subject, person_id FROM tracks WHERE id = ?').bind(tr).first<{ id: string; subject: string; person_id: string }>();
+ *  (mineTiffins); for anyone else those in the Lounge. Null for none to show, and for a tiffin of another place. */
+export async function chaptersOf(db: D1Database, tr: string, personId: string | null, place: string): Promise<{ tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: ChapterOut[] } | null> {
+  const t = await db.prepare('SELECT id, subject, person_id FROM tracks WHERE id = ? AND place = ?').bind(tr, place).first<{ id: string; subject: string; person_id: string }>();
   if (!t) return null;
   const own = personId !== null && t.person_id === personId;
   // A maker's Lounge copies (copy.ts) are the same works as their pages: the maker sees each once, the others see the copies.
@@ -66,8 +66,9 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
   });
 }
 
-/** Saves a tiffin to a person's Mine, or lets it go. Only a tiffin with a chapter in the Lounge can be saved. */
-export async function saveTiffin(db: D1Database, personId: string, tr: string, on: boolean, now = Date.now()): Promise<boolean> {
+/** Saves a tiffin to a person's Mine, or lets it go. Only a tiffin of this place with a chapter in the Lounge can be saved. */
+export async function saveTiffin(db: D1Database, personId: string, tr: string, on: boolean, place: string, now = Date.now()): Promise<boolean> {
+  if (await db.prepare('SELECT 1 FROM tracks WHERE id = ? AND place != ?').bind(tr, place).first()) return false;
   if (!on) { await db.prepare('DELETE FROM saved_tiffins WHERE person_id = ? AND track_id = ?').bind(personId, tr).run(); return true; }
   if (!(await db.prepare('SELECT 1 FROM pages WHERE track_id = ? AND lounge_at IS NOT NULL AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL LIMIT 1').bind(tr).first())) return false;
   await db.prepare('INSERT INTO saved_tiffins (person_id, track_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(personId, tr, now).run();

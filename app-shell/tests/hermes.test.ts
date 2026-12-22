@@ -215,7 +215,7 @@ describe('the thread between the person and their Hermes', () => {
   it('keeps the person\'s words in the tiffin of the page open under the curtain, else at Home (each tiffin keeps its own talk)', async () => {
     const w = await world();
     await paired(w);
-    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea', 'Sea', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at, place) VALUES ('tr_seaaaaaaaaaa', ?, 'hermes:sea', 'Sea', 1, 1, 'hermes')").run(w.person);
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'When is low tide?', open: 'pg_seaaaaaaaaaa' } });
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'Anything new?' } });
@@ -520,7 +520,7 @@ describe('Hermes speaks in the curator’s voice', () => {
  */
 describe('Hermes in the person\'s tiffins', () => {
   const sea = (w: Awaited<ReturnType<typeof world>>) => {
-    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea tides', 'Sea tides', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at, place) VALUES ('tr_seaaaaaaaaaa', ?, 'hermes:sea tides', 'Sea tides', 1, 1, 'hermes')").run(w.person);
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
   };
   it('each message Hermes reads names the tiffin it was said in, Home where none', async () => {

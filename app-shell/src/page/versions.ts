@@ -1,3 +1,4 @@
+import { changeRow, purgeChanges, type Change } from './changes.js';
 import { VERSIONS_DAYS, VERSIONS_KEPT, VERSIONS_PURGE_PAGES } from './limits.js';
 
 /*
@@ -45,11 +46,13 @@ export async function versionsOf(db: D1Database, page: string): Promise<Version[
   return ((await db.prepare(`SELECT ${COLS} FROM page_versions WHERE page_id = ? ORDER BY version DESC`).bind(page).all<Row>()).results ?? []).map(fromRow);
 }
 
-export async function record(db: D1Database, page: string, v: Next, at = Date.now()): Promise<number> {
-  const r = await db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at)
+/** Keeps the page as it now stands as its next version, with the change that made it (changes.ts), both or neither. */
+export async function record(db: D1Database, page: string, v: Next, at = Date.now(), change?: Omit<Change, 'at' | 'by'>): Promise<{ version: number; change: number | null }> {
+  const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at)
     SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 FROM page_versions WHERE page_id = ?1 RETURNING version`)
-    .bind(page, v.title, v.subtitle, v.cover, v.color, v.html, v.sent, v.data, JSON.stringify(v.files), v.by, v.via, v.message, at).first<{ version: number }>();
-  return r?.version ?? 0;
+    .bind(page, v.title, v.subtitle, v.cover, v.color, v.html, v.sent, v.data, JSON.stringify(v.files), v.by, v.via, v.message, at);
+  const [r, c] = await db.batch<{ version?: number; id?: number }>([made, ...(change ? [changeRow(db, page, { ...change, at, by: v.by }, true)] : [])]);
+  return { version: r?.results?.[0]?.version ?? 0, change: c?.results?.[0]?.id ?? null };
 }
 
 const idOf = async (r2: R2Bucket, key: string, o: { etag?: string }): Promise<string> => {
@@ -118,6 +121,7 @@ const named = (vs: Version[]): Set<string> => new Set(vs.flatMap((v) => [v.html,
  * one; the bytes kept for the rest go, unless a version that stays names them. A few pages a tick.
  */
 export async function purgeVersions(env: { DB: D1Database; R2: R2Bucket }, now = Date.now()): Promise<{ page: string; dropped: number }[]> {
+  await purgeChanges(env.DB, now);
   const before = now - VERSIONS_DAYS * 86_400_000;
   const pages = ((await env.DB.prepare(`SELECT page_id FROM page_versions v GROUP BY page_id
     HAVING COUNT(*) > ?1 OR SUM(CASE WHEN at < ?2 AND version < (SELECT MAX(version) FROM page_versions w WHERE w.page_id = v.page_id) THEN 1 ELSE 0 END) > 0 LIMIT ?3`)

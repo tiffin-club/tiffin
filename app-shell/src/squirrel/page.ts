@@ -1,4 +1,5 @@
 import { tiffinFor } from '../track/align.js';
+import { placeOf } from '../page/place.js';
 import { idOf } from './day.js';
 import { projectIssue } from './project.js';
 
@@ -20,13 +21,13 @@ export async function journalPage(env: { DB: D1Database; R2?: R2Bucket; PLACE?: 
   if (page && make && env.R2) await env.R2.put(`pages/${page}/index.html`, JOURNAL_HTML, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   if (!page) {
     if (!make || !env.R2) return null;
-    const t = await tiffinFor(env.DB, person, { subject: JOURNAL_SUBJECT });
+    const t = await tiffinFor(env.DB, person, { subject: JOURNAL_SUBJECT }, placeOf(env));
     if ('error' in t) return null;
     page = idOf('pg_'); tiffin = t.id;
     await env.R2.put(`pages/${page}/data.json`, 'null', { httpMetadata: { contentType: 'application/json' } });
     await env.R2.put(`pages/${page}/index.html`, JOURNAL_HTML, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
     await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, link_gen) VALUES (?, ?, ?, 'Journal', NULL, NULL, '#141311', ?, ?, 'journal', NULL, ?, -1)`)
-      .bind(page, tiffin, person, now, now, env.PLACE ?? '').run();
+      .bind(page, tiffin, person, now, now, placeOf(env)).run();
   }
   // Every issue of theirs shows on it; the newest is what it draws.
   await env.DB.prepare('UPDATE squirrel_issues SET page_id = ? WHERE person_id = ? AND (page_id IS NULL OR page_id != ?)').bind(page, person, page).run();

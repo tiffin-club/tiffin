@@ -33,11 +33,11 @@ async function world(every: unknown) {
   const r2 = { put: async (k: string) => { writes.push(k); return {}; }, get: async () => null, list: async () => ({ objects: [] }) } as unknown as R2Bucket;
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club' };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: 'ISS' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: 'ISS' }, '')) as { id: string };
   const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'ISS overhead', html: floorPage('iss'), data: { iss: { lat: 0, lon: 0, sun: 'daylight' } } }, async () => new Response('no', { status: 404 }), 'app:Claude');
   const id = (page as { id: string }).id;
   const upkeep = { grows: 'one', watch: ['ISS overhead'], note: 'Kept by a pipe.', sources: [pipe(id, every === 'none' ? undefined : every)] };
-  expect(await align(shared.db, 'p1', { tiffin: t.id, upkeep, cadence: 'daily' })).not.toHaveProperty('error');
+  expect(await align(shared.db, 'p1', { tiffin: t.id, upkeep, cadence: 'daily' }, '')).not.toHaveProperty('error');
   writes.length = 0;
   let asked = 0, up = true, lat = 41.2;
   const get = async (u: string): Promise<Response> => { asked++; return up && u === ISS ? Response.json({ latitude: lat, longitude: -73.9, visibility: 'eclipsed', altitude: 420 }) : new Response('down', { status: 503 }); };

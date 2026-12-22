@@ -21,8 +21,8 @@ describe('the Lounge, living', () => {
     expect(read('../src/page/bundle.ts')).toMatch(/p\.lounge_at >= \?/);
   });
   it("gives a page's Lounge copy the new data its maker sets", () => {
-    const b = read('../src/page/bundle.ts');
-    expect(b).toMatch(/const copy = await copyIdOf\(id\);[\s\S]*?R2\.put\(key\(copy, 'data\.json'\), json/);
+    // Played in change-ledger.test.ts: the copy's data.json, its updated_at and its own change row.
+    expect(read('../src/page/bundle.ts')).toMatch(/if \(moved\) await copyTakes\(env, personId, id, json,/);
   });
   it('breathes only a work changed since the person last looked, and never on a first visit', () => {
     expect(lookedOf(null)).toBe(Number.POSITIVE_INFINITY);

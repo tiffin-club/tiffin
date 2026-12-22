@@ -20,7 +20,7 @@ async function world() {
   } as unknown as R2Bucket;
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club' };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: 'ISS' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: 'ISS' }, '')) as { id: string };
   const get = async (u: string): Promise<Response> => u === ISS ? Response.json({ latitude: 10, longitude: 20 }) : new Response('no', { status: 404 });
   const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'ISS overhead', html: floorPage('iss'), data: { lat: 0, lon: 0 } }, get, 'app:Claude');
   return { shared, env, t, get, id: (page as { id: string }).id };

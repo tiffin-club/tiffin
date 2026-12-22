@@ -3,7 +3,8 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { SHARED, copyIdOf, shareCopy } from './copy.js';
+import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
+import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
 import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
@@ -28,6 +29,7 @@ import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
+import { ANY_PLACE, placeOf, type InPlace } from './place.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
@@ -331,7 +333,8 @@ export const originOf = (by: string): string => (by.startsWith('app:') ? 'app' :
 const manifestOf = (r: Row, origin: string): Manifest => ({
   id: r.id, tiffin: r.track_id, title: r.title, subtitle: r.subtitle, cover: r.cover ? `${origin}/play/${r.id}/assets/${r.cover}` : null, appUrl: `${origin}/?p=${r.id}`, updatedAt: r.updated_at,
 });
-export const rowOf = (db: D1Database, id: string): Promise<(Row & { link_gen: number }) | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id).first<Row & { link_gen: number }>();
+/** The page as it stands, in that place (src/page/place.ts): null for one taken down, in the Trash, or made elsewhere. */
+export const rowOf = (db: D1Database, id: string, place: InPlace): Promise<(Row & { link_gen: number }) | null> => db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, origin, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at FROM pages WHERE id = ? AND place = COALESCE(?, place) AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<Row & { link_gen: number }>();
 
 /** The most pages a person publishes in a day: the constant, or a twin's own count or `off` (dayCap); never production's. */
 export const pagesADay = (env: PageEnv): number => dayCap(env, env.PAGES_PER_DAY, PAGES_PER_DAY);
@@ -366,7 +369,7 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
  */
 export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
-  const was = into === undefined ? null : await rowOf(env.DB, into);
+  const was = into === undefined ? null : await rowOf(env.DB, into, placeOf(env));
   if (into !== undefined) {
     if (!was) return [{ error: 'NOT_FOUND' }, 404];
     if (was.made_by !== personId || was.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
@@ -376,14 +379,15 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
   const take = b.take_of ?? (typeof b.tiffin === 'string' && /^\s*pg_/.test(b.tiffin) ? b.tiffin.trim() : null);
   if (!was && take !== null) {
-    const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id, origin FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId).first<{ id: string; take_of: string | null; track_id: string; origin: string }>() : null;
+    const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id, origin FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId, placeOf(env)).first<{ id: string; take_of: string | null; track_id: string; origin: string }>() : null;
     if (!of) return [{ error: 'BAD_TAKE' }, 400];
     takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
     // A journal is read only by an app let into it: no take carries its files out.
     if (of.origin !== 'journal') from = of.id;
   }
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
-  const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, env);
+  // The tiffin of a page already found in this place is taken as it is: one from before tracks.place may say another.
+  const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, takeTrack ? ANY_PLACE : placeOf(env), env);
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
   const title = was && b.title === undefined ? was.title : text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
@@ -500,7 +504,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null).run();
   const dataSha = await revise(env, id, data, by, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
-  await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now);
+  await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
   await kept(env.DB, tiffin.id, by, now);
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine.
   const lounge = b.lounge === true;
@@ -585,11 +589,8 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?')
     .bind(u.title, u.subtitle, u.cover, u.color, now, JSON.stringify(featOf(u.html, u.color, about)), id).run();
   const dataSha = u.data !== null ? await revise(env, id, u.data, u.by, now) : prev.data;
-  const version = await record(env.DB, id, { title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, html, sent, data: dataSha, files: { ...prev.files, ...files }, by: u.by, via: viaOf(u.by), message: u.message }, now);
-  if (u.data !== null) {
-    const copy = await copyIdOf(id);
-    if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, was.made_by).first()) await env.R2.put(key(copy, 'data.json'), u.data, { httpMetadata: { contentType: 'application/json' } });
-  }
+  const { version } = await record(env.DB, id, { title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, html, sent, data: dataSha, files: { ...prev.files, ...files }, by: u.by, via: viaOf(u.by), message: u.message }, now, { via: 'update', line: u.message ?? LINES.update(prev.version + 1), dataSha: u.data !== null ? dataSha : null });
+  if (u.data !== null) await copyTakes(env, was.made_by, id, u.data, { at: now, by: u.by, via: 'data', line: LINES.data([]), dataSha });
   await kept(env.DB, was.track_id, u.by, now);
   // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
@@ -607,18 +608,19 @@ export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
 }
 
 /** A page's versions as its owner reads them, newest first; the current one is the first. */
-export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean }[];
+export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null }[];
 export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row): Promise<History> {
   await current(env, row);
-  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0 }));
+  const made = await changeOfVersions(env.DB, row.id);
+  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
 }
 
 /**
  * Brings a page back to one of its versions (P0-2): as a new version, so the one it leaves can be brought back too. Every
  * byte it needs is read before anything is written, and what it overwrites is kept first. Only its maker may.
  */
-export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, to: number, by = 'person', note: string | null = null): Promise<[(Manifest & { version: number; link?: string }) | { error: string }, number]> {
-  const row = await rowOf(env.DB, id);
+export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, to: number, by = 'person', note: string | null = null): Promise<[(Manifest & { version: number; change_id?: number; link?: string }) | { error: string }, number]> {
+  const row = await rowOf(env.DB, id, ANY_PLACE);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId || row.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
   const now0 = await current(env, row);
@@ -648,8 +650,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   if (data !== null) {
     await env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } });
     await revise(env, id, data, by, now);
-    const copy = await copyIdOf(id);
-    if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, personId).first()) await env.R2.put(key(copy, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } });
+    await copyTakes(env, personId, id, data, { at: now, by, via: 'restore', line: LINES.dataBack, dataSha: v.data });
   }
   const html = got.find((g) => g.path === 'index.html');
   if (html) await env.R2.put(key(id, 'index.html'), html.bytes, { httpMetadata: html.meta ?? { contentType: 'text/html; charset=utf-8' } });
@@ -657,9 +658,9 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
   await env.DB.prepare('UPDATE pages SET title = ?, subtitle = ?, cover = ?, color = ?, updated_at = ?, feat = ? WHERE id = ?').bind(v.title, v.subtitle, v.cover, v.color, now, JSON.stringify(featOf(text, v.color, about)), id).run();
-  const version = await record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now);
+  const { version, change } = await record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null });
   await kept(env.DB, row.track_id, by, now);
-  return [answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), 200];
+  return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
 }
 
 /**
@@ -688,12 +689,12 @@ const stringsOf = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.
  */
 const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MARKUP.test(t)) ? [{ code: 'SHALLOW', at: 'data', says: 'page data is text and numbers: no tags, handlers or script links in its strings; the page draws them' }] : [];
 
-/** Gives a page new data without making it again. Only its maker may. */
 /** Writers of a page's data that run on the clock, not at someone's word (src/keep/keeper.ts, src/squirrel/project.ts). */
 const SCHEDULED = new Set(['pipe', 'worker', 'tiffin']);
 
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null): Promise<[Manifest | { error: string; faults?: Fault[] }, number]> {
-  const row = await rowOf(env.DB, id);
+/** Gives a page new data without making it again. Only its maker may. `paths`: where in the data a pipe writes, so its change names what moved there. */
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null, paths?: string[]): Promise<[(Manifest & { change_id?: number }) | { error: string; faults?: Fault[] }, number]> {
+  const row = await rowOf(env.DB, id, ANY_PLACE);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
   data = withoutKit(withoutFresh(data ?? null));
@@ -706,23 +707,51 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
-  const now = Math.max(Date.now(), row.updated_at);
+  const now = Math.max(Date.now(), row.updated_at + 1);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
-  // Its copy in the Lounge (copy.ts) is the same work: it takes the new data too, so the Lounge shows the page alive, not as it was shared.
-  const copy = await copyIdOf(id);
-  if (await env.DB.prepare("SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?").bind(copy, SHARED, personId).first()) {
-    await env.R2.put(key(copy, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
-    await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, copy).run();
-  }
   const sha = await revise(env, id, json, by, now);
   // New data is a version of its own (P0-2), unless it is the data the page already has.
   // A change by the person or an agent of theirs is a version; a scheduled refill (the keeper's pipe, the journal's worker,
   // tiffin's own scrub) is not, or a page refilled every tick would push its real versions out of the ten kept. Its data is
   // still kept by hash in page_revisions.
-  if (sha !== prev.data && !SCHEDULED.has(by)) await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now);
+  // Each is a change on the page's ledger (changes.ts), unless the data is what the page already showed.
+  const keys = keysOf(was, data, paths), pipe = by === 'pipe';
+  const change = { via: pipe ? 'pipe' as const : 'data' as const, line: note ?? (pipe ? LINES.pipe(keys) : LINES.data(keys)), dataSha: sha, keys }, moved = JSON.stringify(was) !== json;
+  let noticed: number | null = null;
+  if (sha !== prev.data && !SCHEDULED.has(by)) noticed = (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now, moved ? change : undefined)).change;
+  else if (moved) noticed = await noted(env.DB, id, { ...change, at: now, by });
+  if (moved) await copyTakes(env, personId, id, json, { ...change, line: pipe ? change.line : LINES.data(keys), at: now, by });
   await kept(env.DB, row.track_id, by, now);
   const k = await linkKey(env, id, row.link_gen);
-  return [{ ...manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) }, 200];
+  return [{ ...manifestOf({ ...row, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(noticed ? { change_id: noticed } : {}) }, 200];
+}
+
+/**
+ * Brings a page's data alone back to data it had, by its hash (owner 2026-12-22): a pipe's refill makes no version, so
+ * this is the way back from one that went wrong. Only its maker may; 410 when that data is not this page's or is no longer kept.
+ */
+export async function restoreData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, sha: string, by = 'person', note: string | null = null): Promise<[(Manifest & { data_sha: string; change_id?: number; link?: string }) | { error: string }, number]> {
+  const row = await rowOf(env.DB, id, ANY_PLACE);
+  if (!row) return [{ error: 'NOT_FOUND' }, 404];
+  if (row.made_by !== personId || row.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
+  if (!/^[0-9a-f]{64}$/.test(sha)) return [{ error: 'BAD_VERSION' }, 400];
+  const its = await env.DB.prepare('SELECT 1 FROM page_revisions WHERE page_id = ?1 AND sha = ?2 UNION ALL SELECT 1 FROM page_changes WHERE page_id = ?1 AND data_sha = ?2 LIMIT 1').bind(id, sha).first();
+  const json = its ? await (await env.R2.get(key(id, `data/${sha}.json`)))?.text() ?? null : null;
+  if (json === null) return [{ error: 'VERSION_GONE' }, 410];
+  const k = await linkKey(env, id, row.link_gen);
+  const answer = (at: number, change: number | null): Manifest & { data_sha: string; change_id?: number; link?: string } => ({ ...manifestOf({ ...row, updated_at: at }, env.APP_ORIGIN ?? ''), data_sha: sha, ...(change ? { change_id: change } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
+  const was = await (await env.R2.get(key(id, 'data.json')))?.text() ?? 'null';
+  if (was === json) return [answer(row.updated_at, null), 200];
+  const prev = await current(env, row), now = Math.max(Date.now(), row.updated_at + 1);
+  await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
+  await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  await revise(env, id, json, by, now);
+  const change = { via: 'restore' as const, line: note ?? LINES.dataBack, dataSha: sha, keys: keysOf(JSON.parse(was), JSON.parse(json)) };
+  // As new data is (patchData): a version, unless it is the data its newest version already names.
+  const made = sha !== prev.data ? (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'Data brought back' }, now, change)).change : await noted(env.DB, id, { ...change, at: now, by });
+  await copyTakes(env, personId, id, json, { ...change, line: LINES.dataBack, at: now, by });
+  await kept(env.DB, row.track_id, by, now);
+  return [answer(now, made), 200];
 }
 
 /**
@@ -730,7 +759,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
  *. Only its maker may; it is held to its tiffin's character as a new page is, and its new pictures go in first.
  */
 export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, html: string, assets: { name: string; base64: string }[] = []): Promise<{ ok: true } | { error: string; faults?: Fault[] }> {
-  const row = await rowOf(env.DB, id);
+  const row = await rowOf(env.DB, id, ANY_PLACE);
   if (!row) return { error: 'NOT_FOUND' };
   if (row.made_by !== personId) return { error: 'NOT_YOURS' };
   if (!html.trim() || html.length > MAX_HTML) return { error: 'BAD_HTML' };
@@ -740,7 +769,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const got = await Promise.all(assets.map((a) => bring(a, fetch)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return bad;
-  const prev = await current(env, row), files = await filesOfAssets(got as Asset[]), sha = await shaOf(html);
+  const prev = await current(env, row), files = await filesOfAssets(got as Asset[]), sha = await shaOf(html), now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...Object.entries(files).filter(([n, f]) => prev.files[n] && prev.files[n] !== f).map(([n]) => keepBefore(env.R2, id, 'assets/' + n, prev.files[n])),
     prev.html !== sha ? keepBefore(env.R2, id, 'index.html', prev.html) : null,
@@ -749,11 +778,11 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await Promise.all((got as Asset[]).map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })));
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  await record(env.DB, id, { ...prev, html: sha, sent: null, files: { ...prev.files, ...files }, by: 'tiffin', via: 'system', message: 'Made better by tiffin' });
+  await record(env.DB, id, { ...prev, html: sha, sent: null, files: { ...prev.files, ...files }, by: 'tiffin', via: 'system', message: 'Made better by tiffin' }, now, { via: 'system', line: LINES.system });
   // What it is about stays as its upload said (tags.ts): only what the html is like is read again.
   const was = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = was?.cat ? { cat: was.cat, ...(was.tags ? { tags: was.tags } : {}), ...(was.aud ? { aud: was.aud } : {}) } : undefined;
-  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(Math.max(Date.now(), row.updated_at), JSON.stringify(featOf(html, row.color ?? '', about)), id).run();
+  await env.DB.prepare('UPDATE pages SET updated_at = ?, feat = ? WHERE id = ?').bind(now, JSON.stringify(featOf(html, row.color ?? '', about)), id).run();
   return { ok: true };
 }
 
@@ -794,8 +823,8 @@ export async function keepMine(db: D1Database, id: string, person: string, set: 
 }
 
 /** The page, if this person made it; null for a page that is someone else's, gone or never was, alike. */
-export async function ownRow(db: D1Database, id: string, person: string): Promise<{ id: string; title: string } | null> {
-  const row = /^pg_[a-z0-9]{12,32}$/.test(id) ? await rowOf(db, id) : null;
+export async function ownRow(db: D1Database, id: string, person: string, place: string): Promise<{ id: string; title: string } | null> {
+  const row = /^pg_[a-z0-9]{12,32}$/.test(id) ? await rowOf(db, id, place) : null;
   return row && row.made_by === person ? { id: row.id, title: row.title } : null;
 }
 
@@ -815,7 +844,7 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string, place = ''): Promise<{ id: string; title: string; tiffin: string; tr: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true; journal?: true }[]> {
+export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; color: string; likes: number; cover?: string; lounge?: true; uploaded?: true; journal?: true }[]> {
   const rows = (await db.prepare(`SELECT id, title, subject, tr, color, cover, lounge_at, made_at, r, origin FROM (
       SELECT p.id, p.title, t.subject, t.id AS tr, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
@@ -882,7 +911,7 @@ export function wordsOf(html: string): string {
  */
 export async function openedPage(env: PageEnv, personId: string, id: unknown): Promise<string | null> {
   if (!env.DB || typeof id !== 'string' || !new RegExp(`^${ID}$`).test(id)) return null;
-  const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL').bind(id, personId).first<{ title: string; subtitle: string | null; subject: string }>();
+  const r = await env.DB.prepare('SELECT p.title, p.subtitle, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.made_by = ? AND p.place = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL').bind(id, personId, placeOf(env)).first<{ title: string; subtitle: string | null; subject: string }>();
   if (!r) return null;
   const data = env.R2 ? await dataOf(env.R2, id).catch(() => null) : null;
   // Its own words, read from the page as it plays: best effort, and never a reason for the turn to fail.
@@ -893,8 +922,8 @@ export async function openedPage(env: PageEnv, personId: string, id: unknown): P
 
 /** The pages of one of the person's tiffins, newest first: what the agent looks at before adding one or updating one. */
 /** A person's pages in one tiffin, newest first; given the secret, each with its live shared link (none once stopped). */
-export async function pagesIn(db: D1Database, personId: string, trackId: string, origin: string, links?: LinkEnv, most = 50): Promise<(Manifest & { stopped?: true })[]> {
-  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat, link_gen FROM pages WHERE track_id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT ?').bind(trackId, personId, most).all<Row & { feat: string | null; link_gen: number }>()).results;
+export async function pagesIn(db: D1Database, personId: string, trackId: string, place: InPlace, origin: string, links?: LinkEnv, most = 50): Promise<(Manifest & { stopped?: true })[]> {
+  const rows = (await db.prepare('SELECT id, track_id, made_by, title, subtitle, cover, color, updated_at, feat, link_gen FROM pages WHERE track_id = ? AND made_by = ? AND place = COALESCE(?, place) AND disabled_at IS NULL AND deleted_at IS NULL AND origin != \'share\' ORDER BY made_at DESC, rowid DESC LIMIT ?').bind(trackId, personId, place, most).all<Row & { feat: string | null; link_gen: number }>()).results;
   return Promise.all(rows.map(async (r) => {
     const f = featRead(r.feat), k = links ? await linkKey(links, r.id, r.link_gen) : null;
     return { ...manifestOf(r, origin), ...(f?.cat ? { about: { cat: f.cat, ...(f.tags ? { tags: f.tags } : {}), ...(f.aud ? { aud: f.aud } : {}) } } : {}), ...(k ? { link: `${origin}/?p=${r.id}&k=${k}` } : links && r.link_gen < 1 ? { stopped: true as const } : {}) };
@@ -957,12 +986,11 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-/** Where a page is played and listed: the place it was made in (migrations/0037). */
-export const placeOf = (env: { PLACE?: string }): string => env.PLACE ?? '';
+export { placeOf };
 
-/** The place of a tiffin's newest page, for a page added to it from elsewhere (the keeper ticks on staging alone). */
+/** A tiffin's place, for a page added to it from elsewhere (the keeper ticks on staging alone); one from before tracks.place (0064) is where its newest page is. */
 export async function placeOfTrack(db: D1Database, trackId: string): Promise<string> {
-  return (await db.prepare('SELECT place FROM pages WHERE track_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 1').bind(trackId).first<{ place: string }>())?.place ?? '';
+  return (await db.prepare("SELECT COALESCE(NULLIF(t.place, ''), (SELECT p.place FROM pages p WHERE p.track_id = t.id ORDER BY p.made_at DESC, p.rowid DESC LIMIT 1), '') AS place FROM tracks t WHERE t.id = ?").bind(trackId).first<{ place: string }>())?.place ?? '';
 }
 
 /** A private page's file asked for by its plain path: by its owner (the app's own cookie, as its covers in Mine are), by its live link's key, or by someone who saved it by that link. */
@@ -980,15 +1008,17 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|restore|untrash|forever|remix))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|restore|untrash|forever|remix))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
   const store = { ...env, DB: env.DB, R2: env.R2 };
   // A page made in another place on the same D1 (staging, hermes) is not here, for any route of it (migrations/0037).
+  // Every method of every route, before anything of it is read: its owner in the other place gets the same nothing.
+  const here = placeOf(env);
   const named = play?.[1] ?? up?.[1] ?? api?.[1];
   const made = named ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
-  if (made && made.place !== placeOf(env)) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_FOUND' }, 404);
+  if (made && made.place !== here) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_FOUND' }, 404);
 
   if (play) {
     const id = play[1]!;
@@ -1000,7 +1030,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (play[2] !== undefined) {
       // A page's files follow the page (src/page/link.ts): a Lounge page's are anyone's; any other page's are its owner's,
       // its live link's, or asked for under the files key the page plays with. Stopped or never shared, they are not there.
-      const row = (await rowOf(env.DB, id))!;
+      const row = (await rowOf(env.DB, id, here))!;
       const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
       const file = keyed ? keyed[2]! : play[2];
       const open = await filesOpenToAll(env, row);
@@ -1028,7 +1058,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       return new Response(o.body, { status: 206, headers });
     }
     // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
-    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB), row = (await rowOf(env.DB, id))!;
+    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB), row = (await rowOf(env.DB, id, here))!;
     if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
@@ -1045,7 +1075,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
     const p = await personOf(request, env.DB);
     if (!p) return json({ error: 'SIGN_IN' }, 401);
-    const row = await rowOf(env.DB, up[1]!);
+    const row = await rowOf(env.DB, up[1]!, here);
     if (!row || row.made_by !== p.id) return json({ error: 'NOT_FOUND' }, 404);
     const type = kindOf(up[2]), file = fileOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
     if (!type) return json({ error: 'BAD_ASSET' }, 400);
@@ -1085,7 +1115,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   const id = api![1], what = api![2];
   if (id && !what && method === 'GET') {
-    const row = await rowOf(env.DB, id);
+    const row = await rowOf(env.DB, id, here);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
     const viewer = await personOf(request, env.DB);
     // A link to a page that is not public says so (owner 12-18): the app tells the person, and never plays another page in its place.
@@ -1103,7 +1133,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
   if (id && what === 'live' && method === 'GET') {
-    const row = await rowOf(env.DB, id);
+    const row = await rowOf(env.DB, id, here);
     const viewer = await personOf(request, env.DB);
     if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     return live({ ...env, DB: env.DB }, request, id, { get });
@@ -1111,7 +1141,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
   if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {
     if (method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-    const row = await rowOf(env.DB, id);
+    const row = await rowOf(env.DB, id, here);
     const viewer = await personOf(request, env.DB);
     const k = url.searchParams.get('k');
     if (!row || !(await canSee(env, row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
@@ -1128,7 +1158,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // P0-3 (audit 12-21): a page anyone may play (the Lounge, a live link's key) reads its data signed out too; 5 of the 8 Lounge
   // pages answered 401 to a signed-out visitor's load and action. Nothing is kept for nobody: the page hears that and goes on.
   if (!p && id && (what === 'load' && method === 'GET' || what === 'action' && method === 'POST')) {
-    const row = await rowOf(env.DB, id);
+    const row = await rowOf(env.DB, id, here);
     if (!row || !(await canSee(env, row, null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     return what === 'load' ? json({ data: await dataOf(env.R2, id), mine: null }) : json({ mine: null, kept: false });
   }
@@ -1143,15 +1173,15 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // token reaches Delete forever.
   if (!id && method === 'GET' && url.searchParams.get('in') === 'trash') return json({ pages: await trashOf(store, p.id) });
   // What the person hid from Mine (D3), for Profile → Hidden to show again.
-  if (!id && method === 'GET' && url.searchParams.get('in') === 'hidden') return json({ pages: await hiddenOf(env.DB, p.id, placeOf(env)) });
+  if (!id && method === 'GET' && url.searchParams.get('in') === 'hidden') return json({ pages: await hiddenOf(env.DB, p.id, here) });
   // Templates (src/page/remix.ts): the starters tiffin picked, and one made the person's own.
-  if (!id && method === 'GET' && url.searchParams.get('in') === 'starters') return json({ pages: await startersOf(env.DB, placeOf(env)) });
+  if (!id && method === 'GET' && url.searchParams.get('in') === 'starters') return json({ pages: await startersOf(env.DB, here) });
   if (!id) return json({ error: 'NOT_FOUND' }, 404);
   if (what === 'remix' && method === 'POST') { const [out, status] = await remixPage(store, p.id, id, get); return json(out, status); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   if (what === 'data' && method === 'PATCH') { const [out, status] = await patchData(store, p.id, id, body); return json(out, status); }
-  const row = await rowOf(env.DB, id);
+  const row = await rowOf(env.DB, id, here);
   if (!row) return json({ error: 'NOT_FOUND' }, 404);
 
   if (what === 'load' && method === 'GET') {
@@ -1218,10 +1248,19 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     return json({ versions: await historyOf(store, row) });
   }
+  // Every change, with its line (changes.ts): newer than `after`, newest first.
+  if (what === 'changes' && method === 'GET') {
+    if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    const n = (k: string, or: number): number => { const v = Number(url.searchParams.get(k) ?? or); return Number.isInteger(v) && v >= 0 ? v : or; };
+    return json({ changes: await changesOf(env.DB, id, n('after', 0), n('limit', CHANGES_PER_READ)) });
+  }
   if (what === 'restore' && method === 'POST') {
     const n = plainObject(body) && Number.isInteger(body.version) ? body.version as number : 0;
+    const note = plainObject(body) && typeof body.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
+    // Its data alone, by its hash (GET /changes names it): the way back from a pipe's refill.
+    if (plainObject(body) && body.version === undefined && typeof body.data_sha === 'string') { const [out, status] = await restoreData(store, p.id, id, body.data_sha, 'person', note); return json(out, status); }
     if (n < 1) return json({ error: 'BAD_VERSION' }, 400);
-    const [out, status] = await revertPage(store, p.id, id, n, 'person');
+    const [out, status] = await revertPage(store, p.id, id, n, 'person', note);
     return json(out, status);
   }
   if (what === 'share' && method === 'POST') {

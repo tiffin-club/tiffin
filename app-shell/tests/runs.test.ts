@@ -26,9 +26,9 @@ async function world() {
   const shared = d1(), { r2, kept } = bucket(), queued: { run: string }[] = [];
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club', RUNS: { send: async (m: { run: string }) => { queued.push(m); } } as unknown as Queue<{ run: string }> };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' }, '')) as { id: string };
   const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: floorPage('hub'), data: { last: 'Seoul 1–0 Jeonbuk' } }, async () => new Response('no', { status: 404 }), 'app:Claude');
-  await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'one', watch: ['results'], note: 'Keep the hub.', sources: ['https://club.example/fixtures'] } });
+  await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'one', watch: ['results'], note: 'Keep the hub.', sources: ['https://club.example/fixtures'] } }, '');
   shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, t.id);
   return { env, raw: shared.raw, kept, queued, tiffin: t.id, page: (page as { id: string }).id };
 }
@@ -56,7 +56,7 @@ describe('the keeper’s runs', () => {
     expect(w.raw.prepare('SELECT state FROM runs').get()).toEqual({ state: 'failed' });
 
     const again = await world();
-    const run = (await openRun(again.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + again.tiffin, track: again.tiffin, asked: {}, rules: 'x' })).row;
+    const run = (await openRun(again.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + again.tiffin, track: again.tiffin, asked: {}, rules: 'x', place: '' })).row;
     const rails: Rails = metered(again.env.DB, run.id, { house });
     const got = await rails.house!.chat({ tier: 'top', system: '', user: '', maxTokens: 1 });
     expect(got.text).toBe(answer);
@@ -92,7 +92,7 @@ export type { Row };
 describe('a run says where its time goes', () => {
   it('stamps each step it tells and remembers when each kind was first told, even past the steps kept', async () => {
     const w = await world();
-    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r', place: '' });
     const t = teller(w.env.DB, row.id);
     t.tell({ step: 'read', title: 'a', url: 'https://a.example/' });
     for (let i = 0; i < 20; i++) t.tell({ step: 'write', chars: i * 2000 });
@@ -110,7 +110,7 @@ describe('a run says where its time goes', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
       const w = await world();
-      const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+      const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r', place: '' });
       const t = teller(w.env.DB, row.id);
       t.tell({ step: 'write', chars: 2000 });
       await vi.advanceTimersByTimeAsync(100);
@@ -123,7 +123,7 @@ describe('a run says where its time goes', () => {
 
   it('keeps the first items of a make and the stage it is in, however long the write: a write takes the place of the one before it', async () => {
     const w = await world();
-    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r' });
+    const { row } = await openRun(w.env.DB, { person: 'p1', kind: 'make', lock: 'make:p1', asked: {}, rules: 'r', place: '' });
     const t = teller(w.env.DB, row.id);
     t.tell({ step: 'item', title: 'HBM4 orders double', url: 'https://a.example/1' });
     t.tell({ step: 'pictures', n: 0 });
@@ -150,7 +150,7 @@ describe('the keeper’s audit: what it changed while the person was away', () =
     const [k] = await keepDue(w.env, Date.now(), { rails: () => ({ house: { chat: async () => ({ text: answer }) } }), get });
     expect(k!.acts).toEqual([{ what: 'patch', page: w.page }, { what: 'ask' }]);
 
-    const run = (await openRun(w.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + w.tiffin, track: w.tiffin, asked: {}, rules: 'x' })).row;
+    const run = (await openRun(w.env.DB, { person: 'p1', kind: 'keep', lock: 'keep:' + w.tiffin, track: w.tiffin, asked: {}, rules: 'x', place: '' })).row;
     await logActs(w.env.DB, run.id, k!.acts!);
     expect(await actsOf(w.env.DB, run.id)).toEqual([{ what: 'patch', page: w.page, code: '' }, { what: 'ask', page: null, code: '' }]);
   });
@@ -175,7 +175,7 @@ describe('the keeper’s breaker: a tiffin whose keepings keep failing is left a
     runs(w, ['failed', 'failed', 'failed'], now - H);
     expect(await dueTiffins(w.env.DB, now)).toEqual([]);
     expect(await queueDue(w.env, now)).toEqual([]);
-    expect(await dueTiffins(w.env.DB, now + 24 * H)).toEqual([{ id: w.tiffin, person: 'p1' }]);
+    expect(await dueTiffins(w.env.DB, now + 24 * H)).toEqual([{ id: w.tiffin, person: 'p1', place: '' }]);
   });
 
   it('a keeping that worked in between, or only two failures, does not trip it', async () => {

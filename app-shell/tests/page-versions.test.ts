@@ -112,7 +112,9 @@ describe('a page\'s versions', () => {
     const w = await world();
     const id = await threeVersions(w);
     for (let i = 0; i < 20; i++) expect('error' in (await patchData({ ...w.env }, 'p1', id, { tide: i }, i % 2 ? 'pipe' : 'worker'))[0]).toBe(false);
-    expect(said(await w.one('list_page_versions', { id })).split('\n')).toHaveLength(3);
+    const [versions, refills] = said(await w.one('list_page_versions', { id })).split('\nIts data alone, refilled since');
+    expect(versions!.split('\n')).toHaveLength(3);
+    expect(refills!.split('\n')).toHaveLength(11);
     await w.one('revert_page', { id, version: 2 });
     expect(w.html(id)).toContain('second');
   });
