@@ -47,4 +47,4 @@ export const OPEN_TOOLS = {
   session: SESSION,
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const OPEN_TOOLS_LINE = `Ask again with kind motion or 3d for the module address, licence and needs of each: libraries a page can load (${LIBRARIES.map((l) => l.name).join(', ')}) and tools for your own session (${SESSION.map((t) => t.name).join(', ')}).`;
+export const OPEN_TOOLS_LINE = `Ask again with kind motion or 3d, or with about opening "motion:", for the module address, licence and needs of each: libraries a page can load (${LIBRARIES.map((l) => l.name).join(', ')}) and tools for your own session (${SESSION.map((t) => t.name).join(', ')}).`;

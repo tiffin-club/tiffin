@@ -6,12 +6,13 @@ import { HOSTED_FONTS } from '../play/fonts.js';
 import { PRESETS } from '../play/googlefonts.js';
 import { FRAME, FRAME_LINE } from './frame.js';
 import { OPEN_TOOLS, OPEN_TOOLS_LINE } from './tools.js';
+import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
  * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
- * stays the agent's. Five parts, each its own kind:
+ * stays the agent's. Six parts, each its own kind:
  *
  * - frame: what tiffin holds a page to, how people read one and what a page can ask of the app (src/connector/frame.ts).
  * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
@@ -20,11 +21,25 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  *   to feed a page from one. The catalog holds no JSON paths, so a keep is offered with its url and gives only; pick and
  *   into are paths in the API's own answer, which the agent reads.
  * - pictures: where real pictures come from (the eyes, where C-Side is bound; an asset's https address).
+ * - sound: where recordings a page can carry come from, and how a page plays them (src/connector/sounds.ts).
  * - rendering: what a page can load as it plays, from the constants the server serves it by, and the open tools an agent
  *   can make one with (src/connector/tools.ts).
  */
-export const KINDS = ['frame', 'reading', 'data', 'pictures', '3d', 'motion'] as const;
+export const KINDS = ['frame', 'reading', 'data', 'pictures', 'sound', '3d', 'motion'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/**
+ * The part asked for, by kind or by an about that opens with its name ("sound: a koi pond"). ChatGPT keeps the tool list
+ * it read as it connected until its person presses Refresh, and an agent holding an old list cannot send a kind that list
+ * does not name; about has been a plain string since the first day, so a part added later is reached by every connection,
+ * with nothing for its person to do (owner 2026-12-22). For the same reason kind is listed as a string and not an enum.
+ */
+export function askedOf(args: { about?: unknown; kind?: unknown }): { subject: string; kind: Kind | undefined } {
+  const about = String(args.about ?? ''), known = (k: unknown): Kind | undefined => KINDS.find((x) => x === String(k ?? '').trim().toLowerCase());
+  const named = known(args.kind);
+  const at = about.indexOf(':'), opens = at > 0 ? known(about.slice(0, at)) : undefined;
+  return opens && (!named || named === opens) ? { subject: about.slice(at + 1).trim(), kind: opens } : { subject: about, kind: named };
+}
 
 /** At most this many APIs come back for a subject. */
 export const MOST = 5;
@@ -204,6 +219,7 @@ export interface Capabilities {
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
   data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
+  sound?: typeof SOUNDS | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
@@ -250,6 +266,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       apis: (found.length ? found : PICTURE_APIS.slice(0, MOST)).map((c) => ({ id: c.id, name: shortName(c), license: c.license, commercial_safe: c.commercialSafe, ...(c.licenseFilter ? { license_filter: c.licenseFilter } : {}), sample: c.sampleEndpoint! })),
     };
   }
+  if (!kind || kind === 'sound') out.sound = kind ? SOUNDS : SOUNDS_LINE;
   if (!kind || kind === '3d' || kind === 'motion') {
     out.rendering = {
       three: { version: THREE_VERSION, import: 'import from \'three\' and \'three/addons/<path>\': the server names this one build in an import map, and reads any CDN address of three as it', addons: THREE_ADDONS },
