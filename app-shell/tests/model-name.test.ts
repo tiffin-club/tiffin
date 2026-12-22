@@ -23,11 +23,10 @@ describe('a model is named as its provider names it', () => {
   });
   it('takes the app\'s own name, or none, for no model', () => {
     for (const said of ['Claude', 'ChatGPT', 'gpt', 'unknown', '', '[1m]']) expect(modelName(said)).toBeNull();
-    expect(madeWith(['Claude'])).toBeNull();
-    expect(madeWith([])).toBeNull();
+    expect(madeWith(['Claude'])).toEqual([]);
   });
   it('names one model once, however it was written, and the one that made the page first', () => {
-    expect(madeWith(['claude-opus-5-6', 'Claude Opus 5.6', 'gpt-5'])).toBe('Claude Opus 5.6 + GPT-5');
+    expect(madeWith(['claude-opus-5-6', 'Claude Opus 5.6', 'gpt-5'])).toEqual(['Claude Opus 5.6', 'GPT-5']);
   });
 });
 

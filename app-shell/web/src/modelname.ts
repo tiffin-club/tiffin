@@ -28,5 +28,5 @@ export function modelName(said: string): string | null {
   return `GPT-${words[0]}` + words.slice(1).map((w) => (/^codex$/i.test(w) ? '-Codex' : ' ' + (/^(mini|nano)$/i.test(w) ? w.toLowerCase() : cap(w)))).join('');
 }
 
-/** The models of a page in one line, each once, the one that made it first; null where none was named. */
-export const madeWith = (models: readonly string[]): string | null => [...new Set(models.map(modelName).filter((m) => m !== null))].join(' + ') || null;
+/** The models of a page by name, each once, the one that made it first; none where none was named. */
+export const madeWith = (models: readonly string[]): string[] => [...new Set(models.map(modelName).filter((m) => m !== null))];

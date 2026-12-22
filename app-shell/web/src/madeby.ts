@@ -13,7 +13,7 @@ export function madeByLine(m: MadeBy): string {
   return [
     `Made by ${who}`,
     // A model is named only as a connected app reported its own; tiffin's own agent names none.
-    m.reported ? madeWith(m.models) : null,
+    m.reported ? madeWith(m.models).join(' + ') : null,
     when,
     m.ms === null ? null : `${Math.round(m.ms / 1000)} s`,
     usd === null ? null : `$${usd < 0.1 ? usd.toFixed(3) : usd.toFixed(2)} ${m.reported ? `as ${who} reported` : 'measured'}`,
