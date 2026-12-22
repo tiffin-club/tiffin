@@ -162,8 +162,8 @@ export function App(): JSX.Element {
   const sigsThen = useRef<Sigs>(sigs);
   /** The work the kept Lounge opened on: the feed's first answer comes in under it (opened.ts). */
   const held = useRef<string | null>(null);
-  /** Until the first turn, the work on screen comes up from its own colour, not from its picture (styles.css data-opening). */
-  const [opening, setOpening] = useState(true);
+  /** Opened on the kept Lounge, until the first turn: the work on screen comes up from its own colour, not from its picture (styles.css data-opening). */
+  const [opening, setOpening] = useState(lounge.length > 0);
   useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
   useEffect(() => { setSigs((g) => foldSigs(g, Object.values(sigsOfDevice(read, seen)))); }, [read, seen]);
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.

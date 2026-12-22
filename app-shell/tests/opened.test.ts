@@ -38,6 +38,7 @@ describe('the app opens on the first work, already coming to life', () => {
     expect(app).toMatch(/held\.current = answered\.current \? null : featuredNow\.current \?\? null;/);
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
     expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
+    expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture
     expect(app).toMatch(/if \(lounge\.length\) lift\.current\.now\(\);/);
   });
   it('lays a colour under the opening, never a picture', () => {
