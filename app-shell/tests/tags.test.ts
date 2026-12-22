@@ -42,11 +42,11 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER).toMatch(/one subject's magazine and each page is one chapter of it: its first page is the cover/);
     expect(CHAPTER).toMatch(/edge to edge, at a magazine's ratio, on a phone, a tablet and the web alike/);
-    expect(CHAPTER).toMatch(/Make your artifact alive: real photographs and video/);
+    expect(CHAPTER).toMatch(/Make your artifact alive: the subject itself is there[^.]*\. Real photographs and video/);
     expect(CHAPTER).toMatch(/<a href="https:\/\/\.\.\."> \(or window\.open\)[\s\S]*plays a YouTube[\s\S]*never embed a player frame/);
     expect(CHAPTER).toMatch(/its category \(the one shown\), its tags \(what it is about\) and its audience \(who it serves best\)/);
     const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(m).toMatch(/Returns the page\\'s card and where to open it\. ' \+ CHAPTER \+ ' ' \+ FLOOR/);
+    expect(m).toMatch(/Returns the page\\'s card and where to open it\. ' \+ CHAPTER/);
     expect(m).toMatch(/const INSTRUCTIONS = [^\n]*one subject\\'s magazine and each page is its next chapter/);
   });
   it('a chapter is read as well as played: it reports its subject from sources, and may run on (owner 12-22)', async () => {

@@ -215,6 +215,12 @@ of the disappointments people are expected to have with a living page: old, shal
 dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
+**Frame**:
+What tiffin holds a connected agent's page to, and all it holds it to: that it plays, its shape in the card, how people
+read it, and what is safe (src/connector/frame.ts). An agent reads it live (`find_capabilities`, kind frame), as it stands
+that day. How a page is made is never in it: that is the agent's, at the best it can do now.
+_Avoid_: harness, guide, playbook, recipe
+
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It

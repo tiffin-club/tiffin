@@ -4,14 +4,16 @@ import { SCRIPT_HOSTS } from '../play/serve.js';
 import { THREE_ADDONS, THREE_VERSION } from '../play/three.gen.js';
 import { HOSTED_FONTS } from '../play/fonts.js';
 import { PRESETS } from '../play/googlefonts.js';
+import { FRAME, FRAME_LINE } from './frame.js';
 import { OPEN_TOOLS, OPEN_TOOLS_LINE } from './tools.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
  * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
- * stays the agent's. Four parts, each its own kind:
+ * stays the agent's. Five parts, each its own kind:
  *
+ * - frame: what tiffin holds a page to, how people read one and what a page can ask of the app (src/connector/frame.ts).
  * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
  *   had grown to most of the answer, with nothing on where to read).
  * - data: the keyless APIs of the 100-API catalog (docs/open-apis-100) a subject matches, with the keep publish_page takes
@@ -21,7 +23,7 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - rendering: what a page can load as it plays, from the constants the server serves it by, and the open tools an agent
  *   can make one with (src/connector/tools.ts).
  */
-export const KINDS = ['reading', 'data', 'pictures', '3d', 'motion'] as const;
+export const KINDS = ['frame', 'reading', 'data', 'pictures', '3d', 'motion'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** At most this many APIs come back for a subject. */
@@ -198,6 +200,7 @@ const GIVES_READING: Record<string, string> = {
 
 export interface Capabilities {
   subject: string;
+  frame?: typeof FRAME | string;
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
   data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
@@ -257,5 +260,6 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       open_tools: kind ? OPEN_TOOLS : OPEN_TOOLS_LINE,
     };
   }
+  if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
   return out;
 }
