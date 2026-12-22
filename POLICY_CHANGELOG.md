@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-22: a change of a page is played with the files the page already has
+
+**Why.** `update_page` says the files an agent does not send stay on the page, and they do. The look that decides whether
+the change is kept was given only the files sent with it. Living Cutaways (248 files) was sent its html alone, for one
+small change, and refused: its script, there all the time, was a 404 in the look.
+
+**What changes.** On an update the look gets the page's kept files beside the ones sent; a file sent again stands in the
+kept one's place (`keptBeside`, `app-shell/src/page/bundle.ts`). Where all of them together pass the 30 MB a page may
+carry, the change is kept unplayed and says so, as a new page too large for the look is.
+
+**Effect.** A change that plays with its own files is no longer refused for their absence. One that breaks them is still
+refused. New pages, and pages already up, are unchanged.
+
 ## 2026-12-22: a dark canvas drawn in thin lines is no longer called undrawn
 
 **Why.** Three staging pages that play (a subway-line comparison, a Mandarin tone trainer, a timeline) were sent again
