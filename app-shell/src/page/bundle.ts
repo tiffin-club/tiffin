@@ -158,6 +158,30 @@ export function lookFilesOf(html: string, assets: readonly { name: string; type:
   return all.filter((f) => keep.has(f));
 }
 /**
+ * The files a page has and an update does not send, which stay on it: the look plays the page with them, as the phone
+ * will (12-22: html alone sent to change Living Cutaways, 248 files up, was refused for the script "missing" beside it).
+ * Null where they and what was sent pass what one page may carry: too much to read and play before it is kept.
+ */
+async function keptBeside(r2: R2Bucket, id: string, sent: readonly Asset[]): Promise<Asset[] | null> {
+  const under = key(id, 'assets/'), have = new Set([...sent.map((a) => a.name), COVER_NAME]);
+  const rest: { name: string; key: string }[] = [];
+  let bytes = sent.reduce((n, a) => n + a.bytes.length, 0);
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix: under, ...(cursor ? { cursor } : {}) });
+    for (const o of l.objects) {
+      const name = o.key.slice(under.length);
+      if (have.has(name)) continue;
+      if ((bytes += o.size) > PAGE_ALL_MAX) return null;
+      rest.push({ name, key: o.key });
+    }
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+  return (await Promise.all(rest.map(async (f) => {
+    const o = await r2.get(f.key);
+    return o ? { name: f.name, type: kindOf(f.name) ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) } : null;
+  }))).filter((a) => a !== null);
+}
+/**
  * A link to an http:// address made https:// (owner 12-21: a credit link to http:// refused a whole page). A page leaves
  * only by https (src/play/bridge.ts), so an http link would do nothing; most sites answer both. Said back to its maker.
  */
@@ -444,9 +468,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
-  const files = look ? lookFilesOf(html, assets) : [];
+  const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
+  const files = look && stay ? lookFilesOf(html, [...assets, ...stay]) : [];
   // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
-  if (look && html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  if (look && (!stay || html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX)) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
