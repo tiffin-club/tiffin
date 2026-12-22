@@ -9,7 +9,7 @@ function world() {
   raw.exec("INSERT INTO people (id, email, created_at) VALUES ('g_1', 'a@b.c', 0)");
   const sent: RunMsg[] = [];
   const env = { DB: db, RUNS: { send: async (m: RunMsg) => { sent.push(m); } } };
-  const open = async (kind: Kind) => (await openRun(db, { person: 'g_1', kind, lock: kind + ':g_1', asked: {}, rules: 'x' })).row;
+  const open = async (kind: Kind) => (await openRun(db, { person: 'g_1', kind, lock: kind + ':g_1', asked: {}, rules: 'x', place: '' })).row;
   const state = (id: string) => raw.prepare('SELECT state, code FROM runs WHERE id = ?').get(id) as { state: string; code: string };
   return { db, raw, env, sent, open, state };
 }

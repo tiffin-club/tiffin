@@ -216,19 +216,19 @@ function withFloorCsp(html: string, origin: string, id: string): string {
 }
 
 /** open_page: the page for the card, to its maker only. Anyone else, and a page that is not there, get the same nothing. */
-export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string): Promise<{ title: string; html: string; data: unknown; mine: Record<string, unknown> } | null> {
-  const row = typeof id === 'string' ? await ownRow(env.DB, id, person) : null;
+export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string): Promise<{ title: string; html: string; data: unknown; mine: Record<string, unknown> } | null> {
+  const row = typeof id === 'string' ? await ownRow(env.DB, id, person, place) : null;
   if (!row) return null;
   // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
-  const full = await rowOf(env.DB, row.id);
+  const full = await rowOf(env.DB, row.id, place);
   const played = await playable(env, row.id, person, origin + (full ? await filesAt(env, full) : `/play/${row.id}/`));
   if (!played) return null;
   return { title: row.title, html: withFloorCsp(played.html, origin, row.id), data: played.data, mine: await mineOf(env.DB, row.id, person) };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */
-export async function pageAction(db: D1Database, person: string, id: unknown, set: unknown): Promise<{ mine: Record<string, unknown> } | null> {
-  const row = typeof id === 'string' ? await ownRow(db, id, person) : null;
+export async function pageAction(db: D1Database, person: string, id: unknown, set: unknown, place: string): Promise<{ mine: Record<string, unknown> } | null> {
+  const row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
   const out = await keepMine(db, row.id, person, set);
   return 'error' in out ? null : out;

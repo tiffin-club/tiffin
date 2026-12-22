@@ -1,5 +1,6 @@
 import { ask, type Heard, type Rails } from '../model/ask.js';
 import { publishPage, type PageEnv } from '../page/bundle.js';
+import { placeOf } from '../page/place.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { FONTS_NOTE } from '../play/fonts.js';
 import { KIT_NOTE } from '../play/microkit.js';
@@ -203,7 +204,7 @@ async function previousOf(env: Required<Pick<MakeEnv, 'DB' | 'R2'>>, tiffin: str
 
 export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & MakeEnv, person: { id: string; topics: string[] }, b: { subject: string; character: Character; lang?: string }, rails: Rails, get: Fetch, now = Date.now(), tell: (s: Step) => void = () => {}, look?: Look): Promise<Made | { error: string; faults?: Fault[] }> {
   const db = env.DB;
-  const [tracked] = await keepTrack(db, person.id, { subject: b.subject });
+  const [tracked] = await keepTrack(db, person.id, { subject: b.subject }, placeOf(env));
   if ('error' in tracked) return tracked;
   tell({ step: 'tiffin', name: tracked.track.subject, fresh: tracked.track.asked === 1 });
   const place = b.character === 'travel' ? await placeNamed(b.subject, get, b.lang) : null;
@@ -215,7 +216,7 @@ export async function makeTiffin(env: Required<Pick<MakeEnv, 'DB' | 'R2'>> & Mak
   const t = await align(db, person.id, { subject: b.subject, cadence: 'daily', upkeep: {
     grows: 'one', watch: [b.subject], character: b.character, sources,
     note: b.character === 'travel' ? `A guide to ${place!.name} kept to the week's weather and what is on.` : `What moved in ${b.subject}, from the agreed sources, and why it matters.`,
-  } });
+  } }, placeOf(env));
   if ('error' in t || !t.upkeep) return { error: 'error' in t ? t.error : 'BAD_UPKEEP' };
   // A first page is made from what the sources say now, all of it, not only what is new since a mark: the marks it
   // leaves are the keeper's start (src/keep/keeper.ts). Every source at once.

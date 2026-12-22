@@ -45,11 +45,11 @@ async function world(character: 'tracking' | 'travel' = 'tracking') {
   const shared = d1(), { r2, kept } = bucket();
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: 'https://staging.tiffin.club' };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: character === 'tracking' ? 'Chip supply chain' : 'Lisbon in March' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: character === 'tracking' ? 'Chip supply chain' : 'Lisbon in March' }, '')) as { id: string };
   const sources = character === 'tracking'
     ? [{ kind: 'feed', url: 'https://fab.example/rss', gives: ['fab news'] }]
     : [{ kind: 'api', url: 'https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14', gives: ['forecast'] }, { kind: 'page', url: 'https://visitlisboa.example/', gives: ['what is on'] }];
-  const agreed = await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'one', watch: ['fabs'], note: 'One page, kept up.', sources, character } });
+  const agreed = await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'one', watch: ['fabs'], note: 'One page, kept up.', sources, character } }, '');
   expect(agreed).not.toHaveProperty('error');
   const publish = (b: Record<string, unknown>) => publishPage(env, 'p1', { tiffin: t.id, title: 'Fab watch', html: PAGE, ...b }, feed.get, 'app:Claude');
   return { env, shared, kept, tiffin: t.id, publish };

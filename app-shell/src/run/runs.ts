@@ -38,6 +38,7 @@ export type Stage = { step: 'stage'; stage: 'design' | 'build' | 'look' | 'fix';
 export interface Row {
   id: string; person_id: string; kind: Kind; lock: string; track_id: string | null; asked: string; state: State; stop: number;
   steps: string; tiffin: string | null; page_id: string | null; code: string; rules: string; release: string | null; started_at: number; ended_at: number | null;
+  /** Which Worker's it is (src/page/place.ts). */ place: string;
 }
 
 export const STALE_MS = 20 * 60_000;
@@ -56,7 +57,10 @@ export async function rulesOf(text: string): Promise<string> {
 const closeStale = (db: D1Database, lock: string, now: number): Promise<unknown> =>
   db.prepare("UPDATE runs SET state = 'failed', code = 'STALE', ended_at = ? WHERE lock = ? AND state = 'making' AND started_at < ?").bind(now, lock, now - STALE_MS).run();
 
-export interface Opening { person: string; kind: Kind; lock: string; track?: string | null; asked: unknown; rules: string; release?: string | null }
+export interface Opening { person: string; kind: Kind; lock: string; track?: string | null; asked: unknown; rules: string; release?: string | null; place: string }
+
+/** The lock a person's make holds: one open make a person in each place, so a make on Hermes never answers for staging's. */
+export const makeLock = (person: string, place: string): string => `make:${place ? place + ':' : ''}${person}`;
 
 /**
  * Opens a run on a lock, or finds the one open there. `fresh` is false for a run that was already open: the caller
@@ -67,8 +71,8 @@ export async function openRun(db: D1Database, o: Opening, now = Date.now()): Pro
   const open = (): Promise<Row | null> => db.prepare("SELECT * FROM runs WHERE lock = ? AND state = 'making'").bind(o.lock).first<Row>();
   const was = await open();
   if (was) return { row: was, fresh: false };
-  const made = await db.prepare(`INSERT INTO runs (id, person_id, kind, lock, track_id, asked, rules, release, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT DO NOTHING RETURNING *`).bind(id(), o.person, o.kind, o.lock, o.track ?? null, JSON.stringify(o.asked ?? {}), o.rules, o.release ?? null, now).first<Row>();
+  const made = await db.prepare(`INSERT INTO runs (id, person_id, kind, lock, track_id, asked, rules, release, started_at, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO NOTHING RETURNING *`).bind(id(), o.person, o.kind, o.lock, o.track ?? null, JSON.stringify(o.asked ?? {}), o.rules, o.release ?? null, now, o.place).first<Row>();
   // Two taps at once: one row is made; the other finds it.
   return made ? { row: made, fresh: true } : { row: (await open())!, fresh: false };
 }
@@ -100,9 +104,9 @@ export async function end(db: D1Database, runId: string, e: { state: Exclude<Sta
     .bind(e.state, e.code ?? '', e.page ?? null, now, runId).run();
 }
 
-/** Asks a run to stop. Only its person may; a run already ended is left as it ended. */
-export async function askStop(db: D1Database, personId: string, runId: string): Promise<boolean> {
-  const r = await db.prepare("UPDATE runs SET stop = 1 WHERE id = ? AND person_id = ? AND state = 'making' RETURNING id").bind(runId, personId).first();
+/** Asks a run to stop. Only its person may, in its own place; a run already ended is left as it ended. */
+export async function askStop(db: D1Database, personId: string, runId: string, place: string): Promise<boolean> {
+  const r = await db.prepare("UPDATE runs SET stop = 1 WHERE id = ? AND person_id = ? AND place = ? AND state = 'making' RETURNING id").bind(runId, personId, place).first();
   return Boolean(r);
 }
 
@@ -223,8 +227,8 @@ export async function viewOf(db: D1Database, r: Row, origin: string): Promise<Ru
   };
 }
 
-/** A person's runs started within the last hour, newest first: what the app picks up again when it opens. */
-export async function recentRuns(db: D1Database, personId: string, now = Date.now()): Promise<Row[]> {
-  const rows = (await db.prepare("SELECT id FROM runs WHERE person_id = ? AND kind = 'make' AND started_at > ? ORDER BY started_at DESC LIMIT 10").bind(personId, now - 3_600_000).all<{ id: string }>()).results;
+/** A person's runs in one place started within the last hour, newest first: what the app picks up again when it opens. */
+export async function recentRuns(db: D1Database, personId: string, place: string, now = Date.now()): Promise<Row[]> {
+  const rows = (await db.prepare("SELECT id FROM runs WHERE person_id = ? AND place = ? AND kind = 'make' AND started_at > ? ORDER BY started_at DESC LIMIT 10").bind(personId, place, now - 3_600_000).all<{ id: string }>()).results;
   return (await Promise.all(rows.map((r) => runOf(db, r.id, now)))).filter((r): r is Row => r !== null);
 }

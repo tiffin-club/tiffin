@@ -40,9 +40,9 @@ async function world(agreed = true) {
   const shared = d1(), { r2, kept } = bucket();
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: ORIGIN };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' }, '')) as { id: string };
   const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: floorPage('hub'), data: { last: 'Seoul 1–0 Jeonbuk' } }, web.get, 'app:Claude');
-  if (agreed) await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'both', watch: ['results'], note: 'Keep the hub; a page per derby.', sources: ['https://club.example/fixtures'] } });
+  if (agreed) await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'both', watch: ['results'], note: 'Keep the hub; a page per derby.', sources: ['https://club.example/fixtures'] } }, '');
   // Kept a day and an hour ago: due.
   shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, t.id);
   return { env, shared, kept, tiffin: t.id, page: (page as { id: string }).id };
@@ -52,7 +52,7 @@ const decided = (d: unknown) => JSON.stringify(d);
 describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkeep', () => {
   it('finds the tiffins due: agreed, and a cadence past the last keeping by anyone', async () => {
     const w = await world();
-    expect(await dueTiffins(w.shared.db, Date.now())).toEqual([{ id: w.tiffin, person: 'p1' }]);
+    expect(await dueTiffins(w.shared.db, Date.now())).toEqual([{ id: w.tiffin, person: 'p1', place: '' }]);
     w.shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 2 * H, w.tiffin);
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([]);
     const n = await world(false);
@@ -71,7 +71,7 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     expect(m.sent[0]!.system).not.toContain('Ulsan');
     expect(m.sent[0]!.user).toContain('Seoul 1–0 Jeonbuk');
     expect(JSON.parse(w.kept.get(`pages/${w.page}/data.json`)!)).toEqual({ last: 'Seoul 2–1 Ulsan' });
-    const t = (await tiffinFor(w.shared.db, 'p1', { id: w.tiffin })) as { keptBy: string; keptAt: number; next: number };
+    const t = (await tiffinFor(w.shared.db, 'p1', { id: w.tiffin }, '')) as { keptBy: string; keptAt: number; next: number };
     expect(t.keptBy).toBe('tiffin');
     expect(t.next).toBe(t.keptAt + 24 * H);
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([]);
@@ -98,7 +98,7 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
 
   it('touches nothing outside the tiffin, and keeps nothing of an answer it cannot follow', async () => {
     const w = await world();
-    const other = (await tiffinFor(w.shared.db, 'p1', { subject: 'Banff trip' })) as { id: string };
+    const other = (await tiffinFor(w.shared.db, 'p1', { subject: 'Banff trip' }, '')) as { id: string };
     const [elsewhere] = await publishPage(w.env, 'p1', { tiffin: other.id, title: 'Lakes', html: '<html></html>', data: { n: 1 } }, web.get);
     const m = model(() => decided({ pages: [{ id: (elsewhere as { id: string }).id, data: { n: 9 } }], add: null, ask: null }));
     const [r] = await keepDue(w.env, Date.now(), { rails: () => m.rails, get: web.get });

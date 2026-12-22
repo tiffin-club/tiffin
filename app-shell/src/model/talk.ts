@@ -1,4 +1,4 @@
-import { STALE_MS } from '../run/runs.js';
+import { makeLock, STALE_MS } from '../run/runs.js';
 import { stancesOf } from '../track/stance.js';
 import { personOf, type Person } from '../account/auth.js';
 import { ask, RailDown, type Attached, type Heard } from './ask.js';
@@ -297,8 +297,8 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
   const seen = files.filter((f) => f.type !== 'text/html');
   const t0 = Date.now();
   try {
-    const tiffins = (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id).all<{ subject: string }>()).results.map((r) => r.subject);
-    const stances = await stancesOf(env.DB, p.id);
+    const tiffins = (await env.DB.prepare('SELECT subject FROM tracks WHERE person_id = ? AND place = ? ORDER BY asked_at DESC LIMIT 20').bind(p.id, placeOf(env)).all<{ subject: string }>()).results.map((r) => r.subject);
+    const stances = await stancesOf(env.DB, p.id, placeOf(env));
     const unseen = await unseenOf(env.DB, p.id, placeOf(env)).catch((): Unseen[] => []);
     // An AI just connected: which one, from tiffin's own state (the app only says the kind), so the agent speaks first.
     const kind = wakeKind(body), woke = kind ? await wakeNamed(env, p.id, kind) : null;
@@ -316,13 +316,13 @@ async function replied(env: TalkEnv & { DB: D1Database }, p: Person, body: unkno
     const cal = may.includes('calendar') ? await calendarAhead(env, p.id).catch(() => '') : '';
     const drive = home && may.includes('drive') ? await driveRecent(env, p.id).catch(() => '') : '';
     const mail = home && may.includes('gmail') ? (await mailFound(env, p.id, 'newer_than:2d').catch(() => '')).replace(/^nothing found$/, '') : '';
-    const sent = home ? (await env.DB.prepare("SELECT p.title, t.subject FROM hermes_lines h JOIN pages p ON p.id = h.page_id JOIN tracks t ON t.id = p.track_id WHERE h.person_id = ? AND h.at > ? ORDER BY h.at DESC LIMIT 5").bind(p.id, Date.now() - 2 * 86_400_000).all<{ title: string; subject: string }>().catch(() => ({ results: [] as { title: string; subject: string }[] }))).results.map((r) => `${r.title} (${r.subject})`).join('\n') : '';
+    const sent = home ? (await env.DB.prepare("SELECT p.title, t.subject FROM hermes_lines h JOIN pages p ON p.id = h.page_id JOIN tracks t ON t.id = p.track_id WHERE h.person_id = ? AND p.place = ? AND h.at > ? ORDER BY h.at DESC LIMIT 5").bind(p.id, placeOf(env), Date.now() - 2 * 86_400_000).all<{ title: string; subject: string }>().catch(() => ({ results: [] as { title: string; subject: string }[] }))).results.map((r) => `${r.title} (${r.subject})`).join('\n') : '';
     const sources = home ? [cal && 'calendar', drive && 'drive', mail && 'gmail', sent && 'hermes', tiffins.length && 'tiffins'].filter((x): x is string => Boolean(x)) : [];
     const google: Part[] = may.length ? [{ name: 'google', text: may.filter((x) => home || x !== 'drive').join(', ') }, ...(may.includes('calendar') ? [{ name: 'calendar', text: cal || 'nothing in the next seven days' }] : []),
       ...(drive ? [{ name: 'drive', text: drive }] : []), ...(mail ? [{ name: 'mail lately', text: mail }] : [])]
       : gv?.fix ? [{ name: 'google', text: `not connected; ${askedAt ? `asked ${Math.floor((Date.now() - askedAt) / 86_400_000)} days ago` : 'never asked'}` }] : [];
     // A page still being made (one open run a person, src/run/runs.ts): the agent is told, and no second one is started.
-    const busy = await env.DB.prepare("SELECT asked FROM runs WHERE lock = ? AND state = 'making' AND started_at > ?").bind('make:' + p.id, Date.now() - STALE_MS).first<{ asked: string }>().catch(() => null);
+    const busy = await env.DB.prepare("SELECT asked FROM runs WHERE lock = ? AND state = 'making' AND started_at > ?").bind(makeLock(p.id, placeOf(env)), Date.now() - STALE_MS).first<{ asked: string }>().catch(() => null);
     const makingNow: Part[] = busy ? [{ name: 'making now', text: briefNamed(busy.asked) }] : [];
     // No other tiffin's or page's talk goes in (owner spec 2026-12-13): the talk is this page's thread alone.
     const call = (more: Part[], stream?: typeof hear) => ask({ plan, house }, { tier: 'data', system: talkFor(manner), user: [...material(p, talk, pulse(linesOf(body)), store, tiffins, pages, opened, woke, unseen), ...makingNow, ...stances, ...google, ...(sent ? [{ name: 'hermes lately', text: sent }] : []), ...more], own: ['name', 'likes', 'talk'], maxTokens: 8000, ...(seen.length ? { files: seen } : {}), ...(stream ? { stream: true } : {}) }, stream);

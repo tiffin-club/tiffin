@@ -27,7 +27,7 @@ describe('the journal page', () => {
     }
     expect((await w.go(`/api/pages/${a.page}/link`, 'POST', { stop: true })).status).toBe(200);
     // Mine marks it, so the rail and the menu offer no Lounge or Share for it.
-    const mine = (await pagesOf(w.db, w.person)) as { id: string; journal?: true }[];
+    const mine = (await pagesOf(w.db, w.person, '')) as { id: string; journal?: true }[];
     expect(mine.find((x) => x.id === a.page)).toMatchObject({ journal: true });
     // Each of Mine's pages carries its tiffin's id, so Focus offers its chapters (after captures 12-21: a page of one's own opened by its link had none).
     expect((mine.find((x) => x.id === a.page) as { tr?: string } | undefined)?.tr).toMatch(/^tr_/);
