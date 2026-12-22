@@ -24,15 +24,22 @@ export interface PageMeta {
 }
 
 const count = (v: unknown, max: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : undefined);
-const MODEL = /^[\w.:/ -]{1,80}$/;
+const MODEL = /^[\w.:@/ ()[\]-]{1,80}$/;
+/** A model as its agent said it, kept so and named where it is shown (web/src/modelname.ts); undefined where it is no name. */
+const saidModel = (v: unknown): string | undefined => (typeof v === 'string' && MODEL.test(v.trim()) ? v.trim() : undefined);
+/** How many models one page keeps. */
+const MODELS_MOST = 8;
 
-/** What a connected app said of its own work, read strictly: a field that is not what it should be is left out. Null when nothing is left. */
-export function reportedOf(raw: unknown): Reported | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const o = raw as Record<string, unknown>;
+/**
+ * What a connected app said of its own work, read strictly: a field that is not what it should be is left out. Null when
+ * nothing is left. Its model is an argument of the call itself; an app with an older list of tools says it in `meta`.
+ */
+export function reportedOf(raw: unknown, said?: unknown): Reported | null {
+  const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const model = saidModel(said) ?? saidModel(o.model);
   const cost = typeof o.cost_usd === 'number' && Number.isFinite(o.cost_usd) && o.cost_usd >= 0 && o.cost_usd <= 1000 ? o.cost_usd : undefined;
   const r: Reported = {
-    ...(typeof o.model === 'string' && MODEL.test(o.model.trim()) ? { model: o.model.trim() } : {}),
+    ...(model ? { model } : {}),
     ...(count(o.turns, 1000) !== undefined ? { turns: count(o.turns, 1000)! } : {}),
     ...(count(o.tokens_in, 1e9) !== undefined ? { tokensIn: count(o.tokens_in, 1e9)! } : {}),
     ...(count(o.tokens_out, 1e9) !== undefined ? { tokensOut: count(o.tokens_out, 1e9)! } : {}),
@@ -77,6 +84,16 @@ export async function recordReported(db: D1Database, page: string, by: string, r
     page, source: sourceOf(by), run: null, models: r?.model ? [r.model] : [], turns: r?.turns ?? null, tokens: t, cost: null, list,
     ms: r?.ms ?? null, firstMs: r?.firstMs ?? null, enriched: r?.firstPass === undefined ? null : !r.firstPass, reported: true,
   }, now);
+}
+
+/**
+ * A model that changed a page joins the ones that made it (CONTEXT.md, Made with): said once, and nothing else on the row
+ * is touched. A page tiffin's own agent made names no model, whoever changed it.
+ */
+export async function recordChanger(db: D1Database, page: string, r: Reported | null): Promise<void> {
+  if (!r?.model) return;
+  await db.prepare("UPDATE page_meta SET models = json_insert(models, '$[#]', ?1) WHERE page_id = ?2 AND reported = 1 AND json_array_length(models) < ?3 AND NOT EXISTS (SELECT 1 FROM json_each(page_meta.models) WHERE value = ?1)")
+    .bind(r.model, page, MODELS_MOST).run();
 }
 
 /** A page the app made: summed from the run's ledger, with when the first page could be opened and whether a fixed one took its place. */
