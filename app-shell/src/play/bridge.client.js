@@ -24,6 +24,40 @@
   addEventListener("message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "safe") safe(e.data);
   });
+  // Where the page's words and controls stand at its foot ({tiffin:'words', at: [[x, y, w, h]]}), so that the app's own foot in
+  // Focus stands clear of them on a page that keeps no safe box (web/src/safe.ts footUp). Their places only, never what they say.
+  var WORDS_FOOT = 300, wordsAt = 0;
+  function words() {
+    if (!focused || !document.body) return;
+    wordsAt = Date.now();
+    var at = [], h = innerHeight, range = document.createRange(), walk = document.createTreeWalker(document.body, 4), n, left = 3000;
+    function add(el, boxes) {
+      var near = [], b;
+      for (var i = 0; i < boxes.length; i++) {
+        b = boxes[i];
+        if (b.width > 0 && b.height > 0 && b.height < WORDS_FOOT && b.bottom > h - WORDS_FOOT && b.top < h) near.push([Math.round(b.left), Math.round(b.top), Math.ceil(b.width), Math.ceil(b.height)]);
+      }
+      if (near.length && (!el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true }))) at = at.concat(near);
+    }
+    while (left-- > 0 && at.length < 60 && (n = walk.nextNode())) {
+      if (!/\S/.test(n.nodeValue) || !n.parentElement || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
+      range.selectNodeContents(n);
+      add(n.parentElement, range.getClientRects());
+    }
+    document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < 80) add(el, [el.getBoundingClientRect()]); });
+    say({ tiffin: "words", at: at });
+  }
+  // Once the page stands in Focus, again when what it opens with has settled, and before a touch brings the app's foot back.
+  function wordsSoon() {
+    setTimeout(words, 60);
+    setTimeout(words, 900);
+  }
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && /^(safe|shown|inside)$/.test(e.data.tiffin)) wordsSoon();
+  });
+  ["pointerdown", "pointermove"].forEach(function(k) {
+    addEventListener(k, function() { if (Date.now() - wordsAt > 700) words(); }, { passive: true, capture: true });
+  });
 
   // The app's hold stops the page's own loop too (#570 ③): while held (off the stage, or covered) and once its first frame is
   // drawn, the frames a page asks for wait, and run when it goes on. Not in focus. A page keeping time with tiffinTime keeps its hold and resume.
