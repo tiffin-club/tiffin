@@ -102,3 +102,18 @@ test('the talk is pressed again when the marks stepped back under the first pres
   clicks = -10;
   await assert.rejects(() => pressTalk(page, 2), /Timeout/);
 });
+
+// Staging 12-22 (run 51071464203): the Lounge's first page drew 3D in software, no frame came for 5 s, and the press never found the button still.
+test('the page behind the curtain is a still one, on every scenario: what is measured is the curtain, not a Lounge work', async () => {
+  const { STILL, isPage } = await import('./keyboard.mjs');
+  for (const u of ['/play/pg_5k2f6n336k420z4g61', '/play/pg_5k2f6n336k420z4g61?tfsafe=56,0,84,20&v=1']) assert.ok(isPage(new URL(u, 'https://staging.tiffin.club')), u);
+  for (const u of ['/', '/api/feed', '/play/pg_5k2f6n336k420z4g61/assets/cover.jpg', '/assets/app.js']) assert.ok(!isPage(new URL(u, 'https://staging.tiffin.club')), u);
+  assert.doesNotMatch(STILL, /<script|<canvas|animation/);
+  const src = readFileSync(new URL('./keyboard.mjs', import.meta.url), 'utf8');
+  assert.ok(src.indexOf('ctx.route(isPage') > 0 && src.indexOf('ctx.route(isPage') < src.indexOf('await page.goto('));
+});
+
+test('the signed-out check and the iPhone classes keep the real Lounge: no page is stood in for there', () => {
+  const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\.route\(/);
+});

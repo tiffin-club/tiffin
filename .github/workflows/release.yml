@@ -16,6 +16,10 @@ on:
         options: [staging, production]
 permissions:
   contents: read
+env:
+  # The commit of ReliOptic/pwa-stage the phone checks run: a page busy drawing is waited for as long as its step has (22 to 60 s), not 8 s a
+  # read, and one that never answers still fails. Named, so the check changes only by a PR here. It is on a branch there, not yet on main.
+  PWA_STAGE_REF: 35e3826f4f26e80e740074ea68880c697e495a58
 concurrency:
   group: tiffin-release-${{ github.event_name == 'push' && 'staging' || inputs.target }}
   cancel-in-progress: false
@@ -39,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The phone checks cost about 15 runner minutes; a merge that touches no UI file is not looked at on the phones again. The base is the
+      # The phone checks cost more runner minutes than the release itself; a merge that touches no UI file is not looked at on the phones again. The base is the
       # commit staging runs now (not the push's parent: a run replaced while it waited would otherwise leave its UI change unchecked).
       # Fails open: a manual run, the same commit again, or a base this clone cannot name checks.
       - name: Does this release change what a phone paints
@@ -178,13 +182,22 @@ jobs:
         run: node scripts/drill.mjs ${{ env.TARGET }}
 
   # After a staging release, PWA Stage (ReliOptic/pwa-stage) installs staging on every iPhone screen class, in light and dark,
-  # and the screens are kept as an artifact (sessions kept ending with "check it on your phone"). Chromium
+  # and the screens are kept as artifacts (sessions kept ending with "check it on your phone"). Chromium
   # emulating iPhones, not WebKit. A red job means a screen is broken (sideways scroll, a page that does not open or reopen).
+  # Four runners, not one after another: the real Lounge plays under the check and a runner has no GPU, so one phone takes 40 to 60 s when
+  # its first page is 3D, and all of them in one job were cut off at 20 minutes (12-22). Every phone still runs, on the real page.
   iphone:
     needs: release
     if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [light, dark]
+        screens: [classes, duo]
+    env:
+      mode: ${{ matrix.mode }}
     steps:
       - name: PWA Stage can be fetched
         env:
@@ -193,6 +206,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ReliOptic/pwa-stage
+          ref: ${{ env.PWA_STAGE_REF }}
           token: ${{ secrets.PWA_STAGE_TOKEN }}
           path: pwa-stage
       - uses: actions/setup-node@v4
@@ -207,47 +221,77 @@ jobs:
           node node_modules/electron/install.js
           npm run build
       - name: Staging on every iPhone class
+        if: matrix.screens == 'classes'
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/$mode" > "$GITHUB_WORKSPACE/iphone/$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/$mode.txt"
-            { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/$mode" > "$GITHUB_WORKSPACE/iphone/$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/$mode.txt"
+          { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       # `--device all` is one phone per screen class: the iPhone Duo (cover 466x678, inner 951x669) is asked for by name.
       - name: Staging on iPhone Duo
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.screens == 'duo' }}
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-$mode" > "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/duo-$mode.txt"
-            { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-$mode" > "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/duo-$mode.txt"
+          { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       # The inner display held upright is 669x951, not the wide 951x669 above: the preset turned (--orientation landscape).
       - name: Staging on iPhone Duo, stood upright
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.screens == 'duo' }}
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-unfolded --orientation landscape --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-upright-$mode" > "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt"
-            { echo "### iPhone Duo upright · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-unfolded --orientation landscape --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-upright-$mode" > "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt"
+          { echo "### iPhone Duo upright · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - name: Fetch WebKit
-        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens-${{ matrix.screens }}-${{ matrix.mode }}
+          path: iphone
+          retention-days: 14
+
+  # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas. In Playwright's own image, which
+  # holds WebKit and its libraries: fetched with apt on the runner, 140 MB came at 20 KB/s some days and spent the job's 20 minutes (12-22).
+  # The image is the version pwa-stage's playwright-core is.
+  iphone-webkit:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: PWA Stage can be fetched
+        env:
+          TOKEN: ${{ secrets.PWA_STAGE_TOKEN }}
+        run: '[ -n "$TOKEN" ] || { echo "::error::PWA_STAGE_TOKEN is not set: a token that reads ReliOptic/pwa-stage (repository secret)."; exit 1; }'
+      - uses: actions/checkout@v4
+        with:
+          repository: ReliOptic/pwa-stage
+          ref: ${{ env.PWA_STAGE_REF }}
+          token: ${{ secrets.PWA_STAGE_TOKEN }}
+          path: pwa-stage
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa-stage/package-lock.json
+      - name: Build PWA Stage
         working-directory: pwa-stage
-        run: npx playwright-core install --with-deps webkit
-      # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas.
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Staging in WebKit
         if: ${{ !cancelled() }}
         working-directory: pwa-stage
@@ -284,18 +328,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-screens
+          name: iphone-screens-webkit
           path: iphone
           retention-days: 14
 
   # The curtain with the keyboard up (owner 12-11): the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes (they
   # ship together), in WebKit. Its own job: it ran as the last step of `iphone` and was cut off by that job's 20 minutes (the first release
   # that carried it, 12-11). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
+  # In Playwright's image, as `iphone-webkit` is.
   keyboard:
     needs: release
     if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -303,10 +352,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: WebKit
-        run: |
-          npm i --no-save --no-audit --no-fund playwright-core
-          npx playwright-core install --with-deps webkit
+      - name: Playwright, the version the image holds WebKit for
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0
       - name: Keyboard on staging and hermes
         run: |
           mkdir -p keyboard
@@ -317,23 +364,48 @@ jobs:
             { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
-      # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
-      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
-      # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
-      - name: Signed out on staging
-        if: ${{ !cancelled() }}
-        env:
-          PRIVATE: pg_606b30667115366j18
-        run: |
-          mkdir -p keyboard
-          rc=0
-          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out keyboard/signed-out > keyboard/signed-out.txt 2>&1 || rc=1
-          cat keyboard/signed-out.txt
-          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' keyboard/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: keyboard-screens
           path: keyboard
+          retention-days: 14
+
+  # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
+  # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
+  # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
+  # Its own job: it opens every Lounge page in turn, so it grows with the Lounge (5 minutes to 10 in one day, 12-22).
+  signed-out:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright, the version the image holds WebKit for
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0
+      - name: Signed out on staging
+        env:
+          PRIVATE: pg_606b30667115366j18
+        run: |
+          mkdir -p signed-out
+          rc=0
+          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out signed-out/screens > signed-out/signed-out.txt 2>&1 || rc=1
+          cat signed-out/signed-out.txt
+          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' signed-out/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-out-screens
+          path: signed-out
           retention-days: 14
