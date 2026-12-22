@@ -267,7 +267,7 @@ _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
 The shelf of pages their owners chose to post there, open to anyone. Posting is a choice on the page's Share sheet;
-nothing goes there by default.
+nothing goes there by default. Its owner moves it back to Mine, or deletes it, from its ⋯ in the Lounge itself.
 _Avoid_: Discover, explore
 
 **Mine**:

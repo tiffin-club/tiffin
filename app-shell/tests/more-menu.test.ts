@@ -53,7 +53,7 @@ describe('what More offers depends on whose page it is', () => {
   });
   it('a report is for someone else\'s page; hide and delete for one\'s own only, never both', () => {
     expect(src).toMatch(/\{own === null && <div className="rows"><ReportRow/);
-    expect(src).toMatch(/\{own && !own\.hidden && \(onHide \|\| onDelete\) && <div className="rows">/);
+    expect(src).toMatch(/\{own && \(\(onHide && !own\.hidden\) \|\| onToMine \|\| onDelete\) && <div className="rows">/);
     // Hidden from Mine (D3): its owner gets it back from More, and Hide is armed on the first tap, like Delete.
     expect(src).toMatch(/\{own\?\.hidden && <div className="rows">[\s\S]*?api\.hidePage\(page\.id, false\)[\s\S]*?Show in Mine/);
     expect(src).toMatch(/export function HideRow[\s\S]*?reportTap\(armed\) === 'arm'/);
