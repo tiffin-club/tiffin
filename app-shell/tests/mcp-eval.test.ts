@@ -32,7 +32,9 @@ function bucket(): R2Bucket {
 const OVER = { kind: 'H_OVERFLOW', selector: 'h1.title "Tide pools at dusk"', px: 'the page scrolls 520 px sideways', css: 'font-size: 150px; white-space: nowrap' };
 function eyes(): Fetcher {
   return { fetch: async (_u: string, init: { body: string }) => {
-    const b = JSON.parse(init.body) as { page?: string; loads: { viewport: { width: number }; html?: string }[] };
+    const b = JSON.parse(init.body) as { page?: string; loads: { viewport: { width: number }; html?: string; maxMs?: number; steps: { shot?: unknown; touch?: { path: unknown } }[] }[] };
+    // preview_page: every step answered as a page that plays cleanly would (a picture, no defects, no words thrown).
+    if (b.loads[0]?.maxMs) return Response.json({ outs: b.loads.map((l) => ({ ok: true, errors: [], outputs: l.steps.map((s) => s.shot ? SHOT : s.touch ? s.touch.path : []) })) });
     const page = b.page ?? b.loads[0]?.html ?? '', column = page.includes('max-width:430px'), throws = page.includes('missing-canvas');
     const phone = { ok: true, outputs: PHONE.names.map((n) => ({ p1: SHOT, p2: SHOT + 'M', p3: SHOT + 'B', p4: SHOT + 'C', frames: 5, front: [] } as Record<string, unknown>)[n] ?? null),
       errors: throws ? ["TypeError: null is not an object (evaluating 'c.getContext')"] : [], asked: page.includes('example.com') ? ['https://example.com/tides.json'] : [] };
@@ -55,8 +57,9 @@ async function world() {
 }
 
 describe('the MCP eval, run against the connector\'s own code', () => {
-  it('names ten scenarios: upload, resend, advice by screen, fix, preview, update, a large bundle and three refusals', () => {
-    expect(SCENARIOS.map((s: { id: string }) => s.id)).toEqual(['upload-clean', 'resend-same', 'upload-screens', 'fix-from-advice', 'preview', 'update-keeps-link', 'large-bundle', 'refuse-reach', 'refuse-throws', 'refuse-nothing']);
+  it('names sixteen scenarios: upload, resend, advice by screen, fix, preview, update, a large bundle, three refusals and six of 3D', () => {
+    expect(SCENARIOS.map((s: { id: string }) => s.id)).toEqual(['upload-clean', 'resend-same', 'upload-screens', 'fix-from-advice', 'preview', 'update-keeps-link', 'large-bundle', 'refuse-reach', 'refuse-throws', 'refuse-nothing',
+      '3d-guide', '3d-scene', '3d-glb', '3d-splats', '3d-no-resize', '3d-cdn-three']);
   });
 
   it('every scenario the in-process connector can play passes, and the advice by screen goes away once fixed', async () => {
@@ -70,6 +73,20 @@ describe('the MCP eval, run against the connector\'s own code', () => {
     expect(by['fix-from-advice']).toEqual({ before: { tablet: 3, web: 1 }, after: { tablet: 0, web: 0 } });
     expect(by['upload-clean']).toMatchObject({ link_in_structured: true, devices: true, phone: 'ok', tablet: 'ok', web: 'ok' });
     expect(made.length).toBeGreaterThanOrEqual(3);
+    // 3D: the guide names the one three, a .glb's loader and mixer, splats and refitting; the two mistakes are told their fix.
+    expect(by['3d-guide']).toEqual({ pinned_three: true, addons: true, gltf: true, mixer: true, refit: true, splats: true });
+    expect(by['3d-no-resize']).toMatchObject({ told: true });
+    expect(by['3d-cdn-three']).toMatchObject({ told: true });
+  });
+
+  it('makes its 3D files the same every run: a .glb with one clip, and splats 32 bytes each', async () => {
+    // @ts-expect-error: as above
+    const { cubeGlb, ringSplat } = await import('../../tools/mcp-eval/scenarios.mjs');
+    const g = cubeGlb() as Buffer, json = JSON.parse(g.subarray(20, 20 + g.readUInt32LE(12)).toString()) as { animations: unknown[]; accessors: unknown[] };
+    expect([g.subarray(0, 4).toString(), g.readUInt32LE(8)]).toEqual(['glTF', g.length]);
+    expect(json.animations).toHaveLength(1);
+    expect((ringSplat() as Buffer).length).toBe(3000 * 32);
+    expect((cubeGlb() as Buffer).equals(g)).toBe(true);
   });
 
   it('the column fixture spills only between a phone and the web, so the web is measured for its column alone', () => {
