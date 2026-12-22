@@ -181,17 +181,17 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .header .tabs button[aria-current] { color: var(--on-t1); }
 /* A screen narrower than any iPhone class (a folded cover): the tabs narrow so the mark, the tabs and the buttons stay apart. */
 @media (max-width: 359px) { .header .mark { padding: 0 6px; } .header .tabs button, .header .tabs .thumb { width: 68px; } .header .tabs[data-tab='mine'] .thumb { transform: translateX(68px); } }
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-light-page] .header .tabs { background: #f4f2ee; } }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .header .tabs { background: #141415; } :root[data-floor][data-look='light'] .header .tabs, :root[data-light-page] .header .tabs { background: #f4f2ee; } }
 /* The glass takes the light of the page under it (owner 12-19: dark glass over a light page read as grey fog). On a light page
    (data-light-page) it is a clear glass, ringed by a bright rim and a hairline, with graphite words and a graphite thumb. */
-:root[data-light-page] {
+:root[data-floor][data-look='light'], :root[data-light-page] {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02));
   --glass-filter: blur(10px) saturate(1.7);
   --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(28, 28, 30, .1), inset 0 0 14px rgba(255, 255, 255, .4), 0 6px 24px rgba(28, 28, 30, .12), 0 1px 2px rgba(28, 28, 30, .08);
 }
-:root[data-light-page] .header .tabs button { color: #1c1c1e; }
-:root[data-light-page] .header .tabs .thumb { background: #1c1c1e; }
-:root[data-light-page] .header .tabs button[aria-current] { color: #fff; }
+:root[data-floor][data-look='light'] .header .tabs button, :root[data-light-page] .header .tabs button { color: #1c1c1e; }
+:root[data-floor][data-look='light'] .header .tabs .thumb, :root[data-light-page] .header .tabs .thumb { background: #1c1c1e; }
+:root[data-floor][data-look='light'] .header .tabs button[aria-current], :root[data-light-page] .header .tabs button[aria-current] { color: #fff; }
 
 /* The rail beside a page, and what the page is, at its foot. */
 /* Focus: a page played with the hands has the whole screen. The header, the rail, the page's name and the tiffins go
@@ -1285,7 +1285,7 @@ body[data-player-full] { overflow: hidden; }
 .maker-count b { font-weight: 500; color: var(--t2); }
 .maker-count b + svg { margin-left: 12px; }
 /* Follow (CONTEXT.md Follow): one 44 px pill in the head; filled to ask, quiet once following, so its state is its shape. */
-.maker-follow { flex: none; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; color: #0f0f10; background: var(--t1); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
+.maker-follow { flex: none; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; color: var(--on-t1); background: var(--t1); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
 .maker-follow[aria-pressed='true'] { color: var(--t1); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
 .maker-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--t1); background: var(--raised); }
 /* Two portrait tiles a row on a phone, more as the screen widens: a page is phone-shaped, so its whole front shows. */
