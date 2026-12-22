@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Knot in light</title>
+<style>html,body{margin:0;height:100%;background:#0d0f14;overflow:hidden}#v{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+h1{position:fixed;left:6vw;bottom:9vh;margin:0;color:#f2efe9;font:600 clamp(28px,7vw,64px)/1.05 Newsreader,serif;pointer-events:none}</style></head>
+<body><div id="v"></div><h1>Knot in light</h1>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const box = document.getElementById('v'), r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); box.appendChild(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100); cam.position.set(0, 0.6, 5);
+scene.add(new THREE.HemisphereLight(0xffeedd, 0x202838, 1.4)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 4, 2); scene.add(sun);
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1, 0.32, 220, 32), new THREE.MeshStandardMaterial({ color: 0xc8643b, roughness: 0.35, metalness: 0.2 })); scene.add(knot);
+const orbit = new OrbitControls(cam, r.domElement); orbit.enableDamping = true;
+const fit = () => { const w = box.clientWidth, h = box.clientHeight; cam.aspect = w / h; cam.updateProjectionMatrix(); r.setSize(w, h, false); };
+new ResizeObserver(fit).observe(box); fit();
+r.setAnimationLoop((t) => { knot.rotation.y = t / 1600; knot.rotation.x = Math.sin(t / 2200) * 0.4; orbit.update(); r.render(scene, cam); });
+</script></body></html>

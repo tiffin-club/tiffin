@@ -14,6 +14,12 @@ The same agent tasks, run against tiffin's connector on a twin, so its quality i
 | `refuse-reach` | a page that reaches a server is refused, and the answer names what it reached |
 | `refuse-throws` | a page that throws at its first line is refused, with where |
 | `refuse-nothing` | a call with no page is told plainly what to send |
+| `3d-guide` | `find_capabilities` with kind 3d names the one three, its addons, `GLTFLoader` and `AnimationMixer`, refitting on resize, and the splat renderer |
+| `3d-scene` | a three.js page made as the guide says plays, and nothing on phone, tablet or web refuses it |
+| `3d-glb` | an animated `.glb` (made by the eval, one clip) plays through `GLTFLoader` and `AnimationMixer` |
+| `3d-splats` | 3,000 Gaussian splats (`.splat`, made by the eval) play with the named splat renderer |
+| `3d-no-resize` | a 3D view sized once is told the calls that refit it |
+| `3d-cdn-three` | three from a CDN at another version plays as tiffin's own build, and the agent is told which three played |
 
 ## Run
 
