@@ -33,7 +33,7 @@ const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="f
 /** A page and its finger: real touches, by the browser's own input. */
 const hand = async (ctx, p) => {
   const cdp = await ctx.newCDPSession(p);
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
   const tap = async (x, y) => { await touch('touchStart', x, y); await p.waitForTimeout(60); await touch('touchEnd'); };
   const sweep = async (from, to) => { await touch('touchStart', ...from); for (let i = 1; i <= 6; i++) { await touch('touchMove', from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6); await p.waitForTimeout(16); } await touch('touchEnd'); };
   const focused = () => p.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'));
@@ -101,6 +101,12 @@ try {
   await app.keyboard.press('Escape');
   await open.waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
   if (await heard()) fail(`the game heard ${await heard()} of the touches that were the card's`);
+  // A slow drag is no press, though its first step is the slop to the pixel (10 px, 50 ms apart: held past the breach). The system takes the finger, so nothing turns.
+  await touch('touchStart', 200, 600);
+  for (let i = 1; i <= 12; i++) { await touch('touchMove', 200, 600 - 10 * i); await app.waitForTimeout(50); }
+  if (await focused()) fail('a slow drag broke through into Focus');
+  await touch('touchCancel');
+  await app.waitForTimeout(900);
   // A slow press is the way in, and the game hears none of it, nor of the finger's lift after it broke through (however late, 4); the page goes on, not loaded again (#907).
   await press(...mid);
   await app.waitForTimeout(500);

@@ -108,7 +108,8 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const q = hand.current; if (!q || e.pointerId !== q.id) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y, along = way === 'across' ? dx : dy, cross = way === 'across' ? dy : dx;
     if (q.lock === null) {
-      if (Math.hypot(dx, dy) < SLOP) return;
+      // At the slop exactly it is still the card's press (shield.ts pressOf): taken here, the press would never hear it moved, and break through mid-drag.
+      if (Math.hypot(dx, dy) <= SLOP) return;
       q.lock = Math.abs(along) > Math.abs(cross);
       if (!q.lock) return;
       try { box.current?.setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ }
