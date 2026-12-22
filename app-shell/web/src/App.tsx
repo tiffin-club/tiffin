@@ -13,7 +13,7 @@ import { GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, chaptersOf, type Cover, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
+import { api, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
 import { More } from './More.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleLike, googleStart, likeBack, liking } from './fork.js';
 import { LikeSignIn } from './LikeSignIn.js';
@@ -31,11 +31,12 @@ import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
-import { MineCovers } from './MineCovers.js';
-import { chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { coverBeside, leftOn, lineWith, pageOfCover } from './mine-open.js';
+import { MineCovers, SINCE } from './MineCovers.js';
+import { shelvesOf } from './shelves.js';
+import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
+import { around, coverBeside, entryOf, leftOn, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
-import { ChapterBar } from './ChapterBar.js';
+import { Place, type Beside } from './Place.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
 import type { Tap } from './wave.js';
@@ -104,8 +105,9 @@ const TALKED = 'tiffin.talked', NEXT = 'tiffin.next';
 
 /** What Focus plays: a shelf of the Lounge's or the Profile's faces, or one of the settings' (Liked, Favorites); and which page. */
 /** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
-/** `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean };
+/** `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). `from`: the
+ *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean };
 
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
@@ -114,9 +116,12 @@ export function App(): JSX.Element {
   // The Lounge as it last came stands at the first draw (opened.ts), but for a link to a page, which plays first (arrive.ts).
   const [lounge, setLounge] = useState<PageInfo[]>(() => (arriving ? [] : openOn(keptOf<PageInfo>(localStorage.getItem(LOUNGE)), sigsOf(localStorage.getItem(SIGS)), readOf(localStorage.getItem(READ)), Date.now()).order));
   // Mine's tiffins, as covers (src/page/chapters.ts): the person's own and the ones they saved.
-  const [covers, setCovers] = useState<Cover[]>([]);
+  const [kept, setCovers] = useState<Cover[]>([]);
+  /** Where each tiffin played this visit was left, in hand before the server says so (mine-open.ts leftOn). */
+  const [left, setLeft] = useState<ReadonlyMap<string, { chapters: PageInfo[]; id: string }>>(() => new Map());
+  const covers = useMemo(() => [...left.values()].reduce((c, l) => leftOn(c, l.chapters, l.id), kept), [kept, left]);
   // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
-  const [sheetOf, setSheetOf] = useState<{ tr: string; on: string } | null>(null);
+  const [sheetOf, setSheetOf] = useState(false);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
@@ -332,7 +337,7 @@ export function App(): JSX.Element {
     });
     return () => { on = false; };
   }, [landed, fresh, asked, me?.person?.email]);
-  useEffect(() => { if (!focus) setSheetOf(null); }, [focus]);
+  useEffect(() => { if (!focus) setSheetOf(false); }, [focus]);
   // Mine's covers come again each time Mine is turned to, and once the pages have loaded (a save from the sheet shows there).
   useEffect(() => { if (!loaded) return; let on = true; void mineTiffins().then((c) => { if (on) setCovers(c); }); return () => { on = false; }; }, [loaded, tab, sheetOf, me?.person?.email]);
   const line = useMemo(() => lineOf(mine, lounge), [mine, lounge]);
@@ -439,7 +444,7 @@ export function App(): JSX.Element {
   const first = useCallback(() => lift.current?.now(), []);
   // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).
   const opened = useRef<string | null>(null), calm = useRef(true);
-  calm.current = quietFor({ focus, curtain, profile: Boolean(profile), sheet: more || said || sheetOf !== null });
+  calm.current = quietFor({ focus, curtain, profile: Boolean(profile), sheet: more || said || sheetOf });
   useEffect(() => {
     const read = (): Promise<string | null> => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json() as Promise<{ release?: string | null }>).then((b) => b.release ?? null, () => null);
     void read().then((r) => { opened.current = r; });
@@ -505,22 +510,33 @@ export function App(): JSX.Element {
   const focusNow = useRef(false); focusNow.current = focus;
   // What was on stage this visit, and where each tiffin was left: Mine shows both the moment Focus closes, unasked.
   const [looked, setLooked] = useState<ReadonlySet<string>>(() => new Set());
+  /** The chapters of the tiffins met while Focus is open, each asked for once. */
+  const met = useRef(new Map<string, Promise<Sheet | null>>());
+  const chaptersIn = (tr: string): Promise<Sheet | null> => { const m = met.current; if (!m.has(tr)) m.set(tr, chaptersOf(tr)); return m.get(tr)!; };
+  useEffect(() => { if (!focus) met.current.clear(); }, [focus]);
+  const [whole, setWhole] = useState<Sheet | null>(null);
+  const many = page?.tr ? chapterCount(page.tr, covers, lounge) : 1;
   useEffect(() => {
-    const id = focused && page?.id; if (!id) return;
+    const id = focused && page?.id, tr = page?.tr; if (!id) return;
     setLooked((s) => (s.has(id) ? s : new Set(s).add(id)));
-    setCovers((c) => leftOn(c, pages, id));
-  }, [focused !== null, page?.id, pages.length]);
+    if (!tr || !hasChapters(many)) return;
+    let live = true;
+    void chaptersIn(tr).then((s) => { if (!s) return; if (live) setWhole(s); setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id })); });
+    return () => { live = false; };
+  }, [focused !== null, page?.id]);
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
   // Entering Focus shows them first, for those 3 s (audit 2, P1-8): a link's first visitor sees the way out and the rail once.
   const [chrome, setChrome] = useState(false);
   useEffect(() => { setChrome(focus); }, [focus]);
+  // Gone on to another tiffin, its name shows; a turn by a button keeps the buttons there for the next.
+  useEffect(() => { if (focus) setChrome(true); }, [page?.tr]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
     const t = setTimeout(() => setChrome(false), CHROME_FOR);
     return () => clearTimeout(t);
-  }, [chrome, more, said, sheetOf]);
+  }, [chrome, more, said, sheetOf, page?.id]);
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
   const on: Shelf | null = page ? (page.id.startsWith('pg_') && ownsTiffin(page.tr, covers) ? 'mine' : shelfOf(mine, page.id)) : null;
   // The address says which page is in Focus (/?p=…), so a reload opens it again; the strip is '/'.
@@ -566,7 +582,7 @@ export function App(): JSX.Element {
   useEffect(() => { if (curtain !== 'closed' || profile) setFocused(null); }, [curtain, profile]);
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
   // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
-  const sheet = useRef(false); sheet.current = more || said || sheetOf !== null;
+  const sheet = useRef(false); sheet.current = more || said || sheetOf;
   useEffect(() => {
     if (!focus) return;
     const esc = (e: KeyboardEvent): void => {
@@ -681,10 +697,41 @@ export function App(): JSX.Element {
   // A cover plays the page it shows at once; its chapters join the line when they come, the page on stage among them.
   const playCover = (c: Cover): void => {
     const p = pageOfCover(c);
-    setFocused({ line: [p], id: p.id, mine: true });
-    void chaptersOf(c.tr).then((s) => setFocused((f) => (f?.mine && Array.isArray(f.line) && f.line.length === 1 && f.line[0]!.id === p.id ? { ...f, line: lineWith<PageInfo>(p, s?.chapters) } : f)));
+    setFocused({ line: [p], id: p.id, mine: true, coming: c.count > 1 });
+    if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f?.coming && f.id === p.id ? { line: lineWith<PageInfo>(p, s?.chapters), id: p.id, mine: true } : f)));
   };
-  const beyondMine = (step: 1 | -1): boolean => { const c = coverBeside(covers, page?.tr, step); if (c) playCover(c); return Boolean(c); };
+  // Past a tiffin's end in Mine: straight back to where the person came in from, or on to the tiffin beside it, in the order
+  // the shelves stood in as Focus opened (what is played moves no shelf under it).
+  const trail = useMemo(() => { const s = shelvesOf(covers, SINCE); return [...s.fresh, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
+  const along = focused?.mine ? trail.flatMap((tr) => covers.find((c) => c.tr === tr) ?? []) : [];
+  const past = (step: 1 | -1): { was: Focused } | { cover: Cover } | null => {
+    if (!focused?.mine) return null;
+    if (focused.from?.step === -step) return { was: focused.from.was };
+    if (focused.coming) return null;
+    const cover = coverBeside(along, page?.tr, step);
+    return cover && { cover };
+  };
+  const beyondMine = (step: 1 | -1): boolean => {
+    const to = past(step), was = focused;
+    if (!to || !was) return false;
+    if ('was' in to) { setFocused(to.was); return true; }
+    const c = to.cover, p = pageOfCover(c), from = { step, was };
+    // Left on a chapter, its cover shows that one: it comes on at once and the others join when they come. Seen to its end, where to land is theirs to say.
+    const now: Focused | null = c.count === 1 || c.seen < c.count ? { line: [p], id: p.id, mine: true, from, coming: c.count > 1 } : null;
+    if (now) setFocused(now);
+    if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f === (now ?? was) ? { ...entryOf<PageInfo>(s?.chapters.length ? s.chapters : [p], c, step), mine: true, from } : f)));
+    return true;
+  };
+  const besideOf = (step: 1 | -1): Beside | null => {
+    const to = pages[at + step] ? null : past(step);
+    const q = pages[at + step] ?? (to && 'was' in to ? (to.was.line as PageInfo[]).find((p) => p.id === to.was.id) : undefined);
+    if (q) return { title: q.title, ...(q.tr !== page?.tr ? { tiffin: { name: q.tiffin, color: q.color, cover: q.cover } } : {}) };
+    return to && 'cover' in to ? { title: to.cover.title, tiffin: { name: to.cover.subject, color: to.cover.color, cover: to.cover.cover } } : null;
+  };
+  const ways = focused && page ? { prev: besideOf(-1), next: besideOf(1) } : { prev: null, next: null };
+  // The tiffin a turn would lead into is asked for as its way shows, so the turn does not wait.
+  const ahead = ([1, -1] as const).map((s) => { const to = pages[at + s] ? null : past(s); return to && 'cover' in to ? to.cover.tr : ''; }).join(' ');
+  useEffect(() => { for (const tr of ahead.split(' ')) if (tr) void chaptersIn(tr); }, [ahead]);
   const pushed = stage === 'pushed' ? `translateY(calc(${bottom}px - var(--safe-top) + 8px))` : 'none';
   const own = page && on === 'mine' && page.id.startsWith('pg_') && !page.kept;
   const inLounge = page ? isIn(page) : false;
@@ -713,7 +760,7 @@ export function App(): JSX.Element {
           </div>
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} looked={looked} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -732,14 +779,16 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
-        onChapters={page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) ? () => setSheetOf({ tr: page.tr!, on: page.id }) : undefined}
+        onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined}
         onMore={() => setMore(true)} />}
-      {/* Where the page stands in its tiffin, along the top, with the rail (audit 2): a tap opens another chapter. */}
-      {focus && page && !closed && page.tr && hasChapters(chapterCount(page.tr, covers, lounge)) && <ChapterBar tr={page.tr} on={page.id} onOpen={(chapters, id) => setFocused({ line: chapters, id })} />}
+      {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
+      {focus && page && !closed && (ways.prev || ways.next || hasChapters(many)) && <Place page={page} {...ways} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
+        {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
         onClose={() => setLikeFor(null)} />}
-      {focus && sheetOf && <ChapterSheet tr={sheetOf.tr} on={sheetOf.on} onClose={() => setSheetOf(null)} onOpen={(chapters, id) => { setSheetOf(null); setFocused({ line: chapters, id }); }} />}
+      {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} count={many} looked={looked} beside={around(along, page.tr)} onClose={() => setSheetOf(false)}
+        onCover={(c) => { setSheetOf(false); playCover(c); }} onOpen={(chapters, id) => { setSheetOf(false); setFocused({ line: chapters, id, mine: focused?.mine }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}

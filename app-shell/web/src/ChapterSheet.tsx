@@ -1,55 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
-import { chaptersOf, saveTiffin, type PageInfo, type Sheet } from './api.js';
+import { saveTiffin, type Cover, type PageInfo } from './api.js';
 import { faceOf } from './badge.js';
-import { Close, Ribbon } from './icons.js';
+import { Face, Laid } from './CoverGrid.js';
+import { Ribbon } from './icons.js';
 
 /*
- * A tiffin as a magazine, all of it at once (owner 2026-12-20, plan items 3 and 5): from Focus ("lounge focus에서 전체 내용을
- * 볼 수 있게") and from a cover in Mine, its chapters first to latest, side by side, the one on stage marked; a tap opens a
- * chapter in Focus, along the tiffin. Someone else's tiffin can be saved to Mine here; the ribbon fills once it is.
+ * A tiffin as a magazine, all of it at once over the page playing (owner 2026-12-20, plan items 3 and 5: "lounge focus에서 전체
+ * 내용을 볼 수 있게"): its chapters laid out as Mine lays them (CoverGrid.tsx Laid), the one on stage ringed; a tap opens one,
+ * along the tiffin. Playing from Mine, the tiffins beside it stand along the foot, and a tap goes on with one of them where it
+ * was left. Someone else's tiffin can be saved to Mine here; the ribbon fills once it is.
  */
-export function ChapterSheet({ tr, on, onOpen, onClose, given }: {
-  tr: string;
-  /** The chapter on stage, marked and brought into view. */
-  on?: string;
-  onOpen: (chapters: PageInfo[], id: string) => void;
-  onClose: () => void;
-  /** Chapters already in hand (Mine's Received), with no tiffin to ask for. */
-  given?: Sheet;
+export function ChapterSheet({ page, count, looked, beside, onOpen, onCover, onClose }: {
+  /** The chapter on stage, and how many its tiffin has, until they come. */
+  page: PageInfo & { tr: string }; count: number; looked: ReadonlySet<string>;
+  /** Mine's tiffins around this one, itself among them, in the order they stand there. */
+  beside: Cover[];
+  onOpen: (chapters: PageInfo[], id: string) => void; onCover: (c: Cover) => void; onClose: () => void;
 }): JSX.Element {
-  const [sheet, setSheet] = useState<Sheet | null>(given ?? null);
-  const [saved, setSaved] = useState(false);
-  const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (given) return;
-    let live = true;
-    void chaptersOf(tr).then((s) => { if (live && s) { setSheet(s); setSaved(s.tiffin.saved); } });
-    return () => { live = false; };
-  }, [tr]);
-  useLayoutEffect(() => { strip.current?.querySelector<HTMLElement>('[data-on]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [sheet]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
-    addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
-  }, []);
-  const save = async (): Promise<void> => { const to = !saved; setSaved(to); if (!(await saveTiffin(tr, to))) setSaved(!to); };
-  // On the body, so it covers the top bar too: inside Mine's face it sat under the bar, the title behind the Lounge/Mine pill.
-  return createPortal(<div className="chapters" role="dialog" aria-label={sheet?.tiffin.subject ?? 'Chapters'}>
-    <div className="chapters-head">
-      <h2>{sheet?.tiffin.subject ?? ''}</h2>
-      {sheet && !sheet.tiffin.own && !given && <button className="tap" type="button" aria-label={saved ? 'Saved to Mine' : 'Save to Mine'} aria-pressed={saved} onClick={() => void save()}><Ribbon on={saved} /></button>}
-    </div>
-    <div className="chapters-strip" ref={strip}>
-      {sheet?.chapters.map((c, i) => <button key={c.id} className="chapter tap" type="button" data-on={c.id === on ? '' : undefined} onClick={() => onOpen(sheet.chapters, c.id)}>
-        {((f) => <i className="chapter-face" style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)(faceOf(c, c.title))}
-        <span className="chapter-n">{i + 1} / {sheet.chapters.length}</span>
-        <span className="chapter-title">{c.title}</span>
-      </button>)}
-    </div>
-    {/* P1-6 (audit 12-21): twelve chapters were a 3,800 px strip to drag. Their numbers, in a row: a tap opens that chapter. */}
-    {sheet && sheet.chapters.length > 2 && <nav className="chapters-index" aria-label="Chapters by number">
-      {sheet.chapters.map((c, i) => <button key={c.id} className="tap" type="button" aria-label={`Chapter ${i + 1}, ${c.title}`} aria-current={c.id === on ? 'true' : undefined} onClick={() => onOpen(sheet.chapters, c.id)}>{i + 1}</button>)}
-    </nav>}
-    <button className="chapters-exit tap" type="button" aria-label="Close" onClick={onClose}><i><Close /></i></button>
+  const [kept, setKept] = useState<boolean | null>(null);
+  // On the body, so it covers the top bar too.
+  return createPortal(<div className="chapters" role="dialog" aria-label={page.tiffin}>
+    <Laid tr={page.tr} name={page.tiffin} count={count} page={page} marked looked={looked} onOpen={onOpen} awake here onBack={onClose}
+      head={({ tiffin }) => {
+        if (tiffin.own) return null;
+        const saved = kept ?? tiffin.saved;
+        return <button className="chapters-save tap" type="button" aria-label={saved ? 'Saved to Mine' : 'Save to Mine'} aria-pressed={saved} onClick={() => { setKept(!saved); void saveTiffin(page.tr, !saved).then((ok) => { if (!ok) setKept(saved); }); }}><Ribbon on={saved} /></button>;
+      }}
+      foot={beside.length > 1 && <nav className="chapters-beside" aria-label="Tiffins in Mine" ref={(el) => el?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })}>
+        {beside.map((c) => <Face key={c.tr} c={{ key: c.tr, name: c.subject, label: c.subject, faces: [faceOf(c, c.subject)], on: c.tr === page.tr, go: () => (c.tr === page.tr ? onClose() : onCover(c)) }} />)}
+      </nav>} />
   </div>, document.body);
 }

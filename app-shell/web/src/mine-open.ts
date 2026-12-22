@@ -24,6 +24,23 @@ export function leftOn<C extends Cover & { at: number; count: number }>(covers: 
   return covers.map((x) => (x === c ? { ...rest, id, title: p.title, color: p.color, at: i + 1, ...(p.cover ? { cover: p.cover } : {}) } as C : x));
 }
 
+/**
+ * Where a turn past a tiffin's end lands in the next one, and the line from there: the chapter it was left on, or, once all of
+ * it was seen, its first (going on) or last (going back). The line begins there, so the turn straight back leads out again,
+ * to the very page the person came from; its other chapters are in the tiffin laid out.
+ */
+export function entryOf<P extends { id: string }>(chapters: readonly P[], cover: { id: string; seen: number; count: number }, step: 1 | -1): { line: P[]; id: string } {
+  const left = cover.seen < cover.count ? chapters.findIndex((p) => p.id === cover.id) : -1;
+  const i = left >= 0 ? left : step === 1 ? 0 : chapters.length - 1;
+  return { line: step === 1 ? chapters.slice(i) : chapters.slice(0, i + 1), id: chapters[i]!.id };
+}
+
+/** The tiffins around one, itself among them: as many as a row under its chapters has a use for. */
+export function around<C extends { tr: string }>(covers: C[], tr: string, reach = 12): C[] {
+  const i = covers.findIndex((c) => c.tr === tr);
+  return i < 0 ? [] : covers.slice(Math.max(0, i - reach), i + reach + 1);
+}
+
 /** The cover beside a tiffin along Mine (1: the next, -1: the one before); none past either end. */
 export function coverBeside<C extends { tr: string }>(covers: C[], tr: string | undefined, step: 1 | -1): C | null {
   const i = tr === undefined ? -1 : covers.findIndex((c) => c.tr === tr);
