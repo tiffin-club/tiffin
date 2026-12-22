@@ -2,13 +2,8 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
-<<<<<<< HEAD
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, noted } from './changes.js';
-=======
-import { bytesOf, current, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
->>>>>>> origin/main
 import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
