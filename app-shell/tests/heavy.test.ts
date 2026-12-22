@@ -69,6 +69,8 @@ describe('a heavy interactive page goes in whole', () => {
     expect(kindOf('basis.ktx2')).toBe('image/ktx2');
     expect(kindOf('draco.wasm')).toBe('application/wasm');
     expect(kindOf('room.hdr')).toBe('image/vnd.radiance');
+    // A scene captured as Gaussian splats (owner 12-22): data a renderer reads, never run.
+    for (const f of ['room.ply', 'room.spz', 'room.splat']) expect(kindOf(f), f).toBe('application/octet-stream');
     // A built app's scripts and styles are its own files (served sandboxed by themselves); an html never is.
     expect(kindOf('x.js')).toBe('text/javascript');
     expect(kindOf('x.svg')).toBe('image/svg+xml');
