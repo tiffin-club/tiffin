@@ -20,8 +20,6 @@ import { liveLoop } from './live.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
-/** How long a page that ended stands before the next comes on, when Play the next one is on. */
-const NEXT_AFTER = 4000;
 /** How long a turn settles once let go (styles.css `.pages[data-settle]`). */
 const SETTLE_MS = 360;
 /** A drag the app stops hearing from this long (no move, no 'holding') is put back where it began (#570). */
@@ -72,7 +70,7 @@ export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void };
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onIn, onOut, onTap }: { /** In Focus, a short still tap on the page on stage (the bridge's 'tap', or a mouse moving over it): the app brings its rail and ✕. */ onTap?: () => void; /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; autoNext: boolean; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** A tap on the page out of Focus, or the second of a double tap (the bridge's 'enter'): go into Focus. */ onIn?: () => void; /** A pull down from the page's top edge in Focus (the bridge's 'down'): come out of it. */ onOut?: () => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onIn, onOut, onTap }: { /** In Focus, a short still tap on the page on stage (the bridge's 'tap', or a mouse moving over it): the app brings its rail and ✕. */ onTap?: () => void; /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; onFirst: () => void; flip: number; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string) => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** A tap on the page out of Focus, or the second of a double tap (the bridge's 'enter'): go into Focus. */ onIn?: () => void; /** A pull down from the page's top edge in Focus (the bridge's 'down'): come out of it. */ onOut?: () => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   // Live (live.ts): a page that moves with its API is asked for its values only while it is on stage and watched.
   const lives = useRef<ReturnType<typeof liveLoop> | null>(null);
@@ -187,7 +185,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
   const backs = useRef(new Set<string>());
   /** A turn was asked: the face the page says next is the one the person chose. */
   const chose = useRef(false);
-  const next = useRef(0);
   const coveredRef = useRef(covered); coveredRef.current = covered;
   const inRef = useRef(onIn); inRef.current = onIn;
   const outRef = useRef(onOut); outRef.current = onOut;
@@ -566,8 +563,6 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
       if (m.tiffin === 'tone' && typeof m.c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(m.c)) { onTone?.(m.c); return; }
       if (m.tiffin === 'time' && m.d && m.d > 0 && line.current) {
         line.current.style.transform = `scaleX(${Math.min(1, (m.t ?? 0) / m.d)})`;
-        // Play the next one (Profile): a page that played to its end stands a moment, then the next comes on.
-        if (autoNext && (m.t ?? 0) >= m.d && at < pages.length - 1 && !next.current) next.current = window.setTimeout(() => { next.current = 0; if (!coveredRef.current && !focusRef.current) loadThen(at + 1, () => go(at + 1)); }, NEXT_AFTER);
       }
       else if (m.tiffin === 'locate') locate();
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
@@ -577,8 +572,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, autoNext,
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
-  }, [at, pages, autoNext, axis, paper]);
-  useEffect(() => () => { clearTimeout(next.current); next.current = 0; }, [at]);
+  }, [at, pages, axis, paper]);
   // The live page on stage is asked for while the app is seen and nothing covers it (live.ts).
   useEffect(() => {
     const tell = (): void => lives.current?.show(current && !covered && !document.hidden ? { id: current.id, ...(current.key ? { key: current.key } : {}) } : null);

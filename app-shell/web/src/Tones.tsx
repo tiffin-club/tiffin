@@ -12,7 +12,7 @@ export function applyTone(t: Tone): void {
 }
 
 /**
- * The tones as paint chips, each a card of its own four steps of colour. A tap changes the whole app
+ * The tones as paint chips, each a card of its own four steps of colour, its name under it. A tap changes the whole app
  * at once, so the choice is seen where the person stands, not read.
  */
 export function Tones(): JSX.Element {
@@ -20,5 +20,6 @@ export function Tones(): JSX.Element {
   return <div className="tones" role="radiogroup" aria-label="Tone">
     {TONES.map((t) => <button key={t} className="tap" type="button" role="radio" aria-checked={on === t} aria-label={TONE_NAMES[t]} data-tone={t}
       onClick={() => { applyTone(t); setOn(t); }}><i /><i /><i /><i /></button>)}
+    {TONES.map((t) => <span key={t} aria-hidden="true" data-on={on === t || undefined}>{TONE_NAMES[t]}</span>)}
   </div>;
 }
