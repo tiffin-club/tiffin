@@ -705,8 +705,9 @@ export function App(): JSX.Element {
   const trail = useMemo(() => { const s = shelvesOf(covers, SINCE); return [...s.fresh, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
   const along = focused?.mine ? trail.flatMap((tr) => covers.find((c) => c.tr === tr) ?? []) : [];
   const past = (step: 1 | -1): { was: Focused } | { cover: Cover } | null => {
-    if (!focused?.mine || focused.coming) return null;
+    if (!focused?.mine) return null;
     if (focused.from?.step === -step) return { was: focused.from.was };
+    if (focused.coming) return null;
     const cover = coverBeside(along, page?.tr, step);
     return cover && { cover };
   };
@@ -714,7 +715,11 @@ export function App(): JSX.Element {
     const to = past(step), was = focused;
     if (!to || !was) return false;
     if ('was' in to) { setFocused(to.was); return true; }
-    void chaptersIn(to.cover.tr).then((s) => setFocused((f) => (f === was ? { ...entryOf<PageInfo>(s?.chapters ?? [pageOfCover(to.cover)], to.cover, step), mine: true, from: { step, was } } : f)));
+    const c = to.cover, p = pageOfCover(c), from = { step, was };
+    // Left on a chapter, its cover shows that one: it comes on at once and the others join when they come. Seen to its end, where to land is theirs to say.
+    const now: Focused | null = c.count === 1 || c.seen < c.count ? { line: [p], id: p.id, mine: true, from, coming: c.count > 1 } : null;
+    if (now) setFocused(now);
+    if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f === (now ?? was) ? { ...entryOf<PageInfo>(s?.chapters.length ? s.chapters : [p], c, step), mine: true, from } : f)));
     return true;
   };
   const besideOf = (step: 1 | -1): Beside | null => {
