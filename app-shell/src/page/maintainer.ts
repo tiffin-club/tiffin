@@ -96,7 +96,7 @@ export async function maintainDue(env: { DB?: D1Database; PLACE?: string }, now 
 }
 
 /** A page's policy as its owner reads it, with its pipe and its last change; `mode` is null where none was set. */
-async function toldOf(db: D1Database, page: string, now = Date.now()): Promise<object> {
+export async function toldOf(db: D1Database, page: string, now = Date.now()): Promise<object> {
   const m = await policyOf(db, page), pipe = await pipeOf(db, page);
   const last = await db.prepare('SELECT id, at, by, via, version, line FROM page_changes WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first();
   const { rewrites_day_key: day, ...rest } = m ?? { page_id: page, mode: null, rewrites_day_key: '' };

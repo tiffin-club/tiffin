@@ -2,7 +2,10 @@ import qrcode from 'qrcode-generator';
 import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
-import { publishPage, updatePage } from '../page/bundle.js';
+import { publishPage, restoreData, revertPage, rowOf, updatePage, type Row } from '../page/bundle.js';
+import { changesOf } from '../page/changes.js';
+import { sourceOf } from '../page/source.js';
+import { toldOf } from '../page/maintainer.js';
 import { placeOf } from '../page/place.js';
 import { inspect } from '../make/inspect.js';
 import { STAGE } from '../make/stage.js';
@@ -29,7 +32,10 @@ import { floorOf, VOICE } from '../model/persona.js';
  * goes in their Hermes tiffin and stands in the talk as a link.
  *
  * Hermes runs on the person's machine and nothing can call it, so it asks:
- *   GET  /api/channel/updates?after=&wait=   the person's words after the cursor (a long poll, 25 s at most)
+ *   GET  /api/channel/updates?after=&wait=   the person's words after the cursor (a long poll, 25 s at most); said over a page
+ *                                            of theirs, `page` names it, its version and its last changes, on Hermes alone
+ *   GET  /api/channel/page?id=&file=&offset= that page read back, to change it: its html, its data or a text file, a piece at a time
+ *   POST /api/channel/page                   that page as it was: {id, version} or {id, data_sha}, as its changes name them
  *   POST /api/channel                        an answer {text}, or a page (text/html, or {html, title})
  *                                            with X-Page-Id, that page of theirs changed in place, on Hermes alone
  *   POST /api/channel/typing {on}            it is working on it
@@ -61,7 +67,7 @@ const NO_EYES = 'tiffin has no browser here, so no pictures of the web: draw the
  * a page open ('look'), the pictures are back and it is writing ('write'). A step lasts as long as a silent Hermes is
  * believed to be working, and ends with its answer.
  */
-export type Step = 'guide' | 'look' | 'write';
+export type Step = 'read' | 'guide' | 'look' | 'write';
 const stepKey = (person: string): string => 'hstep:' + person;
 const stepIs = (db: D1Database, person: string, step: Step | null): Promise<void> => (step ? hold(db, stepKey(person), step, TYPING_MS / 1000) : drop(db, stepKey(person)));
 
@@ -162,6 +168,7 @@ export const GUIDE = [
   FRAME,
   SCRIM,
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
+  'When the person speaks over a page of theirs, the message says which page and what last changed in it. A wish about how it looks, moves or reads is about that page: read it with tiffin_page, change what was asked and leave the rest as it is, and send the whole page again with two lines in its head, <meta name="tiffin-page" content="its id"> and <meta name="tiffin-change" content="what is different now, in one short line and in the person\'s language">. It changes in place, under the same link, in front of them; every version before it is kept. When they want it as it was, call tiffin_page with its id and the version (or data_sha) its changes name: the change just before the one they do not want. When they ask why it changed or how it stays up to date, answer in a sentence or two from what the message says: its changes (each with what moved, from and to) and how it is kept; look up the cause where you can, and say so where you do not know it. A page sent without its id is a new page, so leave the id out when they ask for another one.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
   'Before you send a page, it is played on a 390 by 844 screen: it must not throw, its main canvas must draw at the phone\'s pixel ratio, it loads libraries only from the hosts named here, and nothing lies under the app, off the side or over the title. A page that fails comes back with one line to fix; fix that line, change nothing else, and send it again.',
 ].join('\n');
@@ -183,6 +190,22 @@ const lineOf = (r: LineRow, pages: Map<string, { title: string; color: string; t
   const p = r.page_id ? pages.get(r.page_id) : undefined;
   return { n: r.n, who: r.who, win: r.win ?? '', seat: r.seat, text: r.text, at: r.at, room: r.subject ?? null, thread: r.thread_page ?? null, ...(r.next ? { next: JSON.parse(r.next) as string[] } : {}), ...(r.visual ? { visual: r.visual } : {}), ...(p && r.page_id ? { page: { id: r.page_id, ...p, link: `${origin}/?p=${r.page_id}` } } : {}) };
 };
+
+/** What changed, in the head of a page sent to take another's place: <meta name="tiffin-change" content="The evening tide added">. */
+const CHANGE = /<meta\s+name=["']tiffin-change["']\s+content="([^"]*)"\s*\/?>\s*/i;
+const unescaped = (s: string): string => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** A page of this person's that their Hermes may read and change: made on Hermes, by them, still there. None on staging. */
+async function ownPage(env: GatewayEnv, person: string, id: string): Promise<(Row & { link_gen: number }) | null> {
+  const row = env.PLACE === 'hermes' && env.DB && /^pg_[a-z0-9]{12,32}$/.test(id) ? await rowOf(env.DB, id, 'hermes') : null;
+  return row && row.made_by === person ? row : null;
+}
+/** How a page stands, as Hermes is told it: what it is, its version, how it is kept, and its last changes, newest first, each with what moved and what brings it back. */
+async function stands(db: D1Database, page: Row): Promise<object> {
+  const changes = await changesOf(db, page.id, 0, 5), k = await toldOf(db, page.id) as { mode: string | null; trigger?: string; every_s?: number; state?: string; keep: { host: string; every?: number } | null }, version = (await db.prepare('SELECT MAX(version) AS v FROM page_versions WHERE page_id = ?').bind(page.id).first<{ v: number | null }>())?.v ?? null;
+  return { id: page.id, title: page.title, version, changed: new Date(page.updated_at).toISOString(),
+    kept: k.mode || k.keep ? { mode: k.mode ?? 'keep', ...(k.trigger ? { agent_comes: k.trigger, every_s: k.every_s, state: k.state } : {}), ...(k.keep ? { data_from: k.keep.host, ...(k.keep.every ? { live_every_s: k.keep.every } : {}) } : {}) } : null,
+    changes: changes.map((c) => ({ at: new Date(c.at).toISOString(), by: c.by, says: c.line, ...(c.moved ? { moved: c.moved } : {}), ...(c.version !== null ? { version: c.version } : c.data_sha ? { data_sha: c.data_sha } : {}) })) };
+}
 
 /** Answers the gateway (Hermes) and the app's Hermes routes; null for anything else. */
 export async function gateway(request: Request, env: GatewayEnv): Promise<Response | null> {
@@ -280,7 +303,25 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       let got = await read();
       while (!got.length && Date.now() - started + STEP_MS < wait) { await sleep(STEP_MS); got = await read(); }
       const cursor = got.length ? got[got.length - 1]!.n : Math.max(after, 0);
-      return json({ messages: got.map((r) => ({ id: String(r.n), at: new Date(r.at).toISOString(), kind: 'note', text: r.text, from: 'person', tiffin: r.track_id && r.subject ? { id: r.track_id, subject: r.subject } : HOME })), cursor: String(cursor) }, 200, CORS);
+      // Said over a page of theirs, the words are about that page: what it is and what last changed in it go with them.
+      const over = new Map<string, object | null>();
+      for (const id of new Set(got.flatMap((r) => (r.thread_page ? [r.thread_page] : [])))) { const page = await ownPage(env, person, id); over.set(id, page && await stands(db, page)); }
+      return json({ messages: got.map((r) => { const page = r.thread_page ? over.get(r.thread_page) : null; return { id: String(r.n), at: new Date(r.at).toISOString(), kind: 'note', text: r.text, from: 'person', tiffin: r.track_id && r.subject ? { id: r.track_id, subject: r.subject } : HOME, ...(page ? { page } : {}) }; }), cursor: String(cursor) }, 200, CORS);
+    }
+    if (path === '/api/channel/page' && m === 'GET') {
+      const id = url.searchParams.get('id') ?? '', page = await ownPage(env, person, id);
+      if (!page || !env.R2) return json({ error: 'NOT_FOUND' }, 404, CORS);
+      await stepIs(db, person, 'read');
+      const got = await sourceOf({ ...env, DB: db, R2: env.R2 }, page, origin, url.searchParams.get('file') ?? undefined, Number(url.searchParams.get('offset') ?? 0));
+      if ('error' in got) return json(got, got.error === 'BAD_OFFSET' ? 400 : 404, CORS);
+      return json({ ...(await stands(db, page)), what: got.what, text: got.text, from: got.from, to: got.to, of: got.of, files: got.files.map((f) => f.path), more: got.more }, 200, CORS);
+    }
+    if (path === '/api/channel/page' && m === 'POST') {
+      const b = await body<{ id?: unknown; version?: unknown; data_sha?: unknown }>(), page = await ownPage(env, person, String(b.id ?? ''));
+      if (!page || !env.R2) return json({ error: 'NOT_FOUND' }, 404, CORS);
+      const store = { ...env, DB: db, R2: env.R2 };
+      const [out, status] = /^\d{1,9}$/.test(String(b.version ?? '')) ? await revertPage(store, person, page.id, Number(b.version), 'hermes') : typeof b.data_sha === 'string' ? await restoreData(store, person, page.id, b.data_sha, 'hermes') : [{ error: 'BAD_VERSION' }, 400] as const;
+      return json('error' in out ? out : { ok: true, page: page.id }, status, CORS);
     }
     if (path === '/api/channel' && m === 'POST') {
       if ((await count(db, 'hermes:' + person)) > ANSWERS_PER_DAY) return json({ error: 'TOO_MANY' }, 429, CORS);
@@ -324,10 +365,13 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       // A page it was woken for is changed in place (X-Page-Id, src/page/maintainer.ts): one of the person's own Hermes pages, on Hermes alone.
       const again = request.headers.get('x-page-id');
       if (again !== null) {
-        if (env.PLACE !== 'hermes' || !(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND place = 'hermes' AND deleted_at IS NULL").bind(again.trim(), person).first())) return json({ error: 'NOT_FOUND' }, 404, CORS);
+        if (!(await ownPage(env, person, again.trim()))) return json({ error: 'NOT_FOUND' }, 404, CORS);
+        // The one line of what changed, which its owner reads in Living and in the page's past, is said in the page's head and not kept in it.
+        const says = CHANGE.exec(html)?.[1];
+        html = html.replace(CHANGE, '');
         // A picture is held an hour: one the page already has is its own file, and is not asked for again.
         const have = env.R2, id = again.trim(), fresh = await Promise.all(picturesOf(html).map(async (a) => ((await have.head(`pages/${id}/assets/${a.name}`)) ? [] : [a])));
-        const [out, status] = await updatePage({ ...env, DB: db, R2: env.R2 }, person, id, { html, assets: fresh.flat(), ...(title.trim() ? { title: title.trim().slice(0, 80) } : {}), ...(/<meta\s+name=["']theme-color["']/i.test(html) ? { color } : {}) }, fetch, 'hermes');
+        const [out, status] = await updatePage({ ...env, DB: db, R2: env.R2 }, person, id, { html, assets: fresh.flat(), ...(says?.trim() ? { change_description: unescaped(says) } : {}), ...(title.trim() ? { title: title.trim().slice(0, 80) } : {}), ...(/<meta\s+name=["']theme-color["']/i.test(html) ? { color } : {}) }, fetch, 'hermes');
         if ('error' in out) return json('faults' in out && out.error === 'CHECK_FAILED' ? refused(out.faults as Fault[]) : out, status, CORS);
         await done.run();
         return json({ ok: true, page: out.id, version: 'version' in out ? out.version : null }, 201, CORS);
