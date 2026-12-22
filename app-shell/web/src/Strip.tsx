@@ -90,7 +90,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
     const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
     press.current = q;
-    const t0 = performance.now();
+    const t0 = performance.now(), touch = e.pointerType === 'touch';
     const tick = (now: number): void => {
       if (press.current !== q) return;
       const ms = now - t0;
@@ -99,6 +99,8 @@ export const Strip = forwardRef<HTMLDivElement, {
       if (pressOf(ms, q.moved, false) === 'focus') {
         // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
         q.done = true; end(true);
+        // The finger is still the card's until it lifts, however long it stays: its lift makes no click, which would land on the page now under it.
+        if (touch) el.addEventListener('touchend', (up) => up.preventDefault(), { once: true, passive: false });
         feel('breach'); skin.tear();
         el.removeAttribute('data-held'); depthOn(el, 0);
         onOpen(id, shelf, !still.current);

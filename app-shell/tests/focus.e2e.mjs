@@ -13,12 +13,6 @@ execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'igno
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fail = (m) => { throw new Error(m); };
-/** A fault of the app's own, found by a check here and reported, that a change to a script cannot mend. Its check is asked whole each time
- * and said aloud; once the app is mended the script fails here, until the check is a plain `fail` again and its line is gone. */
-const KNOWN = {
-  LONG_PRESS: 'the guard over the press that leads in lasts 450 ms from Focus (bridge.client.js SECOND), not until the finger lifts',
-};
-const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 // Made pages (pg_), two chapters of one tiffin: the Lounge opens on the first.
@@ -107,7 +101,7 @@ try {
   await app.keyboard.press('Escape');
   await open.waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
   if (await heard()) fail(`the game heard ${await heard()} of the touches that were the card's`);
-  // A slow press is the way in, and the game hears none of it, nor of the finger's lift soon after it broke through (a later lift: LONG_PRESS, 4); the page goes on, not loaded again (#907).
+  // A slow press is the way in, and the game hears none of it, nor of the finger's lift after it broke through (however late, 4); the page goes on, not loaded again (#907).
   await press(...mid);
   await app.waitForTimeout(500);
   if (await heard()) fail(`the press that led in reached the game (${await heard()})`);
@@ -206,7 +200,10 @@ try {
   const next = await (await app.locator(LIVE).elementHandle()).contentFrame();
   await next.evaluate(() => { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); });
   await press(...mid, '', 1200); await app.waitForTimeout(500);
-  knownFault('LONG_PRESS', (await next.evaluate(() => window.__clicks)) > 0, 'the lift of a press held 1.2 s clicked the page it led into');
+  if (await next.evaluate(() => window.__clicks)) fail('the lift of a press held 1.2 s clicked the page it led into');
+  // The card's next tap is its own again: that lift alone was kept from clicking.
+  await tap(...mid); await app.waitForTimeout(300);
+  if ((await next.evaluate(() => window.__clicks)) !== 1) fail('after a long press in, a tap in Focus does not click the page');
   await app.keyboard.press('Escape');
   await isOut('Escape', 'pg_first');
   // The Lounge under Focus stands still: for a key pressed with the card, not the page, holding the keys, and for the finger that broke through and moves on.

@@ -64,6 +64,9 @@ describe('how it looks and answers', () => {
     expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
+  it('the finger that broke through is the card\'s until it lifts: its lift makes no click on the page now under it (12-22: held a second, it clicked it)', () => {
+    expect(read('Strip.tsx')).toMatch(/q\.done = true; end\(true\);\n[^\n]*\n        if \(touch\) el\.addEventListener\('touchend', \(up\) => up\.preventDefault\(\), \{ once: true, passive: false \}\);/);
+  });
   it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
     expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ pressedOn\(e\.currentTarget\.parentElement\); if \(tapOpens\) onOpen\(p\.id, s\); else onMenu\(p\.id, s\); \} \}\}/);
     expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
