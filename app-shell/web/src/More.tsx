@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type 
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
 import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
+import { madeWith } from './modelname.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
 /*
@@ -87,7 +88,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
-  const counts = countLine(d);
+  const counts = countLine(d), model = madeWith(d.by?.models ?? []);
   // Owner 12-21 ("너무 혼잡하고 세련되지 않아", iOS glass): the figures in one row, what is known of the page in one quiet
   // block, its changes, then what can be done with its link, and stopping it last and alone, as iOS keeps a destructive row.
   const stop = d.link && onLink ? (d.link.on
@@ -98,7 +99,8 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
       {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
-      <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
+      {model && <small className="made-by">Made with {model}</small>}
+      <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
     {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
     {((d.link && onLink) || exportFrom) && <div className="rows">
