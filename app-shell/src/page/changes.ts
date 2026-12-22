@@ -5,11 +5,14 @@
  * its place is the page's own, whichever Worker wrote it (staging's clock keeps the pages on Hermes).
  */
 export type ChangeVia = 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system';
-export interface Change { at: number; by: string; via: ChangeVia; line: string; dataSha?: string | null; keys?: string[] }
+export interface Change { at: number; by: string; via: ChangeVia; line: string; dataSha?: string | null; keys?: string[]; moved?: Moved[] }
 /** A change as its page's owner reads it. */
-export interface ChangeRow { id: number; at: number; by: string; via: ChangeVia; version: number | null; data_sha: string | null; line: string; keys: string[] | null }
+export interface ChangeRow { id: number; at: number; by: string; via: ChangeVia; version: number | null; data_sha: string | null; line: string; keys: string[] | null; moved: Moved[] | null }
+/** A plain value of a page's data that a change moved: its name there, what it was and what it is; null where there was none. */
+export type Plain = string | number | boolean;
+export type Moved = [name: string, was: Plain | null, now: Plain | null];
 
-export const LINE_MAX = 200, KEYS_MAX = 20, CHANGES_PER_READ = 100;
+export const LINE_MAX = 200, KEYS_MAX = 20, MOVED_MAX = 3, CHANGES_PER_READ = 100;
 /** How long a page's changes are kept: its last 200, none older than 90 days, and always its newest. */
 export const CHANGES_KEPT = 200, CHANGES_DAYS = 90;
 /** Rows one tick takes out, so a tick stays small. */
@@ -40,13 +43,29 @@ export function keysOf(was: unknown, now: unknown, paths?: string[]): string[] {
   return all.filter((p) => (paths ? !same(at(was, p), at(now, p)) : !same(isObject(was) ? was[p] : undefined, isObject(now) ? now[p] : undefined))).slice(0, KEYS_MAX);
 }
 
+/** The first plain values that differ between two of a page's data, of the paths given or of all of it. A list's items go by the list's own name. */
+export function movedOf(was: unknown, now: unknown, paths?: string[]): Moved[] {
+  const out: Moved[] = [];
+  const plain = (v: unknown): Plain | null | undefined => (v === null || v === undefined ? null : typeof v === 'string' ? cut(v.trim(), 60) : typeof v === 'number' || typeof v === 'boolean' ? v : undefined);
+  const walk = (a: unknown, b: unknown, name: string): void => {
+    if (out.length >= MOVED_MAX || same(a, b)) return;
+    const x = plain(a), y = plain(b);
+    if (x !== undefined && y !== undefined) { if (name && x !== y) out.push([name, x, y]); return; }
+    const o = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? v as Record<string, unknown> : {}), from = o(a), to = o(b);
+    for (const k of new Set([...Object.keys(to), ...Object.keys(from)])) walk(Object.hasOwn(from, k) ? from[k] : undefined, Object.hasOwn(to, k) ? to[k] : undefined, /^\d+$/.test(k) ? name : k);
+  };
+  if (paths) for (const p of paths) walk(at(was, p), at(now, p), p.split('.').filter((k) => !/^\d+$/.test(k)).at(-1) ?? '');
+  else walk(was, now, '');
+  return out;
+}
+
 /** Who made it, as a change names them: the journal's worker is tiffin's own. */
 const whoOf = (by: string): string => (by === 'worker' ? 'tiffin' : by);
 /** The row, to be written in the same batch as what it tells of. `versioned`: it made the page's newest version. */
 export const changeRow = (db: D1Database, page: string, c: Change, versioned = false): D1PreparedStatement =>
-  db.prepare(`INSERT INTO page_changes (page_id, place, at, by, via, version, data_sha, line, keys)
-    SELECT p.id, p.place, ?2, ?3, ?4, ${versioned ? '(SELECT MAX(version) FROM page_versions WHERE page_id = p.id)' : 'NULL'}, ?5, ?6, ?7 FROM pages p WHERE p.id = ?1 RETURNING id`)
-    .bind(page, c.at, whoOf(c.by), c.via, c.dataSha ?? null, oneLine(c.line), c.keys?.length ? JSON.stringify(c.keys.slice(0, KEYS_MAX)) : null);
+  db.prepare(`INSERT INTO page_changes (page_id, place, at, by, via, version, data_sha, line, keys, moved)
+    SELECT p.id, p.place, ?2, ?3, ?4, ${versioned ? '(SELECT MAX(version) FROM page_versions WHERE page_id = p.id)' : 'NULL'}, ?5, ?6, ?7, ?8 FROM pages p WHERE p.id = ?1 RETURNING id`)
+    .bind(page, c.at, whoOf(c.by), c.via, c.dataSha ?? null, oneLine(c.line), c.keys?.length ? JSON.stringify(c.keys.slice(0, KEYS_MAX)) : null, c.moved?.length ? JSON.stringify(c.moved) : null);
 
 /** Writes a change that made no version, and gives its id. */
 export async function noted(db: D1Database, page: string, c: Change): Promise<number | null> {
@@ -55,9 +74,9 @@ export async function noted(db: D1Database, page: string, c: Change): Promise<nu
 
 /** A page's changes newer than `after`, newest first. */
 export async function changesOf(db: D1Database, page: string, after = 0, limit = CHANGES_PER_READ): Promise<ChangeRow[]> {
-  const { results } = await db.prepare('SELECT id, at, by, via, version, data_sha, line, keys FROM page_changes WHERE page_id = ? AND id > ? ORDER BY id DESC LIMIT ?')
-    .bind(page, after, Math.min(CHANGES_PER_READ, Math.max(1, limit))).all<Omit<ChangeRow, 'keys'> & { keys: string | null }>();
-  return results.map((r) => ({ ...r, keys: r.keys ? JSON.parse(r.keys) as string[] : null }));
+  const { results } = await db.prepare('SELECT id, at, by, via, version, data_sha, line, keys, moved FROM page_changes WHERE page_id = ? AND id > ? ORDER BY id DESC LIMIT ?')
+    .bind(page, after, Math.min(CHANGES_PER_READ, Math.max(1, limit))).all<Omit<ChangeRow, 'keys' | 'moved'> & { keys: string | null; moved: string | null }>();
+  return results.map((r) => ({ ...r, keys: r.keys ? JSON.parse(r.keys) as string[] : null, moved: r.moved ? JSON.parse(r.moved) as Moved[] : null }));
 }
 
 /** The change that made each of a page's versions; a version from before changes were kept has none. */

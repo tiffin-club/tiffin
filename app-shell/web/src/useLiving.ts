@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
-import { fold, lineOf, orderOf, type LivingItem, type SeenTo } from './living.js';
+import { fold, orderOf, sayOf, type LivingItem, type SeenTo } from './living.js';
 
 /** How often what changed is asked for while the person looks at Living. */
 const EVERY = 60_000;
@@ -23,7 +23,7 @@ export function useLiving(on: boolean, awake: boolean): Living {
   const [seen, setSeen] = useState<SeenTo>({});
   const now = useRef({ items, seen, at: 0 });
   now.current.items = items; now.current.seen = seen;
-  const put = (got: LivingItem[], sort: boolean): void => { const next = got.map((i) => ({ ...i, changelog_line: lineOf(i.changelog_line) })); now.current.items = next; setItems(next); if (sort) setOrder(orderOf(next, now.current.seen)); };
+  const put = (got: LivingItem[], sort: boolean): void => { const next = got.map((i) => ({ ...i, changelog_line: sayOf(i.changelog_line, i.moved) })); now.current.items = next; setItems(next); if (sort) setOrder(orderOf(next, now.current.seen)); };
   const whole = useCallback(async (): Promise<void> => { const a = await api.living(); if (a) { now.current.at = a.at; put(a.items, true); } }, []);
   const since = useCallback(async (sort: boolean): Promise<void> => {
     if (!now.current.items) return whole();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { afterTab, cubeAngle, faceAngle } from '../web/src/cube.js';
 import { LINES } from '../src/page/changes.js';
-import { ago, fold, inOrder, isFresh, keyIn, lineOf, orderOf, pageOf, type LivingItem } from '../web/src/living.js';
+import { ago, fold, inOrder, isFresh, keyIn, orderOf, pageOf, sayOf, type LivingItem } from '../web/src/living.js';
 
 /*
  * Living: the pages a person keeps an eye on, each saying the one line of its last change (CONTEXT.md). On hermes.tiffin.club
@@ -59,11 +59,23 @@ describe('a page of Living on stage', () => {
 });
 
 describe('the line of a change', () => {
-  it('stands as it was said, and what nobody described is said in the app’s language', () => {
-    expect(lineOf('High water moved to 18:42')).toBe('High water moved to 18:42');
-    expect(lineOf('자동 갱신을 저녁 6시로 옮김')).toBe('자동 갱신을 저녁 6시로 옮김');
-    expect([LINES.publish('Harbor tide'), LINES.update(3), LINES.update(null), LINES.data(['now', 'high']), LINES.pipe([]), LINES.back(2), LINES.dataBack, LINES.system].map(lineOf))
-      .toEqual(['Uploaded', 'Changed', 'Changed', 'New data', 'Refreshed', 'Back to version 2', 'Data brought back', 'Made better by tiffin']);
+  it('stands as it was said', () => {
+    expect(sayOf('High water moved to 18:42')).toBe('High water moved to 18:42');
+    expect(sayOf('자동 갱신을 저녁 6시로 옮김')).toBe('자동 갱신을 저녁 6시로 옮김');
+    expect([LINES.publish('Harbor tide'), LINES.update(3), LINES.update(null), LINES.back(2), LINES.system].map((l) => sayOf(l))).toEqual(['Uploaded', 'Changed', 'Changed', 'Back to version 2', 'Made better by tiffin']);
+  });
+  // Owner 2026-12-22: "New data" twelve times over said nothing of what had changed.
+  it('says what in the page changed where nobody described it: the values, from and to', () => {
+    expect(sayOf(LINES.data(['lit', 'rise']), [['lit', 0.93, 0.71], ['rise', '4:18', '4:52']])).toBe('Lit 0.93 → 0.71, rise 4:18 → 4:52');
+    expect(sayOf(LINES.pipe(['now.snowLine']), [['snowLine', 2144, 1980.456]])).toBe('Snow line 2,144 → 1,980.46');
+    expect(sayOf(LINES.data(['words']), [['words', 'Two nights to full', 'One night to full']])).toBe('“One night to full”');
+    expect(sayOf(LINES.dataBack, [['price', 14, 12]])).toBe('Price 14 → 12');
+    expect(sayOf(LINES.data(['a']), [['a', null, 3], ['b', 2, null], ['open', false, true]])).toBe('A 3, b gone, open off → on');
+  });
+  it('names what changed where the values were not kept, and never says only that data is new', () => {
+    expect(sayOf(LINES.data(['lit', 'words']))).toBe('Lit, words changed');
+    expect(sayOf(LINES.pipe(['prog.title', 'prog.timestamp']))).toBe('Title, timestamp changed');
+    for (const l of [LINES.data(['x']), LINES.pipe(['x']), LINES.data([]), LINES.pipe([])]) expect(sayOf(l)).not.toMatch(/^New data$|^Refreshed$/);
   });
 });
 
