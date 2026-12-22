@@ -5,6 +5,8 @@
  * The copy is the owner's page in the Lounge (origin 'share'): not listed in Mine, refreshed from the page on each share,
  * and gone when the page is deleted. Its files are the page's own, copied (its front, og:image, comes with them).
  */
+import { LINES, noted, type Change } from './changes.js';
+
 export const SHARED = 'share';
 
 const hex36 = (b: ArrayBuffer): string => Array.from(new Uint8Array(b).slice(0, 20), (x) => (x % 36).toString(36)).join('');
@@ -22,6 +24,8 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     .bind(id, personId, env.PLACE ?? '', SHARED).first<Row>();
   if (!r) return [{ error: 'NOT_FOUND' }, 404];
   const to = await copyIdOf(id);
+  // Brought up to date: a change of the copy's only when the page has changed since the copy was last made.
+  const had = await env.DB.prepare('SELECT (SELECT MAX(at) FROM page_versions WHERE page_id = ?2) AS last, updated_at FROM pages WHERE id = ?1').bind(to, id).first<{ last: number | null; updated_at: number }>();
   for (let cursor: string | undefined, more = true; more;) {
     const l = await env.R2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
     for (const o of l.objects) {
@@ -33,5 +37,18 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
   await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
     .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from).run();
+  if (!had) await noted(env.DB, to, { at: now, by: 'person', via: 'publish', line: LINES.publish(r.title) });
+  else if ((had.last ?? 0) > had.updated_at) await noted(env.DB, to, { at: now, by: 'person', via: 'update', line: LINES.update(null) });
   return [{ id: to }, 200];
+}
+
+/** New data of a page reaches its Lounge copy too: the same work, so the Lounge shows it alive, not as it was shared. */
+export async function copyTakes(env: CopyEnv, person: string, id: string, data: string, c: Change): Promise<void> {
+  const copy = await copyIdOf(id);
+  if (!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND origin = ? AND made_by = ?').bind(copy, SHARED, person).first())) return;
+  // The copy may already show it: then nothing of it has changed.
+  if (await (await env.R2.get(`pages/${copy}/data.json`))?.text() === data) return;
+  await env.R2.put(`pages/${copy}/data.json`, data, { httpMetadata: { contentType: 'application/json' } });
+  await env.DB.prepare('UPDATE pages SET updated_at = MAX(updated_at + 1, ?) WHERE id = ?').bind(c.at, copy).run();
+  await noted(env.DB, copy, c);
 }
