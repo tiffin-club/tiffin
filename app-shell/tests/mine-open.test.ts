@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverBeside, leftOn, lineWith, pageOfCover } from '../web/src/mine-open.js';
+import { coverBeside, leftOn, lineOfCover, lineWith, pageOfCover } from '../web/src/mine-open.js';
 
 /*
  * A cover in Mine plays at once (the Mine redesign, C2, floor defects 1 and 6): a tap opens the page the cover shows, before
@@ -10,6 +10,12 @@ const cover = (tr: string, id: string) => ({ tr, id, subject: tr.toUpperCase(), 
 describe('a cover in Mine', () => {
   it('is its page in hand: it plays before the chapters come', () => {
     expect(pageOfCover(cover('a', 'pg_a3'))).toEqual({ id: 'pg_a3', title: 'a latest', tiffin: 'A', tr: 'a', color: '#123', likes: 0, cover: '/play/pg_a3/assets/c.jpg' });
+  });
+  it('is laid out from what it came with, each chapter a page that plays; one that came without waits for them', () => {
+    const c = { ...cover('a', 'pg_a2'), line: [{ id: 'pg_a1', title: 'one', color: '#111', seen: true as const }, { id: 'pg_a2', title: 'two', color: '#222', cover: '/c.jpg' }] };
+    expect(lineOfCover(c)).toEqual([{ id: 'pg_a1', title: 'one', color: '#111', seen: true, tiffin: 'A', tr: 'a', likes: 0 }, { id: 'pg_a2', title: 'two', color: '#222', cover: '/c.jpg', tiffin: 'A', tr: 'a', likes: 0 }]);
+    expect(lineOfCover(cover('a', 'pg_a2'))).toBeUndefined();
+    expect(lineOfCover(undefined)).toBeUndefined();
   });
   it('takes its chapters once they come, the page on stage among them; else stays the page alone', () => {
     const p = pageOfCover(cover('a', 'pg_a3'));

@@ -3,7 +3,7 @@ import type { Cover, PageInfo } from './api.js';
 import { lastVisit, shelvesOf } from './shelves.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
-import { pageOfCover } from './mine-open.js';
+import { lineOfCover, pageOfCover } from './mine-open.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
@@ -66,7 +66,7 @@ export function MineCovers({ covers, received, looked, stage, awake, here, onCov
       </section>)}
     </div> : empty}
     {grid && <Grid name={grid[0]} list={grid[1]} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => setOpen(null)} />}
-    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
+    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
     {sent && <Grid works name="Received" list={received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) }))} awake={awake} here={here} onBack={() => setLaid(null)} />}
   </div>;
 }

@@ -35,11 +35,11 @@ export const Face = ({ c }: { c: Card }): JSX.Element => c.all
 export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
 
 /**
- * One tiffin laid out: all its chapters, first to latest, opened at the one on stage or left off (`page`). Their places stand
- * until they come. The tiffin can change under it (Focus went on to another): the grid stays, and its way back with it.
+ * One tiffin laid out: all its chapters, first to latest, opened at the one on stage or left off (`page`). Those its cover came
+ * with (`known`) stand at once, while they are asked for again; where it came with none, their places stand until they come. The tiffin can change under it (Focus went on to another): the grid stays, and its way back with it.
  */
-export function Laid({ tr, name, count, page, marked, looked, onOpen, head, ...grid }: {
-  tr: string; name: string; count: number; page: PageInfo;
+export function Laid({ tr, name, count, page, known, marked, looked, onOpen, head, ...grid }: {
+  tr: string; name: string; count: number; page: PageInfo; known?: PageInfo[];
   /** The page is on stage: ringed even in a tiffin not begun. */
   marked?: boolean;
   /** The pages on stage this visit, seen before the server says so. */
@@ -53,7 +53,7 @@ export function Laid({ tr, name, count, page, marked, looked, onOpen, head, ...g
     void chaptersOf(tr).then((sheet) => { if (live) setGot({ tr, sheet }); });
     return () => { live = false; };
   }, [tr]);
-  const sheet = got?.tr === tr ? got.sheet : undefined, line = sheet === undefined ? null : sheet?.chapters ?? [page];
+  const sheet = got?.tr === tr ? got.sheet : undefined, line = sheet?.chapters ?? known ?? (sheet === null ? [page] : null);
   const begun = Boolean(line?.some((p) => p.seen || looked.has(p.id)));
   const list = line
     ? line.map((p, i): Card => ({ key: p.id, name: p.title, label: `${i + 1}. ${p.title}`, faces: [faceOf(p, p.title)], go: () => onOpen(line, p.id), unseen: begun && !p.seen && !looked.has(p.id), on: (marked || begun) && p.id === page.id }))

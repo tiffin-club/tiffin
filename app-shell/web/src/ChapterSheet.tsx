@@ -11,9 +11,9 @@ import { Ribbon } from './icons.js';
  * along the tiffin. Playing from Mine, the tiffins beside it stand along the foot, and a tap goes on with one of them where it
  * was left. Someone else's tiffin can be saved to Mine here; the ribbon fills once it is.
  */
-export function ChapterSheet({ page, count, looked, beside, onOpen, onCover, onClose }: {
-  /** The chapter on stage, and how many its tiffin has, until they come. */
-  page: PageInfo & { tr: string }; count: number; looked: ReadonlySet<string>;
+export function ChapterSheet({ page, known, count, looked, beside, onOpen, onCover, onClose }: {
+  /** The chapter on stage, and what its tiffin has until they come: how many, and those Mine's cover came with. */
+  page: PageInfo & { tr: string }; known?: PageInfo[]; count: number; looked: ReadonlySet<string>;
   /** Mine's tiffins around this one, itself among them, in the order they stand there. */
   beside: Cover[];
   onOpen: (chapters: PageInfo[], id: string) => void; onCover: (c: Cover) => void; onClose: () => void;
@@ -21,7 +21,7 @@ export function ChapterSheet({ page, count, looked, beside, onOpen, onCover, onC
   const [kept, setKept] = useState<boolean | null>(null);
   // On the body, so it covers the top bar too.
   return createPortal(<div className="chapters" role="dialog" aria-label={page.tiffin}>
-    <Laid tr={page.tr} name={page.tiffin} count={count} page={page} marked looked={looked} onOpen={onOpen} awake here onBack={onClose}
+    <Laid tr={page.tr} name={page.tiffin} count={count} page={page} marked known={known} looked={looked} onOpen={onOpen} awake here onBack={onClose}
       head={({ tiffin }) => {
         if (tiffin.own) return null;
         const saved = kept ?? tiffin.saved;

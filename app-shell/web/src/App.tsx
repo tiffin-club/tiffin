@@ -34,7 +34,7 @@ import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine
 import { MineCovers, SINCE } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { around, coverBeside, entryOf, leftOn, lineWith, pageOfCover } from './mine-open.js';
+import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close } from './icons.js';
@@ -786,7 +786,7 @@ export function App(): JSX.Element {
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
         onClose={() => setLikeFor(null)} />}
-      {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} count={many} looked={looked} beside={around(along, page.tr)} onClose={() => setSheetOf(false)}
+      {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} known={lineOfCover(covers.find((c) => c.tr === page.tr))} count={many} looked={looked} beside={around(along, page.tr)} onClose={() => setSheetOf(false)}
         onCover={(c) => { setSheetOf(false); playCover(c); }} onOpen={(chapters, id) => { setSheetOf(false); setFocused({ line: chapters, id, mine: focused?.mine }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
