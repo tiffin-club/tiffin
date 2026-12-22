@@ -141,6 +141,10 @@ const P = {
   thin: { few: ['再薄一点', 'zài báo yì diǎn', 'A little thinner'], all: ['能再薄一点吗', 'néng zài báo yì diǎn ma', 'Could it be a little thinner?'], ans: ['没问题', 'méi wèn tí', 'No problem'] },
   ship: { few: ['什么时候发货', 'shén me shí hou fā huò', 'When does it ship?'], all: ['这批货什么时候发', 'zhè pī huò shén me shí hou fā', 'When does this batch ship?'], ans: ['周五发货', 'zhōu wǔ fā huò', 'It ships on Friday'] },
   snap: { few: ['请发照片给我', 'qǐng fā zhào piàn gěi wǒ', 'Please send me photos'], all: ['发货前请发照片', 'fā huò qián qǐng fā zhào piàn', 'Please send photos before it ships'], ans: ['好的，马上发', 'hǎo de mǎ shàng fā', 'Sure, right away'] },
+  cost: { few: ['单价多少', 'dān jià duō shǎo', 'What is the unit price?'], all: ['这个单价是多少', 'zhè ge dān jià shì duō shǎo', 'What is the unit price of this?'], ans: ['看数量', 'kàn shù liàng', 'It depends on the quantity'] },
+  pack: { few: ['包装好了吗', 'bāo zhuāng hǎo le ma', 'Is it packed?'], all: ['货都包装好了吗', 'huò dōu bāo zhuāng hǎo le ma', 'Is everything packed?'], ans: ['都好了', 'dōu hǎo le', 'All done'] },
+  what: { few: ['这是什么菜', 'zhè shì shén me cài', 'What is this dish?'], all: ['请问这是什么菜', 'qǐng wèn zhè shì shén me cài', 'May I ask what this dish is?'], ans: ['清蒸鱼', 'qīng zhēng yú', 'Steamed fish'] },
+  glad: { few: ['今晚很开心', 'jīn wǎn hěn kāi xīn', 'I enjoyed this evening'], all: ['今天晚上很开心', 'jīn tiān wǎn shang hěn kāi xīn', 'I enjoyed this evening very much'], ans: ['我也是', 'wǒ yě shì', 'So did I'] },
   thank: { few: ['谢谢您的邀请', 'xiè xie nín de yāo qǐng', 'Thank you for inviting me'], all: ['非常感谢您的邀请', 'fēi cháng gǎn xiè nín de yāo qǐng', 'Thank you very much for inviting me'], ans: ['别客气，请坐', 'bié kè qi qǐng zuò', 'Not at all, please sit'] },
   toast: { few: ['我敬您一杯', 'wǒ jìng nín yì bēi', 'A toast to you'], all: ['我以茶代酒敬您', 'wǒ yǐ chá dài jiǔ jìng nín', 'I toast you with tea instead of wine'], ans: ['干杯', 'gān bēi', 'Cheers'] },
   well: { few: ['合作愉快', 'hé zuò yú kuài', 'To working well together'], all: ['祝我们合作愉快', 'zhù wǒ men hé zuò yú kuài', 'Here is to working well together'], ans: ['合作愉快', 'hé zuò yú kuài', 'To working well together'] },
@@ -151,8 +155,8 @@ const P = {
 };
 const DAYS = [null, 'Monday', 'Tuesday', 'Wednesday'], LAST = 3, ANSWERS_FROM = 3;
 const OWN = {
-  floor: [null, { scene: 'floor', say: ['see', 'lead', 'fast'], line: 'First questions on the floor' }, { scene: 'parts', say: ['this', 'thin', 'see'], line: 'The samples are on the table' }, { scene: 'port', say: ['ship', 'snap', 'lead'], line: 'The other side answers now' }],
-  table: [null, { scene: 'table', say: ['thank', 'toast', 'well'], line: 'First words at the table' }, { scene: 'dish', say: ['good', 'mild', 'thank'], line: 'The dishes have come' }, { scene: 'late', say: ['bill', 'next', 'well'], line: 'The other side answers now' }],
+  floor: [null, { scene: 'floor', say: ['see', 'lead', 'fast'], line: 'First questions on the floor' }, { scene: 'parts', say: ['this', 'thin', 'cost'], line: 'The samples are on the table' }, { scene: 'port', say: ['ship', 'snap', 'pack'], line: 'The other side answers now' }],
+  table: [null, { scene: 'table', say: ['thank', 'toast', 'well'], line: 'First words at the table' }, { scene: 'dish', say: ['good', 'mild', 'what'], line: 'The dishes have come' }, { scene: 'late', say: ['bill', 'next', 'glad'], line: 'The other side answers now' }],
 };
 const ORIGIN = { scene: 'bay', say: ['meet', 'card', 'care'] };
 const WHERE = { floor: 'On the factory floor', table: 'At the dinner table' }, MUCH = { few: 'in first words', all: 'in full sentences' };
@@ -203,11 +207,14 @@ const S = {
 };
 
 /* ---- what the app holds ---- */
-const st = { tab: 'lounge', pose: 'lounge', day: 1, at: 1, own: null, view: 'origin', back: {}, held: {}, seen: {}, order: [], ripe: false };
+const st = { tab: 'lounge', pose: 'lounge', day: 1, at: 1, own: null, view: 'origin', back: {}, held: {}, past: {}, pick: null, seen: {}, order: [], ripe: false };
 const $ = (id) => document.getElementById(id), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const formOf = (id) => (st.view === 'mine' && st.own.level === 'all' && P[id].all) || P[id].few;
+/** Where, how much and what was held on a day: today's as it stands, an earlier day's as it was left. */
+const asOf = (d) => st.past[d] || { ...st.own, held: st.held };
+const formOf = (id) => (st.view === 'mine' && asOf(st.at).level === 'all' && P[id].all) || P[id].few;
+const heldIn = (id, ch) => st.view === 'mine' && !!(asOf(st.at).held[id] || {})[ch];
 /** The day as the person's edition has it: what they still held the evening before comes first, the scene's own after it. */
-const ownDay = (d) => { const o = OWN[st.own.place][d], back = st.back[d] || []; return { ...o, back, say: [...new Set([...back, ...o.say])].slice(0, 3) }; };
+const ownDay = (d) => { const o = OWN[asOf(d).place][d], back = st.back[d] || []; return { ...o, back, say: [...new Set([...back, ...o.say])].slice(0, 3) }; };
 const now = () => (st.view === 'mine' ? ownDay(st.at) : ORIGIN);
 const answers = () => (st.view === 'mine' ? st.at : st.day) >= ANSWERS_FROM;
 const lineOf = (d) => { const o = ownDay(d), b = o.back[0]; const back = b && P[b].few[0]; return d === 1 || !back ? o.line : `${o.line}, and <em lang="zh">${back}</em> is back`; };
@@ -251,16 +258,16 @@ function words() {
   const cw = Math.min(wide ? 96 : 56, room / cs.length), left = wide ? (W - cw * cs.length) / 2 : 24, rw = wide ? 48 : 40, rl = W - (apart ? 56 : wide ? (W - room) / 2 : 24) - rw * ac.length;
   geo = { cw, left, n: cs.length, rw, rl, rn: ac.length };
   const say = $('say'); say.style.cssText = `left:${wide ? (W - room) / 2 : 24}px;width:${room}px;top:${base + (H < 740 ? 8 : 20)}px;--cw:${cw}px;--hs:${Math.min(wide && H > 640 ? 64 : 42, cw * .84)}px`;
-  $('phrase').innerHTML = `<div class="cells" lang="zh">${cs.map(([ch, py], i) => `<button class="cell press" data-i="${i}" ${st.view === 'mine' && (st.held[id] || {})[ch] ? 'data-held' : ''} aria-label="${ch} ${py}"><b>${ch}</b><i>${py}</i></button>`).join('')}</div><p>${f[2]}</p>`;
-  $('rows').innerHTML = st.order.slice(1).map((k, i) => { const g = formOf(k); return `<button class="row press" data-to="${i + 1}"><b lang="zh">${[...g[0]].map((ch) => (st.view === 'mine' && (st.held[k] || {})[ch] ? `<em>${ch}</em>` : ch)).join('')}</b><span>${g[2]}</span></button>`; }).join('');
+  $('phrase').innerHTML = `<div class="cells" lang="zh">${cs.map(([ch, py], i) => `<button class="cell press" data-i="${i}" ${heldIn(id, ch) ? 'data-held' : ''} aria-label="${ch} ${py}"><b>${ch}</b><i>${py}</i></button>`).join('')}</div><p>${f[2]}</p>`;
+  $('rows').innerHTML = st.order.slice(1).map((k, i) => { const g = formOf(k); return `<button class="row press" data-to="${i + 1}"><b lang="zh">${[...g[0]].map((ch) => (heldIn(k, ch) ? `<em>${ch}</em>` : ch)).join('')}</b><span>${g[2]}</span></button>`; }).join('');
   const re = $('reply'); re.classList.toggle('away', !answers()); re.style.cssText = `top:${base2 + 4}px;right:${W - rl - rw * ac.length}px;--cw:${rw}px;--rk:${S[now().scene].ink}`;
   re.innerHTML = answers() ? `<div class="cells">${ac.map(([ch], i) => `<span class="cell" data-i="${i}"><b>${ch}</b></span>`).join('')}</div><p lang="en">${a[2]}</p>` : '';
 }
 function show({ still = false, fresh = false } = {}) {
-  const n = now(), key = `${st.view}${st.at}${st.own && st.view === 'mine' ? st.own.place : ''}${answers()}`;
+  const n = now(), key = `${st.view}${st.at}${st.own && st.view === 'mine' ? asOf(st.at).place : ''}${answers()}`;
   if (fresh || key !== shown) { hush(); st.order = [...n.say]; }
   shown = key;
-  const up = answers() ? 1 : 0, bottom = (up ? base2 : base) + 2, was = [...document.querySelectorAll('.scene')], top = was.find((s) => !s.classList.contains('off'));
+  const up = answers() ? 1 : 0, bottom = (up ? base2 : base) + 2, was = [...document.querySelectorAll('.scene')], top = was.at(-1);
   if (!top || top.dataset.scene !== n.scene) {
     const s = el(`<div class="scene${top && !still ? ' off' : ''}" data-scene="${n.scene}" style="height:${bottom}px;background:${S[n.scene].sky}"><svg viewBox="0 0 1600 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${S[n.scene].art()}</svg></div>`);
     $('ridge').before(s);
@@ -275,10 +282,10 @@ function show({ still = false, fresh = false } = {}) {
 
 /* ---- heard ---- */
 const canSay = 'speechSynthesis' in window;
-function speak(text, rate = .75) {
+function speak(text, rate = .75, after = false) {
   if (!canSay) return;
   voice ||= speechSynthesis.getVoices().find((v) => /^zh[-_]CN/i.test(v.lang)) || null; if (!voice) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = 'zh-CN'; u.rate = rate; speechSynthesis.speak(u);
+  if (!after) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = 'zh-CN'; u.rate = rate; speechSynthesis.speak(u);
 }
 const dot = (x, y) => { $('dot').setAttribute('cx', x.toFixed(1)); $('dot').setAttribute('cy', (y - 7).toFixed(1)); };
 const rest = () => { const x = geo.left + geo.cw * .5; dot(x, base - lift(near, x)); };
@@ -293,7 +300,7 @@ function hear() {
   };
   ride($('phrase'), geo.left, geo.cw, geo.n, (x) => base - lift(near, x), () => {
     if (!answers()) { run = 0; return; }
-    speak(P[id].ans[0], .85); ride($('reply'), geo.rl, geo.rw, geo.rn, (x) => base2 - lift(far, x), () => { run = 0; rest(); });
+    speak(P[id].ans[0], .85, true); ride($('reply'), geo.rl, geo.rw, geo.rn, (x) => base2 - lift(far, x), () => { run = 0; rest(); });
   });
 }
 
@@ -345,12 +352,13 @@ function close() {
   st.pose = st.tab; all(); $('hit').focus({ preventScroll: true });
   if (wasMine && today && st.day < LAST) dusk = setTimeout(morning, 1300);
 }
-/** A night goes by: what is still held is carried into the next day's page, which is on the shelf when they look. */
+/** A night goes by: the day is kept as it was left, and what is still held (or else the phrase they last chose) is carried into the next day's page, which is on the shelf when they look. */
 function morning() {
   if (st.pose === 'focus') return;
   $('night').classList.add('on');
   setTimeout(() => {
-    const had = Object.keys(st.held).filter((id) => Object.keys(st.held[id]).length); st.day += 1; st.back[st.day] = had.slice(-2).reverse();
+    const had = Object.keys(st.held).filter((id) => Object.keys(st.held[id]).length), back = had.length ? had.slice(-2).reverse() : st.pick ? [st.pick] : [];
+    st.past[st.day] = structuredClone({ ...st.own, held: st.held }); st.day += 1; st.back[st.day] = back; st.pick = null;
     st.at = st.day; if (st.tab === 'living') st.view = 'mine'; all({ still: true }); setTimeout(() => $('night').classList.remove('on'), 260);
   }, calm() ? 30 : 560);
 }
@@ -365,10 +373,10 @@ $('phrase').onclick = (e) => {
   const b = e.target.closest('.cell'); if (!b) return hear();
   const id = st.order[0], ch = b.querySelector('b').textContent; if (!st.ripe) { st.ripe = true; chrome(); }
   // In the person's own edition a syllable they tap stays marked until they tap it again, and what stays marked comes back.
-  if (st.view === 'mine' && st.at === st.day) { const h = (st.held[id] ||= {}); if (h[ch]) delete h[ch]; else h[ch] = 1; b.toggleAttribute('data-held', !!h[ch]); }
+  if (st.view === 'mine' && st.at === st.day) { const h = (st.held[id] ||= {}); if (h[ch]) { delete h[ch]; if (st.pick === id) st.pick = null; } else h[ch] = 1; b.toggleAttribute('data-held', !!h[ch]); }
   hush(); speak(ch, .6); const x = geo.left + geo.cw * (Number(b.dataset.i) + .5); dot(x, base - lift(near, x));
 };
-const turn = (i) => { hush(); [st.order[0], st.order[i]] = [st.order[i], st.order[0]]; if (!st.ripe) { st.ripe = true; chrome(); } show(); hear(); };
+const turn = (i) => { hush(); [st.order[0], st.order[i]] = [st.order[i], st.order[0]]; if (st.view === 'mine' && st.at === st.day) st.pick = st.order[0]; if (!st.ripe) { st.ripe = true; chrome(); } show(); hear(); };
 $('rows').onclick = (e) => { const b = e.target.closest('[data-to]'); if (b) { turn(Number(b.dataset.to)); $('phrase').querySelector('.cell').focus({ preventScroll: true }); } };
 addEventListener('keydown', (e) => { if (st.pose !== 'focus') return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') turn(1); else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') turn(2); });
 let pull = null;
