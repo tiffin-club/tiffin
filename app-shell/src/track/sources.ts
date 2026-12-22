@@ -29,7 +29,9 @@ export interface Source { kind: Kind; url: string; gives: string[]; pick?: strin
 /** What the keeper marked of a source the last time it read it. */
 export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
 export type Seen = Record<string, Mark>;
-export interface Read { source: Source; text: string | null; same: boolean; mark: Mark }
+export interface Read { source: Source; text: string | null; same: boolean; mark: Mark; /** Where nothing could be read, why. */ why?: Why }
+/** Why a source gave nothing: `timeout` is no answer at all within READ_MS, `blocked` an address tiffin does not read. */
+export type Why = 'timeout' | 'redirect' | `http_${number}` | 'robots' | 'empty' | 'not_json' | 'blocked';
 
 export const MAX_SOURCES = 5, MAX_PAGES = 2, READ_MS = 8000, MAX_BODY = 400_000, TEXT_CHARS = 12_000;
 export const USER_AGENT = 'tiffin-keeper/1 (+https://tiffin.club)';
@@ -165,7 +167,9 @@ const refuseRedirect = (r: Response | null): Response | null => {
 };
 
 const ask = async (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
-  refuseRedirect(await get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.timeout(READ_MS) }).catch(() => null));
+  refuseRedirect(await asked(url, get, headers));
+const asked = (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
+  get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.timeout(READ_MS) }).catch(() => null);
 
 const body = async (r: Response): Promise<string> => (await r.text().catch(() => '')).slice(0, MAX_BODY);
 
@@ -249,16 +253,16 @@ const words = (html: string): string => decode(html.replace(/<(script|style|nosc
  * read); `same` says nothing changed since the mark.
  */
 export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = Date.now()): Promise<Read> {
-  const none = (m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m });
+  const none = (why: Why, m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m, why });
   const url = addressOf(dated(s.url, now));
-  if (!url) return none();
+  if (!url) return none('blocked');
   let next: Mark = { ...mark };
   if (s.kind === 'page') {
     if (!next.robots || now - next.robots.at > ROBOTS_MS) {
       const u = new URL(url), r = await ask(`${u.origin}/robots.txt`, get, { accept: 'text/plain' });
       next.robots = { ok: r?.ok ? robotsAllow(await body(r), u.pathname + u.search) : true, at: now };
     }
-    if (!next.robots.ok) return none(next);
+    if (!next.robots.ok) return none('robots', next);
   }
   if (s.kind === 'mcp') return readTool(s, next, get);
   const cond: Record<string, string> = {};
@@ -267,9 +271,9 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
   if (still && mark.etag) cond['if-none-match'] = mark.etag;
   if (still && mark.modified) cond['if-modified-since'] = mark.modified;
   const accept = s.kind === 'api' ? 'application/json' : s.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/feed+json,application/xml;q=0.9' : 'text/html';
-  const r = await ask(url, get, { accept, ...cond });
+  const came = await asked(url, get, { accept, ...cond }), r = refuseRedirect(came);
   if (r?.status === 304) return { source: s, text: null, same: true, mark: next };
-  if (!r?.ok) return none(next);
+  if (!r?.ok) return none(r ? `http_${r.status}` : came ? 'redirect' : 'timeout', next);
   const etag = r.headers.get('etag'), modified = r.headers.get('last-modified');
   next = { ...next, ...(etag ? { etag } : {}), ...(modified ? { modified } : {}) };
   const raw = await body(r);
@@ -284,7 +288,7 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
   } else if (s.kind === 'api') {
     let v: unknown;
     try { v = JSON.parse(raw); } catch {
-      if (!s.pick?.every((p) => p.startsWith('body~'))) return none(next);
+      if (!s.pick?.every((p) => p.startsWith('body~'))) return none(raw.trim() ? 'not_json' : 'empty', next);
       v = { body: raw };
     }
     text = JSON.stringify(s.pick ? Object.fromEntries(s.pick.map((p) => [p, at(v, p) ?? null])) : v);
@@ -292,7 +296,7 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
     text = words(raw);
   }
   text = plain(text).slice(0, TEXT_CHARS).trim();
-  if (!text) return none(next);
+  if (!text) return none('empty', next);
   if (s.kind !== 'feed') {
     const hash = await hashOf(text);
     next.hash = hash;
@@ -319,7 +323,7 @@ const MCP_VERSION = '2025-06-18';
 
 /** Calls an mcp source's tool once: what it answers, picked, as text; nothing from a tool that failed. */
 async function readTool(s: Source, mark: Mark, get: Fetch): Promise<Read> {
-  const none: Read = { source: s, text: null, same: false, mark };
+  const none: Read = { source: s, text: null, same: false, mark, why: 'empty' };
   const hello = await rpc(s.url, get, { id: 1, method: 'initialize', params: { protocolVersion: MCP_VERSION, capabilities: {}, clientInfo: { name: 'tiffin-keeper', version: '1' } } });
   if (!hello) return none;
   await rpc(s.url, get, { method: 'notifications/initialized' }, hello.session);

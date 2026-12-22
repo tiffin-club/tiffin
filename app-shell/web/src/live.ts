@@ -4,7 +4,7 @@
  * asks for its values and hands them to it. Owner 2026-12-21, no endless traffic ("무한 통신 … 사전 차단"):
  * - never faster than FLOOR_MS, whatever the server says; at the server's own `every` otherwise;
  * - nothing for a page off the stage, a hidden app, or a person who left it running and went away (a touch brings it back);
- * - after a failure twice as long each time, MOST_MS at most, and not again after GIVE_UP failures in a row;
+ * - after a failure twice as long each time, never sooner than the server says (`retry_after_s`), MOST_MS at most, and not again after GIVE_UP failures in a row;
  * - never again for a page that answers it is not live (NOT_LIVE, also the server's off switch).
  */
 export const FLOOR_MS = 30_000, IDLE_MS = 10 * 60_000, MOST_MS = 5 * 60_000, GIVE_UP = 6;
@@ -40,7 +40,8 @@ export function liveLoop(d: LiveDeps): { want: (id: string) => void; show: (p: S
     }
     if (r?.status === 404) { wanted.delete(id); gone.add(id); return; }
     if (++fails >= GIVE_UP) { wanted.delete(id); return; }
-    schedule(Math.min(MOST_MS, every * 2 ** fails));
+    const after = Number((r?.body as { retry_after_s?: unknown } | null | undefined)?.retry_after_s) || 0;
+    schedule(Math.min(MOST_MS, Math.max(after * 1000, every * 2 ** fails)));
   }
   return {
     want(id) {
