@@ -179,11 +179,18 @@ const INLINE_EXT: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'ima
 /**
  * Files written into the html as data: addresses, taken out into assets (an agent sent a 3.4 MB album page
  * with its twelve photos inline and had to split it by hand). Each distinct file becomes inline-N.ext, once.
+ * Only from the markup and its styles: in a <script> a data: address is a value the code may decode itself, and a path in
+ * its place broke it (Lit Room 12-22: atob() of 'assets/inline-9.webp', and the room never loaded). A page over MAX_HTML
+ * with its scripts' files left in is still lifted whole, as before, rather than refused.
  */
 export function liftInline(html: string): { html: string; assets: { name: string; base64: string }[] } {
+  const kept = lift(html, false);
+  return kept.html.length > MAX_HTML ? lift(html, true) : kept;
+}
+function lift(html: string, scripts: boolean): { html: string; assets: { name: string; base64: string }[] } {
   const seen = new Map<string, string>(), assets: { name: string; base64: string }[] = [];
   let n = 0;
-  const out = html.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+?)(?=["')\s>])/gi, (all, type: string, b64: string) => {
+  const files = (part: string): string => part.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+?)(?=["')\s>])/gi, (all, type: string, b64: string) => {
     const ext = INLINE_EXT[type.toLowerCase()];
     if (!ext) return all;
     const data = b64.replace(/\s+/g, '');
@@ -195,6 +202,8 @@ export function liftInline(html: string): { html: string; assets: { name: string
     }
     return 'assets/' + name;
   });
+  // Split on a group, the scripts stand at the odd places.
+  const out = scripts ? files(html) : html.split(/(<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$))/i).map((s, i) => (i % 2 ? s : files(s))).join('');
   return { html: out, assets };
 }
 

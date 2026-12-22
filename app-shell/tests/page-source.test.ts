@@ -102,4 +102,21 @@ describe('get_page_source', () => {
     expect(rooted('<link href="/assets/fonts/g/inter.css"><script src="/assets/x.js">')).toBe('<link href="/assets/fonts/g/inter.css"><script src="assets/x.js">');
     expect(liftInline(`<img src="data:image/png;base64,${png(1)}">`).assets[0]!.name).toBe('inline-1.png');
   });
+
+  it('leaves a data: address inside a script as it was written, for the code that decodes it itself, and still takes out the markup\'s', () => {
+    const b64 = png(1), code = `<script>const P = { a: 'data:image/png;base64,${b64}' }; const bin = atob(P.a.slice(P.a.indexOf(',') + 1));</script>`;
+    const { html, assets } = liftInline(`<style>i{background:url(data:image/png;base64,${png(2)})}</style>${code}<img src="data:image/png;base64,${b64}">`);
+    expect(html).toBe(`<style>i{background:url(assets/inline-1.png)}</style>${code}<img src="assets/inline-2.png">`);
+    expect(assets.map((a) => a.name)).toEqual(['inline-1.png', 'inline-2.png']);
+    // Too large as it stands (over 10 MB): lifted whole, as before, so it is still taken in.
+    const big = `<script>const P = 'data:image/png;base64,${'A'.repeat(10_000_004)}';</script>`;
+    expect(liftInline(big).html).toBe("<script>const P = 'assets/inline-1.png';</script>");
+  });
+
+  it('keeps and serves a page whose script decodes its own picture with that picture whole', async () => {
+    const w = await world(), code = `<script>window.pic = atob('data:image/png;base64,${png(3)}'.split(',')[1]);</script>`;
+    const id = await w.made(floorPage(`<p>room</p>${code}`));
+    const url = (await w.call(CLAUDE, 'get_page_source', { id })).head.match(/source_url: (\S+)/)![1]!;
+    expect(await (await pages(new Request(url), w.env as never))!.text()).toContain(code);
+  });
 });
