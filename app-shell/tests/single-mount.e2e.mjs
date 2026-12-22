@@ -11,12 +11,6 @@ execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'igno
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const fail = (m) => { throw new Error(m); };
-/** A fault of the app's own, found by a check here and reported, that a change to a script cannot mend. Its check is asked whole each time
- * and said aloud; once the app is mended the script fails here, until the check is a plain `fail` again and its line is gone. */
-const KNOWN = {
-  LOUNGE_CANCEL: 'the Lounge takes a cancelled finger for one let go (Leaves.tsx onPointerCancel={up})',
-};
-const knownFault = (id, broke, m) => { if (!broke) fail(`${id} is mended: make its check a plain one and take it off KNOWN`); console.log(`KNOWN FAULT ${id}: ${m}. ${KNOWN[id]}`); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
@@ -165,7 +159,10 @@ try {
     await pull([320, 422], [80, 422]);
     await touch('touchCancel');
     await app.waitForTimeout(1200);
-    knownFault('LOUNGE_CANCEL', (await cardOn()) !== 'words', `${at}a cancelled drag turned the Lounge to ${await cardOn()}`);
+    if ((await cardOn()) !== 'words') bad(`a cancelled drag turned the Lounge to ${await cardOn()}`);
+    // At rest a pushed leaf stands at 0px and a paper one has no fold.
+    const flat = await app.evaluate((q) => { const { transform, clipPath } = document.querySelector(q).style; return !clipPath && /^(|translate[XY]\(0px\))$/.test(transform); }, LEAF.trim());
+    if (!flat) bad('the leaf of a cancelled drag is not back at rest');
     told[turn] = { held, picked, inFocus: inside };
     await ctx.close();
   }

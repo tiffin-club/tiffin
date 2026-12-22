@@ -77,6 +77,10 @@ describe('how it is played', () => {
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="across" axisOnly onMove=\{onTurn\} start=\{m\.at\}/);
   });
+  it('puts back a drag the system took away, and never turns on it (#570)', () => {
+    expect(leaves).toMatch(/onPointerCancel=\{cancel\}/);
+    expect(leaves).toMatch(/const cancel = [^\n]*hand\.current = null; settle\(0\); \};/);
+  });
   it('under Focus, a sheet or the curtain it turns for no key, no wheel and no finger still down (12-22: ↓ in Focus turned the Lounge, and the page in Focus went with it)', () => {
     expect(read('Strip.tsx').match(/<Leaves [^>]*covered=\{quiet\}/g)).toHaveLength(2);
     expect(leaves).toMatch(/if \(covered && hand\.current\) \{ hand\.current = null; settle\(0\); \} \}, \[covered\]\);/);

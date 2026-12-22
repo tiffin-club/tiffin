@@ -131,6 +131,8 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const can = (d === 1 && atRef.current < n - 1) || (d === -1 && atRef.current > 0);
     settle(can ? d : 0, v);
   };
+  /** The finger taken away by the system is not one let go (#570): the turn goes back where it began, however far or fast. */
+  const cancel = (e: Press<HTMLDivElement>): void => { if (hand.current?.id !== e.pointerId) return; hand.current = null; settle(0); };
   // The finger that broke through into Focus is still down on the card: what it does next turns nothing under it.
   useLayoutEffect(() => { if (covered && hand.current) { hand.current = null; settle(0); } }, [covered]);
   const played0 = useRef(play);
@@ -189,7 +191,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   }
   // tabIndex 0 (P1-4): the Lounge is reached by Tab, and shows where the keys go.
   return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={0}
-    onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={onWheel} onKeyDown={key}>
+    onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onWheel={onWheel} onKeyDown={key}>
     {shown}
     {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}
     {named && n > 1 && parent === 0 && <span className="turns" data-way={way} onPointerDown={(e) => e.stopPropagation()}>
