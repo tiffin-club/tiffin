@@ -22,8 +22,9 @@ function edge(clock: { now: number }) {
   return {
     kept,
     cache: {
+      // The domain's browser cache time goes over the answer's own on a hit: four hours for one kept 30 s (seen on staging, 12-22).
       // A response out of the Workers cache has immutable headers: the worker setting its own on it throws (1101 on staging, 12-21).
-      match: async (k: Request | string) => { const e = kept.get(typeof k === 'string' ? k : k.url); if (!e || e.until <= clock.now) return undefined; const r = e.r.clone(); r.headers.set = () => { throw new TypeError("Can't modify immutable headers."); }; return r; },
+      match: async (k: Request | string) => { const e = kept.get(typeof k === 'string' ? k : k.url); if (!e || e.until <= clock.now) return undefined; const r = e.r.clone(); r.headers.set('cache-control', 'public, max-age=14400'); r.headers.set = () => { throw new TypeError("Can't modify immutable headers."); }; return r; },
       put: async (k: Request | string, r: Response) => { const age = Number(/max-age=(\d+)/.exec(r.headers.get('cache-control') ?? '')?.[1] ?? 0); kept.set(typeof k === 'string' ? k : k.url, { r: r.clone(), until: clock.now + age * 1000 }); },
       delete: async (k: Request | string) => kept.delete(typeof k === 'string' ? k : k.url),
     } as unknown as Cache,
@@ -124,6 +125,15 @@ describe('a live pipe', () => {
     w.clock.now += 31_000; expect(await (await look()).json()).toMatchObject({ attempts: 2 });
     w.clock.now += 3_601_000; expect(await (await look()).json()).toMatchObject({ attempts: 1 });
     expect(w.writes).toEqual([]);
+  });
+
+  it('tells a browser to keep an answer off the edge only for what is left of it', async () => {
+    const w = await world(900), e = edge(w.clock), look = async () => { const r = await live(w.env, ask(w.id), w.id, { get: w.get, cache: e.cache, now: w.clock.now }); return [r.status, r.headers.get('cache-control'), r.headers.get('retry-after')]; };
+    expect(await look()).toEqual([200, 'public, max-age=900', null]);
+    w.clock.now += 300_000; expect(await look()).toEqual([200, 'public, max-age=600', null]);
+    w.down(); w.clock.now += 600_000; expect(await look()).toEqual([503, 'public, max-age=30', '30']);
+    w.clock.now += 20_000; expect(await look()).toEqual([503, 'public, max-age=10', '10']);
+    expect(w.asked()).toBe(2);
   });
 
   it('is never kept as down longer than it is read', async () => {
