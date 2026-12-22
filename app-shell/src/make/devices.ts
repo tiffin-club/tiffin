@@ -1,5 +1,6 @@
 import { FIX_SAYS, fatal, VIEWPORTS, WIDE, WIDE_NAME, WIDE_SPAN_MIN, type Look } from './critic.js';
 import type { Defect } from './geometry.js';
+import { OWN_PLAYS } from './verdict.js';
 
 /*
  * Where a page has problems, by kind of screen, for the agent that sent it (owner 2026-12-19: telling which of phone,
@@ -63,7 +64,8 @@ const fixOf = (d: Defect, screen: string, face: 'front' | 'back' | null): Device
   return {
     code: d.kind, screen, face, where: d.selector || null, measured: d.px, css: d.css || null,
     fix: kind && kind !== 'phone' && AXIS[d.kind] === 'framing' ? base + WIDER : base,
-    axis: AXIS[d.kind] ?? 'craft', refuses: fatal(d) || d.kind === 'GLASS' || d.kind === 'ELSEWHERE',
+    // What keeping refuses (verdict.ts keepable): never the web's, which decides nothing, nor what plays all the same.
+    axis: AXIS[d.kind] ?? 'craft', refuses: kind !== 'web' && !OWN_PLAYS.includes(d.kind) && fatal(d),
   };
 };
 
