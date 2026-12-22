@@ -144,7 +144,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(r.status).toBe(200);
     const html = await r.text();
     expect(html).toContain('window.__INITIAL_DATA__={"n":7}');
-    expect(html).toContain(`<base href="/play/${m.id}/">`);
+    expect(html).toMatch(new RegExp(`<base href="/play/${m.id}/~v[0-9a-f]{10}/">`)); // stamped by its files (link.ts filesAt)
     expect(html.indexOf('__INITIAL_DATA__')).toBeLessThan(html.indexOf('<title>'));
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('sandbox allow-scripts');

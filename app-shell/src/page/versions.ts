@@ -37,6 +37,13 @@ export async function latest(db: D1Database, page: string): Promise<Version | nu
   const r = await db.prepare(`SELECT ${COLS} FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1`).bind(page).first<Row>();
   return r ? fromRow(r) : null;
 }
+/** Files by content in ten hex, another only when a file is another; null for none. */
+export async function stampOf(files: Files): Promise<string | null> {
+  const named = Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1));
+  return named.length ? (await shaOf(JSON.stringify(named))).slice(0, 10) : null;
+}
+/** The stamp of a page's files as they are now, carried by its base (link.ts filesAt). Null too for a page older than its versions, until its next change. */
+export const filesStamp = async (db: D1Database, page: string): Promise<string | null> => stampOf((await latest(db, page))?.files ?? {});
 export async function versionOf(db: D1Database, page: string, version: number): Promise<Version | null> {
   const r = await db.prepare(`SELECT ${COLS} FROM page_versions WHERE page_id = ? AND version = ?`).bind(page, version).first<Row>();
   return r ? fromRow(r) : null;

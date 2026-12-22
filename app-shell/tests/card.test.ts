@@ -128,6 +128,13 @@ describe('a private page, opened in the chat that made it', () => {
     expect(page.html).toMatch(/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'none'[^"]*connect-src blob: data:/);
     expect(page.html).toContain('tiffinOnStage');
 
+    // A page with files of its own asks for them under their stamp, which the card's play floor lets through.
+    const tune = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { subject: 'Marble draw', title: 'Marble tune', html: floorPage('Tune'), assets: [{ name: 'tune.mp3', base64: 'SUQz' }] } });
+    const { page: tuned } = tune.result!.structuredContent as { page: string };
+    const played = (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page: tuned } })).result!.structuredContent as { html: string };
+    expect(played.html).toMatch(new RegExp(`<base href="${ORIGIN}/play/${tuned}/~v[0-9a-f]{10}/">`));
+    expect(played.html).toMatch(new RegExp(`media-src data: blob: ${ORIGIN}/play/${tuned}/[;"]`));
+
     // Someone else's connection, or a page that does not exist, gets the same nothing.
     const theirs = await w.call(other, 'tools/call', { name: 'open_page', arguments: { page: card.page } });
     const none = await w.call(other, 'tools/call', { name: 'open_page', arguments: { page: 'pg_000000000000' } });
