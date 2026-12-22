@@ -289,6 +289,31 @@ export async function bringAll(html: string, list: readonly unknown[], get: Fetc
   return html.length + assets.reduce((n, a) => n + a.bytes.length, 0) > PAGE_ALL_MAX ? { error: 'ASSET_TOO_BIG' } : { assets };
 }
 
+/**
+ * A take made from a page's own html (get_page_source) names that page's files, and a take is a page of its own: they come
+ * along, but for those sent anew (owner 2026-12-22). One the html names brings them all, as a script names others only as
+ * it runs ('sound/' + n + '.mp3'); a take that names none is a work of its own and brings none. The named go first, while
+ * they fit in what a page may weigh; `left` is what did not. The caller has checked whose page it is.
+ */
+async function carried(env: { DB: D1Database; R2: R2Bucket }, from: string, html: string, assets: readonly Asset[]): Promise<{ assets: Asset[]; left: string[] }> {
+  const at = `pages/${from}/assets/`, had = new Set(assets.map((a) => a.name)), files: { path: string; size: number }[] = [];
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await env.R2.list({ prefix: at, ...(cursor ? { cursor } : {}) });
+    files.push(...l.objects.map((o) => ({ path: o.key.slice(at.length), size: o.size })));
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+  const named = (f: { path: string }): boolean => f.path !== COVER_NAME && html.includes(f.path);
+  if (!files.some(named) || await childHeld(env.DB, from)) return { assets: [], left: [] };
+  let room = PAGE_ALL_MAX - html.length - assets.reduce((n, a) => n + a.bytes.length, 0);
+  const out: Asset[] = [], left: string[] = [];
+  for (const f of files.filter((x) => x.path !== COVER_NAME && !had.has(x.path)).sort((a, b) => Number(named(b)) - Number(named(a)))) {
+    const type = kindOf(f.path), o = type && f.size <= room && assets.length + out.length < MAX_ASSETS ? await env.R2.get(at + f.path) : null;
+    if (!type || !o) { left.push(f.path); continue; }
+    out.push({ name: f.path, type, bytes: new Uint8Array(await o.arrayBuffer()) }); room -= f.size;
+  }
+  return { assets: out, left };
+}
+
 /** `lounge_at`: when it, or the page it is a take of (listed with it), went to the Lounge (src/page/link.ts canSee). */
 export interface Row { id: string; track_id: string; made_by: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; origin?: string; lounge_at: number | null; link_gen?: number }
 /** Where a page came from, as pages.origin keeps it (migrations/0033): a connected app is 'app', whichever app. */
@@ -337,13 +362,15 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (was.made_by !== personId || was.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
   }
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
-  let takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
+  let from: string | null = null, takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
   // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
   const take = b.take_of ?? (typeof b.tiffin === 'string' && /^\s*pg_/.test(b.tiffin) ? b.tiffin.trim() : null);
   if (!was && take !== null) {
-    const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId).first<{ id: string; take_of: string | null; track_id: string }>() : null;
+    const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id, origin FROM pages WHERE id = ? AND made_by = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId).first<{ id: string; take_of: string | null; track_id: string; origin: string }>() : null;
     if (!of) return [{ error: 'BAD_TAKE' }, 400];
     takeOf = of.take_of ?? of.id; takeTrack = of.track_id;
+    // A journal is read only by an app let into it: no take carries its files out.
+    if (of.origin !== 'journal') from = of.id;
   }
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, env);
@@ -380,6 +407,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const brought = await bringAll(html, list, get);
   if ('error' in brought) return [brought, 400];
   const { assets } = brought;
+  const along = from ? await carried(env, from, html, assets) : { assets: [], left: [] };
+  assets.push(...along.assets);
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
   if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];
@@ -401,7 +430,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell];
+  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
