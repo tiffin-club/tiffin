@@ -411,6 +411,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     // A journal is read only by an app let into it: no take carries its files out.
     if (of.origin !== 'journal') from = of.id;
   }
+  // A private upload (owner 12-22: an agent unsure of the rights to a page stopped, as every upload got a link at once) is
+  // kept with its link off (src/page/link.ts): its owner alone plays it, signed in, until they make one in tiffin. It is in
+  // neither the Lounge nor a take, which is listed there with its first page.
+  const hidden = !was && b.private === true;
+  if (hidden && b.lounge === true) return [{ error: 'PRIVATE_LOUNGE' }, 400];
+  if (hidden && takeOf) return [{ error: 'PRIVATE_TAKE' }, 400];
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   // The tiffin of a page already found in this place is taken as it is: one from before tracks.place may say another.
   const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, takeTrack ? ANY_PLACE : placeOf(env), env);
@@ -462,7 +468,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   }
   // The same upload sent again (same tiffin, title, html and files) makes no second page: an AI app that gave up waiting
   // for the check sends it again (review 12-21: Glass and Kudos Garden went up twice). It is answered with the page.
-  const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets) : null;
+  const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets, hidden) : null;
   if (fresh && 'again' in fresh) return [fresh, 200];
   const drop = async (): Promise<void> => { if (fresh) await Promise.resolve().then(() => env.R2.delete(fresh.claim)).catch(() => undefined); };
   // Chapters of one tiffin are told apart by their titles (owner 12-21): a connected agent's new page, or its rename, that
@@ -527,8 +533,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // What it is like, read once now from its own html (src/page/feat.ts), and what it is about, as its upload said (tags.ts):
   // the person's device orders the Lounge by them.
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null).run();
+  const gen = hidden ? -1 : 1;
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
   const dataSha = await revise(env, id, data, by, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
@@ -547,8 +554,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   await drop();
-  const k = await linkKey(env, id);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...(lounge ? { lounge: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
+  const k = await linkKey(env, id, gen);
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...(lounge ? { lounge: true } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
@@ -564,7 +571,7 @@ const CLAIM_MS = 10 * 60_000;
  * (`again: 'up'`); the page it is making while its check plays it (`again: 'checking'`); or, for a new one, the id it is
  * to have and its claim, a key in R2 held while it is checked and dropped once it is kept or refused.
  */
-async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, by: string, track: string, title: string, html: string, data: string, assets: Asset[]): Promise<(Manifest & { again: 'up' | 'checking'; link?: string }) | { id: string; claim: string }> {
+async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, by: string, track: string, title: string, html: string, data: string, assets: Asset[], hidden: boolean): Promise<(Manifest & { again: 'up' | 'checking'; link?: string }) | { id: string; claim: string }> {
   const htmlSha = await shaOf(html), dataSha = await shaOf(data), files = await filesOfAssets(assets);
   const same = (a: Files, b: Files): boolean => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const origin = env.APP_ORIGIN ?? '';
@@ -575,10 +582,10 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
     .bind(personId, track, title, placeOf(env), htmlSha, dataSha, by).all<Row & { link_gen: number; files: string }>()).results.find((r) => same(JSON.parse(r.files) as Files, files));
   if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), again: 'up' };
   const claim = `pending/${personId}/${await shaOf([placeOf(env), by, track, title, htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
-  const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number }>() : null)).catch(() => null);
-  if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: track, made_by: personId, title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id)), again: 'checking' };
+  const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean }>() : null)).catch(() => null);
+  if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: track, made_by: personId, title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id, held.hidden ? -1 : 1)), again: 'checking' };
   const id = newId();
-  await env.R2.put(claim, JSON.stringify({ id, at: Date.now() }), { httpMetadata: { contentType: 'application/json' } });
+  await env.R2.put(claim, JSON.stringify({ id, at: Date.now(), ...(hidden ? { hidden } : {}) }), { httpMetadata: { contentType: 'application/json' } });
   return { id, claim };
 }
 

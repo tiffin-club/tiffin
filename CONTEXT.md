@@ -52,6 +52,11 @@ The address that plays a page for anyone who holds it, with no sign-in. It lives
 also make a new one, which stops the old.
 _Avoid_: share URL, invite
 
+**Private upload**:
+An upload sent with `private`: the page goes into the person's Mine with no Link. They alone play it, signed in, until
+they make a link in its Details. It is in neither the Lounge nor a Take.
+_Avoid_: draft, unlisted
+
 **Save**:
 What someone who opened a page by its link does to keep it: the first Save asks them to sign in once, and the page goes
 into their Mine, under Received. It does not copy the page; it keeps their way back to it.
