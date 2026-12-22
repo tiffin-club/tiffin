@@ -36,7 +36,7 @@ describe('the app lets go of the page in focus', () => {
     expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
     expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
-    expect(pages).toMatch(/!coveredRef\.current && !focusRef\.current\) loadThen\(at \+ 1, \(\) => go\(at \+ 1\)\)/);
+    expect(pages).not.toMatch(/autoNext|NEXT_AFTER/);
   });
   it('still hands up the page\'s Escape, which leads out', () => {
     expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key, ctrlKey: m\.across === true \}\)\)/);

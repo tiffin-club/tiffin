@@ -18,7 +18,7 @@ import { appsLine } from './appsline.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
- * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app opens, the AI apps (and Hermes on
+ * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app looks, the AI apps (and Hermes on
  * hermes.tiffin.club), then the papers and the way out. One page; each opens inside it and Back returns.
  * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
  * is saved as it is made, the screen first.
@@ -49,7 +49,6 @@ export interface ProfileProps {
   me: Me; marks: Marks; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
   /** Opened on Profile → Hermes (a QR the phone's camera opened, or "Hermes" answered in the first talk), with that QR's link. */
   start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
-  autoNext: boolean; onAutoNext: (on: boolean) => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
   onBack: () => void; onOpen: (s: Shelf) => void; onNewTiffin: () => void;
@@ -115,30 +114,24 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
         </section>}
 
-        <section className="pf-sec settings-tiffins">
+        {person && <section className="pf-sec settings-tiffins">
           <h2>My Tiffins</h2>
-          {person && <>
           <div className="pf-group">
             <Row icon={MINE} label="Mine" value={p.covers.length} onClick={() => setPage('tiffins')} />
-            <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => { if (p.marks.favorite.length) p.onOpen('favorite'); }} />
-            <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => { if (p.marks.like.length) p.onOpen('like'); }} />
+            <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => p.onOpen('favorite')} />
+            <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => p.onOpen('like')} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
             <Row icon={<Hide />} label="Hidden" onClick={() => setPage('hidden')} />
             {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
           </div>
-          </>}
-          <div className="pf-group">
-            <button className="tap pf-row" type="button" role="switch" aria-checked={p.autoNext} onClick={() => p.onAutoNext(!p.autoNext)}>
-              <span className="pf-label">Play the next one</span><span className="pf-switch" aria-hidden="true"><i /></span></button>
-            {/* The turn has its own page, as Look & Tone does: its name here, the four to try there. */}
-            <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
-          </div>
-        </section>
+        </section>}
 
         <section className="pf-sec settings-appearance">
           <h2>Appearance</h2>
           <div className="pf-group">
             <Row icon={<span className="settings-swatch" aria-hidden="true" />} label="Look & Tone" onClick={() => setPage('appearance')} />
+            {/* The turn has its own page, as Look & Tone does: its name here, the four to try there. */}
+            <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
           </div>
         </section>
 
@@ -209,14 +202,14 @@ function HermesPage({ hermes, onOff, link, onSeated }: { hermes: HermesView | nu
   </>;
 }
 
-/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */
+/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. An `empty` one leads nowhere: no chevron, no press. */
 function Row({ icon, label, value, onClick, href, empty, red, chevron = true }: { icon?: ReactNode; label: string; value?: string | number; onClick?: () => void; href?: string; empty?: boolean; red?: boolean; chevron?: boolean }): JSX.Element {
   const inner = <>{icon}<span className="pf-label">{label}</span>
     {value !== undefined && value !== '' && <span className="pf-val">{value}</span>}
-    {href ? OUT : chevron && CHEVRON}</>;
+    {href ? OUT : chevron && !empty && CHEVRON}</>;
   return href
     ? <a className="tap pf-row" href={href} target="_blank" rel="noopener">{inner}</a>
-    : <button className="tap pf-row" type="button" data-empty={empty || undefined} data-red={red || undefined} onClick={onClick}>{inner}</button>;
+    : <button className="tap pf-row" type="button" disabled={empty} data-empty={empty || undefined} data-red={red || undefined} onClick={onClick}>{inner}</button>;
 }
 
 /**

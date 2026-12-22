@@ -99,7 +99,7 @@ const CHATGPT: Record<string, { title: string; line?: string }> = {
   NO_PLAN: { title: 'No ChatGPT plan to share', line: 'Your agent stays on tiffin' },
   OFF: { title: 'ChatGPT can’t be connected here yet' },
 };
-const TALKED = 'tiffin.talked', NEXT = 'tiffin.next';
+const TALKED = 'tiffin.talked';
 
 
 
@@ -123,7 +123,6 @@ export function App(): JSX.Element {
   // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
   const [sheetOf, setSheetOf] = useState(false);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
-  const [autoNext, setAutoNext] = useState(() => localStorage.getItem(NEXT) === '1');
   // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
   const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
   /*
@@ -765,7 +764,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} autoNext={autoNext} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={stage === 'pushed' || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onTone={tone} onOut={() => setFocused(null)} onTap={() => setChrome(true)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -813,7 +812,6 @@ export function App(): JSX.Element {
       onDelete={page.id.startsWith('pg_') ? () => takeAway(page, 'trash') : undefined} />}
     {profile && me && <Profile me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
-      autoNext={autoNext} onAutoNext={(yes) => { localStorage.setItem(NEXT, yes ? '1' : '0'); setAutoNext(yes); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}

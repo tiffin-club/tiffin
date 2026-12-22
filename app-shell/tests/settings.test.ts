@@ -12,11 +12,10 @@ const { Profile } = (await import(/* @vite-ignore */ new URL('../web/src/Profile
 const source = readFileSync(new URL('../web/src/Profile.tsx', import.meta.url), 'utf8');
 const none = () => undefined, later = async () => undefined;
 const person = { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] };
-const html = (signedIn: boolean, agents = true): string => renderToStaticMarkup(createElement(Profile as never, {
+const html = (signedIn: boolean, agents = true, kept = ['a']): string => renderToStaticMarkup(createElement(Profile as never, {
   me: { person: signedIn ? person : null, joining: null, age: null, google: true, test: false, agents },
-  marks: { like: ['a'], favorite: ['b'], report: [] },
+  marks: { like: kept, favorite: kept, report: [] },
   hermes: { seats: [{ name: 'MacBook', live: true, working: false }] }, onHermesOff: later, onHermesOn: none,
-  autoNext: false, onAutoNext: none,
   onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 } as never));
@@ -33,8 +32,8 @@ describe('settings, in four groups', () => {
     const bounds = ['Agent &amp; Gateway', 'My Tiffins', 'Appearance', 'Account &amp; Legal'].map((g) => at(out, `<h2>${g}</h2>`)).concat(out.length);
     const rows: [number, string[]][] = [
       [0, ['Hermes', 'AI apps']],
-      [1, ['Mine', 'Favorites', 'Liked', 'Play the next one']],
-      [2, ['Look &amp; Tone']],
+      [1, ['Mine', 'Favorites', 'Liked', 'Trash', 'Hidden']],
+      [2, ['Look &amp; Tone', 'Page turn']],
       // About you is gone (P0-1, 12-21): it opened a curtain step that no longer exists.
       [3, ['Forget what I told', 'Privacy', 'Terms', 'Remove photo', 'Log out', 'Delete my data']],
     ];
@@ -42,6 +41,22 @@ describe('settings, in four groups', () => {
       const i = at(out, `>${l}<`);
       expect(i > bounds[g]! && i < bounds[g + 1]!, `${l} in group ${g}`).toBe(true);
     }
+  });
+  it('has no switch that changes nothing: Play the next one worked only outside Focus, where no page plays any more (12-22)', () => {
+    expect(html(true)).not.toContain('Play the next one');
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).not.toContain('autoNext');
+  });
+  it('shows an empty Favorites or Liked as leading nowhere: no chevron, no press; one with works opens (owner 12-22)', () => {
+    const row = (out: string, l: string): string => out.slice(out.lastIndexOf('<button', at(out, `>${l}<`)), out.indexOf('</button>', at(out, `>${l}<`)));
+    for (const l of ['Favorites', 'Liked']) {
+      expect(row(html(true, true, []), l)).toMatch(/disabled=""/);
+      expect(row(html(true, true, []), l)).not.toContain('pf-chev');
+      expect(row(html(true), l)).toContain('pf-chev');
+      expect(row(html(true), l)).not.toContain('disabled');
+    }
+  });
+  it('names each tone under its card', () => {
+    expect(readFileSync(new URL('../web/src/Tones.tsx', import.meta.url), 'utf8')).toMatch(/<span key=\{t\} aria-hidden="true" data-on=\{on === t \|\| undefined\}>\{TONE_NAMES\[t\]\}<\/span>/);
   });
   it('on staging, the product without agents, the first group is Your agents, with no Hermes (owner 2026-12-21)', () => {
     const out = html(true, false);
@@ -69,8 +84,8 @@ describe('settings, in four groups', () => {
   });
   it('signed out, keeps what needs no one in its group, and nothing of a person', () => {
     const out = html(false);
-    for (const l of ['My Tiffins', 'Play the next one', 'Look &amp; Tone', 'Privacy', 'Terms']) at(out, l);
-    for (const l of ['Agent &amp; Gateway', 'Hermes', 'Favorites', 'Log out']) expect(out).not.toContain(l);
+    for (const l of ['Look &amp; Tone', 'Page turn', 'Privacy', 'Terms']) at(out, l);
+    for (const l of ['Agent &amp; Gateway', 'Hermes', 'My Tiffins', 'Favorites', 'Log out']) expect(out).not.toContain(l);
   });
 });
 
