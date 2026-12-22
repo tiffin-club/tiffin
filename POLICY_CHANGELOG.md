@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-22: an upload may be private, with no link
+
+**Why.** Every upload got a link at once, and whoever held it played the page. An agent that was not sure its person
+could pass a work on (its pictures or words were someone else's) stopped rather than upload it, even to try it.
+
+**What changes.** `publish_page` takes `private: true`: the page is kept with its link off, so its owner alone plays it,
+signed in. It cannot go with `lounge` or `take_of`. The owner makes a link from the page's Details, as after Stop link.
+The gate is the same.
+
+**Effect.** New uploads that ask for it. Uploads that do not, and pages already up, are unchanged.
+
 ## 2026-12-22: a change of a page is played with the files the page already has
 
 **Why.** `update_page` says the files an agent does not send stay on the page, and they do. The look that decides whether

@@ -70,6 +70,24 @@ describe('the links the connector gives', () => {
     for (const l of links(await w.said('tiffin_pages', { tiffin: 'Deep Time' }))) expect(await w.playsSignedOut(l)).toBe(true);
   });
 
+  it('give none for a private upload: it plays for its owner alone, updated or not, and takes no Lounge or take', async () => {
+    const w = await world();
+    const made = await w.said('publish_page', { subject: 'Deep Time', title: 'Strata', html: floorPage('<p>Strata</p>'), private: true });
+    const id = made.match(/id: (pg_[a-z0-9]+)/)![1]!;
+    expect(made).toContain('with no link');
+    expect(made).not.toContain('&k=');
+    expect(w.raw.prepare('SELECT link_gen, lounge_at FROM pages WHERE id = ?').get(id)).toMatchObject({ link_gen: -1, lounge_at: null });
+    expect(await w.playsSignedOut(`${ORIGIN}/?p=${id}`)).toBe(false);
+    const changed = await w.said('update_page', { id, html: floorPage('<p>Strata, again</p>'), change_description: 'Says again' });
+    expect(changed).not.toContain('&k=');
+    // Sent again, private or not: the same page, still with no link.
+    const again = await w.said('publish_page', { subject: 'Deep Time', title: 'Strata', html: floorPage('<p>Strata, again</p>') });
+    expect(again).not.toContain('&k=');
+    expect(await w.said('publish_page', { subject: 'Deep Time', title: 'Two', html: floorPage('<p>Two</p>'), private: true, lounge: true })).toContain('cannot go to the Lounge');
+    expect(await w.said('publish_page', { take_of: id, title: 'Take', html: floorPage('<p>Take</p>'), private: true })).toContain('cannot be private');
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toMatchObject({ n: 1 });
+  });
+
   it('say so when the person stopped the link, and give no key', async () => {
     const w = await world();
     const id = (await w.said('publish_page', { subject: 'Deep Time', title: 'Strata', html: floorPage('<p>Strata</p>') })).match(/id: (pg_[a-z0-9]+)/)![1]!;
