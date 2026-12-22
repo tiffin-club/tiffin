@@ -191,6 +191,6 @@ describe('the page kit: small, opt-in, and the page keeps its own look', () => {
     expect(KIT_NOTE.length).toBeLessThan(1200);
     expect(KIT_NOTE).toContain('never required');
     for (const n of ['tk-glass', 'tk-grain', '--tk-glass-tint', '-alpha', '--tk-grain', '--tk-flip-axis']) expect(KIT_NOTE).toContain(n);
-    for (const t of [PLAYBOOK, readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8'), readFileSync(new URL('../src/make/maker.ts', import.meta.url), 'utf8')]) expect(t).toMatch(/tiffin-kit|KIT_NOTE/);
+    for (const t of [PLAYBOOK, readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8'), readFileSync(new URL('../src/make/maker.ts', import.meta.url), 'utf8')]) expect(t).toMatch(/tiffin-kit|KIT_NOTE/);
   });
 });

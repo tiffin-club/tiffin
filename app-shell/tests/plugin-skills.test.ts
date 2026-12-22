@@ -4,7 +4,11 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { READS, TAKE_AWAY } from '../src/make/kept.js';
+import { KINDS } from '../src/connector/capabilities.js';
+import { FRAME } from '../src/connector/frame.js';
+import { LIBRARIES, SESSION } from '../src/connector/tools.js';
+import { HOSTED_FONTS } from '../src/play/fonts.js';
+import { SCRIPT_HOSTS } from '../src/play/serve.js';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -28,14 +32,39 @@ describe('the Claude plugin', () => {
 });
 
 /*
+ * An installed plugin is a copy that ages; the server is read live (owner 2026-12-22: always up to date, and never what
+ * holds a better model back). So the skills say the way through and point to the server for what holds today: no tool, library,
+ * font, limit or line of the frame is written in them, and no way to make a page.
+ */
+describe('what can change is on the server, never in an installed skill', () => {
+  it('each skill sends the agent to the frame as it stands today, and make-page says the server is right where they differ', () => {
+    expect(KINDS).toContain('frame');
+    for (const [d, text] of skills) expect(text.replace(/\s+/g, ' '), d).toMatch(/`find_capabilities` with kind `frame`/);
+    expect(skills.find(([d]) => d === 'make-page')![1].replace(/\s+/g, ' ')).toMatch(/newer than this file: where the two differ, the server is right/);
+    expect(FRAME.how_people_read.lines.length).toBeGreaterThan(0);
+  });
+  it('copies none of it: no line of the frame, no library, tool, font, host or upload limit', () => {
+    const own = ['Playwright'];
+    const names = [...LIBRARIES, ...SESSION].map((t) => t.name).filter((n) => !own.includes(n)).concat(HOSTED_FONTS.map((f) => f.family), [...SCRIPT_HOSTS]);
+    const lines = [...Object.values(FRAME.holds), ...FRAME.how_people_read.lines, ...Object.values(FRAME.in_the_page)];
+    for (const [d, text] of skills) {
+      for (const n of names) expect(text, `${d} names ${n}`).not.toContain(n);
+      for (const l of lines) expect(text, d).not.toContain(l.slice(0, 60));
+      expect(text, d).not.toMatch(/\d+ (?:MB|KB|files)\b/);
+    }
+  });
+  it('asks for the best the agent can do today, and prescribes no way to draw a page', () => {
+    const make = skills.find(([d]) => d === 'make-page')![1];
+    expect(make).toMatch(/the best work you can do today/);
+    for (const [d, text] of skills) expect(text, d).not.toMatch(/gradient|object-fit|100dvh|backdrop|parallax|font-family/);
+  });
+});
+
+/*
  * see-it-play (owner 12-21): an agent sees its own page play in its own session, before it publishes, at no cost to
  * tiffin. The script plays a page on a phone screen as tiffin's sandbox would and writes a contact sheet.
  */
 describe('the see-it-play skill', () => {
-  it('judges by the same lines the server gives in the quiet return (src/make/kept.ts), line for line', () => {
-    const skill = readFileSync(new URL('../../plugins/tiffin/skills/see-it-play/SKILL.md', import.meta.url), 'utf8');
-    for (const line of [...READS, TAKE_AWAY]) expect(skill, line).toContain(line);
-  });
   const skill = readFileSync(new URL('skills/see-it-play/SKILL.md', root), 'utf8');
   it('runs its script in the session and names only tools the server lists', () => {
     expect(skill).toMatch(/scripts\/frames\.mjs/);
@@ -43,11 +72,9 @@ describe('the see-it-play skill', () => {
     expect(mcp).toMatch(/Where your session can run a browser \(Playwright\), play the page there yourself before you publish it/);
   });
 
-  it('names ManimGX for a scene in mathematics, physics or 3D, rendered here at the phone\'s ratio and carried as the page\'s own file', () => {
-    // Owner 12-21 (github.com/academa-labs/manimgx): a 7 s portrait scene rendered in 6 s on a CPU, 95 KB, played in a page.
-    expect(skill).toContain('uv tool install --python 3.14\n   manimgx');
-    expect(skill).toMatch(/-r 1080x1920/);
-    expect(skill).toContain('https://manimgx.academa.ai/llms.txt');
+  it('plays a page with the library hosts tiffin serves it with (12-22: one had been added on the server alone)', () => {
+    const libs = [...readFileSync(new URL('skills/see-it-play/scripts/frames.mjs', root), 'utf8').match(/const LIBS = \[([^\]]*)\]/)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    for (const h of SCRIPT_HOSTS) expect(libs).toContain(h);
   });
 
   const script = fileURLToPath(new URL('skills/see-it-play/scripts/frames.mjs', root));

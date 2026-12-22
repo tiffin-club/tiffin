@@ -46,6 +46,5 @@ describe('an agent makes a live page through the connector', () => {
     const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     expect(mcp).toMatch(/every: \{ type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page/);
     expect(mcp).toMatch(/tiffin\.live\(function \(data, said\) \{\.\.\.\}\)/);
-    expect(readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8')).toMatch(/`every` \(seconds, 30 at least\) for a live page/);
   });
 });
