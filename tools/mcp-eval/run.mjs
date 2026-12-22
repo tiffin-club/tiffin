@@ -37,8 +37,9 @@ function jar() {
  * OAuth, registered, consented and exchanged with PKCE. Production has no test sign-in, so this never reaches it.
  */
 export async function testBearer(base, key) {
+  // x-tiffin: a write to tiffin's own account routes must come from the app (app-shell/src/account/auth.ts).
   const c = jar(), go = async (path, init = {}) => {
-    const r = await fetch(base + path, { redirect: 'manual', ...init, headers: { cookie: c.header, origin: base, ...(init.headers ?? {}) } });
+    const r = await fetch(base + path, { redirect: 'manual', ...init, headers: { cookie: c.header, origin: base, 'x-tiffin': '1', ...(init.headers ?? {}) } });
     c.take(r); return r;
   };
   await go('/manifest.webmanifest');
