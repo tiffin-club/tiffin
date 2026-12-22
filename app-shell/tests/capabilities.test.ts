@@ -150,6 +150,13 @@ describe('find_capabilities', () => {
     expect(say).toMatch(/not open source/);
     expect(say).toMatch(/GPL and LGPL parts/);
     expect(say).toMatch(/AGPL-3\.0/);
+    // Owner 12-22: the open 3D generators he found go to every agent, each with what its licence allows of what it makes.
+    const by = (n: string) => SESSION.find((t) => t.name === n)!;
+    expect(by('ActionMeshV2').license).toMatch(/research only, its outputs too/);
+    expect(by('Hunyuan3D 2.1').license).toMatch(/South Korea/);
+    expect(by('ActionMeshV2').get).toMatch(/on_mode[\s\S]*on_own_files[\s\S]*on_animate/);
+    for (const n of ['TRELLIS.2', 'TripoSG', 'Hunyuan3D 2.1', 'Stable Fast 3D', 'ActionMeshV2']) expect(by(n).needs, n).toMatch(/Hugging Face token/);
+    expect(by('Blender').ran).toBe(true);
   });
 
   it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
