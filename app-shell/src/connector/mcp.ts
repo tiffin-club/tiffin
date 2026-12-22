@@ -510,6 +510,7 @@ const SAID: Record<string, string> = {
   BAD_COVER: 'The cover must be one of the assets, by name.',
   PAGE_LIMIT: 'Enough pages published for today. Try again tomorrow.',
   NOT_FOUND: 'There is no such page.',
+  BAD_TAKE: 'There is no such page of this person to put a take beside: tiffin_pages gives the ids of the pages in a tiffin.',
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tracks lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
@@ -680,11 +681,11 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   // A journal page is read only by an app the person let read the journal, as the journal itself is.
   if (row.origin === 'journal' && !who.scopes.includes('journal')) return text(`The person did not let this app ${DOES.journal} when they connected it.`, true);
   const s = await pageSource({ ...env, DB: env.DB!, R2: env.R2 }, row, origin, file, offset);
-  if ('error' in s) return text(s.error === 'NO_FILE' ? 'The page has no file of that path: call this without file to see its files.' : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? 'offset is past the end: start again from 0.' : SAID.NOT_FOUND!, true);
+  if ('error' in s) return text(s.error === 'NO_FILE' ? `The page has no file of that path: call ${old ? `this with tiffin "${row.id}"` : 'this without file'} to see its files.` : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? `That is past the end: start again ${old ? `with tiffin "${row.id}"` : 'from offset 0'}.` : SAID.NOT_FOUND!, true);
   const next = old ? `tiffin "${row.id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
   const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
     ...(file || s.from ? [] : [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`, `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
-      s.files.length ? `files, which stay on the page unless update_page replaces them${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes: ${f.url}`).join('\n')}${s.more ? `\n  and ${s.more} more` : ''}` : 'files: none'])].join('\n');
+      s.files.length ? `files, which stay on the page unless update_page replaces them, and come along to a take whose html names one${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes: ${f.url}`).join('\n')}${s.more ? `\n  and ${s.more} more` : ''}` : 'files: none'])].join('\n');
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
 

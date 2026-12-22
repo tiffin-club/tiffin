@@ -19,6 +19,8 @@ const OLD: Record<string, { args: string[]; required: string[] }> = {
 const ORIGIN = 'https://staging.tiffin.club', GPT = 'g'.repeat(32), OTHER = 'o'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 
+const idOf = (r: { head: string }): string => r.head.match(/id: (pg_[a-z0-9]+)/)![1]!;
+
 async function world() {
   const { db, raw } = d1(), kept = new Map<string, Uint8Array>();
   const r2 = {
@@ -42,7 +44,8 @@ async function world() {
   const made = async (html: string, more: Record<string, unknown> = {}): Promise<string> => (await call('publish_page', { subject: 'Tides', title: 'Low tide', html, ...more })).head.match(/id: (pg_[a-z0-9]+)/)![1]!;
   const row = (id: string) => raw.prepare('SELECT track_id, take_of FROM pages WHERE id = ?').get(id) as { track_id: string; take_of: string | null };
   const list = async () => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never)).json()) as { result: { tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[] } }).result.tools;
-  return { raw, call, made, row, list };
+  const file = (id: string, path: string): string | null => { const o = kept.get(`pages/${id}/assets/${path}`); return o ? new TextDecoder().decode(o) : null; };
+  return { raw, call, made, row, list, file };
 }
 
 describe('an app holding the tool list of before 2026-12-17', () => {
@@ -63,6 +66,27 @@ describe('an app holding the tool list of before 2026-12-17', () => {
     expect(read.body).toBe(html);
     const take = (await w.call('publish_page', { tiffin: id, title: 'Low tide, again', html: read.body.replace('the first', 'the second') })).head.match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(w.row(take)).toEqual({ track_id: w.row(id).track_id, take_of: id });
+  });
+
+  it('brings the files of the page along to a take that uses them, but for those sent anew; and none to one that does not', async () => {
+    const w = await world(), b64 = (t: string): string => Buffer.from(t).toString('base64');
+    const id = await w.made(floorPage('<script src="app.js"></script>'), { assets: [{ name: 'app.js', base64: b64('new Audio("sound/" + 1 + ".json")') }, { name: 'sound/1.json', base64: b64('{"note":1}') }] });
+    const { body } = await w.call('tiffin_pages', { tiffin: id });
+    const take = idOf(await w.call('publish_page', { tiffin: id, title: 'Again', html: body.replace('<body>', '<body><!-- again -->'), assets: [{ name: 'sound/1.json', base64: b64('{"note":2}') }] }));
+    expect(w.file(take, 'app.js')).toContain('new Audio');
+    expect(w.file(take, 'sound/1.json')).toBe('{"note":2}');
+    const other = idOf(await w.call('publish_page', { tiffin: id, title: 'Another', html: floorPage('<p>on its own</p>') }));
+    expect(w.file(other, 'app.js')).toBeNull();
+    // A journal is read only by an app let into it, so no take carries its files out.
+    w.raw.prepare("UPDATE pages SET origin = 'journal' WHERE id = ?").run(id);
+    expect(w.file(idOf(await w.call('publish_page', { tiffin: id, title: 'Out of it', html: body })), 'app.js')).toBeNull();
+  });
+
+  it('is told in words what is wrong with a page\'s id, in the one argument it has', async () => {
+    const w = await world(), id = await w.made(floorPage('<p>one</p>'));
+    expect((await w.call('publish_page', { tiffin: 'pg_nothere', title: 'x', html: floorPage('<p>x</p>') })).head).toMatch(/no such page of this person/i);
+    expect((await w.call('tiffin_pages', { tiffin: `${id} none.js` })).head).toContain(`tiffin "${id}"`);
+    expect((await w.call('tiffin_pages', { tiffin: `${id} 999999` })).head).toContain(`tiffin "${id}"`);
   });
 
   it('reads a long page piece by piece, its text files and its data, told each time what to send next', async () => {
