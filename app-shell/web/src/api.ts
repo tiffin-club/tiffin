@@ -2,6 +2,7 @@ import type { Feat } from './rank.js';
 import type { Sig } from './signals.js';
 import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
+import type { LivingAnswer } from './living.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
 /** One change to a page (src/page/bundle.ts History). */
@@ -203,6 +204,12 @@ export const api = {
     const r = await fetch(`/api/pages/${page}/details${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Details) : null;
   },
+  /** Living (living.ts): the pages the person keeps an eye on, or what changed among them since `at`. Null where the server has no such list. */
+  living: async (since?: number): Promise<LivingAnswer | null> => { const r = await fetch(since === undefined ? '/api/subscriptions' : `/api/subscriptions/delta?since=${since}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<LivingAnswer> : null; },
+  /** Keeps a page in Living, or lets it go. `key`: the page's own link, where only that opens it. */
+  keepLiving: (page: string, on: boolean, key?: string | null): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${page}/subscription`, { on, ...(on ? { kind: 'pin' } : {}), ...(key ? { k: key } : {}) }).then((r) => Boolean(r.ok), () => false),
+  /** What the page showed is what the person saw (src/page/fresh.ts), here and in Living. */
+  seen: (page: string): Promise<unknown> => post(`/api/pages/${page}/seen`).catch(() => undefined),
   /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
   versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
   /** Its owner brings an earlier version back, as a new one. */

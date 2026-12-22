@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Close, Copy, Down, Eye, Flag, Hide, Info, Star, Trash } from './icons.js';
+import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -109,7 +109,8 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living }: {
+  /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
   /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
@@ -177,6 +178,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
       {from !== 'card' && <><div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
+        {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}

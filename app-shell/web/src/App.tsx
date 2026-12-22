@@ -31,6 +31,8 @@ import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
+import { Living } from './Living.js';
+import { useLiving } from './useLiving.js';
 import { MineCovers, SINCE } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
@@ -105,9 +107,9 @@ const TALKED = 'tiffin.talked';
 
 /** What Focus plays: a shelf of the Lounge's or the Profile's faces, or one of the settings' (Liked, Favorites); and which page. */
 /** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
-/** `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). `from`: the
+/** `living`: opened from Living, whose line says what changed. `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). `from`: the
  *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean };
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean };
 
 export function App(): JSX.Element {
   // The home (owner 2026-12-20, final): the Lounge first, every time, its featured page full screen then big cards; the person's
@@ -198,6 +200,10 @@ export function App(): JSX.Element {
   // The curtain's language: the person's last words, or the phone's before they said any (talked.ts).
   const ko = talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language);
   const [me, setMe] = useState<Me | null>(null);
+  // Living (living.ts): hermes.tiffin.club alone, for a person signed in. Elsewhere nothing of it is drawn, and nothing asked.
+  const agents = Boolean(me?.agents && me.person);
+  const living = useLiving(agents, tab === 'living' && !focus && !profile), lives = living.items !== null;
+  useEffect(() => { if (!lives) setTab((t) => (t === 'living' ? 'lounge' : t)); }, [lives]);
   /** A page whose Save was tapped signed out: the sign-in goes back to it (fork.ts googleStart). */
   const [bring, setBring] = useState<string | null>(null);
   /** Like tapped signed out: the page to like once signed in (LikeSignIn.tsx). */
@@ -562,6 +568,15 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) setRead((r) => (r[id] ? r : { ...r, [id]: Date.now() })); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [shown?.id]);
+  // A page of Living on stage stands out no more, and once it has stayed as long as a view the server knows it was seen: a
+  // page asks for its data as it comes on, so telling it sooner would take away the marks of what is new in it (fresh.ts).
+  useEffect(() => {
+    if (!shown) return;
+    const id = shown.id;
+    living.look(id);
+    const t = setTimeout(() => { if (!document.hidden) living.tell(id); }, VIEWED_AFTER);
+    return () => clearTimeout(t);
+  }, [shown?.id]);
   // A stay in Focus is a signal (rank.ts): how long it lasted, the hour, and where the person left off.
   useEffect(() => {
     if (!shown) return;
@@ -643,6 +658,8 @@ export function App(): JSX.Element {
       } });
     });
   };
+  /** A page kept in Living, or let go: the row says it at once, a refusal is said. */
+  const keepIn = (p: PageInfo, on: boolean): void => { void living.keep(p.id, on, p.key ?? (p.id === sharedPage ? sharedKey : null)).then((ok) => { if (!ok) notify({ title: 'That did not go through' }); }); };
   // Marking needs an account: someone not signed in is brought to the curtain, where signing in is.
   const mark = (kind: keyof Marks, yes: boolean): void => {
     if (!page) return;
@@ -757,6 +774,10 @@ export function App(): JSX.Element {
             <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
+          {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>
+            {tab === 'living' && <Living kept={living} awake={!focused && (curtain === 'closed' || panel > 0) && !profile} onOpen={(line, id) => setFocused({ line, id, living: true })} own={mine.filter((p) => !p.kept)} onKeep={(p) => keepIn(p, true)}
+              empty={loaded && <First busy={false} onGo={() => begin('home')} ko={ko} />} />}
+          </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
@@ -771,7 +792,7 @@ export function App(): JSX.Element {
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={closed ? 'none' : tab as Tab} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' ? 'lounge' : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => setCurtain('open')} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
@@ -782,7 +803,7 @@ export function App(): JSX.Element {
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
       {focus && page && !closed && (ways.prev || ways.next || hasChapters(many)) && <Place page={page} {...ways} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
-        {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} />}
+        {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.changelog_line : undefined} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
         onClose={() => setLikeFor(null)} />}
@@ -805,6 +826,7 @@ export function App(): JSX.Element {
     {more && page && <More page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
+      living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
       onHide={on === 'mine' && tab === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
       onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}

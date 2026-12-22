@@ -307,6 +307,14 @@ all its chapters, first to latest, in Mine's place, the one left off marked. **C
 looked at last, never the newest one made) and plays it; its name lays the tiffin out.
 _Avoid_: On demand, my feed
 
+**Living**:
+The pages a person keeps an eye on, whoever made them, as a contents page: the first one playing, the rest a line each. A page
+there says one thing, the line of its last change. One that changed since they last looked stands out, by its picture and its
+weight, until they look; no dot, no count. **Keep in Living** in a page's ⋯ puts it there or lets it go. The Lounge brings pages
+never seen, Mine holds what is theirs, and Living, their Subscriptions, holds what they come back to. On hermes.tiffin.club
+alone (`web/src/living.ts`).
+_Avoid_: subscriptions as a name on screen, following, feed, updates, inbox
+
 **Gallery**:
 Mine's floor for one tiffin, to the left of its page: its pages as cards, each in its page's colour with its title and in
 the stage's own proportions (`web/src/stow.ts`). It is one line, gallery, Mine's page full screen, Lounge. On the page a

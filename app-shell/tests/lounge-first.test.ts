@@ -62,9 +62,10 @@ describe('the cube between them', () => {
   });
   it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \? 'lounge' : 'mine'\); \}\}/);
+    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \|\| t === 'living' \? t : 'mine'\); \}\}/);
     expect(read('Strip.tsx')).not.toMatch(/onTouch|addEventListener|setTab/);
-    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(5);
+    // The sixth only leaves Living where the place has none (living.ts).
+    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
   });
   it("a card's quick-tap menu holds the card's own rows alone, and a light featured page keeps the header readable", () => {
     const more = read('More.tsx');
