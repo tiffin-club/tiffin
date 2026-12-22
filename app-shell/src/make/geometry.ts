@@ -157,14 +157,18 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       if(main&&(e.width<.9*b.width*dpr||e.height<.9*b.height*dpr))add('CANVAS_SCALE',e,'','main canvas: '+e.width+'×'+e.height+' of buffer for '+Math.round(b.width)+'×'+Math.round(b.height)+' at dpr '+dpr,st(e,['width','height']));
       /* see-through at 48 by 48 is read once more at its own pixels: thin lines (a title's rules) fall between the samples */
       var inked=function(e){var f=document.createElement('canvas');f.width=e.width;f.height=e.height;var g=f.getContext('2d',{willReadFrequently:true});try{g.drawImage(e,0,0);var a=g.getImageData(0,0,f.width,f.height).data;for(var i=3;i<a.length;i+=4)if(a[i]>8)return true}catch(x){return true}return false};
+      /* drawn in lines a few pixels wide on a ground of one tone: read at its own pixels (every third), the centre half or all of it, it has 0.5% of them 16 or more off the ground's luma */
+      var lined=function(e,all){var w=e.width,h=e.height,x0=all?0:w>>2,y0=all?0:h>>2,f=document.createElement('canvas');f.width=all?w:w>>1;f.height=all?h:h>>1;var g=f.getContext('2d',{willReadFrequently:true}),a;try{g.drawImage(e,-x0,-y0);a=g.getImageData(0,0,f.width,f.height).data}catch(x){return false}
+        var hi=new Array(256).fill(0),n=0,i,l;for(i=0;i<a.length;i+=12){hi[Math.round(.2126*a[i]+.7152*a[i+1]+.0722*a[i+2])]++;n++}var c=0,med=0;while(med<255&&(c+=hi[med])<n/2)med++;
+        for(c=0,l=0;l<256;l++)if(Math.abs(l-med)>=16)c+=hi[l];return c>=.005*n};
       var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
       try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
       if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
-        if(u&&d[3]>200){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
+        if(u&&d[3]>200&&!lined(e,true)){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
         if(main&&u&&d[3]<=8&&!inked(e)){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
         if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
           vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
-          if(q<=6&&!backdrop(e,b))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
+          if(q<=6&&!backdrop(e,b)&&!lined(e,false))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
     if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
 ${CHROME}
