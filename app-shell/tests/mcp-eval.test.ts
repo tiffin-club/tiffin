@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { PHONE } from '../src/make/critic.js';
+import { handle } from '../src/worker.js';
+import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
 // @ts-expect-error: a plain module of the eval runner (tools/mcp-eval), with no types
-import { runAll, zip } from '../../tools/mcp-eval/run.mjs';
+import { caller, runAll, testBearer, zip } from '../../tools/mcp-eval/run.mjs';
 // @ts-expect-error: as above
 import { SCENARIOS, answerOf, page } from '../../tools/mcp-eval/scenarios.mjs';
 
@@ -98,5 +100,21 @@ describe('the MCP eval, run against the connector\'s own code', () => {
     const z = zip([['index.html', '<p>x</p>'], ['a/b.txt', 'hello']]) as Buffer;
     expect(z.subarray(0, 4).toString('hex')).toBe('504b0304');
     expect(z.includes(Buffer.from('a/b.txt'))).toBe(true);
+  });
+});
+
+describe('the MCP eval signs in as a new test person', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('through the worker\'s own test sign-in, join and OAuth, to a bearer the connector takes', async () => {
+    // Staging 12-22: the sign-in was sent without `x-tiffin` and refused 403 FORBIDDEN, so the eval never connected.
+    const { db, raw } = d1(), key = 'k'.repeat(32);
+    const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, TEST_KEY: key, ASSETS };
+    vi.stubGlobal('fetch', (u: string, init?: RequestInit) => handle(new Request(u, init), env as never));
+    const bearer = await testBearer(ORIGIN, key) as string;
+    expect(raw.prepare('SELECT count(*) AS n FROM people').get()).toEqual({ n: 1 });
+    const guide = await caller(ORIGIN, bearer)('find_capabilities', { kind: 'frame' });
+    expect(guide.error, JSON.stringify(guide)).toBeFalsy();
+    await expect(testBearer(ORIGIN, 'x'.repeat(32))).rejects.toThrow('test sign-in: 404');
   });
 });
