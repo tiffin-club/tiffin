@@ -100,13 +100,12 @@ page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
 
 **Sound**:
-The app's own small set of sounds (src/sound/catalog.ts): twelve short, dry, tactile ones, never a game's beep (a page
-turned, a wooden lid closed, a cup set down, two knuckles on a door) and four airs (wind, water, city, night), one kept
-by each tone. One engine plays them (web/src/sound/engine.ts), quietly, on by default, woken by the person's first touch
-on the app's own chrome (a phone refuses sound that starts by itself) and silenced by one switch in Profile. A slot with
-no file is drawn by a synth, so the app is never silent for want of one. A page inside its frame has none of its own:
-it asks the app, through the bridge, for a sound of the catalog by name, or for one of the airs (or none) while it is on stage; the app decides, and a page that asks too often is not heard. It is not what a page says aloud (src/make/sound.ts, a provider's
-work), which is that page's own file.
+A page's own: its recordings, sent as its files, or what it makes with Web Audio, from the person's first tap on
+(src/play/sound.ts keeps it heard with an iPhone's silent switch on). The app itself is silent (owner 2026-12-16,
+tests/sound-off.test.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
+unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
+window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work
+(src/make/sound.ts), that page's own file.
 _Avoid_: effect, beep, notification sound, jingle
 
 **Scout**:

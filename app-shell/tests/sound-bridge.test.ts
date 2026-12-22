@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { kindOf } from '../src/page/bundle.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { fromPage, limiter } from '../src/sound/bridge.js';
@@ -46,9 +47,14 @@ describe('what a page asks of the sound', () => {
     expect(BRIDGE_CLIENT).toMatch(/ambience:function\(\w+\)/);
   });
 
-  it('is told to the agents that make a page, as optional, with the names the app has', () => {
+  it('is offered to no agent while the app is silent: a page is told its sound is its own (2026-12-22)', () => {
+    // 4 of the 21 Lounge pages with sound code asked the app for a sound nobody heard, because this note told them to.
     expect(SOUND_NOTE).toContain('never required');
-    for (const n of [...SFX, ...AMBIENCE]) expect(SOUND_NOTE).toContain(n);
+    expect(SOUND_NOTE).not.toMatch(/tiffin\.(sound|ambience)/);
+    expect(SOUND_NOTE).toMatch(/its own recordings[\s\S]*first tap/);
+    expect(SOUND_NOTE).not.toMatch(/never for music/);
+    // The kinds of file it names are kinds a page carries.
+    for (const ext of ['mp3', 'm4a']) { expect(SOUND_NOTE).toContain(ext); expect(kindOf('a.' + ext)).toMatch(/^audio\//); }
     expect(SOUND_NOTE.length).toBeLessThan(800);
     expect(PLAYBOOK).toContain(SOUND_NOTE);
     expect(FRAME.in_the_page.sound).toBe(SOUND_NOTE);
