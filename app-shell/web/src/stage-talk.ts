@@ -36,6 +36,12 @@ function wordsOf(c: Change, i: number, all: readonly Change[]): string {
   return at && at.via !== 'restore' ? `Back to “${sayOf(at.line, at.moved)}”` : said;
 }
 
+/** The changes as they will stand once `way` is taken: said as the finger lifts, while the server does it. */
+export const withBack = (changes: readonly Change[], way: Way, now = Date.now()): Change[] => {
+  const top = changes[0]; if (!top) return [];
+  return [{ id: top.id + 1, at: Math.max(now, top.at + 1), by: 'person', via: 'restore', version: null, data_sha: null, line: 'version' in way ? `판 ${way.version}로 되돌림` : '데이터 되돌림' }, ...changes];
+};
+
 /** The talk over a page, from its lines and its changes (newest first, as the server gives them). */
 export function talkOf(lines: readonly Line[], page: string, changes: readonly Change[], versions: readonly Version[], now = Date.now()): Beat[] {
   const kept = new Set(versions.map((v) => v.version));
@@ -51,7 +57,7 @@ export function talkOf(lines: readonly Line[], page: string, changes: readonly C
     ...here.filter((l) => l.at >= from).flatMap((l): Beat[] => (l.who === 'me' ? [{ key: 'l' + l.n, at: l.at, is: 'ask', text: l.text }]
       : l.text || l.page ? [{ key: 'l' + l.n, at: l.at, is: 'words', text: l.text, next: l.next ?? [], made: l.page && l.page.id !== page ? l.page : null }] : [])),
     // What an agent did to the page stands where it was asked; of all the rest, only what plays now.
-    ...changes.flatMap((c, i): Beat[] => (i === 0 || (own(c.by) && c.at >= from) ? [{ key: 'c' + c.id, at: c.at, is: 'change', text: wordsOf(c, i, changes), by: c.by, why: i === 0 && !own(c.by) && c.via !== 'restore', now: i === 0, way: i === 0 ? back : c.via === 'restore' ? null : wayTo(c) }] : [])),
+    ...changes.flatMap((c, i): Beat[] => (i === 0 || (own(c.by) && c.at >= from) ? [{ key: c.via === 'restore' && changes[i + 1] ? 'b' + changes[i + 1]!.id : 'c' + c.id, at: c.at, is: 'change', text: wordsOf(c, i, changes), by: c.by, why: i === 0 && !own(c.by) && c.via !== 'restore', now: i === 0, way: i === 0 ? back : c.via === 'restore' ? null : wayTo(c) }] : [])),
   ];
   beats.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
   // One way to one place: a change that only brought another back leads nowhere of its own; after an undo, the line that was undone brings it back; else what plays is what is undone.

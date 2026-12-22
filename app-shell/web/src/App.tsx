@@ -32,7 +32,7 @@ import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
 import { Living } from './Living.js';
-import { StageTalk } from './StageTalk.js';
+import { readAhead, StageTalk } from './StageTalk.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers, SINCE } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
@@ -602,6 +602,7 @@ export function App(): JSX.Element {
   const mayTalk = Boolean(agents && focus && page?.id.startsWith('pg_') && !page.journal && mine.some((p) => p.id === page.id && !p.kept));
   const talking = over && curtain === 'open', talkNow = useRef(false); talkNow.current = talking;
   mayTalkNow.current = mayTalk;
+  useEffect(() => { if (mayTalk && page && hermes) readAhead(page.id, hermes.seats.length > 0); }, [mayTalk, page?.id, hermes === null]);
   const talkOver = (): void => { setOver(true); setCurtain('open'); };
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
   // Over the person's own page, where the place has agents, it comes down to talk with Hermes about that page (StageTalk.tsx): Focus stays, playing.
