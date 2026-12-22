@@ -258,8 +258,9 @@ _Avoid_: log, event, activity
 
 **Live**:
 A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
-reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; nothing
-is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
+reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; an API
+that is down is asked again after 30 seconds, then twice as long each time, 5 minutes at most, and at once by the page's
+owner. Nothing is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
 (src/page/live.ts).
 _Avoid_: stream, realtime, push
 

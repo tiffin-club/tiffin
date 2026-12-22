@@ -1136,7 +1136,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const row = await rowOf(env.DB, id, here);
     const viewer = await personOf(request, env.DB);
     if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
-    return live({ ...env, DB: env.DB }, request, id, { get });
+    return live({ ...env, DB: env.DB }, request, id, { get, owner: viewer?.id === row.made_by });
   }
   // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
   if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {
