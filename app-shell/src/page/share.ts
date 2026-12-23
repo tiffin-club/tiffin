@@ -45,5 +45,7 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; color: ${inkOn(ground)}; } html[data-arrive='page'] #opening { place-content: center start; padding: 0 28px; } html[data-arrive='page'] #opening img { display: none; }</style>`);
     html = html.replace('<div id="opening">', () => `<div id="opening"><b>${esc(r.title)}</b>`);
   }
+  // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);
   return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

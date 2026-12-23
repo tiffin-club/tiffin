@@ -46,7 +46,7 @@ import type { Tap } from './wave.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
-import { addressOf, linkOf } from './stand.js';
+import { addressOf, linkOf, titleOf } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
@@ -565,6 +565,7 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);
     return () => clearTimeout(t);
   }, [greets]);
+  useEffect(() => { document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
   /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */
   const toldOf = (p: PageInfo): PageInfo => { const q = p.subtitle && p.maker ? undefined : lounge.find((x) => x.id === p.id) ?? mine.find((x) => x.id === p.id); return q ? { ...p, subtitle: p.subtitle ?? q.subtitle, maker: p.maker ?? q.maker } : p; };
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
