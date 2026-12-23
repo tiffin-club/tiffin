@@ -12,7 +12,7 @@ import { Back, Find } from './icons.js';
 type Look = { look: CSSProperties; title?: string };
 export type Card = {
   key: string; name: string; label: string; faces: Look[]; go: () => void;
-  /** The day it was uploaded, on the picture: said on the first of each day (MineCovers.tsx). */
+  /** The day it was uploaded, beside its name: said on the first of each day (MineCovers.tsx). */
   day?: string;
   /** Said beside the name: how many it holds, or where Continue goes on. */
   count?: string;
@@ -25,14 +25,14 @@ export type Card = {
 const Picture = ({ faces }: { faces: Look[] }): JSX.Element => faces.length === 1
   ? <i className="cover-face" style={faces[0]!.look}>{faces[0]!.title && <b className="face-title" aria-hidden="true">{faces[0]!.title}</b>}</i>
   : <i className="cover-face cover-many" data-n={faces.length}>{faces.map((f, i) => <i key={i} style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)}</i>;
-const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
+const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const Face = ({ c }: { c: Card }): JSX.Element => c.all
   ? <div className="cover">
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
     <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
   </div>
-  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} />{c.day && <b className="cover-day">{c.day}</b>}<Tag c={c} /></button>;
+  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
 
 export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
 

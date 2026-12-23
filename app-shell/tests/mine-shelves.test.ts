@@ -36,9 +36,9 @@ describe('Mine by upload day', () => {
     expect(dayName(noon - 2 * DAY, noon)).toBe('Dec 21');
     expect(dayName(new Date(2025, 0, 5).getTime(), noon)).toBe('Jan 5, 2025');
   });
-  it('marks each day\'s first tiffin in All with its date, on its picture', () => {
+  it('marks each day\'s first tiffin in All with its date, beside its name', () => {
     expect(read('MineCovers.tsx')).toMatch(/const day = dayName\(c\.latest\); return i && dayName\(shelves\.all\[i - 1\]!\.latest\) === day \? card\(c\) : \{ \.\.\.card\(c\), day \};/);
-    expect(read('CoverGrid.tsx')).toMatch(/\{c\.day && <b className="cover-day">\{c\.day\}<\/b>\}/);
+    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name">\{c\.name\}<\/span>\{c\.day && <span className="cover-day">\{c\.day\}<\/span>\}/);
   });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
     expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\)/);
