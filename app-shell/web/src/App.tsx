@@ -562,6 +562,8 @@ export function App(): JSX.Element {
   const [selfNamed, setSelfNamed] = useState<string | null>(null);
   /** The game in Focus that has been played: what it is was said as it opened, and is not said over it again (owner 12-23). */
   const [begun, setBegun] = useState<string | null>(null), playing = useRef<string | null>(null);
+  /** The pages that say they are games: over one, a grip at the top edge says where the app's marks come from (owner 12-23). */
+  const [games, setGames] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => { setChrome(focus); playing.current = null; setBegun(null); }, [focus]);
   // Gone on to another tiffin, its name shows; a turn by a button keeps the buttons there for the next.
   useEffect(() => { if (focus) setChrome(true); }, [page?.tr]);
@@ -850,7 +852,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -879,6 +881,8 @@ export function App(): JSX.Element {
         onShare={page.journal ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
+      {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
+      {focus && page && !closed && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}

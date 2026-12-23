@@ -347,6 +347,8 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
     staged();
+    // A page grown from its card said it is a game before Focus was there to hear it.
+    if (e.data.on === true && document.readyState !== "loading") declare();
     if (e.data.on !== true) try { getSelection().removeAllRanges(); } catch (_) {}
   });
 
@@ -365,6 +367,13 @@
   }, true);
   addEventListener("keydown", function(e) {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) say({ tiffin: "away" });
+  }, true);
+  // Escape a game keeps for itself (its own pause) still brings the app's marks, ✕ among them: the key is never a dead end (owner 12-23).
+  var escaped = false;
+  addEventListener("keydown", function(e) {
+    if (e.key !== "Escape" || !played()) return;
+    escaped = false;
+    setTimeout(function() { if (!escaped) say({ tiffin: "tap" }); });
   }, true);
   // Touch and a moving mouse: the app only hears that they happened.
   addEventListener("pointerdown", function(e) {
@@ -529,7 +538,7 @@
     var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];
     var at = document.activeElement && document.activeElement !== document.body ? document.activeElement : t;
     if ((dy && canScroll(at, dy)) || (dx && canScrollX(at, dx)) || ((dy || dx) && glides(at, e.timeStamp))) return;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) { escaped = k === "Escape"; say({ tiffin: "key", key: k }); }
   });
   addEventListener("wheel", function(e) {
     if (e.defaultPrevented || inside() || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;

@@ -22,7 +22,7 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
  *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
  *   'away'             in Focus, a press or a key on a page that says it is played: the app's marks go. On such a page a 'tap' is
- *                      said only at its top edge, and a 'mouse' anywhere else is `quiet`: it brings nothing.
+ *                      said only at its top edge, or for an Escape it keeps for itself, and a 'mouse' anywhere else is `quiet`: it brings nothing.
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
  *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
@@ -31,8 +31,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite
  *                      animation, or what the page says with window.tiffinTime(t, d).
  *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
- *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
- *                      Focus button as the way in, and never goes in for the person.
+ *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app never
+ *                      goes in for the person. Said again as Focus begins: the app then marks its top edge with a grip.
  *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
  *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
  *                      and 'tiffindata' {data, set, at}.

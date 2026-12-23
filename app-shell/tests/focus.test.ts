@@ -73,7 +73,9 @@ describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
   it('a slow press on a card, in the Lounge or the Profile, is the way in: the page comes on stage in Focus, never entering for the person', () => {
     expect(app).toMatch(/onOpen=\{\(id, b, torn\) => setFocused\(\{ line: b, id, torn \}\)\}/);
-    expect(app).not.toMatch(/onPlay=/);
+    // That a page is a game leads nobody in: it only puts a grip at the game's top edge in Focus (12-23).
+    expect(app).toMatch(/onPlay=\{\(id\) => setGames\(/);
+    expect(app.match(/onPlay=/g)).toHaveLength(1);
   });
   it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {
     expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocused\(null\)\}/);

@@ -219,6 +219,10 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
    only clear and untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches them. */
 .app[data-chrome='off'] .rail, .app[data-chrome='off'] .focus-exit[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+/* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
+   touch; white with a dark edge, so it shows on snow and at night. */
+.focus-grip { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 6px); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; opacity: 0; scale: .3 1; transition: opacity 160ms var(--ease), scale 300ms var(--ease); }
+.app[data-chrome='off'] .focus-grip { opacity: .8; scale: 1; }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
@@ -537,7 +541,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail, .place { transition: none; }
+  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -1523,7 +1527,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .focus-exit) { opacity: 0; pointer-events: none; }
+.scene[data-under] :is(.rail, .place, .focus-exit, .focus-grip) { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
 .st-how { margin: -12px 0 4px; text-align: center; font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
