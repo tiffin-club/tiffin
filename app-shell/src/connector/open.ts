@@ -30,7 +30,7 @@ A work can be made to fit from this page alone. Uploading needs the connector:
 - Until then, give the person the work as one html file, or as a zip with index.html at its top and every file beside it. Either goes up as it is.
 
 ## With it
-- find_capabilities, kind frame: this page, as data. Kind motion, 3d, data, pictures, sound or reading: what tiffin can give a page on its subject.
+- find_capabilities, kind frame: this page, as data. Kind motion, design, 3d, data, pictures, sound or reading: what tiffin can give a page on its subject.
 - preview_page, where it is listed: plays a draft on a phone, a tablet and the web, keeps nothing, and answers with its pictures and what to fix on each.
 - publish_page: puts it in the person's Mine and answers its link. update_page changes it, and set_page_data gives it new data, under the same link.
 

@@ -9,12 +9,13 @@ import { OPEN_TOOLS, OPEN_TOOLS_LINE, PEOPLE_LINE } from './tools.js';
 import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { CHANGE, CHANGE_LINE } from './change.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
+import { DESIGN, DESIGN_LINE } from './design.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
  * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
- * stays the agent's. Six parts, each its own kind:
+ * stays the agent's. Seven parts, each its own kind:
  *
  * - frame: what tiffin holds a page to, how people read one and what a page can ask of the app (src/connector/frame.ts).
  * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
@@ -27,8 +28,10 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - rendering: what a page can load as it plays, from the constants the server serves it by, and the open tools an agent
  *   can make one with (src/connector/tools.ts), with the movements a scroll can drive, by name (src/connector/scroll.ts),
  *   and those a change in data can (src/connector/change.ts).
+ * - design: the names of looks and effects a person may ask by, and the kinds of place a design is looked for
+ *   (src/connector/design.ts). Kind motion carries it too.
  */
-export const KINDS = ['frame', 'reading', 'data', 'pictures', 'sound', '3d', 'motion'] as const;
+export const KINDS = ['frame', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -223,6 +226,7 @@ export interface Capabilities {
   data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
   sound?: typeof SOUNDS | string;
+  design?: typeof DESIGN | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
@@ -285,6 +289,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       ...(kind ? {} : { people_in_3d: PEOPLE_LINE }),
     };
   }
+  if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
   return out;
 }
