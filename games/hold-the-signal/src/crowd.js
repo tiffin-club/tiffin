@@ -20,6 +20,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { patchStd } from './render.js';
 import { bakeClips } from './anim.js';
 
@@ -29,8 +30,16 @@ var store = {
   prog: 0,
   total: 0,
 };
+/** a file as built, or packed with gzip (tools/build.mjs packs every .bin) */
+async function unpacked(url) {
+  let raw = await (await fetch(url)).arrayBuffer(),
+    head = new Uint8Array(raw, 0, 2);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return raw;
+  if (!window.DecompressionStream) return gunzipSync(new Uint8Array(raw)).buffer; // Safari before 16.4
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
 async function loadBin(i) {
-  let t = await (await fetch(store.base + i + '.bin')).arrayBuffer(),
+  let t = await unpacked(store.base + i + '.bin'),
     e = new DataView(t).getUint32(0, true),
     n = JSON.parse(new TextDecoder().decode(new Uint8Array(t, 4, e))),
     s = 4 + e;
