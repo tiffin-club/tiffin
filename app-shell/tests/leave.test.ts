@@ -53,4 +53,7 @@ describe('the mark on the cover it leads out to', () => {
   it('stands whole: inside the picture, where the shelf\'s row cannot cut it', () => {
     expect(css).toMatch(/\.mshelf-row :is\(\.cover, \.cover-play\):focus-visible \.cover-face \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
   });
+  it('rounds the way back beside a tiffin\'s name without touching the name', () => {
+    expect(css).toMatch(/\.mgrid-back:focus-visible \{ border-radius: 50%; outline-offset: -8px; \}/);
+  });
 });
