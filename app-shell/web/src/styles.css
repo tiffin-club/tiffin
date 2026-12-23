@@ -1306,6 +1306,8 @@ body[data-player-full] { overflow: hidden; }
    over them, the shade is deep enough to hold them back; then what lies on them, or says the page's name again, makes room. The tap
    that brings the rail brings it back. */
 .slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-own='stays']))::after { height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); }
+/* Where the card is wide, the shade is the name's corner only: the page's own controls along the foot are not darkened. */
+@media (min-width: 720px) { .slot[data-hero]::after { -webkit-mask-image: linear-gradient(90deg, #000 320px, transparent 620px); mask-image: linear-gradient(90deg, #000 320px, transparent 620px); } }
 .slot[data-hero] :is(.card-name, .card-maker) { transition: opacity 360ms var(--ease); }
 .slot[data-hero][data-own='all']:not([data-picked]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:not([data-picked]) .card-name { opacity: 0; }
 .slot[data-hero][data-own='all']:not([data-picked]) .card-maker:not(:focus-visible) { pointer-events: none; }
