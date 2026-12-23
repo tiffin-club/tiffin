@@ -106,10 +106,12 @@ describe('a page kept without being played', () => {
     raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
     raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
     const R2 = { put: async () => ({}), get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
-    const res = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { subject: 'Tides', title: 'Unplayed', html: floorPage('<p>x</p>') } } }) }), { DB: db, R2, APP_ORIGIN: ORIGIN } as never);
+    const res = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { subject: 'Tides', title: 'Unplayed', html: floorPage('<p>x</p>') } } }) }), { DB: db, R2, APP_ORIGIN: ORIGIN, CSIDE: { fetch: async () => new Response('', { status: 504 }) } } as never);
     const r = ((await res.json()) as { result: { structuredContent: { devices: Devices }; content: { text?: string }[] } }).result;
     expect([r.structuredContent.devices.phone.verdict, r.structuredContent.devices.tablet.verdict, r.structuredContent.devices.web.verdict]).toEqual(['unchecked', 'unchecked', 'unchecked']);
     expect(r.content[0]!.text).toMatch(/phone unchecked, tablet unchecked, web unchecked/);
+    // Advice is for the next page: an agent that only hands a finished work over leaves it as it was made (Overengineered, 12-22).
+    expect(r.content[0]!.text).toMatch(/Kept\. What tiffin found, for the next page you make; a finished work handed over stays as it was made/);
   });
 });
 
