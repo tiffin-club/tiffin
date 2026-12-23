@@ -8,7 +8,7 @@ import { sharedShell } from '../src/page/share.js';
  */
 const SHELL = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const ORIGIN = 'https://staging.tiffin.club';
-const row = (cover: string | null, color: string | null = '#050403') => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', lounge_at: 1, title: 'Event Horizon', subtitle: null, cover, color });
+const row = (cover: string | null, color: string | null = '#050403') => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', lounge_at: 1, title: 'Event Horizon', subtitle: null, cover, color, updated_at: 1 });
 const db = (r: ReturnType<typeof row>) => ({ prepare: () => ({ bind: () => ({ first: async () => r }) }) }) as unknown as D1Database;
 const seen = async () => true;
 
