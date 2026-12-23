@@ -1063,9 +1063,10 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(copy).run();
   }
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM marks WHERE page_id = ?').bind(id),
-    env.DB.prepare('DELETE FROM comments WHERE page_id = ?').bind(id),
-    env.DB.prepare('DELETE FROM page_views WHERE page_id = ?').bind(id),
+    // What was said under its Lounge copy from before the two were one goes too.
+    env.DB.prepare('DELETE FROM marks WHERE page_id IN (?, ?)').bind(id, copy),
+    env.DB.prepare('DELETE FROM comments WHERE page_id IN (?, ?)').bind(id, copy),
+    env.DB.prepare('DELETE FROM page_views WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),

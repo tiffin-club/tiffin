@@ -829,6 +829,8 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
+/* A work's source, taken to by a tap: the line stays as tall, its touch 44 px. */
+.more-menu .about .made-by a { display: inline-block; padding: 13px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
 .more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: 15px; }
 .row[data-done] { opacity: .42; }
