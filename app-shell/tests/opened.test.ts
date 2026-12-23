@@ -35,7 +35,7 @@ describe('the app opens on the first work, already coming to life', () => {
   });
   it('holds the first work through the feed\'s first answer, and keeps the Lounge where the feed fails', () => {
     const app = src('src/App.tsx');
-    expect(app).toMatch(/held\.current = answered\.current \? null : featuredNow\.current \?\? null;/);
+    expect(app).toMatch(/held\.current = stay\.current \?\? \(answered\.current \? null : featuredNow\.current \?\? null\);/);
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
     expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture

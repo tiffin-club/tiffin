@@ -7,6 +7,14 @@
 export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | null, key?: string | null): string => (page && floor !== 'gallery' ? `/?p=${page}${key ? `&k=${encodeURIComponent(key)}` : ''}` : '/');
 
 /**
+ * The address of a place in the Lounge (review 12-23: a reload led back to the first work): the work on its screen, once the
+ * person has turned to it. It opens the Lounge there, never Focus, so it is no link to a page (`p`) and carries no key.
+ */
+export const loungeAddress = (work: string | null, turned: boolean): string => (work && turned ? `/?at=${encodeURIComponent(work)}` : '/');
+/** The work such an address names. */
+export const loungeAt = (search: string): string | null => { const at = new URLSearchParams(search).get('at'); return at && /^[\w-]{1,64}$/.test(at) ? at : null; };
+
+/**
  * A page's link to send: the page itself, with the key of its owner's live link (Mine) or the key it was opened by. It is
  * not put in the Lounge by sharing (the upload pivot, D7: the Lounge is the owner's own choice).
  */

@@ -46,7 +46,7 @@ import type { Tap } from './wave.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
-import { addressOf, linkOf, titleOf } from './stand.js';
+import { addressOf, linkOf, loungeAddress, loungeAt, titleOf } from './stand.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
@@ -77,6 +77,8 @@ const sharedPage = query.get('p');
 const broughtIn = bringing(location.search);
 /** A page to like, asked for before signing in (fork.ts liking, P1-17): liked once they land signed in. */
 const likedIn = liking(location.search);
+/** Where the Lounge stood when it was left or loaded again: it opens there. */
+const stoodAt = loungeAt(location.search);
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
 const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
 /** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
@@ -177,7 +179,7 @@ export function App(): JSX.Element {
   /** The signals as they stood when the Lounge was last loaded: its order and first work are worked out from these, once. */
   const sigsThen = useRef<Sigs>(sigs);
   /** The work the kept Lounge opened on: the feed's first answer comes in under it (opened.ts). */
-  const held = useRef<string | null>(null);
+  const held = useRef<string | null>(stoodAt);
   /** Opened on the kept Lounge, until the first turn: the work on screen comes up from its own colour, not from its picture (styles.css data-opening). */
   const [opening, setOpening] = useState(lounge.length > 0);
   useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
@@ -244,6 +246,10 @@ export function App(): JSX.Element {
   const [column, setColumn] = useState<false | 'read' | 'write'>(false);
   /** The Lounge's work on stage (InPlace.tsx). */
   const [stand, setStand] = useState<string | null>(null);
+  /** The work the address brought them back to, until they turn from it; and whether they have turned at all. */
+  const stay = useRef(stoodAt), firstStand = useRef<string | null>(null), turned = useRef(stoodAt !== null);
+  if (stand && firstStand.current === null) firstStand.current = stand;
+  if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
   const [maker, setMaker] = useState<string | null>(null);
   useEffect(() => { document.body.toggleAttribute('data-maker', Boolean(maker)); }, [maker]);
@@ -347,7 +353,7 @@ export function App(): JSX.Element {
       readThen.current = readOf(localStorage.getItem(READ));
       // The Lounge in this person's own order, worked out here once a load (rank.ts), so it never reshuffles under them.
       const now = Date.now(), ordered = l && openOn(l, mine_, readThen.current, now).order;
-      held.current = answered.current ? null : featuredNow.current ?? null; answered.current = true;
+      held.current = stay.current ?? (answered.current ? null : featuredNow.current ?? null); answered.current = true;
       if (l) localStorage.setItem(LOUNGE, keepOf(l));
       sigsThen.current = mine_;
       setMine(stand(m ?? [], true)); setLounge((was) => stand(ordered ?? was, false)); setLoaded(true);
@@ -573,15 +579,15 @@ export function App(): JSX.Element {
   const toldOf = (p: PageInfo): PageInfo => { const q = p.subtitle && p.maker ? undefined : lounge.find((x) => x.id === p.id) ?? mine.find((x) => x.id === p.id); return q ? { ...p, subtitle: p.subtitle ?? q.subtitle, maker: p.maker ?? q.maker } : p; };
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
   const on: Shelf | null = page ? (page.id.startsWith('pg_') && ownsTiffin(page.tr, covers) ? 'mine' : shelfOf(mine, page.id)) : null;
-  // The address says which page is in Focus (/?p=…), so a reload opens it again; the strip is '/'.
+  // The address says which page is in Focus (/?p=…), or which work the Lounge stands on (/?at=…), so a reload opens it again.
   useEffect(() => {
     if (!loaded || closed) return;
-    const want = focused && page ? addressOf(page.id, 'page', page.id === sharedPage ? sharedKey : null) : '/';
+    const want = focused && page ? addressOf(page.id, 'page', page.id === sharedPage ? sharedKey : null) : loungeAddress(stand, turned.current);
     // Said again once Focus has given back its history entry (opener.ts backCloses), which lands on the entry before it.
     const put = (): void => { if (location.pathname + location.search !== want) history.replaceState(history.state, '', want); };
     put(); addEventListener('popstate', put);
     return () => removeEventListener('popstate', put);
-  }, [page?.id, focused !== null, loaded, closed]);
+  }, [page?.id, focused !== null, loaded, closed, stand]);
   // A page on stage two seconds is one view (src/page/views.ts, D6); the server counts it once a person a day, never its owner's.
   useEffect(() => {
     if (!page?.id.startsWith('pg_')) return;

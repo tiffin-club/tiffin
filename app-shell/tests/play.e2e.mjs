@@ -211,7 +211,7 @@ try {
   await app.getByRole('button', { name: 'Close' }).click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
   await app.waitForTimeout(300);
-  if (new URL(app.url()).search) fail('the strip kept a page in its address: ' + app.url());
+  if (new URL(app.url()).searchParams.get('p') !== null) fail('the strip kept a page in its address: ' + app.url());
 
   // 5. Opened by itself, a page is sent to the app.
   const alone = await ctx.newPage();
