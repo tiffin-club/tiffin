@@ -641,6 +641,8 @@ export function App(): JSX.Element {
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
   // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
   const sheet = useRef(false); sheet.current = more || said || sheetOf;
+  // The system's back closes that sheet first, too.
+  useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
     if (!focus) return;
     const esc = (e: KeyboardEvent): void => {

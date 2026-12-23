@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, type Cover, type HermesView, type Marks, type Me } from './api.js';
 import { inkOn } from './badge.js';
@@ -15,6 +15,7 @@ import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
 import { seatName } from './seat.js';
 import { appsLine } from './appsline.js';
+import { backCloses } from './opener.js';
 
 /*
  * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
@@ -78,6 +79,15 @@ export function Profile(p: ProfileProps): JSX.Element {
     return () => { on = false; };
   }, [page, person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
+  // Escape and the system's back go the way of the button in its head: out of a page of it, then out of it (review 12-23: Escape did nothing, and back left the site).
+  const backNow = useRef(back); backNow.current = back;
+  useEffect(() => backCloses(p.onBack), []);
+  useEffect(() => (page === 'main' ? undefined : backCloses(() => setPage('main'))), [page]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.defaultPrevented) backNow.current(); };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   const coverRow = (c: Cover): JSX.Element => <button key={c.tr} className="tap pf-row" type="button" onClick={() => p.onCover(c)}>
     <span className="pf-disc" style={c.cover ? { backgroundImage: `url("${c.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } : { background: c.color, color: inkOn(c.color) }}>{c.cover ? '' : c.subject.slice(0, 1)}</span>
     <span className="pf-label">{c.subject}</span><span className="pf-val">{c.count}</span>{CHEVRON}</button>;
