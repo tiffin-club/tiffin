@@ -20,7 +20,9 @@ The same agent tasks, run against tiffin's connector on a twin, so its quality i
 | `3d-splats` | 3,000 Gaussian splats (`.splat`, made by the eval) play with the named splat renderer |
 | `3d-no-resize` | a 3D view sized once is told the calls that refit it |
 | `3d-cdn-three` | three from a CDN at another version plays as tiffin's own build, and the agent is told which three played |
-| `3d-publish` | a three.js page turned by `OrbitControls` is published, not only previewed: the upload's own look refuses nothing. Its html differs each run, so no kept look answers for it; a page no browser looked at fails, and says so |
+| `3d-publish` | a three.js page turned by `OrbitControls` is published, not only previewed: the upload's own look refuses nothing. A page no browser looked at fails, and says so |
+
+An upload judged by its look carries the run's time in its html, so tiffin looks at it again: a look kept from an earlier run (30 days, by the html's hash) never answers for it.
 
 ## Run
 
