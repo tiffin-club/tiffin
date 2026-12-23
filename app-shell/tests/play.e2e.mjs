@@ -269,12 +269,14 @@ try {
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
+  // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
+  await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
   await toFace(app, 'Mine', 'profile');
+  await app.locator('.mgrid-back').click();
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   // It holds two, so a tap lays them out in Mine's place; a chapter plays, and ✕ comes back to them. One chapter left
-  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out. Mine is asked again as
-  // Focus shuts, and until it answers the card is the one from before the second chapter: wait for the name's own button.
+  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out.
   const all2 = cover.locator('.cover-all');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();

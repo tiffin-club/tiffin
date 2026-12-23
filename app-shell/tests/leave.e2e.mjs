@@ -42,7 +42,7 @@ const leave = async (ctx, url, way) => {
 const seen = (p, name) => p.evaluate((name) => {
   const face = document.querySelector('.face[data-on]'), grid = [...face.querySelectorAll('.mgrid')].at(-1);
   const inSight = [...(grid ?? face).querySelectorAll('.cover, .card')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight && (e.textContent.includes(name) || e.getAttribute('aria-label')?.includes(name)); });
-  return { face: face.dataset.face, grid: grid?.getAttribute('aria-label') ?? null, ring: grid?.querySelector('[aria-current="true"]')?.getAttribute('aria-label') ?? null, inSight };
+  return { face: face.dataset.face, grid: grid?.getAttribute('aria-label') ?? null, on: document.activeElement?.closest('.mshelf .cover')?.textContent.includes(name) ?? false, ring: grid?.querySelector('[aria-current="true"]')?.getAttribute('aria-label') ?? null, inSight };
 }, name);
 const want = (got, is, how) => { for (const [k, v] of Object.entries(is)) if (got[k] !== v) fail(`${how}: ${k} is ${JSON.stringify(got[k])}, not ${JSON.stringify(v)} (${JSON.stringify(got)})`); };
 const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/leave-${n}.png` }) : undefined);
@@ -72,7 +72,7 @@ try {
   { const p = await leave(a.ctx, `/?p=${old}`, 'Escape'); want(await seen(p, 'Oldest work'), { face: 'profile', ring: 'Oldest work', inSight: true }, 'own work past the row\'s end'); await shot(p, 'own-old'); await p.close(); }
   // 3. A work of the Lounge's: the Lounge, on that work, not on another. Its maker's own link to it leads to Mine.
   for (const [i, id] of works.entries()) { const p = await leave(a.ctx, `/?p=${id}`, 'Escape'); want(await seen(p, `Lounge ${i}`), { face: 'lounge', inSight: true }, `the Lounge's work ${i}`); await p.close(); }
-  { const p = await leave(b.ctx, `/?p=${works[0]}`, 'Escape'); want(await seen(p, 'Lounge 0'), { face: 'profile', inSight: true }, 'their own work in the Lounge'); await p.close(); }
+  { const p = await leave(b.ctx, `/?p=${works[0]}`, 'Escape'); want(await seen(p, 'Lounge 0'), { face: 'profile', on: true, inSight: true }, 'their own work in the Lounge'); await shot(p, 'own-cover'); await p.close(); }
   // 4. Sent by a link: not kept, the Lounge holds it for them; kept, Mine under Received.
   const { key } = await a.j(`/api/pages/${old}/link`, {});
   if (!key) fail('no key for the link');

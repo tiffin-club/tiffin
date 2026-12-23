@@ -32,8 +32,9 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   looked: ReadonlySet<string>;
   /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
   stage?: string;
-  /** The work in Focus, from wherever it was opened; `shows`, opened from no shelf, Mine shows it once Focus is left (leave.ts), and says so. */
-  playing?: PageInfo; shows: boolean; onShown: () => void;
+  /** The work in Focus, from wherever it was opened; `shows`, opened from no shelf, Mine shows it once Focus is left (leave.ts), and says so: once as it
+   * does, for the covers to be asked again, and once it is `done`. */
+  playing?: PageInfo; shows: boolean; onShown: (done: boolean) => void;
   /** Mine is the face shown (`here`), and nothing plays over it (`awake`): only then are the keys Mine's. */
   awake: boolean; here: boolean;
   /** Goes on with a tiffin where it was left. */
@@ -62,11 +63,22 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   if (playing) played.current = playing;
   /** The card ringed in the grid laid out for the work just left: its key. */
   const [mark, setMark] = useState<string | null>(null);
+  // Shown at once, and again as the covers come back: having been seen, it may stand on another shelf. Not once the person has gone on.
+  const shown = useRef(false), done = useRef(onShown); done.current = onShown;
   useEffect(() => {
+    if (!shows || !awake) return;
+    const on = (): void => done.current(true), ways = ['pointerdown', 'keydown', 'wheel'];
+    ways.forEach((w) => addEventListener(w, on, true));
+    return () => ways.forEach((w) => removeEventListener(w, on, true));
+  }, [shows, awake]);
+  useEffect(() => {
+    if (!shows) { shown.current = false; return; }
+    if (!awake || !played.current) return;
+    // Asked for before anything else, with none here too: the work just left may be their first.
+    onShown(shown.current); shown.current = true;
     // Left before the covers came: it waits for them.
-    if (!shows || !awake || !played.current || !(covers.length || received.length)) return;
+    if (!(covers.length || received.length)) return;
     const to = laidOn(played.current, covers, received.map((p) => p.id), rows.map(([name, list]) => [name, list.map((c) => c.key)] as const), SHELF);
-    onShown();
     if (!to) return;
     const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
     el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
