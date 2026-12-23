@@ -1,20 +1,23 @@
 /*
  * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
- * next tiffin down is loaded and held, and on a wide stage the one before too, so it is there, drawn, as the turn begins;
+ * next two down are loaded and held (owner 12-23), and on a wide stage the one before too, so it is there, drawn, as the turn begins;
  * every other card stays a poster. A page drawn crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
  */
 
-/** The work just above the one on screen: held as the next is, after it, where the stage has room for it (liveOf's `reach`). */
+/** The work two down: loaded and held after the next, so a second turn right behind the first plays at once too (owner 12-23). */
+export const AFTER = 1.25;
+
+/** The work just above the one on screen: held as the next two are, after them, where the stage has room for it (liveOf's `reach`). */
 export const BEHIND = 1.5;
 
-/** How far a card is from the screen: 0 on it, 1 next down (loaded, held), BEHIND the one before it, 2 and more poster only. */
+/** How far a card is from the screen: 0 on it, 1 next down and AFTER the one under it (loaded, held), BEHIND the one before it, 2 and more poster only. */
 export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): number {
   if (rel === 0) return parent;
-  return parent + (way === 'across' ? 2 : rel === 1 ? 1 : BEHIND);
+  return parent + (way === 'across' ? 2 : rel === 1 ? 1 : rel === 2 ? AFTER : BEHIND);
 }
 
-/** How far pages are held: a phone keeps the next alone, a tablet or a computer the one before too, so a way back loads nothing (owner 12-23). */
-export const reachOf = (wide: boolean): number => (wide ? BEHIND : 1);
+/** How far pages are held: a phone keeps the next two, a tablet or a computer the one before too, so a way back loads nothing (owner 12-23). */
+export const reachOf = (wide: boolean): number => (wide ? BEHIND : AFTER);
 
 /**
  * How long a page held and never played yet runs after it says it drew, before it is paused: 'ready' comes two frames in

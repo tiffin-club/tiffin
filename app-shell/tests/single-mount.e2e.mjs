@@ -63,9 +63,9 @@ try {
     /** How many frames of its own loop a page got in half a second. */
     const runs = async (f) => { const a = await f.evaluate(() => window.__frames); await app.waitForTimeout(500); return (await f.evaluate(() => window.__frames)) - a; };
 
-    // 1. At rest on the Lounge two pages are loaded, the card's on screen and the next one down, and only the first runs.
+    // 1. At rest on the Lounge three pages are loaded, the card's on screen and the next two down, and only the first runs.
     const rest0 = await cards();
-    if (rest0.join() !== 'heavy 0,words 1') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
+    if (rest0.join() !== 'heavy 0,plain 2,words 1') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
     if ((await loaded()).length) bad('a page is loaded in Focus\'s place, out of Focus: ' + (await loaded()));
     const waiting = await (await app.locator('.leaves[data-way="down"] > .leaf[data-rel="1"] .card-live').elementHandle()).contentFrame();
     const playing = await (await app.locator(LIVE).elementHandle()).contentFrame();

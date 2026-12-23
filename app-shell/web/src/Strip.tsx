@@ -8,7 +8,7 @@ import { ARMED, depthOf, GIVE_AT, liftUnheard, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Leaf } from './Leaves.js';
 import { InPlace } from './InPlace.js';
-import { pressedOn } from './inplace.js';
+import { AFTER, BEHIND, pressedOn } from './inplace.js';
 import type { Magazine } from './magazine.js';
 import { categoryName } from './category.js';
 import { dayName } from './dates.js';
@@ -77,10 +77,10 @@ export const Strip = forwardRef<HTMLDivElement, {
   onTurn?: () => void;
 }>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, picked, leaving = false, onStage }, ref): JSX.Element {
   // The work on screen loads alone until it has drawn, or 4 s after the works came have gone by: on a first visit too, where nothing was kept to open on (review 12-23).
-  // Then the next one down, and once that has drawn, or 4 s more, the one before (inplace.ts BEHIND).
+  // Then the next one down, once that has drawn the one under it, then the one before (inplace.ts), 4 s apart at most.
   const [upTo, setUpTo] = useState(0), here = Boolean(magazines?.length);
   const came = (n: number): void => setUpTo((u) => Math.max(u, n));
-  useEffect(() => { if (!here) return; const t = [setTimeout(() => came(1), 4000), setTimeout(() => came(2), 8000)]; return () => t.forEach(clearTimeout); }, [here]);
+  useEffect(() => { if (!here) return; const t = [setTimeout(() => came(1), 4000), setTimeout(() => came(AFTER), 8000), setTimeout(() => came(BEHIND), 12000)]; return () => t.forEach(clearTimeout); }, [here]);
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -182,7 +182,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
-      {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : 2)} onStage={onStage} />}
+      {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : staged === 1 ? AFTER : BEHIND)} onStage={onStage} />}
       {hero && <i className="card-shade" />}
       <span className="card-name">{hero && (categoryName(p.feat?.cat) || p.made) && <small className="card-cat">{[categoryName(p.feat?.cat), p.made ? dayName(p.made) : ''].filter(Boolean).join(' · ')}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
