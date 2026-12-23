@@ -1,7 +1,7 @@
 import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { finishWith, mcp, type McpEnv } from './mcp.js';
-import { putUpload } from './uploads.js';
+import { putUpload, type DropQueue } from './uploads.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -11,7 +11,7 @@ import { authorize, connected, metadata, register, switchApp, token } from './oa
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-expose-headers': 'www-authenticate' };
 const withCors = (r: Response): Response => { const h = new Headers(r.headers); for (const [k, v] of Object.entries(CORS)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }); };
 
-export async function connector(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response | null> {
+export async function connector(request: Request, env: McpEnv & { RUNS?: unknown }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
@@ -29,9 +29,9 @@ export async function connector(request: Request, env: McpEnv, get: Fetch = fetc
     if (!done) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
     return Response.json({ apps: await connected(env.DB!, p.id) }, { headers: { 'cache-control': 'no-store' } });
   }
-  // An upload's put_url: a code sandbox sends a file to it whole, opened by the url's own key (src/connector/uploads.ts).
+  // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
-  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get)) : new Response('Not found', { status: 404 });
+  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined) : new Response('Not found', { status: 404 });
   const ours = path === '/mcp' || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
   if (!env.DB) return new Response('Not found', { status: 404 });

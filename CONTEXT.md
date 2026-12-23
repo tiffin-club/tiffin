@@ -33,6 +33,12 @@ A built app sent as one zip of its built folder (an upload of kind bundle): its 
 file is one of the page's files, by its path. Up to 1000 files, 30 MB in all.
 _Avoid_: archive, package
 
+**Drop**:
+An upload's file sent by the person themself, where their agent's code sandbox cannot reach tiffin: the upload's put_url
+opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). Connecting
+tiffin is all a person ever sets up; no setting of their AI app is asked of them.
+_Avoid_: manual upload, import
+
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
 chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.
