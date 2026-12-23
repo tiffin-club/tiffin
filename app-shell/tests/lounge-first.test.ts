@@ -31,7 +31,7 @@ describe('the Lounge, first', () => {
     expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
   });
   it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?(?:\{hero && <i className="card-shade" \/>\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
   });
 });
 
@@ -83,7 +83,7 @@ describe('the cube between them', () => {
     expect(strip).toMatch(/if \(!here\) return; const t = setTimeout\(\(\) => setFirstUp\(true\), 4000\)/);
   });
   it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railUp \? pick\?\.id : undefined\} onMaker=\{setMaker\} featured=\{featured\}/);
+    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railOn \? pick\?\.id : undefined\} leaving=\{!railUp\} onMaker=\{setMaker\} featured=\{featured\}/);
     expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(read('Strip.tsx')).toMatch(/card\(p, 'lounge', true\)/);
     const css = read('styles.css');

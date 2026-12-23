@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CRESTS, LAMBDA, SHIFT, SPEED, WAVE_MAX, WAVE_MIN, arriveMs, crestsLeave, durationOf, envelopeOf, fallOf, lambdaAt, reachOf, shiftAt } from '../web/src/wave.js';
+import { CRESTS, LAMBDA, SHIFT, SPEED, WAVE_MAX, WAVE_MIN, RAIL_SPREAD, crestsLeave, durationOf, envelopeOf, fallOf, lambdaAt, reachOf, risesOf, shiftAt } from '../web/src/wave.js';
 
 /*
  * The quick tap's ripple (owner 2026-12-20: the earlier wave was "너무 방사형이고 빠르다"; "멀리 갈 수록 좀 안보이게 느낌만 나게
@@ -48,11 +48,15 @@ describe('the ripple\'s numbers', () => {
     expect(shiftAt(400, 2000, 900)).toBe(0);
     expect(Math.abs(shiftAt(0, 100, 900))).toBe(0);
   });
-  it('reaches the rail\'s icons by distance at its one speed', () => {
-    const tap = { x: 100, y: 400, reach: 900 };
-    expect(arriveMs(tap, 100, 400)).toBe(0);
-    expect(arriveMs(tap, 100 + 350, 400)).toBe(500);
-    expect(arriveMs(tap, 5000, 5000)).toBe(durationOf(900));
+  it('gives the rail its order and not its pace: first icon to last in 100 ms, wherever the tap was (owner 12-23: "느리게 로딩됐다가")', () => {
+    const rail = [300, 360, 420, 480].map((y) => ({ x: 1340, y }));
+    expect(RAIL_SPREAD).toBe(100);
+    for (const tap of [{ x: 1200, y: 100 }, { x: 40, y: 20 }]) {
+      const at = risesOf(tap, rail);
+      expect(at[0]).toBe(0); expect(at.at(-1)).toBe(RAIL_SPREAD); expect(at).toEqual([...at].sort((p, q) => p - q));
+    }
+    expect(risesOf({ x: 1200, y: 900 }, rail).at(-1)).toBe(0);
+    expect(risesOf({ x: 0, y: 0 }, [{ x: 5, y: 5 }])).toEqual([0]);
   });
 });
 
@@ -67,13 +71,12 @@ describe('how it is drawn', () => {
   });
   it('gives the whole work a little as the crests leave, and brings it back', () => {
     expect(css).toMatch(/@keyframes card-thud \{ 0% \{ scale: 1; \} 30% \{ scale: \.985; \} 100% \{ scale: 1; \} \}/);
-    expect(read('Strip.tsx')).toMatch(/if \(did === 'menu'\) onMenu\(q\.id, q\.shelf, wave\(q\.el, e\.clientX, e\.clientY\)\);/);
+    expect(read('Strip.tsx')).toMatch(/if \(picked !== q\.id \|\| leaving\) wave\(q\.el, e\.clientX, e\.clientY\);\n\s*onMenu\(q\.id, q\.shelf, \{ x: e\.clientX, y: e\.clientY \}\);/);
     expect(read('Strip.tsx')).toMatch(/ripple\(el, x, y, reach\);/);
   });
-  it('raises each rail icon as the first crest reaches it, set before the first paint', () => {
-    const rail = read('Rail.tsx');
-    expect(rail).toMatch(/c\.style\.animationDelay = `\$\{Math\.max\(0, arriveMs\(arrive, b\.left \+ b\.width \/ 2, b\.top \+ b\.height \/ 2\) - gone\)\}ms`;/);
-    expect(css).toMatch(/\.rail\[data-arrive\] > \* \{ animation: rail-rise /);
+  it('raises the rail\'s icons in that order, set before the first paint', () => {
+    expect(read('Rail.tsx')).toMatch(/useLayoutEffect\([\s\S]*?risesOf\(arrive, [\s\S]*?c\.style\.animationDelay = `\$\{rises\[i\]\}ms`/);
+    expect(css).toMatch(/\.rail\[data-arrive\] > \* \{ animation: rail-rise 220ms /);
   });
   it('none of it where less motion is asked', () => {
     expect(css).toMatch(/\.membrane \{ display: none; \}/);

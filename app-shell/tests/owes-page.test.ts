@@ -43,7 +43,7 @@ describe('a Lounge card\'s name makes room for the page', () => {
   });
   it('comes back with the card\'s rail, and a maker reached by the keyboard is never hidden', () => {
     const css = read('web/src/styles.css');
-    expect(css).toMatch(/\[data-own='all'\]:not\(\[data-picked\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
+    expect(css).toMatch(/\[data-own='all'\]:is\(:not\(\[data-picked\]\), \[data-leaving\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
     expect(read('web/src/Strip.tsx')).toMatch(/data-picked=\{picked === p\.id \? '' : undefined\}/);
   });
 });

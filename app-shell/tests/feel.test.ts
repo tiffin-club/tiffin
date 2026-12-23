@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BEAT_MS, FEELS, patternOf } from '../web/src/feeling.js';
-import { crestsLeave } from '../web/src/wave.js';
+import { RAIL_OUT_MS, crestsLeave } from '../web/src/wave.js';
 
 /*
  * The card's quick tap (owner 2026-12-20, from his iPhone): not the dark list but the see-through rail beside the page, as in
@@ -38,9 +38,18 @@ describe('a quick tap on a card brings up its rail', () => {
     expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(1);
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
-    expect(app).toMatch(/\{!focus && railUp && pick && page && !closed && <Rail page=\{page\}/);
+    expect(app).toMatch(/\{!focus && railOn && pick && page && !closed && <Rail key=\{pick\.id\} leaving=\{!railUp\} page=\{page\}/);
     expect(read('Rail.tsx')).toMatch(/\{onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick=\{onOpen\}><Focus \/><\/button>\}/);
     expect(app).not.toMatch(/head=\{pick && !focus/);
+  });
+  it('goes as it came, over 220 ms and not in one frame: still on its page, answering nothing (owner 12-23: "빠르게 사라지고")', () => {
+    const css = read('styles.css');
+    expect(RAIL_OUT_MS).toBe(220);
+    expect(app).toMatch(/const railOn = railUp \|\| !railGone;\n\s*useEffect\(\(\) => \{ if \(!more && !railOn && !said\) setPick\(null\); \}/);
+    expect(read('Rail.tsx')).toMatch(/inert=\{leaving\}/);
+    expect(css).toMatch(/\.app:not\(\[data-focus\]\) \.rail \{ transition: opacity 220ms /);
+    // An entrance that holds its last frame keeps a later fade from ever starting.
+    expect(css).not.toMatch(/animation: rail-(in|rise)[^;]* (both|forwards)/);
   });
   it('a touch elsewhere, a swipe along the shelves, Escape, Focus or the pill put it away', () => {
     expect(app).toMatch(/addEventListener\('pointerdown', away, true\); addEventListener\('scroll', scrolled, true\)/);

@@ -1,0 +1,98 @@
+// The card's rail coming and going, measured frame by frame in a real browser on the real worker (owner 2026-12-23: it "loaded
+// slowly and went fast"). A tap near the rail and one far from it bring it whole in the same short time; the same tap again
+// lets it go over about as long, with its caption and shade, and no ripple is left running after it.
+//   vite build && node tests/rail-tempo.e2e.mjs        (SHOTS=<dir> keeps the frames; ASIS=1 only measures and says what happens)
+import { execSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = 8799, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-tempo-');
+const SHOTS = process.env.SHOTS, ASIS = Boolean(process.env.ASIS);
+execSync(`npx wrangler d1 migrations apply DB --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
+const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: 'ignore', detached: true });
+const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
+const { bridgeModule } = await import('../scripts/build-bridge.mjs');
+const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
+// A page whose own words lie where the card's name stands: the name makes room for them, and the tap brings it back.
+const TITLE = 'Morning at the wheel';
+const PAGE = `<!doctype html><html><head><script>${BRIDGE}</script><meta name="viewport" content="width=device-width"><style>body{margin:0;height:100vh;background:linear-gradient(#5d7a72,#a9b9a8 45%,#3b2f28);color:#fff;font:600 24px system-ui}i{position:absolute;left:50%;top:22%;width:220px;height:50%;translate:-50% 0;border-radius:46% 46% 40% 40%;background:#8d7f72}p{position:absolute;left:24px;bottom:40px;margin:0}</style></head><body><i></i><p>${TITLE}<br>Drag the clay</p></body></html>`;
+const CSP = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
+
+/** Watches every frame from the finger's lift: how much of each part is seen. */
+const watch = () => {
+  window.__seen = [];
+  addEventListener('pointerup', (e) => {
+    const t0 = performance.now(), run = [], slot = e.target.closest('.slot');
+    window.__seen.push(run);
+    // How dark the shades lie 120 px above the foot, whichever layer draws them.
+    const dark = () => {
+      const a = getComputedStyle(slot, '::after'), h = parseFloat(a.height), deep = slot.querySelector('.card-shade');
+      const flat = a.backgroundImage.includes('0.96'), f = 1 - 120 / 300, at = f / 0.52 >= 1 ? 0.9 + 0.06 * ((f - 0.52) / 0.48) : 0.9 * (f / 0.52);
+      const under = Number(a.opacity) * (flat ? at : 0.72 * (1 - 120 / h));
+      return 1 - (1 - under) * (1 - (deep ? see(deep) * at : 0));
+    };
+    const see = (el) => (el ? Number(getComputedStyle(el).opacity) : 0);
+    const look = () => {
+      const rail = document.querySelector('.rail'), pill = see(rail);
+      run.push({ t: Math.round(performance.now() - t0), pill, icons: rail ? [...rail.querySelectorAll('button')].map((b) => pill * see(b)) : [], name: see(slot.querySelector('.card-name')), shade: dark(), says: Boolean(slot.querySelector('.card-says')), water: Boolean(slot.querySelector('.membrane')) });
+    };
+    look();
+    const frame = () => {
+      look();
+      if (performance.now() - t0 < 1900) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, true);
+};
+/** What a person sees of one coming or going, in ms from the finger's lift. */
+const came = (run) => ({
+  pill: run.find((f) => f.pill > 0.5)?.t, first: run.find((f) => f.icons.some((o) => o > 0.5))?.t, last: run.find((f) => f.icons.length && f.icons.every((o) => o > 0.5))?.t,
+  whole: run.find((f) => f.icons.length && f.icons.every((o) => o > 0.98))?.t, name: run.find((f) => f.name > 0.98)?.t,
+});
+const went = (run) => {
+  const seen = (f) => Math.max(0, ...f.icons), gone = run.find((f) => seen(f) < 0.02);
+  return { gone: gone?.t, between: run.filter((f) => seen(f) >= 0.02 && seen(f) < 0.98).length, name: run.find((f) => f.name < 0.02)?.t, shadeStep: Math.round(Math.abs(run[1].shade - run[0].shade) * 100) / 100, water: run.filter((f) => f.water).at(-1)?.t ?? 0 };
+};
+
+const bad = [];
+const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
+const browser = await chromium.launch();
+try {
+  await up();
+  for (const [name, w, h] of [['wide', 1376, 860], ['phone', 390, 844]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, colorScheme: 'dark', ...(SHOTS ? { recordVideo: { dir: `${SHOTS}/${name}`, size: { width: w, height: h } } } : {}) });
+    await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [{ id: 'pg_wheel', title: TITLE, subtitle: 'Shape a pot with one hand', tiffin: 'Clay', color: '#3b2f28', likes: 0 }] } }));
+    await ctx.route(new RegExp('^' + BASE + '/play/pg_wheel(\\?.*)?$'), (r) => r.fulfill({ body: PAGE, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP } }));
+    const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
+    await p.addInitScript(watch); await p.goto(BASE + '/');
+    await p.locator('.slot[data-own="all"]').first().waitFor({ timeout: 15000 });
+    const tap = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    for (const [where, x, y] of [['near the rail', w * 0.86, h * 0.47], ['far from it', w * 0.12, h * 0.25]]) {
+      await p.waitForTimeout(700);
+      await tap(x, y); await p.waitForTimeout(2100); await tap(x, y); await p.waitForTimeout(2100);
+      const [a, b] = await p.evaluate(() => window.__seen.splice(0)), i = came(a), o = went(b), at = `${name}, a tap ${where}: `;
+      if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/${name}-${where.split(' ')[0]}.json`, JSON.stringify({ in: a, out: b })); }
+      console.log(at + JSON.stringify({ in: i, out: o }));
+      check(i.first - i.pill <= 50, at + `the first icon comes with its glass (${i.first - i.pill} ms after)`);
+      check(i.whole - i.pill <= 340, at + `the rail is whole within 340 ms of being seen (${i.whole - i.pill})`);
+      check(o.between >= 4 && o.gone >= 140 && o.gone <= 320, at + `it goes over 140 to 320 ms, not in one frame (${o.gone} ms, ${o.between} frames between)`);
+      check(o.shadeStep < 0.15, at + `the shade starts softly, with no step in it (${o.shadeStep})`);
+      check(Math.abs(o.name - o.gone) <= 80, at + `the name goes with the rail (${o.name}, ${o.gone})`);
+      check(o.water <= 60, at + `no ripple runs after the rail is put away (${o.water} ms)`);
+    }
+    // Put away and asked for again at once: it comes back whole, one rail, and stays.
+    await tap(w * 0.5, h * 0.4); await p.waitForTimeout(600); await tap(w * 0.5, h * 0.4); await p.waitForTimeout(20); await tap(w * 0.5, h * 0.4); await p.waitForTimeout(900);
+    const back = await p.evaluate(() => ({ n: document.querySelectorAll('.rail').length, o: Number(getComputedStyle(document.querySelector('.rail') ?? document.body).opacity), held: document.querySelector('.rail')?.matches('[inert]') }));
+    check(back.n === 1 && back.o === 1 && !back.held, `${name}: tapped again while it goes, it comes back whole and answers (${JSON.stringify(back)})`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    check(await p.locator('.rail').count() === 0, `${name}: Escape puts it away`);
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  process.kill(-dev.pid, 'SIGTERM');
+}
+if (bad.length && !ASIS) { console.error(`rail tempo e2e: ${bad.length} failed`); process.exit(1); }
+console.log('rail tempo e2e done');
