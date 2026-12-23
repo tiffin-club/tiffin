@@ -5,22 +5,25 @@ import { BACK_MS, GIVE_AT, HOLD_MS, PAST, PULL_FROM, SLOP, TEAR_FROM, TEAR_MS, d
 /*
  * The shield over a Lounge card (owner 2026-12-19/20: a slow press breaks through into Focus, a quick tap opens the card menu;
  * dense and weighty, never a thin cheap ripple). Feel standard from the home research (2026-12-20): give under the finger
- * within 100 ms, a release springs back in 240 ms and opens the menu, a hold commits at about 600 ms, 10 px of travel cancels.
+ * within 100 ms, a release springs back in 240 ms and opens the menu, a hold commits at about 700 ms (owner 12-23), 10 px of travel cancels.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 const css = read('styles.css');
 
 describe('the shield\'s timing', () => {
-  it('commits at about 400 ms (owner 12-20: 600 was a long wait; the tear\'s opening fills the rest)', () => {
-    expect(HOLD_MS).toBe(400);
-    expect(pressOf(399, 0, false)).toBe('hold');
-    expect(pressOf(400, 0, false)).toBe('focus');
+  // Owner 12-23: at 400 ms a finger that rested before turning the page went into Focus ("다음 페이지를 넘기고 싶은 건지
+  // 이 내용을 보고 싶은 건지 분간하기가 힘듦"), so the way in is a slow press.
+  it('commits at about 700 ms, past a finger that only rests before it turns the page', () => {
+    expect(HOLD_MS).toBe(700);
+    expect(pressOf(500, 0, false)).toBe('hold');
+    expect(pressOf(699, 0, false)).toBe('hold');
+    expect(pressOf(700, 0, false)).toBe('focus');
   });
   it('a release before that is the card menu, even a 120 ms tap; a finger that travels is a scroll', () => {
     expect(pressOf(120, 2, true)).toBe('menu');
     expect(pressOf(380, 4, true)).toBe('menu');
     expect(pressOf(300, SLOP + 1, false)).toBe('none');
-    expect(pressOf(700, SLOP + 1, true)).toBe('none');
+    expect(pressOf(900, SLOP + 1, true)).toBe('none');
   });
   it('deepens slowly at first and gathers weight, from 0 to 1', () => {
     expect(depthOf(0)).toBe(0);

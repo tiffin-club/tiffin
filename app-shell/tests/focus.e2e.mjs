@@ -39,7 +39,7 @@ const hand = async (ctx, p) => {
   const focused = () => p.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'));
   const chrome = () => p.evaluate(() => (document.querySelector('.app').getAttribute('data-chrome') === 'off' ? 'off' : 'on'));
   /** The slow press on the card that breaks through its shield (shield.ts), the finger lifted after it has. */
-  const press = async (x, y, at = '', ms = 700) => {
+  const press = async (x, y, at = '', ms = 1000) => {
     await touch('touchStart', x, y); await p.waitForTimeout(ms); await touch('touchEnd');
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
@@ -308,14 +308,14 @@ try {
   await isOut('Leave', 'pg_first');
   // The Lounge under Focus stands still: for a key pressed after a mouse led in from the card, and for the finger that broke through and moves on.
   const tiffinOn = () => app.evaluate(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at);
-  await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(700); await app.mouse.up(); await app.waitForTimeout(500);
+  await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(1000); await app.mouse.up(); await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('the page a mouse press led into does not hold the keys');
   const stoodOn = await tiffinOn();
   await app.keyboard.press('ArrowDown'); await app.waitForTimeout(1200);
   if ((await tiffinOn()) !== stoodOn || (await app.locator(FOCUSED).count()) !== 1) fail('↓ in Focus turned the Lounge under it');
   await leaves();
   await isOut('Leave', 'pg_first');
-  await touch('touchStart', 60, mid[1]); await app.waitForTimeout(700);
+  await touch('touchStart', 60, mid[1]); await app.waitForTimeout(1000);
   for (let i = 1; i <= 8; i++) { await touch('touchMove', 60 + 28 * i, mid[1]); await app.waitForTimeout(16); }
   await touch('touchEnd'); await app.waitForTimeout(1200);
   if (!(await focused()) || (await cardOn()) !== 'pg_first') fail(`the finger that led into Focus turned the Lounge under it to ${await cardOn()}`);
