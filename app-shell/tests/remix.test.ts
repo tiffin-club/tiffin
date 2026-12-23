@@ -74,7 +74,7 @@ describe('a template', () => {
     expect(w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(lounge)).toEqual({ made_by: 'p1' });
     // Its Details say so, to anyone.
     const k = (await w.two(`/api/pages/${mine}/details`)).body;
-    expect(k.remixedFrom).toEqual({ id: lounge, title: 'Tide clock' });
+    expect(k.remixedFrom).toEqual({ id: lounge, title: 'Tide clock', open: true });
   });
 
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {

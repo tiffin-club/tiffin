@@ -19,6 +19,43 @@ export async function copyIdOf(id: string): Promise<string> {
 interface CopyEnv { DB: D1Database; R2: R2Bucket; PLACE?: string }
 type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; feat: string | null; datasets: string | null; remixed_from: string | null };
 
+/**
+ * The page an id stands for: itself, or the original of a Lounge copy. Numbers and words are kept on the original
+ * (owner 2026-12-24). A copy from before pages.copy_of is matched once, by deriving its owner's pages' copy ids.
+ */
+export async function originalOf(db: D1Database, id: string): Promise<string> {
+  if (!id.startsWith('pg_')) return id;
+  const r = await db.prepare('SELECT origin, copy_of, made_by FROM pages WHERE id = ?').bind(id).first<{ origin: string; copy_of: string | null; made_by: string }>();
+  if (!r || r.origin !== SHARED) return id;
+  if (r.copy_of) return r.copy_of;
+  const own = (await db.prepare('SELECT id FROM pages WHERE made_by = ? AND origin != ?').bind(r.made_by, SHARED).all<{ id: string }>()).results;
+  for (const o of own) if (await copyIdOf(o.id) === id) {
+    await db.prepare('UPDATE pages SET copy_of = ? WHERE id = ?').bind(o.id, id).run();
+    return o.id;
+  }
+  return id;
+}
+
+/** Both ids what was said of a page may sit under: the original's, and its copy's (from before the two were one). */
+export async function idsOf(db: D1Database, id: string): Promise<[string, string]> {
+  const original = await originalOf(db, id);
+  return [original, original.startsWith('pg_') ? await copyIdOf(original) : original];
+}
+
+/** idsOf for a list, in few queries: each listed id to its original's and its copy's. */
+export async function groupsOf(db: D1Database, ids: readonly string[]): Promise<Map<string, [string, string]>> {
+  const pg = ids.filter((x) => x.startsWith('pg_')), of = new Map<string, string>();
+  for (let i = 0; i < pg.length; i += 90) {
+    const part = pg.slice(i, i + 90);
+    const rows = (await db.prepare(`SELECT id, copy_of FROM pages WHERE origin = '${SHARED}' AND id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ id: string; copy_of: string | null }>()).results;
+    for (const r of rows) of.set(r.id, r.copy_of ?? await originalOf(db, r.id));
+  }
+  return new Map(await Promise.all(ids.map(async (id): Promise<[string, [string, string]]> => {
+    const original = of.get(id) ?? id;
+    return [id, [original, original.startsWith('pg_') ? await copyIdOf(original) : original]];
+  })));
+}
+
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */
 export async function shareCopy(env: CopyEnv, personId: string, id: string, now = Date.now()): Promise<[{ id: string } | { error: string }, number]> {
   const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, updated_at, feat, datasets, remixed_from FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
@@ -36,9 +73,9 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
-    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from).run();
+  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from, copy_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET copy_of = excluded.copy_of, title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
+    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from, id).run();
   // Its files as they were copied, so what a browser kept of the copy is asked for anew when one of them changed (link.ts filesAt).
   if (await stampOf(now0.files) !== await filesStamp(env.DB, to)) {
     await record(env.DB, to, { ...now0, by: 'person', via: 'http', message: null }, now);

@@ -8,7 +8,7 @@ import { followedOf, followOf, makerOf } from '../page/maker.js';
 import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from '../page/bundle.js';
 import { nest, takesOf } from '../page/takes.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
-import { copyIdOf } from '../page/copy.js';
+import { copyIdOf, groupsOf } from '../page/copy.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -241,17 +241,22 @@ export async function stores(request: Request, env: StoreEnv, house: PageInfo[],
       // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
       const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];
       const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
-      pages = ids.flatMap((id) => all.filter((x) => x.id === id));
+      // A mark sits on the original; the list may show its copy.
+      const groups = await groupsOf(env.DB, all.map((x) => x.id));
+      pages = [...new Set(ids.flatMap((id) => all.filter((x) => groups.get(x.id)!.includes(id))))];
     } else pages = nest(pages, takes);
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = p ?? await personOf(request, env.DB);
     // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
-    const ids = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+    // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
+    const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(env.DB, listed);
+    const ids = [...new Set([...groups.values()].flat())], pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
     const counts = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
     const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
-    const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: counts.find((c) => c.page_id === x.id)?.n ?? 0, comments: said.find((c) => c.page_id === x.id)?.n ?? 0 });
+    const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: sum(counts, x.id), comments: sum(said, x.id) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await env.DB!.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)

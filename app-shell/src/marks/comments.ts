@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { HELD } from '../page/report.js';
+import { idsOf, originalOf } from '../page/copy.js';
 
 /*
  * What people say under a page in the Lounge (migrations/0021_comments.sql). Owner 12-11: Campsite's grammar, a comment,
@@ -26,8 +27,9 @@ async function makerOf(db: D1Database, page: string): Promise<string | null> {
 /** Whether people may talk under a page now: an uploaded work only while the Lounge lists it, itself or as a take of a work there. */
 async function open(db: D1Database, page: string): Promise<boolean> {
   if (!page.startsWith('pg_')) return true;
-  return Boolean(await db.prepare(`SELECT 1 FROM pages p WHERE p.id = ? AND COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL
-    AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.id NOT IN (${HELD})`).bind(page).first());
+  // What was said sits on the original, so the original's talk is open while its Lounge copy is up (copy.ts).
+  return Boolean(await db.prepare(`SELECT 1 FROM pages p WHERE p.id IN (?, ?) AND COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL
+    AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.id NOT IN (${HELD})`).bind(...await idsOf(db, page)).first());
 }
 async function list(db: D1Database, page: string, asker: string | null): Promise<Response> {
   const maker = await makerOf(db, page);
@@ -35,8 +37,8 @@ async function list(db: D1Database, page: string, asker: string | null): Promise
       (SELECT COUNT(*) FROM comment_votes v WHERE v.comment_id = c.id AND v.vote = 'up') AS likes,
       (SELECT vote FROM comment_votes v WHERE v.comment_id = c.id AND v.person_id = ?) AS vote, c.hearted,
       (SELECT COUNT(*) FROM comment_reports x WHERE x.comment_id = c.id AND x.person_id = ?) AS reported
-    FROM comments c JOIN people p ON p.id = c.person_id WHERE c.page_id = ? ORDER BY c.at, c.id LIMIT ?`)
-    .bind(asker ?? '', asker ?? '', page, MAX_PER_PAGE * 4).all<Row>()).results;
+    FROM comments c JOIN people p ON p.id = c.person_id WHERE c.page_id IN (?, ?) ORDER BY c.at, c.id LIMIT ?`)
+    .bind(asker ?? '', asker ?? '', ...await idsOf(db, page), MAX_PER_PAGE * 4).all<Row>()).results;
   const view = (r: Row) => ({ id: r.id, name: r.name.trim().split(/\s+/)[0] ?? '', picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker, likes: r.likes, liked: r.vote === 'up', disliked: r.vote === 'down', maker: r.person_id === maker, hearted: r.hearted === 1 && !r.parent_id, reported: r.reported > 0 });
   const items = rows.filter((r) => !r.parent_id).map((r) => ({ ...view(r), replies: rows.filter((x) => x.parent_id === r.id).map(view) }));
   return json({ count: rows.length, owner: asker !== null && asker === maker, items });
@@ -93,10 +95,11 @@ export async function comments(request: Request, env: CommentsEnv): Promise<Resp
     const text = typeof b.text === 'string' ? b.text.trim().slice(0, MAX_TEXT) : '';
     if (!text) return json({ error: 'EMPTY' }, 400);
     const parent = typeof b.replyTo === 'string' ? b.replyTo : null;
-    if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id = ? AND parent_id IS NULL').bind(parent, page).first())) return json({ error: 'NOT_FOUND' }, 404);
-    const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id = ?').bind(page).first<{ n: number }>();
+    const ids = await idsOf(db, page);
+    if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id IN (?, ?) AND parent_id IS NULL').bind(parent, ...ids).first())) return json({ error: 'NOT_FOUND' }, 404);
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)').bind(...ids).first<{ n: number }>();
     if ((n?.n ?? 0) >= MAX_PER_PAGE * 4) return json({ error: 'FULL' }, 409);
-    await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(idOf(), page, p.id, parent, text, Date.now()).run();
+    await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(idOf(), ids[0], p.id, parent, text, Date.now()).run();
     return list(db, page, p.id);
   }
   if (request.method === 'DELETE') {
