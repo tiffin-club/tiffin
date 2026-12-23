@@ -1379,6 +1379,12 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
    tall without moving the shelf's line. */
 .mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }
+/* Looking for a work: the glass stands on the first shelf's line, and its field takes a grid's name's place. */
+.mfind { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); }
+.mgrid-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.mgrid-find svg { flex: none; color: var(--t3); }
+.mgrid-find input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 17px; -webkit-appearance: none; appearance: none; caret-color: var(--accent); }
+.mgrid-find input::-webkit-search-cancel-button { display: none; }
 /* A grid takes Mine's place; the shelves under it keep where they were (hidden, not gone). */
 .mshelves[inert], .mgrid[inert] { visibility: hidden; }
 .mgrid { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: calc(var(--safe-top) + 60px) 0 calc(var(--safe-bottom) + 8px); }

@@ -3,6 +3,7 @@ import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Eye, Followers, Fork, Pin, Works } from './icons.js';
 import { Loop } from './Loop.js';
+import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
 
 /**
@@ -20,6 +21,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
+  useEffect(() => backCloses(onClose), []);
   const line: (PageInfo & { loop?: string; pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
   // The pin turns at once; the page is asked again so the pinned stand first and a fourth lets the oldest go.
   const pin = (id: string, on: boolean): void => {

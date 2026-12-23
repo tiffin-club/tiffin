@@ -67,7 +67,7 @@ describe('the foot of Focus says it', () => {
   it('is counted from when the work is there to be seen, and longer the first time a link brings someone', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR/);
-    expect(app).toMatch(/\{focus && page && !closed && <Place page=\{toldOf\(page\)\}/);
+    expect(app).toMatch(/\{focus && page && !closed && <Place page=\{[^\n]*?toldOf\(page\)\}/);
   });
 });
 

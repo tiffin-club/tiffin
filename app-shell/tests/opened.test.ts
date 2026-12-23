@@ -35,7 +35,7 @@ describe('the app opens on the first work, already coming to life', () => {
   });
   it('holds the first work through the feed\'s first answer, and keeps the Lounge where the feed fails', () => {
     const app = src('src/App.tsx');
-    expect(app).toMatch(/held\.current = answered\.current \? null : featuredNow\.current \?\? null;/);
+    expect(app).toMatch(/held\.current = stay\.current \?\? \(answered\.current \? null : featuredNow\.current \?\? null\);/);
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
     expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture
@@ -57,7 +57,7 @@ describe('the app opens on the first work, already coming to life', () => {
   });
   it('the next work loads once the one on screen has drawn, and a picture stands in only for a page that does not draw', () => {
     expect(src('src/InPlace.tsx')).toMatch(/const run = wait && staged > 0 \? null : liveOf\(/);
-    expect(src('src/Strip.tsx')).toMatch(/wait=\{opening && !firstUp\}/);
+    expect(src('src/Strip.tsx')).toMatch(/wait=\{!firstUp\}/);
     expect(src('src/styles.css')).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.strip\[data-opening\][^}]*animation: card-late 360ms var\(--ease\) 1s both; \} \}/);
   });
 });
