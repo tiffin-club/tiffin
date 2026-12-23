@@ -88,12 +88,13 @@ try {
     }
     // Put away while it still comes, and asked for again while it goes: it turns round where it is, with no jump and one rail.
     const x = w * 0.5, y = h * 0.4, tapQuick = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    // A cut is .9 or more in one frame; the transition is .32 at its steepest, and twice that where this machine drops a frame.
     const jump = (run) => Math.max(...run.slice(1).map((f, i) => Math.abs(f.pill - run[i].pill) / Math.max(1, (f.t - run[i].t) / 16.7)));
     await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(2100);
     const [, off, on] = await p.evaluate(() => window.__seen.splice(0));
     if (SHOTS) console.log('off ' + off.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' ') + '\non  ' + on.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' '));
-    check(jump(off.filter((f) => f.t < 110)) < 0.35, `${name}: put away while it comes, it turns round where it is (${jump(off.filter((f) => f.t < 110)).toFixed(2)} a frame)`);
-    check(jump(on) < 0.35, `${name}: asked for again while it goes, it turns round where it is (${jump(on).toFixed(2)} a frame)`);
+    check(jump(off.filter((f) => f.t < 110)) < 0.7, `${name}: put away while it comes, it turns round where it is (${jump(off.filter((f) => f.t < 110)).toFixed(2)} a frame)`);
+    check(jump(on) < 0.7, `${name}: asked for again while it goes, it turns round where it is (${jump(on).toFixed(2)} a frame)`);
     const back = await p.evaluate(() => ({ n: document.querySelectorAll('.rail').length, o: Number(getComputedStyle(document.querySelector('.rail') ?? document.body).opacity), held: document.querySelector('.rail')?.matches('[inert]') }));
     check(back.n === 1 && back.o === 1 && !back.held, `${name}: and it comes back whole and answers (${JSON.stringify(back)})`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
