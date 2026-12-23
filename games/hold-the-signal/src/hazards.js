@@ -104,6 +104,7 @@ export function orbital(x, z) {
         fx.beam(v3(X, y + 160, Z), v3(X, y, Z), [3, 5, 7], 1, 0.3);
         explodeAt(X, y, Z, 9, 420, { k: 1.5, pl: 1, safe: 1 });
         U.uFlash.value = max(U.uFlash.value, 0.4);
+        if (n % 3 === 0) snd.tape.play('bombard', { g: 0.9, rate: 0.9 + n * 0.03 });
         if (++n < 7) warn(X, Z, 9, 0.24, { hide: 1, end: hit });
       };
       hit();

@@ -1387,6 +1387,7 @@ function updateFoes(i) {
           e.gz = u;
           e.bump = 0;
           setClip(e, 'charge');
+          snd.tape.play('quake', { g: 0.9 * panOf(e.x, e.z).k, p: panOf(e.x, e.z).p, gap: 1.2 });
         }
       } else if (c < 4.8) {
         e.st = 'atk';
@@ -2563,6 +2564,7 @@ function launchShuttle(i) {
   if (t && !t.fly) {
     t.fly = 0.01;
     snd.boom(0.5);
+    snd.tape.play('thrust', { g: 0.7 });
   }
 }
 /** what the run had been when this stand began: a death goes back to it, losses and all */
@@ -2609,6 +2611,7 @@ function clearAll(gone) {
   queue = [];
   nests.forEach((i) => world.group.remove(i.m));
   nests = [];
+  snd.tape.hold('burn', 0);
   clearHazards();
   clearLate();
   clearBoss();
@@ -3082,6 +3085,7 @@ addEventListener('keydown', (i) => {
       if (f) f();
       return;
     }
+    if (i.code === 'KeyM') return setQuiet(snd.on && !snd.quiet);
     if (attract) {
       begin();
     }
@@ -3176,13 +3180,18 @@ var asked = 0;
 function begin(i) {
   if (attract && busy) {
     asked = i || 1;
+    snd.still = true;
     snd.start();
+    qsel('#mu').setAttribute('aria-pressed', snd.quiet);
+    snd.tape.music(asked);
     document.querySelectorAll('#chs button').forEach((b, k) => b.classList.toggle('on', k + 1 === asked));
     return;
   }
   if (attract) {
     attract = false;
+    snd.still = false;
     snd.start();
+    qsel('#mu').setAttribute('aria-pressed', snd.quiet);
     snd.amb(chapter);
     snd.ui(1);
     hud.ttl.className = 'off';
@@ -3342,6 +3351,27 @@ fireBtn.addEventListener('touchmove', touchMove, {
 });
 fireBtn.addEventListener('touchend', touchEnd);
 fireBtn.addEventListener('touchcancel', touchEnd);
+// Nothing sounds before the first tap, so the title shows it off; tapped there, it is the title's music alone.
+function setQuiet(on) {
+  if (!on && attract && !snd.on) {
+    snd.still = true;
+    snd.start();
+    snd.tape.music(1);
+  }
+  snd.mute(on);
+  qsel('#mu').setAttribute('aria-pressed', on);
+  try {
+    localStorage.htsQuiet = on ? 1 : '';
+  } catch {}
+}
+try {
+  snd.quiet = !!localStorage.htsQuiet;
+} catch {}
+qsel('#mu').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  setQuiet(snd.on && !snd.quiet);
+});
 document.querySelectorAll('#chs button').forEach((i, t) => {
   i.lastChild.textContent = text('c' + (t + 1));
   i.addEventListener('pointerdown', (e) => {
@@ -3583,6 +3613,8 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
+// a finger going down does not count as leave to sound, coming up does
+for (let e of ['pointerup', 'touchend', 'keydown']) addEventListener(e, () => snd.on && !held && !document.hidden && snd.c.state !== 'running' && snd.c.resume(), true);
 addEventListener('tiffinhold', () => {
   held = true;
   if (snd.on) snd.c.suspend();

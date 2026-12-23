@@ -1,0 +1,2 @@
+// made by tools/sound/pack.py: where each effect is in the one file, and each piece of music with the loop inside it
+export const SOUNDS = {"file":"sfx.mp3","at":{"spray":[0.06,1.02],"slow":[1.23,1.3],"roar":[2.68,3.7376],"drone":[6.6675,8.0],"stab":[14.9175,1.03],"thrust":[16.0975,3.38],"burn":[19.7275,3.0],"cannon":[22.9775,1.67],"bombard":[24.7975,2.34],"quake":[27.2875,2.8]},"music":{"1":["music_1.mp3",0.2,35.82],"2":["music_2.mp3",0.2,57.61147],"3":["music_3.mp3",0.2,54.55129]}};

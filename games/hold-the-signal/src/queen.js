@@ -150,7 +150,7 @@ export function hurtQueen(dmg, h) {
     fx.bolt(h.p, v3(h.p.x, 0, h.p.z), { w: 0.1, br: 3, col: [1, 3, 3.8] });
     for (let k = 0; k < 7; k++) fx.gib('scythe', h.p.x, h.p.y, h.p.z, range(-6, 6), range(2, 7), range(-6, 6), range(0.7, 1.3));
     go('stag');
-    snd.roar(1);
+    snd.roar(1, 1);
     goSlow(0.09);
     player.shake = 0.5;
   }
@@ -188,6 +188,8 @@ function crackle(a, b, n = 2) {
 export function updateQueen(dt) {
   const q = boss;
   if (!q || !q.on) return;
+  snd.tape.far = 1;
+  snd.tape.hold('drone', 0.22);
   q.t += dt;
   q.fl = max(0, q.fl - dt * 8);
   q.look = player.p;
@@ -204,7 +206,7 @@ export function updateQueen(dt) {
     w.lean = t < 4 ? -0.12 : 0;
     w.cast = smooth(4.6, 5.4, t);
     if (t > 0.05 && !q.did) { q.did = 1; snd.boom(0.7); }
-    if (t > 5 && q.did < 2) { q.did = 2; snd.wail(1, 0, 0.6); snd.roar(1); player.shake = 0.6; gfx.u.shock.value = 0.8; }
+    if (t > 5 && q.did < 2) { q.did = 2; snd.wail(1, 0, 0.6); snd.roar(1, 1); player.shake = 0.6; gfx.u.shock.value = 0.8; }
     if (t > 6.4) { q.calm = 1; radio.say('c6'); radio.say('c7', { wait: 1.5 }); go('stalk'); }
   } else if (st === 'stalk') {
     // circles at a run, faster than anyone in boots
@@ -244,6 +246,7 @@ export function updateQueen(dt) {
     if (t >= T && q.did === 1) {
       q.did = 2;
       snd.n({ type: 'bandpass', f: 2600, f2: 500, d: 0.24, g: 0.7 });
+      snd.tape.play('stab', { g: 0.8, rate: 0.95 + rand() * 0.15 });
       player.shake = max(player.shake, 0.35);
       if (P.y < 0.9 || ride) reach(q.h, 54, 12);
       for (let i = 0; i < 9; i++) { const a = q.yaw + range(-1.6, 1.6), r = range(4, 8.4); fx.sparks(q.x - sin(a) * r, 0.2, q.z - cos(a) * r, -sin(a), 1, -cos(a), 5); }
@@ -271,6 +274,7 @@ export function updateQueen(dt) {
         reach(q.h, 58, 14);
         gfx.u.shock.value = 0.9;
         snd.boom(1);
+        snd.tape.play('quake', { g: 0.8 });
         player.shake = 0.8;
         for (let i = 0; i < 10; i++) fx.dust(q.x + sin(i) * 3, 0, q.z + cos(i) * 3, 3, world.dust);
       }
@@ -323,7 +327,7 @@ export function updateQueen(dt) {
     turn = t < T - 0.4 ? 6 : 0;
     if (t >= T && q.did === 1) {
       q.did = 2;
-      snd.roar(1);
+      snd.roar(1, 1);
       snd.boom(0.7);
       gfx.u.shock.value = 0.7;
       player.shake = 0.6;
@@ -342,7 +346,7 @@ export function updateQueen(dt) {
     if (!q.did) {
       q.did = 1;
       q.hide = 0;
-      snd.roar(1);
+      snd.roar(1, 1);
       gfx.u.shock.value = 1;
       player.shake = 0.8;
       goSlow(0.14);

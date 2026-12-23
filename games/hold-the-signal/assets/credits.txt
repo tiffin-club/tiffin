@@ -3,4 +3,5 @@ Poly Haven (surface, rock, barrier and car scans) - CC0
 Smithsonian Open Access 3D scans (Psalidognathus, Leptomithrax, Corydalus, Chonecetus) - CC0
 Blender Studio Human Base Meshes v1.4.1 (the body under the soldier's suit) - CC0
 Qwen3-TTS-12Hz-0.6B-CustomVoice (radio voices, generated for this page) - Apache-2.0, (c) Alibaba Cloud Qwen team
-Creatures, Nera, soldier's kit, rifle, dropship, walker, guns and field kit, growths, animation, effects, music and sound: original work for this page, modelled and baked in Blender
+Music (The Drop, City in the Rain, Nerah) and recorded effects (needle and slow, roar, drone, wing stab, dropship thrust, artillery, charge) - Suno Pro, official download
+Creatures, Nera, soldier's kit, rifle, dropship, walker, guns and field kit, growths, animation, effects and synthesized sound: original work for this page, modelled and baked in Blender

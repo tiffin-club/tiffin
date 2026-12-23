@@ -133,6 +133,7 @@ const CH1 = () => [
       if (far >= 0) { ship.position.set(mix(13, -1, far), mix(33, 17, far), mix(14, -52, far)); ship.rotation.set(-0.14, 0.2 - far * 0.1, 0.2 - far * 0.26); }
       player.shake = max(player.shake, 0.28 + 0.3 * (1 - e));
       if (rand() < 0.5) snd.n({ f: 180, d: 0.3, g: 0.22 * (1.2 - e) });
+      snd.tape.hold('burn', e < 1 ? 0.55 * (1.1 - e * 0.5) : 0);
       if (e > 0.55) lander(ship.position.x, n, ship.position.z);
       ship.ramp.rotation.x = (PI / 2) * 0.96 - smooth(0.8, 0.98, e) * 1.96;
       if (e >= 1 && !this.l) {
@@ -348,6 +349,7 @@ const CH1 = () => [
       seats();
       if (t < 5 || rand() < 0.2) lander(ship.position.x, world.ground(x, z), ship.position.z, 0.6);
       if (rand() < 0.4) snd.n({ f: 190, d: 0.3, g: 0.12 });
+      snd.tape.hold('burn', 0.3);
       objective('o12', max(0, ceil(T - t)));
       if (t > T - 4 && !this.j) { this.j = 1; clearQueue(); radio.say('a18', { urgent: 1, wait: 2.2 }); radio.say('a19', { wait: 4 }); }
       if (t > T + 6.5 || (t > T + 2 && !radio.busy)) { leaveRide(); return 'next'; }

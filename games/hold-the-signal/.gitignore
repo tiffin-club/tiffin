@@ -1,2 +1,5 @@
 node_modules/
 dist/
+# recorded sound is cut from masters that are not kept here: it goes up with the page only (tools/sound/pack.py)
+assets/sfx.mp3
+assets/music_*.mp3

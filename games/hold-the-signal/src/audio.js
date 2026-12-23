@@ -1,4 +1,5 @@
 import { Voice } from './voice.js';
+import { Samples } from './samples.js';
 
 var rndS = Math.random,
   Sound = class {
@@ -9,12 +10,16 @@ var rndS = Math.random,
       this.step = 0;
       this.next = 0;
       this.v = new Voice(this);
+      this.tape = new Samples(this);
+      this.quiet = false;
       this.live = 0;
       this.most = matchMedia('(pointer:coarse)').matches ? 26 : 60;
     }
     /** a crowd makes more sounds than an ear, or a phone, can follow: past a number the faint ones give way.
         Only what comes from a place in the world (p): the score, the radio's beeps, a hit told and her warnings always sound */
     room(t, s) {
+      // the title: its music, and none of the fight behind it
+      if (this.still) return false;
       if (this.live > this.most && t.p !== undefined && t.g < 0.2) return false;
       this.live++;
       s.onended = () => this.live--;
@@ -42,7 +47,9 @@ var rndS = Math.random,
       ear.type = 'lowpass';
       ear.frequency.value = 20000;
       ear.Q.value = 0.4;
-      e.connect(ear).connect(n).connect(t.destination);
+      let last = (this.last = t.createGain());
+      last.gain.value = this.quiet ? 0 : 1;
+      e.connect(ear).connect(n).connect(last).connect(t.destination);
       // body: heart and breath, heard past that filter
       this.body = t.createGain();
       this.body.connect(n);
@@ -76,7 +83,12 @@ var rndS = Math.random,
       this.wind = a(320, 0.6, 'bandpass');
       this.rain = a(3800, 0.3, 'highpass');
       this.hum = a(90, 4, 'bandpass');
+      this.tape.start();
       t.resume();
+    }
+    mute(on) {
+      this.quiet = on;
+      if (this.on) this.last.gain.setTargetAtTime(on ? 0 : 1, this.c.currentTime, 0.02);
     }
     amb(t) {
       if (!this.on) return;
@@ -86,6 +98,10 @@ var rndS = Math.random,
       n(this.wind, t === 1 ? 0.1 : 0.03);
       n(this.rain, t === 2 ? 0.055 : t === 3 ? 0.016 : 0);
       n(this.hum, t === 3 ? 0.45 : 0.12);
+      // on the way to her hall her music is still far off, behind the drone
+      this.tape.hold('drone', t === 3 ? 0.4 : 0);
+      this.tape.far = t === 3 ? 0.55 : 1;
+      this.tape.music(t);
     }
     n(t) {
       if (!this.on) return;
@@ -134,6 +150,8 @@ var rndS = Math.random,
     inject() {
       if (!this.on) return;
       this.click(1900);
+      this.tape.play('spray', { g: 0.9, body: 1 });
+      this.tape.play('slow', { g: 0.8, body: 1, at: 0.12 });
       this.n({ type: 'highpass', f: 3200, f2: 5200, d: 0.34, g: 0.4, body: 1, a: 0.01 });
       this.t({ f: 210, f2: 60, d: 0.09, g: 0.7, w: 'triangle', body: 1 });
       this.n({ type: 'bandpass', f: 900, f2: 240, q: 2, d: 0.16, g: 0.5, body: 1, at: 0.02 });
@@ -323,7 +341,9 @@ var rndS = Math.random,
         p: e,
       });
     }
-    roar(t = 1) {
+    /** big: hers, lower than any other */
+    roar(t = 1, big = 0) {
+      this.tape.play('roar', { g: 0.95 * t, rate: (big ? 0.8 : 1) * (0.95 + rndS() * 0.1), gap: 0.5 });
       this.t({
         f: 118,
         f2: 52,
@@ -480,6 +500,8 @@ var rndS = Math.random,
     }
     tick() {
       if (!this.on || !this.mus) return;
+      // the made score plays where there is no recorded one
+      if (this.tape.lean(this.mus)) return (this.next = 0);
       let t = this.c,
         e = 60 / this.bpm / 2;
       for (this.next < t.currentTime && (this.next = t.currentTime + 0.05); this.next < t.currentTime + 0.18; ) {
