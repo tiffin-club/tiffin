@@ -1,8 +1,8 @@
 
 /*
  * The Lounge as magazines (owner 2026-12-20, approved plan items 1, 2 and 12): a tiffin is one subject's magazine, and each
- * of its pages is a chapter, in the order they were uploaded. The Lounge flows by newly posted chapters: up and down goes
- * from one tiffin to the next, across goes along a tiffin's chapters, like card news but full bleed. It never ends: once
+ * of its pages is a chapter, in the order they were uploaded. The Lounge flows by newly posted chapters, one work a turn,
+ * up and down, a tiffin at a time (owner 12-23: nothing sideways there; a tiffin's chapters are turned inside it). It never ends: once
  * the person's own order has been gone through, it goes on through the public Lounge again, reordered by plain code
  * (their own signals and what each work is about), its categories mixed so it does not lock onto one. No DOM here.
  */
@@ -79,14 +79,15 @@ export const ROUNDS = 40;
 
 /**
  * The Lounge without an end: the magazines in the person's order, then round after round of the same public Lounge, each
- * round starting one further along their order and its kinds mixed, each tiffin opening on its first chapter.
+ * round starting one further along their order and its kinds mixed, each tiffin opening one chapter further on than the
+ * round before, so every chapter comes to stand in the Lounge.
  */
 export function endless<P extends Chapter>(mags: Magazine<P>[], rounds = ROUNDS): Magazine<P>[] {
   if (!mags.length) return [];
   const out = [...mags];
   for (let r = 1; r <= rounds; r++) {
     const turn = mags.map((_, i) => mags[(i + r) % mags.length]!);
-    out.push(...mixed(turn).map((m) => ({ ...m, key: `${m.tr}~${r}`, at: 0 })));
+    out.push(...mixed(turn).map((m) => ({ ...m, key: `${m.tr}~${r}`, at: (m.at + r) % m.chapters.length })));
   }
   return out;
 }

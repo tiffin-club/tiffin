@@ -101,12 +101,12 @@ describe('how it is played', () => {
     expect(leaves).toMatch(/className="leaf-shade"/);
     expect(read('Pages.tsx')).toMatch(/<div className="lift" aria-hidden="true"/);
   });
-  it('has no way setting: each axis has a meaning now, up and down between tiffins, across along a tiffin\'s chapters (owner 12-20)', () => {
+  it('has no way setting: each axis has a meaning now, up and down between tiffins, a tiffin\'s chapters are turned inside it (owner 12-23)', () => {
     const app = read('App.tsx');
     expect(app).not.toMatch(/WAY_KEY|setWay/);
     const strip = read('Strip.tsx');
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
-    expect(strip).toMatch(/<Leaves turn=\{turn\} way="across" axisOnly onMove=\{onTurn\} start=\{m\.at\}/);
+    expect(strip).not.toMatch(/way="across"/);
   });
   it('keeps the work on stage when the list changes under it (12-23: the feed came in and another work stood there)', () => {
     expect(stayOn(['a', 'b', 'c'], ['x', 'y', 'c', 'b', 'a'], 1)).toBe(3);
@@ -124,7 +124,7 @@ describe('how it is played', () => {
     expect(leaves).toMatch(/const cancel = [^\n]*hand\.current = null; settle\(0\); \};/);
   });
   it('under Focus, a sheet or the curtain it turns for no key, no wheel and no finger still down (12-22: ↓ in Focus turned the Lounge, and the page in Focus went with it)', () => {
-    expect(read('Strip.tsx').match(/<Leaves [^>]*covered=\{quiet\}/g)).toHaveLength(2);
+    expect(read('Strip.tsx').match(/<Leaves [^>]*covered=\{quiet\}/g)).toHaveLength(1);
     expect(leaves).toMatch(/if \(covered && hand\.current\) \{ hand\.current = null; settle\(0\); \} \}, \[covered\]\);/);
     expect(leaves).toMatch(/const onWheel = [^\n]*\n    if \(covered\) return;/);
     expect(leaves).toMatch(/if \(covered \|\| e\.ctrlKey/);
