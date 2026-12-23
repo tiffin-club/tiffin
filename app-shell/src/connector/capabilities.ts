@@ -5,7 +5,7 @@ import { THREE_ADDONS, THREE_VERSION } from '../play/three.gen.js';
 import { HOSTED_FONTS } from '../play/fonts.js';
 import { PRESETS } from '../play/googlefonts.js';
 import { FRAME, FRAME_LINE } from './frame.js';
-import { OPEN_TOOLS, OPEN_TOOLS_LINE } from './tools.js';
+import { OPEN_TOOLS, OPEN_TOOLS_LINE, PEOPLE_LINE } from './tools.js';
 import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
@@ -225,7 +225,7 @@ export interface Capabilities {
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
     kit: { css: string; js: string; note?: string };
     made: typeof MADE;
-    open_tools: typeof OPEN_TOOLS | string;
+    open_tools: typeof OPEN_TOOLS | string; people_in_3d?: string;
   };
 }
 
@@ -276,6 +276,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       kit: { css: KIT_CSS_PATH, js: KIT_JS_PATH, ...(kind ? { note: KIT_NOTE } : {}) },
       made: MADE,
       open_tools: kind ? OPEN_TOOLS : OPEN_TOOLS_LINE,
+      ...(kind ? {} : { people_in_3d: PEOPLE_LINE }),
     };
   }
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
