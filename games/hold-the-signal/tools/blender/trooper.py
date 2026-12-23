@@ -387,6 +387,35 @@ def joints():
     return dict(chest=y(JB['chest']), head=y(JB['head']), armL=arm(L), armR=arm(I), legL=leg(L), legR=leg(I), gun=y(GUN), gunscale=1.0)
 
 
+def strays(ob):
+    """the belt and thigh straps are cut from the suit by height, and the hanging hands are at that height: those go with the arm"""
+    me = ob.data
+    n = len(me.vertices)
+    co = np.zeros(n * 3)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    a = {k: np.zeros(n, int) for k in ('b0', 'b1', 'w1')}
+    for k in a:
+        me.attributes[k].data.foreach_get('value', a[k])
+    m = np.isin(a['b0'], (0, 7, 10)) & (np.abs(co[:, 0]) > .36) & (co[:, 2] > .8)
+    a['b0'][m] = a['b1'][m] = np.where(co[m, 0] < 0, 4, 6)
+    a['w1'][m] = 0
+    # joining averages the numbers of two bones where parts met, and names a third: what sits far from its own bone goes to the nearest
+    D = []
+    for (p, q), r in zip(SEG, RAD):
+        p, q = np.array(p), np.array(q)
+        t = np.clip(((co - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1)
+        D.append(np.linalg.norm(co - p - t[:, None] * (q - p), axis=1) - r)
+    D = np.array(D).T
+    own = np.where(a['b0'] < 13, np.take_along_axis(D, np.minimum(a['b0'], 12)[:, None], 1)[:, 0], 0)
+    w = (a['b0'] < 13) & (own - D.min(1) > .16)
+    if w.any():
+        a['b0'][w], a['b1'][w], a['w1'][w] = weights(co[w])
+    print('STRAYS', int(m.sum()), int(w.sum()))
+    for k in a:
+        me.attributes[k].data.foreach_set('value', a[k])
+
+
 if __name__ == '__main__':
     reset()
     suit()
@@ -407,6 +436,7 @@ if __name__ == '__main__':
         print('FACES', n)
     else:
         ob = join_all()
+        strays(ob)
         ob.data.calc_loop_triangles()
         n = len(ob.data.loop_triangles)
         print('TRIS', n)

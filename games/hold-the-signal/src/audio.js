@@ -337,6 +337,36 @@ var rndS = Math.random,
         r: 1,
       });
     }
+    /** a voice for each of them: the pack's call, the roller, the burrower, the marksman's string, an egg */
+    howl(k = 1, p = 0) {
+      let f = 330 + rndS() * 90;
+      this.t({ f, f2: f * 1.9, fd: 0.5, d: 0.75, g: 0.13 * k, w: 'sawtooth', fm: 38, fa: 120, p, r: 0.9, a: 0.08 });
+      this.n({ type: 'bandpass', f: 1500, f2: 2600, q: 4, d: 0.7, g: 0.12 * k, p, a: 0.1, r: 0.6 });
+    }
+    curl(k = 1, p = 0) {
+      for (let i = 0; i < 6; i++) this.n({ type: 'bandpass', f: 1500 + i * 230, q: 7, d: 0.04, g: 0.26 * k, p, at: i * 0.05 });
+    }
+    roll(k = 1, p = 0) {
+      this.n({ type: 'bandpass', f: 210 + rndS() * 60, q: 1.4, d: 0.17, g: 0.5 * k, p, a: 0.03 });
+      this.n({ type: 'bandpass', f: 1900, q: 5, d: 0.03, g: 0.13 * k, p });
+    }
+    burrow(k = 1, p = 0) {
+      this.n({ f: 130, f2: 55, d: 0.55, g: 0.75 * k, p, a: 0.12 });
+      this.n({ type: 'bandpass', f: 520 + rndS() * 200, q: 2.5, d: 0.3, g: 0.12 * k, p, a: 0.08 });
+    }
+    wail(k = 1, p = 0, e = 1) {
+      this.t({ f: 190 * e, f2: 74 * e, d: 0.95, g: 0.30 * k, w: 'sawtooth', fm: 17, fa: 60, p, r: 0.8, a: 0.05 });
+      this.n({ type: 'bandpass', f: 820 * e, f2: 260, q: 2.2, d: 0.8, g: 0.34 * k, p, a: 0.04, r: 0.6 });
+    }
+    quill(k = 1, p = 0) {
+      this.t({ f: 520, f2: 130, d: 0.07, g: 0.24 * k, w: 'triangle', p });
+      this.n({ type: 'bandpass', f: 3000, f2: 1200, q: 2, d: 0.11, g: 0.22 * k, p });
+    }
+    pop(k = 1, p = 0) {
+      this.n({ f: 900, f2: 160, d: 0.24, g: 0.6 * k, p, r: 0.4 });
+      this.t({ f: 240, f2: 60, d: 0.13, g: 0.4 * k, w: 'triangle', p });
+      this.n({ type: 'bandpass', f: 1700, f2: 600, q: 3, d: 0.32, g: 0.2 * k, p, at: 0.04 });
+    }
     thunder(t = 1) {
       this.n({
         f: 900,

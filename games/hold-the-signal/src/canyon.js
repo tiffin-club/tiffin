@@ -352,7 +352,7 @@ export async function worldCanyon(gfx, noise) {
   e.nestMat = flesh;
 
   // one light: a white sun low at the far end, everything between it and the eye a shape
-  addSun(e, new Vector3(-0.34, 0.33, -0.88), [1, 0.92, 0.80], 6.2, [0.50, 0.56, 0.62], [0.13, 0.11, 0.10], 0.92, tier);
+  addSun(e, new Vector3(-0.34, 0.33, -0.88), [1, 0.92, 0.80], 6.2, [0.50, 0.56, 0.62], [0.20, 0.17, 0.15], 1.9, tier);
   e.sunDir = [-0.34, 0.33, -0.88];
   setFog(0.0092, 0.030, -3, 0.965, [0.150, 0.158, 0.163], [0.98, 0.90, 0.77]);
   addSky(e, gfx, { top: [0.030, 0.034, 0.041], hor: [0.185, 0.190, 0.192], sun: [1.05, 0.93, 0.76], cA: [0.34, 0.335, 0.33], cB: [0.045, 0.048, 0.055], am: 0.72 }, noise, 0.62);
@@ -393,7 +393,7 @@ export async function worldCanyon(gfx, noise) {
       u.cA.value.setRGB(mix(0.34, 0.07, X), mix(0.335, 0.10, X), mix(0.33, 0.12, X));
       u.cB.value.setRGB(mix(0.045, 0.01, X), mix(0.048, 0.014, X), mix(0.055, 0.018, X));
       u.sunC.value.setRGB(mix(1.05, 0.16, X), mix(0.93, 0.26, X), mix(0.76, 0.32, X));
-      e.envK = 0.62 - 0.3 * X;
+      e.envK = 0.85 - 0.4 * X;
       const g = {};
       for (const n in day) g[n] = Array.isArray(day[n]) ? day[n].map((a, i) => mix(a, dusk[n][i], X)) : mix(day[n], dusk[n], X);
       e.grade = g;

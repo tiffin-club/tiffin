@@ -218,6 +218,19 @@ function skitterClips(i) {
         t.feet(a, h, (f, u) => u);
       },
     },
+    // up on the hind legs, scythes wide, shaking
+    howl: {
+      n: 28,
+      dur: 1.15,
+      f: (a, l) => {
+        let k = smoothstep(0, 0.22, l) * (1 - smoothstep(0.78, 1, l)),
+          w = sinA(l * 95) * 0.05 * k,
+          h = t.body(a, 0.62 * k, w, w * 0.6, 0.86 + 0.26 * k, 0, 0.18 * k);
+        n(a, h, 0.55 * k + w, w * 2, 0, -0.45 * k, 0, 1.2 * k, 0.8 * k);
+        e(a, h, 0.95 * k + w, -0.35 * k, -0.3 * k, 0.75 * k, 0);
+        t.feet(a, h, (f, u) => vec(u.x, u.z < 0 ? 0.42 * k + w : 0, u.z * (1 - 0.1 * k)));
+      },
+    },
     attack: {
       n: 24,
       dur: 0.72,
@@ -670,13 +683,13 @@ function soldierClips(i) {
       } else {
         let p = f.G[13],
           y = vec(0, 0, 1).transformDirection(p);
-        g(5, 'armR', xform(p, t.grip).addScaledVector(y, 0.12).addScaledVector(n, -0.03), vec(0.9, -1, 0.35));
+        g(5, 'armR', xform(p, t.grip).addScaledVector(y, 0.075).addScaledVector(n, -0.03), vec(0.9, -1, 0.35));
         g(
           3,
           'armL',
           xform(p, u.lh || t.fore)
-            .addScaledVector(y, 0.1)
-            .addScaledVector(n, -0.12),
+            .addScaledVector(y, 0.07)
+            .addScaledVector(n, -0.055),
           vec(-0.75, -1, 0.15),
         );
       }
@@ -700,9 +713,11 @@ function soldierClips(i) {
         }
       }
     },
-    r = (f = 0, u = 0, d = 0) => [0.25 + u, 1.7 + d, -0.5 + f * 0.07, 0.02 + f * 0.035, 0.05, 0],
-    o = [0.16, 1.36, -0.5, -0.42, 0.42, 0.1],
-    a = (f, u, d, m, x, g, p) => (y, _) => {
+    // the chest stands SIDE off the line of fire and the rifle turns back onto it
+    SIDE = 0.42,
+    r = (f = 0, u = 0, d = 0) => [-0.056 + u, 1.625 + d, -0.37 + f * 0.05, 0.02 + f * 0.035, SIDE, 0],
+    o = [0.06, 1.45, -0.23, -0.35, 0.55, 0.1],
+    a = (f, u, d, m, x, g, p, q = 0) => (y, _) => {
       let M = _ * TAU,
         C = minA(0.62, (u * f * d) / 2),
         A = (R) => {
@@ -715,10 +730,10 @@ function soldierClips(i) {
         py: sinA(M) * 0.12,
         pz: cosA(M) * 0.03,
         cx: -p,
-        cy: -sinA(M) * 0.16,
+        cy: -sinA(M) * 0.16 - q,
         cz: -cosA(M) * 0.02,
         hx: p * 1.2,
-        hy: sinA(M) * 0.04,
+        hy: sinA(M) * 0.04 + q,
         gun: [g[0] + sinA(M) * 0.02, g[1] + absA(sinA(M)) * 0.025, g[2], g[3] + sinA(M * 2) * 0.02, g[4], g[5] + cosA(M) * 0.03],
         feet: [A(0), A(0.5)],
       });
@@ -740,7 +755,7 @@ function soldierClips(i) {
         cx: -0.1 * m,
         hx: 0.3 * m,
         hy: 0.5 * m,
-        gun: [0.25 - 0.2 * m, 1.66 - 0.32 * m, -0.44, 0.1 + 0.5 * m, 0.5 * m, 0.9 * m],
+        gun: [0.06 - 0.04 * m, 1.6 - 0.3 * m, -0.34, 0.1 + 0.5 * m, 0.5 * m, 0.9 * m],
         feet: [
           [-0.1 * m, 0.06 * m, -0.3 * m],
           [0.12 * m, 0.22 * m, -0.42 * m],
@@ -760,7 +775,7 @@ function soldierClips(i) {
         cx: -0.2 * m + 0.25 * x,
         hx: -0.3 * m + 0.3 * x,
         hy: 0.6 * x,
-        gun: [0.2, 1.45 - 0.1 * x, -0.42, -0.7 * m, 0.5 * x, 0.3 * x],
+        gun: [0.08, 1.45 - 0.1 * x, -0.3, -0.7 * m, 0.5 * x, 0.3 * x],
         feet: [
           [-0.06, 0.34 * m - 0.2 * x, 0.4 * m - 0.2 * x],
           [0.1, 0.3 * m - 0.28 * x, 0.42 * m - 0.25 * x],
@@ -779,9 +794,10 @@ function soldierClips(i) {
           px: -0.05,
           py: -0.32,
           cx: -0.1,
-          cy: 0.3,
+          cy: -0.1,
           hx: 0.1,
-          hy: 0.04 + sinA(d) * 0.03,
+          hz: 0.07,
+          hy: 0.4 + sinA(d) * 0.03,
           gun: r(0, sinA(d) * 0.006, sinA(d * 2) * 0.006),
           feet: l,
         });
@@ -798,9 +814,10 @@ function soldierClips(i) {
           px: -0.05,
           py: -0.32,
           cx: -0.13 + d * 0.03,
-          cy: 0.3 + d * 0.012,
+          cy: -0.1 + d * 0.012,
           hx: 0.12,
-          hy: 0.04,
+          hz: 0.08,
+          hy: 0.4,
           gun: r(d, sinA(u * TAU) * 0.004, d * 0.008),
           feet: l,
         });
@@ -811,14 +828,14 @@ function soldierClips(i) {
       dur: 0.66,
       loop: 1,
       speed: 5.4,
-      f: a(0.66, 5.4, 0.36, 0.3, 0.1, [0.16, 1.44, -0.48, -0.18, 0.42, 0.1], 0.2),
+      f: a(0.66, 5.4, 0.36, 0.3, 0.1, [0.06, 1.46, -0.25, -0.22, 0.55, 0.1], 0.2),
     },
     runfire: {
       n: 24,
       dur: 0.8,
       loop: 1,
       speed: 3.6,
-      f: a(0.8, 3.6, 0.5, 0.2, 0.05, r(0.3), 0.1),
+      f: a(0.8, 3.6, 0.5, 0.2, 0.05, r(0.3), 0.1, SIDE),
     },
     idle: {
       n: 48,
@@ -858,9 +875,9 @@ function soldierClips(i) {
           px: -0.05,
           py: -0.32,
           cx: -0.08 - d * 0.06,
-          cy: 0.3 + d * 0.1,
+          cy: -0.1 + d * 0.2,
           hx: -0.12 * d + 0.1,
-          hy: -0.1 * d,
+          hy: 0.4 - 0.3 * d,
           gun: [m[0] - d * 0.03, m[1] - d * 0.1 + g * 0.03, m[2] + d * 0.03, m[3] + d * 0.35, m[4], m[5] - d * 0.5],
           lh: p,
           feet: l,
@@ -877,9 +894,9 @@ function soldierClips(i) {
           z: d * 0.1,
           px: d * 0.12,
           cx: d * 0.32 - 0.1,
-          cy: 0.3 - d * 0.5,
+          cy: -0.1 - d * 0.3,
           hx: -d * 0.3,
-          hy: d * 0.4,
+          hy: 0.4 + d * 0.2,
           gun: r(d, 0.02, -d * 0.1),
           feet: [
             [-0.06, 0, -0.24 - d * 0.05],
@@ -938,7 +955,7 @@ function soldierClips(i) {
           cx: 0.02 + m,
           hx: -0.05 + sinA(d) * 0.03,
           hy: sinA(d) * 0.05,
-          gun: [0.02, 1.22 + m, -0.42, 1.25, 0, 0],
+          gun: [0.02, 1.32 + m, -0.34, 1.25, 0, 0],
           lh: t.fore,
           feet: [
             [-0.06, 0, -0.42],
@@ -959,7 +976,7 @@ function soldierClips(i) {
           cy: 0.2,
           cx: -0.05,
           hy: 0.5,
-          gun: [0.22, 1.3, -0.42, -0.35, 0.3, 0],
+          gun: [0.16, 1.32, -0.3, -0.35, 0.3, 0],
           arms: [
             [-0.62, 2.1 + sinA(d) * 0.12, 0.15 - cosA(d) * 0.3],
             [t.grip[0] + 0.1, 1.22, -0.32],

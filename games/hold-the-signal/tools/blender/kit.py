@@ -537,8 +537,12 @@ def rows(ob, skin=None):
             me.attributes[k].data.foreach_get('value', (a := np.zeros(len(co), int)))
             sk[:, i] = a
     else:
-        kd, sk0 = skin
-        sk = np.array([sk0[kd.find(Vector(c))[1]] for c in co])
+        # parts that stand in the same place (four guns, six growths) must not take each other's bones:
+        # a thinned vertex still knows its own, and asks only those of its kind
+        kds, sk0 = skin
+        own = np.zeros(len(co), int)
+        me.attributes['b0'].data.foreach_get('value', own)
+        sk = np.array([sk0[kds.get(int(o), kds[None]).find(Vector(c))[1]] for o, c in zip(own, co)])
     v = vi[li]
     P = co[v][:, [0, 2, 1]] * [1, 1, -1]
     N = no[li][:, [0, 2, 1]] * [1, 1, -1]
@@ -549,14 +553,17 @@ def rows(ob, skin=None):
 def write(ob, name, lods=(1, 0.35, 0.1), J=None, extra=None):
     me = ob.data
     base = rows(ob)
-    kd = KDTree(len(me.vertices))
-    for i, v in enumerate(me.vertices):
-        kd.insert(v.co, i)
-    kd.balance()
     sk = np.zeros((len(me.vertices), 3), int)
     for i, k in enumerate(('b0', 'b1', 'w1')):
         me.attributes[k].data.foreach_get('value', (a := np.zeros(len(me.vertices), int)))
         sk[:, i] = a
+    kd = {}
+    for b in (None, *np.unique(sk[:, 0]).tolist()):
+        at = np.arange(len(sk)) if b is None else np.flatnonzero(sk[:, 0] == b)
+        kd[b] = KDTree(len(at))
+        for i in at:
+            kd[b].insert(me.vertices[int(i)].co, int(i))
+        kd[b].balance()
     sets = []
     for r in lods:
         if r == 1:

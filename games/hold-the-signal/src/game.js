@@ -33,7 +33,9 @@ import { POWERS, WeakMarks, power, zoomFov } from './optics.js';
 import { setAniso, loadTex, loadBin, Crowd, plainGeo } from './crowd.js';
 import { text, isKO } from './text.js';
 import { worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { worldCanyon } from './canyon.js';
+import { sacClips, lurkClips, Quills } from './vesk.js';
 import { Fx } from './fx.js';
 
 var { sin: sin, cos: cos, abs: abs, min: min, max: max, PI: PI, exp: exp, hypot: hypot, atan2: atan2, random: rand } = Math,
@@ -124,7 +126,45 @@ var slowmo = 0,
         ['wr', 0, 1.3, 0.1, 0.6, 0.7, [4, 6]],
       ],
     },
+    // rolls shut and comes on like a wheel; a round through the plates drops it, one through the sacs along its side sets it off
+    sac: {
+      hp: 84,
+      sp: 3.6,
+      reach: 2.1,
+      dmg: 58,
+      r: 0.85,
+      n: 36,
+      die: ['dieA', 'dieB'],
+      z: [
+        ['shell', 0, 0, 0.62, 0.56, 0.75, null],
+        ['sac', 0.25, -0.5, 0.72, 0.24, 2, null],
+        ['sac', 0.25, 0.5, 0.72, 0.24, 2, null],
+        ['sac', -0.35, -0.5, 0.7, 0.24, 2, null],
+        ['sac', -0.35, 0.5, 0.7, 0.24, 2, null],
+      ],
+    },
+    // goes under the floor, where only the swell of it shows
+    lurk: {
+      hp: 430,
+      sp: 7.4,
+      reach: 5,
+      dmg: 36,
+      r: 1.2,
+      n: 6,
+      die: ['dieA', 'dieB'],
+      z: [
+        ['shell', 0, 0, 0.7, 0.62, 0.55, null],
+        ['shell', -0.1, 0, 1.6, 0.55, 0.55, null],
+        ['belly', 0.42, 0, 1.3, 0.34, 1.6, null],
+        ['belly', 0.42, 0, 2.2, 0.32, 1.6, null],
+        ['shell', -0.05, 0, 2.5, 0.5, 0.55, null],
+        ['maw', 0, 0, 3.3, 0.55, 1.8, null],
+      ],
+    },
   },
+  // what each of the squad does not carry: 14 pack, 15 tanks, 16 apron, 17 scarf and glass, 18 carbine, 19 cutter, 20 sprayer, 21 long rifle
+  KIT = { grunt: [15, 16, 17, 19, 20, 21], medic: [14, 16, 17, 18, 19, 21], heavy: [14, 15, 17, 18, 20, 21], spotter: [15, 16, 18, 19, 20] },
+  BARREL = { grunt: 'muzzle', medic: 'foam', heavy: 'cutter', spotter: 'long' },
   maskOf = (i) => i.reduce((t, e) => t | (1 << e), 0),
   player = {
     p: vec3(),
@@ -199,7 +239,6 @@ var slowmo = 0,
   foes = [],
   corpses = [],
   squad = [],
-  spits = [],
   grenades = [],
   nests = [],
   pods = [],
@@ -335,7 +374,7 @@ function markWeak() {
     list = [];
   if (k > 0.02) {
     for (let e of foes)
-      if (!e.dead) {
+      if (!e.dead && e.st !== 'bur') {
         let d = hypot(e.x - cam.position.x, e.z - cam.position.z);
         if (d > 130) continue;
         let z = null;
@@ -411,6 +450,7 @@ var foesNear = (i, t, e, n) => {
 };
 function spawn(i, t, e, n = {}) {
   let s = KIND[i];
+  if (i === 'lurk') n = { ...n, st: 'bur', clip: 'sink' };
   if (n.emerge && !kinds[i].clips.emerge) {
     n = {
       ...n,
@@ -452,6 +492,7 @@ function spawn(i, t, e, n = {}) {
     po: 0,
     wait: n.wait || 0,
     tk: 0,
+    perch: n.perch,
   };
   if (r.clip === 'emerge') {
     r.t = 0;
@@ -479,9 +520,13 @@ function wave(i, t) {
 function runQueue() {
   for (let i = queue.length - 1; i >= 0; i--)
     if (queue[i].at <= now) {
-      let t = queue[i].o,
-        e = t.at();
+      let t = queue[i].o;
       queue.splice(i, 1);
+      if (t.do) {
+        t.do();
+        continue;
+      }
+      let e = t.at();
       spawn(t.type || (rand() < (t.sp || 0) ? 'spitter' : 'skitter'), e[0], e[1], t);
     }
 }
@@ -514,7 +559,7 @@ function sever(i, t, e, n, s = 1) {
   fx.blood(h, u, f, e, 0.3, n, 1.6, i.type === 'spitter' ? [0.25, 0.5, 0.05] : void 0);
 }
 function hurtFoe(i, t, e, n, s, r = {}) {
-  if (i.dead) return;
+  if (i.dead || i.st === 'bur') return;
   let o = i.T;
   t *= e ? e[5] : 1;
   i.hp -= t;
@@ -530,12 +575,20 @@ function hurtFoe(i, t, e, n, s, r = {}) {
       sever(i, e, n, s);
     }
   }
-  let a = i.type === 'brute' ? 0.02 : i.type === 'spitter' ? 0.4 : 1;
+  if (i.type === 'sac' && !i.fuse && (r.gib || i.lh.sac > 26)) {
+    // set off: by a round in the right place, or by the one beside it
+    i.fuse = r.gib ? range(0.1, 0.22) : 0.07;
+    i.pl = r.pl;
+    i.hp = max(i.hp, 1);
+    setClip(i, 'swell', 0.001, 0.05);
+    return;
+  }
+  let a = i.type === 'brute' ? 0.02 : i.type === 'spitter' ? 0.4 : i.type === 'lurk' ? 0 : i.type === 'sac' ? 0.35 : 1;
   i.vx += n * 2.1 * a;
   i.vz += s * 2.1 * a;
   {
     // the body goes where the round pushes it: back over its legs from the front, over to one side from the flank
-    let w = (i.type === 'brute' ? 0.05 : i.type === 'spitter' ? 0.5 : i.type === 'flyer' ? 1.3 : 1) * min(1.6, t / 16) * (e && e[3] > 1.1 ? 1.35 : 1),
+    let w = (i.type === 'brute' || i.type === 'lurk' ? 0.05 : i.type === 'spitter' || i.type === 'sac' ? 0.5 : i.type === 'flyer' ? 1.3 : 1) * min(1.6, t / 16) * (e && e[3] > 1.1 ? 1.35 : 1),
       f = -n * sin(i.yaw) - s * cos(i.yaw),
       l = n * cos(i.yaw) - s * sin(i.yaw);
     i.vrx -= f * 4.2 * w;
@@ -546,7 +599,7 @@ function hurtFoe(i, t, e, n, s, r = {}) {
     i.crawl = 1;
   }
   if (i.hp > 0) {
-    if (i.type !== 'flyer' && !i.air && (i.st === 'go' || i.type === 'brute') && i.st !== 'stag' && i.po > (i.type === 'brute' ? 360 : i.type === 'spitter' ? 52 : 22)) {
+    if (i.type !== 'flyer' && !i.air && (i.st === 'go' || i.type === 'brute') && i.st !== 'stag' && i.po > (i.type === 'brute' ? 360 : i.type === 'lurk' ? 150 : i.type === 'spitter' ? 52 : 22)) {
       i.po = 0;
       i.st = 'stag';
       i.ch = i.rr = 0;
@@ -575,7 +628,7 @@ function hurtFoe(i, t, e, n, s, r = {}) {
   if (c.k > 0.12 && rand() < 0.5) {
     snd.screech(c.k, c.p, i.type === 'brute' ? 0.35 : 1);
   }
-  if (r.gib && i.type !== 'brute') {
+  if (r.gib && i.type !== 'brute' && i.type !== 'lurk') {
     for (let f of o.z)
       if (f[6] && rand() < 0.75) {
         sever(i, f, n, s, 1.6);
@@ -622,6 +675,13 @@ function hurtFoe(i, t, e, n, s, r = {}) {
     0.001,
     0.08,
   );
+  if (i.type === 'lurk') {
+    fx.acid(i.x, i.y + 2.6, i.z, 1.6);
+    fx.dust(i.x, i.y, i.z, 4, world.dust);
+    player.shake = max(player.shake, 0.3 * panOf(i.x, i.z).k);
+    snd.wail(panOf(i.x, i.z).k, panOf(i.x, i.z).p);
+    return;
+  }
   if (r.gib) {
     i.vx = n * range(5, 10);
     i.vz = s * range(5, 10);
@@ -655,6 +715,7 @@ function explodeAt(i, t, e, n, s, r = {}) {
       pl: r.pl,
     });
   });
+  for (let a of world.eggs || []) if (!a.burst && hypot(a.x - i, a.z - e) < n) burstEgg(a, 0);
   for (let a of nests)
     if (a.hp > 0 && hypot(a.x - i, a.z - e) < n + 1.5) {
       hurtNest(a, s);
@@ -677,7 +738,7 @@ function raycast(i, t, e, n) {
     },
     r = vec3();
   for (let o of foes) {
-    if (o.dead || (n && n.has(o))) continue;
+    if (o.dead || o.st === 'bur' || (n && n.has(o))) continue;
     let a = o.x - i.x,
       l = o.z - i.z,
       c = a * t.x + l * t.z + (o.y + 1 - i.y) * t.y;
@@ -685,7 +746,7 @@ function raycast(i, t, e, n) {
     let h = i.x + t.x * c - o.x,
       f = i.z + t.z * c - o.z,
       u = i.y + t.y * c - o.y - 1;
-    if (h * h + f * f + u * u > (o.T.r * 2.2) ** 2) continue;
+    if (h * h + f * f + u * u > (o.type === 'lurk' ? 9 : (o.T.r * 2.2) ** 2)) continue;
     let d = sin(o.yaw),
       m = cos(o.yaw);
     for (let x of o.T.z) {
@@ -703,13 +764,18 @@ function raycast(i, t, e, n) {
   }
   for (let o of nests)
     if (o.hp > 0) {
-      let a = raySphere(i, t, r.set(o.x, o.y + 0.9, o.z), 1.5);
+      let a = raySphere(i, t, r.set(o.x, o.y + 1.5, o.z), 2);
       if (a > 0 && a < s.t) {
         s = {
           t: a,
           n: o,
         };
       }
+    }
+  for (let o of world.eggs || [])
+    if (!o.burst && abs(o.z - i.z) < 90) {
+      let a = raySphere(i, t, r.set(o.x, o.y + 0.5 * o.s, o.z), 0.52 * o.s);
+      if (a > 0 && a < s.t) s = { t: a, egg: o };
     }
   for (let o of pods) {
     let a = raySphere(i, t, r.set(o.x, o.y + 1, o.z), 0.9);
@@ -794,7 +860,7 @@ function fireShot() {
         0.15,
         aimDir.z,
         a.z[0] === 'plate' ? 0.1 : 0.8,
-        a.e.type === 'spitter' ? [0.2, 0.42, 0.05] : void 0,
+        a.e.type === 'spitter' ? [0.24, 0.13, 0.03] : void 0,
       );
       if (a.z[0] === 'plate') {
         fx.sparks(l.x, l.y, l.z, -aimDir.x, 0.3, -aimDir.z, 7);
@@ -837,7 +903,14 @@ function fireShot() {
       o = l;
       continue;
     }
-    if (a.n) {
+    if (a.egg) {
+      a.egg.hp -= c;
+      a.egg.fl = 1;
+      fx.blood(l.x, l.y, l.z, -aimDir.x, 0.4, -aimDir.z, 0.7);
+      snd.strike('soft', clamp(1.05 - a.t / 90, 0.25, 1));
+      snd.mark(0);
+      if (a.egg.hp <= 0) burstEgg(a.egg, 1);
+    } else if (a.n) {
       hurtNest(a.n, c);
       fx.acid(l.x, l.y, l.z, 0.3);
       snd.hit(0.7);
@@ -927,6 +1000,19 @@ function hurtNest(i, t) {
     for (let e = 0; e < 12; e++) fx.gib('meat', i.x, i.y + 1, i.z, range(-9, 9), range(4, 12), range(-9, 9), range(1, 3));
     i.m.visible = false;
   }
+}
+/** what is in it comes out as acid when it is shot, and on legs when it is let be */
+function burstEgg(o, shot) {
+  if (o.burst) return;
+  o.burst = 1;
+  world.setEgg(o);
+  let p = panOf(o.x, o.z);
+  snd.pop(0.3 + p.k * 0.7, p.p);
+  fx.acid(o.x, o.y + 0.5, o.z, 1.3);
+  for (let e = 0; e < 5; e++) fx.gib('meat', o.x, o.y + 0.7, o.z, range(-4, 4), range(3, 8), range(-4, 4), range(0.6, 1.5));
+  if (!shot) return;
+  foesNear(o.x, o.z, 3.4, (e) => hurtFoe(e, 60, null, (e.x - o.x) / 3, (e.z - o.z) / 3, { gib: e.type === 'skitter', pl: 1 }));
+  if (hypot(player.p.x - o.x, player.p.z - o.z) < 2.6) hurtPlayer(16, o.x, o.z);
 }
 function hurtPlayer(i, t, e) {
   if (player.dead || (attract && player.hp < 60)) return;
@@ -1019,7 +1105,7 @@ var grid = new Map(),
 function updateFoes(i) {
   grid.clear();
   for (let t of foes) {
-    if (t.dead) continue;
+    if (t.dead || t.st === 'bur') continue;
     let e = gridKey(t.x, t.z),
       n = grid.get(e);
     if (!n) {
@@ -1032,6 +1118,7 @@ function updateFoes(i) {
     if (t.tk) {
       tokens++;
     }
+  for (let t = corpses.length - 1; t >= 0; t--) if ((corpses[t].dt += i) > (corpses[t].type === 'brute' ? 9 : 5.2)) corpses.splice(t, 1);
   for (let t = foes.length - 1; t >= 0; t--) {
     let e = foes[t],
       n = e.T,
@@ -1107,6 +1194,10 @@ function updateFoes(i) {
       u = (a - e.z) / (c + 1e-4);
     e.cd -= i;
     e.t += (i / s.dur) * (s.speed ? clamp(r / s.speed, 0.35, 1.7) : 1);
+    if (e.type === 'lurk') {
+      lurk(e, i, s, o, a, c, h);
+      continue;
+    }
     if (e.st === 'emerge') {
       if (e.t >= 1) {
         e.st = 'go';
@@ -1118,27 +1209,28 @@ function updateFoes(i) {
       e.st = 'go';
       setClip(e, 'run');
     }
+    if (e.fuse && (e.fuse -= i) <= 0) {
+      detonate(e);
+      continue;
+    }
+    if (e.vol && (e.volT -= i) <= 0) quill(e, h, o, a, l);
+    if (e.st === 'howl') {
+      e.vx *= exp(-i * 5);
+      e.vz *= exp(-i * 5);
+      if (e.t >= 1) {
+        e.st = 'go';
+        setClip(e, 'run');
+      }
+      e.x += e.vx * i;
+      e.z += e.vz * i;
+      e.y = world.ground(e.x, e.z) + (e.lift || 0);
+      continue;
+    }
     if (e.st === 'atk') {
       if (!e.hitd && e.t >= s.hit)
         if (((e.hitd = 1), e.type === 'spitter')) {
-          let T = kinds.spitter,
-            S = e.y + 1.8,
-            b = clamp(c / 17, 0.6, 1.6),
-            P = o + (h ? 0 : player.v.x * b * 0.55),
-            B = a + (h ? 0 : player.v.z * b * 0.55);
-          spits.push({
-            x: e.x + f,
-            y: S,
-            z: e.z + u,
-            vx: (P - e.x) / b,
-            vz: (B - e.z) / b,
-            vy: (world.ground(P, B) - S) / b + 6 * b,
-            t: 0,
-            T: b,
-            lx: P,
-            lz: B,
-          });
-          snd.screech(0.4, 0, 0.6);
+          e.vol = 3;
+          e.volT = 0;
         } else if (c < n.reach + (e.type === 'brute' ? 1.6 : 0.7)) {
           if (e.type === 'brute') {
             fx.dust(e.x + f * 3, e.y, e.z + u * 3, 4, world.dust);
@@ -1192,7 +1284,7 @@ function updateFoes(i) {
     }
     let d = f,
       m = u,
-      x = n.sp * (e.crawl ? 0.22 : 1) * (0.9 + e.sd * 0.25) * (e.st === 'stag' ? 0.15 : 1) * (e.slow > 0 ? 0.6 : 1);
+      x = n.sp * (e.crawl ? 0.22 : 1) * (e.type === 'skitter' ? 0.80 + e.sd * 0.52 : 0.9 + e.sd * 0.25) * (e.st === 'stag' ? 0.15 : 1) * (e.slow > 0 ? 0.6 : 1);
     if (e.type === 'flyer') {
       let T = now * 0.7 + e.sd * 40,
         S = 5.5 + e.sd * 4;
@@ -1221,14 +1313,52 @@ function updateFoes(i) {
           setClip(e, 'dive');
         }
       }
+    } else if (e.type === 'sac') {
+      if (e.st === 'curl') {
+        x = 0;
+        if (e.t >= 1) {
+          e.st = 'roll';
+          e.roll = 5;
+          setClip(e, 'roll');
+        }
+      } else if (e.st === 'roll') {
+        x = 11.5;
+        e.roll -= i;
+        if (rand() < i * 14) fx.dust(e.x, e.y, e.z, 0.7, world.dust);
+        if ((e.rum = (e.rum || 0) - i) < 0) {
+          e.rum = 0.16;
+          snd.roll(panOf(e.x, e.z).k, panOf(e.x, e.z).p);
+        }
+        if (c < 2.3 && !e.fuse) {
+          e.fuse = 0.2;
+          setClip(e, 'swell', 0.001, 0.05);
+        } else if (e.roll < 0) {
+          e.st = 'open';
+          e.cd = range(2, 4);
+          setClip(e, 'open', 0.001);
+        }
+      } else if (e.st === 'open') {
+        x = 0;
+        if (e.t >= 1) {
+          e.st = 'go';
+          setClip(e, 'run');
+        }
+      } else if (c < 30 && e.cd < 0) {
+        e.st = 'curl';
+        setClip(e, 'curl', 0.001);
+        snd.curl(panOf(e.x, e.z).k, panOf(e.x, e.z).p);
+        x = 0;
+      }
+      if (e.fuse) x *= 0.4;
     } else if (e.type === 'spitter') {
-      if (c < 24 && e.cd < 0) {
+      if (c < (e.perch ? 52 : 26) && e.cd < 0) {
         e.st = 'atk';
         e.hitd = 0;
         setClip(e, 'attack', 0.001);
         continue;
       }
-      if (c < 11) {
+      if (e.perch && c > 9) x = 0;
+      else if (c < 11) {
         d = -f;
         m = -u;
         x *= 0.8;
@@ -1302,6 +1432,13 @@ function updateFoes(i) {
         setClip(e, 'attack', 0.001);
         continue;
       }
+      if (c > 13 && c < 32 && !e.crawl && rand() < i * 0.02 && !(howls > now)) {
+        howls = now + 1.6;
+        e.st = 'howl';
+        setClip(e, 'howl', 0.001);
+        snd.howl(panOf(e.x, e.z).k, panOf(e.x, e.z).p);
+        continue;
+      }
       if (c > 4.5 && c < 9.5 && b && e.cd < 0 && !e.crawl && rand() < i * 1.2) {
         e.st = 'leap';
         e.vx = (o - f * 1.3 - e.x) / 0.62;
@@ -1330,6 +1467,7 @@ function updateFoes(i) {
     }
     let g = 0,
       p = 0,
+      climb = 0,
       y = (e.x + 512) >> 1,
       _ = (e.z + 1024) >> 1;
     for (let T = -1; T <= 1; T++)
@@ -1345,8 +1483,10 @@ function updateFoes(i) {
               if (j < W * W) {
                 let q = Math.sqrt(j) + 0.01,
                   ot = ((W - q) / W) * (P.T.r > n.r * 1.5 ? 2.5 : 1);
-                g += (B / q) * ot;
-                p += (O / q) * ot;
+                // pressed from behind, the lighter ones use the backs in front as ground
+                if (e.type === 'skitter' && e.sd > 0.45 && !e.crawl && P.type === 'skitter' && B * f + O * u < 0 && c > 3) climb = max(climb, 1 - q / W);
+                g += (B / q) * ot * (e.lift > 0.25 ? 0.35 : 1);
+                p += (O / q) * ot * (e.lift > 0.25 ? 0.35 : 1);
               }
             }
         }
@@ -1364,7 +1504,8 @@ function updateFoes(i) {
         }
       }
     }
-    let M = e.type === 'brute' ? 3 : 7,
+    if (e.type === 'skitter') e.lift = max(0, (e.lift || 0) + (climb > 0.12 ? 4.2 : -2.6) * i * ((e.lift || 0) < 0.95 || climb <= 0.12 ? 1 : 0));
+    let M = e.type === 'brute' ? 3 : e.st === 'roll' ? 1.9 : 7,
       C = d * x + g * 9,
       A = m * x + p * 9;
     e.vx += (C - e.vx) * min(1, i * M);
@@ -1385,62 +1526,231 @@ function updateFoes(i) {
     if (e.type !== 'flyer') {
       let T = world.ground(e.x, e.z),
         S = world.ground(e.x - sin(e.yaw), e.z - cos(e.yaw));
-      e.tx += (atan2(S - T, 1) - e.tx) * min(1, i * 8);
-      e.y = T;
+      e.tx += (atan2(S - T, 1) + (climb > 0.12 ? 0.5 : 0) - e.tx) * min(1, i * 8);
+      e.y = T + (e.lift || 0);
       if (R > 4 && rand() < i * 0.5 * panOf(e.x, e.z).k) {
         fx.dust(e.x, T, e.z, 0.6, world.dust);
       }
     }
   }
-  for (let t = spits.length - 1; t >= 0; t--) {
-    let e = spits[t];
-    e.t += i;
-    e.vy -= 12 * i;
-    e.x += e.vx * i;
-    e.y += e.vy * i;
-    e.z += e.vz * i;
-    fx.p({
-      x: e.x,
-      y: e.y,
-      z: e.z,
-      size: 0.55,
-      life: 0.09,
-      cell: 8,
-      col: [1.2, 3.4, 0.3],
-      add: 1,
-      a: 1,
-    });
-    fx.p({
-      x: e.x,
-      y: e.y,
-      z: e.z,
-      vx: e.vx * 0.1,
-      vz: e.vz * 0.1,
-      size: 0.3,
-      grow: 0.8,
-      life: 0.35,
-      cell: (rand() * 4) | 0,
-      col: [0.35, 0.8, 0.08],
-      a: 0.5,
-      add: 0.3,
-    });
-    if (e.y < world.ground(e.x, e.z) + 0.1 || e.t > 3) {
-      fx.acid(e.x, world.ground(e.x, e.z), e.z, 1);
-      let n = hypot(player.p.x - e.x, player.p.z - e.z);
-      snd.hit(0.8, panOf(e.x, e.z).p);
-      if (n < 2.7) {
-        hurtPlayer(24 * (1 - n / 4), e.x, e.z);
+  quills.update(i, (p, s) => {
+    if (p.y < world.ground(p.x, p.z)) {
+      fx.dust(p.x, p.y, p.z, 0.4, world.dust);
+      return 1;
+    }
+    for (let t of world.circles) if (hypot(p.x - t[0], p.z - t[1]) < t[2] && p.y < world.ground(t[0], t[1]) + 2.6) return snd.strike('plate', panOf(p.x, p.z).k * 0.5, panOf(p.x, p.z).p), 1;
+    if (hypot(p.x - player.p.x, p.z - player.p.z) < 0.6 && p.y > player.p.y && p.y < player.p.y + 2.1) {
+      hurtPlayer(KIND.spitter.dmg / 2, s.by ? s.by.x : p.x, s.by ? s.by.z : p.z);
+      return 2;
+    }
+    for (let t of squad)
+      if (t.hp > 0 && hypot(p.x - t.x, p.z - t.z) < 0.5 && p.y < t.y + 2.1) {
+        t.hp -= 11;
+        t.hit = 0.4;
+        fx.blood(p.x, p.y, p.z, s.v.x * 0.03, 0.2, s.v.z * 0.03, 0.5, [0.2, 0.01, 0.01]);
+        if (t.hp <= 0) downMate(t);
+        return 2;
       }
-      for (let s of squad)
-        if (s.hp > 0 && hypot(s.x - e.x, s.z - e.z) < 2.2) {
-          s.hp -= 26;
-          if (s.hp <= 0) {
-            downMate(s);
-          }
+    return 0;
+  });
+}
+var howls = 0,
+  quills = null,
+  tmpQ = vec3(),
+  tmpR = vec3();
+/** one quill of the three, led by how fast its mark is going */
+function quill(e, mate, x, z, y) {
+  e.vol--;
+  e.volT = 0.13;
+  let T = hypot(x - e.x, z - e.z) / 34,
+    w = 0.25 + T * 0.5;
+  tmpQ.set(e.x - sin(e.yaw) * 1.1, e.y + 1.75, e.z - cos(e.yaw) * 1.1);
+  tmpR.set(x + (mate ? 0 : player.v.x * T * 0.8) + range(-w, w), (mate ? mate.y : y) + 1.15 + range(-w, w) * 0.5, z + (mate ? 0 : player.v.z * T * 0.8) + range(-w, w));
+  quills.throw(tmpQ, tmpR, 34, e);
+  let p = panOf(e.x, e.z);
+  snd.quill(0.25 + p.k * 0.6, p.p);
+  fx.p({ x: tmpQ.x, y: tmpQ.y, z: tmpQ.z, size: 0.5, grow: 2, life: 0.18, cell: (rand() * 4) | 0, col: [0.7, 0.45, 0.2], a: 0.5 });
+}
+/** a roller going up: it takes its own kind with it, which is the use of shooting it early */
+function detonate(e) {
+  e.dead = e.gone = 1;
+  beatKills++;
+  if (e.pl) player.kills++;
+  let near = hypot(player.p.x - e.x, player.p.z - e.z);
+  explodeAt(e.x, e.y + 0.5, e.z, 6, 190, { k: 0.85, pl: e.pl });
+  fx.acid(e.x, e.y + 0.6, e.z, 2);
+  if (near < 5) hurtPlayer(KIND.sac.dmg * (1 - near / 7), e.x, e.z);
+  for (let t of squad)
+    if (t.hp > 0 && hypot(t.x - e.x, t.z - e.z) < 3.6) {
+      t.hp -= 60;
+      if (t.hp <= 0) downMate(t);
+      else t.hit = 0.4;
+    }
+}
+/** The lurker: under, where only the floor tells; a swelling that stops and shakes; then up, a while of blows, and under again. */
+function lurk(e, i, s, x, z, far, mate) {
+  let slot = world.bulge && world.bulge[(e.slot ??= foes.filter((f) => f.type === 'lurk').indexOf(e) & 3)],
+    p = panOf(e.x, e.z);
+  e.up = (e.up || 0) - i;
+  if (e.st === 'bur') {
+    let q = e.warn > 0;
+    if (q) {
+      e.warn -= i;
+      e.vx = e.vz = 0;
+      if (rand() < i * 26) fx.dust(e.x + range(-1.6, 1.6), e.y, e.z + range(-1.6, 1.6), 0.8, world.dust);
+      player.shake = max(player.shake, 0.16 * p.k);
+      if (e.warn <= 0) {
+        e.st = 'emerge';
+        e.up = range(5.5, 8);
+        e.hitd = 0;
+        e.yaw = atan2(e.x - x, e.z - z);
+        setClip(e, 'emerge', 0.001, 0.01);
+        e.bl = 0;
+        snd.boom(0.3 + p.k * 0.3, p.p);
+        snd.wail(0.3 + p.k * 0.6, p.p, 1.25);
+        fx.dust(e.x, e.y, e.z, 5, world.dust);
+        for (let k = 0; k < 9; k++) fx.gib(k % 3 ? 'rock' : 'meat', e.x, e.y + 0.3, e.z, range(-6, 6), range(5, 12), range(-6, 6), range(0.8, 2.2));
+      }
+    } else {
+      // it goes for where they will be
+      let tx = x + (mate ? 0 : player.v.x * 0.7),
+        tz = z + (mate ? 0 : player.v.z * 0.7),
+        l = hypot(tx - e.x, tz - e.z) + 0.01,
+        v = min(e.T.sp, l * 2.4);
+      e.vx += (((tx - e.x) / l) * v + sin(now * 2 + e.sd * 9) * 1.6 - e.vx) * min(1, i * 3);
+      e.vz += (((tz - e.z) / l) * v - e.vz) * min(1, i * 3);
+      e.x += e.vx * i;
+      e.z += e.vz * i;
+      if (rand() < i * 7) fx.dust(e.x, e.y, e.z, 1.1, world.dust);
+      if ((e.rum = (e.rum || 0) - i) < 0) {
+        e.rum = 0.34;
+        snd.burrow(p.k, p.p);
+      }
+      if (l < 1.7 && e.cd < 0) e.warn = 0.95;
+    }
+    e.y = world.ground(e.x, e.z);
+    if (slot) {
+      let h = q ? 0.55 + 0.35 * (1 - e.warn) + 0.05 * sin(now * 50) : 0.46;
+      slot.set(e.x, e.z, slot.z + (h - slot.z) * min(1, i * 5), q ? 1.7 : 1.25);
+    }
+    return;
+  }
+  if (slot) slot.z += ((e.st === 'sink' ? 0 : 0.28) - slot.z) * min(1, i * 5);
+  e.vx = e.vz = 0;
+  if (e.st === 'emerge') {
+    if (!e.hitd && e.t > 0.25) {
+      e.hitd = 1;
+      if (hypot(player.p.x - e.x, player.p.z - e.z) < 2.5) {
+        hurtPlayer(40, e.x, e.z);
+        player.dv.set((player.p.x - e.x) * 7, 0, (player.p.z - e.z) * 7);
+        player.vy = 5;
+        player.air = 1;
+      }
+      for (let t of squad)
+        if (t.hp > 0 && hypot(t.x - e.x, t.z - e.z) < 2.2) {
+          t.hp -= 70;
+          if (t.hp <= 0) downMate(t);
         }
-      spits.splice(t, 1);
+    }
+    if (e.t >= 1) {
+      e.st = 'go';
+      e.cd = 0.4;
+      setClip(e, 'run');
+    }
+  } else if (e.st === 'atk') {
+    if (e.t < 0.42) e.yaw += wrapAngle(atan2(e.x - x, e.z - z) - e.yaw) * min(1, i * 4);
+    if (!e.hitd && e.t >= s.hit) {
+      e.hitd = 1;
+      let hx = e.x - sin(e.yaw) * 3.1,
+        hz = e.z - cos(e.yaw) * 3.1;
+      fx.dust(hx, world.ground(hx, hz), hz, 2.6, world.dust);
+      snd.boom(0.12 + p.k * 0.2, p.p);
+      player.shake = max(player.shake, 0.3 * p.k);
+      if (hypot(player.p.x - hx, player.p.z - hz) < 2) {
+        hurtPlayer(e.T.dmg, e.x, e.z);
+        player.dv.set(-sin(e.yaw) * 12, 0, -cos(e.yaw) * 12);
+      }
+      for (let t of squad)
+        if (t.hp > 0 && hypot(t.x - hx, t.z - hz) < 1.8) {
+          t.hp -= 55;
+          if (t.hp <= 0) downMate(t);
+          else t.hit = 0.4;
+        }
+    }
+    if (e.t >= 1) {
+      e.st = 'go';
+      e.cd = range(0.5, 1.1);
+      setClip(e, 'run');
+    }
+  } else if (e.st === 'sink') {
+    if (e.t >= 1) {
+      e.st = 'bur';
+      e.cd = range(1.2, 2.6);
+      e.warn = 0;
+    }
+  } else {
+    e.yaw += wrapAngle(atan2(e.x - x, e.z - z) - e.yaw) * min(1, i * 2.6);
+    if (e.up < 0 || far > 11) {
+      e.st = 'sink';
+      setClip(e, 'sink', 0.001);
+      snd.burrow(p.k * 1.6, p.p);
+    } else if (far < e.T.reach && e.cd < 0) {
+      e.st = 'atk';
+      e.hitd = 0;
+      setClip(e, 'attack', 0.001);
+      snd.wail(p.k * 0.5, p.p, 1.7);
     }
   }
+}
+/** The valley itself: eggs that wake to a step, chimneys, acid that burns, the gate that falls shut, and what walks far off in the haze. */
+function updateValley(i) {
+  let p = player.p;
+  for (let o of world.eggs) {
+    if (o.burst || abs(o.z - p.z) > 60) continue;
+    let d = hypot(o.x - p.x, o.z - p.z);
+    o.fl = max(0, (o.fl || 0) - i * 5);
+    if (d < 7.5 && !attract && !aboard) o.t += i * (d < 4 ? 1.6 : 1);
+    else o.t = max(0, o.t - i * 0.4);
+    let wake = clamp(o.t / 2.2);
+    world.setEgg(o, sin(now * 1.6 + o.i) * 0.12 + wake * sin(now * 26 + o.i) * 0.7 + o.fl * 0.5);
+    if (wake >= 1) {
+      burstEgg(o, 0);
+      for (let k = 0; k < 2; k++) {
+        let e = spawn('skitter', o.x + range(-0.5, 0.5), o.z + range(-0.5, 0.5), { emerge: 1, hp: 0.5 });
+        if (e) e.s *= 0.66;
+      }
+    }
+  }
+  for (let v of world.vents) {
+    if (abs(v.z - p.z) > 150 || (v.t -= i) > 0) continue;
+    // it coughs, rests, and coughs again
+    v.n = (v.n || 0) + 1;
+    v.t = v.n % 14 ? 0.11 : range(1.4, 3);
+    let k = v.s;
+    fx.p({ x: v.x + range(-0.2, 0.2), y: v.y, z: v.z, vx: 0.9 + range(-0.5, 0.5), vy: range(3.4, 5.2) * k, vz: 0.7 + range(-0.5, 0.5), size: 0.9 * k, grow: 2.3 * k, life: range(2.6, 3.8), cell: (rand() * 4) | 0, col: [0.30, 0.29, 0.25], a: 0.34, drag: 0.8, soft: 1 });
+    if (rand() < 0.5) fx.p({ x: v.x, y: v.y, z: v.z, vx: range(-1, 2), vy: range(4, 7), vz: range(-1, 2), size: 0.07, life: 1.6, cell: 15, col: [1.6, 0.9, 0.3], a: 1, add: 1, g: 2 });
+  }
+  for (let [x, z, r] of world.pools)
+    if (!player.air && hypot(p.x - x, p.z - z) < r * 0.92) {
+      if ((player.burn = (player.burn || 0) - i) < 0) {
+        player.burn = 0.45;
+        hurtPlayer(9, x, z);
+        fx.acid(p.x, p.y, p.z, 0.4);
+        snd.n({ type: 'highpass', f: 3400, d: 0.4, g: 0.12 });
+      }
+    }
+  if (p.z < world.gate - 7 && !world.closing) {
+    world.closing = 0.001;
+    snd.boom(0.5);
+    snd.wail(0.7, 0, 0.5);
+  }
+  if (world.closing && world.shut < 1) {
+    world.setGate(min(1, world.shut + i / 1.9));
+    player.shake = max(player.shake, 0.3 * panOf(world.cx(world.gate), world.gate).k);
+    if (rand() < i * 20) fx.dust(world.cx(world.gate) + range(-9, 9), world.ground(world.cx(world.gate), world.gate), world.gate, 2, world.dust);
+    if (world.shut >= 1) snd.boom(0.7);
+  }
+  if (world.shut > 0.5) p.z = min(p.z, world.gate - 4.4);
 }
 function makeSquad(i, t, e, n) {
   squad = [];
@@ -1468,8 +1778,10 @@ function makeSquad(i, t, e, n) {
       out: s * 0.16,
       fl: 0,
       stim: 0,
-      ...(s === 2 ? { role: 'medic', sd: 0.97, tank: 1, ox: 2.4, oz: 2.8 } : {}),
+      role: 'grunt',
+      ...(s === 2 ? { role: 'medic', tank: 1, ox: 2.4, oz: 2.8 } : s === 1 ? { role: 'heavy', ox: 3.4, oz: -3.4 } : s === 3 ? { role: 'spotter', ox: -4.6, oz: 3.6 } : {}),
     });
+  for (let s of squad) s.mask = maskOf(KIT[s.role]);
 }
 /** Doha: finds who needs foam, goes to them, sprays. True while they have someone to look after. */
 function tend(e, i) {
@@ -1530,7 +1842,7 @@ function tend(e, i) {
     } else t.hp = min(190, t.hp + 38 * i);
     if ((e.puff = (e.puff || 0) - i) < 0) {
       e.puff = 0.035;
-      let a = kinds.soldier.point('muzzle', e.row, e.x, e.y, e.z, e.yaw, vec3()),
+      let a = kinds.soldier.point('foam', e.row, e.x, e.y, e.z, e.yaw, vec3()),
         ty = me ? player.p.y + 1.15 : t.y + (fallen ? 0.3 : 1.2),
         f = 0.34;
       for (let k = 0; k < 2; k++)
@@ -1627,7 +1939,7 @@ function updateSquad(i) {
     if ((e.scan = (e.scan || 0) - i) < 0) {
       e.scan = 0.25 + rand() * 0.2;
       for (let T of foes)
-        if (!T.dead && !T.wait) {
+        if (!T.dead && !T.wait && T.st !== 'bur') {
           let S = hypot(T.x - e.x, T.z - e.z);
           if (S < r) {
             r = S;
@@ -1636,7 +1948,7 @@ function updateSquad(i) {
         }
       e.tg = s;
     }
-    let o = e.tg && !e.tg.dead ? e.tg : null,
+    let o = e.tg && !e.tg.dead && e.tg.st !== 'bur' ? e.tg : null,
       a = !o && boss && boss.on,
       l = !o && !a ? nests.find((T) => T.hp > 0 && hypot(T.x - e.x, T.z - e.z) < 34) : null,
       c = cos(player.yaw * 0.5),
@@ -1711,7 +2023,7 @@ function updateSquad(i) {
         e.mag = 30;
         e.rel = 1.8 * (e.stim > 0 ? STIM.reload : 1);
       }
-      let T = kinds.soldier.point('muzzle', e.row, e.x, e.y, e.z, e.yaw, vec3()),
+      let T = kinds.soldier.point(BARREL[e.role], e.row, e.x, e.y, e.z, e.yaw, vec3()),
         S = o
           ? vec3(o.x + range(-0.5, 0.5), o.y + range(0.5, 1.3), o.z + range(-0.5, 0.5))
           : a
@@ -1726,8 +2038,8 @@ function updateSquad(i) {
       }
       if (rand() < 0.55) {
         if (o) {
-          hurtFoe(o, 6.5, o.T.z[(rand() * 3) | 0], tmpC.x, tmpC.z);
-          fx.blood(S.x, S.y, S.z, tmpC.x, 0.1, tmpC.z, 0.4, o.type === 'spitter' ? [0.2, 0.42, 0.05] : void 0);
+          hurtFoe(o, 6.5, o.T.z[o.type === 'sac' && rand() < 0.85 ? 0 : (rand() * 3) | 0], tmpC.x, tmpC.z);
+          fx.blood(S.x, S.y, S.z, tmpC.x, 0.1, tmpC.z, 0.4, o.type === 'spitter' ? [0.24, 0.13, 0.03] : void 0);
         } else {
           if (a) {
             hurtBoss(1.6, null);
@@ -1950,7 +2262,7 @@ function updatePlayer(i) {
   updateStim(i);
   updateScope(i);
   player.ads += ((input.ads && player.rel <= 0 && !player.shot ? 1 : 0) - player.ads) * min(1, i * 13);
-  player.heat = max(0, player.heat - i * (player.last > 0.4 ? 0.3 : 0.05));
+  player.heat = max(0, player.heat - i * (player.last > 0.3 ? 0.6 : 0.05));
   player.cool -= i;
   player.last += i;
   player.spread *= exp(-i * 6);
@@ -2714,6 +3026,30 @@ var alongPath =
       }
     return i + queue.length;
   },
+  /** a line of them on a crest, black against the haze, that calls before it comes */
+  ridgeLine = (z, n, wait) => {
+    for (let i = 0; i < n; i++) {
+      let e = z + range(-1.6, 1.6),
+        o = spawn('skitter', world.cx(z) + (i - (n - 1) / 2) * range(3.4, 5.2), e, { clip: i % 3 === 1 ? 'howl' : 'idle', wait: wait + rand() * 0.8, yaw: PI + range(-0.3, 0.3) });
+      if (o) o.t = -rand();
+    }
+    for (let i = 0; i < 3; i++) setTimeout(() => !busy && snd.howl(0.4, range(-0.6, 0.6)), 300 + i * 900);
+  },
+  /** a marksman on a shelf of the cliff: the nearest one that is flat enough to stand on */
+  perched = (z, side) => {
+    let c = world.cx(z),
+      floor = world.ground(c + side * world.half(z) * 0.7, z),
+      best = null;
+    for (let d = world.half(z) - 4; d < world.half(z) + 22; d += 0.8)
+      for (let k = -8; k <= 8; k += 4) {
+        let x = c + side * d,
+          y = world.ground(x, z + k),
+          s = abs(world.ground(x + 1, z + k) - y) + abs(world.ground(x, z + k + 1) - y),
+          v = s * 3 + abs(y - floor - 7.5) * 0.35;
+        if (y > floor + 3 && (!best || v < best[2])) best = [x, z + k, v];
+      }
+    return best && spawn('spitter', best[0], best[1], { perch: 1 });
+  },
   reviveSquad = (i) => {
     squad.forEach((t) => {
       if (t.hp <= 0) {
@@ -2782,7 +3118,7 @@ var alongPath =
                 grow: 4,
                 life: 1.1,
                 cell: (rand() * 4) | 0,
-                col: [0.44, 0.28, 0.2],
+                col: [0.30, 0.285, 0.26],
                 a: 0.5,
                 drag: 2,
                 soft: 1,
@@ -2806,13 +3142,15 @@ var alongPath =
       {
         in() {
           this.l = 0;
+          // a few of them stand up on the first crest and call; then the rest come over it
+          ridgeLine(-60, 6, 3.4);
           wave(16, {
-            over: 5,
-            at: () => [world.cx(-45) + range(-22, 22), range(-62, -40)],
+            over: 6,
+            at: () => [world.cx(-66) + range(-24, 24), range(-78, -62)],
           });
           goal = vec3(0, 4, 18);
         },
-        ...clearBeat(15, 'o1'),
+        ...clearBeat(17, 'o1'),
       },
       {
         in() {
@@ -2822,8 +3160,15 @@ var alongPath =
             over: 14,
             at: alongPath(-128, 0.7),
           });
+          perched(-104, 1);
+          this.k = 0;
         },
         up() {
+          if (player.p.z < -24 && !this.k) {
+            this.k = 1;
+            spawn('lurk', world.cx(-78) + 9, -78);
+            for (let i = 0; i < 2; i++) spawn('sac', world.cx(-100) + range(-9, 9), -100 - i * 5);
+          }
           return player.p.z < -80;
         },
       },
@@ -2831,14 +3176,9 @@ var alongPath =
         in() {
           objective('o3');
           say('marta', 'm1c');
-          for (let i = -4; i <= 4; i++) {
-            let t = world.cx(-134) + i * 4.6;
-            spawn('skitter', t, -134 + abs(i) * 0.7, {
-              clip: 'idle',
-              wait: 6.2,
-              yaw: PI,
-            });
-          }
+          ridgeLine(-134, 11, 6.2);
+          perched(-128, 1);
+          perched(-136, -1);
           snd.roar(0.7);
           this.s = 0;
           goal = null;
@@ -2846,9 +3186,25 @@ var alongPath =
         },
         up() {
           if (beatT > 12 && player.hp > STIM.floor) tip('#bo');
+          // the storm of spores comes in over the ridge with them
+          world.spores = this.s === 0 ? 0 : beatT < 34 ? 1 : 0.25;
           if (beatT > 6 && !this.s) {
             this.s = 1;
             say('marta', 'm1d', 3);
+            wave(9, {
+              over: 26,
+              type: 'sac',
+              at: () => [world.cx(-150) + range(-20, 20), range(-160, -146)],
+            });
+            wave(2, {
+              over: 20,
+              type: 'lurk',
+              at: () => [player.p.x + range(-16, 16), player.p.z - 26],
+            });
+            wave(5, {
+              over: 18,
+              do: () => perched(player.p.z - range(20, 44), rand() < 0.5 ? 1 : -1),
+            });
             snd.roar(1);
             wave(170, {
               over: 24,
@@ -2869,6 +3225,7 @@ var alongPath =
       {
         in() {
           reviveSquad();
+          world.spores = 0;
           objective('o0');
           this.t = 0;
           let i = player.p.z - 8;
@@ -2882,8 +3239,8 @@ var alongPath =
         in() {
           say('marta', 'm1e');
           nests = [];
-          [-212, -258, -304].forEach((i, t) => {
-            let e = world.cx(i) + [6, -8, 5][t],
+          world.nestAt.forEach(([off, i]) => {
+            let e = world.cx(i) + off,
               n = world.ground(e, i),
               s = new Mesh(world.nestGeo, world.nestMat);
             s.position.set(e, n - 0.1, i);
@@ -2915,6 +3272,8 @@ var alongPath =
                 spawn('skitter', e.x + range(-3, 3), e.z + range(-3, 3), {
                   emerge: 1,
                 });
+            if (e && abs(e.z - player.p.z) < 62 && rand() < 0.3) spawn('sac', e.x + range(-3, 3), e.z - 5);
+            if (e && e.z < -240 && !e.lk && abs(e.z - player.p.z) < 40) e.lk = spawn('lurk', e.x + 4, e.z + 8);
           }
           if (t[0]) {
             goal = vec3(t[0].x, t[0].y + 2.5, t[0].z);
@@ -2943,6 +3302,13 @@ var alongPath =
               sp: 0.05,
               at: () => [world.cx(-402) + range(-34, 34), range(-424, -396)],
             });
+            wave(8, {
+              over: 14,
+              type: 'sac',
+              at: () => [world.cx(-402) + range(-22, 22), range(-416, -396)],
+            });
+            perched(-380, 1);
+            perched(-376, -1);
           }
           if (this.s && beatT > 9) {
             this.b += i;
@@ -3030,6 +3396,11 @@ var alongPath =
             over: 10,
             type: 'flyer',
             at: alongPath(-620),
+          });
+          wave(12, {
+            over: 16,
+            type: 'sac',
+            at: () => [world.cx(-600) + range(-26, 26), range(-612, -596)],
           });
           for (let i = 0; i < 3; i++)
             wave(1, {
@@ -3328,7 +3699,8 @@ function enterBeat(i, t) {
 function clearAll() {
   foes = [];
   corpses = [];
-  spits = [];
+  quills.clear();
+  if (world && world.bulge) for (let t of world.bulge) t.set(0, 9999, 0, 1);
   grenades = [];
   hazards = [];
   queue = [];
@@ -3410,7 +3782,7 @@ async function loadChapter(i) {
   chapter = i;
   if (i === 3) await queenReady;
   world = await [worldCanyon, worldCity, worldHall][i - 1](gfx, lib.noise);
-  world.dust = i === 1 ? [0.42, 0.27, 0.19] : [0.14, 0.15, 0.17];
+  world.dust = i === 1 ? [0.27, 0.255, 0.235] : [0.14, 0.15, 0.17];
   scene.add(world.group);
   scene.environment = gunScene.environment = world.env;
   scene.environmentIntensity = world.envK;
@@ -3419,8 +3791,8 @@ async function loadChapter(i) {
   gfx.grade(world.grade);
   fx.ground = world.ground;
   fx.gore = world.gore;
-  fx.lit.value.setRGB(...(i === 1 ? [1.2, 0.95, 0.75] : [0.45, 0.52, 0.65]));
-  fx.amb.value.setRGB(...(i === 1 ? [0.45, 0.36, 0.34] : [0.2, 0.24, 0.3]));
+  fx.lit.value.setRGB(...(i === 1 ? [0.95, 0.88, 0.76] : [0.45, 0.52, 0.65]));
+  fx.amb.value.setRGB(...(i === 1 ? [0.30, 0.32, 0.34] : [0.2, 0.24, 0.3]));
   gunSun.color.copy(world.sun.color);
   gunSun.intensity = i === 1 ? 3 : 1.7;
   gunHemi.color.copy(world.hemi.color);
@@ -3444,6 +3816,13 @@ async function loadChapter(i) {
         l = new Mesh(lib.shipG, lib.shipM),
         c = new Mesh(lib.rampG, lib.shipM);
       l.castShadow = true;
+      a.fans = lib.shipJ.fans.map((f, k) => {
+        let m = new Mesh(lib.fanG, lib.shipM);
+        m.position.set(...f);
+        m.turn = k & 1 ? 1 : -1;
+        a.add(m);
+        return m;
+      });
       c.position.set(0, 1.3, -5);
       c.rotation.x = -0.43;
       a.add(l, c);
@@ -3590,8 +3969,8 @@ function autopilot(i) {
   let t = null,
     e = 60;
   for (let f of foes)
-    if (!f.dead && !(f.wait > 0)) {
-      let u = hypot(f.x - player.p.x, f.z - player.p.z) * (f.type === 'spitter' ? 0.8 : 1);
+    if (!f.dead && !(f.wait > 0) && f.st !== 'bur') {
+      let u = hypot(f.x - player.p.x, f.z - player.p.z) * (f.type === 'spitter' ? 0.8 : f.type === 'sac' ? 0.6 : 1);
       if (u < e) {
         e = u;
         t = f;
@@ -3606,7 +3985,7 @@ function autopilot(i) {
     c = nests.find((f) => f.hp > 0 && hypot(f.x - player.p.x, f.z - player.p.z) < 36);
   if (t && !(l && e > 7) && !(c && e > 5)) {
     n = t.x;
-    s = t.y + (t.type === 'spitter' ? 1.4 : t.type === 'brute' ? 1.5 : t.type === 'flyer' ? 0 : 0.9);
+    s = t.y + (t.type === 'spitter' ? 1.4 : t.type === 'brute' ? 1.5 : t.type === 'flyer' ? 0 : t.type === 'lurk' ? 1.4 : t.type === 'sac' ? 0.65 : 0.9);
     r = t.z;
   } else {
     let f = nests.find((u) => u.hp > 0 && hypot(u.x - player.p.x, u.z - player.p.z) < 45);
@@ -4020,6 +4399,7 @@ var crowds = {},
   lastYaw = 0,
   lastPitch = 0,
   drawFoe = (i) => {
+    if (i.st === 'bur') return;
     let t = crowds[i.type];
     i.row = t.row(i.clip, i.t);
     return t.add(i.x, i.y, i.z, i.yaw, (i.dead ? 0 : -i.tx) + i.rx, i.rl, i.s, i.row, i.rB, i.bl, i.fl, i.mask, i.hb, i.ha, i.sd);
@@ -4041,6 +4421,12 @@ function step(i) {
     busy)
   )
     return;
+  for (let t of [ship, ...shuttles])
+    if (t && t.fans) {
+      t.rpm = (t.rpm ?? 6) + (((t === ship && (aboard || t.lift)) || t.fly ? 34 : 5) - (t.rpm ?? 6)) * min(1, i * 0.7);
+      for (let f of t.fans) f.rotation.y += i * t.rpm * f.turn;
+    }
+  if (world.eggs) updateValley(i);
   world.update(i, player.p);
   fx.update(i, cam.position);
   if (boss && boss.on) {
@@ -4082,7 +4468,7 @@ function draw() {
     o = world.sun;
   if (o) {
     if (!o.dir) {
-      o.dir = vec3(...(chapter === 1 ? [-0.55, 0.42, -0.72] : chapter === 2 ? [0.35, 0.75, 0.45] : [-0.82, 0.58, 0.12])).normalize();
+      o.dir = vec3(...(chapter === 1 ? world.sunDir : chapter === 2 ? [0.35, 0.75, 0.45] : [-0.82, 0.58, 0.12])).normalize();
     }
     o.target.position.set(Math.round(n / r) * r, world.ground(n, s), Math.round(s / r) * r);
     o.position.copy(o.target.position).addScaledVector(o.dir, 90);
@@ -4096,7 +4482,7 @@ function draw() {
   for (let a of corpses)
     crowds[a.type].add(
       a.x,
-      a.y - 0.02,
+      a.y - 0.02 - max(0, a.dt - 3.8) * 0.5,
       a.z,
       a.yaw,
       0,
@@ -4114,7 +4500,7 @@ function draw() {
     );
   for (let a of squad) {
     a.row = kinds.soldier.row(a.clip, a.t);
-    kinds.soldier.add(a.x, a.y, a.z, a.yaw, 0, 0, 1, a.row, a.rB, a.bl, a.fl, 0, -1, 0, a.sd);
+    kinds.soldier.add(a.x, a.y, a.z, a.yaw, 0, 0, 1, a.row, a.rB, a.bl, a.fl, a.mask, -1, 0, a.sd);
   }
   if (player.tp) {
     kinds.soldier.add(
@@ -4223,6 +4609,8 @@ async function boot() {
   scene.add(fx.group);
   weak = new WeakMarks();
   scene.add(weak.m);
+  quills = new Quills();
+  scene.add(quills.m);
   fx.onLand = (k, m) => {
     if (k === 'shell') {
       let p = panOf(m.x, m.z);
@@ -4318,6 +4706,8 @@ async function boot() {
     cy: 0,
     glow: 2.4,
   });
+  await t('sac', sacClips, 15, () => Array.from({ length: 15 }, () => n), { max: 40, r: 1.6, cy: 0.6, glow: 1.5 });
+  await t('lurk', lurkClips, 10, () => Array.from({ length: 10 }, () => n), { max: 8, r: 3.6, cy: 1.8, d0: 20, glow: 2.2 });
   await t('brute', bruteClips, 11, (_) => [vec3(0, 1.4, 0), e(_.head), ...s(_), e(_.tail)], {
     max: 14,
     r: 4.6,
@@ -4383,8 +4773,12 @@ async function boot() {
       metal: 0.4,
       glow: 5,
     });
-    lib.shipG = boneGeo(_, quality.lodBias > 1 ? 1 : 0, [0]);
-    lib.rampG = boneGeo(_, 0, [1]);
+    let part = quality.lodBias ? 1 : 0,
+      J = (lib.shipJ = _.J);
+    // the hull, its four ducts and the two door guns are one piece; the ramp and the rotors move
+    lib.shipG = mergeGeometries([boneGeo(_, part, [0]), ...J.fans.map((f) => boneGeo(_, part, [4]).translate(...f)), boneGeo(_, part, [3]).translate(...J.gunR), boneGeo(_, part, [3]).rotateY(PI).translate(...J.gunL)]);
+    lib.rampG = boneGeo(_, part, [1]);
+    lib.fanG = boneGeo(_, part, [2]);
   } catch {}
   await loadChapter(1);
   requestAnimationFrame(frame);

@@ -76,7 +76,7 @@ var { sin: sinW, cos: cosW, abs: absW, min: minW, max: maxW, PI: PI_W, exp: expW
         map: 'vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(1.-.3*uWet);' + (t.heat ? 'if(vBore<-.605) diffuseColor.rgb=vec3(dot(diffuseColor.rgb,vec3(.4)))*vec3(.34,.33,.33)+.012;' : ''),
         rough: 'float roughnessFactor=clamp(.28+.72*gO.g-uWet*.2,.15,1.);',
         emissive: t.heat
-          ? 'totalEmissiveRadiance+=vBore<-.605 ? vec3(1.,.22,.04)*(gO.b*.9+.10*smoothstep(-.62,-.86,vBore))*uHeat*uHeat*2.2 : sdc.rgb*gO.b*uGl*.35;'
+          ? 'totalEmissiveRadiance+=vBore<-.605 ? vec3(1.,.22,.04)*(gO.b*.9+.10*smoothstep(-.62,-.86,vBore))*pow(max(0.,uHeat-.3),2.)*2.4 : sdc.rgb*gO.b*uGl*.35;'
           : 'totalEmissiveRadiance+=sdc.rgb*gO.b*uGl;',
         out: '{ vec3 li=max(vec3(0.),outgoingLight-totalEmissiveRadiance); float Lm=max(li.r,max(li.g,li.b)); outgoingLight=totalEmissiveRadiance+li/(1.+max(0.,Lm-.6)*.8); }',
       },

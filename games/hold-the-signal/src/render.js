@@ -302,9 +302,9 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
        col=(col-.5)*contrast+.5; col=clamp(col,0.,1.);
        float l=dot(col,vec3(.299,.587,.114)); col=mix(vec3(l),col,sat); col=col*mix(vec3(1.),gain.rgb,l)+lift.rgb*(1.-l)*(1.-l);
        col*=1.-vig*smoothstep(.12,1.05,r2*1.5);
-       float dm=dmg*smoothstep(.10,.85,r2*1.6); col=mix(col,vec3(l*.75+.10,.0,.012),dm*.85);
+       float dm=dmg*smoothstep(.30,1.15,r2*1.35+.25*abs(c.y)); col=mix(col,vec3(l*.55+.05,l*.05,l*.05),dm*.62);
        if(hurtAmt>0.){ vec2 q=c*vec2(asp,1.); float a=atan(q.x,q.y); float da=abs(mod(a-hurtDir+3.14159,6.28318)-3.14159); float rr=length(q); float w=smoothstep(.55,.15,da)*smoothstep(.30,.335,rr)*smoothstep(.385,.35,rr); col=mix(col,vec3(1.,.09,.05),w*hurtAmt); }
-       if(stim>0.){ float rim=smoothstep(.07,.74,r2*1.7); vec3 hot=vec3(l*1.02+.05+.10*pulse,l*.20,l*.10); col=mix(col,hot,stim*rim*(.46+.34*pulse)); col=mix(col,clamp((col-.5)*1.10+.5,0.,1.)*vec3(1.08,.965,.92),stim*.8); }
+       if(stim>0.){ float rim=smoothstep(.22,1.15,r2*1.5+.2*abs(c.y)); vec3 hot=vec3(l*.72+.05+.05*pulse,l*.10,l*.06); col=mix(col,hot,stim*rim*(.42+.40*pulse)); col=mix(col,clamp((col-.5)*1.10+.5,0.,1.)*vec3(1.08,.965,.92),stim*.8); }
        if(tired>0.){ col=mix(col,vec3(l)*vec3(.92,.96,1.),tired*.5); col*=1.-tired*.62*smoothstep(.05,.85,r2*1.7); }
        if(scope>0.){ vec2 q=c*vec2(asp,1.); float rr=length(q); float R=min(.43,.44*asp); float e=smoothstep(R,R-.006,rr); float w=max(px.y,.0010);
          vec3 sc=col; float lg=dot(sc,vec3(.299,.587,.114)); sc*=1.+1.5*(1.-smoothstep(0.,.34,lg)); sc=mix(sc,sc*vec3(1.03,1.,.94),.8);
