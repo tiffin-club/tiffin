@@ -75,7 +75,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   // While a turn moves: the works that stood on stage since the last rest go on standing as they are (inplace.ts), and a work
   // new beside the stage is loaded only at rest, so nothing heavy starts under the finger.
   const beside = useRef(new Set<string>()), left = useRef(new Set<string>());
-  if (s === 0) { beside.current = new Set([-1, 0, 1].map((r) => ids[at + r]).filter((x): x is string => x !== undefined)); left.current = new Set(); }
+  if (s === 0) { beside.current = new Set([-1, 0, 1, 2].map((r) => ids[at + r]).filter((x): x is string => x !== undefined)); left.current = new Set(); }
   const put = (v: number): void => { sRef.current = v; setS(v); };
   /** Lays the work `to` away on stage at once, and carries the turn from where it stands onto it. */
   const settle = (to: number, v = 0): void => {
@@ -173,9 +173,10 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   const { w, h } = size;
   const shown: JSX.Element[] = [];
   // Turned on again before it came to rest, a push still shows the work it left first.
-  for (const rel of s < -1 ? [-2, -1, 0, 1] : s > 1 ? [-1, 0, 1, 2] : [-1, 0, 1]) {
+  // The work two on stands unseen with its neighbours, its page loading ahead; only a push turned on again draws it.
+  for (const rel of s < -1 ? [-2, -1, 0, 1, 2] : [-1, 0, 1, 2]) {
     const leaf = leaves[at + rel]; if (!leaf) continue;
-    const pose = leafPose(played, rel, s, way, w, h);
+    const pose = rel === 2 && !(played === 'push' && s > 1) ? null : leafPose(played, rel, s, way, w, h);
     // A neighbour not in the turn is kept, unseen, so its picture is there the moment the turn begins.
     const staged = rel === 0 || beside.current.has(leaf.id) && !left.current.has(leaf.id) ? stagedOf(parent, rel, way) : parent + (left.current.has(leaf.id) ? 1 : 2);
     if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{leaf.node}</Staged.Provider></div>); continue; }
