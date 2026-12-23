@@ -10,15 +10,15 @@
  * (rAF, timers, Date, CSS animations) is held and moved on a frame at a time, each shot when it is ready, so a heavy
  * WebGL page is as smooth as a light one. The last frames fade into the first, so the loop has no seam.
  *
- * Shot by the same clock job as covers and in the same box, a few a tick, once the covers have none waiting, and on half
- * of the covers' day at most, so a page with no picture is never left without one for a loop. pages.loop
+ * Shot on the covers' clock, a few a tick, in a box, a turn and a share of the day of its own (src/make/meter.ts): put
+ * after the covers, it never had a turn, since a twin always has old covers waiting (205 on staging, 2026-12-23). pages.loop
  * says what was made: NULL not tried since the page last changed, '' none (it stands still, or could not be shot twice),
  * else the loop's own mark, which is also its address (?v=), so a new loop is a new address.
  */
 import { held, hold } from '../account/held.js';
 import type { CSideEnv } from '../make/capture.js';
 import { playFor } from '../make/critic.js';
-import { meterOf, SHARES, type MeterEnv } from '../make/meter.js';
+import { roomFor, type MeterEnv } from '../make/meter.js';
 import { COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
 import { animated } from './webp.js';
 
@@ -27,7 +27,7 @@ export const LOOP_FILE = '~loop.webp';
 export const LOOP_W = 240, LOOP_H = 320;
 /** Twenty frames an eighth of a second apart, and four more that fade into the first ones. */
 export const LOOP_FRAMES = 20, LOOP_FADE = 4, LOOP_STEP_MS = 125;
-/** Pages tried in one tick: each keeps the box up to a minute and a half, and covers and looks share its day (src/make/meter.ts). */
+/** Pages tried in one tick: each keeps the box up to a minute and a half, on its own share of the day (src/make/meter.ts). */
 export const LOOPS_PER_TICK = 2;
 /** A page's loop is given this long, and shows at least this much of its screen moving, or it has none. */
 const SHOOT_MS = 90_000, LOOP_MS = 120_000, MOVES = 0.02;
@@ -77,24 +77,16 @@ const bytes = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.c
 /** The page's loop; 'still' where it does not move, null where it could not be shot. A box that did not answer throws. */
 export async function loopOf(env: CSideEnv, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<Uint8Array | 'still' | null> {
   const n = LOOP_FRAMES + LOOP_FADE, on = [{ eval: `__tfOn(${LOOP_STEP_MS})` }, { shot: { qualities: [80, 60], maxChars: 400_000 } }];
-  const played = await playFor(env, 'covers', { html: inFocusBox(withClock(html)), files, steps: [{ eval: '__tfHold()' }, ...Array.from({ length: n }, () => on).flat()], maxMs: SHOOT_MS }, LOOP_MS);
+  const played = await playFor(env, 'loops', { html: inFocusBox(withClock(html)), files, steps: [{ eval: '__tfHold()' }, ...Array.from({ length: n }, () => on).flat()], maxMs: SHOOT_MS }, LOOP_MS);
   const shots = (played ?? []).filter((_, i) => i > 0 && i % 2 === 0);
   if (shots.length !== n || !shots.every((s): s is string => typeof s === 'string' && s.startsWith('/9j/'))) return null;
-  const drawn = (await playFor(env, 'covers', { blank: true, steps: [{ eval: `${DRAW}(${JSON.stringify(shots)},${LOOP_W},${LOOP_H},${LOOP_FADE})` }] }, 40_000))?.[0] as { frames?: unknown[]; moved?: number } | undefined;
+  const drawn = (await playFor(env, 'loops', { blank: true, steps: [{ eval: `${DRAW}(${JSON.stringify(shots)},${LOOP_W},${LOOP_H},${LOOP_FADE})` }] }, 40_000))?.[0] as { frames?: unknown[]; moved?: number } | undefined;
   if (!Array.isArray(drawn?.frames) || !drawn.frames.every((f): f is string => typeof f === 'string')) return null;
   if ((drawn.moved ?? 0) < MOVES) return 'still';
   return animated(drawn.frames.map(bytes), LOOP_W, LOOP_H, LOOP_STEP_MS);
 }
 
 export interface Looped { made: string[]; still: string[]; failed: string[]; left: number; down?: string }
-
-/** Whether the covers' share of the day is not yet half spent (src/make/meter.ts); true where no cap is set. */
-async function room(env: MeterEnv, now: number): Promise<boolean> {
-  const perDay = Math.floor(Number(env.CSIDE_DAY_SECONDS));
-  if (!env.DB || !(perDay > 0)) return true;
-  const m = await meterOf(env.DB, perDay, now).catch(() => null);
-  return !!m && !m.limited.includes('house') && !m.limited.includes('covers') && m.by.covers < perDay * SHARES.covers / 2;
-}
 
 /** Tries up to `n` Lounge pages with tiffin's own cover whose loop was not tried since they last changed, newest posted first. */
 export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket }, since = 0, n = LOOPS_PER_TICK, now = Date.now()): Promise<Looped> {
@@ -105,7 +97,7 @@ export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket }, since = 0,
     .bind(COVER_NAME, since, now - SETTLED_MS).all<{ id: string; updated_at: number }>()).results;
   for (const { id, updated_at } of rows) {
     if (await held(db, 'loop:' + id, now)) continue;
-    if (done.down || done.made.length + done.still.length + done.failed.length >= n || !(await room(env, now))) { done.left++; continue; }
+    if (done.down || done.made.length + done.still.length + done.failed.length >= n || !(await roomFor(env, 'loops', now))) { done.left++; continue; }
     // Kept only where the page is still the one that was shot: changed meanwhile, it waits for its next turn.
     const say = (loop: string): Promise<unknown> => db.prepare('UPDATE pages SET loop = ? WHERE id = ? AND loop IS NULL AND updated_at = ?').bind(loop, id, updated_at).run();
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();

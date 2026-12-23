@@ -130,6 +130,7 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
   it('counts each use on its own: the covers\' clock stops at its share and the making still runs', async () => {
     const w = world('10000');
     expect(useOf('covers')).toBe('covers');
+    expect(useOf('loops')).toBe('loops');
     expect(useOf('run_ab12')).toBe('make');
     expect(useOf('look-run_ab12')).toBe('make');
     expect(useOf('make-tr_1-1797000000')).toBe('keep');
