@@ -545,7 +545,7 @@ export const SAID: Record<string, string> = {
   BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 6 MB.',
-  BAD_ASSET: 'Each asset needs a path with one of the extensions listed (folders allowed, such as img/pic.jpg; no .., no leading /, no empty folder), named once, and an https address or base64.',
+  BAD_ASSET: 'Each asset needs a path with one of the extensions listed (folders allowed, such as img/pic.jpg; no .., no leading /, no empty folder), named once, and an https address with no port of its own, or base64.',
   ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
   ASSET_TOO_BIG: 'An asset is over 16 MB, or the page with all of them over 30 MB. ' + COMPRESS + '.',
   BAD_COVER: 'The cover must be one of the assets, by name.',
