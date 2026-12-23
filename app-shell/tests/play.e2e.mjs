@@ -193,6 +193,15 @@ try {
   await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
+  // A mouse that only passes over an edge, nothing pressed, moves nothing (owner 12-23: the work before lay over the game being played and stayed).
+  const onScreen = () => app.evaluate(() => document.elementFromPoint(innerWidth / 2, 420)?.getAttribute('title'));
+  const playing = await onScreen();
+  for (const x of [386, 4]) {
+    await app.mouse.move(200, 420); await app.mouse.move(x, 420, { steps: 6 }); await app.mouse.move(x + 2, 424); await app.mouse.move(200, 420);
+    await app.waitForTimeout(300);
+    if ((await onScreen()) !== playing) fail(`a mouse passing over the edge at ${x} laid ${await onScreen()} over ${playing}`);
+    if ((await app.locator('.player-stage iframe').count()) > 1) fail('a mouse passing over an edge loaded another work');
+  }
   await app.keyboard.press('Control+ArrowRight');
   await named('pour').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);

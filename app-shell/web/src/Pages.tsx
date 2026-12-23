@@ -731,10 +731,13 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
  * sweep from the screen's edge to the next or previous work (owner 2026-12-19); the page keeps every other touch.
  */
 function Edge({ side, onHand }: { side: 'left' | 'right'; onHand: (m: Said) => void }): JSX.Element {
-  const sweep = useRef(sweeper());
+  const sweep = useRef(sweeper()), told = useRef(onHand); told.current = onHand;
+  /** Taken away unreleased (the system took the pointer, or a sheet came over the stage and the edge went): the turn goes back where it began. */
+  const lost = (): void => { const d = sweep.current.cancel(); if (d) told.current({ tiffin: 'release', ...d }); };
+  useEffect(() => lost, []);
   return <div className="edge" data-side={side} aria-hidden="true"
-    onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); sweep.current.start(e.clientX, e.clientY, e.timeStamp); }}
+    onPointerDown={(e) => { if (!e.isPrimary || e.button !== 0) return; e.currentTarget.setPointerCapture?.(e.pointerId); sweep.current.start(e.clientX, e.clientY, e.timeStamp); }}
     onPointerMove={(e) => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d) onHand({ tiffin: 'drag', ...d }); }}
     onPointerUp={(e) => { const d = sweep.current.end(e.timeStamp); if (d) onHand({ tiffin: 'release', ...d }); }}
-    onPointerCancel={() => { const d = sweep.current.cancel(); if (d) onHand({ tiffin: 'release', ...d }); }} />;
+    onPointerCancel={lost} onLostPointerCapture={lost} />;
 }
