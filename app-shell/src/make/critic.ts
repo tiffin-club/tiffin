@@ -519,7 +519,8 @@ export const FIX_SAYS: Record<string, string> = {
   CANVAS_SCALE: 'set the canvas\'s width and height to its box times min(devicePixelRatio, 2), and again when the box changes (with three.js: renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) and renderer.setSize(w, h, false))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
-  ELSEWHERE: ON_IPHONE + ' On an iPhone this page showed a screen that sends the person elsewhere in place of the work',
+  // What opened four finished works made for Chrome's HTML-in-Canvas (Droste, Swarm, Event Horizon, Jelly, 12-23) was one word.
+  ELSEWHERE: ON_IPHONE + ' On an iPhone this page showed a screen that sends the person elsewhere in place of the work. A finished work made for Chrome\'s HTML-in-Canvas may need no more than its own check of the device let go (in Unsupported.gate, computerOnly: false): tiffin gives an iPhone a stand-in for HTML-in-Canvas, so change that alone, send it again and have it seen on a phone',
   GLASS: 'take it out: a small blurred glass control is the app\'s own material, and a page that wears it passes for tiffin; give the control the page\'s own look',
   CHROME: 'take it out: the app alone draws its header, its ✕, the page dots, the arrows that turn pages and its blurred glass controls; the page draws only its subject, its own controls in its own look',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',

@@ -118,6 +118,19 @@ describe('the phone first, and never the same look twice', () => {
   });
 });
 
+describe('a page kept without being played says why, first, so "unchecked" is read neither as a pass nor as a fault', () => {
+  it('where tiffin\'s browser gave no answer, as six heavy works handed over on 12-23', async () => {
+    const w = world(), CSIDE = { fetch: async () => new Response('', { status: 504 }) } as unknown as Fetcher;
+    const [m, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE } as never, 'g_1', up(GOOD), fetch, 'person');
+    expect(status).toBe(200);
+    expect((m as { advice: string[] }).advice[0]).toMatch(/^kept without being played first: tiffin's own browser gave no answer for it.*change nothing for this.*open it on their phone/);
+  });
+  it('and says nothing of it where the page was played', async () => {
+    const w = world(), [m] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: box().CSIDE } as never, 'g_1', up(GOOD), fetch, 'person');
+    expect(((m as { advice?: string[] }).advice ?? []).join()).not.toContain('without being played');
+  });
+});
+
 describe('a day\'s budget: past it the page goes up unchecked, and is looked at as soon as the day has room', () => {
   // The upload stamps its due day with Date.now(): the test's clock is the system's too, or the test turns on the calendar (it broke on 2026-12-20).
   afterEach(() => { vi.restoreAllMocks(); });
@@ -130,6 +143,7 @@ describe('a day\'s budget: past it the page goes up unchecked, and is looked at 
     expect(status).toBe(200);
     const id = (m as { id: string }).id;
     expect(b.n.calls).toBe(0);
+    expect((m as { advice: string[] }).advice[0]).toMatch(/^kept without being played first: .*as much as it may today, and plays this page by itself.*change nothing for this/);
     expect(w.raw.prepare('SELECT unchecked, look_due FROM page_meta WHERE page_id = ?').get(id)).toEqual({ unchecked: 1, look_due: expect.any(Number) });
     // The same day, still past the budget: nothing reaches the box, and it keeps its place.
     expect(await lookDue(env(100), 4, clock.t)).toMatchObject({ looked: [], deferred: true });

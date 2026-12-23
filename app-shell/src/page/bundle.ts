@@ -500,7 +500,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
-    advice = [...advice, ...seen.faults.map((f) => f.says)];
+    advice = [...(seen.unseen ? [seen.unseen] : []), ...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
     judged = seen.gates;

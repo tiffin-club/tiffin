@@ -48,8 +48,19 @@ export const heldBy = (_by: string): Hold => 'advise';
 /** How the played look holds a page, by its maker: what never plays refuses it, for every maker alike. */
 export const playedBy = (_by: string): Hold => 'block';
 
+/**
+ * Why a page went up without being played, said to its agent: "unchecked" alone read as a pass, or as something to fix
+ * (six heavy works handed over on 12-23 were kept so, and nothing said why). None of it is a fault of the page.
+ */
+const UNSEEN = {
+  day: 'kept without being played first: tiffin has played as much as it may today, and plays this page by itself once there is room',
+  person: 'kept without being played first: this person\'s pages were played as often as they may be in one day',
+  silent: 'kept without being played first: tiffin\'s own browser gave no answer for it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone)',
+};
+const OPEN_IT = '; nothing is known to be wrong with it, so change nothing for this: ask the person to open it on their phone and see that it plays';
+
 /** What `played` found, and how: `deferred` when the day's C-Side budget was spent, `reused` when the same upload was looked at before. */
-export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; deferred?: boolean; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices }
+export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; /** Why it was not played, in words for the agent that sent it. */ unseen?: string; deferred?: boolean; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices }
 
 /**
  * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
@@ -72,13 +83,13 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   const hash = await lookKey(html, files);
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
-  if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, deferred: true, devices: devicesOf(null) };
-  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
+  if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.day + OPEN_IT, deferred: true, devices: devicesOf(null) };
+  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, devices: devicesOf(null) };
   const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);
   const gates = verdictOf({ html, look });
-  if (!look) return { faults: [], looked: false, gates, devices: devicesOf(null) };
+  if (!look) return { faults: [], looked: false, gates, unseen: UNSEEN.silent + OPEN_IT, devices: devicesOf(null) };
   const devices = devicesOf(look);
   // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
   // Every page is held to what never plays (verdict.ts keepable), whoever made it, and to nothing more.
