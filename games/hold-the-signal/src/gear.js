@@ -1,4 +1,4 @@
-import { Color, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { CircleGeometry, Color, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { loadBin } from './crowd.js';
 import { Gait, Leg } from './legs.js';
 import { boneGeo, loadCNO, ormMat } from './world.js';
@@ -296,6 +296,8 @@ export function standWalker(x, z, yaw = 0, hp = 2600) {
   const g = new Group(), w = { kind: 'walker', x, z, yaw, vx: 0, vz: 0, hp, max: hp, heat: 0, g, n: 0, up: 0.3, bob: 0 };
   w.body = part('walker', 0, 0, 0, 0, g);
   w.guns = J.guns.map((p) => part('cannon', ...p, 0, w.body));
+  w.dials = DIALS.map(dial);
+  w.body.add(...w.dials);
   w.legs = legsW.map(() => ['thigh', 'shin', 'foot'].map((k) => { const m = part(k, 0, 0, 0, 0, g); m.matrixAutoUpdate = false; return m; }));
   w.gait = new Gait(legsW.map((l) => [l.f.x, 0.3, l.f.z]), { stride: 1.15, lift: 0.55, time: 0.27, land: (p) => { snd.n({ f: 150, d: 0.13, g: ride === w ? 0.42 : 0.2 }); snd.t({ f: 62, f2: 38, d: 0.1, g: 0.3 }); if (ride === w) w.jolt = 1; fx.dust(p.x, p.y - 0.3, p.z, 1, world.dust); } });
   world.group.add(g);
@@ -316,6 +318,28 @@ export function mount(w) {
   snd.click(400);
 }
 const thighR = v3(0, 0, -1), Qa = new Quaternion();
+/** the four gauges on the dash, over the baked ones: heat, hull, rockets, and the pulse of the beacon */
+const DIALS = [[-0.4, 1], [-0.14, 0], [0.14, 0], [0.4, 1]];
+let dialG;
+function dial([x, warm]) {
+  const m = new Mesh(dialG ||= new CircleGeometry(0.086, 40), new ShaderMaterial({
+    uniforms: { v: { value: 0 }, c: { value: warm ? new Color(1.5, 0.62, 0.16) : new Color(0.35, 1.1, 1.25) } },
+    vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 u; uniform float v; uniform vec3 c;
+      float band(float d,float w){ float f=fwidth(d); return 1.-smoothstep(w-f,w+f,abs(d)); }
+      void main(){ float r=length(u), a=atan(u.x,u.y)/2.4, k=a*.5+.5, on=step(abs(a),1.);
+        vec3 o=vec3(.012,.014,.016)+c*.03*(1.-r);
+        o+=vec3(.05,.052,.055)*smoothstep(.86,.9,r)*(.6+.4*u.y);
+        o+=c*.10*band(r-.68,.07)*on+c*.8*band(r-.68,.07)*on*step(k,v);
+        float t=abs(fract(k*8.+.5)-.5)/8.*4.8*r; o+=vec3(.35)*band(t,.018)*band(r-.5,.06)*on;
+        float n=(v*2.-1.)*2.4; vec2 d=vec2(sin(n),cos(n)); float s=clamp(dot(u,d),0.,.52); o+=vec3(.9)*band(length(u-d*s),.026);
+        o+=vec3(.12)*(1.-smoothstep(.09,.11,r));
+        gl_FragColor=vec4(o,1.); }`,
+  }));
+  m.position.set(x, 0.876, -0.728);
+  m.lookAt(x, 0.876 + 0.581, -0.728 + 0.814);
+  return m;
+}
 /** parts were built along −Z from their own origin */
 function limb(m, a, b) {
   Qa.setFromUnitVectors(thighR, A.subVectors(b, a).normalize());
@@ -328,6 +352,7 @@ function poseWalker(w, dt) {
   w.g.rotation.set(0, w.yaw, 0);
   w.g.updateMatrix();
   w.gait.update(dt, w, world.ground);
+  if (ride === w) [w.heat, w.hp / w.max, 1 - clamp((w.rk || 0) - now), 0.5 + 0.4 * sin(now * 5) * exp(-((now * 0.8) % 1) * 3)].forEach((x, i) => (w.dials[i].material.uniforms.v.value += (clamp(x) - w.dials[i].material.uniforms.v.value) * min(1, dt * 9)));
   w.body.position.set(0, H - low - w.jolt * 0.05 + sin(now * 2.2) * 0.015, 0);
   w.body.rotation.set(w.wreck ? 0.18 : clamp((w.vx * sin(w.yaw) + w.vz * cos(w.yaw)) * 0.008, -0.06, 0.06), 0, w.wreck ? 0.3 : w.jolt * 0.008, 'YXZ');
   w.body.updateMatrix();
@@ -396,7 +421,13 @@ export function manDoor() {
   player.rel = 0;
 }
 export const leaveRide = () => (ride = null);
-const eyeP = v3();
+const aimD = v3(), aimQ = new Quaternion();
+/** the line of sight as the gun on its pin has it: the ship banks, the gun does not lag behind */
+function doorAim() {
+  const c = cos(player.pitch);
+  aimD.set(-sin(player.yaw) * c, sin(player.pitch), -cos(player.yaw) * c).applyQuaternion(aimQ.copy(ship.quaternion).invert());
+  return [atan2(aimD.z, -aimD.x), Math.asin(clamp(aimD.y, -1, 1))];
+}
 /** where the eye is while riding */
 export function rideEye(out) {
   if (ride.kind === 'walker') {
@@ -404,14 +435,16 @@ export function rideEye(out) {
     return out.set(0, 1.42, 0.42).applyMatrix4(ride.body.matrixWorld);
   }
   ship.updateMatrixWorld();
-  const l = player.yaw - ship.rotation.y;
-  return out.set(-1.62 + sin(l) * 0.75, 2.86 - player.pitch * 0.3, cos(l) * 0.75).applyMatrix4(ship.matrixWorld);
+  // the eye swings round the gun's own pin, so the barrel stays under the cross wherever it points
+  const [l, p] = doorAim(), h = 0.98 * cos(p) + 0.57 * sin(p);
+  const g = ship.gunL.position;
+  return out.set(g.x + cos(l) * h, g.y + 0.57 * cos(p) - 0.98 * sin(p), g.z - sin(l) * h).applyMatrix4(ship.matrixWorld);
 }
 export function holdDoor() {
   const l = clamp(wrap(player.yaw - ship.rotation.y - PI / 2), -1.05, 1.05);
   player.yaw = ship.rotation.y + PI / 2 + l;
-  player.pitch = clamp(player.pitch, -0.95, 0.55);
-  if (ship.gunL) ship.gunL.rotation.set(0, l, -player.pitch, 'YZX');
+  player.pitch = clamp(player.pitch, -0.72, 0.5);
+  if (ship.gunL) { const [a, p] = doorAim(); ship.gunL.rotation.set(0, a, -p, 'YZX'); }
 }
 /** both ridden guns: a heavy round, no magazine, a barrel that gets too hot */
 export function rideFire() {

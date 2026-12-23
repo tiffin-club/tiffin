@@ -155,7 +155,7 @@ function stretches(e, geo, mat, list, shadow) {
 export async function worldCanyon(gfx, noise) {
   let sd = 4177;
   const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, between = (a, b) => a + (b - a) * rnd();
-  const tier = gfx.t, lod = tier.lodBias > 1 ? 1 : 0;
+  const tier = gfx.t, lod = tier.lodBias ? 1 : 0;
   const e = { group: new Group(), circles: [], cx, half, eggs: [], vents: [], pools: [], gate: GATE };
 
   // what grows, decided before the ground is made because the ground is flesh round it

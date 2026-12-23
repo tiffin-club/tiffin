@@ -281,15 +281,15 @@ const CH1 = () => [
         setGoal(null);
         clearQueue();
         quietNow();
-        const x = world.cx(-590) - 4, z = -590, y = world.ground(x, z);
+        const x = world.cx(-556) + 6, z = -556, y = world.ground(x, z);
         const N = showNera({ x, y, z, yaw: PI * 0.62, s: 1.5, crack: 0.7, quiet: 1, look: { x: x - 40, y: 8, z: z - 30 } });
         N.walkTo = 1;
         snd.wail(0.5, 0, 0.5);
         const p = player.p.clone();
         radio.say('a14', { wait: 2.4 });
         shoot([
-          { d: 3.2, f: (k) => [[p.x, p.y + 2.1, p.z], [x, y + 6.5, z], mix(38, 21, smooth(0, 1, k))], end: () => { N.look = player.p; snd.wail(0.9, 0, 0.75); } },
-          { d: 2.6, f: (k) => [[p.x, p.y + 2.1, p.z], [x, y + 8, z], mix(15, 12.5, k)] },
+          { d: 3.2, f: (k) => [[p.x, p.y + 2.1, p.z], [nera.x, nera.y + 6, nera.z], mix(44, 25, smooth(0, 1, k))], end: () => { N.look = player.p; snd.wail(0.9, 0, 0.75); } },
+          { d: 2.6, f: (k) => [[p.x, p.y + 2.1, p.z], [nera.x, nera.y + 7, nera.z], mix(17, 14, k)] },
         ], () => (this.k = 1));
         if (attract) this.k = 1;
       }
@@ -382,9 +382,11 @@ const CH2 = () => [
       radio.say('b2', { wait: 5 });
       shoot([{ d: 3.8, f: (k) => [[mix(-6, -2.5, k), mix(11.5, 8.6, k), 50.5], [mix(3, 1, k), mix(4.6, 3.2, k), 0], 50] }, { d: 2.2, f: (k) => [[7.9, 1.2, 14.6 - k * 0.4], [7.2, 2.4, 3], 40] }]);
       wave(8, { over: 1, at: () => [range(-12, 12), -64] });
-      wave(120, { over: 28, pow: 0.85, sp: 0.06, at: () => [range(-15, 15), range(-108, -86)] });
+      wave(170, { over: 34, pow: 0.85, sp: 0.07, at: () => [range(-15, 15), range(-108, -86)] });
+      // rolled down the middle of the street, for whoever is watching the crowd and not the ground
+      later(16, () => wave(5, { over: 6, type: 'sac', at: () => [range(-9, 9), -90] }));
     },
-    up() { return beatKills >= K(104) || (beatT > 30 && !foesLeft()); },
+    up() { return beatKills >= K(150) || (beatT > 36 && !foesLeft()); },
   },
   {
     in() {
@@ -392,28 +394,28 @@ const CH2 = () => [
       reviveSquad();
       radio.say('b7');
       radio.say('b3', { wait: 1.5 });
-      wave(30, { over: 14, at: () => [range(-14, 14), range(-100, -80)] });
+      wave(44, { over: 18, at: () => [range(-14, 14), range(-100, -80)] });
       wave(16, { over: 14, type: 'flyer', at: () => [range(-30, 30), -60] });
       this.l = this.r = 0;
     },
     up() {
       // what he says comes true a few seconds after he says it
-      if (beatT > 5 && !this.l) { this.l = 1; wave(52, { over: 14, sp: 0.05, at: () => [-34 - range(0, 12), range(-18, 2)] }); radio.say('b4', { wait: 5 }); }
+      if (beatT > 5 && !this.l) { this.l = 1; wave(66, { over: 15, sp: 0.05, at: () => [-34 - range(0, 12), range(-18, 2)] }); radio.say('b4', { wait: 5 }); }
       if (beatT > 14 && !this.r) { this.r = 1; radio.say('b5', { urgent: 1 }); }
-      if (beatT > 18 && this.r === 1) { this.r = 2; wave(52, { over: 16, sp: 0.05, at: () => [34 + range(0, 12), range(-18, 2)] }); radio.say('b6', { wait: 5 }); }
-      return this.r > 1 && (beatKills >= K(120) || (beatT > 30 && !foesLeft()));
+      if (beatT > 18 && this.r === 1) { this.r = 2; wave(66, { over: 17, sp: 0.05, at: () => [34 + range(0, 12), range(-18, 2)] }); radio.say('b6', { wait: 5 }); }
+      return this.r > 1 && (beatKills >= K(162) || (beatT > 34 && !foesLeft()));
     },
   },
-  supplies(() => 5.5, () => -0.5, 'b7'),
+  supplies(() => -3.5, () => 9, 'b7'),
   {
     in() {
       objective('o8', '1 / 3');
       radio.say('b8');
       radio.say('b9', { wait: 4 });
       later(3.4, () => { snd.roar(1); wave(3, { over: 14, type: 'brute', at: () => [range(-10, 10), -80] }); });
-      wave(80, { over: 28, sp: 0.08, at: () => [range(-15, 15), range(-104, -80)] });
+      wave(110, { over: 34, sp: 0.09, at: () => [range(-15, 15), range(-104, -80)] });
     },
-    up() { return beatT > 8 && ((beatKills >= K(72) && !foes.some((i) => !i.dead && i.type === 'brute')) || (beatT > 22 && !foesLeft())); },
+    up() { return beatT > 8 && ((beatKills >= K(98) && !foes.some((i) => !i.dead && i.type === 'brute')) || (beatT > 22 && !foesLeft())); },
   },
   {
     in() {
@@ -429,8 +431,8 @@ const CH2 = () => [
       port.left = this.t -= i;
       const ask = this.t < 41 && this.t > 0;
       objective(ask ? 'o13' : 'o8', ceil(max(0, this.t)));
-      if ((this.c -= i) < 0 && this.t > 5 && foesLeft() < K(190)) {
-        this.c = 0.32;
+      if ((this.c -= i) < 0 && this.t > 5 && foesLeft() < K(205)) {
+        this.c = 0.3;
         const t = (rand() * 4) | 0, e = t === 0 ? [-34, range(-18, 4)] : t === 1 ? [34, range(-18, 4)] : [range(-15, 15), range(-100, -78)];
         for (let n = 0; n < 2; n++) spawn(rand() < 0.07 ? 'spitter' : rand() < 0.08 ? 'flyer' : 'skitter', e[0] + range(-3, 3), e[1] + range(-3, 3));
         if (rand() < 0.012) spawn('brute', range(-8, 8), -84);

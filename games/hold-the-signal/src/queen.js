@@ -120,7 +120,7 @@ export function stepQueen(dt) {
     // the light she carries is the only one that moves
     world.key.position.copy(q.core);
     world.key.color.setRGB(0.4, 0.9, 1);
-    world.key.intensity = q.hide ? 0 : (q.shells ? 14 : 60) * (q.kneel > 0.5 ? 0.15 : 1) * (0.85 + 0.15 * sin(now * 13));
+    world.key.intensity = q.hide ? 0 : (q.shells ? 30 : 74) * (q.kneel > 0.5 ? 0.15 : 1) * (0.85 + 0.15 * sin(now * 13));
   }
 }
 export function drawQueen() {

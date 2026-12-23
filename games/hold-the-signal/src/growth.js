@@ -33,7 +33,7 @@ const field = (geo, mat, list, shadow = true) => {
 };
 const dice = (n) => { let s = n; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return [r, (a, b) => a + (b - a) * r()]; };
 const kit = async (gfx, noise) => {
-  const [life, T] = await Promise.all([loadBin('life'), loadCNO('life')]), lod = gfx.t.lodBias > 1 ? 1 : 0;
+  const [life, T] = await Promise.all([loadBin('life'), loadCNO('life')]), lod = gfx.t.lodBias ? 1 : 0;
   return { ...living(T, noise), L: (b) => boneGeo(life, lod, [b]) };
 };
 

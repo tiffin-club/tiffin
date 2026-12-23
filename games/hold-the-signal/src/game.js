@@ -340,6 +340,8 @@ function drawHud(i) {
       n = -n;
       s = -1;
     }
+    // the radio speaks from the top of a phone
+    if (TOUCH && innerHeight > innerWidth) s = min(s, 0.6);
     let r = max(abs(n) / 0.86, abs(s) / 0.72, 1);
     n /= r;
     s /= r;
@@ -443,6 +445,8 @@ function drawMates() {
     }
     // on a phone the lower part of the screen belongs to the thumbs
     if (TOUCH && s < -0.1) s = max(s, -0.1 * max(1, abs(n)));
+    // the radio speaks from the top of a phone
+    if (TOUCH && innerHeight > innerWidth) s = min(s, 0.6);
     // and on a desk its corner belongs to the buttons
     if (!TOUCH && s < -0.5 && n > 0.05) s = -0.5;
     let r = max(abs(n) / 0.88, abs(s) / 0.7, 1);
@@ -1041,7 +1045,7 @@ function hurtPlayer(i, t, e) {
   if (player.dash > 0) {
     i *= 0.15;
   }
-  i *= player.assist;
+  i *= player.assist * (chapter > 1 ? 1.2 : 1);
   // a lone hit lands whole; a ring of them does not land all at once
   let load = player.load || 0;
   player.load = load + i;
@@ -2738,8 +2742,12 @@ async function loadChapter(i, part = 0) {
       c.rotation.x = -0.43;
       a.add(l, c);
       a.ramp = c;
-      a.gunL = new Mesh(lib.gunG, lib.shipM);
-      a.gunL.position.set(...lib.shipJ.gunL);
+      a.gunL = new Mesh(lib.gunG, lib.gunM);
+      // on an arm out of the door and low, so that the lintel stays out of the gunner's sight
+      a.gunL.position.set(-2.7, 2, lib.shipJ.gunL[2]);
+      let arm = new Mesh(new CylinderGeometry(0.05, 0.05, 1, 12).rotateZ(PI / 2), lib.dark);
+      arm.position.set(-2.24, 1.42, lib.shipJ.gunL[2]);
+      a.add(arm);
       a.add(a.gunL);
       a.position.set(n, s, r);
       a.rotation.y = o;
@@ -2782,7 +2790,7 @@ async function loadChapter(i, part = 0) {
   snd.bpm = i === 3 ? 103 : 162;
   hud.card.innerHTML = `<b>${i}</b><span>${text('c' + i)}</span>`;
   hud.card.className = attract || part ? '' : 'on';
-  setTimeout(() => (hud.card.className = ''), 2600);
+  setTimeout(() => hud.card.className === 'on' && (hud.card.className = ''), 2600);
   gfx.u.fade.value = 1;
   fadeTo = 0;
   busy = false;
@@ -2797,11 +2805,13 @@ function choose(done) {
       if (k) story.up.push(k);
       snd.ui(1);
       hud.card.className = '';
+      hud.hud.classList.remove('done');
       done();
     };
   picking = l.map((k) => () => pickOne(k));
   hud.card.innerHTML = `<p><b>${pick(RANK[rank()])}</b>${NAMED.filter((n) => !alive(n)).map((n) => `<s>${pick(NAMES[n])}</s>`).join('')}</p><div>${l.map((k, i) => `<button data-k="${i}">${glyph(PERKS[k].d)}<span>${pick(PERKS[k].name)}</span><kbd>${i + 1}</kbd></button>`).join('')}</div>`;
   hud.card.className = 'on pick' + (TOUCH ? ' touch' : '');
+  hud.hud.classList.add('done');
   if (document.exitPointerLock) document.exitPointerLock();
   hud.card.querySelectorAll('button').forEach((b, i) => (b.onclick = (e) => (e.stopPropagation(), pickOne(l[i]))));
 }
@@ -3564,8 +3574,14 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
-addEventListener('tiffinhold', () => (held = true));
-addEventListener('tiffinresume', () => (held = false));
+addEventListener('tiffinhold', () => {
+  held = true;
+  if (snd.on) snd.c.suspend();
+});
+addEventListener('tiffinresume', () => {
+  held = false;
+  if (snd.on) snd.c.resume();
+});
 async function boot() {
   qsel('#ttl h1').textContent = text('title');
   qsel('#ttl p').textContent = text('sub');
@@ -3748,6 +3764,8 @@ async function boot() {
       metal: 0.4,
       glow: 5,
     });
+    // the near gun's lamp is an arm's length from the eye
+    lib.gunM = ormMat(M, { metal: 0.4, glow: 0.5 });
     let part = quality.lodBias ? 1 : 0,
       J = (lib.shipJ = _.J);
     // the hull, its four ducts and the far door gun are one piece; the ramp, the rotors and the near gun move
@@ -3806,6 +3824,7 @@ window.__g = {
   radio,
   hall,
   setStory,
+  snd,
   choose,
   showEnd,
   get gear() {
