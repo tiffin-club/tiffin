@@ -45,7 +45,9 @@ describe('the place in Focus', () => {
   });
   it('has a button each way, 44 px, and shows the face of another tiffin before it leads there', () => {
     expect(css).toMatch(/\.place-way \{[^}]*min-width: 44px; height: 44px;/);
-    expect(place).toMatch(/\{to\?\.tiffin && <i style=\{faceOf\(to\.tiffin, ''\)\.look\} \/>\}/);
+    expect(place).toMatch(/\{to\?\.tiffin\?\.cover && <Face key=\{to\.tiffin\.cover\} src=\{to\.tiffin\.cover\} \/>\}/);
+    // No box stands for a picture that is not here (owner 12-24): hidden until it loads.
+    expect(place).toMatch(/<img src=\{src\} alt="" hidden=\{!here\} onLoad=/);
   });
   it('comes and goes with the rail: a press of it does not hold it there alone, the keyboard does', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.place \{ opacity: 0; pointer-events: none;/);
@@ -54,7 +56,7 @@ describe('the place in Focus', () => {
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
     expect(app).toMatch(/\}, \[chrome, more, said, sheetOf, page\?\.id, up\]\);/);
-    expect(app).toMatch(/if \(focus\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
   });
 });
 
