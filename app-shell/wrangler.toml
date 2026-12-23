@@ -45,6 +45,19 @@ name = "DATASET_LIMIT"
 namespace_id = "7311"
 simple = { limit = 30, period = 60 }
 
+# A person's upload (src/connector/uploads.ts): one put_url takes its file at most 10 times a minute, as each may publish
+# and play a page; and one address registers at most 30 apps a minute (src/connector/oauth.ts), many people's apps
+# coming from the same servers. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7321"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7331"
+simple = { limit = 30, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tiffin"
@@ -95,6 +108,16 @@ simple = { limit = 10, period = 60 }
 [[env.staging.ratelimits]]
 name = "DATASET_LIMIT"
 namespace_id = "7312"
+simple = { limit = 30, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7322"
+simple = { limit = 10, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7332"
 simple = { limit = 30, period = 60 }
 
 [[env.staging.d1_databases]]
@@ -148,6 +171,16 @@ simple = { limit = 10, period = 60 }
 [[env.hermes.ratelimits]]
 name = "DATASET_LIMIT"
 namespace_id = "7313"
+simple = { limit = 30, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7323"
+simple = { limit = 10, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7333"
 simple = { limit = 30, period = 60 }
 
 [[env.hermes.d1_databases]]
