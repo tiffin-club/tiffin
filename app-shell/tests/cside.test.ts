@@ -260,6 +260,16 @@ describe('C-Side answers a look\'s page from its own files, wherever the page na
     expect(src).toMatch(/const own = ownFile\(u, files\);\n\s*if \(own\) return r\.fulfill\(own\);\n\s*let ok = u\.startsWith\('data:'\)/);
   });
 
+  it('a page that never finished opening is said with what it still waited on, the longest first, with no query', async () => {
+    // hermes 12-23: 3 of about 14 previews ended on "Timeout 20000ms exceeded" and nothing said on what.
+    const { waitedOn } = await import('../../cside/box/settle.mjs');
+    const ask = (url: string, t: number): { url: string; t: number } => ({ url, t });
+    expect(waitedOn([ask('https://a.io/late.js', 15_000), ask('https://cdn.jsdelivr.net/npm/three@0.1.0/build/three.module.min.js?k=1', 400)], 20_400)).toBe('waited on cdn.jsdelivr.net/npm/three@0.1.0/build/three.module.min.js 20.0 s, a.io/late.js 5.4 s');
+    expect(waitedOn([], 20_000)).toBe('waited on no request: the page itself was busy');
+    expect(waitedOn([1, 2, 3, 4, 5].map((n) => ask(`https://a.io/${n}.js`, n)), 9000).split(', ')).toHaveLength(3);
+    expect(at('box/server.mjs')).toMatch(/throw new Error\(`the page did not open in 20 s, \$\{waitedOn\(/);
+  });
+
   // The box itself, on this machine's Chrome, where there is one (CHROMIUM_PATH, and playwright-core in cside/box).
   const chrome = process.env.CHROMIUM_PATH ?? '/usr/bin/google-chrome';
   const runnable = existsSync(chrome) && existsSync(new URL('../../cside/box/node_modules/playwright-core', import.meta.url));

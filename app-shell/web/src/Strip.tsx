@@ -12,6 +12,7 @@ import { pressedOn } from './inplace.js';
 import type { Magazine } from './magazine.js';
 import { categoryName } from './category.js';
 import type { Turning } from './turning.js';
+import { stageKeys } from './stageKeys.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
 export const AWAY = 96;
@@ -69,9 +70,9 @@ export const Strip = forwardRef<HTMLDivElement, {
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
 }>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, picked, onStage }, ref): JSX.Element {
-  // Opening, the work on screen loads alone until it has drawn, or 4 s have gone by.
-  const [firstUp, setFirstUp] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, []);
+  // The work on screen loads alone until it has drawn, or 4 s after the works came have gone by: on a first visit too, where nothing was kept to open on (review 12-23).
+  const [firstUp, setFirstUp] = useState(false), here = Boolean(magazines?.length);
+  useEffect(() => { if (!here) return; const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, [here]);
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
@@ -83,6 +84,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); depthOn(q.el, 0); }
   };
   useEffect(() => () => end(), []);
+  useEffect(() => (pager && !quiet ? stageKeys() : undefined), [pager, quiet]);
   const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
     if (e.button !== 0 || !e.isPrimary) return;
     end();
@@ -163,7 +165,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
-      {pager && hero && <InPlace p={p} quiet={quiet} wait={opening && !firstUp} onDrawn={() => setFirstUp(true)} onStage={onStage} />}
+      {pager && hero && <InPlace p={p} quiet={quiet} wait={!firstUp} onDrawn={() => setFirstUp(true)} onStage={onStage} />}
       <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says">{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
