@@ -40,7 +40,9 @@ import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js'
 import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
-import { Close } from './icons.js';
+import { Close, Halt } from './icons.js';
+import { Pause } from './Pause.js';
+import { titleParts } from './titleparts.js';
 import { feel } from './feel.js';
 import { RAIL_OUT_MS, type Tap } from './wave.js';
 import { Rail } from './Rail.js';
@@ -683,10 +685,14 @@ export function App(): JSX.Element {
   useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
   // Down over the home too, the system's back folds it, as Escape does.
   useEffect(() => { if (open && !over) return backCloses(() => setCurtain('closed')); }, [open && !over]);
-  // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
+  // Escape (the page's own, which the bridge hands up, or the keyboard's) opens the pause menu over it; the system's back leads out.
   // One Escape closes one thing, the topmost (docs/INTERACTION_SPEC.md §1.1): what lies over Focus (More, the comments, a maker,
-  // Like's sign-in, the chapters, the player) hears it and closes itself; Focus stays.
-  const sheet = useRef(false); sheet.current = more || said || Boolean(maker || likeFor) || sheetOf;
+  // Like's sign-in, the chapters, the player, the pause menu) hears it and closes itself; Focus stays.
+  // The pause menu (Pause.tsx): of the one page it was opened over, so a turn or a way out puts it away.
+  const [pausedOn, setPausedOn] = useState<string | null>(null), paused = Boolean(focus && page && !closed && pausedOn === page.id);
+  const pause = (): void => { if (page) setPausedOn(page.id); }, pauseNow = useRef(pause); pauseNow.current = pause;
+  useEffect(() => { if (!paused) setPausedOn(null); }, [paused]);
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -695,8 +701,8 @@ export function App(): JSX.Element {
       if (e.key === 'Escape' && !sheet.current && !playerUp()) {
         e.stopImmediatePropagation();
         if (talkNow.current) { setCurtain('closed'); return; }
-        // From within the column beside it, it shuts the column; from anywhere else it leads out of Focus.
-        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else setFocused(null);
+        // From within the column beside it, it shuts the column; from anywhere else it opens the menu, as in a game (owner 12-23).
+        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (!e.repeat) pauseNow.current();
       }
     };
     addEventListener('keydown', esc, true);
@@ -863,7 +869,7 @@ export function App(): JSX.Element {
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
-  return <div className="app" data-focus={focus ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={focus && !chrome && !more && !said && !sheetOf ? 'off' : undefined} data-called={called ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={focus && (paused || !chrome) && !more && !said && !sheetOf ? 'off' : undefined} data-called={called ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
@@ -884,7 +890,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} paused={paused} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -917,8 +923,10 @@ export function App(): JSX.Element {
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
       {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
-      {focus && page && !closed && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
+      {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
+      <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
+      {paused && page && <Pause title={titleParts(page.title).name} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); turner.current?.again(); }} onLeave={() => setFocused(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: <StageTalk page={page} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={() => notify({ title: 'That did not go through' })}

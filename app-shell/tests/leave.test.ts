@@ -4,7 +4,7 @@ import { homeOf, laidOn } from '../web/src/leave.js';
 
 /*
  * Owner 12-23: a page of theirs, played from its link, led on Escape to the Lounge and somebody else's work ("어디로 정확히
- * 가는지 모르겠어요"). A work leads out to where it lives, in sight there (docs/INTERACTION_SPEC.md §0.5). In a browser: tests/leave.e2e.mjs.
+ * 가는지 모르겠어요"). A work leads out to where it lives, in sight there (docs/INTERACTION_SPEC.md §0.6). In a browser: tests/leave.e2e.mjs.
  */
 describe('where a work opened by its link leads out to', () => {
   it('the person\'s own: Mine, though the Lounge shows it too', () => {

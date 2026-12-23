@@ -59,7 +59,7 @@ try {
       await app.waitForFunction((id) => document.querySelector('.app').hasAttribute('data-focus') && new URL(location.href).searchParams.get('p') === id, id, { timeout: 2000 }).catch(() => bad(`a slow press on its card did not play ${id} in Focus: ${app.url()}`));
       await app.waitForTimeout(600);
     };
-    const leave = async () => { await app.keyboard.press('Escape'); await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => bad('Escape did not lead out of Focus')); await app.waitForTimeout(500); };
+    const leave = async () => { await app.keyboard.press('Escape'); await app.getByRole('button', { name: 'Leave' }).click(); await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => bad('Leave did not lead out of Focus')); await app.waitForTimeout(500); };
     /** How many frames of its own loop a page got in half a second. */
     const runs = async (f) => { const a = await f.evaluate(() => window.__frames); await app.waitForTimeout(500); return (await f.evaluate(() => window.__frames)) - a; };
 

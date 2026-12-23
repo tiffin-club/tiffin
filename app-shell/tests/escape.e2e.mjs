@@ -18,6 +18,7 @@ const OVER = {
   'the chapters': [click('.rail [aria-label="Chapters"]'), '.chapters'],
   'a maker\'s page': [click('.place-maker'), '.maker'],
   'Like\'s sign-in': [click('.rail [aria-label^="Like"]'), '.like-sign'],
+  'the pause menu': [(p) => p.keyboard.press('Escape'), '.pause'],
   'the player': [(p) => p.evaluate(() => dispatchEvent(new CustomEvent('tiffin:out', { detail: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }))), 'body[data-player-open]'],
 };
 const HOW = { Escape: (p) => p.keyboard.press('Escape'), 'the system\'s back': (p) => p.evaluate(() => history.back()).catch(() => undefined) };
@@ -40,7 +41,7 @@ try {
     await go(p); await p.waitForTimeout(700);
     if (await p.locator(is).count()) bad.push(`${how} left ${what} up`);
     if (!(await inFocus(p))) bad.push(`${how} on ${what} left Focus under it`);
-    else { await go(p); await p.waitForTimeout(700); if (await inFocus(p)) bad.push(`the next ${how}, after ${what}, did not leave Focus`); }
+    else { await go(p); await p.waitForTimeout(700); if (how === 'Escape' ? !(await p.locator('.pause').count()) : await inFocus(p)) bad.push(`the next ${how}, after ${what}, did not ${how === 'Escape' ? 'open the menu' : 'leave Focus'}`); }
     await p.close();
   }));
   // The curtain over the home folds by either, and the app is still there.

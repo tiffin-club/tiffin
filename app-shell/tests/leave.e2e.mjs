@@ -1,5 +1,5 @@
-// Where a work leads out to, in a real browser (docs/INTERACTION_SPEC.md §0.5): build the app, run the worker, open works by their
-// links and leave them by Escape (the app's and the page's own), ✕ and the system's back.
+// Where a work leads out to, in a real browser (docs/INTERACTION_SPEC.md §0.6): build the app, run the worker, open works by their
+// links and leave them by the menu Escape opens (the app's and the page's own), ✕ and the system's back.
 //   node tests/leave.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -23,8 +23,8 @@ const person = async () => {
   return { ctx, j, get, make };
 };
 const WAYS = {
-  'Escape': (p) => p.keyboard.press('Escape'),
-  'Escape in the page': async (p) => { await p.mouse.click(195, 300); await p.keyboard.press('Escape'); },
+  'Escape': async (p) => { await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Leave' }).click({ timeout: 3000 }); },
+  'Escape in the page': async (p) => { await p.mouse.click(195, 300); await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Leave' }).click({ timeout: 3000 }); },
   '✕': (p) => p.evaluate(() => document.querySelector('.focus-exit').click()),
   'the system\'s back': (p) => p.evaluate(() => history.back()),
 };

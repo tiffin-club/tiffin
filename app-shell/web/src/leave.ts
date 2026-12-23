@@ -1,5 +1,5 @@
 /*
- * Where a work leads out to (docs/INTERACTION_SPEC.md §0.5; owner 12-23: a page of theirs, played from its link, led on
+ * Where a work leads out to (docs/INTERACTION_SPEC.md §0.6; owner 12-23: a page of theirs, played from its link, led on
  * Escape to the Lounge and somebody else's work). Opened from a shelf, it leads back to that shelf. Opened from none (a link,
  * a reload, the Profile's list), it leads to where it lives, and is in sight there. No DOM here.
  */
