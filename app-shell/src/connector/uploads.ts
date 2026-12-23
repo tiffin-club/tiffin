@@ -2,6 +2,7 @@ import { COMPRESS, PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_HTML_MAX } from '../page/l
 import { fileOf } from '../page/paths.js';
 import { kindOf } from '../page/bundle.js';
 import { unpack } from '../page/unzip.js';
+import { readUpTo } from '../safety/get.js';
 import { DROPS, dropPage, gonePage, keepWent, wentOf, type DropMsg, type State } from './drop.js';
 
 /*
@@ -78,9 +79,9 @@ export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unkn
     const m = ID.exec(o.key.slice(ROOT(person).length).split('/')[0] ?? '');
     return !m || now - parseInt(m[1]!, 36) > UPLOAD_HELD_MS;
   }).map((o) => o.key);
-  // Keys of any person's uploads past their day go too: they open nothing any more.
-  old.push(...(await keys(r2, KEYS).catch(() => [])).filter((o) => !fresh(o.key.slice(KEYS.length), now)).map((o) => o.key));
-  old.push(...(await keys(r2, DROPS).catch(() => [])).filter((o) => !fresh(o.key.slice(DROPS.length), now)).map((o) => o.key));
+  // Keys of any person's uploads past their day go too: they open nothing any more. An id starts with its time and R2
+  // lists in order, so the oldest are on the first page; the rest is never read, however many people are uploading.
+  for (const at of [KEYS, DROPS]) old.push(...((await r2.list({ prefix: at }).catch(() => null))?.objects ?? []).map((o) => o.key).filter((k) => !fresh(k.slice(at.length), now)));
   for (let i = 0; i < old.length; i += 1000) await r2.delete(old.slice(i, i + 1000)).catch(() => undefined);
   const id = 'up_' + now.toString(36).padStart(9, '0') + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => (b % 36).toString(36)).join('');
   const meta: Meta = { kind: a.kind, name: typeof a.name === 'string' ? a.name : null, at: now, ...(then ? { then } : {}) };
@@ -125,8 +126,9 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   if (drop && (await wentOf(r2, id, key, now))?.state === 'playing') return Response.json({ upload_id: id, state: 'playing' });
   const max = maxOf(up.meta.kind);
   if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
+  // A body that says no length (curl -T -) is read no further than the most it may be.
+  const { bytes, whole } = await readUpTo(request, max);
+  if (!whole) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
   if (!bytes.length) return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 });
   const prefix = ROOT(person) + id + '/';
   const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
