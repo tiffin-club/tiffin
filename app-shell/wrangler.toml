@@ -110,15 +110,8 @@ name = "DATASET_LIMIT"
 namespace_id = "7312"
 simple = { limit = 30, period = 60 }
 
-[[env.staging.ratelimits]]
-name = "UPLOAD_LIMIT"
-namespace_id = "7322"
-simple = { limit = 10, period = 60 }
-
-[[env.staging.ratelimits]]
-name = "REGISTER_LIMIT"
-namespace_id = "7332"
-simple = { limit = 30, period = 60 }
+# No UPLOAD_LIMIT or REGISTER_LIMIT on staging: nothing there holds back an upload or an app while it is being built
+# (owner, 12-21: those barriers are for production). A Worker without the binding has no limit (src/connector/uploads.ts).
 
 [[env.staging.d1_databases]]
 binding = "DB"
