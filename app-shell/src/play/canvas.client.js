@@ -580,6 +580,15 @@
         R.m = mul(saved, mul([1, 0, 0, 1, ox, oy], mul([t.a, t.b, t.c, t.d, t.e, t.f], [1, 0, 0, 1, -ox, -oy])));
       }
     }
+    // CSS zoom: boxes are measured zoomed and lengths are not, so it is laid out at its own size, then drawn that much smaller.
+    var zoom = num(cs.zoom || '1');
+    if (el !== R.root && zoom && zoom !== 1 && el.offsetWidth) {
+      var was = el.getBoundingClientRect(), ow = el.offsetWidth, oh = el.offsetHeight, h = hold([el]);
+      if (!held.length) held = h;
+      [['zoom', '1'], ['box-sizing', 'border-box'], ['width', ow + 'px'], ['height', oh + 'px'], ['min-width', '0'], ['max-width', 'none'], ['min-height', '0'], ['max-height', 'none']].forEach(function (p) { el.style.setProperty(p[0], p[1], 'important'); });
+      var now = el.getBoundingClientRect();
+      R.m = mul(R.m, [zoom, 0, 0, zoom, was.left - R.ox - zoom * (now.left - R.ox), was.top - R.oy - zoom * (now.top - R.oy)]);
+    }
     if (opa < 1) R.ops.push(function (ctx) { ctx.save(); ctx.globalAlpha *= opa; }); else R.ops.push(function (ctx) { ctx.save(); });
     try { paintInside(R, el, cs, vis); } finally {
       R.ops.push(function (ctx) { ctx.restore(); });
@@ -690,11 +699,16 @@
       var rs = wide(range);
       if (!rs.length) continue;
       if (rs.length === 1 && !ls) { var q = rs[0]; runs.push([cased(w[0], tt), q.left - R.ox, baseline(q.top - R.oy, q.height, m), q.width, q.top - R.oy, q.height]); continue; }
+      // Laid out narrower than the canvas's font draws it (a variable font's own width, which that font cannot say): each letter
+      // is drawn as much narrower.
+      sctx.font = font;
+      var f = (rs.reduce(function (a, b) { return a + b.width; }, 0) - ls * w[0].length) / sctx.measureText(cased(w[0], tt)).width;
       for (var i = 0; i < w[0].length; i++) {
         var code = w[0].charCodeAt(i), n = code >= 0xd800 && code < 0xdc00 ? 2 : 1;
         range.setStart(node, w.index + i); range.setEnd(node, w.index + i + n);
         var cr = wide(range)[0];
-        if (cr) runs.push([cased(w[0].substr(i, n), tt), cr.left - R.ox, baseline(cr.top - R.oy, cr.height, m), 0, cr.top - R.oy, cr.height]);
+        var ch = cased(w[0].substr(i, n), tt);
+        if (cr) runs.push([ch, cr.left - R.ox, baseline(cr.top - R.oy, cr.height, m), f < 0.96 ? sctx.measureText(ch).width * f : 0, cr.top - R.oy, cr.height]);
         i += n - 1;
       }
     }
@@ -702,7 +716,7 @@
     op(R, function (ctx, k) {
       ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
       if (ts) { ctx.shadowColor = ts.color; ctx.shadowBlur = ts.blur * k; var t = ctx.getTransform(); ctx.shadowOffsetX = t.a * ts.x + t.c * ts.y; ctx.shadowOffsetY = t.b * ts.x + t.d * ts.y; }
-      runs.forEach(function (r) { if (r[3]) ctx.fillText(r[0], r[1], r[2], r[3] + 1); else ctx.fillText(r[0], r[1], r[2]); });
+      runs.forEach(function (r) { if (r[3]) ctx.fillText(r[0], r[1], r[2], r[3]); else ctx.fillText(r[0], r[1], r[2]); });
       if (/underline|line-through/.test(deco)) {
         ctx.shadowColor = 'transparent'; ctx.strokeStyle = cs.textDecorationColor || color; ctx.lineWidth = Math.max(1, num(cs.fontSize) / 14);
         runs.forEach(function (r) { var wd = r[3] || ctx.measureText(r[0]).width, yy = /underline/.test(deco) ? r[2] + m.desc * 0.4 : r[2] - m.asc * 0.3; ctx.beginPath(); ctx.moveTo(r[1], yy); ctx.lineTo(r[1] + wd, yy); ctx.stroke(); });
