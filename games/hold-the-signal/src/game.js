@@ -933,6 +933,10 @@ function hurtPlayer(i, t, e) {
     i *= 0.15;
   }
   i *= player.assist;
+  // a lone hit lands whole; a ring of them does not land all at once
+  let load = player.load || 0;
+  player.load = load + i;
+  i *= 34 / (34 + load);
   player.hurtT = 0;
   player.hurtDir = wrapAngle(atan2(t - player.p.x, e - player.p.z) - player.yaw);
   player.hurtA = 1;
@@ -1793,6 +1797,7 @@ function updateStim(i) {
   player.pulse = (player.pulse || 0) * exp(-i * 6.5);
   player.punch = (player.punch || 0) * exp(-i * 5);
   player.foam -= i;
+  player.load = max(0, (player.load || 0) * exp(-i * 0.9) - i * 6);
   let spent = player.tired > 0,
     low = player.hp < 60;
   if ((player.stim > 0 || spent || low) && !attract) {
@@ -3093,11 +3098,7 @@ var alongPath =
             sp: 0.05,
             at: () => [-34 - range(0, 12), range(-18, 2)],
           });
-          wave(52, {
-            over: 15,
-            sp: 0.05,
-            at: () => [34 + range(0, 12), range(-18, 2)],
-          });
+          this.r = 0;
           wave(30, {
             over: 14,
             at: () => [range(-14, 14), range(-100, -80)],
@@ -3109,7 +3110,16 @@ var alongPath =
           });
         },
         up() {
-          return beatKills >= 124 * quality.crowd || (beatT > 18 && !foesLeft());
+          if (beatT > 9 && !this.r) {
+            // the second side opens once the first is known
+            this.r = 1;
+            wave(52, {
+              over: 17,
+              sp: 0.05,
+              at: () => [34 + range(0, 12), range(-18, 2)],
+            });
+          }
+          return beatKills >= 124 * quality.crowd || (beatT > 26 && !foesLeft());
         },
       },
       {
@@ -3147,12 +3157,12 @@ var alongPath =
           reviveSquad();
           player.hp = 200;
           say('marta', 'm2e', 4);
-          this.t = 55;
+          this.t = this.left ? min(55, this.left + 6) : 55;
           this.c = 0;
           this.f = 0;
         },
         up(i) {
-          this.t -= i;
+          this.left = this.t -= i;
           objective('o8', `${shuttleN} / 3  ${Math.ceil(max(0, this.t))}`);
           if ((this.c -= i) < 0 && this.t > 5 && foesLeft() < 190 * quality.crowd) {
             this.c = 0.32;
@@ -3339,6 +3349,7 @@ function clearAll() {
 }
 function respawn() {
   let i = beat,
+    kept = Math.floor(beatKills * 0.7),
     t = player.p.clone();
   clearAll();
   player.dead = 0;
@@ -3362,6 +3373,9 @@ function respawn() {
     enterBeat(1);
   } else {
     enterBeat(i);
+    // what was already put down stays down
+    beatKills = kept;
+    for (let n = min(kept, queue.length); n > 0; n--) queue.splice((rand() * queue.length) | 0, 1);
   }
 }
 var fadeTo = 0,
