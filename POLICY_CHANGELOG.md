@@ -4,6 +4,16 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a photo is kept without where it was taken
+
+**Why.** A phone writes the place into a photo, and whoever has a page's link can read the file.
+
+**What changes.** A picture coming in (a page's file however sent, a data: picture in the html, a journal or profile
+photo) has its EXIF GPS directory and XMP GPS fields blanked in place, `app-shell/src/make/gps.ts`. Nothing else in the
+file changes. An export gives the html and files back as sent but for this. Video is not read.
+
+**Effect.** New uploads only. Files already up are unchanged.
+
 ## 2026-12-24: a page's data is read for secrets, resident registration numbers and card numbers
 
 **Why.** S1 read the html and the code for secret keys and never the data, though anyone with the page's link reads it.

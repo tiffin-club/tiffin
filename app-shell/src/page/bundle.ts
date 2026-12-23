@@ -42,6 +42,7 @@ import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { contactNotice } from '../make/contacts.js';
+import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
@@ -266,7 +267,14 @@ const FETCHER = 'tiffin.club-asset-fetch/1.0 (+https://tiffin.club)';
 const BRING_MS = 60_000;
 
 /** One of the page's files, read from where the maker found it, or taken as given. `room` is what the files read beside it may still weigh together. */
+/** A file brought in: a picture without where it was taken (src/make/gps.ts). */
 async function bring(a: unknown, get: Fetch, room = { left: MAX_ASSET }): Promise<Got> {
+  const got = await bringAsSent(a, get, room);
+  if ('bytes' in got && got.type.startsWith('image/')) stripGps(got.bytes);
+  return got;
+}
+
+async function bringAsSent(a: unknown, get: Fetch, room: { left: number }): Promise<Got> {
   const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown; bytes?: unknown };
   const type = kindOf(o.name);
   if (!type) return { error: 'BAD_ASSET' };
@@ -364,7 +372,9 @@ async function carried(env: { DB: D1Database; R2: R2Bucket }, from: string, html
   for (const f of files.filter((x) => x.path !== COVER_NAME && !had.has(x.path)).sort((a, b) => Number(named(b)) - Number(named(a)))) {
     const type = kindOf(f.path), o = type && f.size <= room && assets.length + out.length < MAX_ASSETS ? await env.R2.get(at + f.path) : null;
     if (!type || !o) { left.push(f.path); continue; }
-    out.push({ name: f.path, type, bytes: new Uint8Array(await o.arrayBuffer()) }); room -= f.size;
+    const bytes = new Uint8Array(await o.arrayBuffer());
+    if (type.startsWith('image/')) stripGps(bytes);
+    out.push({ name: f.path, type, bytes }); room -= f.size;
   }
   return { assets: out, left };
 }
@@ -417,6 +427,8 @@ export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== nu
  * when any part of it is refused.
  */
 export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
+  // The html is kept as sent (sent.html), so the pictures written into it lose their place first.
+  if (typeof b.html === 'string') b = { ...b, html: stripGpsInline(b.html) };
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
   const was = into === undefined ? null : await rowOf(env.DB, into, placeOf(env));
   if (into !== undefined) {
@@ -1223,9 +1235,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const found = contactNotice('', undefined, [{ name: file!, bytes }]);
       return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}`, ...(found ? { notice: found } : {}) });
     }
+    // A picture is read whole, to take out where it was taken; anything else streams through.
+    let body: ReadableStream | Uint8Array = request.body;
+    if (type.startsWith('image/')) { body = new Uint8Array(await request.arrayBuffer()); stripGps(body); }
     const prev = await current({ DB: env.DB, R2: env.R2 }, row);
     await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
-    const put = await env.R2.put(key(up[1]!, 'assets/' + file), request.body, { httpMetadata: { contentType: type } });
+    const put = await env.R2.put(key(up[1]!, 'assets/' + file), body, { httpMetadata: { contentType: type } });
     await amend(env.DB, up[1]!, prev, file!, put?.etag ? 'e:' + put.etag : 'e:' + Date.now());
     return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}` });
   }

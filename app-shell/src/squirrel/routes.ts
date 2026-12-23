@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { stripGps } from '../make/gps.js';
 import { isDay, seoulDay } from './day.js';
 import { ingestNote, ingestPhoto, ingestVoice, type Fail, type IngestEnv, type Kept } from './ingest.js';
 import { compileDay, inboxOf, itemsIn, itemsOfDay, ITEMS_MAX, submitDraft } from './issues.js';
@@ -150,7 +151,7 @@ async function addItem(env: SquirrelEnv, person: string, page: string, b: Record
     const small = typeof th?.base64 === 'string' && PIC.test(th.base64) && th.base64.length <= 40_000 ? Uint8Array.from(atob(th.base64), (c) => c.charCodeAt(0)) : null;
     if (!raw || raw.length > 10 * 1024 * 1024 || !(raw[0] === 0xff && raw[1] === 0xd8 && raw[2] === 0xff)) return [{ ok: false, error: 'UNSUPPORTED_MEDIA' }, 415];
     kept = await keepItem(env, person, { kind: 'photo', source: 'manual', captured: at, bytes: raw, type: 'image/jpeg', ext: 'jpg', idem });
-    if (!('error' in kept) && !kept.replay && small && small[0] === 0xff && small[1] === 0xd8 && env.R2) await env.R2.put(`squirrel/${person}/items/${kept.itemId}/thumb.jpg`, small, { httpMetadata: { contentType: 'image/jpeg' } });
+    if (!('error' in kept) && !kept.replay && small && small[0] === 0xff && small[1] === 0xd8 && env.R2) await env.R2.put(`squirrel/${person}/items/${kept.itemId}/thumb.jpg`, (stripGps(small), small), { httpMetadata: { contentType: 'image/jpeg' } });
   } else return [{ ok: false, error: 'BAD_COMMAND' }, 400];
   if ('error' in kept) return [{ ok: false, error: kept.error }, kept.status];
   const c = await compileDay(db, person, seoulDayOf(at), mostOf(env));
