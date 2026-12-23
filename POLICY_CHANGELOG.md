@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-23: a page that lets its pointer go is no longer refused for the look's own finger
+
+**Why.** The look drags a finger made of events across the page, and the browser knows no pointer of its id. Three's
+`OrbitControls` calls `releasePointerCapture` on pointerup, which then throws, and a page that throws is refused. On hermes
+a plain three.js scene with `OrbitControls` was refused at publishing for it.
+
+**What changes.** The look's page takes `releasePointerCapture` for such a pointer as it already took `setPointerCapture`:
+without throwing (`METER`, `app-shell/src/make/critic.ts`). Whatever else a page throws refuses it as before.
+
+**Effect.** Pages turned by `OrbitControls`, or that let a pointer go by hand, are kept where nothing else refuses them. A
+refusal kept from before is not reused (`LOOK_VERSION`). Pages already up are unchanged.
+
 ## 2026-12-23: a scene that starts late is waited for before it is called undrawn
 
 **Why.** The MCP eval's page of Gaussian splats plays on every phone, and was called `CANVAS_BLANK` or `CANVAS_FLAT` on a
