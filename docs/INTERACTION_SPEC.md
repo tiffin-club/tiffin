@@ -102,7 +102,9 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a
   finger comes down (Vercel: interruptible), and `prefers-reduced-motion` shows the end state at once.
-- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused.
+- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused. A neighbour
+  of the Lounge's stage first runs unseen until it has drawn (`inplace.ts` `WARM_MS`), so a turn brings in the page as it
+  stands on this screen, never its cover; from 720 px the work before is held as the next is.
 
 ## 4. Safe area, layout, access
 

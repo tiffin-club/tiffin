@@ -37,6 +37,14 @@ describe('a Lounge card\'s name makes room for the page', () => {
     const fx = read('web/src/InPlace.tsx');
     expect(fx).toMatch(/if \(own === 'all' && !read && slot\.dataset\.own !== 'stays'\) return;\s+slot\.dataset\.own = own;/);
   });
+  it('is measured by its letters, so a page\'s button in the middle of a wide screen leaves a short name where it is', () => {
+    const wide = { x: 20, y: 716, w: 1172, h: 56 }, letters = { x: 20, y: 736, w: 226, h: 28 }, button = { x: 594, y: 722, w: 92, h: 44 };
+    expect(captionOf([wide], [button], false)).toBe('all');
+    expect(captionOf([letters], [button], false)).toBe('stays');
+    expect(read('web/src/styles.css')).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\]::after, \.card-shade \{[^}]*mask-image: linear-gradient\(90deg, #000 320px, transparent 620px\)/);
+    const fx = read('web/src/InPlace.tsx');
+    expect(fx.slice(fx.indexOf('function marksIn'), fx.indexOf('export function InPlace'))).toMatch(/createTreeWalker\(mark, NodeFilter\.SHOW_TEXT\)[\s\S]*getClientRects\(\)/);
+  });
   it('takes only boxes of numbers from the page', () => {
     expect(wordsOf([[1, 2, 3, 4], ['1', 2, 3, 4], [Number.NaN, 0, 1, 1], null, [5, 6]], 10, 20)).toEqual([{ x: 11, y: 22, w: 3, h: 4 }]);
     expect(wordsOf('no')).toEqual([]);

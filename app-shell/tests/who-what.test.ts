@@ -85,6 +85,12 @@ describe('tiffin tells someone new what it is, once', () => {
     expect(app).toMatch(/passing: true, title: 'Hello people\.', line: 'Upload your things to share with the others via MCP\.'/);
     expect(app).toMatch(/localStorage\.setItem\(GREETED, '1'\); notify\(/);
   });
+  it('says the name once: the header steps back while it stands, and is there again as it folds', () => {
+    const css = read('src/styles.css');
+    expect(css).toMatch(/body:has\(> \.notice:not\(\[data-leaving\]\) > \.notice-mark\) \.header \{ opacity: 0; \}/);
+    // Led by the mark, it hangs from the body (Notice.tsx): where that rule looks.
+    expect(read('src/Notice.tsx')).toMatch(/note\.mark \? createPortal\(drop, document\.body\) : drop/);
+  });
   it('and in the preview of tiffin\'s own link', () => {
     expect(read('index.html')).toMatch(/<meta property="og:description" content="Hello people\. Upload your things to share with the others via MCP\.">/);
   });
