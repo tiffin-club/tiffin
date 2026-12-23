@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { api, type Connection } from './api.js';
-import { AGENTS, ASK, Connect } from './Connect.js';
+import { AGENTS, Connect } from './Connect.js';
 import { HermesMark } from './HermesMark.js';
 import { Connections, face, PLUS } from './Connections.js';
 import { linkupOf, type Link } from './linkup.js';
@@ -43,7 +43,7 @@ export function Linkup({ want }: { /** The AI the person said they talk to most,
     if (l.id === 'google' && l.state !== 'on') { location.assign('/auth/google/workspace/start'); return; }
     const a = AGENTS.find((x) => x.id === l.id);
     if (!a) { setAll(true); return; }
-    if (l.state === 'on') { if (a.id === 'claude') void navigator.clipboard?.writeText(ASK).catch(() => undefined); window.open(a.chat, '_blank', 'noopener'); return; }
+    if (l.state === 'on') { window.open(a.chat, '_blank', 'noopener'); return; }
     if (a.copy) void navigator.clipboard?.writeText(url).catch(() => undefined);
     window.open(a.add(url), '_blank', 'noopener');
   };

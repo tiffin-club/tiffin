@@ -75,7 +75,7 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); playing\.current = null; setBegun\(null\); \}, \[focus\]\);/);
     expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
     // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
-    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
+    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
   it('brings it on the page\'s tap or a mouse over the page, in Focus only', () => {

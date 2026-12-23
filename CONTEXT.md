@@ -325,6 +325,11 @@ The shelf of pages their owners chose to post there, open to anyone. Posting is 
 nothing goes there by default. Its owner moves it back to Mine, or deletes it, from its ⋯ in the Lounge itself.
 _Avoid_: Discover, explore
 
+**Template**:
+A page tiffin picked as a starter. A person makes it their own with one tap in Profile, or their agent does with
+`copy_template`: a new page of theirs, which says where it came from. No other page, in the Lounge or not, is copied.
+_Avoid_: starter (in the UI), example, remix (as a noun for the page)
+
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.
@@ -348,6 +353,11 @@ finger to the right (or down) folds it into its card, as a YouTube video minimis
 is where it was; a finger to the left goes on to the Lounge; up turns to the next page. On the gallery a finger to the left
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
+
+**Loop**:
+Two and a half silent seconds of a Lounge work's opening, laid over its picture on its maker's @name page while the card is
+on screen. Only a work that moves by itself, and whose picture tiffin shot, has one; a picture its maker chose stays as it is.
+_Avoid_: preview video, trailer
 
 **Pin**:
 A maker's choice of up to three of their Lounge works to stand first on their @name page, the latest pin first; a fourth

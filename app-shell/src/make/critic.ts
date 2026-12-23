@@ -405,18 +405,28 @@ export const coverOf = (...shots: unknown[]): string | null =>
  * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
  * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
  */
-export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ms = CSIDE_MS): Promise<string | null> {
+export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS): Promise<string | null> {
+  const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }, ms);
+  return o ? coverOf(o[1], o[3]) : null;
+}
+
+/**
+ * One load on a phone's screen at one pixel a point, and what each step answered (null where the page did not play): the
+ * page as the look plays it, or a blank page for work of tiffin's own. maxMs stops the steps there, the rest null. A box
+ * that did not answer throws, saying why.
+ */
+export async function playFor(env: CSideEnv, box: string, play: ({ html: string; files: readonly LookFile[] } | { blank: true }) & { steps: unknown[]; maxMs?: number }, ms: number): Promise<unknown[] | null> {
   if (!env.CSIDE) return null;
   try {
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }] }),
+      body: JSON.stringify({ files: 'html' in play ? sent(play.files) : [], loads: [{ html: 'html' in play ? forLook(play.html) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }),
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
     const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
-    return o?.ok ? coverOf(o.outputs?.[1], o.outputs?.[3]) : null;
+    return o?.ok && Array.isArray(o.outputs) ? o.outputs : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }
 

@@ -1,5 +1,5 @@
 // The Lounge turned on a tablet, on its side and upright, and on a phone: what stands on stage from the first pixel of a turn.
-//   node tests/lounge-turn.e2e.mjs [dist] [--size=1400x876] [--turn=push] [--shots=dir] [--report]
+//   node tests/lounge-turn.e2e.mjs [dist] [--size=1400x876] [--turn=push] [--cpu=4] [--shots=dir] [--report]
 // It serves the built app (vite build) and light fixture pages from the test itself: a page is wide where the stage is wide,
 // takes SLOW_MS to come and draws with requestAnimationFrame, and its cover is a phone's shot, as a real page's is. The timing is
 // the app's own then, never a heavy page's in a browser with no GPU. --report prints the numbers and fails nothing (before and after).
@@ -78,11 +78,12 @@ const turn = async (name, d) => {
   await sleep(1100);
   const to = await onStage(), seen = await app.evaluate((a) => window.__seen.filter((s) => s.t >= a), t0);
   const came = seen.map((s) => ({ t: s.t - t, w: s.at.find((w) => w.id === to), all: s.at })).filter((s) => s.w && Math.abs(s.w.y) < H - 1);
-  const rest = came.find((s) => s.t > 0 && s.w.y === 0 && s.all.length === 1), whole = came.find((s) => s.w.live === 1 && s.w.frames > 0);
+  const rest = came.find((s) => s.t > 0 && Math.abs(s.w.y) <= 4), whole = came.find((s) => s.w.live === 1 && s.w.frames > 0);
   const off = (await app.evaluate((a) => window.__seen.filter((s) => s.t >= a).flatMap((s) => s.at.map((w) => w.scale)), t0));
-  rows.push({ turn: name, moved: from !== to, pictureMs: Math.round(came.filter((s) => s.w.live < 1 || !s.w.frames).reduce((n, s, k, l) => n + (l[k + 1] ? Math.min(50, l[k + 1].t - s.t) : 16), 0)), restMs: rest ? Math.round(rest.t) : null, wholeMs: whole ? Math.round(whole.t) : null, shrank: Math.min(...off), loads: loads - loaded });
+  rows.push({ turn: name, moved: from !== to, pictureMs: Math.round(came.filter((s) => s.w.live < 1 || !s.w.frames).reduce((n, s, k, l) => n + (l[k + 1] ? Math.min(50, l[k + 1].t - s.t) : 16), 0)), restMs: rest ? Math.round(rest.t) : null, wholeMs: whole ? Math.round(whole.t) : null, shrank: Math.min(...off), loads: loads - loaded, gapMs: Math.round(Math.max(...seen.slice(1).map((s, k) => s.t - seen[k].t))) });
   await sleep(1600);
 };
+if (arg('cpu', '')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(arg('cpu', '1')) });
 await sleep(3800); // a person looks at a work this long before the next: its neighbours are in by then
 await turn('next', 1); await turn('next again', 1); await turn('back', -1); await turn('back again', -1);
 const a = await turned();
@@ -97,9 +98,11 @@ const focus = await app.evaluate(() => Boolean(document.querySelector('.card-liv
 console.table(rows); console.log(JSON.stringify({ size: `${W}x${H}`, turn: TURN, threeQuickFlicks: quick, focusTookTheFrame: focus, focusLoads: again, errors }));
 await browser.close();
 if (errors.length) fail(errors.join('; '));
+if (quick !== 3) fail(`three quick flicks turned ${quick} works`);
 if (!focus || again) fail('a slow press did not take the page on stage into Focus as it stood');
 for (const r of rows) {
   if (!r.moved) fail(`${r.turn}: the flick did not turn`);
+  if (r.restMs === null || (TURN !== 'paper' && r.restMs > 360)) fail(`${r.turn}: at rest ${r.restMs} ms after the finger let go`);
   if (r.pictureMs > 0 && (WIDE || r.turn.startsWith('next'))) fail(`${r.turn}: a picture stood for the page for ${r.pictureMs} ms`);
 }
 if (faults.length && !REPORT) { console.error(faults.join('\n')); process.exit(1); }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { foldAlong, foldOf, mirrorOf, reflectOf, type Pt } from '../web/src/fold.js';
-import { leafPose } from '../web/src/leaf.js';
+import { leafPose, letGo, restOf } from '../web/src/leaf.js';
 import { SLOP, pressOf } from '../web/src/shield.js';
 
 /*
@@ -62,10 +62,38 @@ describe('how it is played', () => {
     expect(pressOf(100, SLOP, false)).toBe('hold');
     expect(leaves).toMatch(/if \(Math\.hypot\(dx, dy\) <= SLOP\) return;\n      q\.lock = Math\.abs\(along\) > Math\.abs\(cross\);/);
   });
-  it('settles at the paper\'s own pace, slow where its way is long; a push or a fade glides and comes to rest, never a flat snap', () => {
-    expect(leaves).toMatch(/played === 'paper' \? settleMs\(dist, v, ext\) : Math\.max\(220, PLAIN_MS \* dist\)/);
-    expect(leaves).toMatch(/kind === 'paper' \? t \* t \* \(3 - 2 \* t\) : 1 - \(1 - t\) \*\* 4/);
+  it('paper settles at its own pace, slow where its way is long; a push or a fade leaves at the finger\'s own speed and comes to rest without swinging past', () => {
+    expect(leaves).toMatch(/const ease = \(t: number\): number => t \* t \* \(3 - 2 \* t\);/);
+    expect(leaves).toMatch(/const ms = settleMs\(Math\.min\(1, dist\), v, ext\)/);
+    expect(restOf(-.7, .004, 0)).toBe(-.7);
+    // Its first step is the finger's: .004 of a turn a ms.
+    expect((restOf(-.7, .004, .01) - restOf(-.7, .004, 0)) / .01).toBeCloseTo(.004, 3);
+    for (const v of [-.004, 0, .004, .2]) for (let t = 0; t < 600; t += 16) expect(restOf(-.7, v, t)).toBeLessThanOrEqual(0);
+    expect(Math.abs(restOf(-.7, .004, 260)) * 876).toBeLessThan(4);
+    expect(restOf(.7, -.004, 100)).toBeCloseTo(-restOf(-.7, .004, 100), 10);
     expect(css).not.toMatch(/\.strip\[data-pager\][^{]*\{[^}]*scroll-snap/);
+  });
+  // Owner 12-23: "소비가 빠르지가 않다". Three quick flicks turned two works: a turn still settling took the next flick into itself.
+  it('lays the work reached on stage as the finger lets go, so the next flick turns on from it', () => {
+    expect(leaves).toMatch(/atRef\.current = next; setAt\(next\);\n    \}\n    const from = clamp\(sRef\.current - to, -far, far\)/);
+    // The same picture either side of that step: what stood .6 on its way on stands .4 short of the next.
+    for (const kind of ['push', 'fade', 'paper'] as const) for (const [rel, s] of [[0, .6], [1, .6], [0, -.6], [-1, -.6]] as const) {
+      const was = leafPose(kind, rel, s, 'down', W, H)!, on = Math.sign(s), is = leafPose(kind, rel - on, s - on, 'down', W, H)!;
+      if (kind === 'push') expect(is.style.transform).toBe(was.style.transform);
+      if (kind === 'paper') { expect(is.under).toBe(was.under); if (was.fold) for (const [k, p] of was.fold.visible.entries()) { expect(is.fold!.visible[k]![0]).toBeCloseTo(p[0], 6); expect(is.fold!.visible[k]![1]).toBeCloseTo(p[1], 6); } }
+    }
+    // A fade: .6 of the next over the work left is .4 of the work left over the next.
+    expect(leafPose('fade', 1, .6, 'down', W, H)!.style.opacity).toBeCloseTo(1 - Number(leafPose('fade', -1, -.4, 'down', W, H)!.style.opacity), 6);
+  });
+  it('a let-go is judged by what this finger did, never by where the turn stood', () => {
+    expect(letGo(.3, 0)).toBe(1); expect(letGo(-.3, 0)).toBe(-1); expect(letGo(.1, 0)).toBe(0);
+    expect(letGo(.1, -.8)).toBe(1); expect(letGo(-.1, .8)).toBe(-1);
+    expect(letGo(.4, .8)).toBe(0); // drawn on, flicked back: taken back, not turned to the one before
+    expect(leaves).toMatch(/letGo\(sRef\.current - q\.s0, v\)/);
+  });
+  it('while a turn moves, the works that stood stay as they are and a new one loads only at rest', () => {
+    expect(leaves).toMatch(/if \(s === 0\) \{ beside\.current = new Set/);
+    expect(leaves).toMatch(/parent \+ \(left\.current\.has\(leaf\.id\) \? 1 : 2\)/);
   });
   it('the folded part lifts off with its own shadow, the fold casts one on the work beneath, which waits in shade', () => {
     expect(css).toMatch(/\.leaf-lift \{ filter: drop-shadow\(/);

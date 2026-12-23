@@ -193,6 +193,35 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
     } finally { await browser.close(); }
   });
 
+  // A width the page asks of a variable font (font-variation-settings) is unknown to a canvas's font: Swarm's headline, laid out
+  // at 85 px a word, was drawn at 109, letter over letter (12-23). The page's narrower measure is given here by hand.
+  it('draws spaced letters no wider than the page laid them out', async () => {
+    const page = `<!doctype html><html><head><style>html,body{margin:0}#c{width:300px;height:100px}#t{width:300px;height:100px;font:80px/100px monospace;letter-spacing:-1px;color:#000}</style></head><body>
+<canvas id="c" width="300" height="100" layoutsubtree><div id="t" drawable>HHH</div></canvas>
+<script>window.log={paints:0};c.addEventListener('paint',function(){log.paints++;var x=c.getContext('2d');x.clearRect(0,0,300,100);x.drawElementImage(t,0,0)});c.requestPaint()</script></body></html>`;
+    const NARROW = `(() => { const get = Range.prototype.getClientRects; Range.prototype.getClientRects = function () { return [...get.call(this)].map((q) => new DOMRect(q.x / 2, q.y, q.width / 2, q.height)); }; })()`;
+    const { browser, page: p } = await open(WEBKIT, withCanvas(page), NARROW);
+    try {
+      const gaps = await p.evaluate(`(() => { const d = c.getContext('2d').getImageData(0, 30, 300, 1).data; let n = 0, was = false; for (let x = 0; x < 300; x++) { const on = d[x * 4 + 3] > 128; if (on && !was) n++; was = on; } return n; })()`);
+      expect(gaps, 'three letters of two stems each, none over another').toBe(6);
+    } finally { await browser.close(); }
+  });
+
+  // Knitted Page fits its card to the screen with CSS zoom (12-23): the boxes were read at their zoomed size, the letters at their own.
+  it('draws what CSS zoom made smaller, letters and padding too, and leaves the page as it was', async () => {
+    const page = `<!doctype html><html><head><style>html,body{margin:0}#c{width:200px;height:200px}#t{width:200px;height:200px;display:flow-root}#z{zoom:.25;margin:40px;padding:80px;width:400px;font:200px/240px monospace;color:#00f;background:#f00}</style></head><body>
+<canvas id="c" width="200" height="200" layoutsubtree><div id="t" drawable><div id="z">H</div></div></canvas>
+<script>window.log={paints:0};c.addEventListener('paint',function(){log.paints++;var x=c.getContext('2d');x.clearRect(0,0,200,200);x.drawElementImage(t,0,0)});c.requestPaint()</script></body></html>`;
+    const { browser, page: p } = await open(WEBKIT, withCanvas(page));
+    try {
+      const got = await p.evaluate(`(() => { const d = c.getContext('2d').getImageData(0, 0, 200, 200).data, box = (k) => { let l = 999, t = 999, r = -1, b = -1; for (let y = 0; y < 200; y++) for (let x = 0; x < 200; x++) if (k(d, (y * 200 + x) * 4)) { l = Math.min(l, x); t = Math.min(t, y); r = Math.max(r, x); b = Math.max(b, y); } return [l, t, r - l + 1, b - t + 1]; }; return { all: box((d, i) => d[i + 3] > 128), ink: box((d, i) => d[i + 2] > 200), style: z.getAttribute('style') || '' }; })()`) as { all: number[]; ink: number[]; style: string };
+      expect(got.all, 'the box: 560 by 400 at a quarter, 10 from the edge').toEqual([10, 10, 140, 100]);
+      expect(got.ink[0], 'the letter, inside its padding').toBeGreaterThanOrEqual(30);
+      expect(got.ink[3], 'a capital of a 50 px font').toBeLessThan(45);
+      expect(got.style).toBe('');
+    } finally { await browser.close(); }
+  });
+
   it('stays out of the way where the browser has it', async () => {
     const { browser, page } = await open({}, withCanvas(PAGE));
     try {

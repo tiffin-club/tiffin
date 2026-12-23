@@ -1,6 +1,8 @@
 import { GOOGLE_FONTS_NOTE } from '../play/googlefonts.js';
 import { COMPRESS } from '../page/limits.js';
-import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine } from '../page/tags.js';
+import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
+import { findInLounge } from '../page/find.js';
+import { remixPage } from '../page/remix.js';
 import { appealDecision, statusOf } from '../page/report.js';
 import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
@@ -30,7 +32,7 @@ const DATA_SAID: Record<string, string> = {
   WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
 };
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
-import { quoted } from '../safety/outside.js';
+import { quoted, QUOTED } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
@@ -46,6 +48,7 @@ import { KIT_NOTE } from '../play/microkit.js';
 import { GATES, type Gates } from '../make/verdict.js';
 import { BOUNDARY } from '../make/boundary.js';
 import { CHAPTER } from '../make/magazine.js';
+import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { APP_URI, CARD_URI, appCard, card, openPage, pageAction } from './card.js';
 import { capturedOf, isDay, seoulDay } from '../squirrel/day.js';
 import { keepItem } from '../squirrel/ingest.js';
@@ -185,6 +188,22 @@ const TOOLS = [
       kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), reading (facts and sources), data, pictures, sound (recordings a page can carry, and how it plays them), or 3d and motion (what a page can load)' },
     }, required: ['about'], additionalProperties: false },
     annotations: { title: 'What tiffin can give a page', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'find_in_lounge',
+    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover: to show the person what others made, to give them something to choose from, or to look at before making one. In the message they see a row of covers, play one with a tap, and pick one with its +, which tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make.',
+    inputSchema: { type: 'object', properties: {
+      about: { type: 'string', maxLength: 200, description: 'What to look for, in a few words, such as "lamp shop 3d"; most works describe themselves in English. Leave it out for the newest' },
+      category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
+    }, additionalProperties: false },
+    annotations: { title: 'Find works in the Lounge', readOnlyHint: true, openWorldHint: false },
+    _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
+  },
+  {
+    name: 'copy_template',
+    description: 'Make a template the person\'s own: a new page in their Mine with its html, files and data, private, which says where it came from. Call it once they chose one that find_in_lounge marks template, then make it theirs with get_page_source and update_page.',
+    inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'The template\'s id, pg_...' } }, required: ['page'], additionalProperties: false },
+    annotations: { title: 'Start from a template', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'publish_page',
@@ -716,7 +735,7 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
 
 /** The scopes a tool needs, any one of them (A2); a tool not here only reads and needs none. */
 const NEED: Record<string, Scope[]> = {
-  publish_page: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
+  publish_page: ['pages:create'], copy_template: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
   preview_page: ['pages:create', 'pages:edit'], start_page_upload: ['pages:create', 'pages:edit'], append_page_chunk: ['pages:create', 'pages:edit'],
   update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
@@ -793,9 +812,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
-      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
+      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }, ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
-      case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
+      case 'resources/read': { const at = [card(origin), appCard(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
       case 'tools/call': {
         let name = m.params?.name, args = m.params?.arguments ?? {};
         // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.
@@ -824,6 +843,21 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'find_capabilities') {
           const { subject, kind } = askedOf(args);
           return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE)))));
+        }
+        if (name === 'find_in_lounge') {
+          const category = args.category === undefined ? undefined : args.category;
+          if (category !== undefined && !isCategory(category)) return ok(m.id, text(`category is one of ${Object.keys(CATEGORIES).join(', ')}.`, true));
+          const about = typeof args.about === 'string' ? args.about.slice(0, 200) : '';
+          const works = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
+          if (!works.length) return ok(m.id, { ...(text(about.trim() || category ? 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.') as object), structuredContent: { works } });
+          const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
+          return ok(m.id, { ...(text([QUOTED, ...lines].join('\n')) as object), structuredContent: { works } });
+        }
+        if (name === 'copy_template') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
+          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
+          return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
