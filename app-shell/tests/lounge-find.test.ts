@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PICK_APP_URI, PICK_CARD_URI } from '../src/connector/picker.js';
-import { setStarter } from '../src/page/remix.js';
+import { allowRemix } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 
 /*
@@ -91,7 +91,7 @@ describe('find_in_lounge', () => {
   it('marks the templates, which alone are copied: any other page plays', async () => {
     const w = await world();
     const a = w.page({ title: 'koi one' }), b = w.page({ title: 'koi two' });
-    await setStarter(w.db, a, true);
+    await allowRemix(w.db, (w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(a) as { made_by: string }).made_by, a, true);
     const { works } = await w.find({ about: 'koi' });
     expect(works.find((x) => x.page === a)!.template).toBe(true);
     expect(works.find((x) => x.page === b)).not.toHaveProperty('template');

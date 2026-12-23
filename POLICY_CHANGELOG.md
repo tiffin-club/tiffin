@@ -4,6 +4,15 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a page is remixed only where its maker allows it
+
+**Why.** Copyright is the maker's.
+
+**What changes.** `pages.remix_ok`, off for every page until its maker turns it on (Details, or `remix: true` in
+`publish_page` / `update_page`). The starters tiffin picked are copied only where allowed. The copy names the original.
+
+**Effect.** No existing page can be remixed until its maker allows it. Copies already made are unchanged.
+
 ## 2026-12-24: a photo is kept without where it was taken
 
 **Why.** A phone writes the place into a photo, and whoever has a page's link can read the file.

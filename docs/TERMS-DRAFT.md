@@ -5,10 +5,17 @@ Status: draft, 2026-12-19. Not yet on tiffin.club/terms. The owner signs it off 
 
 ## What you upload is yours
 
-The person who uploads a page owns it. tiffin takes only the rights it needs to store the page, play it, and pass it to
+Copyright in a work belongs to the person who made it. The person who uploads a page owns it. tiffin takes only the rights it needs to store the page, play it, and pass it to
 the people you share its link with. It takes no other right to it.
 
 (Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
+
+## Remixing is by the maker's permission
+
+A remix is someone's own copy of a page, changed by them. It is possible only where the maker has turned it on for that
+page, which is off until they do. The copy names the original work. Comments, likes and views stay with the original.
+
+(Kept: `app-shell/src/page/remix.ts`, `app-shell/src/page/copy.ts`.)
 
 ## Your link lives until you stop it
 

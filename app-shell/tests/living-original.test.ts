@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { copyIdOf, originalOf } from '../src/page/copy.js';
+import { floorPage } from './floor.js';
 import { twinWorld } from './twin-world.js';
 
 /* Owner 2026-12-24: comments, likes and views are kept on the original; its Lounge copy leads back to it. */
@@ -26,5 +27,17 @@ describe('the living original', () => {
     w.raw.prepare('UPDATE pages SET copy_of = NULL').run();
     expect(await originalOf(w.envOf('staging').DB!, copy)).toBe(p.id);
     expect(w.raw.prepare('SELECT copy_of FROM pages WHERE id = ?').get(copy)).toMatchObject({ copy_of: p.id });
+  });
+});
+
+describe('remix only where the maker allows it', () => {
+  it('is off until the maker turns it on, by the tool or the app, and Details says which', async () => {
+    const w = await twinWorld(), p = await w.page('staging', 'S', 'T');
+    const details = async (): Promise<{ allowRemix?: boolean }> => (await w.go('staging', `/api/pages/${p.id}/details`)).json();
+    expect((await details()).allowRemix).toBe(false);
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>x</p>'), remix: true, change_description: 'c' });
+    expect((await details()).allowRemix).toBe(true);
+    expect((await w.go('staging', `/api/pages/${p.id}/remixable`, 'POST', { on: false })).status).toBe(200);
+    expect((await details()).allowRemix).toBe(false);
   });
 });
