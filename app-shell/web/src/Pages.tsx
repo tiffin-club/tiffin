@@ -321,14 +321,16 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     const app = stage.current?.closest<HTMLElement>('.app'), o = (current ? frames.current[current.id] : null)?.getBoundingClientRect(); if (!app || !o) return;
     const words = wordsOf(at, o.x, o.y);
     const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .place')], place = app.querySelector<HTMLElement>('.place');
-    const stand = (): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+    // The ⋯ stands beside the ✕ and goes where it goes: the two are one mark to the page's words.
+    const more = app.querySelector<HTMLElement>('.focus-more');
+    const stand = (): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: (more && e.classList.contains('focus-exit') ? more.offsetLeft + more.offsetWidth - e.offsetLeft : e.offsetWidth), h: e.offsetHeight }));
     // With the work's one line first; where that would lie on the page's words, without it (styles.css), until a tap asks.
     place?.removeAttribute('data-short');
     let up = footAt(stand(), words, app.offsetHeight);
     if (place && !footClear(stand(), up, words)) { place.setAttribute('data-short', ''); up = footAt(stand(), words, app.offsetHeight); }
     // Not even so: it waits for the tap, as the rail does.
     if (place?.hasAttribute('data-short') && !footClear([stand()[foot.indexOf(place)]!], [up[foot.indexOf(place)]!], words)) place.setAttribute('data-short', 'none');
-    foot.forEach((e, i) => e.style.setProperty('--foot-up', up[i] + 'px'));
+    foot.forEach((e, i) => { e.style.setProperty('--foot-up', up[i] + 'px'); if (e.classList.contains('focus-exit')) more?.style.setProperty('--foot-up', up[i] + 'px'); });
     const rail = app.querySelector<HTMLElement>('.rail');
     if (!rail) return;
     const to = railAt({ x: rail.offsetLeft, y: rail.offsetTop, w: rail.offsetWidth, h: rail.offsetHeight }, words);

@@ -23,4 +23,9 @@ describe('the ⋯ beside Focus’s ✕', () => {
     expect(css).toMatch(/:root:has\(\.more-menu\) \.focus-more[^{]*\{ opacity: 0; pointer-events: none; \}/);
     expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-more, \.focus-grip\)/);
   });
+  it('rises with the ✕ when the page has words at the foot, the two measured as one mark', () => {
+    const pages = read('../web/src/Pages.tsx');
+    expect(pages).toMatch(/w: \(more && e\.classList\.contains\('focus-exit'\) \? more\.offsetLeft \+ more\.offsetWidth - e\.offsetLeft : e\.offsetWidth\)/);
+    expect(pages).toMatch(/if \(e\.classList\.contains\('focus-exit'\)\) more\?\.style\.setProperty\('--foot-up', up\[i\] \+ 'px'\);/);
+  });
 });
