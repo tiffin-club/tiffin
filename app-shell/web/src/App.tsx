@@ -872,7 +872,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={() => setShows(false)}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={() => { setShows(false); void mineTiffins().then(setCovers); }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -923,10 +923,10 @@ export function App(): JSX.Element {
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
-      onHide={on === 'mine' && tab === 'mine' ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
+      onHide={on === 'mine' && tab === 'mine' && !(shows && inLounge) ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}
       onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
-      onToMine={tab === 'lounge' && inLounge && page.id.startsWith('pg_') ? (hidden) => takeAway(page, 'mine', hidden) : undefined}
+      onToMine={(tab === 'lounge' || shows) && inLounge && page.id.startsWith('pg_') ? (hidden) => takeAway(page, 'mine', hidden) : undefined}
       onDelete={page.id.startsWith('pg_') ? () => takeAway(page, 'trash') : undefined} />}
     {profile && me && <Profile me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
