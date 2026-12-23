@@ -29,7 +29,7 @@ function frame(opts: { play?: 'ok' | 'refused'; session?: boolean } = {}) {
       return c;
     },
   });
-  class Native { static made = 0; state = 'suspended'; constructor(public o?: unknown) { Native.made++; } resume(): Promise<void> { this.state = 'running'; return Promise.resolve(); } }
+  class Native { static made = 0; state = 'suspended'; constructor(public o?: unknown) { Native.made++; } resume(): Promise<void> { this.state = 'running'; return Promise.resolve(); } suspend(): Promise<void> { this.state = 'suspended'; return Promise.resolve(); } }
   const nav: { audioSession?: { type: string } } = opts.session ? { audioSession: { type: 'auto' } } : {};
   const w = Object.assign(new EventTarget(), {
     document: doc, navigator: nav, AudioContext: Native as unknown, webkitAudioContext: undefined as unknown,
@@ -79,6 +79,30 @@ describe('a page that sounds, on an iPhone with the switch on', () => {
     f.w.dispatchEvent(new Event('touchend'));
     await tick();
     expect(f.clips[0]!.paused).toBe(false);
+  });
+
+  // Owner 12-23: a page that made its sound as it loaded stayed silent until its own sound button was found.
+  it('sounds from the first tap: a context made without one, never yet running, is resumed by it', async () => {
+    const f = frame();
+    const a = new (f.w.AudioContext as new () => { state: string })();
+    await tick();
+    expect(a.state).toBe('suspended');
+    f.w.dispatchEvent(new Event('touchend'));
+    expect(a.state).toBe('running');
+  });
+
+  it('leaves a context the page itself holds, and every context off the stage, as they are', async () => {
+    const f = frame();
+    const C = f.w.AudioContext as new () => { state: string; suspend(): Promise<void>; resume(): Promise<void> };
+    const held = new C();
+    await held.suspend();
+    const off = new C();
+    f.w.tiffinOnStage = false;
+    f.w.dispatchEvent(new Event('touchend'));
+    expect([held.state, off.state]).toEqual(['suspended', 'suspended']);
+    f.w.tiffinOnStage = true;
+    f.w.dispatchEvent(new Event('touchend'));
+    expect([held.state, off.state]).toEqual(['suspended', 'running']);
   });
 
   it('stops the clip when the page leaves the stage or the screen, and starts it again on its return', async () => {
