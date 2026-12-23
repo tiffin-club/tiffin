@@ -48,7 +48,6 @@ import { cityOf, placeFound, placeOf, readWeather, weatherPage } from './weather
 import { gateway, hermesFiles } from './hermes/gateway.js';
 import { claudeFiles } from './claude/serve.js';
 import { hear, type HearEnv } from './hear/hear.js';
-import { admin } from './admin/routes.js';
 import { tuned } from './admin/settings.js';
 
 /*
@@ -99,14 +98,20 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately (src/beat/beat.ts).
-  // It answers anyone, so how it beat and the C-Side day are the admin's (src/admin/routes.ts).
+  // It answers anyone, so how it beat and the C-Side day are the admin's, on admin.tiffin.club (admin-worker/).
   if (url.pathname === '/api/health') {
     // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
     const beat = env.DB ? await beatOf(env.DB) : null, missing = await secretMissing(env);
     return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
+  // The owner's admin is admin.tiffin.club now (admin-worker/, behind Cloudflare Access). The app origin keeps no /admin,
+  // /admin/app.js or /api/admin: they answer 404 to everyone, signed in or not, so the user-facing Worker carries no
+  // admin surface at all.
+  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
+    return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await admin(request, env as never)) ?? (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
