@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { Back } from './icons.js';
@@ -11,11 +11,13 @@ export type Beside = { title: string; tiffin?: { name: string; color: string; co
  * work was playing nor where the next one was, and lay over the page's own words). At the foot, beside ✕: the work's name, its
  * tiffin and its place in it, which opens the tiffin laid out; and a button to each side, for the sweep at the screen's edge.
  * A way that leads into another tiffin shows that tiffin's face before it is taken. It comes and goes with the rail and ✕.
+ * Over them, for whoever comes by a link and knows neither: what the work is, in its maker's one line, and who made it. What
+ * a work does not say of itself is left out.
  */
-export function Place({ page, line, at, n, prev, next, onTurn, onAll }: {
+export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker }: {
   page: PageInfo; /** Opened from Living: what changed in it, where its tiffin's name stands. */ line?: string; /** The page among its tiffin's chapters, from 0 (-1 where it is not yet known), of `n`. */ at: number; n: number;
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;
-  /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void;
+  /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void; /** Opens its maker's page. */ onMaker?: () => void;
 }): JSX.Element {
   const way = (to: Beside | null, step: 1 | -1): JSX.Element => {
     const label = to ? `${step < 0 ? 'Previous' : 'Next'}${to.tiffin ? ' tiffin' : ''}: ${to.tiffin?.name ?? to.title}` : '';
@@ -23,10 +25,23 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll }: {
       <Back />{to?.tiffin && <i style={faceOf(to.tiffin, '').look} />}
     </button>;
   };
-  const words = <><b>{page.title}</b><span><em>{line || page.tiffin}</em>{n > 1 && at >= 0 && <span>{at + 1}/{n}</span>}</span></>;
-  return <nav className="place" aria-label="Chapters">
-    {way(prev, -1)}
-    {onAll ? <button className="place-on tap" type="button" aria-label={`${page.title}, ${at >= 0 ? `chapter ${at + 1} of ${n} of ` : ''}${page.tiffin}. Every chapter`} onClick={onAll}>{words}</button> : <div className="place-on">{words}</div>}
-    {way(next, 1)}
+  // Its tiffin is named only where that is another name than its own.
+  const where = line || (page.tiffin === page.title ? '' : page.tiffin), count = n > 1 && at >= 0 ? `${at + 1}/${n}` : '';
+  const label = `${page.title}, ${at >= 0 ? `chapter ${at + 1} of ${n} of ` : ''}${page.tiffin}. Every chapter`;
+  // Beside its maker's name there is room for one more word: its place in its tiffin, or the tiffin where that is the way to it.
+  const by = Boolean(page.maker && onMaker), named = by && !line && (count || !onAll) ? '' : where;
+  const place = (named || count) && <span>{named && <em>{named}</em>}{count && <span>{count}</span>}</span>;
+  const on = (words: ReactNode): JSX.Element => onAll ? <button className="place-on tap" type="button" aria-label={label} onClick={onAll}>{words}</button> : <div className="place-on">{words}</div>;
+  const about = Boolean(page.subtitle || page.maker), turns = Boolean(prev || next);
+  return <nav className="place" data-about={about ? '' : undefined} aria-label="This work">
+    {about && <div className="place-say"><b>{page.title}</b>{page.subtitle && <p>{page.subtitle}</p>}</div>}
+    {(!about || turns || onAll || by) && <div className="place-row">
+      {turns && way(prev, -1)}
+      {about ? <>
+        {by && page.maker && <button className="place-maker tap" type="button" aria-label={`By @${page.maker.name}. Their works`} onClick={onMaker}>@{page.maker.name}</button>}
+        {place ? on(place) : <i className="place-gap" />}
+      </> : on(<><b>{page.title}</b>{place}</>)}
+      {turns && way(next, 1)}
+    </div>}
   </nav>;
 }

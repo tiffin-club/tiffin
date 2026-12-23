@@ -40,8 +40,8 @@ describe('the place in Focus', () => {
     expect(barOf(cs, 'z')).toEqual({ at: -1, n: 4 });
   });
   it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
-    expect(place).toMatch(/<b>\{page\.title\}<\/b><span><em>\{line \|\| page\.tiffin\}<\/em>\{n > 1 && at >= 0 && <span>\{at \+ 1\}\/\{n\}<\/span>\}<\/span>/);
-    expect(app).toMatch(/<Place page=\{page\} \{\.\.\.ways\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} onAll=\{hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
+    expect(place).toMatch(/const where = line \|\| \(page\.tiffin === page\.title \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
+    expect(app).toMatch(/<Place page=\{toldOf\(page\)\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} onAll=\{hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
   });
   it('has a button each way, 44 px, and shows the face of another tiffin before it leads there', () => {
     expect(css).toMatch(/\.place-way \{[^}]*min-width: 44px; height: 44px;/);
@@ -53,7 +53,7 @@ describe('the place in Focus', () => {
     expect(css).not.toMatch(/chapter-bar/);
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
-    expect(app).toMatch(/\}, \[chrome, more, said, sheetOf, page\?\.id\]\);/);
+    expect(app).toMatch(/\}, \[chrome, more, said, sheetOf, page\?\.id, up\]\);/);
     expect(app).toMatch(/if \(focus\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
   });
 });

@@ -58,6 +58,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   quiet?: boolean;
   /** The app has just opened: the work on screen comes up from its own colour, not from its picture (opened.ts). */
   opening?: boolean;
+  /** The card whose rail is up: it says what it is. */
+  picked?: string;
   /** The work that came on stage. */
   onStage?: (id: string) => void;
   /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
@@ -66,7 +68,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   tapOpens?: boolean;
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, onStage }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, picked, onStage }, ref): JSX.Element {
   // Opening, the work on screen loads alone until it has drawn, or 4 s have gone by.
   const [firstUp, setFirstUp] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, []);
@@ -162,7 +164,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
       {pager && hero && <InPlace p={p} quiet={quiet} wait={opening && !firstUp} onDrawn={() => setFirstUp(true)} onStage={onStage} />}
-      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}</span>
+      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says">{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;

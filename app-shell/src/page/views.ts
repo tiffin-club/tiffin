@@ -12,7 +12,7 @@ const DAY = 86_400_000;
 /** The cookie that makes someone signed out one viewer, a year long. */
 export const VISITOR = 'tf_v';
 
-type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number };
+type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number; subtitle?: string | null };
 
 /** Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge. */
 export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
@@ -22,6 +22,8 @@ export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer
 }
 
 export interface Details {
+  /** Its one line, as its maker gave it. */
+  subtitle?: string;
   saved: number; likes: number; comments: number;
   files: { n: number; bytes: number };
   /** Who uploaded it: the app or agent that sent it, and the models it said it used (src/page/meta.ts). */
@@ -49,7 +51,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const out: Details = { saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}) };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}) };
   if (asker !== page.made_by) return out;
   const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM page_views WHERE page_id = ?").bind(page.id).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
   return { ...out, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };

@@ -98,6 +98,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
     : <span className="row" data-done="">Link stopped</span>) : null;
   return <>
     <div className="about">
+      {d.subtitle && <p className="says">{d.subtitle}</p>}
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
       {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
