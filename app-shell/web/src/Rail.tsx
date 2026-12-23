@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Bubble, Canopy, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
-import { arriveMs, type Tap } from './wave.js';
+import { risesOf, type Tap } from './wave.js';
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive, leaving = false }: {
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; onTap: () => void };
@@ -22,21 +22,20 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** A Lounge page made the person's own (fork.ts says where it is offered). */ onFork?: () => void;
   /** A card's rail, outside Focus (a quick tap, owner 2026-12-20): opens its page in Focus, where Turn over would stand. */ onOpen?: () => void;
   /** Focus: the tiffin's chapters, all of them side by side (ChapterSheet.tsx; owner 12-20, plan item 3). */ onChapters?: () => void;
-  /** The tap whose wave brings the rail up: each icon rises as the wave reaches it (wave.ts). */ arrive?: Tap | null;
+  /** The tap that brings the rail up: its icons rise in its ripple's order (wave.ts). */ arrive?: Tap | null;
+  /** Put away: it fades and answers nothing, until App.tsx takes it off after RAIL_OUT_MS. */ leaving?: boolean;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   const ref = useRef<HTMLDivElement>(null);
-  // Before the first paint: each icon waits for the wave to reach it, counted from the tap.
+  // Before the first paint: each icon's place in the ripple's order.
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !arrive) return;
-    const gone = performance.now() - arrive.t0;
-    for (const c of Array.from(el.children) as HTMLElement[]) {
-      const b = c.getBoundingClientRect();
-      c.style.animationDelay = `${Math.max(0, arriveMs(arrive, b.left + b.width / 2, b.top + b.height / 2) - gone)}ms`;
-    }
+    const parts = Array.from(el.children) as HTMLElement[];
+    const rises = risesOf(arrive, parts.map((c) => { const b = c.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }));
+    parts.forEach((c, i) => { c.style.animationDelay = `${rises[i]}ms`; });
   }, [arrive]);
   // P1-16 (audit 12-21): every icon is named on hover too, by the same words a screen reader hears.
-  return <div className="rail" ref={ref} data-arrive={arrive ? '' : undefined}>
+  return <div className="rail" ref={ref} data-arrive={arrive ? '' : undefined} data-leaving={leaving ? '' : undefined} inert={leaving}>
     <button className="tap" type="button" aria-label="Like" title="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} /></button>
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     {said && <><button className="tap" type="button" aria-label="Comments" title="Comments" onClick={said.onOpen}><Bubble /></button>

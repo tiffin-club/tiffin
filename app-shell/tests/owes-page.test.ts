@@ -50,7 +50,7 @@ describe('a Lounge card\'s name makes room for the page', () => {
     const wide = { x: 20, y: 716, w: 1172, h: 56 }, letters = { x: 20, y: 736, w: 226, h: 28 }, button = { x: 594, y: 722, w: 92, h: 44 };
     expect(captionOf([wide], [button], false)).toBe('all');
     expect(captionOf([letters], [button], false)).toBe('stays');
-    expect(read('web/src/styles.css')).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\]::after \{[^}]*mask-image: linear-gradient\(90deg, #000 320px, transparent 620px\)/);
+    expect(read('web/src/styles.css')).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\]::after, \.card-shade \{[^}]*mask-image: linear-gradient\(90deg, #000 320px, transparent 620px\)/);
     const fx = read('web/src/InPlace.tsx');
     expect(fx.slice(fx.indexOf('function marksIn'), fx.indexOf('export function InPlace'))).toMatch(/createTreeWalker\(mark, NodeFilter\.SHOW_TEXT\)[\s\S]*getClientRects\(\)/);
   });
@@ -60,7 +60,7 @@ describe('a Lounge card\'s name makes room for the page', () => {
   });
   it('comes back with the card\'s rail, and a maker reached by the keyboard is never hidden', () => {
     const css = read('web/src/styles.css');
-    expect(css).toMatch(/\[data-own='all'\]:not\(\[data-picked\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
+    expect(css).toMatch(/\[data-own='all'\]:is\(:not\(\[data-picked\]\), \[data-leaving\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
     expect(read('web/src/Strip.tsx')).toMatch(/data-picked=\{picked === p\.id \? '' : undefined\}/);
   });
 });

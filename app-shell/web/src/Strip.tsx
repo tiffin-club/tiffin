@@ -33,6 +33,9 @@ export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | '
  */
 const depthOn = (el: HTMLElement, p: number): void => { el.style.setProperty('--p', String(p)); el.parentElement?.style.setProperty('--p', String(p)); };
 
+/** How far the line under a card's name lifts the name, told to it as the line comes: the name glides there and back (styles.css name-lift). */
+const lifts = (says: HTMLElement | null): void => says?.parentElement?.style.setProperty('--says', `${says.offsetHeight + 4}px`);
+
 export const Strip = forwardRef<HTMLDivElement, {
   shelves: Shelf[];
   /** The Lounge's featured page: the first not yet read, full screen at the top, under the header. */
@@ -61,6 +64,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   opening?: boolean;
   /** The card whose rail is up: it says what it is. */
   picked?: string;
+  /** That rail is on its way out, and what the card says goes with it. */
+  leaving?: boolean;
   /** The work that came on stage. */
   onStage?: (id: string) => void;
   /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
@@ -69,7 +74,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   tapOpens?: boolean;
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, picked, onStage }, ref): JSX.Element {
+}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, picked, leaving = false, onStage }, ref): JSX.Element {
   // The work on screen loads alone until it has drawn, or 4 s after the works came have gone by: on a first visit too, where nothing was kept to open on (review 12-23).
   // Then the next one down, and once that has drawn, or 4 s more, the one before (inplace.ts BEHIND).
   const [upTo, setUpTo] = useState(0), here = Boolean(magazines?.length);
@@ -137,14 +142,13 @@ export const Strip = forwardRef<HTMLDivElement, {
     } else { g.el.style.setProperty('--dx', '0px'); g.el.style.setProperty('--fade', '1'); }
   };
   /** The quick tap's ripple (wave.ts, drawn by membrane.ts): from the finger out to the far corner; the card gives a little as it leaves. */
-  const wave = (el: HTMLElement, cx: number, cy: number): Tap => {
+  const wave = (el: HTMLElement, cx: number, cy: number): void => {
     const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
     if (!still.current) {
       ripple(el, x, y, reach);
       el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
       window.setTimeout(() => el.removeAttribute('data-thud'), durationOf(reach));
     }
-    return { x: cx, y: cy, reach, t0: performance.now() };
   };
   const up = (e: Press<HTMLButtonElement>): void => {
     if (drag.current) { letGo(); return; }
@@ -152,13 +156,17 @@ export const Strip = forwardRef<HTMLDivElement, {
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
     end();
     if (did === 'menu' && tapOpens) onOpen(q.id, q.shelf);
-    else if (did === 'menu') onMenu(q.id, q.shelf, wave(q.el, e.clientX, e.clientY));
+    else if (did === 'menu') {
+      // The tap that puts the rail away sends no ripple: it ran on for a second after the rail had gone (12-23).
+      if (picked !== q.id || leaving) wave(q.el, e.clientX, e.clientY);
+      onMenu(q.id, q.shelf, { x: e.clientX, y: e.clientY });
+    }
     else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
   };
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-picked={picked === p.id ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-picked={picked === p.id ? '' : undefined} data-leaving={picked === p.id && leaving ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
@@ -168,7 +176,8 @@ export const Strip = forwardRef<HTMLDivElement, {
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
       {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : 2)} onStage={onStage} />}
-      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says">{p.subtitle}</small>}</span>
+      {hero && <i className="card-shade" />}
+      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;

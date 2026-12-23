@@ -42,7 +42,7 @@ import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close } from './icons.js';
 import { feel } from './feel.js';
-import type { Tap } from './wave.js';
+import { RAIL_OUT_MS, type Tap } from './wave.js';
 import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
@@ -259,9 +259,17 @@ export function App(): JSX.Element {
   /** A card tapped quickly (shield.ts): its rail is up beside it (owner 2026-12-20: the see-through rail, not a dark list), and acts on its page. */
   const [pick, setPick] = useState<{ id: string; shelf: Bay['id'] } | null>(null);
   const [railUp, setRailUp] = useState(false);
-  /** Where the quick tap was: the rail rises in its wave's order (wave.ts). */
+  /** Where the quick tap was: the rail rises in its ripple's order (wave.ts). */
   const [tap, setTap] = useState<Tap | null>(null);
-  useEffect(() => { if (!more && !railUp && !said) setPick(null); }, [more, railUp, said]);
+  /** The rail has left the screen: put away, it takes RAIL_OUT_MS to go, still on its page (12-23: it went in one frame). */
+  const [railGone, setRailGone] = useState(true);
+  useEffect(() => {
+    if (railUp) { setRailGone(false); return; }
+    const t = window.setTimeout(() => setRailGone(true), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : RAIL_OUT_MS);
+    return () => clearTimeout(t);
+  }, [railUp]);
+  const railOn = railUp || !railGone;
+  useEffect(() => { if (!more && !railOn && !said) setPick(null); }, [more, railOn, said]);
   /** A quick tap: the card's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
   const tapped = (id: string, shelf: Bay['id'], at?: Tap): void => {
     if (railUp && pick?.id === id) { setRailUp(false); return; }
@@ -835,7 +843,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} picked={railUp ? pick?.id : undefined} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} picked={railOn ? pick?.id : undefined} leaving={!railUp} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>
@@ -875,7 +883,7 @@ export function App(): JSX.Element {
       {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} known={lineOfCover(covers.find((c) => c.tr === page.tr))} count={many} looked={looked} beside={around(along, page.tr)} onClose={() => setSheetOf(false)}
         onCover={(c) => { setSheetOf(false); playCover(c); }} onOpen={(chapters, id) => { setSheetOf(false); setFocused({ line: chapters, id, mine: focused?.mine }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
-      {!focus && railUp && pick && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
+      {!focus && railOn && pick && page && !closed && <Rail key={pick.id} leaving={!railUp} page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}

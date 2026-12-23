@@ -1190,7 +1190,7 @@ body[data-player-full] { overflow: hidden; }
 /* Come by itself, it says what the work is and who made it (Place.tsx) and the way out: the rail, where it could only stand on
    the page's own controls, waits for the tap that calls it. */
 .app[data-focus]:not([data-called]) .rail[data-over]:not(:focus-within) { opacity: 0; pointer-events: none; }
-.rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
+.rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) backwards; }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; touch-action: manipulation; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail button[data-bare] { margin-bottom: 16px; }
@@ -1228,12 +1228,18 @@ body[data-player-full] { overflow: hidden; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
 /* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
    membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
-   as the crests leave and comes back; the rail's icons rise as the first crest reaches each (Rail.tsx). */
+   as the crests leave and comes back; the rail's icons rise in its order (Rail.tsx). */
 .shelf .card[data-thud] { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
 @keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
-.rail[data-arrive] > * { animation: rail-rise 380ms cubic-bezier(.22, 1, .36, 1) both; }
-@keyframes rail-rise { from { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.08; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
+.rail[data-arrive] > * { animation: rail-rise 220ms var(--ease) backwards; }
+@keyframes rail-rise { from { opacity: 0; scale: .8; } }
+/* A card's rail comes and goes at one tempo (owner 12-23: "느리게 로딩됐다가 빠르게 사라지고"): glass and icons together, whole in about
+   300 ms, and out over 220 ms (wave.ts RAIL_OUT_MS) the way it came, softly from its first frame, with the name and the shade. */
+.app:not([data-focus]) .rail { animation: none; transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+/* One transition both ways, never an animation: put away while it still comes, it turns round where it is. */
+@starting-style { .app:not([data-focus]) .rail { opacity: 0; translate: 0 12px; } }
+.app:not([data-focus]) .rail[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
 /* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
    edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
 .strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
@@ -1328,15 +1334,25 @@ body[data-player-full] { overflow: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; transition: opacity 360ms var(--ease); }
 /* The name and the page's own words (InPlace.tsx data-own). Until the page has told where its words are, and while the name is read
    over them, the shade is deep enough to hold them back; then what lies on them, or says the page's name again, makes room. The tap
-   that brings the rail brings it back. */
-.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-own='stays']))::after { height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); }
+   that brings the rail brings it back. The deep shade is a layer of its own: one fades into the other, neither changes its shape in sight. */
+.card-shade { position: absolute; inset: auto 0 0 0; height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); pointer-events: none; opacity: 0; transition: opacity 360ms var(--ease); }
+.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-leaving], [data-own='stays'])) > .card-shade { opacity: 1; }
+.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-leaving], [data-own='stays']))::after { opacity: 0; }
 /* Where the card is wide, the shade is the name's corner only: the page's own controls along the foot are not darkened. */
-@media (min-width: 720px) { .slot[data-hero]::after { -webkit-mask-image: linear-gradient(90deg, #000 320px, transparent 620px); mask-image: linear-gradient(90deg, #000 320px, transparent 620px); } }
+@media (min-width: 720px) { .slot[data-hero]::after, .card-shade { -webkit-mask-image: linear-gradient(90deg, #000 320px, transparent 620px); mask-image: linear-gradient(90deg, #000 320px, transparent 620px); } }
 .slot[data-hero] :is(.card-name, .card-maker) { transition: opacity 360ms var(--ease); }
-.slot[data-hero][data-own='all']:not([data-picked]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:not([data-picked]) .card-name { opacity: 0; }
+.slot[data-hero][data-own='all']:is(:not([data-picked]), [data-leaving]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:is(:not([data-picked]), [data-leaving]) .card-name { opacity: 0; }
+/* With the rail, at its tempo. A name that stays is lifted by the line under it (--says, Strip.tsx) and let down again. */
+.slot[data-hero][data-picked]::after, .slot[data-hero][data-picked] :is(.card-shade, .card-name, .card-maker, .card-says) { transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+.slot[data-hero][data-leaving]::after, .slot[data-hero][data-leaving] :is(.card-shade, .card-name, .card-maker, .card-says) { transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+.slot[data-hero][data-picked]:not([data-own='all'], [data-own='name']) .card-name { animation: name-lift 220ms var(--ease); }
+.slot[data-hero][data-picked]:not([data-own='all'], [data-own='name']) .card-says { animation: fade 220ms var(--ease); }
+.slot[data-hero][data-leaving]:not([data-own='all'], [data-own='name']) .card-name { translate: 0 var(--says, 0px); }
+.slot[data-hero][data-leaving]:not([data-own='all'], [data-own='name']) .card-says { opacity: 0; }
+@keyframes name-lift { from { translate: 0 var(--says, 0px); } }
 .slot[data-hero][data-own='all']:not([data-picked]) .card-maker:not(:focus-visible) { pointer-events: none; }
-.slot[data-hero][data-own='all']:not([data-picked])::after { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .slot[data-hero]::after, .slot[data-hero] :is(.card-name, .card-maker) { transition: none; } }
+.slot[data-hero][data-own='all']::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .slot[data-hero]::after, .slot[data-hero] :is(.card-shade, .card-name, .card-maker, .card-says) { transition: none !important; animation: none !important; } }
 /* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
 .slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
 
