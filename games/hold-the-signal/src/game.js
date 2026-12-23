@@ -3171,8 +3171,16 @@ addEventListener('mousemove', (i) => {
     input.ly += i.movementY * t;
   }
 });
+/** the chapter tapped while the game was still loading: it starts as soon as it can */
+var asked = 0;
 function begin(i) {
-  if (!(!attract || (busy && !world))) {
+  if (attract && busy) {
+    asked = i || 1;
+    snd.start();
+    document.querySelectorAll('#chs button').forEach((b, k) => b.classList.toggle('on', k + 1 === asked));
+    return;
+  }
+  if (attract) {
     attract = false;
     snd.start();
     snd.amb(chapter);
@@ -3588,6 +3596,11 @@ async function boot() {
   qsel('#ttl p').textContent = text('sub');
   qsel('#boss b').textContent = text('boss');
   document.documentElement.lang = isKO ? 'ko' : 'en';
+  // A page off its stage is told to wait just after it opens, and its frames stop. Load nothing heavy before a frame that
+  // comes after that, or a phone keeps this game in memory twice: once in the card behind and once in front.
+  if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));
+  await new Promise((r) => setTimeout(r, 300));
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   lib.dark = new MeshStandardMaterial({
     color: 2106922,
     metalness: 0.6,
@@ -3772,6 +3785,8 @@ async function boot() {
   await loadGear();
   queenReady = loadQueen();
   await loadChapter(1);
+  hud.ttl.classList.remove('wait');
+  if (asked) begin(asked);
   requestAnimationFrame(frame);
 }
 var queenReady;
