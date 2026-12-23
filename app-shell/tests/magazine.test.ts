@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROUNDS, endless, lineOfMagazines, magazinesOf, mixed, type Chapter } from '../web/src/magazine.js';
+import { ROUNDS, endless, lineOfMagazines, magazinesOf, mixed, todayFirst, type Chapter } from '../web/src/magazine.js';
 
 /*
  * The Lounge as magazines (owner 2026-12-20, plan items 1, 2 and 12): a tiffin is one subject's magazine, its pages its
@@ -41,4 +41,18 @@ describe('the Lounge never ends', () => {
     for (let i = 1; i < out.length; i++) expect(out[i]).not.toBe(out[i - 1]);
   });
   it('is nothing for an empty Lounge', () => { expect(endless([])).toEqual([]); });
+});
+
+// Owner 12-23: what was uploaded today comes first.
+describe('today\'s uploads', () => {
+  const now = new Date(2026, 11, 23, 15).getTime(), H = 3600_000;
+  const mags = magazinesOf([pg('a', 'old', now - 48 * H), pg('b', 'early', now - 5 * H), pg('c', 'late', now - H), pg('d', 'late', now - 72 * H), pg('lead', 'mine', now - 96 * H)], {}, 'lead');
+  it('move up behind the prepared one, latest first, each open on it', () => {
+    const m = todayFirst(mags, {}, now, 'lead');
+    expect(m.map((x) => x.tr)).toEqual(['mine', 'late', 'early', 'old']);
+    expect(m[1]!.chapters[m[1]!.at]!.id).toBe('c');
+  });
+  it('keep their place once read', () => {
+    expect(todayFirst(mags, { c: 1 }, now, 'lead').map((x) => x.tr)).toEqual(['mine', 'early', 'old', 'late']);
+  });
 });

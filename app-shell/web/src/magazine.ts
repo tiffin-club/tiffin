@@ -7,6 +7,8 @@
  * (their own signals and what each work is about), its categories mixed so it does not lock onto one. No DOM here.
  */
 
+import { sameDay } from './dates.js';
+
 /** What a chapter needs to be placed (api.ts PageInfo has it; kept apart so this stays free of the DOM). */
 export type Chapter = { id: string; tiffin: string; tr?: string; made?: number; feat?: { cat?: string; kind?: string } };
 /** One tiffin as the Lounge turns it: its chapters, first to latest, and the one it opens on. */
@@ -44,6 +46,18 @@ export function followedFirst<P extends Chapter & { followed?: true }>(mags: Mag
   const rest = mags.filter((m) => !led.includes(m));
   const fresh = (m: Magazine<P>): boolean => m.chapters.some((c) => c.followed && !read[c.id]);
   return [...led, ...rest.filter(fresh), ...rest.filter((m) => !fresh(m))];
+}
+
+/**
+ * Today's uploads first (owner 12-23): a magazine holding an unread work uploaded today moves up, behind the one prepared
+ * for the person (lead), the latest upload first, and opens on that work; the rest keep their order.
+ */
+export function todayFirst<P extends Chapter>(mags: Magazine<P>[], read: Record<string, number>, now: number, lead?: string): Magazine<P>[] {
+  const led = lead ? mags.filter((m) => m.chapters.some((c) => c.id === lead)) : [];
+  const rest = mags.filter((m) => !led.includes(m));
+  const newest = (m: Magazine<P>): number => m.chapters.reduce((at, c, i) => (c.made && sameDay(c.made, now) && !read[c.id] ? i : at), -1);
+  const today = rest.filter((m) => newest(m) >= 0).sort((a, b) => b.chapters[newest(b)]!.made! - a.chapters[newest(a)]!.made!);
+  return [...led, ...today.map((m) => ({ ...m, at: newest(m) })), ...rest.filter((m) => !today.includes(m))];
 }
 
 /** What a magazine is about, to keep the next one different: its category where its upload said one, else how it looks. */

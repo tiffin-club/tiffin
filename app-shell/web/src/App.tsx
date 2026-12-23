@@ -30,11 +30,11 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { endless, lineOfMagazines, followedFirst, magazinesOf } from './magazine.js';
+import { endless, lineOfMagazines, followedFirst, magazinesOf, todayFirst } from './magazine.js';
 import { Living } from './Living.js';
 import { readAhead, StageTalk } from './StageTalk.js';
 import { useLiving } from './useLiving.js';
-import { MineCovers, SINCE } from './MineCovers.js';
+import { MineCovers } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
@@ -389,7 +389,7 @@ export function App(): JSX.Element {
   // The Lounge as magazines (magazine.ts, owner 12-20): each tiffin's chapters together, the prepared work's tiffin first,
   // without an end; Focus goes along the first round, a tiffin's chapters in turn.
   // A followed maker's unread works come next (CONTEXT.md Follow).
-  const magazines = useMemo(() => followedFirst(magazinesOf(lounge, readThen.current, featured?.id), readThen.current, featured?.id), [lounge, featured]);
+  const magazines = useMemo(() => todayFirst(followedFirst(magazinesOf(lounge, readThen.current, featured?.id), readThen.current, featured?.id), readThen.current, Date.now(), featured?.id), [lounge, featured]);
   const endlessMags = useMemo(() => endless(magazines), [magazines]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lineOfMagazines(magazines) }], [magazines]);
   // Their uploads read as the Lounge does (review 12-23: a series' 02 stood before its 01): the tiffin added to last first, each one's chapters first to latest.
@@ -825,7 +825,7 @@ export function App(): JSX.Element {
   };
   // Past a tiffin's end in Mine: straight back to where the person came in from, or on to the tiffin beside it, in the order
   // the shelves stood in as Focus opened (what is played moves no shelf under it).
-  const trail = useMemo(() => { const s = shelvesOf(covers, SINCE); return [...s.fresh, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
+  const trail = useMemo(() => { const s = shelvesOf(covers); return [...s.recent, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
   const along = focused?.mine ? trail.flatMap((tr) => covers.find((c) => c.tr === tr) ?? []) : [];
   const past = (step: 1 | -1): { was: Focused } | { cover: Cover } | null => {
     if (!focused?.mine) return null;

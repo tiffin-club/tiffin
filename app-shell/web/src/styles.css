@@ -1496,6 +1496,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mshelf-row > .cover { flex: none; box-sizing: border-box; height: 100%; padding-bottom: 8px; min-width: 0; aspect-ratio: 0.7; scroll-snap-align: start; }
 @media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
+button.cover { position: relative; }
+.cover-day { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .56); color: #fff; font-size: 11px; line-height: 16px; font-weight: 600; pointer-events: none; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
 .cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }
 .cover-face, .chapter-face { overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }

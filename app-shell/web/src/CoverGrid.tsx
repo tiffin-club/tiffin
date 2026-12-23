@@ -12,6 +12,8 @@ import { Back, Find } from './icons.js';
 type Look = { look: CSSProperties; title?: string };
 export type Card = {
   key: string; name: string; label: string; faces: Look[]; go: () => void;
+  /** The day it was uploaded, on the picture: said on the first of each day (MineCovers.tsx). */
+  day?: string;
   /** Said beside the name: how many it holds, or where Continue goes on. */
   count?: string;
   /** Continue's name: lays the whole tiffin out, where its picture plays one chapter. */
@@ -30,7 +32,7 @@ export const Face = ({ c }: { c: Card }): JSX.Element => c.all
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
     <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
   </div>
-  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
+  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} />{c.day && <b className="cover-day">{c.day}</b>}<Tag c={c} /></button>;
 
 export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
 
