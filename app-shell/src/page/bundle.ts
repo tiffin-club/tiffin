@@ -41,6 +41,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
+import { copyFault, dropPrints, earlier, keepPrint, printOf, madeOf } from './origin.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
@@ -426,7 +427,7 @@ export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== nu
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string, /** The work this is a remix of (remix.ts): never a body field, which an agent writes. */ parent: string | null = null): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
   // The html is kept as sent (sent.html), so the pictures written into it lose their place first.
   if (typeof b.html === 'string') b = { ...b, html: stripGpsInline(b.html) };
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
@@ -504,6 +505,17 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const said = await appealed(env, personId, meant[0]!, html + '\n' + scripts.join('\n'), b.appeal);
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: said === 'sent' || said === 'waiting' ? meant.map((f) => ({ ...f, says: said === 'sent' ? 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' : 'the appeal is still waiting for a person; send it again unchanged later to see the answer' })) : said === 'upheld' ? meant.map((f) => ({ ...f, says: f.says.replace(/; if this is wrong.*$/, '; a person read the appeal and kept this refusal, which is final') })) : meant }, 422];
   }
+  // Proof of origin (src/page/origin.ts): a near copy of a work anyone can see is sent back, with the same appeal; of a
+  // private one it is only noted, since saying so would say that page exists. tiffin's own makes are not printed.
+  const print = by === 'tiffin' ? null : printOf(madeOf(html, assets, newData ? data : null));
+  const root = parent ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
+  const match = print ? await earlier(env.DB, personId, placeOf(env), print, was?.id ?? null, root) : null;
+  if (match?.public) {
+    const said = await appealed(env, personId, copyFault(match), html + '\n' + scripts.join('\n'), b.appeal);
+    if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: [{ ...copyFault(match), ...(said === 'sent' || said === 'waiting' ? { says: 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' } : {}) }] }, 422];
+  }
+  const likeOf = match && !match.public ? match.page : null;
+  if (likeOf) console.log(JSON.stringify({ level: 'warn', event: 'page.copy_suspect', of: likeOf, by }));
   // The same upload sent again makes no second page: an AI app that gave up waiting for the check sends it again (review
   // 12-21: Glass and Kudos Garden went up twice). It is answered with the page. A connected app's upload is the same one
   // wherever it is filed and however it is titled (owner 12-22); a tiffin made just now for it is let go of again.
@@ -557,6 +569,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   if (was) {
     if (typeof b.remix === 'boolean') await allowRemix(env.DB, personId, was.id, b.remix);
+    if (print) await keepPrint(env.DB, was.id, print, Date.now(), likeOf);
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
     return [{ ...out, ...notice, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
@@ -583,6 +596,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
   const dataSha = await revise(env, id, data, by, now);
   if (b.remix === true) await allowRemix(env.DB, personId, id, true);
+  if (print) await keepPrint(env.DB, id, print, now, likeOf);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
   await kept(env.DB, tiffin.id, by, now);
@@ -1070,6 +1084,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM comments WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
+    ...dropPrints(env.DB, '?', id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
     // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
@@ -1085,6 +1100,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
   await env.DB.batch([
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
+    ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;

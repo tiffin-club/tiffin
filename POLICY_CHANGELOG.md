@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a near copy of someone else's work is caught, and a work says who first put it up
+
+**Why.** Proof of origin: the person who made a work should be the one it is known by.
+
+**What changes.** Each upload's html, code and data are printed as they go up (`app-shell/src/page/origin.ts`). An upload
+that differs by very little from an earlier work of someone else is refused where that work is in the Lounge, naming it,
+with the same appeal as S3. Where the earlier work is private the upload goes up and is only noted, since a refusal would
+say the page exists. Small pages, one's own pages and remixes a maker allowed are not caught. Details shows the maker's
+name and the day the work first went up.
+
+**Effect.** New uploads and updates. Pages already up are read on the clock and stay as they are.
+
 ## 2026-12-24: a page is remixed only where its maker allows it
 
 **Why.** Copyright is the maker's.

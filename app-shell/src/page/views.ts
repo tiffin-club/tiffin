@@ -5,6 +5,7 @@
  */
 import { linkKey, linkOpens, type LinkEnv } from './link.js';
 import { metaOf } from './meta.js';
+import { shownName } from '../account/shown.js';
 import { idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
 
@@ -36,6 +37,8 @@ export interface Details {
   link?: { on: boolean; key: string | null };
   /** The page it was remixed from (src/page/remix.ts), while that page is up; `open` where the asker may go to it. */
   remixedFrom?: { id: string; title: string; open?: true };
+  /** Who first put the work up, and when (origin.ts): the original's, under a copy too. */
+  first?: { name: string; at: number };
   /** The asker may remix it: said to everyone but its owner. */
   remix?: true;
   /** Its owner's: whether others may remix it. */
@@ -65,6 +68,8 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
   }
   const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}) };
   const open = await remixAllowed(env.DB, page.id);
+  const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
+  if (first?.name) out.first = { name: first.name, at: first.at };
   if (asker !== page.made_by) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
   const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
   return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };

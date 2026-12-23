@@ -71,6 +71,8 @@ erDiagram
   pages |o--o{ hooks : "its data kept"
   datasets |o--o{ hooks : "its rows kept"
   hooks ||--o{ hook_runs : "the last 50 runs"
+  pages ||--o{ page_prints : "printed"
+  page_prints ||--o{ page_print_keys : "found by"
   pages ||--o| starter_pages : "picked as a template"
   tiffins ||--o{ handoffs : "sent a person to its store"
   forks ||--o{ handoffs : "the tap came through"
@@ -114,6 +116,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `dataset_rows` | `dataset_id`, `row_key`, `data_json`, `updated_at` | one row of a dataset, by key: any JSON of text and numbers, at most 64 KB; a write replaces it whole or takes it out, and no earlier row is kept |
 | `hooks` | `id`, `person_id`, `place`, `name`, `kind`, `page_id`, `dataset_id`, `source_url`, `pick_json`, `into_json`, `every_s`, `secret_hash`, `mark_json`, `fails`, `active`, `next_at`, `last_at`, `last_status`, `created_at` | a public JSON API read by plain code, no model, into one page's data or one dataset's rows, never both; retired 12-21 (owner): no code writes it now, `publish_page`'s `keep` does this, and an account's deletion still clears it, and gone with it; `kind` `schedule` (every `every_s`, 1800 at the least, by staging's clock in every place) or `webhook` (`POST /api/hooks/{id}/run` with its key, kept only as `secret_hash`); `mark_json` what was read last (ETag, Last-Modified, hash), so an unchanged answer writes nothing; `active` 0 after five failures in a row, until a run by hand succeeds; ten a person |
 | `hook_runs` | `id`, `hook_id`, `status`, `bytes`, `ms`, `error`, `at` | one run of a hook: `changed`, `unchanged`, `skipped` (its page is in the Trash or taken down) or `failed`, with why; the last 50 a hook are kept |
+| `page_prints` | `id`, `page_id`, `at`, `mod`, `sample`, `like_of` | a print of what a page is made of and when that print first appeared (src/page/origin.ts); `like_of`: the private work it nearly is, told to nobody |
+| `page_print_keys` | `h`, `print_id` | the first values of a print's sample, by which near prints are found |
 | `starter_pages` | `page_id`, `rank`, `at` | a page someone at tiffin picked as a template (the admin's act `starter`, src/page/remix.ts): Profile → Templates lists the first eight that are up and whose maker allows remixes (`pages.remix_ok`), by `rank` |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
