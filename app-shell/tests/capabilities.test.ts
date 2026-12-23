@@ -9,6 +9,8 @@ import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
 import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
+import { CHANGE, CHANGE_MOVES } from '../src/connector/change.js';
+import { FRAME } from '../src/connector/frame.js';
 import { SCROLL, SCROLL_MOVES } from '../src/connector/scroll.js';
 import { d1 } from './d1.js';
 
@@ -251,6 +253,21 @@ describe('find_capabilities', () => {
     // The short forms were tried and stood still in this layout, in both engines.
     expect(SCROLL.on_tiffin.css).toMatch(/scroll-timeline on the box, view-timeline on a scene, and timeline-scope[\s\S]*they stood still/);
     for (const u of SCROLL.on_tiffin.libraries.match(/https:[^\s,)]+/g)!) expect(granted(u), u).toBe(true);
+  });
+
+  it('names the movements a change in data can drive (owner 12-23: an agent playing shares by the quarter found none)', async () => {
+    const whole = JSON.parse((await call({ about: 'motion: chip market share by quarter' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.rendering!.change).toEqual(JSON.parse(JSON.stringify(CHANGE)));
+    const line = capabilitiesFor('chip market share by quarter', undefined, false).rendering!.change as string;
+    for (const m of CHANGE_MOVES) expect(line).toContain(m.name);
+    expect(line.length).toBeLessThan(500);
+    expect(capabilitiesFor('a chair', '3d', false).rendering!.change).toBeUndefined();
+    // Names to choose from, never a rule on how a page is made (owner 12-21).
+    expect(JSON.stringify(CHANGE) + line).not.toMatch(/\b(must|never|always)\b/i);
+    expect(CHANGE.how).toMatch(/any other movement, or none, is as welcome/);
+    // The clock it points at is the one the bridge listens for, told in the frame.
+    const clock = CHANGE_MOVES.find((m) => m.name === 'timeline play')!.on_tiffin!;
+    for (const w of ['tiffinTime', 'tiffinhold', 'tiffinresume', 'tiffinseek']) { expect(clock).toContain(w); expect(FRAME.in_the_page.clock).toContain(w); }
   });
 
   it('says where a subject\'s facts are read, before what a page can load (owner 12-22: the informative editorial had gone)', () => {
