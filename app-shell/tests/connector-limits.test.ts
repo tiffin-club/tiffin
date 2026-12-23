@@ -44,9 +44,12 @@ describe('the connector\'s open doors', () => {
     expect(await send(two)).toBe(200);
   });
 
-  it('has both limits on every Worker, each counting its own', () => {
+  it('has both limits on production and Hermes, each counting its own, and neither on staging', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    for (const name of ['UPLOAD_LIMIT', 'REGISTER_LIMIT']) for (const at of ['ratelimits', 'env.staging.ratelimits', 'env.hermes.ratelimits']) expect(toml, `${at} ${name}`).toContain(`[[${at}]]\nname = "${name}"`);
+    for (const name of ['UPLOAD_LIMIT', 'REGISTER_LIMIT']) {
+      for (const at of ['ratelimits', 'env.hermes.ratelimits']) expect(toml, `${at} ${name}`).toContain(`[[${at}]]\nname = "${name}"`);
+      expect(toml, `staging ${name}`).not.toContain(`[[env.staging.ratelimits]]\nname = "${name}"`);
+    }
     const ids = [...toml.matchAll(/^namespace_id = "(\d+)"/gm)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
   });
