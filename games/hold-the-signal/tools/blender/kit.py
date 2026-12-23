@@ -456,6 +456,8 @@ def bake(ob, name, res=1024, high=None, spp=(6, 24), cage=0.03, quality=86, apar
         except Exception as e:
             print('pack', e)
         bpy.ops.object.mode_set(mode='OBJECT')
+    if os.environ.get('KIT_MESH'):  # the maps are made already and only the mesh is wanted again
+        return shift(ob, apart, -1)
     img = bpy.data.images.new('bk', res, res, float_buffer=True, alpha=False)
     if high:
         lm = bpy.data.materials.new('low')
@@ -559,6 +561,25 @@ def write(ob, name, lods=(1, 0.35, 0.1), J=None, extra=None):
     for r in lods:
         if r == 1:
             sets.append(base)
+            continue
+        if isinstance(r, dict):  # a ratio for each bone: small things keep their shape, large ones are thinned
+            got = []
+            for b in np.unique(sk[:, 0]):
+                c = ob.copy()
+                c.data = ob.data.copy()
+                bpy.context.scene.collection.objects.link(c)
+                bm = bmesh.new()
+                bm.from_mesh(c.data)
+                bm.verts.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[v for v in bm.verts if sk[v.index, 0] != b], context='VERTS')
+                bm.to_mesh(c.data)
+                bm.free()
+                q = r.get(int(b), r.get(None, 1))
+                if q < 1:
+                    apply(c, ('DECIMATE', dict(ratio=q)))
+                got.append(rows(c, (kd, sk)))
+                bpy.data.objects.remove(c)
+            sets.append(tuple(np.concatenate([g[k] for g in got]) for k in range(4)))
             continue
         c = ob.copy()
         c.data = ob.data.copy()

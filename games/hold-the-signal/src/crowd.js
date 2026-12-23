@@ -82,7 +82,9 @@ var bitmapLoader = () =>
       premultiplyAlpha: 'none',
     })),
   aniso = 4,
-  setAniso = (i) => (aniso = i);
+  // a phone holds each map at half the size a desk does: three maps of 2048 would cost it 67 MB a model
+  texMax = 4096,
+  setAniso = (i, max = 4096) => ((aniso = i), (texMax = max));
 function loadTex(i, { srgb: t = false, rep: e = false, flip: n = false } = {}) {
   let s = i + t;
   return store.cache[s]
@@ -91,6 +93,12 @@ function loadTex(i, { srgb: t = false, rep: e = false, flip: n = false } = {}) {
         let r;
         try {
           let o = await new Promise((a, l) => bitmapLoader().load(store.base + i + '.webp', a, void 0, l));
+          if (o.width > texMax) {
+            let k = texMax / o.width,
+              a = await createImageBitmap(o, { resizeWidth: texMax, resizeHeight: Math.round(o.height * k), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+            o.close();
+            o = a;
+          }
           r = new Texture(o);
         } catch {
           r = await new TextureLoader().loadAsync(store.base + i + '.webp');
@@ -114,7 +122,11 @@ void rig(){ float b=aSkin.x; gM=bM(b,i0.w);
  if(i2.w>.001) gM=gM*(1.-i2.w)+bM(b,i1.w)*i2.w;
 #endif
 #ifdef SKIN2
- float w=aSkin.z/255.; if(w>.004) gM=gM*(1.-w)+bM(aSkin.y,i0.w)*w;
+ float w=aSkin.z/255.; if(w>.004){ mat4 gB=bM(aSkin.y,i0.w);
+#ifndef FAST
+ if(i2.w>.001) gB=gB*(1.-i2.w)+bM(aSkin.y,i1.w)*i2.w;
+#endif
+ gM=gM*(1.-w)+gB*w; }
 #endif
  gI=mat3(i0.xyz,i1.xyz,i2.xyz); gH=mod(floor(i4.x/exp2(b)+.001),2.); }
 vec3 place(vec3 q){ vec3 p=q*uSz+uMn; float b=aSkin.x; vec3 pv=uPiv[int(b+.5)]; if(gH>.5) p=pv; else if(abs(i4.y-b)<.5){ float a=i4.z; vec3 d=p-pv; p=pv+vec3(d.x*cos(a*.6)+d.z*sin(a*.6),d.y*cos(a)-d.z*sin(a),d.z*cos(a)+d.y*sin(a)-d.x*sin(a*.6)); } return gI*(gM*vec4(p,1.)).xyz+i3.xyz; }`;

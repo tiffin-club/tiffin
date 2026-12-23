@@ -32,7 +32,8 @@ import { MuzzleFlash, makeInjector } from './viewmodel.js';
 import { POWERS, WeakMarks, power, zoomFov } from './optics.js';
 import { setAniso, loadTex, loadBin, Crowd, plainGeo } from './crowd.js';
 import { text, isKO } from './text.js';
-import { worldCanyon, worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
+import { worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
+import { worldCanyon } from './canyon.js';
 import { Fx } from './fx.js';
 
 var { sin: sin, cos: cos, abs: abs, min: min, max: max, PI: PI, exp: exp, hypot: hypot, atan2: atan2, random: rand } = Math,
@@ -50,7 +51,7 @@ var { sin: sin, cos: cos, abs: abs, min: min, max: max, PI: PI, exp: exp, hypot:
   scene = new Scene(),
   gunScene = new Scene(),
   gunCam = new PerspectiveCamera(50, 1, 0.02, 8);
-setAniso(min(6, gfx.r.capabilities.getMaxAnisotropy()));
+setAniso(min(6, gfx.r.capabilities.getMaxAnisotropy()), quality.lodBias ? 1024 : 2048);
 var world = null,
   fx;
 var now = 0;
@@ -749,7 +750,7 @@ var aimDir = vec3(),
   sideDir = vec3(),
   tmpE = vec3();
 // where things are on the first person gun, in its own space
-var GUN = { muzzle: [0, 0.045, -0.88], port: [0.044, 0.052, -0.13] },
+var GUN = { muzzle: [0, 0.045, -0.875], port: [0.034, 0.052, -0.135] },
   shotFx = null;
 function fireShot() {
   let i = player.stim > 0,
@@ -2105,7 +2106,7 @@ function updateCamera(i) {
   gunCam.aspect = cam.aspect;
   gunCam.fov = h ? 62 : 50;
   gunCam.updateProjectionMatrix();
-  gunHand.position.set(-0.012, 0.012 - l * 0.16, -0.44 + l * 0.26);
+  gunHand.position.set(-0.03 * l, -l * 0.2, l * 0.27);
   gunHand.visible = !player.shot;
   gunScene.visible = !player.tp && a < 0.93 && !player.dead;
   gfx.u.scope.value = player.tp ? 0 : smooth(0.8, 0.97, a);
@@ -4327,14 +4328,8 @@ async function boot() {
   let [c, h, f] = await t(
     'soldier',
     soldierClips,
-    14,
-    () =>
-      Array.from(
-        {
-          length: 14,
-        },
-        () => n,
-      ),
+    22,
+    () => Array.from({ length: 22 }, () => n),
     {
       max: 24,
       r: 1.7,
@@ -4344,51 +4339,25 @@ async function boot() {
       rim: 0.3,
       attach: null,
       near: 1,
+      skin2: 1,
       key: 'n',
     },
   );
   {
-    let _ = gunPoints(f);
-    crowds.soldier.b.attach = bakeClips(soldierClips(f), 14, {
-      bone: 13,
-      pts: {
-        muzzle: _.muzzle,
-      },
-    }).attach;
+    let { muzzle, cutter, foam, long } = gunPoints(f);
+    crowds.soldier.b.attach = bakeClips(soldierClips(f), 22, { bone: 13, pts: { muzzle, cutter, foam, long } }).attach;
   }
   let u = await loadBin('gunfp'),
     d = await loadCNO('gunfp'),
-    m = 1;
+    m = ormMat(d, { metal: 0.45, glow: 4, heat: gunHeat }),
+    x = ormMat(d, { metal: 0.12, glow: 3 }),
+    y = quality.lodBias ? 1 : 0;
   gun = new Group();
-  gun.add(
-    new Mesh(
-      plainGeo(u, quality.lodBias ? 1 : 0),
-      ormMat(d, {
-        metal: 0.6,
-        glow: 4,
-        heat: gunHeat,
-      }),
-    ),
-  );
-  let x = ormMat(h, {
-      metal: 0.5,
-      glow: 3,
-    }),
-    g = (_, M, C, A, R, T, S, b) => {
-      let P = new Group(),
-        B = new Mesh(boneGeo(c, 0, [_], [M[0], M[1] - 0.085, M[2]]), x),
-        O = vec3(C - T, A - S, R - b).normalize();
-      B.quaternion.setFromUnitVectors(vec3(0, -1, 0), O);
-      B.scale.set(0.62, 0.92, 0.62);
-      P.add(B);
-      P.position.set(C, A, R);
-      return P;
-    },
-    p = g(6, f.armR[2], 0, -0.075, 0.02, 0.2, -0.36, 0.48);
+  // the steel, the hand on the grip, the hand on the guard, the hand that holds the needle
+  gun.add(new Mesh(boneGeo(u, y, [0]), m), new Mesh(boneGeo(u, y, [2]), x));
   gunHand = new Group();
-  let y = g(4, f.armL[2], 0, 0, 0, -0.3, -0.34, 0.34);
-  gunHand.add(y);
-  gun.add(p, gunHand);
+  gunHand.add(new Mesh(boneGeo(u, y, [1]), x));
+  gun.add(gunHand);
   gunScene.add(gun);
   flash = new MuzzleFlash(GUN.muzzle);
   gun.add(flash.g);
@@ -4397,9 +4366,10 @@ async function boot() {
   gun.add(gunFlash);
   jabHand = new Group();
   injector = makeInjector();
-  injector.g.rotation.set(1.02, 0, -0.62);
-  injector.g.position.set(0.012, 0.012, 0.02);
-  jabHand.add(g(4, f.armL[2], 0, 0, 0, -0.16, -0.4, 0.12), injector.g);
+  let g = new Group();
+  g.rotation.set(1.02, 0, -0.62);
+  g.add(new Mesh(boneGeo(u, y, [3]), x), injector.g);
+  jabHand.add(g);
   jabHand.visible = false;
   gunScene.add(jabHand);
   gunSun = new DirectionalLight(16777215, 3);
@@ -4529,6 +4499,9 @@ window.__g = {
     return foes;
   },
   spawn,
+  nogun() {
+    gunScene.visible = false;
+  },
   get gun() {
     return gun;
   },

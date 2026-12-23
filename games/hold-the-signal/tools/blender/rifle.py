@@ -185,4 +185,4 @@ if __name__ == '__main__':
     else:
         ob = join_all()
         bake(ob, 'gunfp', 2048, spp=(8, 24), apart=(3,))
-        write(ob, 'gunfp', (1, 0.45))
+        write(ob, 'gunfp', (.62, .28))

@@ -636,9 +636,12 @@ function gunPoints(i) {
     e = i.gun,
     n = (s, r, o) => [e[0] + s * t, e[1] + o * t, e[2] - r * t];
   return {
-    grip: n(0, -0.04, -0.05),
-    fore: n(0, 0.4, -0.02),
-    muzzle: n(0, 0.9, 0.045),
+    grip: n(0, -0.055, -0.055),
+    fore: n(0, 0.35, 0),
+    muzzle: n(0, 0.875, 0.045),
+    cutter: n(0, 0.73, 0.025),
+    foam: n(0, 0.65, 0.03),
+    long: n(0, 1.36, 0.045),
     butt: n(0, -0.38, 0.03),
     eject: n(0.04, 0.08, 0.06),
   };
@@ -677,6 +680,8 @@ function soldierClips(i) {
           vec(-0.75, -1, 0.15),
         );
       }
+      // kit rides on the back, whatever the hands hold rides with the gun
+      for (let p = 14; p < f.n; p++) f.G[p].copy(f.G[p < 18 ? 1 : 13]);
       for (let [p, y, _] of [
         [0, 'legL', 7],
         [1, 'legR', 10],
