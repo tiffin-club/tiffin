@@ -2,6 +2,10 @@
 
 **tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Connect.tsx`, a dial of their marks that turns on its own); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
 
+**The name** (owner, 2026-12-23): tiffin is a name. Never translate it, in any language, the owner's Korean
+included (write tiffin or 티핀). It is a concierge curator, a very young, very capable French gentleman who
+controls everything (`CONTEXT.md` "The name").
+
 Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
 This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.
 

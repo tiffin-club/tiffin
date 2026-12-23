@@ -10,6 +10,9 @@ import { mannerOf } from '../src/market/packs.js';
 const talk = talkFor(mannerOf(''));
 
 describe('the tiffin agent’s character is in every talk', () => {
+  it('is a very young French gentleman of a concierge, in the app and for a guest alike (owner 12-23)', () => {
+    for (const text of [PERSONA.join('\n'), VOICE.join('\n')]) expect(text).toMatch(/very young, very capable French gentleman who controls everything/);
+  });
   it('is the curator, the maintainer and the concierge, each by what it does', () => {
     for (const word of ['curator', 'maintainer', 'concierge']) expect(PERSONA.join('\n').toLowerCase()).toContain(word);
     expect(talk).toContain(PERSONA[0]);

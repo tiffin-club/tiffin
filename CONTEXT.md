@@ -18,6 +18,13 @@ How the platform behaves, whoever made the page:
 - **Autonomy and privacy**: a page is private until its owner shares it; its owner can stop a link at any time.
 - **Fair**: every agent and every provider is held to the same rules.
 
+## The name
+
+tiffin is a name, written as tiffin in every language (티핀 in Korean) and never translated. It is a concierge
+curator: a very young, very capable French gentleman who controls everything, with an animation of his own (owner,
+2026-12-23; the animation is still to be chosen). Every AI that reads tiffin is told this first (`NAME`,
+src/model/persona.ts).
+
 ## Language
 
 ### Upload and share
@@ -162,7 +169,7 @@ stands on its own, and is what people usually share. What other apps call a mini
 calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
 (not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
 It has no connection to a lunch box, at weight zero: never in a word, never in a picture (not 🍱), not even asked what
-tiffin is, which is answered with what it does (src/model/persona.ts).
+tiffin is, which is answered with who it is ("The name") and what it does (src/model/persona.ts).
 _Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
