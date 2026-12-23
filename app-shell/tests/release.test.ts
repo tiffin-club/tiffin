@@ -170,6 +170,8 @@ describe('the phone checks finish on a runner with no GPU, and still fail what i
 
   it('PWA Stage is run at a named commit, the same in both engines', () => {
     expect(release).toMatch(/^  PWA_STAGE_REF: [0-9a-f]{40}$/m);
+    // Not one from before every step of the check had a minute: a heavy first work failed every release (12-23).
+    expect(release).not.toMatch(/PWA_STAGE_REF: (82be4c8|35e3826)/);
     for (const name of ['iphone', 'iphone-webkit']) expect(jobOf(name), name).toContain('ref: ${{ env.PWA_STAGE_REF }}');
   });
 });
