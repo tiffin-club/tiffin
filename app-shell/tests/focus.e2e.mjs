@@ -44,9 +44,9 @@ const hand = async (ctx, p) => {
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
   const chromeOff = (at = '') => p.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail(`${at}the rail and ✕ stayed over the page in Focus`));
-  /** The mouse over the page brings the rail and ✕ in Focus (the bridge's 'mouse'), as a short tap does. */
+  /** The mouse at the page's top edge brings the rail and ✕ in Focus, on a game too (the bridge's 'mouse'), as a short tap there does. */
   const reveal = async () => {
-    for (let i = 0; i < 12 && await chrome() === 'off'; i++) { await p.mouse.move(150 + i * 7, 300); await p.mouse.move(160 + i * 7, 310); await p.waitForTimeout(550); }
+    for (let i = 0; i < 12 && await chrome() === 'off'; i++) { await p.mouse.move(150 + i * 7, 20); await p.mouse.move(160 + i * 7, 24); await p.waitForTimeout(550); }
     await p.waitForTimeout(300);
   };
   return { touch, tap, sweep, focused, chrome, press, chromeOff, reveal };
@@ -175,12 +175,20 @@ try {
   await app.locator('.notice').waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail('the note of the link copied stayed'));
   await chromeOff();
 
-  // 3c. In focus a tap is the game's, and brings the rail and ✕ besides (owner 12-21): it stays in focus, the header stays away.
+  // 3c. In focus a tap, a click, a key or a moving mouse on a game is the game's, and brings nothing of the app's over it (owner
+  //     12-23); a tap at its top edge brings the rail and ✕: it stays in focus, the header stays away. Played on, they go at once.
   const h0 = await heard();
   await tap(mid[0], mid[1] - 100); await app.waitForTimeout(500);
   if ((await heard()) <= h0) fail('a tap in focus did not reach the game');
+  if ((await chrome()) !== 'off') fail('a tap in the game brought the app\'s marks over it');
+  for (let i = 0; i < 6; i++) { await app.mouse.move(100 + i * 20, 300 + i * 10); await app.waitForTimeout(250); if ((await chrome()) !== 'off') fail('a mouse moving over the game brought the app\'s marks over it'); }
+  await tap(mid[0], 20); await app.waitForTimeout(500);
+  if ((await chrome()) !== 'on') fail('a tap at the game\'s top edge did not bring the rail and ✕');
+  await app.keyboard.press('ArrowRight'); await app.waitForTimeout(100);
+  if ((await chrome()) !== 'off') fail('the app\'s marks stayed over the game being played');
+  await tap(mid[0], 20); await app.waitForTimeout(500);
   if (!(await focused()) || await headerShown()) fail('a tap in focus brought the app back');
-  if ((await chrome()) !== 'on') fail('a tap in focus did not bring the rail and ✕');
+  if ((await chrome()) !== 'on') fail('the marks did not come back at the game\'s top edge');
   // While they stand, they alone lie over the page, and the brake and the score are clear of each of them.
   const over = (await covering()).filter((c) => !c.mark);
   const marks = await marksOf(app), at = await inside.evaluate(() => Object.fromEntries([['brake', '#brake'], ['lap', '#hud b'], ['score', '#n']].map(([k, q]) => [k, document.querySelector(q).getBoundingClientRect().toJSON()])));
