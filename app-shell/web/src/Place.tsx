@@ -14,11 +14,12 @@ export type Beside = { title: string; tiffin?: { name: string; color: string; co
  * Over them, for whoever comes by a link and knows neither: what the work is, in its maker's one line, and who made it. What
  * a work does not say of itself is left out.
  */
-export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker }: {
+export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false }: {
+  /** The page says its name itself: it is not said again. */ named?: boolean;
   page: PageInfo; /** Opened from Living: what changed in it, where its tiffin's name stands. */ line?: string; /** The page among its tiffin's chapters, from 0 (-1 where it is not yet known), of `n`. */ at: number; n: number;
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;
   /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void; /** Opens its maker's page. */ onMaker?: () => void;
-}): JSX.Element {
+}): JSX.Element | null {
   const way = (to: Beside | null, step: 1 | -1): JSX.Element => {
     const label = to ? `${step < 0 ? 'Previous' : 'Next'}${to.tiffin ? ' tiffin' : ''}: ${to.tiffin?.name ?? to.title}` : '';
     return <button className="place-way tap" type="button" data-step={step} disabled={!to} aria-label={label || (step < 0 ? 'Previous' : 'Next')} title={label || undefined} onClick={() => onTurn(step)}>
@@ -29,18 +30,19 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker }:
   const where = line || (page.tiffin === page.title ? '' : page.tiffin), count = n > 1 && at >= 0 ? `${at + 1}/${n}` : '';
   const label = `${page.title}, ${at >= 0 ? `chapter ${at + 1} of ${n} of ` : ''}${page.tiffin}. Every chapter`;
   // Beside its maker's name there is room for one more word: its place in its tiffin, or the tiffin where that is the way to it.
-  const by = Boolean(page.maker && onMaker), named = by && !line && (count || !onAll) ? '' : where;
-  const place = (named || count) && <span>{named && <em>{named}</em>}{count && <span>{count}</span>}</span>;
+  const by = Boolean(page.maker && onMaker), beside = by && !line && (count || !onAll) ? '' : where;
+  const place = (beside || count) && <span>{beside && <em>{beside}</em>}{count && <span>{count}</span>}</span>;
   const on = (words: ReactNode): JSX.Element => onAll ? <button className="place-on tap" type="button" aria-label={label} onClick={onAll}>{words}</button> : <div className="place-on">{words}</div>;
-  const about = Boolean(page.subtitle || page.maker), turns = Boolean(prev || next);
+  const name = named ? null : <b>{page.title}</b>, about = Boolean(page.subtitle || page.maker), turns = Boolean(prev || next);
+  if (!name && !page.subtitle && !by && !place && !turns) return null;
   return <nav className="place" data-about={about ? '' : undefined} aria-label="This work">
-    {about && <div className="place-say"><b>{page.title}</b>{page.subtitle && <p>{page.subtitle}</p>}</div>}
+    {about && (name || page.subtitle) && <div className="place-say">{name}{page.subtitle && <p>{page.subtitle}</p>}</div>}
     {(!about || turns || onAll || by) && <div className="place-row">
       {turns && way(prev, -1)}
       {about ? <>
         {by && page.maker && <button className="place-maker tap" type="button" aria-label={`By @${page.maker.name}. Their works`} onClick={onMaker}>@{page.maker.name}</button>}
         {place ? on(place) : <i className="place-gap" />}
-      </> : on(<><b>{page.title}</b>{place}</>)}
+      </> : on(<>{name}{place}</>)}
       {turns && way(next, 1)}
     </div>}
   </nav>;

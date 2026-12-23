@@ -24,36 +24,52 @@
   addEventListener("message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "safe") safe(e.data);
   });
-  // Where the page's words and controls stand at its foot ({tiffin:'words', at: [[x, y, w, h]]}), so that the app's own foot in
-  // Focus stands clear of them on a page that keeps no safe box (web/src/safe.ts footUp). Their places only, never what they say.
-  var WORDS_FOOT = 300, wordsAt = 0;
+  // Where the page's words and controls stand ({tiffin:'words', at: [[x, y, w, h]], named}), so that what the app draws over it
+  // stands clear of them (web/src/safe.ts): Focus's foot and rail, and the name on its card in the Lounge. `named`: the page
+  // says its own name in large type, told it by the app ({tiffin:'named', title}). Their places only, never what they say.
+  var WORDS_MOST = 240, WORDS_TALL = 300, HEADING = 18, wordsAt = 0, called = null;
+  function plain(t) { return String(t).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
+  // What stands under a sheet of the page's own is not seen: what is on top there, or what holds it, is a solid ground.
+  function under(el, b) {
+    var top = document.elementFromPoint(b[0] + b[2] / 2, b[1] + b[3] / 2);
+    for (; top && top !== document.body && !top.contains(el) && !el.contains(top); top = top.parentElement) {
+      var c = getComputedStyle(top).backgroundColor, a = /rgba\(.*,\s*([\d.]+)\)/.exec(c);
+      if (c !== "transparent" && (!a || +a[1] > 0.9)) return true;
+    }
+    return false;
+  }
   function words() {
-    if (!focused || !document.body) return;
+    if ((!focused && called === null) || !document.body) return;
     wordsAt = Date.now();
-    var at = [], h = innerHeight, range = document.createRange(), walk = document.createTreeWalker(document.body, 4), n, left = 3000;
+    var at = [], h = innerHeight, range = document.createRange(), walk = document.createTreeWalker(document.body, 4), n, left = 3000, large = "";
     function add(el, boxes) {
       var near = [], b;
       for (var i = 0; i < boxes.length; i++) {
         b = boxes[i];
-        if (b.width > 0 && b.height > 0 && b.height < WORDS_FOOT && b.bottom > h - WORDS_FOOT && b.top < h) near.push([Math.round(b.left), Math.round(b.top), Math.ceil(b.width), Math.ceil(b.height)]);
+        if (b.width > 0 && b.height > 0 && b.height < WORDS_TALL && b.bottom > 0 && b.top < h && b.right > 0 && b.left < innerWidth) near.push([Math.round(b.left), Math.round(b.top), Math.ceil(b.width), Math.ceil(b.height)]);
       }
-      if (near.length && (!el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true }))) at = at.concat(near);
+      if (!near.length || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true }))) return false;
+      near = near.filter(function(b) { return !under(el, b); });
+      if (!near.length) return false;
+      at = at.concat(near);
+      return true;
     }
-    while (left-- > 0 && at.length < 60 && (n = walk.nextNode())) {
+    while (left-- > 0 && at.length < WORDS_MOST && (n = walk.nextNode())) {
       if (!/\S/.test(n.nodeValue) || !n.parentElement || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
       range.selectNodeContents(n);
-      add(n.parentElement, range.getClientRects());
+      if (add(n.parentElement, range.getClientRects()) && called && parseFloat(getComputedStyle(n.parentElement).fontSize) >= HEADING) large += plain(n.nodeValue);
     }
-    document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < 80) add(el, [el.getBoundingClientRect()]); });
-    say({ tiffin: "words", at: at });
+    document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < WORDS_MOST + 40) add(el, [el.getBoundingClientRect()]); });
+    say({ tiffin: "words", at: at, named: !!called && large.indexOf(called) >= 0 });
   }
-  // Once the page stands in Focus, again when what it opens with has settled, and before a touch brings the app's foot back.
+  // Once the page stands in Focus, again when what it opens with has settled, and before a touch brings the app's marks back.
   function wordsSoon() {
-    setTimeout(words, 60);
-    setTimeout(words, 900);
+    [60, 900, 2400, 6000, 12000].forEach(function(ms) { setTimeout(words, ms); });
   }
   addEventListener("message", function(e) {
-    if (e.source === parent && e.data && /^(safe|shown|inside)$/.test(e.data.tiffin)) wordsSoon();
+    if (e.source !== parent || !e.data) return;
+    if (e.data.tiffin === "named" && typeof e.data.title === "string") { called = plain(e.data.title); wordsSoon(); }
+    else if (/^(safe|shown|inside)$/.test(e.data.tiffin)) wordsSoon();
   });
   ["pointerdown", "pointermove"].forEach(function(k) {
     addEventListener(k, function() { if (Date.now() - wordsAt > 700) words(); }, { passive: true, capture: true });
@@ -341,6 +357,17 @@
   // A short still press (under 300 ms, within 10 px), finger or mouse: in Focus the app brings its rail and ✕ for it (owner
   // 12-21: hidden in Focus until a short tap). A drag, a stroke or a long press is not one. The page has had it too.
   var tx = 0, ty = 0, tt = -1;
+  // A tap on a control of the page's is the page's alone: the app's marks came up over the very buttons being used (review
+  // 12-23). Known by its tag, its role or its pointer; one as large as the page itself is no control, so there is always a way out.
+  var CONTROL = "button,a[href],input,select,textarea,label,summary,[role=button],[role=link],[role=slider],[role=switch],[role=checkbox],[role=radio],[role=tab],[role=option],[onclick]";
+  function takes(t) {
+    for (var el = t && t.nodeType === 1 ? t : null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      var b = el.getBoundingClientRect();
+      if (b.width * b.height > innerWidth * innerHeight * 0.4) return false;
+      if (el.matches(CONTROL) || el.isContentEditable || getComputedStyle(el).cursor === "pointer") return true;
+    }
+    return false;
+  }
   addEventListener("pointerdown", function(e) {
     if (e.isPrimary) { tx = e.clientX; ty = e.clientY; tt = e.timeStamp; }
   }, true);
@@ -348,7 +375,10 @@
     if (!e.isPrimary || tt < 0) return;
     var quick = e.timeStamp - tt < 300 && Math.abs(e.clientX - tx) <= 10 && Math.abs(e.clientY - ty) <= 10;
     tt = -1;
-    if (quick) say({ tiffin: "tap" });
+    if (!quick || takes(e.target)) return;
+    say({ tiffin: "tap", touch: e.pointerType === "touch" });
+    // The page may answer the tap itself (a sheet put away, a view settling): the marks it brings stand by what is there then.
+    setTimeout(words, 320);
   }, true);
   addEventListener("pointercancel", function() { tt = -1; }, true);
   // Esc the work did not use (it calls preventDefault when it closes something of its own): the app's to leave full screen.
