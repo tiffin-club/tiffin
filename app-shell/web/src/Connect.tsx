@@ -23,7 +23,6 @@ const mark = (d: string): JSX.Element => <svg width="28" height="28" viewBox="0 
 
 /** The apps that take tiffin's address, with their marks (agents.ts holds where each adds a connector). */
 export type Agent = AgentLink & { face: JSX.Element };
-export const ASK = 'Make a tiffin from this store: ';
 const FACE: Record<string, string> = { claude: MARKS.claude, chatgpt: MARKS.openai, gemini: MARKS.gemini, grok: MARKS.grok };
 export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(FACE[a.id]!) }));
 
@@ -63,7 +62,6 @@ export function Connect(): JSX.Element {
       go={(i) => {
         const a = AGENTS[i]!, on = stateOf(a) === 'on';
         if (!on && a.copy) copy(a.id, url, `Copied · paste it in ${a.name}`);
-        if (on && a.id === 'claude') copy(a.id, ASK, 'Copied · paste it in Claude');
         window.open(on ? a.chat : a.add(url), '_blank', 'noopener');
       }} />
     <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>

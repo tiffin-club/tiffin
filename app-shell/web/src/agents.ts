@@ -8,9 +8,14 @@
  * address from a link (its add-connector form opens filled in, on the phone too); ChatGPT adds custom servers on the web
  * only; Gemini in its web app's settings; Grok at grok.com/connectors. For those the address is copied on the way.
  */
+/**
+ * The first words, written in a connected Claude's composer for the person to finish and send: claude.ai/new takes them as
+ * `q`. The other apps open their new chat as before (ChatGPT sends what its address carries, unfinished).
+ */
+const FIRST = 'Make a page and put it on tiffin: ';
 export type AgentLink = { id: string; name: string; seen: RegExp; add: (url: string) => string; chat: string; copy?: boolean };
 export const AGENT_LINKS: AgentLink[] = [
-  { id: 'claude', name: 'Claude', seen: /claude/i, chat: 'https://claude.ai/new',
+  { id: 'claude', name: 'Claude', seen: /claude/i, chat: 'https://claude.ai/new?q=' + encodeURIComponent(FIRST),
     add: (u) => 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent(u) },
   { id: 'chatgpt', name: 'ChatGPT', seen: /chatgpt|openai/i, chat: 'https://chatgpt.com/', add: () => 'https://chatgpt.com/plugins?no_universal_links=1', copy: true },
   { id: 'gemini', name: 'Gemini', seen: /gemini|google/i, chat: 'https://gemini.google.com/app', add: () => 'https://gemini.google.com/app', copy: true },
