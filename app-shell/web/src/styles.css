@@ -1445,6 +1445,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mgrid-head .cover-n { margin-left: 8px; }
 .mgrid-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: inherit; }
+/* A tiffin laid out hands it the keyboard: its mark is a ring round the arrow, clear of the name beside it. */
+.mgrid-back:focus-visible { border-radius: 50%; outline-offset: -8px; }
 .mgrid-pages { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
