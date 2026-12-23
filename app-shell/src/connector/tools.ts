@@ -14,6 +14,9 @@
  * Left out: Theatre.js Studio (AGPL-3.0) and Motion Canvas (no release since 2025-02), Remotion (its licence asks
  * companies to pay), RaveAnima (too new to vouch for). The PyPI package named rea-video is another project than the
  * repository, so the repository is what is named.
+ *
+ * A person in 3D starts from four repositories the owner named on 12-23 (Handcraft, Mesh2Hair, charbaby, Humanoit): a
+ * starting point, not a rule. Their licence files were read that day; ran says what a tiffin session did with each.
  */
 export interface Library { readonly name: string; readonly for: string; readonly module: string; readonly license: string; readonly note?: string }
 export interface SessionTool { readonly name: string; readonly for: string; readonly repo: string; readonly version: string; readonly license: string; readonly get: string; readonly needs: string; readonly gives: string; readonly ran: boolean; readonly note?: string }
@@ -36,6 +39,10 @@ export const LIBRARIES: readonly Library[] = [
 
 export const SESSION: readonly SessionTool[] = [
   { name: 'Playwright', for: 'playing the page in a browser of your own before it goes up', repo: 'https://github.com/microsoft/playwright', version: '1.66.1', license: 'Apache-2.0', get: 'npm i -D playwright && npx playwright install chromium', needs: 'Node 20', gives: 'screenshots of the page, for you to look at', ran: true },
+  { name: 'Handcraft', for: 'hand and finger motion for a person: 64 clips, each for the left or right hand', repo: 'https://github.com/kevintngo/handcraft', version: 'af2c578 (2026-12-16)', license: 'MIT, its LICENSE and NOTICE; keep the notice', get: 'git clone --depth 1 https://github.com/kevintngo/handcraft.git; library/hands.glb holds its hands and clips, retarget/ fits them to a skeleton', needs: 'nothing to read the .glb; a rigged hand of your own to fit them to', gives: 'finger and wrist tracks for THREE.AnimationMixer, or laid over your own clips', ran: true, note: 'a tiffin session fitted 16 clips to a MakeHuman skeleton and laid them over body motion on staging; library/hands.glb is 8.7 MB, so send only what the page plays' },
+  { name: 'Mesh2Hair', for: 'sculpted hair and beard turned into separate strands', repo: 'https://github.com/vibegameengine/mesh-2-hair', version: 'c60789f (2026-12-18)', license: 'MIT for its code; the studio editor it mounts in (its submodule) is GPL-3.0', get: 'git clone https://github.com/vibegameengine/mesh-2-hair.git, then npm install && npm run dev (packages/plugin-mesh2hair converts without the editor)', needs: 'Node 20; its editor wants a browser with WebGPU; a .glb bust with skin and clothes in a flat key colour', gives: 'strands as .glb, .obj, .json or .abc', ran: true, note: 'thousands of strands are heavy on a phone: thin them before they go up' },
+  { name: 'charbaby', for: 'a rigged, textured person from reference pictures (work in progress, by its own account)', repo: 'https://github.com/directed-games/charbaby', version: 'cc93f62 (2026-12-20)', license: 'MIT code, CC0 base meshes; the models its LICENSES.md marks TEST ONLY are not cleared for commercial use', get: 'git clone https://github.com/directed-games/charbaby.git, then as its README says', needs: 'Python 3.12, Blender with the MPFB2 extension, and an NVIDIA GPU (a CPU path is slower)', gives: 'a .glb, .fbx or .usd', ran: false, note: 'a tiffin session without a GPU took its base mesh choice and skin scattering, not its pictures-to-person run; use pictures of a real person only with their say' },
+  { name: 'Humanoit', for: 'sculpting a face and body, grooming hair and draping clothes in the browser', repo: 'https://github.com/azakhary/humanoit', version: 'ab8ca9c (2026-12-22)', license: 'MIT for its code; its character models, rig data and textures are not in that grant and follow their own publisher terms (LICENSES.md): read them before an export of one goes up', get: 'git clone https://github.com/azakhary/humanoit.git, then npm ci && npm run dev', needs: 'Node 22.12, desktop Chrome or Edge, and about 83 MB of character data on first use', gives: 'a rigged .glb, .obj or .png', ran: true, note: 'a tiffin session used its cloth contact and bending code on its own CC0 body, not its character data' },
   { name: 'glTF Transform', for: 'making a 3D model smaller', repo: 'https://github.com/donmccurdy/glTF-Transform', version: '4.5.1', license: 'MIT', get: 'npx @gltf-transform/cli@4.5.1 optimize in.glb out.glb --compress meshopt --texture-compress webp', needs: 'Node 20', gives: 'a .glb', ran: true, note: 'a 3.77 MB model came to 1.44 MB; GLTFLoader reads it after setMeshoptDecoder(MeshoptDecoder), from three/addons/libs/meshopt_decoder.module.js' },
   { name: 'ManimGX', for: 'films of mathematics, physics and 3D, from Python', repo: 'https://github.com/academa-labs/manimgx', version: '0.1.1', license: 'MIT source; the built package also holds GPL and LGPL parts', get: 'pip install manimgx', needs: 'Python 3.13', gives: 'an .mp4', ran: true, note: 'its primer for agents: https://manimgx.academa.ai/llms.txt' },
   { name: 'HyperFrames', for: 'motion graphics written as html', repo: 'https://github.com/heygen-com/hyperframes', version: '0.10.59', license: 'Apache-2.0', get: 'npx hyperframes init my-video', needs: 'Node 22.19 and FFmpeg', gives: 'an .mp4', ran: false },
@@ -51,11 +58,18 @@ export const SESSION: readonly SessionTool[] = [
   { name: 'Poly Haven', for: '3D models, materials and light (HDRI)', repo: 'https://api.polyhaven.com', version: 'live', license: 'CC0 assets', get: 'https://api.polyhaven.com/assets?t=models (t: models, textures, hdris), then https://api.polyhaven.com/files/<id>', needs: 'the network; no key', gives: '.gltf, .hdr and pictures', ran: false, note: 'a product built on the live API is asked to say its assets come from Poly Haven' },
 ];
 
+/** Where a person in 3D starts (owner 12-23): for a game or any page with a character. */
+export const CHARACTER_START = 'For a person in 3D (a game, a story, a portrait), start from Handcraft for hands, Mesh2Hair for hair, and charbaby or Humanoit for face, body and clothes: see each one\'s licence and needs below. It is a starting point, not a rule; any other way is as welcome.';
+
 /** All of it, for a subject asked about by kind 3d or motion. */
 export const OPEN_TOOLS = {
-  how: 'Open tools other people make, as facts: which to use, or none, is yours. A page loads libraries as it plays, each from its module address. Session tools run in your own session, where it can run code; tiffin runs none of them, and what they give goes up as the page\'s own files. ran says whether tiffin has run it; the rest is as its own repository says. Versions as of 2026-12-21.',
+  how: 'Open tools other people make, as facts: which to use, or none, is yours. A page loads libraries as it plays, each from its module address. Session tools run in your own session, where it can run code; tiffin runs none of them, and what they give goes up as the page\'s own files. ran says whether tiffin has run it; the rest is as its own repository says. Versions as of 2026-12-21, the four for people as of 12-23.',
+  characters: CHARACTER_START,
   libraries: LIBRARIES,
   session: SESSION,
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const OPEN_TOOLS_LINE = `Ask again with kind motion or 3d, or with about opening "motion:", for the module address, licence and needs of each: libraries a page can load (${LIBRARIES.map((l) => l.name).join(', ')}) and tools for your own session (${SESSION.map((t) => t.name).join(', ')}).`;
+const PEOPLE = ['Handcraft', 'Mesh2Hair', 'charbaby', 'Humanoit'];
+/** Said beside the line, so it comes with every answer on 3d and motion, kind or none (owner 12-23). */
+export const PEOPLE_LINE = `A person or game character in 3D starts from ${PEOPLE.join(', ')} (kind 3d: licences and needs); a starting point, not a rule.`;
+export const OPEN_TOOLS_LINE = `Ask again with kind motion or 3d, or with about opening "motion:", for the module address, licence and needs of each: libraries a page can load (${LIBRARIES.map((l) => l.name).join(', ')}) and tools for your own session (${SESSION.map((t) => t.name).filter((n) => !PEOPLE.includes(n)).join(', ')}).`;

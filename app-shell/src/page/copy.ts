@@ -40,7 +40,11 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
     .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from).run();
   // Its files as they were copied, so what a browser kept of the copy is asked for anew when one of them changed (link.ts filesAt).
-  if (await stampOf(now0.files) !== await filesStamp(env.DB, to)) await record(env.DB, to, { ...now0, by: 'person', via: 'http', message: null }, now);
+  if (await stampOf(now0.files) !== await filesStamp(env.DB, to)) {
+    await record(env.DB, to, { ...now0, by: 'person', via: 'http', message: null }, now);
+    // Another first screen, so another moving cover (loop.ts); shared again as it was, the copy keeps the one it has.
+    await env.DB.prepare('UPDATE pages SET loop = NULL WHERE id = ?').bind(to).run();
+  }
   if (!had) await noted(env.DB, to, { at: now, by: 'person', via: 'publish', line: LINES.publish(r.title) });
   else if ((had.last ?? 0) > had.updated_at) await noted(env.DB, to, { at: now, by: 'person', via: 'update', line: LINES.update(null) });
   return [{ id: to }, 200];

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { agentsOf, tapOf } from '../web/src/agents.js';
 
@@ -38,5 +39,17 @@ describe('the connection screen', () => {
     expect(tapOf({ id: 'grok', state: 'fix' }, 'https://x/mcp')).toEqual({ open: 'https://grok.com/connectors', copy: 'https://x/mcp' });
     expect(tapOf({ id: 'chatgpt', state: 'on' }, 'https://x/mcp')).toEqual({ open: 'https://chatgpt.com/', copy: null });
     expect(tapOf({ id: 'hermes', state: 'on' }, 'https://x/mcp')).toBeNull();
+  });
+  // The sentence was copied for the person to paste, and asked for a page made from a store: make_tiffin is on hold
+  // (src/connector/mcp.ts), so Claude had no tool for it. It stands in Claude's own composer now, theirs to finish.
+  it('opens a connected Claude with the first words written, for what tiffin takes today: a page the agent makes', () => {
+    const open = new URL(tapOf({ id: 'claude', state: 'on' }, 'https://x/mcp')!.open);
+    expect(open.origin + open.pathname).toBe('https://claude.ai/new');
+    expect(open.searchParams.get('q')).toBe('Make a page and put it on tiffin: ');
+    for (const f of ['Connect.tsx', 'Linkup.tsx']) {
+      const src = readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+      expect(src).not.toMatch(/from this store|\bASK\b/);
+      expect(src).toMatch(/a\.chat/);
+    }
   });
 });

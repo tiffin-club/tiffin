@@ -1,3 +1,5 @@
+import { same } from './safety/same.js';
+
 /*
  * Staging runs open, as production does: a person starts with Google sign-in in the app, never at a phrase door
  *. Only search engines are kept out of the twin, by a noindex on every answer from an origin that is
@@ -9,6 +11,8 @@
  * TEST_KEY: a twin with Google set up also opens it, to a request that carries the key in x-test-key, so a
  * session can check signed-in screens on staging and Hermes itself. It is set on the Worker by hand, never in git; each
  * sign-in is a new test person at TEST_DOMAIN, never anyone's account.
+ * A twin that has the key never opens it without one, even where a Google secret goes missing: a test person holds every
+ * role on /admin there (src/admin/settings.ts rolesOf).
  */
 export interface GateEnv { TEST_KEY?: string; STAGING_PASS?: string; APP_ORIGIN?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; /** The twins, by origin, comma apart (wrangler.toml, the twins' alone); production sets none. */ TWIN_SIBLINGS?: string }
 
@@ -35,15 +39,8 @@ export function twin(r: Response, env: GateEnv): Response {
 
 const KEY_MIN = 32;
 
-/** Compared in time that does not depend on where the two first differ. */
-function same(a: string, b: string): boolean {
-  let d = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return d === 0;
-}
-
 export const testLoginOn = (env: GateEnv, key = ''): boolean => {
   if (env.APP_ORIGIN === PRODUCTION) return false;
   if (env.TEST_KEY && env.TEST_KEY.length >= KEY_MIN && key && same(key, env.TEST_KEY)) return true;
-  return Boolean(env.STAGING_PASS) && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  return Boolean(env.STAGING_PASS) && !env.TEST_KEY && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 };

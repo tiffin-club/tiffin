@@ -98,6 +98,21 @@ describe('a sweep told from the touch alone, for a surface that is not a page', 
     s.move(100, 500, 20);
     expect(s.cancel()).toEqual({ dy: 0, v: 0 });
   });
+
+  // Owner 12-23: a mouse passing over the screen's right edge in Focus, no button down, was read as a drag from the left one:
+  // the work before lay over the game being played, a hand's width of it left, and nothing ever let it go.
+  it('a pointer that passes with nothing pressed is no sweep: before a press, after a release, after a cancel', () => {
+    const s = sweeper();
+    expect(s.move(1622, 512, 0)).toBeNull();
+    expect(s.move(1628, 512, 16)).toBeNull();
+    expect(s.end(30)).toBeNull();
+    s.start(1625, 500, 100); s.move(1500, 500, 120);
+    expect(s.end(140)?.dx).toBe(-125);
+    expect(s.move(1200, 500, 160)).toBeNull();
+    s.start(1625, 500, 200); s.move(1500, 500, 220); s.cancel();
+    expect(s.move(1200, 500, 240)).toBeNull();
+    expect(s.cancel()).toBeNull();
+  });
 });
 
 // Owner 12-11: a key at the first or last page gets the little give a finger gets there, then lets go. The end is felt, not told.

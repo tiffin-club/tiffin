@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type WheelEvent } from 'react';
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
-import { leafPose } from './leaf.js';
+import { leafPose, letGo, restOf, stayOn } from './leaf.js';
 import { SLOP } from './shield.js';
 import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
 import { beyondOf } from './beyond.js';
@@ -12,7 +12,9 @@ export const Staged = createContext(0);
 /*
  * The Lounge's works, one full screen at a time, turned as the person chose (owner 2026-12-20: paper by default, push or fade
  * in the settings; across by default, or up and down; "지금 페이지넘김은 좀 싸구려틱함"). The turn follows the finger and
- * nothing else, then settles at the paper's own pace, slow where its way is long: never a flat slide snapped into place.
+ * nothing else, then settles: paper at its own pace, slow where its way is long, a push or a fade from the finger's own speed.
+ * The work reached is on stage the moment the finger lets go, and the turn settles onto it: the next flick, key or wheel turns
+ * on from there, so a person going fast loses none (owner 2026-12-23: three quick flicks turned two works).
  *
  * Paper: the leaf's far corner is taken and drawn over (fold.ts); the leaf's own print shows through its back as it folds,
  * mirrored and dimmed; the fold casts a shadow on the work beneath, which lies in shade until it is uncovered; the folded
@@ -24,14 +26,12 @@ export type Leaf = { id: string; look: CSSProperties; node: ReactNode };
 
 /** How much of a drag the first or last work gives: the end is felt, not told. */
 const GIVE = .16;
-/** A push or a fade, its whole way: slower than a tap, so it carries weight. */
-const PLAIN_MS = 520;
-/** Past this much of its way, or this fast (px per ms), a let-go turn goes on. */
-const ON = .22, FLICK = .35;
+/** A push turned on again before it came to rest may stand this far from the work it goes to; the others are drawn for one turn. */
+const FAR = 1.6;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-/** The paper settles, gathering and losing speed (as fold.ts asks); a push or fade glides out and comes to rest. */
-const easeOf = (kind: Turning) => (t: number): number => (kind === 'paper' ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 4);
+/** The paper settles, gathering and losing speed (as fold.ts asks). */
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
 export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, covered = false, named }: {
   /** Something lies over it (Focus, a sheet, the curtain): no key, wheel or finger still down from before turns it. */
@@ -59,12 +59,9 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   const played = playedTurning(turn, still.current);
   const n = leaves.length;
   // The work on stage stays the same work when the list changes under it (a refill, a read moved on).
-  const ids = leaves.map((l) => l.id), onId = useRef<string | undefined>(ids[at]);
-  useLayoutEffect(() => {
-    const i = onId.current ? ids.indexOf(onId.current) : -1;
-    if (i >= 0 && i !== atRef.current) setAt(i); else if (atRef.current > n - 1) setAt(Math.max(0, n - 1));
-  }, [ids.join(' ')]);
-  onId.current = ids[at];
+  // Set as it renders, so no other work is ever drawn or loaded in between (owner 12-23: another work came up by itself).
+  const ids = leaves.map((l) => l.id), [was, setWas] = useState(ids);
+  if (was.join(' ') !== ids.join(' ')) { setWas(ids); const to = stayOn(was, ids, at); if (to !== at) setAt(to); }
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
     const take = (): void => setSize({ w: el.clientWidth || 390, h: el.clientHeight || 844 });
@@ -75,17 +72,27 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   }, []);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  /** Carries the turn from where it stands to `to`, then lays the work reached on stage. */
-  const settle = (to: number, v?: number): void => {
+  // While a turn moves: the works that stood on stage since the last rest go on standing as they are (inplace.ts), and a work
+  // new beside the stage is loaded only at rest, so nothing heavy starts under the finger.
+  const beside = useRef(new Set<string>()), left = useRef(new Set<string>());
+  if (s === 0) { beside.current = new Set([-1, 0, 1].map((r) => ids[at + r]).filter((x): x is string => x !== undefined)); left.current = new Set(); }
+  const put = (v: number): void => { sRef.current = v; setS(v); };
+  /** Lays the work `to` away on stage at once, and carries the turn from where it stands onto it. */
+  const settle = (to: number, v = 0): void => {
     cancelAnimationFrame(frame.current);
-    const from = sRef.current, ext = way === 'across' ? size.w : size.h, dist = Math.abs(to - from);
-    const done = (): void => { setS(0); if (to) setAt((a) => clamp(a + to, 0, n - 1)); };
-    if (still.current || dist < 1e-3) { done(); return; }
-    const ms = played === 'paper' ? settleMs(dist, v, ext) : Math.max(220, PLAIN_MS * dist), ease = easeOf(played), t0 = performance.now();
+    const ext = way === 'across' ? size.w : size.h, far = played === 'push' ? FAR : 1;
+    if (to) {
+      const was = ids[atRef.current]; if (was) left.current.add(was);
+      const next = clamp(atRef.current + to, 0, n - 1); atRef.current = next; setAt(next);
+    }
+    const from = clamp(sRef.current - to, -far, far), dist = Math.abs(from);
+    if (still.current || dist < 1e-3) { put(0); return; }
+    put(from);
+    const ms = settleMs(Math.min(1, dist), v, ext), t0 = performance.now();
     const step = (now: number): void => {
-      const t = Math.min(1, (now - t0) / ms);
-      setS(from + (to - from) * ease(t));
-      if (t < 1) frame.current = requestAnimationFrame(step); else done();
+      const t = Math.max(0, now - t0), at = played === 'paper' ? from * (1 - ease(Math.min(1, t / ms))) : restOf(from, -v / ext, t);
+      if (played === 'paper' ? t >= ms : Math.abs(at) * ext < .5) { put(0); return; }
+      put(at); frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
   };
@@ -95,7 +102,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const can = d === 1 ? atRef.current < n - 1 : atRef.current > 0;
     if (can) { settle(d, v); return; }
     if (still.current) return;
-    setS(d * GIVE * .5); window.setTimeout(() => settle(0), 140);
+    put(d * GIVE * .5); window.setTimeout(() => settle(0), 140);
   };
   // The hand: a drag along the way turns; across it, or a short one, leaves the card's own press alone (shield.ts).
   const hand = useRef<{ x: number; y: number; s0: number; lock: boolean | null; last: number; t: number; v: number; id: number } | null>(null);
@@ -121,14 +128,13 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     const ext = way === 'across' ? size.w : size.h, reach = played === 'paper' ? ext * REACH : ext;
     let p = clamp(q.s0 - along / reach, -1, 1);
     if ((p > 0 && atRef.current >= n - 1) || (p < 0 && atRef.current <= 0)) p *= GIVE;
-    setS(p);
+    put(p);
   };
   const up = (e: Press<HTMLDivElement>): void => {
     const q = hand.current; if (!q || e.pointerId !== q.id) return;
     hand.current = null;
     if (!q.lock) { if (sRef.current) settle(0); return; }
-    const p = sRef.current, v = q.v;
-    const d = p > ON || v < -FLICK ? 1 : p < -ON || v > FLICK ? -1 : 0;
+    const v = q.v, d = letGo(sRef.current - q.s0, v);
     const can = (d === 1 && atRef.current < n - 1) || (d === -1 && atRef.current > 0);
     settle(can ? d : 0, v);
   };
@@ -166,11 +172,12 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   };
   const { w, h } = size;
   const shown: JSX.Element[] = [];
-  for (const rel of [-1, 0, 1]) {
+  // Turned on again before it came to rest, a push still shows the work it left first.
+  for (const rel of s < -1 ? [-2, -1, 0, 1] : s > 1 ? [-1, 0, 1, 2] : [-1, 0, 1]) {
     const leaf = leaves[at + rel]; if (!leaf) continue;
     const pose = leafPose(played, rel, s, way, w, h);
     // A neighbour not in the turn is kept, unseen, so its picture is there the moment the turn begins.
-    const staged = stagedOf(parent, rel, way === 'across' ? 'across' : 'down');
+    const staged = rel === 0 || beside.current.has(leaf.id) && !left.current.has(leaf.id) ? stagedOf(parent, rel, way) : parent + (left.current.has(leaf.id) ? 1 : 2);
     if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{leaf.node}</Staged.Provider></div>); continue; }
     const f = pose.fold, open = f && f.visible.length ? f : null;
     const lit = open ? { cast: rampOf(w, h, open.m, open.n), flap: rampOf(w, h, open.m, [-open.n[0], -open.n[1]]) } : null;
@@ -196,7 +203,7 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     {shown}
     {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}
     {named && n > 1 && parent === 0 && <span className="turns" data-way={way} onPointerDown={(e) => e.stopPropagation()}>
-      {([[-1, 'Previous', at === 0], [1, 'Next', at === n - 1]] as const).map(([d, word, end]) => <button key={word} className="tap" type="button" aria-label={`${word} ${named}`} title={`${word} ${named}`} disabled={end} onClick={() => { if (!sRef.current) go(d); }}><Arrow /></button>)}
+      {([[-1, 'Previous', at === 0], [1, 'Next', at === n - 1]] as const).map(([d, word, end]) => <button key={word} className="tap" type="button" aria-label={`${word} ${named}`} title={`${word} ${named}`} disabled={end} onClick={() => go(d)}><Arrow /></button>)}
     </span>}
   </div>;
 }

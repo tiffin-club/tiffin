@@ -56,8 +56,8 @@ describe('the app opens on the first work, already coming to life', () => {
     expect(src('public/look.js')).not.toMatch(/tiffin\.poster/);
   });
   it('the next work loads once the one on screen has drawn, and a picture stands in only for a page that does not draw', () => {
-    expect(src('src/InPlace.tsx')).toMatch(/const run = wait && staged > 0 \? null : liveOf\(/);
-    expect(src('src/Strip.tsx')).toMatch(/wait=\{opening && !firstUp\}/);
+    expect(src('src/InPlace.tsx')).toMatch(/const run = staged > upTo \? null : liveOf\(/);
+    expect(src('src/Strip.tsx')).toMatch(/const \[upTo, setUpTo\] = useState\(0\)/);
     expect(src('src/styles.css')).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.strip\[data-opening\][^}]*animation: card-late 360ms var\(--ease\) 1s both; \} \}/);
   });
 });

@@ -13,9 +13,9 @@ describe('the Lounge turned with a mouse', () => {
     expect(leaves).toMatch(/aria-label=\{`\$\{word\} \$\{named\}`\}/);
     expect(leaves).toMatch(/disabled=\{end\}/);
   });
-  it('a press on one never begins a drag, nor turns twice', () => {
+  it('a press on one never begins a drag, and each press turns one, a turn still settling or not', () => {
     expect(leaves).toMatch(/className="turns" data-way=\{way\} onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}/);
-    expect(leaves).toMatch(/if \(!sRef\.current\) go\(d\);/);
+    expect(leaves).toMatch(/onClick=\{\(\) => go\(d\)\}/);
   });
   it('are 44 px, shown for a mouse alone, and away in Focus', () => {
     expect(css).toMatch(/^\.turns \{[^}]*display: none;/m);

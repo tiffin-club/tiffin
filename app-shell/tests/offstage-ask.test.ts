@@ -40,10 +40,10 @@ describe('the bridge', () => {
     expect(bridge).toMatch(/window\.tiffinOnStage = e\.data\.on === true;\s*dispatchEvent\(new CustomEvent\("tiffinstage"/);
     expect(pages).toMatch(/postMessage\(\{ tiffin: 'stage', on: id === current\?\.id, turns: axis \}/);
   });
-  it('holds a drawn page\'s own frames and animations while the app holds it, never in focus', () => {
-    expect(bridge).toMatch(/return drewOnce && typeof L === "object" && L\.paused && !inside\(\);/);
-    expect(bridge).toMatch(/window\.requestAnimationFrame = function\(f\) \{\s*if \(!gate\(\)\) return RAF\(f\);/);
-    expect(bridge).toMatch(/if \(!L\.paused\) ungate\(\);/);
+  it('holds a drawn page\'s own frames and animations while the app holds it, in focus only under the pause menu', () => {
+    expect(bridge).toMatch(/return still \|\| \(drewOnce && typeof L === "object" && L\.paused && !inside\(\)\);/);
+    expect(bridge).toMatch(/if \(gate\(\)\) gated\.push\(\[id = -\(\+\+gid\), f\]\);/);
+    expect(bridge).toMatch(/if \(!gate\(\)\) ungate\(\);/);
     expect(bridge).toMatch(/animation-play-state:paused!important/);
   });
 });

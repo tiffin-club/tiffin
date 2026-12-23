@@ -26,6 +26,15 @@ describe('the rail in Focus stands clear of the page\'s controls', () => {
   });
 });
 
+describe('the rail that could only stand on the page\'s own controls', () => {
+  it('waits for the tap that calls it: as a work opens, what it is and who made it is enough', () => {
+    const app = read('web/src/App.tsx');
+    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setCalled\(false\); \}, \[focus, page\?\.tr\]\)/);
+    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.rail\[data-over\]:not\(:focus-within\) \{ opacity: 0; pointer-events: none; \}/);
+  });
+});
+
 describe('a Lounge card\'s name makes room for the page', () => {
   it('goes whole where it lies on the page\'s words, alone where the page says it, else stays', () => {
     expect(captionOf([caption], [{ x: 16, y: 770, w: 100, h: 20 }], false)).toBe('all');
@@ -33,13 +42,25 @@ describe('a Lounge card\'s name makes room for the page', () => {
     expect(captionOf([caption], [{ x: 16, y: 100, w: 100, h: 60 }], false)).toBe('stays');
     expect(lies(caption, [{ x: 20, y: 740, w: 200, h: 20 }])).toBe(false);
   });
+  it('never says a name beside the page saying it: that one goes at once, while a caption that goes whole is read first', () => {
+    const fx = read('web/src/InPlace.tsx');
+    expect(fx).toMatch(/if \(own === 'all' && !read && slot\.dataset\.own !== 'stays'\) return;\s+slot\.dataset\.own = own;/);
+  });
+  it('is measured by its letters, so a page\'s button in the middle of a wide screen leaves a short name where it is', () => {
+    const wide = { x: 20, y: 716, w: 1172, h: 56 }, letters = { x: 20, y: 736, w: 226, h: 28 }, button = { x: 594, y: 722, w: 92, h: 44 };
+    expect(captionOf([wide], [button], false)).toBe('all');
+    expect(captionOf([letters], [button], false)).toBe('stays');
+    expect(read('web/src/styles.css')).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\]::after, \.card-shade \{[^}]*mask-image: linear-gradient\(90deg, #000 320px, transparent 620px\)/);
+    const fx = read('web/src/InPlace.tsx');
+    expect(fx.slice(fx.indexOf('function marksIn'), fx.indexOf('export function InPlace'))).toMatch(/createTreeWalker\(mark, NodeFilter\.SHOW_TEXT\)[\s\S]*getClientRects\(\)/);
+  });
   it('takes only boxes of numbers from the page', () => {
     expect(wordsOf([[1, 2, 3, 4], ['1', 2, 3, 4], [Number.NaN, 0, 1, 1], null, [5, 6]], 10, 20)).toEqual([{ x: 11, y: 22, w: 3, h: 4 }]);
     expect(wordsOf('no')).toEqual([]);
   });
   it('comes back with the card\'s rail, and a maker reached by the keyboard is never hidden', () => {
     const css = read('web/src/styles.css');
-    expect(css).toMatch(/\[data-own='all'\]:not\(\[data-picked\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
+    expect(css).toMatch(/\[data-own='all'\]:is\(:not\(\[data-picked\]\), \[data-leaving\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
     expect(read('web/src/Strip.tsx')).toMatch(/data-picked=\{picked === p\.id \? '' : undefined\}/);
   });
 });

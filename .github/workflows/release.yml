@@ -17,9 +17,9 @@ on:
 permissions:
   contents: read
 env:
-  # The commit of ReliOptic/pwa-stage the phone checks run: a page busy drawing is waited for as long as its step has (22 to 60 s), not 8 s a
-  # read, and one that never answers still fails. Named, so the check changes only by a PR here.
-  PWA_STAGE_REF: 82be4c863c31aed43ffaf66eeda89c14b56db23b
+  # The commit of ReliOptic/pwa-stage the phone checks run: every step has 60 s, for a heavy 3D page drawn in software answers
+  # late, and one that never answers still fails. Named, so the check changes only by a PR here.
+  PWA_STAGE_REF: cf38fa7faed4ecb4ea88d55a2ec0009a5c2be17d
 concurrency:
   group: tiffin-release-${{ github.event_name == 'push' && 'staging' || inputs.target }}
   cancel-in-progress: false

@@ -16,6 +16,6 @@ describe("Profile's Mine", () => {
   it('is handed the covers App already holds, and a row plays the page its cover shows', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/<Profile [\s\S]*covers=\{covers\}/);
-    expect(app).toMatch(/onCover=\{\(c\) => \{ setProfile\(false\); playCover\(c\); \}\}/);
+    expect(app).toMatch(/onCover=\{\(c\) => \{ setProfile\(false\); atHome\(\); playCover\(c\); \}\}/);
   });
 });

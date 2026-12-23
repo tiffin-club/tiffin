@@ -778,7 +778,7 @@ export async function making(request: Request, env: MakeEnv): Promise<Response |
   const files = keep ? [] : filesOf(body);
   if (!files) return json({ error: 'FILE_REFUSED' }, 400);
   const kept = files.length ? await hold(env.R2, files) : [];
-  const visual = keep ? undefined : await recentVisual(env.DB, p.id, 6, await roomOf(env.DB, p.id, body?.open));
+  const visual = keep ? undefined : await recentVisual(env.DB, p.id, 6, await roomOf(env.DB, p.id, body?.open, placeOf(env)));
   // What they said of it is the tiffin's alignment, on that page: the keep reads it when it next keeps the tiffin (src/keep/keeper.ts).
   const words = redo ? lastSaid(body) : '';
   if (redo && words) await say(env.DB, redo.track, 'person', words, redo.id);

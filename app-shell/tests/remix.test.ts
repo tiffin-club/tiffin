@@ -77,6 +77,17 @@ describe('a template', () => {
     expect(k.remixedFrom).toEqual({ id: lounge, title: 'Tide clock' });
   });
 
+  it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {
+    const w = await world();
+    const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>') }));
+    expect((await w.one('copy_template', { page: src })).isError).toBe(true);
+    await setStarter(w.env.DB, src, true);
+    const r = await w.one('copy_template', { page: src }), mine = idOf(r);
+    expect([r.isError, mine === src]).toEqual([undefined, false]);
+    expect(w.raw.prepare('SELECT made_by, remixed_from, lounge_at FROM pages WHERE id = ?').get(mine)).toEqual({ made_by: 'p1', remixed_from: src, lounge_at: null });
+    expect(dec(w.kept.get(`pages/${mine}/index.html`))).toContain('<p>tide</p>');
+  });
+
   it('is listed while it is up, in the order picked, at most eight, and goes when its page goes', async () => {
     const w = await world();
     const ids: string[] = [];

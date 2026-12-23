@@ -84,7 +84,7 @@ try {
     await app.waitForTimeout(500); await app.mouse.wheel(0, -b.height); await app.waitForTimeout(1400);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 700 ms hold breaks through to Focus.
+  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
   const FIRST = '.shelf[data-shelf="featured"] [data-page="first"]';
   {
@@ -100,7 +100,7 @@ try {
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
   await app.keyboard.press('Escape');
   await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
-  await press(app, FIRST, 700);
+  await press(app, FIRST, 1000);
   // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
   if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
@@ -193,6 +193,15 @@ try {
   await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
+  // A mouse that only passes over an edge, nothing pressed, moves nothing (owner 12-23: the work before lay over the game being played and stayed).
+  const onScreen = () => app.evaluate(() => document.elementFromPoint(innerWidth / 2, 420)?.getAttribute('title'));
+  const playing = await onScreen();
+  for (const x of [386, 4]) {
+    await app.mouse.move(200, 420); await app.mouse.move(x, 420, { steps: 6 }); await app.mouse.move(x + 2, 424); await app.mouse.move(200, 420);
+    await app.waitForTimeout(300);
+    if ((await onScreen()) !== playing) fail(`a mouse passing over the edge at ${x} laid ${await onScreen()} over ${playing}`);
+    if ((await app.locator('.player-stage iframe').count()) > 1) fail('a mouse passing over an edge loaded another work');
+  }
   await app.keyboard.press('Control+ArrowRight');
   await named('pour').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
@@ -260,12 +269,14 @@ try {
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
+  // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
+  await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
   await toFace(app, 'Mine', 'profile');
+  await app.locator('.mgrid-back').click();
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   // It holds two, so a tap lays them out in Mine's place; a chapter plays, and ✕ comes back to them. One chapter left
-  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out. Mine is asked again as
-  // Focus shuts, and until it answers the card is the one from before the second chapter: wait for the name's own button.
+  // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out.
   const all2 = cover.locator('.cover-all');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();
@@ -288,7 +299,7 @@ try {
   await app.keyboard.press('Escape');
   await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
   // Where it stands and the ways on (Place.tsx): next goes to its second chapter and back; before its first, the tiffin on the
-  // shelf above (New) is named on the way before it is taken, and the turn straight back is to the very chapter left.
+  // shelf beside (Today) is named on the way before it is taken, and the turn straight back is to the very chapter left.
   const place = app.locator('.place'), on = place.locator('b');
   const stands = (t) => on.filter({ hasText: t }).waitFor({ timeout: 5000 }).catch(async () => fail(`${t} is not on stage: ` + (await place.textContent())));
   await stands('Banff, this week'); await reveal(app);
@@ -323,7 +334,7 @@ try {
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await press(ph, FIRST, 700);
+  await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));

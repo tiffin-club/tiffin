@@ -1,5 +1,6 @@
 import { parseHTML } from 'linkedom';
 import { openable, type CSideEnv } from './capture.js';
+import { publicGet, readUpTo } from '../safety/get.js';
 import type { Fetch, Read } from '../track/sources.js';
 
 /*
@@ -91,11 +92,13 @@ const WALL = new Set([401, 403, 429, 503]);
  */
 async function readPlainly(get: Fetch, site: { url: string; from: string }): Promise<Seen | 'browser' | null> {
   try {
-    const r = await get(site.url, { headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'Mozilla/5.0 (compatible; tiffin/1.0; +https://tiffin.club)' }, redirect: 'follow', signal: AbortSignal.timeout(PLAIN_MS) });
+    const found = await publicGet(get, site.url, { headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': 'Mozilla/5.0 (compatible; tiffin/1.0; +https://tiffin.club)' } }, PLAIN_MS);
+    if (!found) return null;
+    const r = found.res;
     if (WALL.has(r.status)) return 'browser';
-    const at = openable(r.url || site.url);
+    const at = openable(found.url);
     if (!r.ok || !at || !/html/i.test(r.headers.get('content-type') ?? '')) return null;
-    const w = readWords((await r.text()).slice(0, PLAIN_BYTES)), text = w.text.slice(0, SEEN_CHARS).trim();
+    const w = readWords(new TextDecoder().decode((await readUpTo(r, PLAIN_BYTES)).bytes)), text = w.text.slice(0, SEEN_CHARS).trim();
     return text.length >= READ_AT_LEAST ? { url: at.href, from: site.from, title: w.title.slice(0, 200), text } : 'browser';
   } catch { return null; }
 }

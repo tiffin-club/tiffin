@@ -26,6 +26,6 @@ describe('tags on the device', () => {
     expect(out).toEqual(['sports', 'style', 'sports']);
   });
   it('shows the one category over a work\'s name in the Lounge', () => {
-    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/\{hero && categoryName\(p\.feat\?\.cat\) && <small className="card-cat">/);
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/<small className="card-cat">\{\[categoryName\(p\.feat\?\.cat\), p\.made \? dayName\(p\.made\) : ''\]/);
   });
 });

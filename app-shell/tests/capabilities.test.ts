@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { KINDS, NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
@@ -9,6 +10,9 @@ import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
 import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
+import { CHANGE, CHANGE_MOVES } from '../src/connector/change.js';
+import { FRAME } from '../src/connector/frame.js';
+import { SCROLL, SCROLL_MOVES } from '../src/connector/scroll.js';
 import { d1 } from './d1.js';
 
 /*
@@ -209,12 +213,65 @@ describe('find_capabilities', () => {
     for (const ext of splats.match(/\.(ply|spz|splat)\b/g)!) expect(kindOf('x' + ext), ext).not.toBeNull();
   });
 
+  it('starts a person in 3D from four repositories, each with its licence, as a start and not a rule (owner 12-23)', () => {
+    const four = ['Handcraft', 'Mesh2Hair', 'charbaby', 'Humanoit'];
+    for (const n of four) {
+      expect(SESSION.find((t) => t.name === n)!.repo, n).toMatch(/^https:\/\/github\.com\//);
+      expect(OPEN_TOOLS.characters, n).toContain(n);
+      expect(capabilitiesFor('a card game', undefined, false).rendering!.people_in_3d, n).toContain(n);
+    }
+    expect(OPEN_TOOLS.characters).toMatch(/starting point, not a rule/);
+    expect(SESSION.find((t) => t.name === 'Humanoit')!.license).toMatch(/character models.*not in that grant/);
+    expect(SESSION.find((t) => t.name === 'charbaby')!.ran).toBe(false);
+  });
+
   it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
     expect(capabilitiesFor('a moon', 'motion', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
     expect(capabilitiesFor('a moon', '3d', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
     const line = capabilitiesFor('a moon', undefined, false).rendering!.open_tools as string;
     expect(line).toMatch(/kind motion or 3d.*GSAP.*Playwright/);
     expect(line.length).toBeLessThan(500);
+  });
+
+  it('names the movements a scroll can drive, to choose two or three from (owner 12-23: "a scroll effect" only slides up)', async () => {
+    const eight = ['zoom out', 'scroll snap', 'stacking cards', 'text fill', 'reading progress bar', 'background colour change', 'video scrub', 'image expand'];
+    expect(SCROLL_MOVES.map((m) => m.name)).toEqual(eight);
+    const whole = JSON.parse((await call({ about: 'motion: a mountain railway' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.rendering!.scroll).toEqual(JSON.parse(JSON.stringify(SCROLL)));
+    // Every name is in the plain answer too: the make-page skill asks with no kind.
+    const line = capabilitiesFor('a mountain railway', undefined, false).rendering!.scroll as string;
+    for (const n of eight) expect(line).toContain(n);
+    expect(line).toMatch(/[Tt]wo or three/);
+    expect(line).toContain('"motion:');
+    expect(line.length).toBeLessThan(500);
+    expect(capabilitiesFor('a chair', '3d', false).rendering!.scroll).toBeUndefined();
+    // Names to choose from, never a rule on how a page is made (owner 12-21), and none of it in the frame.
+    expect(JSON.stringify(SCROLL) + line).not.toMatch(/\b(must|never|always)\b/i);
+    expect(SCROLL.how).toMatch(/any other movement, or none, is as welcome/);
+    expect(JSON.stringify(capabilitiesFor('a railway', 'frame', false).frame)).not.toMatch(/stacking cards|video scrub/);
+    // What it says of tiffin holds: the box that scrolls is what the check asks for, and the library plays here.
+    expect(SCROLL.on_tiffin.box).toMatch(/one box inside it.*not the document/);
+    // The short forms were tried and stood still in this layout, in both engines.
+    expect(SCROLL.on_tiffin.css).toMatch(/scroll-timeline on the box, view-timeline on a scene, and timeline-scope[\s\S]*they stood still/);
+    for (const u of SCROLL.on_tiffin.libraries.match(/https:[^\s,)]+/g)!) expect(granted(u), u).toBe(true);
+  });
+
+  it('names the movements a change in data can drive (owner 12-23: an agent playing shares by the quarter found none)', async () => {
+    const whole = JSON.parse((await call({ about: 'motion: chip market share by quarter' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.rendering!.change).toEqual(JSON.parse(JSON.stringify(CHANGE)));
+    const line = capabilitiesFor('chip market share by quarter', undefined, false).rendering!.change as string;
+    for (const m of CHANGE_MOVES) expect(line).toContain(m.name);
+    expect(line.length).toBeLessThan(500);
+    expect(capabilitiesFor('a chair', '3d', false).rendering!.change).toBeUndefined();
+    // Names to choose from, never a rule on how a page is made (owner 12-21).
+    expect(JSON.stringify(CHANGE) + line).not.toMatch(/\b(must|never|always)\b/i);
+    expect(CHANGE.how).toMatch(/any other movement, or none, is as welcome/);
+    // Whose a drag is, as the bridge decides it (axis: claimed ? ... along ? turns : "keep"): the turning way is the app's while browsing.
+    expect(CHANGE_MOVES.find((m) => m.name === 'time scrub')!.on_tiffin).toMatch(/opened whole[\s\S]*every drag[\s\S]*While people browse, the way the app turns is the app's/);
+    expect(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8')).toMatch(/if \(inside\(\)\) \{[\s\S]*?axis = claimed \? \(scrolls \|\| settling \? "no" : along \? turns : "keep"\)/);
+    // The clock it points at is the one the bridge listens for, told in the frame.
+    const clock = CHANGE_MOVES.find((m) => m.name === 'timeline play')!.on_tiffin!;
+    for (const w of ['tiffinTime', 'tiffinhold', 'tiffinresume', 'tiffinseek']) { expect(clock).toContain(w); expect(FRAME.in_the_page.clock).toContain(w); }
   });
 
   it('says where a subject\'s facts are read, before what a page can load (owner 12-22: the informative editorial had gone)', () => {

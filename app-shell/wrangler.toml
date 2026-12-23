@@ -45,6 +45,19 @@ name = "DATASET_LIMIT"
 namespace_id = "7311"
 simple = { limit = 30, period = 60 }
 
+# A person's upload (src/connector/uploads.ts): one put_url takes its file at most 10 times a minute, as each may publish
+# and play a page; and one address registers at most 30 apps a minute (src/connector/oauth.ts), many people's apps
+# coming from the same servers. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7321"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7331"
+simple = { limit = 30, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tiffin"
@@ -78,6 +91,9 @@ dead_letter_queue = "tiffin-runs-dlq"
 # (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
 # GOOGLE_CLIENT_SECRET (sign-in), GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET (Workspace, docs/GOOGLE-OAUTH.md), ELEVENLABS_API_KEY (speech in the talk, src/hear/hear.ts; HEAR_DAY_SECONDS and HEAR_HOLD_SECONDS are the owner's 100 minutes a day and one minute a hold), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
 # and VAULT_SECRET (32+ random bytes, base64: openssl rand -base64 32). Deploy: wrangler deploy --env staging
+# TWIN_PEOPLE (a Worker secret set by hand, never here) names the addresses a twin invites to sign in with Google; empty,
+# a twin lets any Google account in while HOUSE_UNLIMITED lifts the house share for everyone there (src/account/auth.ts
+# twinLets). Whether a twin is closed to a named list is the owner's call.
 [env.staging]
 name = "tiffin-staging"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
@@ -96,6 +112,9 @@ simple = { limit = 10, period = 60 }
 name = "DATASET_LIMIT"
 namespace_id = "7312"
 simple = { limit = 30, period = 60 }
+
+# No UPLOAD_LIMIT or REGISTER_LIMIT on staging: nothing there holds back an upload or an app while it is being built
+# (owner, 12-21: those barriers are for production). A Worker without the binding has no limit (src/connector/uploads.ts).
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -129,7 +148,9 @@ dead_letter_queue = "tiffin-runs-staging-dlq"
 # hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
 # commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
 # queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
-# meant to sit behind Cloudflare Access. Secrets as staging's. Deploy: wrangler deploy --env hermes
+# open, as staging is: no Cloudflare Access stands before it, and the Worker checks no Access JWT. A Hermes machine, Claude Code
+# and the connector reach it with no browser to sign in to Access with. Who may sign in with Google is TWIN_PEOPLE's alone. Secrets as staging's, TWIN_PEOPLE the same.
+# Deploy: wrangler deploy --env hermes
 [env.hermes]
 name = "tiffin-hermes"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
@@ -148,6 +169,16 @@ simple = { limit = 10, period = 60 }
 [[env.hermes.ratelimits]]
 name = "DATASET_LIMIT"
 namespace_id = "7313"
+simple = { limit = 30, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7323"
+simple = { limit = 10, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7333"
 simple = { limit = 30, period = 60 }
 
 [[env.hermes.d1_databases]]

@@ -4,6 +4,29 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a photo is kept without where it was taken
+
+**Why.** A phone writes the place into a photo, and whoever has a page's link can read the file.
+
+**What changes.** A picture coming in (a page's file however sent, a data: picture in the html, a journal or profile
+photo) has its EXIF GPS directory and XMP GPS fields blanked in place, `app-shell/src/make/gps.ts`. Nothing else in the
+file changes. An export gives the html and files back as sent but for this. Video is not read.
+
+**Effect.** New uploads only. Files already up are unchanged.
+
+## 2026-12-24: a page's data is read for secrets, resident registration numbers and card numbers
+
+**Why.** S1 read the html and the code for secret keys and never the data, though anyone with the page's link reads it.
+
+**What changes.** Publishing, `update_page`, `set_page_data`, a dataset write, a preview and a data file (.json .csv .txt
+.md .xml) are refused where a value or a key holds a secret key, a Korean resident registration number (hyphenated with
+a real date; bare only with words that name it and a right check digit) or a card number (an issuer's prefix and length,
+and the Luhn check), `app-shell/src/make/private.ts`. The value is never said back. The html and the code are not read
+for numbers. A refill on the clock is refused only for what the page's data did not already hold.
+
+**Effect.** Uploads that carry them are sent back. Pages already up are unchanged, and bringing back an earlier version
+is not refused.
+
 ## 2026-12-23: a round shape the page marks as decoration is no longer called an empty box
 
 **Why.** "Sticker Pack", handed over from claude.ai as it was, was refused for "an empty box". The boxes were four soft

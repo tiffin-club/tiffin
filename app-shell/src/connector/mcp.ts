@@ -1,6 +1,8 @@
 import { GOOGLE_FONTS_NOTE } from '../play/googlefonts.js';
 import { COMPRESS } from '../page/limits.js';
-import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine } from '../page/tags.js';
+import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
+import { findInLounge } from '../page/find.js';
+import { remixPage } from '../page/remix.js';
 import { appealDecision, statusOf } from '../page/report.js';
 import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
@@ -27,11 +29,12 @@ const DATA_SAID: Record<string, string> = {
   ROW_TOO_BIG: `One row is past ${ROW_CHARS / 1024} KB of JSON: make it smaller. Nothing was written.`,
   DATASET_FULL: `That would take the dataset past ${DATASET_ROWS} rows. Nothing was written.`,
   DATASET_TOO_BIG: `That would take the dataset past ${DATASET_CHARS / 1024} KB of JSON, the most a page is handed. Nothing was written: take rows out, or split it into two datasets.`,
+  PRIVATE: 'A row holds a secret key, a resident registration number or a card number; a page that reads it shows it, so take it out. Nothing was written.',
   MARKUP: 'A row holds markup (a tag, a handler or a script link): rows are text and numbers, and the page draws them. Nothing was written.',
   WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
 };
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
-import { quoted } from '../safety/outside.js';
+import { quoted, QUOTED } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
 import { hold, spendLook } from '../make/held.js';
@@ -47,6 +50,7 @@ import { KIT_NOTE } from '../play/microkit.js';
 import { GATES, type Gates } from '../make/verdict.js';
 import { BOUNDARY } from '../make/boundary.js';
 import { CHAPTER } from '../make/magazine.js';
+import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { APP_URI, CARD_URI, appCard, card, openPage, pageAction } from './card.js';
 import { capturedOf, isDay, seoulDay } from '../squirrel/day.js';
 import { keepItem } from '../squirrel/ingest.js';
@@ -80,10 +84,12 @@ const gatesLine = (g: Gates): string => `gates (played on a 390 by 844 screen): 
 const judgedOf = (o: object): { gates?: Gates; repair?: { line: string } } => o as { gates?: Gates; repair?: { line: string } };
 /** Where the page has problems on phone, tablet and web (src/make/devices.ts), for the agent that sent it alone. */
 const devicesIn = (o: object): Devices | undefined => (o as { devices?: Devices }).devices;
+/** A phone number or an email address in what was sent (src/make/contacts.ts): for the person, not only the agent. */
+const noticed = (o: object): string => { const n = (o as { notice?: string }).notice; return n ? `\nTell the person: ${n}` : ''; };
 /** The same answer for an agent whose app reads structuredContent: the page, its link, and what to fix, by screen. */
 const shaped = (o: { id: string; title: string; link?: string; appUrl?: string; advice?: string[] }): Record<string, unknown> => {
   const d = devicesIn(o);
-  return { page: o.id, title: o.title, link: o.link ?? o.appUrl ?? null, kept: true, ...((o as { private?: boolean }).private ? { private: true } : {}), ...(o.advice?.length ? { advice: o.advice } : {}), ...(d ? { devices: d } : {}) };
+  return { page: o.id, title: o.title, link: o.link ?? o.appUrl ?? null, kept: true, ...((o as { notice?: string }).notice ? { notice: (o as { notice?: string }).notice } : {}), ...((o as { private?: boolean }).private ? { private: true } : {}), ...(o.advice?.length ? { advice: o.advice } : {}), ...(d ? { devices: d } : {}) };
 };
 /** A refusal, with what the look found by screen where it played. */
 const refusedWith = (out: object, lines: string[]): unknown => {
@@ -98,7 +104,7 @@ const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and pas
 /** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
 const SEEN_HERE = ' Where your session has no browser of its own, preview_page plays the page on tiffin\'s and gives you its frames, before anything is published; where it has one, preview_page is a last look at the page as tiffin plays it.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
-const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
+export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
 export const titleOf = (origin: string): string => (twin(origin) ? `tiffin ${hostOf(origin).split('.')[0]} (${hostOf(origin)})` : 'tiffin');
 export const placeLine = (origin: string): string => twin(origin)
@@ -180,12 +186,28 @@ const TOOLS = [
   },
   {
     name: 'find_capabilities',
-    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: where its facts and sources can be read, public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, where recorded sound comes from (instruments, places, effects), and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), with open tools and libraries to make one with, each with its version, licence and what it needs; and, with kind frame, what tiffin holds a page to today and how people read one. kind narrows it to one part.',
+    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: where its facts and sources can be read, public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, where recorded sound comes from (instruments, places, effects), and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), the movements a scroll or a change in data can drive, by name, with open tools and libraries to make one with, each with its version, licence and what it needs; and, with kind frame, what tiffin holds a page to today and how people read one. kind narrows it to one part.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"' },
-      kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), reading (facts and sources), data, pictures, sound (recordings a page can carry, and how it plays them), or 3d and motion (what a page can load)' },
+      kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), reading (facts and sources), data, pictures, sound (recordings a page can carry, and how it plays them), 3d (what a page can load), or motion (the same, and the movements a scroll or a change in data can drive)' },
     }, required: ['about'], additionalProperties: false },
     annotations: { title: 'What tiffin can give a page', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'find_in_lounge',
+    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover: to show the person what others made, to give them something to choose from, or to look at before making one. In the message they see a row of covers, play one with a tap, and pick one with its +, which tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make.',
+    inputSchema: { type: 'object', properties: {
+      about: { type: 'string', maxLength: 200, description: 'What to look for, in a few words, such as "lamp shop 3d"; most works describe themselves in English. Leave it out for the newest' },
+      category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
+    }, additionalProperties: false },
+    annotations: { title: 'Find works in the Lounge', readOnlyHint: true, openWorldHint: false },
+    _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
+  },
+  {
+    name: 'copy_template',
+    description: 'Make a template the person\'s own: a new page in their Mine with its html, files and data, private, which says where it came from. Call it once they chose one that find_in_lounge marks template, then make it theirs with get_page_source and update_page.',
+    inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'The template\'s id, pg_...' } }, required: ['page'], additionalProperties: false },
+    annotations: { title: 'Start from a template', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'publish_page',
@@ -527,7 +549,7 @@ export const SAID: Record<string, string> = {
   BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 6 MB.',
-  BAD_ASSET: 'Each asset needs a path with one of the extensions listed (folders allowed, such as img/pic.jpg; no .., no leading /, no empty folder), named once, and an https address or base64.',
+  BAD_ASSET: 'Each asset needs a path with one of the extensions listed (folders allowed, such as img/pic.jpg; no .., no leading /, no empty folder), named once, and an https address with no port of its own, or base64.',
   ASSET_UNREADABLE: 'An asset could not be read as what its name says. Give an address that answers with the picture, clip or font itself.',
   ASSET_TOO_BIG: 'An asset is over 16 MB, or the page with all of them over 30 MB. ' + COMPRESS + '.',
   BAD_COVER: 'The cover must be one of the assets, by name.',
@@ -644,7 +666,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     const piped = await pipe?.(out);
-    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (piped?.said ?? '')) as object), structuredContent: { ...shaped(out), keep: piped?.keep ?? null } });
+    return ({ ...(text(`${out.title} is changed under the same link${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (piped?.said ?? '')) as object), structuredContent: { ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -674,9 +696,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null } });
+    return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
   }
   return text('Unknown tool', true);
 }
@@ -717,7 +739,7 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
 
 /** The scopes a tool needs, any one of them (A2); a tool not here only reads and needs none. */
 const NEED: Record<string, Scope[]> = {
-  publish_page: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
+  publish_page: ['pages:create'], copy_template: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
   preview_page: ['pages:create', 'pages:edit'], start_page_upload: ['pages:create', 'pages:edit'], append_page_chunk: ['pages:create', 'pages:edit'],
   update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
@@ -782,7 +804,7 @@ export const listStamp = async (env: McpEnv): Promise<string> => { const l = lis
 
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
-  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  if (request.method !== 'POST') return new Response(`This is tiffin's MCP address: an AI app connects to it. What tiffin holds a page to, to read: ${origin}/llms.txt\n`, { status: 405, headers: { allow: 'POST', 'content-type': 'text/plain; charset=utf-8' } });
   const who = await bearer(request, env.DB!, origin || null);
   if (!who) await keepAway(env.DB!, request, origin);
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
@@ -801,9 +823,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env) });
-      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }] }); }
+      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }, ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
-      case 'resources/read': return m.params?.uri === CARD_URI ? ok(m.id, { contents: [card(origin)] }) : m.params?.uri === APP_URI ? ok(m.id, { contents: [appCard(origin)] }) : err(m.id, -32002, 'Resource not found');
+      case 'resources/read': { const at = [card(origin), appCard(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
       case 'tools/call': {
         let name = m.params?.name, args = m.params?.arguments ?? {};
         // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.
@@ -833,6 +855,21 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'find_capabilities') {
           const { subject, kind } = askedOf(args);
           return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE)))));
+        }
+        if (name === 'find_in_lounge') {
+          const category = args.category === undefined ? undefined : args.category;
+          if (category !== undefined && !isCategory(category)) return ok(m.id, text(`category is one of ${Object.keys(CATEGORIES).join(', ')}.`, true));
+          const about = typeof args.about === 'string' ? args.about.slice(0, 200) : '';
+          const works = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
+          if (!works.length) return ok(m.id, { ...(text(about.trim() || category ? 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.') as object), structuredContent: { works } });
+          const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
+          return ok(m.id, { ...(text([QUOTED, ...lines].join('\n')) as object), structuredContent: { works } });
+        }
+        if (name === 'copy_template') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
+          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
+          return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.

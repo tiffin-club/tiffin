@@ -60,6 +60,12 @@ export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.El
 export const Keep = ({ on }: { on?: boolean }): JSX.Element =>
   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
 /** Focus: the page takes the whole screen (four corners going out), and its way back (the same corners coming in). The player's full-screen glyph. */
+/** The pause menu's own button in Focus: two bars. */
+export const Run = (): JSX.Element => <I size={18}><path d="M8 5.5v13l10.5-6.5z" /></I>;
+export const Minus = (): JSX.Element => <I><path d="M5 12h14" /></I>;
+/** A picture's own frame: back to how the work showed itself. */
+export const Frame = (): JSX.Element => <I size={18}><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3M12 12h.01" /></I>;
+export const Halt = (): JSX.Element => <I size={18}><path d="M9 6v12M15 6v12" /></I>;
 export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P}>{out ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}</svg>;
 export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" /></I>;

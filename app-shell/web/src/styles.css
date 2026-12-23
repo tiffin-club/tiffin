@@ -215,10 +215,54 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .focus-exit i svg { width: 18px; height: 18px; }
 :root[data-light-page] .focus-exit i { color: #1c1c1e; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
-/* In Focus the rail and ✕ are away until a short tap on the page (App.tsx `chrome`, owner 12-21). They stay where they are,
-   only clear and untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches them. */
-.app[data-chrome='off'] .rail, .app[data-chrome='off'] .focus-exit[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
-.app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+/* In Focus the rail is away until a short tap on the page (App.tsx `chrome`, owner 12-21). It stays where it is, only clear and
+   untouchable, so a tap there is the page's; what holds the keyboard's focus shows, so Tab still reaches it. ✕ never goes, only
+   fades: over a game a tap brings nothing, and the way out was the system's back alone (owner 12-23: "이거 왜 나가는 게 안되냐?
+   뒤로 가야지 나가지"). The page is told its box (safe.ts), so it keeps its own controls clear of it. */
+.app[data-chrome='off'] .rail { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .focus-exit[data-on] { opacity: .5; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .rail:focus-within { opacity: 1; pointer-events: auto; }
+.app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; }
+/* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
+   touch; white with a dark edge, so it shows on snow and at night. */
+.focus-grip { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 6px); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; opacity: 0; scale: .3 1; transition: opacity 160ms var(--ease), scale 300ms var(--ease); }
+.app[data-chrome='off'] .focus-grip { opacity: .8; scale: 1; }
+/* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, over the rail's own column, which a page is told
+   to leave clear (safe.ts). It comes and goes with the rail and ✕. */
+.focus-pause { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 12px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-pause i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+:root[data-light-page] .focus-pause i { color: #1c1c1e; }
+.focus-pause[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
+.app[data-chrome='off'] .focus-pause[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .focus-pause[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause) { opacity: 0 !important; pointer-events: none !important; }
+/* The menu: words over the work as it stands, dimmed and never blurred, for it is still what is looked at. The row chosen is
+   told by its mark and its white; the rows stand in the thumb's half of a phone. */
+.pause { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24vh 24px max(24px, var(--safe-bottom)); background: rgba(0, 0, 0, .72); color: #fff; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; animation: fade 160ms var(--ease); }
+.pause-rows { display: flex; flex-direction: column; min-width: 200px; max-width: min(100%, 420px); }
+.pause-rows b { margin: 0 0 12px; padding-left: 28px; font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(255, 255, 255, .72); overflow-wrap: anywhere; }
+.pause-rows button { height: 56px; display: flex; align-items: center; text-align: left; font-size: 28px; line-height: 32px; font-weight: 500; color: rgba(255, 255, 255, .64); touch-action: manipulation; outline: none; transition: color 120ms var(--ease), transform 120ms var(--ease); }
+.pause-rows button i { flex: none; width: 12px; height: 16px; margin-right: 16px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; transform: translateX(-8px); transition: opacity 120ms var(--ease), transform 120ms var(--ease); }
+.pause-rows button[data-at] { color: #fff; }
+.pause-rows button[data-at] i { opacity: 1; transform: none; }
+.pause-rows button:active { transform: scale(.98); }
+.pause[data-under] { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+/* The camera (Camera.tsx): the picture whole and clear, a way back where Focus keeps ✕, and four keys at the foot. All of it goes while a hand is on the picture. */
+.camera { position: absolute; inset: 0; z-index: 21; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+.camera-ground { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.camera[data-held] .camera-ground { cursor: grabbing; }
+.camera-back { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; }
+.camera-back i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+.camera-keys { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: 50%; translate: -50% 0; display: flex; height: 44px; border-radius: 22px; overflow: clip; }
+.camera-back i, .camera-keys { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+.camera-keys button { width: 48px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: background-color 120ms var(--ease), opacity 160ms var(--ease); }
+.camera-keys button:disabled { opacity: .32; }
+.camera-keys button:not(:disabled):hover, .camera-keys button:focus-visible, .camera-keys button:active { background: rgba(255, 255, 255, .14); outline: none; }
+:root[data-light-page] :is(.camera-back i, .camera-keys) { color: #1c1c1e; }
+.camera-back, .camera-keys { transition: opacity 200ms var(--ease) 240ms; animation: fade 200ms var(--ease); }
+.camera[data-held] :is(.camera-back, .camera-keys) { opacity: 0; pointer-events: none; transition-delay: 0s; }
+@media (max-height: 480px) { .pause { padding-top: 24px; } .pause-rows button { height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .camera-back, .camera-keys, .camera-keys button, .focus-pause, .pause, .pause-rows button, .pause-rows button i { animation: none; transition: none; } }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
@@ -228,6 +272,9 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .place-say:last-child { padding-bottom: 12px; }
 .place-say b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 19px; font-weight: 600; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }
 .place-say p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; font-size: 13px; line-height: 18px; text-wrap: pretty; color: rgba(255, 255, 255, .82); word-break: keep-all; overflow-wrap: break-word; }
+/* No room for the line between the page's words: the name and who made it, and the line at a tap (Pages.tsx clearFoot). */
+.app:not([data-called]) .place[data-short] .place-say:not(:last-child) p, .app:not([data-called]) .place[data-short] .place-say:not(:last-child):not(:has(b)) { display: none; }
+.app:not([data-called]) .place[data-short='none']:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .place-maker { flex: none; max-width: 60%; height: 44px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; color: inherit; touch-action: manipulation; }
 .place-row > .place-maker:first-child { padding-left: 16px; }
 .place[data-about] .place-on { min-width: 44px; text-align: right; padding-right: 8px; }
@@ -506,6 +553,9 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 /* Over the opening mark and a link's front (Notice.tsx). */
 .notice:has(.notice-mark) { z-index: 2147483002; }
 .notice .notice-mark { flex: none; width: 55px; height: 24px; }
+/* It says tiffin's name: the header, whose mark says it too, steps back while it stands, and is there as it folds. */
+body:has(> .notice:not([data-leaving]) > .notice-mark) .header { opacity: 0; }
+body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-events: none; }
 .notice b { display: block; font-weight: 500; font-size: 14px; line-height: 20px; }
 .notice span { display: block; font-size: 13px; line-height: 20px; color: var(--t2); }
 @keyframes notice-in { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.42, .6); border-radius: 18px; } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%); } }
@@ -534,7 +584,7 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail, .place { transition: none; }
+  .focus-exit, .app[data-focus] .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -1171,7 +1221,7 @@ body[data-player-full] { overflow: hidden; }
    torn shield (membrane.ts) it comes up from behind, a little larger and soft, and settles sharp as the hole opens (shield.ts TEAR_MS). */
 .player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
 @keyframes player-in { from { opacity: 0; } }
-.player-stage[data-torn] { animation: player-torn 450ms cubic-bezier(.2, .8, .2, 1) both; }
+.player-stage[data-torn] { animation: player-torn 620ms cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes player-torn { from { scale: 1.04; filter: blur(10px); } to { scale: 1; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .player-stage, .player-stage[data-torn] { animation: none; } }
 /* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
@@ -1180,7 +1230,10 @@ body[data-player-full] { overflow: hidden; }
    page's own light, white on a dark page and graphite on a light one; from a tablet's width up it stands on the app's glass. */
 .rail[data-over] { border-radius: 28px; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
 :root[data-light-page] .rail[data-over] :is(button, span) { color: #fff; }
-.rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
+/* Come by itself, it says what the work is and who made it (Place.tsx) and the way out: the rail, where it could only stand on
+   the page's own controls, waits for the tap that calls it. */
+.app[data-focus]:not([data-called]) .rail[data-over]:not(:focus-within) { opacity: 0; pointer-events: none; }
+.rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) backwards; }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; touch-action: manipulation; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail button[data-bare] { margin-bottom: 16px; }
@@ -1209,6 +1262,8 @@ body[data-player-full] { overflow: hidden; }
 /* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
 .membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
 .membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
+/* The glass the hole opens in, over a page that plays (membrane.ts veil). */
+.membrane-glass { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .shelf .card, .shelf .card[data-held] { transform: none; transition: none; }
   .shelf .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
@@ -1218,12 +1273,18 @@ body[data-player-full] { overflow: hidden; }
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
 /* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
    membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
-   as the crests leave and comes back; the rail's icons rise as the first crest reaches each (Rail.tsx). */
+   as the crests leave and comes back; the rail's icons rise in its order (Rail.tsx). */
 .shelf .card[data-thud] { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
 @keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
-.rail[data-arrive] > * { animation: rail-rise 380ms cubic-bezier(.22, 1, .36, 1) both; }
-@keyframes rail-rise { from { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.08; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } }
+.rail[data-arrive] > * { animation: rail-rise 220ms var(--ease) backwards; }
+@keyframes rail-rise { from { opacity: 0; scale: .8; } }
+/* A card's rail comes and goes at one tempo (owner 12-23: "느리게 로딩됐다가 빠르게 사라지고"): glass and icons together, whole in about
+   300 ms, and out over 220 ms (wave.ts RAIL_OUT_MS) the way it came, softly from its first frame, with the name and the shade. */
+.app:not([data-focus]) .rail { animation: none; transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+/* One transition both ways, never an animation: put away while it still comes, it turns round where it is. */
+@starting-style { .app:not([data-focus]) .rail { opacity: 0; translate: 0 12px; } }
+.app:not([data-focus]) .rail[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
 /* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,
    edge to edge; its name at its foot on the picture's own shade. The shelves begin below it. The shield is the same. */
 .strip[data-featured] { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
@@ -1246,6 +1307,15 @@ body[data-player-full] { overflow: hidden; }
 /* On a screen wider than a phone a phone's picture stands whole on its colour, as Focus shows it while a page loads (.pages .wait):
    filling the width blew it up five times (owner 12-21, 1905 by 915). The sheet's print and membrane.ts lie the same way. */
 @media (min-width: 720px) { .slot[data-hero] .card, .leaf-back { background-size: contain; background-position: center; } }
+/* Where works play, that picture is only what stands until the page has drawn, and a phone's shape in the middle that then became a
+   wide page read as the wrong screen first (owner 12-23). It lies out of focus over the whole stage instead: the work's own light and
+   colours, and no shape to change. The paper's back fills the sheet, dimmed by its veil and not blurred: it is redrawn every frame of the
+   turn. With less motion the picture is the work itself, and stays whole and sharp. */
+@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .leaf-back { background-size: cover; }
+  .slot[data-hero] > .card, .pages .wait { background-size: 0 0; overflow: hidden; }
+  :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
+}
 .strip[data-pager] .shelf { display: contents; }
 .strip[data-pager] .shelf-name { display: none; }
 .strip[data-pager] .slot { height: 100%; }
@@ -1288,6 +1358,14 @@ body[data-player-full] { overflow: hidden; }
    (--p, written on the slot by Strip.tsx) and the tap's thud move the page and membrane.ts's canvas over it, as they move the card. */
 .slot > .membrane { z-index: 2; }
 .slot:has(> .card[data-held]) > :is(.card-live, .membrane) { transform: scale(calc(.97 - .025 * var(--p, 0))); transition: transform 90ms cubic-bezier(.22, 1, .36, 1), opacity 360ms var(--ease); }
+/* From a tablet's width a work fills far more than a hand: the step it gave at once drew its edges in by some 20 px each side at the
+   start of every swipe, with the ground showing round it (owner 12-23). There it begins at its own size and only the press sinks it. */
+@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .slot[data-hero] > .card:active { transform: none; opacity: 1; }
+  .slot[data-hero] > .card[data-held], .slot[data-hero]:has(> .card[data-held]) > :is(.card-live, .membrane) { transform: scale(calc(1 - .055 * var(--p, 0))); }
+}
+/* It gives where the finger is: the work is drawn toward it, not to the middle of the screen (owner 12-23). */
+.slot[data-hero] > .card[data-held], .slot[data-hero]:has(> .card[data-held]) > :is(.card-live, .membrane) { transform-origin: var(--sx, 50%) var(--sy, 50%); }
 .slot:has(> .card[data-thud]) > :is(.card-live, .membrane) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
 @media (prefers-reduced-motion: reduce) { .slot > :is(.card-live, .membrane) { transform: none; animation: none; } }
 /* Focus goes on with the page in place (inplace.ts; owner 12-21: the press into Focus loaded the page again from its start):
@@ -1303,13 +1381,25 @@ body[data-player-full] { overflow: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; transition: opacity 360ms var(--ease); }
 /* The name and the page's own words (InPlace.tsx data-own). Until the page has told where its words are, and while the name is read
    over them, the shade is deep enough to hold them back; then what lies on them, or says the page's name again, makes room. The tap
-   that brings the rail brings it back. */
-.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-own='stays']))::after { height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); }
+   that brings the rail brings it back. The deep shade is a layer of its own: one fades into the other, neither changes its shape in sight. */
+.card-shade { position: absolute; inset: auto 0 0 0; height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); pointer-events: none; opacity: 0; transition: opacity 360ms var(--ease); }
+.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-leaving], [data-own='stays'])) > .card-shade { opacity: 1; }
+.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-leaving], [data-own='stays']))::after { opacity: 0; }
+/* Where the card is wide, the shade is the name's corner only: the page's own controls along the foot are not darkened. */
+@media (min-width: 720px) { .slot[data-hero]::after, .card-shade { -webkit-mask-image: linear-gradient(90deg, #000 320px, transparent 620px); mask-image: linear-gradient(90deg, #000 320px, transparent 620px); } }
 .slot[data-hero] :is(.card-name, .card-maker) { transition: opacity 360ms var(--ease); }
-.slot[data-hero][data-own='all']:not([data-picked]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:not([data-picked]) .card-name { opacity: 0; }
+.slot[data-hero][data-own='all']:is(:not([data-picked]), [data-leaving]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:is(:not([data-picked]), [data-leaving]) .card-name { opacity: 0; }
+/* With the rail, at its tempo. A name that stays is lifted by the line under it (--says, Strip.tsx) and let down again. */
+.slot[data-hero][data-picked]::after, .slot[data-hero][data-picked] :is(.card-shade, .card-name, .card-maker, .card-says) { transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+.slot[data-hero][data-leaving]::after, .slot[data-hero][data-leaving] :is(.card-shade, .card-name, .card-maker, .card-says) { transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+.slot[data-hero][data-picked]:not([data-own='all'], [data-own='name']) .card-name { animation: name-lift 220ms var(--ease); }
+.slot[data-hero][data-picked]:not([data-own='all'], [data-own='name']) .card-says { animation: fade 220ms var(--ease); }
+.slot[data-hero][data-leaving]:not([data-own='all'], [data-own='name']) .card-name { translate: 0 var(--says, 0px); }
+.slot[data-hero][data-leaving]:not([data-own='all'], [data-own='name']) .card-says { opacity: 0; }
+@keyframes name-lift { from { translate: 0 var(--says, 0px); } }
 .slot[data-hero][data-own='all']:not([data-picked]) .card-maker:not(:focus-visible) { pointer-events: none; }
-.slot[data-hero][data-own='all']:not([data-picked])::after { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .slot[data-hero]::after, .slot[data-hero] :is(.card-name, .card-maker) { transition: none; } }
+.slot[data-hero][data-own='all']::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .slot[data-hero]::after, .slot[data-hero] :is(.card-shade, .card-name, .card-maker, .card-says) { transition: none !important; animation: none !important; } }
 /* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
 .slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
 
@@ -1349,6 +1439,10 @@ body[data-player-full] { overflow: hidden; }
 /* Two portrait tiles a row on a phone, more as the screen widens: a page is phone-shaped, so its whole front shows. */
 .maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 20px 12px; }
 .maker-works .card { aspect-ratio: 3 / 4; border-radius: 16px; }
+.card-loop, .card-loop img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.card-loop img { object-fit: cover; object-position: center top; opacity: 0; transition: opacity 240ms cubic-bezier(.22, 1, .36, 1); }
+.card-loop img[data-drawn] { opacity: 1; }
+.card-loop:has(img)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
 .maker-works .card-name { font-size: 13px; line-height: 18px; font-weight: 500; }
 /* A pin (CONTEXT.md Pin): on the maker's own page a 44 px switch at the tile's top right, its disc filled when pinned; on
    anyone else's page only a pinned tile wears it, still. The disc is tiffin's chrome over the work's cover. */
@@ -1374,6 +1468,9 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 .mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .mshelf-row::-webkit-scrollbar { display: none; }
+/* A shelf's row cuts what stands past it, so the keyboard's mark goes round the picture, inside its edge. */
+.mshelf-row :is(.cover, .cover-play):focus-visible { outline: none; }
+.mshelf-row :is(.cover, .cover-play):focus-visible .cover-face { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
    tall without moving the shelf's line. */
 .mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }
@@ -1390,6 +1487,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mgrid-head .cover-n { margin-left: 8px; }
 .mgrid-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: inherit; }
+/* A tiffin laid out hands it the keyboard: its mark is a ring round the arrow, clear of the name beside it. */
+.mgrid-back:focus-visible { border-radius: 50%; outline-offset: -8px; }
 .mgrid-pages { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
@@ -1411,6 +1510,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .face-title { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin: clamp(10px, 9cqi, 20px); font-size: clamp(14px, 14cqi, 28px); line-height: 1.15; font-weight: 700; font-style: normal; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-day { flex: none; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--t2); }
 .cover-n { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t2); font-variant-numeric: tabular-nums; }
 /* A tiffin of several: its latest chapters, each its own picture (a fourth of the card, or a half), so it reads as a set. */
 .cover-many { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: none; box-shadow: none; }
@@ -1498,7 +1598,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .focus-exit) { opacity: 0; pointer-events: none; }
+.scene[data-under] :is(.rail, .place, .focus-exit, .focus-grip) { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
 .st-how { margin: -12px 0 4px; text-align: center; font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }

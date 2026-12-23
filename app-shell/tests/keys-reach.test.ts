@@ -26,7 +26,9 @@ describe('the keys, with no mouse', () => {
     expect(fx).toMatch(/e\.target !== document\.body \|\| e\.defaultPrevented/);
     expect(fx).toMatch(/keyStep\('y', e\.key\)/);
   });
-  it('in Focus, a plain ← → in the app\'s own window turns to the next work, as Ctrl or Cmd with it does', () => {
-    expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\)/);
+  // Owner 12-23: "화살표 움직이는 게임인데 다음 화면넘어가고": the page holds the keys in Focus, and a plain arrow turns nothing there.
+  it('in Focus only Ctrl or Cmd with ← → turns to the next work', () => {
+    expect(app).toMatch(/if \(across\(e\) && !writing\(e\.target\)\)/);
+    expect(app).not.toMatch(/across\(e\) \|\|/);
   });
 });

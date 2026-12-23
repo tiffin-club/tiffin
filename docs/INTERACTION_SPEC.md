@@ -44,8 +44,29 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    tiffins beside it along the foot when it plays from Mine. Nothing goes on by itself.
    The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
    They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
-5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: back on the strip where they were. Nothing
-   ends it on its own.
+   A page that says it is a game (`tiffin-mode` `play`) has the screen alone while it is played (owner 12-23): the first press or
+   key sends them away at once, no tap or mouse on the game brings them, and its top edge does, by a tap or the mouse; a small grip stands there while they are away. An Escape the game
+   keeps for itself brings them too; one it does not opens the menu. What a
+   work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
+5. **Pause.** Escape, or the button at the top right that comes with the rail and `✕`, opens a menu over the work, as in a game (owner
+   12-23, `Pause.tsx`): Resume, Restart, Leave. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
+   `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, Escape, the system back or a tap beside the words go on.
+   A page that holds the mouse gives it back by Escape, and that Escape opens the menu too.
+   - **Camera** (owner 12-23, `Camera.tsx`, `src/play/lens.client.js`): a row of the menu wherever the work has a picture to look round.
+     The work stands, what it wrote over its picture goes, and the eye moves a little as it opens. A three.js work is turned round what
+     it shows, or, from inside its world, by the head; any other canvas is brought near and moved, never past its edge. A drag turns;
+     two fingers, the wheel or `+` `−` come nearer; two fingers together, the right button or Shift move aside; the arrows turn; two
+     taps or `0` put it back; Space lets the work run meanwhile. Nothing of the work is changed: its own camera is where it left it.
+   - In Focus itself the wheel and two fingers bring a canvas near, unless the work hears the wheel, scrolls, holds the mouse or (for
+     two fingers) is a game. A press lands on what is seen under it. Held by `tests/camera.test.ts` and `tests/camera.e2e.mjs`.
+6. **Leave.** `✕`, a pull down from the page's top edge, the menu's Leave or the system back all lead to one place, with the work just
+   left in sight there. Nothing ends it on its own.
+   - Opened from a shelf: that shelf, where they were.
+   - Opened from none (a link, a reload, the Profile's list; owner 12-23): where the work lives (`leave.ts`). Their own work is in
+     Mine, though the Lounge shows it too: a tiffin of several is laid out with that chapter ringed, a tiffin of one has its cover
+     brought into sight. Someone else's is in the Lounge, on that work; one they kept and the Lounge does not show is in Mine.
+     Mine is under Focus before it is left, so no cube turns: a link is the one way there but the pill.
+   Held by `tests/leave.test.ts` and `tests/leave.e2e.mjs`.
 
 ---
 
@@ -54,7 +75,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
 | **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. No page is loaded on it. | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
-| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → and Previous / Next under `⋯` do the same. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back. |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club, the person's own page, 12-22) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, or `/`. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
@@ -73,6 +94,28 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
   `filterTaps` uses 3 px; a finger on glass moves more).
 - Known limit: while the app turns on a claimed element, the page still hears its own `pointermove` for that drag. A
   sandboxed page's events cannot be taken back.
+
+### 1.1 Escape
+
+One Escape closes one thing, the topmost, and what is under it stays as it was (owner 12-23). The system's back does the same,
+and so does the thing's own button. The topmost first:
+
+| On top | Escape leads to |
+| --- | --- |
+| A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape. |
+| The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The curtain | What it came down over. |
+| The profile | A page of it: the profile. The profile: the home. |
+| The camera | The pause menu it was opened from. |
+| The pause menu | The page, going on from where it stood. |
+| **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
+| A shut stage (a link that does not open) | The Lounge. |
+| A card's rail | The card. |
+| A tiffin or a shelf laid out in Mine | Mine's shelves, where they were. |
+| The Lounge, Mine's shelves | Nothing: this is the ground. |
+
+A new thing that lies over the app takes a row here, hears Escape, and takes its entry in the history (`opener.ts` `backCloses`).
+Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` and `tests/escape.e2e.mjs`.
 
 ## 2. Human scale
 
@@ -99,7 +142,9 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a
   finger comes down (Vercel: interruptible), and `prefers-reduced-motion` shows the end state at once.
-- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused.
+- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused. A neighbour
+  of the Lounge's stage first runs unseen until it has drawn (`inplace.ts` `WARM_MS`), so a turn brings in the page as it
+  stands on this screen, never its cover; from 720 px the work before is held as the next is.
 
 ## 4. Safe area, layout, access
 
@@ -122,6 +167,7 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - [ ] A modal or sheet without `overscroll-behavior: contain`, or text selectable mid-drag.
 - [ ] `prefers-reduced-motion` not honoured.
 - [ ] A swipe or drag with no button and no key.
+- [ ] Something over the app that one Escape, or one system back, does not close alone (§1.1).
 - [ ] A HUD under the notch, the home bar or the app's marks (`env(safe-area-inset-*)`, `--tf-safe-*`).
 
 Tests that hold this: `tests/interaction.test.ts` (the CSS rules above), `tests/stealth.test.ts` (A keeps its chrome),

@@ -137,7 +137,7 @@ describe('the app goes into Focus by a tap on the page or its button, and its wa
 describe('the app tells the page which way its pages turn', () => {
   it('in every stage message', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    // The frame's load, the turn, and the Lounge's frame taken into Focus (focus-goes-on.test.ts).
-    expect(pages.match(/\{ tiffin: 'stage', on: [^}]*turns: axis \}/g)?.length).toBe(3);
+    // The frame's load, the turn, the Lounge's frame taken into Focus (focus-goes-on.test.ts), and a page started again there (pause.test.ts).
+    expect(pages.match(/\{ tiffin: 'stage', on: [^}]*turns: axis \}/g)?.length).toBe(4);
   });
 });

@@ -31,7 +31,7 @@ describe('the Lounge, first', () => {
     expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
   });
   it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?(?:\{hero && <i className="card-shade" \/>\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
   });
 });
 
@@ -75,8 +75,15 @@ describe('the cube between them', () => {
     expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
     expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
   });
+  it('loads the work on screen alone until it has drawn, on a first visit too, where no Lounge was kept to open on (review 12-23)', () => {
+    const strip = read('Strip.tsx');
+    // It hung on `opening`, which is off for a newcomer: their first two works were asked for in the same moment.
+    expect(strip).toMatch(/upTo=\{upTo\} onDrawn=\{\(staged\) => came\(staged === 0 \? 1 : 2\)\}/);
+    // The 4 s it may take run from when there are works, not from an empty stage.
+    expect(strip).toMatch(/if \(!here\) return; const t = \[setTimeout\(\(\) => came\(1\), 4000\), setTimeout\(\(\) => came\(2\), 8000\)\];/);
+  });
   it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railUp \? pick\?\.id : undefined\} onMaker=\{setMaker\} featured=\{featured\}/);
+    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railOn \? pick\?\.id : undefined\} leaving=\{!railUp\} onMaker=\{setMaker\} featured=\{featured\}/);
     expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(read('Strip.tsx')).toMatch(/card\(p, 'lounge', true\)/);
     const css = read('styles.css');

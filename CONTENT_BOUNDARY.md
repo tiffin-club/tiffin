@@ -28,7 +28,7 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 It never shows the page's name twice, never leaves an empty band where a page belongs, never shows an empty frame while a page loads, and never hides the one action a page offers. These are the app's work, not the page's gate.
 
 - **The name once.** The page tells the app whether it says its own name in large type (the bridge's `words`, places only, never the words); then the app leaves it out, in the Lounge and in Focus. A name drawn into a canvas or a picture cannot be told.
-- **Never on the page's words or controls.** In Focus the rail, ✕ and the page's place stand up clear of them; where nowhere is free, the rail stands on a ground of its own. In the Lounge a card's name is read for a moment, then makes room; a tap brings it back. A tap on a page's own control is the page's alone.
+- **Never on the page's words or controls.** In Focus the rail, ✕ and the page's place stand up clear of them; where nowhere is free, the rail stands on a ground of its own, and only once a tap has called it, and the work's one line is left out until then; where even its name and maker have no room, they wait for that tap too. In the Lounge a card's name is read for a moment, then makes room; a tap brings it back. A tap on a page's own control is the page's alone.
 - **No empty frame.** A page waits behind its own picture, or its colour with a sign of life.
 
 Held by `app-shell/tests/owes-page.test.ts`, `foot.test.ts`, `focus-chrome.test.ts` and `empty-frame.test.ts`.

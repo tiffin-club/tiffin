@@ -2,7 +2,8 @@ import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { doctor } from './doctor.js';
 import { finishWith, listStamp, mcp, type McpEnv } from './mcp.js';
-import { putUpload, type DropQueue } from './uploads.js';
+import { openFrame } from './open.js';
+import { putUpload, type DropQueue, type Limit } from './uploads.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -12,8 +13,10 @@ import { authorize, connected, metadata, register, switchApp, token } from './oa
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-expose-headers': 'www-authenticate' };
 const withCors = (r: Response): Response => { const h = new Headers(r.headers); for (const [k, v] of Object.entries(CORS)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }); };
 
-export async function connector(request: Request, env: McpEnv & { RUNS?: unknown }, get: Fetch = fetch): Promise<Response | null> {
+export async function connector(request: Request, env: McpEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
+  const open = openFrame(request, env.APP_ORIGIN ?? new URL(request.url).origin);
+  if (open) return open;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
     return Response.json({ apps: p ? await connected(env.DB!, p.id) : [] }, { headers: { 'cache-control': 'no-store' } });
@@ -32,7 +35,7 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   }
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
-  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined) : new Response('Not found', { status: 404 });
+  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined, env.UPLOAD_LIMIT) : new Response('Not found', { status: 404 });
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
   const ours = path === '/mcp' || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
@@ -41,7 +44,11 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   const meta = metadata(env);
   if (path.startsWith('/.well-known/oauth-protected-resource')) return withCors(Response.json(meta.resource));
   if (path.startsWith('/.well-known/oauth-authorization-server')) return withCors(Response.json(meta.server));
-  if (path === '/oauth/register' && request.method === 'POST') return withCors(await register(request, env.DB));
+  if (path === '/oauth/register' && request.method === 'POST') {
+    // Open to anyone, and each one is a row kept: held by address.
+    if (env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return withCors(Response.json({ error: 'temporarily_unavailable' }, { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } }));
+    return withCors(await register(request, env.DB));
+  }
   if (path === '/oauth/authorize' && (request.method === 'GET' || request.method === 'POST')) return authorize(request, env);
   if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB, Date.now(), env.APP_ORIGIN ?? null));
   if (path === '/mcp') return withCors(await mcp(request, env, get));

@@ -3,7 +3,7 @@
  * felt more than seen, as a real ripple is). From the finger a short packet of about three sine crests runs out at one
  * steady speed, its wavelength widening a little as it goes, its height falling with distance and damping to about a third
  * at half way and a twentieth at the edge. It has no rim and no shade: the work's own picture bends by the water's slope
- * (membrane.ts draws it). The rail's icons rise as the first crest reaches each; the three beats leave with the three crests.
+ * (membrane.ts draws it). The rail's icons rise in the ripple's order but not at its pace; the three beats leave with the three crests.
  * No DOM here: the numbers the shader, the rail and the tests share.
  */
 
@@ -58,12 +58,21 @@ export function shiftAt(r: number, t: number, reach: number, life = durationOf(r
 /** When each crest leaves the finger, ms after the tap: the beats (feeling.ts). */
 export const crestsLeave = (): number[] => Array.from({ length: CRESTS }, (_, i) => Math.round((i * LAMBDA * 1000) / SPEED));
 
-/** Where a tap was on the screen, and how far its ripple goes: what the rail needs to rise in the ripple's order. */
-export type Tap = { x: number; y: number; reach: number; t0: number };
+/** Where a tap was on the screen: what the rail needs to rise in the ripple's order. */
+export type Tap = { x: number; y: number };
 
-/** How long after the tap the first crest reaches a point (ms): one speed, so distance over SPEED, never past the ripple's end. */
-export const arriveMs = (tap: Pick<Tap, 'x' | 'y' | 'reach'>, x: number, y: number): number =>
-  Math.round(Math.min(durationOf(tap.reach), (Math.hypot(x - tap.x, y - tap.y) / SPEED) * 1000));
+/** From the rail's first icon to its last, in ms, wherever the tap was. */
+export const RAIL_SPREAD = 100;
+
+/** How long a card's rail takes to go, with its caption and shade (styles.css, 220ms): about as long as it took to come. */
+export const RAIL_OUT_MS = 220;
+
+/** When each of the rail's parts rises, ms after the tap: the nearest to the finger at once, the farthest RAIL_SPREAD later. Waiting
+ *  for the crest itself (until 12-23) left the rail's glass empty for up to 1.4 s, and it read as loading. */
+export function risesOf(tap: Tap, parts: readonly Tap[]): number[] {
+  const far = parts.map((p) => Math.hypot(p.x - tap.x, p.y - tap.y)), near = Math.min(...far), span = Math.max(...far) - near;
+  return far.map((d) => (span > 0 ? Math.round(((d - near) / span) * RAIL_SPREAD) : 0));
+}
 
 /** Where a picture lies in its card, as styles.css lays it: filling it from the top, or whole in its middle on a wide screen (the rest its tint). */
 export function fitOf(cw: number, ch: number, iw: number, ih: number, whole: boolean): [number, number, number, number] {

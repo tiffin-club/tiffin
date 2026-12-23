@@ -1,5 +1,5 @@
 import { fitOf, SPEED, LAMBDA, WIDEN, SHIFT, CORE, WAVE_FADE, durationOf } from './wave.js';
-import { TEAR_MS, holeAt, pullOf } from './shield.js';
+import { TEAR_MS, holeAt, pullOf, throughOf } from './shield.js';
 
 /*
  * The card's surface, drawn (owner 2026-12-20). One WebGL canvas, laid over the card only while something moves on it, draws
@@ -13,6 +13,9 @@ import { TEAR_MS, holeAt, pullOf } from './shield.js';
  * Over a card whose page plays in place (InPlace.tsx, owner 12-21: since #873 the ripple bent the poster under the page and
  * was not seen), the page's pixels cannot be read: the canvas lies over the page and draws the water's light and shade alone,
  * from the same slope, at the strength the 12-20 wave had (#758: a shade riding the crests), and the pull's dip and rim.
+ * What the membrane does to such a page is done to the page itself (owner 12-23: a grey sheet lay over the work and went in
+ * blots): the veil, a sheet of glass clear about the finger, softens the rest as it strains and is what the hole opens in;
+ * the canvas draws the hole's lit edge and the threads that part along it; the page's own frame comes forward (shield.ts throughOf).
  */
 
 /** How much light a unit of the ripple's slope casts over a page that plays (the slope peaks near 0.35 at the finger: about 0.25). */
@@ -52,11 +55,20 @@ void main() {
       lit += -0.34 * uPull * exp(-v * v) + 0.14 * uPull * exp(-w2 * w2);
     }
     if (uHole > 0.0) {
-      float edge = uHole * (1.0 + 0.16 * wob(a * 1.3 + 1.7) + 0.05 * sin(13.0 * a + uSeed.x * 3.0));
-      if (r0 < edge) { gl_FragColor = vec4(0.0); return; }
-      float near = 1.0 - smoothstep(0.0, 90.0, r0 - edge);
-      float seam = abs(fract(a * 7.0 / 6.2831853 + 0.15 * wob(a * 2.0)) - 0.5);
-      lit = uFade * (0.3 * near * (1.0 - smoothstep(0.0, 0.06, seam)) - 0.4 * (1.0 - 0.6 * near));
+      // The hole's edge: a thin line of light with a breath of shade outside it, so it is seen on a light page too; threads run
+      // out ahead of it along the seams, and hang into it, thinner and shorter as it opens.
+      float edge = uHole * (1.0 + 0.045 * wob(a + 1.7) + 0.006 * sin(23.0 * a + uSeed.x * 3.0) + 0.003 * sin(61.0 * a + uSeed.y));
+      float e = r0 - edge, seams = 21.0 * (a / 6.2831853 + 0.5) + 1.4 * wob(a * 2.0), id = floor(seams);
+      float far = fract(sin(id * 12.9898 + uSeed.z) * 43758.5453), off = abs(fract(seams) - 0.5) * 6.2831853 * r0 / 21.0;
+      float ahead = (6.0 + 54.0 * far * far) * (1.0 - uOpen), hang = 12.0 * far * (1.0 - uOpen);
+      float reach = e > 0.0 ? 1.0 - smoothstep(0.0, ahead, e) : 1.0 - smoothstep(0.0, hang, -e);
+      float thread = (1.0 - smoothstep(0.0, 1.1, off)) * reach * reach;
+      // The light lies along the edge as on a film: bright on one side, nearly nothing on the other.
+      float lie = 0.3 + 0.7 * pow(0.5 + 0.5 * sin(a + uSeed.x + 0.8 * wob(a)), 1.6);
+      float line = exp(-e * e / 1.1), glow = e > 0.0 ? exp(-e / 22.0) : 0.0;
+      float light = uFade * lie * clamp(0.6 * line + 0.13 * glow + 0.3 * thread, 0.0, 0.8), shade = uFade * (e > 0.0 ? 0.13 * exp(-e / 26.0) : 0.0);
+      gl_FragColor = vec4(vec3(1.0, 0.985, 0.955) * light, light + shade * (1.0 - light));
+      return;
     }
     float k = clamp(abs(lit), 0.0, 0.6);
     gl_FragColor = lit > 0.0 ? vec4(k, k, k, k) : vec4(0.0, 0.0, 0.0, k);
@@ -72,7 +84,7 @@ void main() {
   }
   float alpha = 1.0;
   if (uHole > 0.0) {
-    float edge = uHole * (1.0 + 0.16 * wob(a * 1.3 + 1.7) + 0.05 * sin(13.0 * a + uSeed.x * 3.0));
+    float edge = uHole * (1.0 + 0.045 * wob(a + 1.7) + 0.006 * sin(23.0 * a + uSeed.x * 3.0) + 0.003 * sin(61.0 * a + uSeed.y));
     if (r0 < edge) { gl_FragColor = vec4(0.0); return; }
     float near = 1.0 - smoothstep(0.0, 90.0, r0 - edge);
     s -= dir * near * (10.0 + 30.0 * uOpen);
@@ -171,8 +183,22 @@ function draw(s: Scene): void {
   g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
 }
 
-/** The card's slot when its page plays in place and is drawn: the canvas then lies over the page, and draws light alone. */
-const overOf = (el: HTMLElement): HTMLElement | null => (el.parentElement?.querySelector(':scope > .card-live[data-drawn]') ? el.parentElement : null);
+/** On a wide stage a card's picture lies out of focus (styles.css): the canvas has no such picture to bend. */
+const softIn = (el: HTMLElement): boolean => getComputedStyle(el, '::before').filter.startsWith('blur');
+/** The card's slot when its page plays in place and is drawn, or its picture is out of focus: the canvas then lies over it, and draws light alone. */
+const overOf = (el: HTMLElement): HTMLElement | null => (el.parentElement?.querySelector(':scope > .card-live[data-drawn]') || softIn(el) ? el.parentElement : null);
+
+/** The veil: one sheet of glass over the screen, clear in a circle about the finger. It softens what lies under it, whoever drew it. */
+let sheet: HTMLElement | null = null;
+function veil(x: number, y: number, clear: number, feather: number, soft: number): void {
+  if (!sheet) { sheet = document.createElement('i'); sheet.className = 'membrane-glass'; sheet.setAttribute('aria-hidden', 'true'); }
+  const blur = `blur(${soft.toFixed(2)}px)`, hole = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, transparent ${clear.toFixed(1)}px, #000 ${(clear + feather).toFixed(1)}px)`;
+  sheet.style.setProperty('-webkit-backdrop-filter', blur); sheet.style.setProperty('backdrop-filter', blur);
+  sheet.style.setProperty('-webkit-mask-image', hole); sheet.style.setProperty('mask-image', hole);
+  if (!sheet.isConnected) document.body.append(sheet);
+}
+/** How soft the veil makes what it covers, at the most, in pixels; how far out from the finger it is clear while it strains, and how gently that ends. */
+const SOFT = 7, CLEAR = 40, FEATHER = 260;
 
 /** What is drawing now: one at a time, a new one ends the last. */
 let live: { stop: () => void } | null = null;
@@ -216,9 +242,14 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
   if (!ready()) return none;
   const over = overOf(el), pic = over ? null : prime(el), tint = tintOf(el), whole = wholeIn(el), seed = seedOf();
   let pull = 0, on = true, frame = 0;
-  const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); } };
+  const stop = (): void => { on = false; cancelAnimationFrame(frame); if (live === me) { live = null; lay(null); sheet?.remove(); } };
   const me = { stop };
   live = me;
+  /** Where the finger is on the screen, however far the card has sunk. */
+  const fingerOf = (): { card: DOMRect; tap: { x: number; y: number } } => {
+    const card = el.getBoundingClientRect(), k = card.width / (el.offsetWidth || card.width);
+    return { card, tap: { x: card.x + x * k, y: card.y + y * k } };
+  };
   return {
     depth: (p) => {
       if (!on) return;
@@ -227,21 +258,26 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
       // Inside the card, which sinks by a transform: its own unscaled box, so the canvas sinks with it.
       const w = el.offsetWidth, h = el.offsetHeight;
       lay(over ?? el);
+      if (over) { const { tap } = fingerOf(); veil(tap.x, tap.y, CLEAR, FEATHER, SOFT * pull); }
       draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, whole, tint, seed, pull, over: Boolean(over) });
     },
     tear: () => {
       if (!on || (pic && !pic.ready)) { stop(); return; }
       // The card at its place on the screen: the canvas leaves the card for the whole screen, over Focus as it comes up.
-      const card = el.getBoundingClientRect(), k = card.width / (el.offsetWidth || card.width);
-      const tap = { x: card.x + x * k, y: card.y + y * k }, W = innerWidth, H = innerHeight;
+      const { card, tap } = fingerOf(), W = innerWidth, H = innerHeight;
       const reach = Math.max(Math.hypot(tap.x, tap.y), Math.hypot(W - tap.x, tap.y), Math.hypot(tap.x, H - tap.y), Math.hypot(W - tap.x, H - tap.y));
       const t0 = performance.now(), from = pull;
+      // The page that plays is the one Focus goes on with (inplace.ts): it comes forward itself, from how far it had sunk.
+      const page = over?.querySelector<HTMLElement>(':scope > .card-live[data-drawn]');
+      page?.animate(throughOf(card.width / (el.offsetWidth || card.width), { x: x - page.offsetWidth / 2, y: y - page.offsetHeight / 2 }), { duration: TEAR_MS });
       lay(document.body);
       const tick = (now: number): void => {
         if (!on) return;
         const t = now - t0, u = Math.min(1, t / TEAR_MS);
         if (u >= 1) { stop(); return; }
-        draw({ card, size: { w: W, h: H }, tap, pic, whole, tint, seed, pull: from * (1 - u), hole: { r: holeAt(t, reach), open: u, fade: 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4 }, over: Boolean(over) });
+        const r = holeAt(t, reach), fade = 1 - Math.max(0, (u - 0.35) / 0.65) ** 1.4;
+        if (over) veil(tap.x, tap.y, r, 24 + FEATHER * (1 - u) * 0.3, SOFT * (1 - u * u));
+        draw({ card: over ? { x: 0, y: 0, width: W, height: H } : card, size: { w: W, h: H }, tap, pic, whole, tint, seed, pull: from * (1 - u), hole: { r, open: u, fade }, over: Boolean(over) });
         frame = requestAnimationFrame(tick);
       };
       tick(t0);

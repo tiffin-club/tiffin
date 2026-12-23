@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { LENS_CLIENT } from './lens.gen.js';
 import { STORE_CLIENT } from './store.gen.js';
 
 /*
@@ -21,6 +22,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
  *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
+ *   'away'             in Focus, a press or a key on a page that says it is played: the app's marks go. On such a page a 'tap' is
+ *                      said only at its top edge, or for an Escape it keeps for itself, and a 'mouse' anywhere else is `quiet`: it brings nothing.
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
  *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
@@ -29,8 +32,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite
  *                      animation, or what the page says with window.tiffinTime(t, d).
  *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
- *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app shows its
- *                      Focus button as the way in, and never goes in for the person.
+ *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app never
+ *                      goes in for the person. Said again as Focus begins: the app then marks its top edge with a grip.
  *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
  *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
  *                      and 'tiffindata' {data, set, at}.
@@ -43,13 +46,16 @@ import { STORE_CLIENT } from './store.gen.js';
  * An ask (tiffin.load / action / feedback) is answered within 8 s, or fails with Error#code TIMEOUT; the app answers a page off
  * the stage at once with OFF_STAGE, and one taken off mid-ask with LEFT. {tiffin:'stage', on} sets window.tiffinOnStage and fires
  * 'tiffinstage'. While the app's pause holds a drawn page (not in focus), its requestAnimationFrame waits and its CSS animations
- * stand (data-tf-calm, 'tiffincalm').
+ * stand (data-tf-calm, 'tiffincalm'). {tiffin:'still', on} (the pause menu) holds it in Focus too, with its clock, timers and sound;
+ * {tiffin:'again'} loads it from its start.
+ * The lens (src/play/lens.client.js) is a script of its own after the bridge: it says {tiffin:'lens', kind, lo, hi, least, most, w, h} as Focus
+ * and the menu begin, and takes {tiffin:'look', on, yaw, pitch, near, x, y} from the camera (web/src/Camera.tsx).
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
-const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script>`;
 
 /** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
 function atHead(html: string, tags: string): string {

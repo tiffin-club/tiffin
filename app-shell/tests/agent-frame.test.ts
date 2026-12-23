@@ -3,9 +3,12 @@ import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
 import { mcp } from '../src/connector/mcp.js';
 import { BOUNDARY } from '../src/make/boundary.js';
+import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
 import { FORMAT, LINKS } from '../src/make/magazine.js';
 import { PLAY } from '../src/make/safe.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
+import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { SOUND_NOTE } from '../src/sound/catalog.js';
 import { d1 } from './d1.js';
 
@@ -62,6 +65,16 @@ describe('find_capabilities, kind frame', () => {
     expect(FRAME.how_people_read).toEqual({ lines: READS, change: TAKE_AWAY, empty: EMPTY });
     expect(FRAME.in_the_page).toMatchObject({ played: PLAY, sound: SOUND_NOTE });
     for (const c of ['__INITIAL_DATA__', 'tiffin.live(', 'tiffin.action(', 'tiffin.load()']) expect(JSON.stringify(FRAME.in_the_page)).toContain(c);
+  });
+  it('answers what an agent asks before it makes one: how large, in what form, how its data gets in, how it keeps time (12-23)', () => {
+    expect(FRAME.sizes.screens).toEqual([...VIEWPORTS, { name: WIDE_NAME, ...WIDE }]);
+    expect(FRAME.sizes.files).toEqual({ html_bytes: PAGE_HTML_MAX, one_file_bytes: PAGE_ASSET_MAX, all_bytes: PAGE_ALL_MAX, files: PAGE_FILES_MAX });
+    expect(FRAME.in_the_page.form).toMatch(/is html.*no chart, block or template format/);
+    expect(FRAME.in_the_page.data_changed).toMatch(/publish_page's data.*set_page_data.*same link/);
+    // Each name it gives is one the bridge really speaks (src/play/bridge.client.js).
+    for (const n of ['tiffinTime', 'tiffinhold', 'tiffinresume', 'tiffinseek']) { expect(FRAME.in_the_page.clock).toContain(n); expect(BRIDGE_CLIENT).toContain(n); }
+    // Facts, not a way to make it; and nothing of a tool that is not listed.
+    expect(JSON.stringify([FRAME.sizes, FRAME.in_the_page.form, FRAME.in_the_page.data_changed, FRAME.in_the_page.clock])).not.toMatch(/\b(must|never|always)\b|dataset/i);
   });
   it('says how to empty a screen as things to do, with no style name an agent would draw as a theme (owner 12-22)', () => {
     expect(EMPTY).toHaveLength(7);

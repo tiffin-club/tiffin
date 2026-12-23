@@ -23,7 +23,7 @@ describe('a turn past a tiffin\'s end', () => {
   });
   it('goes back to what was on stage as it was, and goes along the shelves as they stood when Focus opened', () => {
     expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};/);
-    expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers, SINCE\);[^\n]*\}, \[focus\]\);/);
+    expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers\);[^\n]*\}, \[focus\]\);/);
   });
   it('is there by touch in a tiffin of one page too: the strips at the sides stand where there is a way on', () => {
     expect(read('Pages.tsx')).toMatch(/\(focus \? pages\.length > 1 \|\| Boolean\(onBeyond\) : hard\)/);
@@ -41,7 +41,7 @@ describe('the place in Focus', () => {
   });
   it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
     expect(place).toMatch(/const where = line \|\| \(page\.tiffin === page\.title \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
-    expect(app).toMatch(/<Place page=\{toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} onAll=\{hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
+    expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} onAll=\{hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
   });
   it('has a button each way, 44 px, and shows the face of another tiffin before it leads there', () => {
     expect(css).toMatch(/\.place-way \{[^}]*min-width: 44px; height: 44px;/);
