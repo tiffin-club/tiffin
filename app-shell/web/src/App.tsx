@@ -41,6 +41,7 @@ import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCove
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close, Halt } from './icons.js';
+import { Camera, type Lens } from './Camera.js';
 import { Pause } from './Pause.js';
 import { titleParts } from './titleparts.js';
 import { feel } from './feel.js';
@@ -691,7 +692,9 @@ export function App(): JSX.Element {
   // The pause menu (Pause.tsx): of the one page it was opened over, so a turn or a way out puts it away.
   const [pausedOn, setPausedOn] = useState<string | null>(null), paused = Boolean(focus && page && !closed && pausedOn === page.id);
   const pause = (): void => { if (page) setPausedOn(page.id); }, pauseNow = useRef(pause); pauseNow.current = pause;
-  useEffect(() => { if (!paused) setPausedOn(null); }, [paused]);
+  useEffect(() => { if (!paused) { setPausedOn(null); setCamera(null); } }, [paused]);
+  // The camera over it (Camera.tsx), where the page on stage says how it can be looked at; 'going', the work runs meanwhile.
+  const [camera, setCamera] = useState<'held' | 'going' | null>(null), [lens, setLens] = useState<{ id: string; lens: Lens | null } | null>(null), lensNow = lens && lens.id === page?.id ? lens.lens : null;
   const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
@@ -890,7 +893,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} paused={paused} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -926,7 +929,8 @@ export function App(): JSX.Element {
       {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
       <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => setFocused(null)}><i><Close /></i></button>
-      {paused && page && <Pause title={titleParts(page.title).name} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); turner.current?.again(); }} onLeave={() => setFocused(null)} />}
+      {paused && page && <Pause title={titleParts(page.title).name} under={Boolean(camera && lensNow)} onCamera={lensNow ? () => setCamera('held') : undefined} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); turner.current?.again(); }} onLeave={() => setFocused(null)} />}
+      {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
     <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: <StageTalk page={page} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={() => notify({ title: 'That did not go through' })}

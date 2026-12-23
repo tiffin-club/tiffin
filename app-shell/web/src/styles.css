@@ -242,8 +242,23 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .pause-rows button[data-at] { color: #fff; }
 .pause-rows button[data-at] i { opacity: 1; transform: none; }
 .pause-rows button:active { transform: scale(.98); }
+.pause[data-under] { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+/* The camera (Camera.tsx): the picture whole and clear, a way back where Focus keeps ✕, and four keys at the foot. All of it goes while a hand is on the picture. */
+.camera { position: absolute; inset: 0; z-index: 21; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+.camera-ground { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.camera[data-held] .camera-ground { cursor: grabbing; }
+.camera-back { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; }
+.camera-back i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+.camera-keys { position: absolute; bottom: calc(var(--safe-bottom) + 20px); left: 50%; translate: -50% 0; display: flex; height: 44px; border-radius: 22px; overflow: clip; }
+.camera-back i, .camera-keys { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+.camera-keys button { width: 48px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: background-color 120ms var(--ease), opacity 160ms var(--ease); }
+.camera-keys button:disabled { opacity: .32; }
+.camera-keys button:not(:disabled):hover, .camera-keys button:focus-visible, .camera-keys button:active { background: rgba(255, 255, 255, .14); outline: none; }
+:root[data-light-page] :is(.camera-back i, .camera-keys) { color: #1c1c1e; }
+.camera-back, .camera-keys { transition: opacity 200ms var(--ease) 240ms; animation: fade 200ms var(--ease); }
+.camera[data-held] :is(.camera-back, .camera-keys) { opacity: 0; pointer-events: none; transition-delay: 0s; }
 @media (max-height: 480px) { .pause { padding-top: 24px; } .pause-rows button { height: 48px; } }
-@media (prefers-reduced-motion: reduce) { .focus-pause, .pause, .pause-rows button, .pause-rows button i { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .camera-back, .camera-keys, .camera-keys button, .focus-pause, .pause, .pause-rows button, .pause-rows button i { animation: none; transition: none; } }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }

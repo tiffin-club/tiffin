@@ -113,7 +113,7 @@ describe('the menu', () => {
     expect(css).toMatch(/\.focus-pause \{[^}]*width: 44px; height: 44px;/);
   });
   it('the page hears it, and a page loaded again in Focus is told where it stands', () => {
-    expect(pages).toMatch(/tell\(\{ tiffin: 'still', on: paused \}\)/);
+    expect(pages).toMatch(/tell\(\{ tiffin: 'still', on: paused && !looked \}\)/);
     expect(pages).toMatch(/if \(m\.tiffin === 'ready'\)[\s\S]{0,700}tellSafe\(/);
   });
 });

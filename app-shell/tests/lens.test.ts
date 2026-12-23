@@ -1,97 +1,61 @@
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FRONT_MOTIONS, LENS, SOUNDS, STACKS, lensIn, lensPart } from '../src/make/lens.js';
+import { lensModule } from '../scripts/build-bridge.mjs';
+import { withBridge } from '../src/play/bridge.js';
+import { dragged, kept, type Lens, lensOf, nearer, REST } from '../web/src/Camera.js';
+import { Pause } from '../web/src/Pause.js';
 
-describe('the lens: the expert a page needs, chosen by the model and read as material', () => {
-  it('takes any expert the model invents: there is no list to fall in', () => {
-    for (const expert of ['a pace coach', 'a semiconductor supply-chain analyst', 'a harbour pilot']) {
-      expect(lensIn(JSON.stringify({ expert, judge: 'Go at seven.', check: [] }))?.expert).toBe(expert);
-    }
-    expect(LENS).toMatch(/there is no list to choose from/);
-  });
-  it('reads the JSON out of an answer with words around it, and refuses one with no expert or no judgement', () => {
-    expect(lensIn('Here: {"expert": "a pace coach", "judge": "Easy run today."} done')).toMatchObject({ expert: 'a pace coach', judge: 'Easy run today.', drop: '', check: [] });
-    expect(lensIn('no json')).toBeNull();
-    expect(lensIn('{"expert": "x"}')).toBeNull();
-    expect(lensIn('{"judge": "x"}')).toBeNull();
-    expect(lensIn('{broken')).toBeNull();
-  });
-  it('keeps four checks at most, and a fact with nothing found stays not found, never filled', () => {
-    const l = lensIn(JSON.stringify({ expert: 'e', judge: 'j', check: [1, 2, 3, 4, 5].map((n) => ({ fact: 'f' + n, found: n === 2 ? null : 'seen ' + n })) }))!;
-    expect(l.check).toHaveLength(4);
-    expect(l.check[1]).toEqual({ fact: 'f2', found: null });
-    expect(lensIn(JSON.stringify({ expert: 'e', judge: 'j', check: [{ fact: 'f', found: 'null' }] }))!.check[0]!.found).toBeNull();
-  });
-  it('is one plain line however it was written: invisible characters and line breaks are taken out', () => {
-    const l = lensIn(JSON.stringify({ expert: 'a coach\u200b', judge: 'Go.\n\nNow.' }))!;
-    expect(l.expert).toBe('a coach');
-    expect(l.judge).toBe('Go. Now.');
-  });
-  it('goes to the page as one named part, with what was checked and what was not found', () => {
-    const p = lensPart({ expert: 'a pace coach', judge: 'Easy run.', drop: 'shoe talk', tools: [], check: [{ fact: 'rain at 6', found: 'dry until 9' }, { fact: 'race date', found: null }] });
-    expect(p.name).toBe('lens');
-    expect(p.text.split('\n')).toEqual(['Expert: a pace coach', 'Judgement: Easy run.', 'Leave out: shoe talk', 'Checked: rain at 6 — dry until 9', 'Checked: race date — not found']);
-  });
-  it('names the stack the page is built on, from a closed set, and the spec in plain words', () => {
-    const l = lensIn(JSON.stringify({ expert: 'a die maker', judge: 'Throw it.', stack: 'threejs', spec: 'A die on a felt table.\nThe finger throws it; it settles by physics and its top face picks the next screen.' }))!;
-    expect(l.stack).toEqual(['threejs']);
-    expect(l.spec).toBe('A die on a felt table. The finger throws it; it settles by physics and its top face picks the next screen.');
-    for (const stack of STACKS) expect(lensIn(JSON.stringify({ expert: 'e', judge: 'j', stack }))?.stack).toEqual([stack]);
-    expect(LENS).toContain('"stack"');
-    for (const stack of STACKS) expect(LENS).toContain(stack);
-  });
-  it('keeps no stack the model made up, and a lens with neither stack nor spec is the lens it was', () => {
-    for (const stack of ['rust', 'Three.js', '', null, 3, [], ['rust', 7], '__proto__', 'constructor', ['constructor']]) expect(lensIn(JSON.stringify({ expert: 'e', judge: 'j', stack }))).not.toHaveProperty('stack');
-    const plain = lensIn(JSON.stringify({ expert: 'e', judge: 'j' }))!;
-    expect(plain).not.toHaveProperty('stack');
-    expect(plain).not.toHaveProperty('spec');
-    expect(lensIn(JSON.stringify({ expert: 'e', judge: 'j', spec: '  \u200b ' }))).not.toHaveProperty('spec');
-  });
-  it('cuts a spec at 500 characters and reads a whole answer with every field filled', () => {
-    const full = { expert: 'a pace coach', check: [1, 2, 3, 4].map((n) => ({ fact: 'fact ' + n, found: 'x'.repeat(300) })), tools: [{ tool: 'weather', q: 'Busan' }], judge: 'j'.repeat(300), drop: 'd'.repeat(200), stack: 'chart', spec: 's'.repeat(900) };
-    const l = lensIn(JSON.stringify(full))!;
-    expect(l.spec).toHaveLength(500);
-    expect(l.stack).toEqual(['chart']);
-    expect(l.check).toHaveLength(4);
-  });
-  it('carries the spec to the page as material beside the judgement, and the stack not at all (the stack is its own part)', () => {
-    const p = lensPart({ expert: 'a die maker', judge: 'Throw it.', drop: '', tools: [], check: [], stack: ['threejs'], spec: 'A die on felt.' });
-    expect(p.text.split('\n')).toEqual(['Expert: a die maker', 'Judgement: Throw it.', 'Spec: A die on felt.']);
-  });
+/*
+ * The camera of a work (owner 12-23: "줌 인, 줌 아웃 뭔가 그런 카메라 무빙이라든지 뭐 자유도"): opened from the pause menu, the work is
+ * turned, brought near and moved aside. In a browser, with a real picture: tests/lens.e2e.mjs.
+ */
+const read = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
+const orbit: Lens = { kind: 'orbit', lo: -0.2, hi: 1.1, least: 0.35, most: 4, w: 390, h: 844 }, head: Lens = { ...orbit, kind: 'head', lo: -1.4, hi: 1.4, least: 0.6 }, flat: Lens = { kind: 'flat', lo: -1, hi: 1, least: 1, most: 4, w: 390, h: 220 };
 
-  const e = { expert: 'a pace coach', judge: 'Easy run.' };
-  const scenario = { frontMotion: 'threejs', audio: { use: true, kind: 'tts', script: 'Easy today.' }, backApp: 'A pace table; a tap on a split shows its heart rate.' };
-  it('reads the strategy and the scenario: a front of ours, a back said, and a sound only where it is fully named', () => {
-    const l = lensIn(JSON.stringify({ ...e, strategy: 'Open on the one number\nthat decides the week.', scenario, stack: ['chart'] }))!;
-    expect(l.strategy).toBe('Open on the one number that decides the week.');
-    expect(l.scenario).toEqual({ frontMotion: 'threejs', audio: { use: true, kind: 'tts', script: 'Easy today.' }, backApp: 'A pace table; a tap on a split shows its heart rate.' });
-    expect(lensIn(JSON.stringify({ ...e, scenario: { ...scenario, frontMotion: ' Canvas2D ' } }))!.scenario!.frontMotion).toBe('canvas2d');
-    for (const frontMotion of FRONT_MOTIONS) expect(lensIn(JSON.stringify({ ...e, scenario: { ...scenario, frontMotion } }))!.scenario!.frontMotion).toBe(frontMotion);
+describe('the hand', () => {
+  it('a drag turns round a thing: to the right, the eye goes to its left; down, over it, and never past what the work can follow', () => {
+    const e = dragged(REST, 100, 40, false, orbit);
+    expect(e.yaw).toBeLessThan(0); expect(e.pitch).toBeGreaterThan(0);
+    expect(dragged(REST, 0, 9000, false, orbit).pitch).toBe(1.1); expect(dragged(REST, 0, -9000, false, orbit).pitch).toBe(-0.2);
   });
-  it('keeps no scenario whose front is not ours or whose back is not said, and no strategy that is not a string', () => {
-    for (const bad of [{ ...scenario, frontMotion: 'webgl' }, { ...scenario, frontMotion: undefined }, { ...scenario, backApp: '' }, { ...scenario, backApp: 4 }, 'threejs', [], null, 7]) expect(lensIn(JSON.stringify({ ...e, scenario: bad }))).not.toHaveProperty('scenario');
-    for (const strategy of ['', '  ', 3, ['a'], null]) expect(lensIn(JSON.stringify({ ...e, strategy }))).not.toHaveProperty('strategy');
-    const plain = lensIn(JSON.stringify(e))!;
-    expect(plain).not.toHaveProperty('scenario');
-    expect(plain).not.toHaveProperty('strategy');
+  it('inside a world it turns the head the way the picture is drawn', () => {
+    const e = dragged(REST, 100, 40, false, head);
+    expect(e.yaw).toBeGreaterThan(0); expect(e.pitch).toBeLessThan(0);
   });
-  it('turns a sound on only for use: true with a kind of ours and a script; anything else is silence, and the scenario stands', () => {
-    const audio = (a: unknown) => lensIn(JSON.stringify({ ...e, scenario: { ...scenario, audio: a } }))!.scenario!.audio;
-    expect(audio({ use: true, kind: 'sfx', script: 'a soft click' })).toEqual({ use: true, kind: 'sfx', script: 'a soft click' });
-    for (const a of [{ use: 'true', kind: 'tts', script: 'x' }, { use: 1, kind: 'tts', script: 'x' }, { use: true, kind: 'music', script: 'x' }, { use: true, kind: 'tts' }, { use: true, kind: 'tts', script: '  ' }, { use: false, kind: 'tts', script: 'x' }, undefined, null, 'tts', []]) expect(audio(a)).toEqual({ use: false });
-    expect(audio({ use: true, kind: 'tts', script: 's'.repeat(700) }).script).toHaveLength(300);
+  it('a flat picture is moved, and never shows past its edge', () => {
+    expect(dragged(REST, 100, 40, false, flat)).toMatchObject({ x: 0, y: 0, yaw: 0 });
+    expect(dragged({ ...REST, near: 2 }, 100, 40, false, flat)).toMatchObject({ x: 100, y: 40 });
+    expect(dragged({ ...REST, near: 2 }, 900, 900, false, flat)).toMatchObject({ x: 195, y: 110 });
   });
-  it('keeps up to two stacks, one word each, none twice, from a list or one word', () => {
-    expect(lensIn(JSON.stringify({ ...e, stack: ['chart', 'commerce', 'canvas'] }))!.stack).toEqual(['chart', 'commerce']);
-    expect(lensIn(JSON.stringify({ ...e, stack: ['chart', 'chart', 'rust', 'editorial'] }))!.stack).toEqual(['chart', 'editorial']);
-    expect(lensIn(JSON.stringify({ ...e, stack: 'canvas' }))!.stack).toEqual(['canvas']);
+  it('nearer keeps what is under the fingers there, and stops at both ends', () => {
+    const e = nearer(REST, 2, flat, 50, 20);
+    expect(e.near).toBe(2);
+    expect((50 - e.x) / 2).toBe(50); expect((20 - e.y) / 2).toBe(20);
+    expect(nearer(REST, 99, orbit).near).toBe(4); expect(nearer(REST, 0.01, orbit).near).toBe(0.35);
+    expect(kept({ ...REST, near: 1, x: 80 }, flat).x).toBe(0);
   });
-  it('carries the strategy, the spec, the front and the back app to the page, and the sound not at all', () => {
-    const p = lensPart({ ...e, drop: '', tools: [], check: [], strategy: 'Open on the one number.', spec: 'A die on felt.', scenario: scenario as never, stack: ['chart'] });
-    expect(p.text.split('\n')).toEqual(['Expert: a pace coach', 'Judgement: Easy run.', 'Strategy: Open on the one number.', 'Spec: A die on felt.', 'Front: threejs', 'Back app: A pace table; a tap on a split shows its heart rate.']);
-    expect(p.text).not.toMatch(/Easy today|tts|audio/i);
+  it('a page\'s word on its lens is read, never trusted', () => {
+    expect(lensOf({ kind: 'orbit', lo: 'x', hi: Infinity })).toMatchObject({ kind: 'orbit', lo: -1, hi: 1 });
+    expect(lensOf({ kind: null })).toBeNull(); expect(lensOf({ kind: 'script' })).toBeNull();
   });
-  it('the lens call is told the scenario, the sound kinds and the two-stack limit, and is still one call', () => {
-    for (const w of ['"strategy"', '"scenario"', '"frontMotion"', '"audio"', '"backApp"', 'up to two']) expect(LENS).toContain(w);
-    for (const w of [...FRONT_MOTIONS, ...SOUNDS]) expect(LENS).toContain(w);
+});
+
+describe('where it is', () => {
+  const rows = (onCamera?: () => void): (string | undefined)[] => [...renderToStaticMarkup(createElement(Pause, { title: 'T', onResume: () => {}, onCamera, onRestart: () => {}, onLeave: () => {} })).matchAll(/<button[^>]*>(?:<i[^>]*><\/i>)?([^<]*)/g)].map((m) => m[1]);
+  it('a row of the menu, only where the work can be looked round', () => {
+    expect(rows(() => {})).toEqual(['Resume', 'Camera', 'Restart', 'Leave']); expect(rows()).toEqual(['Resume', 'Restart', 'Leave']);
+  });
+  it('every page played carries the lens after the bridge, as built from its source', () => {
+    expect(read('../src/play/lens.gen.ts')).toBe(lensModule());
+    const html = withBridge('<html><head></head><body></body></html>');
+    expect(html.indexOf('tiffindraw')).toBeGreaterThan(-1); expect(html.indexOf('__THREE_DEVTOOLS__')).toBeGreaterThan(html.indexOf('tiffincalm'));
+  });
+  it('a button and a key for every gesture, 44 px, and nothing scrolls under the hand', () => {
+    const tsx = read('../web/src/Camera.tsx'), css = read('../web/src/styles.css');
+    for (const l of ['Zoom in', 'Zoom out', 'Back to its own view', 'Back to the menu']) expect(tsx).toContain(`aria-label="${l}"`);
+    expect(tsx).toMatch(/ArrowLeft[\s\S]*ArrowDown/);
+    expect(css).toMatch(/\.camera-ground \{[^}]*touch-action: none/); expect(css).toMatch(/\.camera-keys button \{ width: 48px; height: 44px/);
   });
 });

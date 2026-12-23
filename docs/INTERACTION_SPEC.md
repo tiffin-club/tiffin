@@ -52,6 +52,13 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    12-23, `Pause.tsx`): Resume, Restart, Leave. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
    `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, Escape, the system back or a tap beside the words go on.
    A page that holds the mouse gives it back by Escape, and that Escape opens the menu too.
+   - **Camera** (owner 12-23, `Camera.tsx`, `src/play/lens.client.js`): a row of the menu wherever the work has a picture to look round.
+     The work stands, what it wrote over its picture goes, and the eye moves a little as it opens. A three.js work is turned round what
+     it shows, or, from inside its world, by the head; any other canvas is brought near and moved, never past its edge. A drag turns;
+     two fingers, the wheel or `+` `−` come nearer; two fingers together, the right button or Shift move aside; the arrows turn; two
+     taps or `0` put it back; Space lets the work run meanwhile. Nothing of the work is changed: its own camera is where it left it.
+   - In Focus itself the wheel and two fingers bring a canvas near, unless the work hears the wheel, scrolls, holds the mouse or (for
+     two fingers) is a game. A press lands on what is seen under it. Held by `tests/lens.test.ts` and `tests/lens.e2e.mjs`.
 6. **Leave.** `✕`, a pull down from the page's top edge, the menu's Leave or the system back all lead to one place, with the work just
    left in sight there. Nothing ends it on its own.
    - Opened from a shelf: that shelf, where they were.
@@ -99,6 +106,7 @@ and so does the thing's own button. The topmost first:
 | The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
 | The curtain | What it came down over. |
 | The profile | A page of it: the profile. The profile: the home. |
+| The camera | The pause menu it was opened from. |
 | The pause menu | The page, going on from where it stood. |
 | **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
 | A shut stage (a link that does not open) | The Lounge. |
