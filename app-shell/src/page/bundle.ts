@@ -29,6 +29,7 @@ import { withGoogleHome, withPresets } from '../play/googlefonts.js';
 import { withSound } from '../play/sound.js';
 import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
+import { publicGet, readUpTo } from '../safety/get.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { ANY_PLACE, placeOf, type InPlace } from './place.js';
@@ -259,8 +260,11 @@ type Got = Asset | { error: string };
 /** Who tiffin is when it reads a page's file from the web: a name and where to reach the house. */
 const FETCHER = 'tiffin.club-asset-fetch/1.0 (+https://tiffin.club)';
 
-/** One of the page's files, read from where the maker found it, or taken as given. */
-async function bring(a: unknown, get: Fetch): Promise<Got> {
+/** How long one file may take to come, its redirects with it. */
+const BRING_MS = 60_000;
+
+/** One of the page's files, read from where the maker found it, or taken as given. `room` is what the files read beside it may still weigh together. */
+async function bring(a: unknown, get: Fetch, room = { left: MAX_ASSET }): Promise<Got> {
   const o = (a && typeof a === 'object' ? a : {}) as { name?: unknown; url?: unknown; base64?: unknown; bytes?: unknown };
   const type = kindOf(o.name);
   if (!type) return { error: 'BAD_ASSET' };
@@ -275,15 +279,23 @@ async function bring(a: unknown, get: Fetch): Promise<Got> {
   let url: URL;
   try { url = new URL(String(o.url)); } catch { return { error: 'BAD_ASSET' }; }
   if (url.protocol !== 'https:' || url.username || url.password || privateHost(url.hostname)) return { error: 'BAD_ASSET' };
-  let r: Response;
+  let r: Response, bytes: Uint8Array;
   // It names itself: an open picture archive refuses a client with no user-agent (403), as the largest free one did on 12-20.
-  try { r = await get(url.href, { headers: { accept: type + ',*/*;q=0.5', 'user-agent': FETCHER } }); } catch { return { error: 'ASSET_UNREADABLE' }; }
+  try {
+    const found = await publicGet(get, url.href, { headers: { accept: type + ',*/*;q=0.5', 'user-agent': FETCHER } }, BRING_MS);
+    if (!found) return { error: 'ASSET_UNREADABLE' };
+    r = found.res;
+  } catch { return { error: 'ASSET_UNREADABLE' }; }
   const got = (r.headers.get('content-type') ?? '').toLowerCase();
   const major = type.split('/')[0]!;
-  if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/')) || (major === 'text' && /^(image|video|audio)\//.test(got))) return { error: 'ASSET_UNREADABLE' };
-  if (Number(r.headers.get('content-length') ?? 0) > MAX_ASSET) return { error: 'ASSET_TOO_BIG' };
-  const bytes = new Uint8Array(await r.arrayBuffer());
-  return bytes.length > MAX_ASSET ? { error: 'ASSET_TOO_BIG' } : { name, type, bytes };
+  if (!r.ok || got.startsWith('text/html') || (['image', 'video', 'audio'].includes(major) && !got.startsWith(major + '/')) || (major === 'text' && /^(image|video|audio)\//.test(got))) { void r.body?.cancel().catch(() => undefined); return { error: 'ASSET_UNREADABLE' }; }
+  if (Number(r.headers.get('content-length') ?? 0) > MAX_ASSET) { void r.body?.cancel().catch(() => undefined); return { error: 'ASSET_TOO_BIG' }; }
+  try {
+    const read = await readUpTo(r, MAX_ASSET, (n) => (room.left -= n) >= 0);
+    if (!read.whole) return { error: 'ASSET_TOO_BIG' };
+    bytes = read.bytes;
+  } catch { return { error: 'ASSET_UNREADABLE' }; }
+  return { name, type, bytes };
 }
 
 /**
@@ -322,7 +334,8 @@ export async function openSent(env: { R2: R2Bucket }, personId: string, b: Recor
 
 /** Its files brought in, and the whole within what a page may weigh. */
 export async function bringAll(html: string, list: readonly unknown[], get: Fetch): Promise<{ error: string } | { assets: Asset[] }> {
-  const got = await Promise.all(list.map((a) => bring(a, get)));
+  const room = { left: PAGE_ALL_MAX };
+  const got = await Promise.all(list.map((a) => bring(a, get, room)));
   const bad = got.find((g): g is { error: string } => 'error' in g);
   if (bad) return bad;
   const assets = got as Asset[];
