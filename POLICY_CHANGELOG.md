@@ -4,6 +4,21 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-23: a scene that starts late is waited for before it is called undrawn
+
+**Why.** The MCP eval's page of Gaussian splats plays on every phone, and was called `CANVAS_BLANK` or `CANVAS_FLAT` on a
+different screen each run. Splats light up at about their 20th frame. A phone draws that many in under a second. The
+look's box has no GPU and plays the screens at once, so the 20th frame came at 8 to 10 s and the look read the canvas at
+about 5 s, near the 12th.
+
+**What changes.** Where a canvas reads as `CANVAS_BLANK` or `CANVAS_FLAT`, the look waits and reads it again until it is
+drawn, for 60 of the page's own frames or 10 s, whichever comes first (`LATE_FRAMES`, `LATE_MS`,
+`app-shell/src/make/geometry.ts`). The wait is one for each screen, front and back together, and there is none where the
+page threw. What counts as drawn is the same as before.
+
+**Effect.** A page that draws within the wait is no longer refused as undrawn. One that never draws, or stays one tone,
+is still refused. A refusal kept from before is not reused (`LOOK_VERSION`). Pages already up are unchanged.
+
 ## 2026-12-22: an upload may be private, with no link
 
 **Why.** Every upload got a link at once, and whoever held it played the page. An agent that was not sure its person
