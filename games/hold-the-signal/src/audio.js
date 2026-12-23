@@ -12,9 +12,10 @@ var rndS = Math.random,
       this.live = 0;
       this.most = matchMedia('(pointer:coarse)').matches ? 26 : 60;
     }
-    /** a crowd makes more sounds than an ear, or a phone, can follow: past a number the faint ones give way */
+    /** a crowd makes more sounds than an ear, or a phone, can follow: past a number the faint ones give way.
+        Only what comes from a place in the world (p): the score, the radio's beeps, a hit told and her warnings always sound */
     room(t, s) {
-      if (this.live > this.most && !t.body && t.g < 0.2) return false;
+      if (this.live > this.most && t.p !== undefined && t.g < 0.2) return false;
       this.live++;
       s.onended = () => this.live--;
       return true;
