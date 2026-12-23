@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
-import { CHUNK_MAX, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
+import { CHUNK_MAX, startUpload, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
@@ -289,5 +289,32 @@ describe('my_tiffins names the tiffins publish_page files into', () => {
     expect(said(await w.mine('my_tiffins', {}))).toMatch(new RegExp(`^Deep Time \\(${id}\\): 2 pages`, 'm'));
     // Another person's list holds none of it.
     expect(said(await w.theirs('my_tiffins', {}))).not.toContain(id!);
+  });
+});
+
+describe('an upload costs no more than it may (security audit 12-23)', () => {
+  it('is read no further than its limit when its body says no length', async () => {
+    const w = await world(), url = said(await w.mine('start_page_upload', { kind: 'asset', name: 'a.png' })).match(/put_url: (\S+)/)![1]!;
+    const taken = { bytes: 0, stopped: false };
+    const body = new ReadableStream<Uint8Array>({ pull(c) { if (taken.bytes >= 64 << 20) return c.close(); taken.bytes += 1 << 20; c.enqueue(new Uint8Array(1 << 20)); }, cancel() { taken.stopped = true; } });
+    const r = await w.req(url, { method: 'PUT', body, duplex: 'half' } as RequestInit);
+    expect([r.status, await r.json()]).toMatchObject([413, { error: 'UPLOAD_TOO_BIG', max: 16 << 20 }]);
+    expect(taken.stopped).toBe(true);
+    expect(taken.bytes).toBeLessThan(20 << 20);
+    expect([...w.kept.keys()].filter((k) => k.endsWith('/whole'))).toEqual([]);
+  });
+
+  it('lets go of the old keys of everyone\'s uploads from the first page alone, however many are waiting', async () => {
+    const now = Date.now(), id = (at: number, n: number): string => 'up_' + at.toString(36).padStart(9, '0') + n.toString(36).padStart(16, '0');
+    const names = new Set([...Array.from({ length: 3 }, (_, n) => id(now - UPLOAD_HELD_MS - 1000, n)), ...Array.from({ length: 5000 }, (_, n) => id(now - 1000, n))].flatMap((x) => ['tmp/mcp-upload-keys/' + x, 'tmp/mcp-drops/' + x]));
+    const asked: string[] = [], gone: string[] = [];
+    // As R2 lists: in order, a thousand at a time.
+    const r2 = {
+      put: async () => ({}), delete: async (ks: string[]) => { gone.push(...ks); },
+      list: async (o: { prefix: string; cursor?: string }) => { asked.push(o.prefix); const all = [...names].filter((k) => k.startsWith(o.prefix)).sort(), at = Number(o.cursor ?? 0); return { objects: all.slice(at, at + 1000).map((key) => ({ key, size: 1 })), truncated: at + 1000 < all.length, cursor: String(at + 1000) }; },
+    } as unknown as R2Bucket;
+    expect(await startUpload(r2, 'p1', { kind: 'html' }, now)).toHaveProperty('id');
+    expect(asked).toEqual(['tmp/mcp-uploads/p1/', 'tmp/mcp-upload-keys/', 'tmp/mcp-drops/']);
+    expect(gone).toHaveLength(6);
   });
 });
