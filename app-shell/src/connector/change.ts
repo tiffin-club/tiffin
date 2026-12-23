@@ -13,7 +13,7 @@ export const CHANGE_MOVES: readonly ChangeMove[] = [
   { name: 'object constancy', does: 'the same company, place or person stays one element that travels from its old size to its new one, its mark and colour with it, where a redraw makes a reader find it again' },
   { name: 'one scale for two totals', does: 'two wholes are drawn at one amount to the pixel, so 74% of a small market reads smaller than 38% of a large one' },
   { name: 'timeline play', does: 'the periods play by themselves, a rest on each, and stop at the last', on_tiffin: 'the page\'s clock: tiffinTime tells the second, and tiffinhold, tiffinresume and tiffinseek are heard (kind frame, in_the_page.clock)' },
-  { name: 'time scrub', does: 'a finger on the shape itself carries time forward and back, and it settles on the nearest period', on_tiffin: 'touch-action: none on what is dragged keeps the drag with the page' },
+  { name: 'time scrub', does: 'a finger on the shape itself carries time forward and back, and it settles on the nearest period', on_tiffin: 'opened whole (Focus, and from its link) the page has every drag on what has touch-action: none. While people browse, the way the app turns is the app\'s, and only a drag across it stays with the page, so a tap or a key reaches each period too' },
   { name: 'focus and dim', does: 'a tap keeps one thing at full strength, fades the rest and shows its own history' },
   { name: 'annotated turning point', does: 'the headline changes at the period where the story turns, so the words and the shape say the same thing' },
 ];
