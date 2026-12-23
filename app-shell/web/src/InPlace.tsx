@@ -21,10 +21,18 @@ function measure(slot: HTMLElement): Safe {
   return boxOf(marks, at.width, at.height, deviceInsets());
 }
 
-/** Where the card's name and its maker's stand, in the card's own pixels. */
+/** Where the letters of the card's name and its maker's stand, in the card's own pixels: the name's own box runs the width of the card. */
 function marksIn(slot: HTMLElement): Rect[] {
-  const at = slot.getBoundingClientRect();
-  return [...slot.querySelectorAll('.card-name, .card-maker')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height }; });
+  const at = slot.getBoundingClientRect(), line = document.createRange();
+  return [...slot.querySelectorAll('.card-name, .card-maker')].flatMap((mark) => {
+    const box = mark.getBoundingClientRect(), walk = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT), out: Rect[] = [];
+    while (walk.nextNode()) {
+      line.selectNodeContents(walk.currentNode);
+      // Lines the name's clamp cuts off are not seen.
+      for (const r of line.getClientRects()) if (r.top < box.bottom - 1) out.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height });
+    }
+    return out;
+  });
 }
 
 /**
