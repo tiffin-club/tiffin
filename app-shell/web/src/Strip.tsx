@@ -67,7 +67,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   /** The pager began to turn: what stands over a card goes. */
   onTurn?: () => void;
 }>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false, onStage }, ref): JSX.Element {
-  // Opening, the work on screen loads alone until it has drawn, or the 4 s its picture waits have gone by (styles.css card-late).
+  // Opening, the work on screen loads alone until it has drawn, or 4 s have gone by.
   const [firstUp, setFirstUp] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, []);
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
@@ -152,7 +152,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
