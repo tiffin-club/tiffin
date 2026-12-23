@@ -350,6 +350,22 @@
     if (e.data.on !== true) try { getSelection().removeAllRanges(); } catch (_) {}
   });
 
+  // A game being played (it says so, `declare`) has the screen alone (owner 12-23: "작품설명때문에 게임에 몰입안됨"): a press or a key
+  // on it sends the app's marks away at once, and neither a tap nor a mouse brings them, but at its top edge, where a pull out
+  // of Focus begins too. The device's own inset lies over that edge, so it is counted from under it.
+  function played() {
+    var m = document.querySelector('meta[name="tiffin-mode"]');
+    return focused && !!m && m.getAttribute("content") === "play";
+  }
+  function atTop(y) {
+    return y < TOP + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tf-safe-top")) || 0);
+  }
+  addEventListener("pointerdown", function(e) {
+    if (played() && !atTop(e.clientY)) say({ tiffin: "away" });
+  }, true);
+  addEventListener("keydown", function(e) {
+    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) say({ tiffin: "away" });
+  }, true);
   // Touch and a moving mouse: the app only hears that they happened.
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
@@ -375,7 +391,7 @@
     if (!e.isPrimary || tt < 0) return;
     var quick = e.timeStamp - tt < 300 && Math.abs(e.clientX - tx) <= 10 && Math.abs(e.clientY - ty) <= 10;
     tt = -1;
-    if (!quick || takes(e.target)) return;
+    if (!quick || takes(e.target) || (played() && !atTop(e.clientY))) return;
     say({ tiffin: "tap", touch: e.pointerType === "touch" });
     // The page may answer the tap itself (a sheet put away, a view settling): the marks it brings stand by what is there then.
     setTimeout(words, 320);
@@ -385,13 +401,15 @@
   addEventListener("keydown", function(e) {
     if (e.key === "Escape") setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "escape" }); });
   });
-  var eg = 0;
+  var eg = 0, quietly = true;
   addEventListener("pointermove", function(e) {
     if (e.pointerType !== "mouse") return;
-    var n = Date.now();
-    if (n - eg < 500) return;
+    // `quiet`: it is held down, as a drag is, or it plays the game: the person is there, and asks for nothing of the app's.
+    var n = Date.now(), quiet = focused && (e.buttons > 0 || (played() && !atTop(e.clientY)));
+    if (n - eg < 500 && (quiet || !quietly)) return;
     eg = n;
-    say({ tiffin: "mouse" });
+    quietly = quiet;
+    say(quiet ? { tiffin: "mouse", quiet: true } : { tiffin: "mouse" });
   }, { passive: true, capture: true });
 
   // Forms: in this sandbox Chromium drops a form before the page hears its submit, so a Go button, Enter in a field,

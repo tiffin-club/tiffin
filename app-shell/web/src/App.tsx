@@ -557,13 +557,19 @@ export function App(): JSX.Element {
   const [up, setUp] = useState<string | null>(null), came = useRef(sharedPage !== null);
   /** The page in Focus that says its own name. */
   const [selfNamed, setSelfNamed] = useState<string | null>(null);
-  useEffect(() => { setChrome(focus); }, [focus]);
+  /** The game in Focus that has been played: what it is was said as it opened, and is not said over it again (owner 12-23). */
+  const [begun, setBegun] = useState<string | null>(null), playing = useRef<string | null>(null);
+  useEffect(() => { setChrome(focus); playing.current = null; setBegun(null); }, [focus]);
   // Gone on to another tiffin, its name shows; a turn by a button keeps the buttons there for the next.
   useEffect(() => { if (focus) setChrome(true); }, [page?.tr]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
     // Counted from when the page is there to be seen: while it loads, what it is stands with its cover.
-    const t = setTimeout(() => { came.current = false; setChrome(false); }, up !== page?.id ? CHROME_WAIT : came.current ? CHROME_FIRST : CHROME_FOR);
+    let t = window.setTimeout(function gone() {
+      // Not from under the mouse on its way to one of them.
+      if (matchMedia('(hover: hover)').matches && document.querySelector('.rail:hover, .place:hover, .focus-exit:hover')) { t = window.setTimeout(gone, 500); return; }
+      came.current = false; setChrome(false);
+    }, up !== page?.id ? CHROME_WAIT : came.current ? CHROME_FIRST : CHROME_FOR);
     return () => clearTimeout(t);
   }, [chrome, more, said, sheetOf, page?.id, up]);
   // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
@@ -841,7 +847,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => setChrome((on) => !(touch && on))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -856,7 +862,7 @@ export function App(): JSX.Element {
         onTalk={mayTalk ? talkOver : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
-      {focus && page && !closed && <Place page={toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
+      {focus && page && !closed && <Place page={own || begun === page.id ? { ...page, subtitle: undefined, maker: undefined } : toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
         {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.short : undefined} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
