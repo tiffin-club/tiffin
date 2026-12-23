@@ -5,6 +5,7 @@
  */
 import { linkKey, linkOpens, type LinkEnv } from './link.js';
 import { metaOf } from './meta.js';
+import { idsOf, originalOf } from './copy.js';
 
 /** How long a page plays before the app counts it seen. */
 export const VIEWED_AFTER = 2000;
@@ -18,7 +19,8 @@ type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: n
 export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
   if (viewer === page.made_by) return;
   const via = page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link';
-  await env.DB.prepare('INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page.id, viewer, Math.floor(now / DAY), via, now).run();
+  // Kept on the original, whichever of the two was played (copy.ts).
+  await env.DB.prepare('INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(await originalOf(env.DB, page.id), viewer, Math.floor(now / DAY), via, now).run();
 }
 
 export interface Details {
@@ -31,28 +33,33 @@ export interface Details {
   /** Its owner's alone. */
   views?: number; people?: number; byLink?: number; byLounge?: number;
   link?: { on: boolean; key: string | null };
-  /** The starter it was remixed from (src/page/remix.ts), while that page is up. */
-  remixedFrom?: { id: string; title: string };
+  /** The page it was remixed from (src/page/remix.ts), while that page is up; `open` where the asker may go to it. */
+  remixedFrom?: { id: string; title: string; open?: true };
+  /** On a Lounge copy, for its owner: the original the numbers and words are kept on (src/page/copy.ts). */
+  original?: { id: string; title: string };
 }
 
 /** A page's Details, as the asker may see them. */
 export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket }, page: Page, asker: string | null): Promise<Details> {
-  const n = async (sql: string): Promise<number> => (await env.DB.prepare(sql).bind(page.id).first<{ n: number }>())?.n ?? 0;
+  const ids = await idsOf(env.DB, page.id);
+  const n = async (sql: string): Promise<number> => (await env.DB.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   const [saved, likes, comments, meta] = await Promise.all([
-    n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id = ? AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
-    n("SELECT COUNT(*) AS n FROM marks WHERE page_id = ? AND kind = 'like'"),
-    n('SELECT COUNT(*) AS n FROM comments WHERE page_id = ?'),
+    n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id IN (?, ?) AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
+    n("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"),
+    n('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'),
     metaOf(env.DB, page.made_by, page.id),
   ]);
-  const from = await env.DB.prepare('SELECT s.id, s.title FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string }>();
+  const src = await env.DB.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string; made_by: string; lounge_at: number | null }>();
+  const from = src ? { id: src.id, title: src.title, ...(src.lounge_at !== null || src.made_by === asker ? { open: true as const } : {}) } : null;
+  const original = asker === page.made_by && ids[0] !== page.id ? await env.DB.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null;
   let count = 0, bytes = 0;
   for (let cursor: string | undefined, more = true; more;) {
     const l = await env.R2.list({ prefix: `pages/${page.id}/`, ...(cursor ? { cursor } : {}) });
     for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}) };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}) };
   if (asker !== page.made_by) return out;
-  const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM page_views WHERE page_id = ?").bind(page.id).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
+  const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
   return { ...out, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };
 }

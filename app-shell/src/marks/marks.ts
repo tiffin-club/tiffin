@@ -1,4 +1,5 @@
 import { personOf } from '../account/auth.js';
+import { copyIdOf, idsOf } from '../page/copy.js';
 
 /*
  * What a signed-in person marks on a page (migrations/0009_marks.sql): a like, a favorite, a report. Owner 12-09: the
@@ -23,7 +24,12 @@ export async function marks(request: Request, env: MarksEnv): Promise<Response |
 
   if (path === '/api/marks' && request.method === 'GET') {
     const rows = p ? (await env.DB.prepare('SELECT page_id, kind FROM marks WHERE person_id = ? ORDER BY at DESC LIMIT 500').bind(p.id).all<{ page_id: string; kind: Kind }>()).results : [];
-    return json(Object.fromEntries(KINDS.map((k) => [k, rows.filter((r) => r.kind === k).map((r) => r.page_id)])));
+    // A page's like is its Lounge copy's too, so the card there shows it (copy.ts).
+    const copies = await Promise.all(rows.filter((r) => r.page_id.startsWith('pg_') && r.kind !== 'report').map(async (r) => ({ kind: r.kind, page_id: await copyIdOf(r.page_id) })));
+    const ids = copies.slice(0, 90).map((c) => c.page_id);
+    const up = new Set(ids.length ? (await env.DB.prepare(`SELECT id FROM pages WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string }>()).results.map((r) => r.id) : []);
+    const all = [...rows, ...copies.filter((c) => up.has(c.page_id))];
+    return json(Object.fromEntries(KINDS.map((k) => [k, [...new Set(all.filter((r) => r.kind === k).map((r) => r.page_id))]])));
   }
   if (path === '/api/mark' && request.method === 'POST') {
     if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -31,8 +37,10 @@ export async function marks(request: Request, env: MarksEnv): Promise<Response |
     const b = (await request.json().catch(() => ({}))) as { page?: unknown; kind?: unknown; on?: unknown };
     const page = String(b.page ?? ''), kind = String(b.kind ?? '') as Kind;
     if (!PAGE.test(page) || !KINDS.includes(kind)) return json({ error: 'BAD_MARK' }, 400);
-    if (b.on === true) await env.DB.prepare('INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, p.id, kind, Date.now()).run();
-    else if (kind !== 'report') await env.DB.prepare('DELETE FROM marks WHERE page_id = ? AND person_id = ? AND kind = ?').bind(page, p.id, kind).run();
+    // A like or favorite is the original's (copy.ts). A report stays on the page it was made on, which is what it hides.
+    const ids = kind === 'report' ? [page, page] as const : await idsOf(env.DB, page);
+    if (b.on === true) await env.DB.prepare('INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(ids[0], p.id, kind, Date.now()).run();
+    else if (kind !== 'report') await env.DB.prepare('DELETE FROM marks WHERE page_id IN (?, ?) AND person_id = ? AND kind = ?').bind(...ids, p.id, kind).run();
     return json({ ok: true });
   }
   return json({ error: 'NOT_FOUND' }, 404);

@@ -1,3 +1,4 @@
+import { groupsOf } from './copy.js';
 import { HELD } from './report.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { LOOP_FILE } from './loop.js';
@@ -27,7 +28,8 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
   if (!person?.name) return null;
   const rows = (await db.prepare(`SELECT id, title, color, cover, loop, pinned_at FROM pages WHERE made_by = ? AND lounge_at IS NOT NULL AND lounge_at >= ? AND place = ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND id NOT IN (${HELD}) ORDER BY pinned_at IS NULL, pinned_at DESC, lounge_at DESC LIMIT 60`)
     .bind(who.made_by, since, place).all<{ id: string; title: string; color: string; cover: string | null; loop: string | null; pinned_at: number | null }>()).results;
-  const ids = rows.map((r) => r.id);
+  // Views are kept on originals, saves on the page saved: both are counted (copy.ts).
+  const ids = [...new Set([...(await groupsOf(db, rows.map((r) => r.id))).values()].flat())];
   const count = async (table: 'page_views' | 'kept_pages'): Promise<number> => ids.length
     ? ((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE page_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).first<{ n: number }>())?.n ?? 0) : 0;
   const [views, remixes, followers, following] = await Promise.all([count('page_views'), count('kept_pages'),
