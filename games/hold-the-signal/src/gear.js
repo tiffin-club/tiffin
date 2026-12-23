@@ -117,7 +117,13 @@ export function blastGear(x, z, r) {
 }
 const thick = (x, z, r) => { let n = 0; for (const f of foes) if (!f.dead && !f.wait && f.st !== 'bur' && abs(f.x - x) < r && abs(f.z - z) < r) n++; return n; };
 
+/** a mounted gun sheds its heat between bursts, hardly at all under fire: kept on the trigger it locks, for a moment */
+function cool(r, dt) {
+  r.heat = max(0, r.heat - dt * (r.over ? 0.75 : player.last > 0.25 ? 0.5 : 0.05));
+  if (r.heat <= 0) r.over = 0;
+}
 export function updateGear(dt) {
+  if (ride && ride.kind === 'door') cool(ride, dt);
   for (const f of forts) {
     f.fl = max(0, f.fl - dt * 6);
     if (f.down) continue;
@@ -394,8 +400,7 @@ function updateWalker(dt) {
       if (!player.dead && hypot(player.p.x - w.x, player.p.z - w.z) < 3) mount(w);
     }
   }
-  w.heat = max(0, w.heat - dt * (w.over ? 0.75 : 0.34));
-  if (w.heat <= 0) w.over = 0;
+  cool(w, dt);
   poseWalker(w, dt);
 }
 /** the seat is lost: under her, or to the crowd */
@@ -452,7 +457,7 @@ export function rideFire() {
   if (r.over) return;
   player.cool = (door ? 0.075 : 0.12) / (hot ? 1.5 : 1);
   r.n++;
-  r.heat += door ? 0.017 : 0.03;
+  r.heat += door ? 0.014 : 0.022;
   if (r.heat >= 1) { r.over = 1; snd.click(300); snd.n({ type: 'highpass', f: 3000, d: 0.8, g: 0.2 }); }
   player.kick = 0.8;
   player.kv += 0.008;

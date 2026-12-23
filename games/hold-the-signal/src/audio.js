@@ -9,6 +9,15 @@ var rndS = Math.random,
       this.step = 0;
       this.next = 0;
       this.v = new Voice(this);
+      this.live = 0;
+      this.most = matchMedia('(pointer:coarse)').matches ? 26 : 60;
+    }
+    /** a crowd makes more sounds than an ear, or a phone, can follow: past a number the faint ones give way */
+    room(t, s) {
+      if (this.live > this.most && !t.body && t.g < 0.2) return false;
+      this.live++;
+      s.onended = () => this.live--;
+      return true;
     }
     /** a line of the radio; null to fall silent; answers the seconds it takes */
     voice(e) {
@@ -82,6 +91,7 @@ var rndS = Math.random,
       let e = this.c,
         n = e.currentTime + (t.at || 0),
         s = e.createBufferSource();
+      if (!this.room(t, s)) return;
       s.buffer = this.nb;
       s.playbackRate.value = t.rate || 1;
       let r = e.createBiquadFilter();
@@ -100,6 +110,7 @@ var rndS = Math.random,
       let e = this.c,
         n = e.currentTime + (t.at || 0),
         s = e.createOscillator();
+      if (!this.room(t, s)) return;
       s.type = t.w || 'sine';
       s.frequency.setValueAtTime(t.f, n);
       if (t.f2) {

@@ -20,7 +20,7 @@ import {
   Vector3,
 } from 'three';
 import { smoothstep, skitterClips, spitterClips, flyerClips, bruteClips, soldierClips, gunPoints, bakeClips } from './anim.js';
-import { QUALITY, Gfx, U } from './render.js';
+import { QUALITY, Gfx, U, stdMat } from './render.js';
 import { Sound } from './audio.js';
 import { MuzzleFlash, makeInjector } from './viewmodel.js';
 import { POWERS, WeakMarks, power, zoomFov } from './optics.js';
@@ -3669,20 +3669,14 @@ async function boot() {
     fx.kind(
       'meat',
       _,
-      new MeshStandardMaterial({
-        color: 3803656,
-        roughness: 0.55,
-      }),
+      stdMat({ color: 0x5c1e18, roughness: 0.38, flatShading: true }),
       60,
       0.1,
     );
     fx.kind(
       'rock',
       _.clone(),
-      new MeshStandardMaterial({
-        color: 4862502,
-        roughness: 0.95,
-      }),
+      stdMat({ color: 0x7a6f64, roughness: 0.92, flatShading: true }),
       40,
       0.1,
     );

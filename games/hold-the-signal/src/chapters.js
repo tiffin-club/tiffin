@@ -531,8 +531,10 @@ const CH3A = () => [
     up(i) {
       const z = player.p.z, t = nests.filter((n) => n.hp > 0);
       objective('o14', t.length || '');
+      this.run = !t.length;
       if ((this.c -= i) < 0 && z > -128 && foesLeft() < K(120) && !cine.on) {
-        this.c = 1.1;
+        // with the last nest gone they thin out, and the street belongs to whoever walks it
+        this.c = t.length ? 1.1 : 4;
         for (let n = 0; n < 5; n++) spawn(rand() < 0.08 ? 'spitter' : rand() < 0.1 ? 'flyer' : rand() < 0.07 ? 'sac' : 'skitter', range(-18, 18), z - range(46, 66));
         const e = t[0];
         if (e && e.z > z - 60) for (let n = 0; n < 3; n++) spawn('skitter', e.x + range(-3, 3), e.z + range(-3, 3), { emerge: 1 });
