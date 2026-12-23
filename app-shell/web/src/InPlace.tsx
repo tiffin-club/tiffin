@@ -2,11 +2,15 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExtern
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { liveOf, offer, onTake, playSrc, takenFrame, versionOf, withdraw } from './inplace.js';
-import { boxOf, safeQuery, type Mark, type Safe } from './safe.js';
+import { boxOf, captionOf, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
 import { deviceInsets } from './stage.js';
+import { titleParts } from './titleparts.js';
 
 /** The header's way back after Focus (styles.css `.app[data-focus] .header`, 360 ms), and a little. */
 const HEADER_BACK_MS = 420;
+
+/** How long a card's name stands over its page before it makes room, where it lies on the page's words or says a name the page says. */
+export const CAPTION_FOR = 2600;
 
 /** The box the card's name, its maker and the header leave free of a card's page. */
 function measure(slot: HTMLElement): Safe {
@@ -15,6 +19,12 @@ function measure(slot: HTMLElement): Safe {
   add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
   document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
   return boxOf(marks, at.width, at.height, deviceInsets());
+}
+
+/** Where the card's name and its maker's stand, in the card's own pixels. */
+function marksIn(slot: HTMLElement): Rect[] {
+  const at = slot.getBoundingClientRect();
+  return [...slot.querySelectorAll('.card-name, .card-maker')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height }; });
 }
 
 /**
@@ -50,11 +60,31 @@ export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageI
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       if (m.tiffin === 'ready') { setDrawn(true); if (run === 'live') onDrawn?.(); }
+      else if (m.tiffin === 'words') setOver({ at: (m as { at?: unknown }).at, named: (m as { named?: unknown }).named === true });
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
   }, [run, p.id]);
+  // What the platform owes the page (CONTENT_BOUNDARY.md): the card's name never lies on the page's words, nor says a name the
+  // page says. The page tells where its words are; the name stands long enough to be read, on a shade that keeps it off them,
+  // then makes room (styles.css data-own). The tap that brings the card's rail brings it back (Strip.tsx `picked`).
+  const [over, setOver] = useState<{ at: unknown; named: boolean } | null>(null), [read, setRead] = useState(false);
+  const plays = run === 'live' && shown && !mine;
+  useEffect(() => { if (staged !== 0) { setOver(null); setRead(false); } }, [staged]);
+  useEffect(() => {
+    if (!plays) return;
+    frame.current?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(p.title).name }, '*');
+    const t = window.setTimeout(() => setRead(true), CAPTION_FOR);
+    return () => clearTimeout(t);
+  }, [plays, p.title]);
+  useLayoutEffect(() => {
+    const slot = frame.current?.parentElement;
+    if (!slot || !over || (!read && slot.dataset.own === undefined && captionOf(marksIn(slot), wordsOf(over.at), over.named) !== 'stays')) return;
+    slot.dataset.own = captionOf(marksIn(slot), wordsOf(over.at), over.named);
+  }, [over, read]);
+  useEffect(() => () => { const slot = anchor.current?.parentElement ?? frame.current?.parentElement; if (slot) delete slot.dataset.own; }, []);
+  useEffect(() => { if (!over) delete frame.current?.parentElement?.dataset.own; }, [over]);
   // M6 (review 12-21): the page is told the box the card's name, its maker and the header lie over (safe.ts), from its first
   // frame (?tfsafe=), so a page that keeps its words in the box keeps them clear of the name.
   const anchor = useRef<HTMLElement>(null);

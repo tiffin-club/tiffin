@@ -41,17 +41,17 @@ export const FOOT_AIR = 12;
 /** How far up a mark of Focus's foot may stand, and the room it keeps from a page's words. */
 export const FOOT_UP_MAX = 220;
 const FOOT_GAP = 8;
-type Rect = { x: number; y: number; w: number; h: number };
+export type Rect = { x: number; y: number; w: number; h: number };
 
 /**
  * How far a mark of Focus's foot (✕, the page's name) stands up so that it lies on none of the page's words: for a page that
  * keeps no safe box, which is never moved itself. The least that clears them all; none where nothing within reach would.
  */
-export function footUp(mark: Rect, words: readonly Rect[]): number {
+export function footUp(mark: Rect, words: readonly Rect[], most = FOOT_UP_MAX): number {
   const over = words.filter((w) => [w.x, w.y, w.w, w.h].every(Number.isFinite) && w.w > 0 && w.h > 0 && w.x < mark.x + mark.w && w.x + w.w > mark.x);
   const on = (up: number): boolean => over.some((w) => w.y < mark.y - up + mark.h && w.y + w.h > mark.y - up);
   if (!on(0)) return 0;
-  return over.map((w) => Math.ceil(mark.y + mark.h - w.y + FOOT_GAP)).filter((u) => u > 0 && u <= FOOT_UP_MAX).sort((a, b) => a - b).find((u) => !on(u)) ?? 0;
+  return over.map((w) => Math.ceil(mark.y + mark.h - w.y + FOOT_GAP)).filter((u) => u > 0 && u <= most).sort((a, b) => a - b).find((u) => !on(u)) ?? 0;
 }
 
 /** How near the screen's edge the foot may come: clear of the home bar's own line. */
@@ -71,6 +71,29 @@ export function footAt(marks: readonly Rect[], words: readonly Rect[], height: n
   for (let down = 1; down <= most; down++) if (!near(down, FOOT_NEAR)) return marks.map(() => -down);
   return marks.map((m) => footUp(m, words));
 }
+
+/** How far up the rail may stand: it is tall, and what it is for is under the thumb. */
+export const RAIL_UP_MAX = 260;
+
+/** A page's words as it told them (src/play/bridge.client.js `words`), in the screen's own pixels: `x`, `y` where its frame stands. */
+export const wordsOf = (at: unknown, x = 0, y = 0): Rect[] => (Array.isArray(at) ? at : []).slice(0, 300).flatMap((b) => {
+  const [l, t, w, h] = Array.isArray(b) ? b as unknown[] : [];
+  return [l, t, w, h].every((n) => typeof n === 'number' && Number.isFinite(n)) ? [{ x: (l as number) + x, y: (t as number) + y, w: w as number, h: h as number }] : [];
+});
+
+/** Whether a mark lies on any of these words. */
+export const lies = (m: Rect, words: readonly Rect[]): boolean => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + m.h && w.y + w.h > m.y);
+
+/** Where the rail beside a page stands: up to where it lies on none of its words; where nowhere is free, in its place on a ground of its own (`over`). */
+export function railAt(rail: Rect, words: readonly Rect[]): { up: number; over: boolean } {
+  if (!lies(rail, words)) return { up: 0, over: false };
+  const up = footUp(rail, words, RAIL_UP_MAX);
+  return { up, over: up === 0 };
+}
+
+/** What a work's card in the Lounge does with its own name once the page is there: all of it goes where it lies on the page's
+ * words, the name alone where the page says it itself; else it stays. */
+export const captionOf = (marks: readonly Rect[], words: readonly Rect[], named: boolean): 'all' | 'name' | 'stays' => (marks.some((m) => lies(m, words)) ? 'all' : named ? 'name' : 'stays');
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {

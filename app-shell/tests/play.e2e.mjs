@@ -162,7 +162,11 @@ try {
   // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, on the rail beside it (owner 2026-12-20), turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
-  const over = async () => { await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400); };
+  // A finger's tap brings the rail, and the next puts it away (review 12-23): where that tap put it away, one more brings it.
+  const over = async () => {
+    if (await app.evaluate(() => document.querySelector('.app').getAttribute('data-chrome') === 'off')) { await frame.locator((await turned()) ? '.face.back h2' : '.face.front h1').tap(); await app.waitForTimeout(400); }
+    await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400);
+  };
   // In Focus the rail and ✕ are away until a short tap on the page brings them, and go again 3 s later (owner 12-21).
   await app.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail('the rail stayed over the page in Focus'));
   await frame.locator('.face.back h2').tap();

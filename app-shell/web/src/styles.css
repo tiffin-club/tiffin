@@ -1176,7 +1176,9 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
 /* The rail beside the page in Focus (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons on the
    page's own light, white on a dark page and graphite on a light one; from a tablet's width up it stands on the app's glass. */
-.rail { position: absolute; z-index: 11; right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
+.rail[data-over] { border-radius: 28px; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+:root[data-light-page] .rail[data-over] :is(button, span) { color: #fff; }
+.rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) both; }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; color: #fff; touch-action: manipulation; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .rail button[data-bare] { margin-bottom: 16px; }
@@ -1296,7 +1298,16 @@ body[data-player-full] { overflow: hidden; }
 .slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }
 .slot:has(> .card-live[data-focus])::before, .slot:has(> .card-live[data-focus])::after { content: none; }
 .shelf:has(.card-live[data-focus]) > .chapter-dots { visibility: hidden; }
-.slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; }
+.slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; transition: opacity 360ms var(--ease); }
+/* The name and the page's own words (InPlace.tsx data-own). Until the page has told where its words are, and while the name is read
+   over them, the shade is deep enough to hold them back; then what lies on them, or says the page's name again, makes room. The tap
+   that brings the rail brings it back. */
+.slot[data-hero]:is(:not([data-own]), [data-picked]:not([data-own='stays']))::after { height: 300px; background: linear-gradient(transparent, rgba(8, 8, 10, .9) 52%, rgba(8, 8, 10, .96)); }
+.slot[data-hero] :is(.card-name, .card-maker) { transition: opacity 360ms var(--ease); }
+.slot[data-hero][data-own='all']:not([data-picked]) :is(.card-name, .card-maker:not(:focus-visible)), .slot[data-hero][data-own='name']:not([data-picked]) .card-name { opacity: 0; }
+.slot[data-hero][data-own='all']:not([data-picked]) .card-maker:not(:focus-visible) { pointer-events: none; }
+.slot[data-hero][data-own='all']:not([data-picked])::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .slot[data-hero]::after, .slot[data-hero] :is(.card-name, .card-maker) { transition: none; } }
 /* A light featured page keeps the header readable: a short shade under the wordmark and the pill. */
 .slot[data-hero]::before { content: ''; position: absolute; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; z-index: 1; }
 
@@ -1312,6 +1323,8 @@ body[data-player-full] { overflow: hidden; }
 /* The one category a work is shown under (src/page/tags.ts), above its name: one word, small, no chip. */
 .slot[data-hero] .card-cat { display: block; margin-bottom: 4px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
 /* A tap that brings its rail also says what it is. */
+/* The category is a line of its own: the name keeps its two (review 12-23: it was cut after one). */
+.slot[data-hero] .card-name:has(.card-cat) { -webkit-line-clamp: 3; }
 .slot[data-hero] .card-says { display: block; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(255, 255, 255, .92); }
 .slot[data-hero] .card-name:has(.card-says) { display: block; }
 .slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }

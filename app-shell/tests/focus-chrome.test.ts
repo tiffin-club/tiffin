@@ -14,20 +14,41 @@ const tapCode = bridge.slice(bridge.indexOf('var tx = 0, ty = 0, tt = -1;'), bri
 function press(steps: [string, Record<string, unknown>][]): unknown[] {
   const said: unknown[] = [];
   const on: Record<string, (e: unknown) => void> = {};
-  runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; } });
+  runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, setTimeout: () => 0 });
   for (const [type, e] of steps) on[type]?.({ isPrimary: true, ...e });
   return said;
 }
 
 describe('a short still tap on a page is said to the app', () => {
   it('says a tap under 300 ms within 10 px', () => {
-    expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointerup', { clientX: 104, clientY: 98, timeStamp: 180 }]])).toEqual([{ tiffin: 'tap' }]);
+    expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointerup', { clientX: 104, clientY: 98, timeStamp: 180, pointerType: 'touch' }]])).toEqual([{ tiffin: 'tap', touch: true }]);
   });
   it('says nothing for a drag, a long press, a cancelled press or a second finger', () => {
     expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointerup', { clientX: 140, clientY: 100, timeStamp: 120 }]])).toEqual([]);
     expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointerup', { clientX: 100, clientY: 100, timeStamp: 700 }]])).toEqual([]);
     expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointercancel', {}], ['pointerup', { clientX: 100, clientY: 100, timeStamp: 50 }]])).toEqual([]);
     expect(press([['pointerdown', { clientX: 100, clientY: 100, timeStamp: 0 }], ['pointerup', { isPrimary: false, clientX: 100, clientY: 100, timeStamp: 50 }]])).toEqual([]);
+  });
+});
+
+describe('a tap on a control of the page is the page\'s alone (review 12-23: the marks came up over the buttons being used)', () => {
+  const body = { nodeType: 1 };
+  const el = (tag: string, w: number, h: number, parent: unknown = body, cursor = 'auto') => ({ nodeType: 1, tag, cursor, parentElement: parent, isContentEditable: false, getBoundingClientRect: () => ({ width: w, height: h }), matches: (q: string) => q.split(',').includes(tag) });
+  const tapOn = (target: unknown): unknown[] => {
+    const said: unknown[] = [], on: Record<string, (e: unknown) => void> = {};
+    runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, setTimeout: () => 0, innerWidth: 390, innerHeight: 844, document: { body, documentElement: {} }, getComputedStyle: (e: { cursor: string }) => ({ cursor: e.cursor }) });
+    for (const [t, timeStamp] of [['pointerdown', 0], ['pointerup', 90]] as const) on[t]?.({ isPrimary: true, clientX: 100, clientY: 100, timeStamp, target, pointerType: 'touch' });
+    return said;
+  };
+  it('a button, what stands in one, and what shows a pointer say nothing', () => {
+    expect(tapOn(el('button', 120, 44))).toEqual([]);
+    expect(tapOn(el('span', 60, 20, el('button', 120, 44)))).toEqual([]);
+    expect(tapOn(el('div', 120, 44, body, 'pointer'))).toEqual([]);
+  });
+  it('plain ground does, and so does a control as large as the page, so there is always a way out', () => {
+    expect(tapOn(el('p', 300, 80))).toEqual([{ tiffin: 'tap', touch: true }]);
+    expect(tapOn(el('canvas', 390, 844, body, 'pointer'))).toEqual([{ tiffin: 'tap', touch: true }]);
+    expect(tapOn(el('button', 390, 844))).toEqual([{ tiffin: 'tap', touch: true }]);
   });
 });
 
@@ -40,12 +61,13 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
     // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
     expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); \}, \[focus\]\);/);
     expect(app).toMatch(/if \(!chrome \|\| more \|\| said \|\| sheetOf\) return;\s*\/\/[^\n]*\s*const t = setTimeout\(\(\) => \{ came\.current = false; setChrome\(false\); \}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
-    expect(app).toMatch(/onTap=\{\(\) => setChrome\(true\)\}/);
+    // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
+    expect(app).toMatch(/onTap=\{\(touch\) => setChrome\(\(on\) => !\(touch && on\)\)\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
   it('brings it on the page\'s tap or a mouse over the page, in Focus only', () => {
-    expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(\); return; \}/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(\); \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(m\.touch === true\); return; \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(false\); \}/);
   });
   it('hides rail and ✕ so they take no touch, and shows what the keyboard reaches', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail, \.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: 0; pointer-events: none;/);

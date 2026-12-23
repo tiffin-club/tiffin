@@ -43,7 +43,7 @@ describe('Focus\'s foot stands clear of what the page says', () => {
     expect(FOCUS_BOX.bottom).toBe(34 + 20 + 44 + FOOT_AIR);
   });
   it('is told where the words are, never what they say, and moves by transform alone', () => {
-    expect(read('src/play/bridge.client.js')).toMatch(/say\(\{ tiffin: "words", at: at \}\)/);
+    expect(read('src/play/bridge.client.js')).toMatch(/say\(\{ tiffin: "words", at: at, named: !!called && large\.indexOf\(called\) >= 0 \}\)/);
     expect(read('web/src/styles.css')).toMatch(/\.focus-exit, \.place \{ translate: 0 calc\(-1 \* var\(--foot-up, 0px\)\); \}/);
   });
 });

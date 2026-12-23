@@ -154,7 +154,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
+    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-picked={picked === p.id ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
