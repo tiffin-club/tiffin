@@ -171,14 +171,22 @@
     else if (e.data.tiffin === "again") location.reload();
   });
   // The screen turned while it stands: a canvas made anew is empty, so one frame is drawn, a moment on.
-  addEventListener("resize", function() {
-    if (still) RAF(function() {
-      var q = gated;
-      gated = [];
-      stillAt += 1;
+  // The camera (src/play/lens.client.js) asks the same as it moves: 'tiffindraw'.
+  var drawing = false;
+  function drawOnce() {
+    if (drawing) return;
+    drawing = true;
+    RAF(function() {
+      drawing = false;
+      var q = still ? gated : [];
+      // A tenth of a millisecond on: next to nothing moves, and nothing divides by none.
+      if (still) { gated = []; stillAt += 0.1; }
       q.forEach(function(g) { g[1](stillAt - lost); });
+      dispatchEvent(new CustomEvent("tiffindrew"));
     });
-  });
+  }
+  addEventListener("resize", function() { if (still) drawOnce(); });
+  addEventListener("tiffindraw", drawOnce);
   // Held, the page's CSS animations stand too, and it hears 'tiffincalm' {on}.
   function calm(on) {
     if (on && !inside()) document.documentElement.setAttribute("data-tf-calm", "");

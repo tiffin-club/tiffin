@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { LENS_CLIENT } from './lens.gen.js';
 import { STORE_CLIENT } from './store.gen.js';
 
 /*
@@ -47,12 +48,14 @@ import { STORE_CLIENT } from './store.gen.js';
  * 'tiffinstage'. While the app's pause holds a drawn page (not in focus), its requestAnimationFrame waits and its CSS animations
  * stand (data-tf-calm, 'tiffincalm'). {tiffin:'still', on} (the pause menu) holds it in Focus too, with its clock, timers and sound;
  * {tiffin:'again'} loads it from its start.
+ * The lens (src/play/lens.client.js) is a script of its own after the bridge: it says {tiffin:'lens', kind, lo, hi, least, most, w, h} as Focus
+ * and the menu begin, and takes {tiffin:'look', on, yaw, pitch, near, x, y} from the camera (web/src/Camera.tsx).
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
-const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script>`;
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script>`;
 
 /** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
 function atHead(html: string, tags: string): string {
