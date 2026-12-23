@@ -1,6 +1,7 @@
 import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo } from './api.js';
-import { lastVisit, shelvesOf } from './shelves.js';
+import { shelvesOf } from './shelves.js';
+import { dayName } from './dates.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
 import { lineOfCover, pageOfCover } from './mine-open.js';
@@ -10,9 +11,9 @@ import { Find } from './icons.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
- * screen that never scrolls down: three shelves one above the other (the Mine redesign, C2), each going sideways. New, what
- * came since their last visit; Continue, a tiffin begun and not finished; All, every other tiffin, in an order that never moves.
- * The shelves are worked out once a visit (shelves.ts).
+ * screen that never scrolls down: three shelves one above the other (the Mine redesign, C2), each going sideways, latest
+ * upload first (owner 12-23): the latest upload day's tiffins under its name ('Today'); Continue, a tiffin begun and not
+ * finished; All, every other tiffin, a date on each day's first. The shelves are worked out as the covers come (shelves.ts).
  * What a tap does is what the card shows (owner 12-22: "안 보이는 것들이 너무 많아 … 구분이 좀 이상해"; 40 works stood behind
  * one picture that played one of them): one picture plays it; several pictures are a tiffin of several, and a tap lays all of
  * its chapters out in Mine's place. On Continue the picture is the one chapter left off, so it plays; the name under it lays
@@ -23,8 +24,6 @@ import { Find } from './icons.js';
  * The glass at the shelves' top looks through every work in hand, the Lounge's too (find.ts, review 12-23), in that grid again.
  */
 const SHELF = 12;
-/** The last visit, read once as the app starts (shelves.ts). */
-export const SINCE = lastVisit(localStorage);
 
 export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, onCover, onOpen, empty }: {
   covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
@@ -43,7 +42,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   empty?: ReactNode;
 }): JSX.Element {
-  const shelves = useMemo(() => shelvesOf(covers, SINCE), [covers]);
+  const shelves = useMemo(() => shelvesOf(covers), [covers]);
   const [open, setOpen] = useState<string | null>(null);
   const [laid, setLaid] = useState<string | null>(null);
   /** What is looked for; null while nothing is. */
@@ -57,7 +56,10 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, faces: [faceOf(c, c.title)], go: () => onCover(c), all: () => setLaid(c.tr) });
   const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
     ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
-  const rows = ([['New', shelves.fresh.map(card)], ['Continue', shelves.going.map(going)], ['All', [...given, ...shelves.all.map(card)]]] as [string, Card[]][])
+  // The date stands on the picture of each day's first tiffin in All: where one day ends and the next begins.
+  const dated = shelves.all.map((c, i): Card => { const day = dayName(c.latest); return i && dayName(shelves.all[i - 1]!.latest) === day ? card(c) : { ...card(c), day }; });
+  const newest = shelves.recent[0] ? dayName(shelves.recent[0].latest) : 'Today';
+  const rows = ([[newest, shelves.recent.map((c) => (c.seen > 0 && c.seen < c.count ? going(c) : card(c)))], ['Continue', shelves.going.map(going)], ['All', [...given, ...dated]]] as [string, Card[]][])
     .filter(([, list]) => list.length);
   const box = useRef<HTMLDivElement>(null), played = useRef<PageInfo | undefined>(undefined);
   if (playing) played.current = playing;

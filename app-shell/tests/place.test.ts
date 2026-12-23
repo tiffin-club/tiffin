@@ -23,7 +23,7 @@ describe('a turn past a tiffin\'s end', () => {
   });
   it('goes back to what was on stage as it was, and goes along the shelves as they stood when Focus opened', () => {
     expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};/);
-    expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers, SINCE\);[^\n]*\}, \[focus\]\);/);
+    expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers\);[^\n]*\}, \[focus\]\);/);
   });
   it('is there by touch in a tiffin of one page too: the strips at the sides stand where there is a way on', () => {
     expect(read('Pages.tsx')).toMatch(/\(focus \? pages\.length > 1 \|\| Boolean\(onBeyond\) : hard\)/);

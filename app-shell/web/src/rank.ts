@@ -1,3 +1,4 @@
+import { sameDay } from './dates.js';
 import type { Sig, Sigs } from './signals.js';
 
 /*
@@ -106,11 +107,13 @@ export const RESUME = 45 * 60_000;
 export type Arrival<P> = { page: P; why: 'resume' | 'fit' } | null;
 /**
  * The first work the Lounge shows (Phase 3 item 12, the concierge note's prepared arrival): the one they left unfinished
- * less than 45 minutes ago, else the best fit for them at this hour that they have not read (the order above), else the first.
+ * less than 45 minutes ago, else the latest upload of today they have not read (owner 12-23), else the best fit for them at
+ * this hour that they have not read (the order above), else the first.
  */
-export function arrivalOf<P extends { id: string }>(ordered: P[], sigs: Sigs, read: Record<string, number>, now: number): Arrival<P> {
+export function arrivalOf<P extends { id: string; made?: number }>(ordered: P[], sigs: Sigs, read: Record<string, number>, now: number): Arrival<P> {
   const left = Object.values(sigs).filter((s) => s.left_at !== null && now - s.left_at <= RESUME && now >= s.left_at && !s.done).sort((a, b) => b.left_at! - a.left_at!);
   for (const s of left) { const p = ordered.find((x) => x.id === s.page); if (p) return { page: p, why: 'resume' }; }
-  const p = ordered.find((x) => !read[x.id]) ?? ordered[0];
+  const today = ordered.filter((x) => x.made && sameDay(x.made, now) && !read[x.id]).sort((a, b) => b.made! - a.made!)[0];
+  const p = today ?? ordered.find((x) => !read[x.id]) ?? ordered[0];
   return p ? { page: p, why: 'fit' } : null;
 }

@@ -11,6 +11,7 @@ import { InPlace } from './InPlace.js';
 import { pressedOn } from './inplace.js';
 import type { Magazine } from './magazine.js';
 import { categoryName } from './category.js';
+import { dayName } from './dates.js';
 import type { Turning } from './turning.js';
 import { stageKeys } from './stageKeys.js';
 
@@ -181,7 +182,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
       {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : 2)} onStage={onStage} />}
       {hero && <i className="card-shade" />}
-      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
+      <span className="card-name">{hero && (categoryName(p.feat?.cat) || p.made) && <small className="card-cat">{[categoryName(p.feat?.cat), p.made ? dayName(p.made) : ''].filter(Boolean).join(' · ')}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
     </div>;

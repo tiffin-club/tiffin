@@ -1,50 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { cardOf, dotsOf, gridOf, lastVisit, shelvesOf } from '../web/src/shelves.js';
+import { dayName } from '../web/src/dates.js';
+import { cardOf, dotsOf, gridOf, shelvesOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
 const read = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 /** Mine's shelves and the grid they open into. */
 const both = () => read('MineCovers.tsx') + read('CoverGrid.tsx');
-const c = (tr: string, o: { count?: number; seen?: number; fresh?: boolean; latest?: number; began?: number } = {}) => ({ tr, count: 1, seen: 0, fresh: false, latest: 0, began: 0, ...o });
+const c = (tr: string, o: { count?: number; seen?: number; latest?: number } = {}) => ({ tr, count: 1, seen: 0, latest: 0, ...o });
 
 /*
- * Mine as three shelves (the Mine redesign, C2): New, what came to the person since they last looked; Continue, a tiffin
- * they started and did not finish; All, every tiffin in an order that never moves.
+ * Mine as three shelves (the Mine redesign, C2), by upload, latest first (owner 12-23: "올리다 보니까 그게 없구만"): the
+ * latest upload day's tiffins, Continue, All.
  */
-describe('Mine as New, Continue and All', () => {
-  // P1-7 and P2-18 (audit 12-21): New held 18 and Continue 3, and all 21 came again in All. One tiffin stands on one
-  // shelf, Continue before New before All; New is only what came since the last visit.
-  it('New is a tiffin not yet begun whose latest chapter came since the last visit, newest first', () => {
-    const s = shelvesOf([c('a', { fresh: true, latest: 11 }), c('b', { fresh: false, latest: 19 }), c('c', { fresh: true, latest: 15 }), c('old', { fresh: true, latest: 9 })], 10);
-    expect(s.fresh.map((x) => x.tr)).toEqual(['c', 'a']);
+describe('Mine by upload day', () => {
+  const noon = new Date(2026, 11, 23, 12).getTime();
+  it('stands every tiffin of the latest upload day first, newest first, begun or seen or not', () => {
+    const s = shelvesOf([c('old', { latest: noon - DAY }), c('a', { latest: noon }), c('b', { latest: noon + 60_000, count: 3, seen: 1 })]);
+    expect(s.recent.map((x) => x.tr)).toEqual(['b', 'a']);
+    expect(s.all.map((x) => x.tr)).toEqual(['old']);
   });
-  it('Continue is a tiffin begun and not finished, a new chapter in it or not, newest first', () => {
-    const s = shelvesOf([c('a', { count: 3, seen: 1, latest: 2 }), c('b', { count: 3, seen: 3 }), c('c', { count: 3, seen: 1, fresh: true, latest: 20 }), c('d', { count: 4, seen: 2, latest: 7 }), c('e', { count: 2 })], 10);
-    expect(s.going.map((x) => x.tr)).toEqual(['c', 'd', 'a']);
+  // P1-7 (audit 12-21): one tiffin stands on one shelf.
+  it('Continue is what of the rest they began and did not finish, All every other one, both latest first', () => {
+    const s = shelvesOf([c('t', { latest: noon }), c('done', { count: 2, seen: 2, latest: noon - 3 * DAY }), c('going', { count: 3, seen: 1, latest: noon - 2 * DAY }), c('unseen', { latest: noon - DAY })]);
+    expect(s.going.map((x) => x.tr)).toEqual(['going']);
+    expect(s.all.map((x) => x.tr)).toEqual(['unseen', 'done']);
   });
-  it('All is every other tiffin, by when it began, newest first: what happens in it never moves it', () => {
-    const s = shelvesOf([c('a', { began: 1, latest: 99, fresh: true }), c('b', { began: 3 }), c('c', { began: 2 }), c('d', { began: 4, count: 2, seen: 1 })], 10);
-    expect(s.all.map((x) => x.tr)).toEqual(['b', 'c']);
+  it('holds nothing where Mine does', () => {
+    expect(shelvesOf([])).toEqual({ recent: [], going: [], all: [] });
   });
-  it('stands each tiffin on one shelf only', () => {
-    const all = Array.from({ length: 40 }, (_, i) => c(`t${i}`, { count: 1 + (i % 4), seen: i % 3, fresh: i % 2 === 0, latest: i, began: i }));
-    const s = shelvesOf(all, 20);
-    const trs = [...s.going, ...s.fresh, ...s.all].map((x) => x.tr);
-    expect(new Set(trs).size).toBe(40);
-    expect(trs).toHaveLength(40);
+  it('names the day by the device\'s clock, in English', () => {
+    expect(dayName(noon - 60_000, noon)).toBe('Today');
+    expect(dayName(noon - DAY, noon)).toBe('Yesterday');
+    expect(dayName(noon - 2 * DAY, noon)).toBe('Dec 21');
+    expect(dayName(new Date(2025, 0, 5).getTime(), noon)).toBe('Jan 5, 2025');
   });
-  it('a visit is a launch of the app: the last one is read once, and this one kept for the next', () => {
-    const store = new Map<string, string>([['tiffin.mine.at', '1000']]);
-    const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-    expect(lastVisit(s, 5000)).toBe(1000);
-    expect(store.get('tiffin.mine.at')).toBe('5000');
-    // The first visit, with none before it: a week back.
-    expect(lastVisit({ getItem: () => null, setItem: () => {} }, 8 * DAY)).toBe(DAY);
+  it('marks each day\'s first tiffin in All with its date, beside its name', () => {
+    expect(read('MineCovers.tsx')).toMatch(/const day = dayName\(c\.latest\); return i && dayName\(shelves\.all\[i - 1\]!\.latest\) === day \? card\(c\) : \{ \.\.\.card\(c\), day \};/);
+    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name">\{c\.name\}<\/span>\{c\.day && <span className="cover-day">\{c\.day\}<\/span>\}/);
   });
-  it('sorts once a visit: the shelves are worked out when the covers come, and a cover played stays where it was until the next visit', () => {
-    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers, SINCE\), \[covers\]\)/);
+  it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
+    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('lays the shelves one above the other on one screen, each going sideways, and folds a shelf with nothing in it', () => {
@@ -52,7 +49,7 @@ describe('Mine as New, Continue and All', () => {
     expect(css).toMatch(/\.covers \{ position: absolute; inset: 0; overflow: hidden; \}/);
     expect(css).toMatch(/\.mshelf-row \{[^}]*overflow-x: auto; overflow-y: hidden;[^}]*scroll-snap-type: x mandatory;[^}]*overscroll-behavior-x: contain;/);
     expect(tsx).toMatch(/\.filter\(\(\[, list\]\) => list\.length\)/);
-    for (const name of ['New', 'Continue', 'All']) expect(tsx).toContain(`'${name}'`);
+    for (const name of ['Continue', 'All']) expect(tsx).toContain(`'${name}'`);
   });
   it('says how many a tiffin holds, and where Continue goes on, beside its name under the picture', () => {
     const tsx = both();

@@ -12,6 +12,8 @@ import { Back, Find } from './icons.js';
 type Look = { look: CSSProperties; title?: string };
 export type Card = {
   key: string; name: string; label: string; faces: Look[]; go: () => void;
+  /** The day it was uploaded, beside its name: said on the first of each day (MineCovers.tsx). */
+  day?: string;
   /** Said beside the name: how many it holds, or where Continue goes on. */
   count?: string;
   /** Continue's name: lays the whole tiffin out, where its picture plays one chapter. */
@@ -23,7 +25,7 @@ export type Card = {
 const Picture = ({ faces }: { faces: Look[] }): JSX.Element => faces.length === 1
   ? <i className="cover-face" style={faces[0]!.look}>{faces[0]!.title && <b className="face-title" aria-hidden="true">{faces[0]!.title}</b>}</i>
   : <i className="cover-face cover-many" data-n={faces.length}>{faces.map((f, i) => <i key={i} style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)}</i>;
-const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
+const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const Face = ({ c }: { c: Card }): JSX.Element => c.all
   ? <div className="cover">

@@ -1508,6 +1508,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .face-title { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin: clamp(10px, 9cqi, 20px); font-size: clamp(14px, 14cqi, 28px); line-height: 1.15; font-weight: 700; font-style: normal; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-day { flex: none; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--t2); }
 .cover-n { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t2); font-variant-numeric: tabular-nums; }
 /* A tiffin of several: its latest chapters, each its own picture (a fourth of the card, or a half), so it reads as a set. */
 .cover-many { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: none; box-shadow: none; }
