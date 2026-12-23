@@ -502,6 +502,8 @@
     // Ctrl (Cmd on a Mac) with left or right goes along the line, in Focus too, to the next or previous work (owner 12-19):
     // the app's, whatever the page scrolls. Every other key in Focus is the page's, but Escape.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) { say({ tiffin: "key", key: k, across: true }); return; }
+    // The page holds the keys in Focus: a slash it did not use still opens the curtain over it, where the app has one (hermes).
+    if (inside() && k === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "key", key: k }); });
     if (inside() && k !== "Escape") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a

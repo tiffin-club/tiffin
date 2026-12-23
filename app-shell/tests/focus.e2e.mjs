@@ -158,8 +158,22 @@ try {
   // Nothing ends it on its own.
   await app.waitForTimeout(3500);
   if (!(await focused())) fail('focus ended on its own');
-  await app.keyboard.press('ArrowDown'); await app.waitForTimeout(500);
-  if (inFocus() !== 'pg_steer' || !(await focused())) fail(`a key turned the page in focus: ${app.url()}, focus ${await focused()}`);
+  // Its arrow keys are the game's from the first (owner 12-23: → went on to the next work), with nothing clicked before; after a
+  // click the game answers itself; and after a button of the rail pressed with the mouse. Ctrl with → is still the way on.
+  const steers = async (when) => {
+    const had = (await inside.evaluate(() => window.__keys)).length, keys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'];
+    for (const k of keys) await app.keyboard.press(k);
+    await app.waitForTimeout(700);
+    if (inFocus() !== 'pg_steer' || !(await focused())) fail(`${when}, an arrow key turned the page in focus: ${app.url()}, focus ${await focused()}`);
+    const got = (await inside.evaluate(() => window.__keys)).slice(had);
+    if (got.join() !== keys.join()) fail(`${when}, the game heard ${got.join() || 'none'} of its arrow keys`);
+  };
+  await steers('on entering');
+  await app.mouse.click(200, 300); await steers('after a click on the game');
+  await reveal(); await app.locator('.rail').getByRole('button', { name: /^Share/ }).click(); await app.waitForTimeout(300);
+  await steers('after a button of the rail');
+  await app.locator('.notice').waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail('the note of the link copied stayed'));
+  await chromeOff();
 
   // 3c. In focus a tap is the game's, and brings the rail and ✕ besides (owner 12-21): it stays in focus, the header stays away.
   const h0 = await heard();
@@ -212,10 +226,10 @@ try {
   if ((await next.evaluate(() => window.__clicks)) !== 1) fail('after a long press in, a tap in Focus does not click the page');
   await app.keyboard.press('Escape');
   await isOut('Escape', 'pg_first');
-  // The Lounge under Focus stands still: for a key pressed with the card, not the page, holding the keys, and for the finger that broke through and moves on.
+  // The Lounge under Focus stands still: for a key pressed after a mouse led in from the card, and for the finger that broke through and moves on.
   const tiffinOn = () => app.evaluate(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at);
   await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(700); await app.mouse.up(); await app.waitForTimeout(500);
-  if (!(await app.evaluate(() => document.activeElement?.classList.contains('card')))) fail('the card pressed with a mouse does not hold the keys (the test is wrong)');
+  if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('the page a mouse press led into does not hold the keys');
   const stoodOn = await tiffinOn();
   await app.keyboard.press('ArrowDown'); await app.waitForTimeout(1200);
   if ((await tiffinOn()) !== stoodOn || (await app.locator(FOCUSED).count()) !== 1) fail('↓ in Focus turned the Lounge under it');

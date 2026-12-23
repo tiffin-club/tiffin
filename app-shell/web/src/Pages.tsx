@@ -361,6 +361,18 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
     w?.postMessage({ tiffin: 'inside', on: true }, '*'); onFirst();
   }, [focus, current?.id]);
+  /**
+   * In Focus the page on stage holds the keyboard (owner 12-23: a game played with the arrow keys was turned to the next work).
+   * It was the app's until the page was clicked, and stayed the app's where a game answers that click itself (preventDefault).
+   * Kept from it only by a field or a button of the app's that the keyboard itself is on; `mine`: the person pressed the page.
+   */
+  const giveKeys = (mine = false): void => {
+    const el = current ? frames.current[current.id] : undefined, on = document.activeElement;
+    if (!focusRef.current || coveredRef.current || !el || on === el) return;
+    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible')) return;
+    el.focus({ preventScroll: true });
+  };
+  const giveRef = useRef(giveKeys); giveRef.current = giveKeys;
   /** The keys go back to the app from a page no longer on stage: it stays loaded in its card, and what it hands up is not heard. */
   const freeKeys = (el: Element | null | undefined): void => { if (el && document.activeElement === el) (el as HTMLElement).blur(); };
   // Given back once Focus is on another page and the turn away has settled, or closes: its pose here is taken off.
@@ -378,6 +390,17 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
   useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.title).name }, '*'); }, [up, current?.id, focus]);
   const came = Boolean(swap && drawn(drew, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
+  // As Focus begins, on each page it turns to, once it has drawn, and when what covered it is gone.
+  useEffect(() => { giveKeys(); }, [focus, current?.id, up, covered]);
+  useEffect(() => {
+    if (!focus) return;
+    // A button of the rail or the place pressed with a finger or a mouse gives the keys back; one the keyboard is on keeps them.
+    const pressed = (e: MouseEvent): void => { if ((e.target as Element | null)?.closest?.('.rail, .place')) window.setTimeout(() => giveRef.current()); };
+    // Whatever else let go of them (a sheet, the curtain): the first key pressed on nothing gives them back.
+    const typed = (e: KeyboardEvent): void => { if (e.target === document.body && !/^(Tab|Escape|\/)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) giveRef.current(); };
+    document.addEventListener('click', pressed); document.addEventListener('keydown', typed);
+    return () => { document.removeEventListener('click', pressed); document.removeEventListener('keydown', typed); };
+  }, [focus]);
   useEffect(() => {
     if (!swap || !came) return;
     const t = window.setTimeout(() => {
@@ -603,7 +626,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
         return;
       }
       if (e.source !== win()) return;
-      if (m.tiffin === 'touch') { lives.current?.touch(); if (m.claimed === true && !focusRef.current) setHard(true); return; }
+      if (m.tiffin === 'touch') { lives.current?.touch(); giveRef.current(true); if (m.claimed === true && !focusRef.current) setHard(true); return; }
       if (m.tiffin === 'mouse') { lives.current?.touch(); if (focusRef.current && e.source === win()) tapRef.current?.(false); }
       if (m.tiffin === 'tap') { if (focusRef.current && e.source === win()) tapRef.current?.(m.touch === true); return; }
       // State A is looked at, State B is played (docs/INTERACTION_SPEC.md §1, owner 12-19): a tap on the page leads in, a pull down from its top edge out.
