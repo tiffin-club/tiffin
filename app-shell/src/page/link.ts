@@ -16,6 +16,7 @@
  * one in a browser that had kept it): another file, another address. The stamp opens nothing; the route takes it off.
  */
 import { isProduction } from '../gate.js';
+import { same } from '../safety/same.js';
 import { filesStamp } from './versions.js';
 
 export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string }
@@ -40,12 +41,6 @@ export async function linkKey(env: LinkEnv, id: string, gen = 1): Promise<string
   if (!h) return null;
   return `g${gen.toString(36)}.${b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.g${gen}`)))}`;
 }
-
-const same = (a: string, b: string): boolean => {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-};
 
 /** Whether a link's key opens this page now: its live link's key, or a key of before on its first link, until that key's day. */
 export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: number }, key: string | null, now = Date.now()): Promise<boolean> {

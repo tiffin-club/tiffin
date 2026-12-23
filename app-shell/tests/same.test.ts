@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { same } from '../src/safety/same.js';
 
@@ -14,5 +15,10 @@ describe('same', () => {
     expect(same('a'.repeat(64), 'a'.repeat(63) + 'b')).toBe(false);
     expect(same('a'.repeat(64), 'b' + 'a'.repeat(63))).toBe(false);
     expect(same('', 'a')).toBe(false);
+  });
+  it('is written once: no other file of the server walks two strings with a comparison of its own', () => {
+    const src = new URL('../src/', import.meta.url);
+    const own = readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.ts') && /charCodeAt\(i\)[^;\n]*\^/.test(readFileSync(new URL(f, src), 'utf8')));
+    expect(own).toEqual(['safety/same.ts']);
   });
 });
