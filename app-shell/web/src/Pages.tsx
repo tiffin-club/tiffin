@@ -323,6 +323,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     place?.removeAttribute('data-short');
     let up = footAt(stand(), words, app.offsetHeight);
     if (place && !footClear(stand(), up, words)) { place.setAttribute('data-short', ''); up = footAt(stand(), words, app.offsetHeight); }
+    // Not even so: it waits for the tap, as the rail does.
+    if (place?.hasAttribute('data-short') && !footClear([stand()[foot.indexOf(place)]!], [up[foot.indexOf(place)]!], words)) place.setAttribute('data-short', 'none');
     foot.forEach((e, i) => e.style.setProperty('--foot-up', up[i] + 'px'));
     const rail = app.querySelector<HTMLElement>('.rail');
     if (!rail) return;
