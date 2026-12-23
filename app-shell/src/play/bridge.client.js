@@ -167,7 +167,11 @@
     return focused || !!window.tiffinInside;
   }
   addEventListener("message", function(e) {
-    if (e.source === parent && e.data && e.data.tiffin === "inside") focused = e.data.on === true;
+    if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
+    var was = focused;
+    focused = e.data.on === true;
+    // A page grown from its card said it is a game before Focus was there to hear it.
+    if (focused && !was && document.readyState !== "loading") declare();
   });
   // A page played with the hands (a game, a simulator) says so with <meta name="tiffin-mode" content="play">, or posts {tiffin:'play'}
   // itself: the app then offers it full screen. It only changes how that offer looks; the app never enters for the person.
@@ -347,8 +351,6 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
     staged();
-    // A page grown from its card said it is a game before Focus was there to hear it.
-    if (e.data.on === true && document.readyState !== "loading") declare();
     if (e.data.on !== true) try { getSelection().removeAllRanges(); } catch (_) {}
   });
 

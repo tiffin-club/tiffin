@@ -582,6 +582,8 @@ export function App(): JSX.Element {
       // Not from under the mouse on its way to one of them.
       if (matchMedia('(hover: hover)').matches && document.querySelector('.rail:hover, .place:hover, .focus-exit:hover')) { t = window.setTimeout(gone, 500); return; }
       came.current = false; setChrome(false);
+      // Called again in this same breath they stay up, and nothing here is counted anew: so it goes on counting until they are gone.
+      t = window.setTimeout(gone, CHROME_FOR);
     }, up !== page?.id ? CHROME_WAIT : came.current ? CHROME_FIRST : CHROME_FOR);
     return () => clearTimeout(t);
   }, [chrome, more, said, sheetOf, page?.id, up]);

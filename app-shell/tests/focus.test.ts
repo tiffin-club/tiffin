@@ -48,7 +48,7 @@ describe('the bridge lets the page keep everything in focus', () => {
   it('asks one question, `inside`, for the page\'s own flag and the app\'s, and never overwrites the page\'s', () => {
     expect(src.split('\n').filter((l) => !l.trim().startsWith('//') && l.includes('window.tiffinInside'))).toHaveLength(1);
     expect(src).toMatch(/return focused \|\| !!window\.tiffinInside/);
-    expect(src).toMatch(/e\.data\.tiffin === "inside"\) focused = e\.data\.on === true/);
+    expect(src).toMatch(/if \(e\.source !== parent \|\| !e\.data \|\| e\.data\.tiffin !== "inside"\) return;\n\s*var was = focused;\n\s*focused = e\.data\.on === true;/);
   });
   it('holds back the drag, the keys but Escape, the wheel, the tap and the story\'s hold while inside', () => {
     // The drag says nothing to the app inside; it only keeps the finger on what the page claims (focus-stroke.test.ts).
