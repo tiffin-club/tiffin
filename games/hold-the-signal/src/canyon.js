@@ -312,7 +312,9 @@ export async function worldCanyon(gfx, noise) {
   for (let i = 0; i < 260 && lamps.length < 74; i++) { const z = between(-30, -640), side = rnd() < 0.5 ? -1 : 1, x = cx(z) + side * half(z) * between(0.72, 1.04); if (e.creep(x, z) > 0.42) lamps.push({ x, y: G(x, z) - 0.05, z, s: between(0.6, 1.7), ry: between(0, 6.28) }); }
   stretches(e, L(8), flesh, roots, true);
   stretches(e, L(7), flesh, lamps, false);
-  e.group.add(field(L(9), flesh, [{ x: at(0, -650), y: G(at(0, -650), -654) - 1, z: -654, s: 1.7 }, { x: at(-62, -610), y: G(at(-62, -610), -610) - 2, z: -610, s: 1.05, ry: 1 }, { x: at(66, -600), y: G(at(66, -600), -600) - 2, z: -600, s: 1.2, ry: 2 }], true));
+  const towers = field(L(9), flesh, [{ x: at(0, -650), y: G(at(0, -650), -654) - 1, z: -654, s: 1.7 }, { x: at(-62, -610), y: G(at(-62, -610), -610) - 2, z: -610, s: 1.05, ry: 1 }, { x: at(66, -600), y: G(at(66, -600), -600) - 2, z: -600, s: 1.2, ry: 2 }], true);
+  towers.visible = false;
+  e.group.add(towers);
 
   // eggs: one mesh for the shut, one for the burst; the game says which is which
   const shut = new InstancedMesh(L(0), flesh, EGGS.length), open = new InstancedMesh(L(1), flesh, EGGS.length);
@@ -356,7 +358,7 @@ export async function worldCanyon(gfx, noise) {
   e.sunDir = [-0.34, 0.33, -0.88];
   setFog(0.0092, 0.030, -3, 0.965, [0.150, 0.158, 0.163], [0.98, 0.90, 0.77]);
   addSky(e, gfx, { top: [0.030, 0.034, 0.041], hor: [0.185, 0.190, 0.192], sun: [1.05, 0.93, 0.76], cA: [0.34, 0.335, 0.33], cB: [0.045, 0.048, 0.055], am: 0.72 }, noise, 0.62);
-  e.group.add(farRidge(760, 70, 190, 0.30, 3.1, -60), farRidge(520, 40, 150, 0.52, 9.7, -60), farRidge(330, 22, 92, 0.80, 21.3, -60));
+  e.group.add(farRidge(760, 70, 190, 0.20, 3.1, -60), farRidge(520, 40, 150, 0.34, 9.7, -60), farRidge(330, 22, 92, 0.50, 21.3, -60));
   const dust = motes(Math.round(620 * tier.part));
   e.group.add(dust);
   e.spores = 0;
@@ -394,6 +396,7 @@ export async function worldCanyon(gfx, noise) {
       u.cB.value.setRGB(mix(0.045, 0.01, X), mix(0.048, 0.014, X), mix(0.055, 0.018, X));
       u.sunC.value.setRGB(mix(1.05, 0.16, X), mix(0.93, 0.26, X), mix(0.76, 0.32, X));
       e.envK = 0.85 - 0.4 * X;
+      towers.visible = p.z < -300; // from further off their tips stand clear of the haze, darker than the hills before them
       const g = {};
       for (const n in day) g[n] = Array.isArray(day[n]) ? day[n].map((a, i) => mix(a, dusk[n][i], X)) : mix(day[n], dusk[n], X);
       e.grade = g;

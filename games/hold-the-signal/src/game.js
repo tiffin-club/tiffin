@@ -3964,18 +3964,22 @@ function updateBeat(i) {
   snd.mus += (clamp(foesLeft() / 60 + (boss && boss.on ? 0.85 : 0) + 0.18) - snd.mus) * min(1, i * 0.7);
 }
 var autoT = 0;
+var mark = null;
 function autopilot(i) {
   autoT += i;
   let t = null,
     e = 60;
   for (let f of foes)
     if (!f.dead && !(f.wait > 0) && f.st !== 'bur') {
-      let u = hypot(f.x - player.p.x, f.z - player.p.z) * (f.type === 'spitter' ? 0.8 : f.type === 'sac' ? 0.6 : 1);
+      // stay with the one already picked: in a ring the nearest changes every step and the aim never settles
+      let u = hypot(f.x - player.p.x, f.z - player.p.z) * (f.type === 'spitter' ? 0.8 : f.type === 'sac' ? 0.6 : 1) * (f === mark ? 0.3 : 1);
       if (u < e) {
         e = u;
         t = f;
       }
     }
+  if (t && t === mark) e = min(60, e / 0.3);
+  mark = t;
   let n,
     s,
     r,
@@ -4028,7 +4032,7 @@ function autopilot(i) {
       x = min(1, i * 9);
     input.lx = -d * x;
     input.ly = -m * x;
-    if (abs(d) < 0.06 && abs(m) < 0.08 && e < 60) {
+    if (abs(d) < max(0.06, 0.5 / max(e, 1)) && abs(m) < max(0.08, 0.4 / max(e, 1)) && e < 60) {
       input.fire = 1;
     }
     if (e > 24 && e < 60 && !attract) {
@@ -4479,6 +4483,17 @@ function draw() {
     crowds[a].begin(cam.position, frustum, o.target.position, t * 1.2);
   }
   for (let a of foes) drawFoe(a);
+  if (chapter === 1 && player.p.z > -430) {
+    // something the size of a hill walks the cliff top, under the sun, always a stretch further on
+    let near = player.p.z > -200,
+      w = now * 0.021 + 0.9,
+      z = (near ? -262 : -560) + cos(w) * 80,
+      x = world.cx(z) - (near ? 58 : 92),
+      B = crowds.brute,
+      y = 0;
+    for (let i = -2; i < 3; i++) y += world.ground(x + i * 3, z + i * 9) / 5;
+    B.add(x, y + 3, z, sin(w) > 0 ? 0 : PI, 0, 0, 11, B.row('run', (now * 0.11) % 1), 0, 0, 0, 0, -1, 0, 0.5);
+  }
   for (let a of corpses)
     crowds[a.type].add(
       a.x,
@@ -4832,6 +4847,9 @@ async function loadQueen() {
   }
 }
 window.__g = {
+  get crowds() {
+    return crowds;
+  },
   P: player,
   I: input,
   get s() {
