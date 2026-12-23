@@ -41,7 +41,8 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
  */
 export async function pinOf(db: D1Database, maker: string, pageId: string, on: boolean): Promise<void> {
   if (!on) { await db.prepare('UPDATE pages SET pinned_at = NULL WHERE id = ? AND made_by = ?').bind(pageId, maker).run(); return; }
-  await db.prepare('UPDATE pages SET pinned_at = ? WHERE id = ? AND made_by = ?').bind(Date.now(), pageId, maker).run();
+  // Later than every other pin of theirs, even one made in the same millisecond: the order is what leads and what goes.
+  await db.prepare('UPDATE pages SET pinned_at = MAX(?, COALESCE((SELECT MAX(pinned_at) FROM pages WHERE made_by = ?), 0) + 1) WHERE id = ? AND made_by = ?').bind(Date.now(), maker, pageId, maker).run();
   await db.prepare(`UPDATE pages SET pinned_at = NULL WHERE made_by = ? AND pinned_at IS NOT NULL AND id NOT IN (SELECT id FROM pages WHERE made_by = ? AND pinned_at IS NOT NULL ORDER BY pinned_at DESC LIMIT ${PINS})`).bind(maker, maker).run();
 }
 

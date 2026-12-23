@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 import { r2 } from './squirrel-world.js';
@@ -54,6 +54,15 @@ describe("a maker's pinned works", () => {
     await pin(A.cookie, ids[2]!, false);
     m = await maker(null);
     expect(m.pages.filter((p) => p.pinned).map((p) => p.id)).toEqual([ids[3], ids[1]]);
+  });
+  // Run 51200184180 (12-22): two pins in one millisecond had no order, so the list, and which pin a fourth lets go, was chance.
+  it('keeps the order of pins made in the same millisecond', async () => {
+    const { A, maker, pin } = await setup();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      for (const id of [ids[2]!, ids[0]!, ids[3]!, ids[1]!]) expect((await pin(A.cookie, id)).status).toBe(200);
+      expect((await maker(null)).pages.filter((p) => p.pinned).map((p) => p.id)).toEqual([ids[1], ids[3], ids[0]]);
+    } finally { clock.mockRestore(); }
   });
   it('lets nobody but the maker pin', async () => {
     const { B, maker, pin } = await setup();
