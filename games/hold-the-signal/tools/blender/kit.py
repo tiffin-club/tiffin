@@ -443,7 +443,10 @@ def bake(ob, name, res=1024, high=None, spp=(6, 24), cage=0.03, quality=86, apar
     shift(ob, apart, 1)
     s = bpy.context.scene
     if 'uv' not in ob.data.uv_layers:
-        ob.data.uv_layers.new(name='uv')
+        # a scanned body brings a layer of its own; the unwrap, the bake and write() all have to mean this one
+        own = ob.data.uv_layers.new(name='uv')
+        ob.data.uv_layers.active = own
+        own.active_render = True
         bpy.ops.object.select_all(action='DESELECT')
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
@@ -631,6 +634,13 @@ def write(ob, name, lods=(1, 0.35, 0.1), J=None, extra=None):
     j += b' ' * (-len(j) % 4)
     with open(os.path.join(OUT, name + '.bin'), 'wb') as f:
         f.write(struct.pack('<I', len(j)) + j + bytes(blob))
+    c = f'{OUT}/{name}_c.webp'
+    if os.path.exists(c):  # a mesh that does not lie on its own texture renders black, and nothing else says so
+        from PIL import Image
+        a = np.asarray(Image.open(c).convert('RGB'))
+        m = (sets[0][2].reshape(-1, 3, 2).mean(1).clip(0, .9999) * a.shape[0]).astype(int)
+        off = float((a[m[:, 1], m[:, 0]].max(1) < 8).mean())
+        print('OFF THE TEXTURE' if off > .05 else 'on its texture', round(off, 4))
     print('WROTE', name, [l['ni'] // 3 for l in L], round(os.path.getsize(os.path.join(OUT, name + '.bin')) / 1024), 'KB')
 
 

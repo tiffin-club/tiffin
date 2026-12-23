@@ -2083,10 +2083,11 @@ function torch(e, o, i) {
     s = -sin(e.yaw),
     c = -cos(e.yaw),
     p = panOf(e.x, e.z);
-  for (let k = 0; k < 2; k++) {
+  for (let k = Math.floor(i * 80 + rand()); k > 0; k--) {
     let v = range(15, 21),
+      blue = rand() < 0.3,
       w = range(-0.13, 0.13);
-    fx.p({ x: t.x, y: t.y, z: t.z, vx: (s + c * w) * v, vy: range(-1.4, 0.6), vz: (c - s * w) * v, size: 0.16, grow: 3.4, life: range(0.3, 0.46), cell: (rand() * 4) | 0, col: k ? [3.2, 1.3, 0.3] : [1.1, 1.7, 3], add: 1, a: 0.75, drag: 1.4 });
+    fx.p({ x: t.x, y: t.y, z: t.z, vx: (s + c * w) * v, vy: range(-1.4, 0.6), vz: (c - s * w) * v, size: 0.14, grow: blue ? 1.4 : 3.4, life: blue ? range(0.12, 0.2) : range(0.3, 0.46), cell: (rand() * 4) | 0, col: blue ? [0.3, 0.55, 1.2] : [1.5, 0.5, 0.1], add: 1, a: 0.42, drag: 1.4 });
   }
   if (rand() < i * 9) fx.p({ x: e.x + s * 7, y: e.y + 0.7, z: e.z + c * 7, vy: 1.8, size: 0.8, grow: 2, life: 0.9, cell: (rand() * 4) | 0, col: [0.07, 0.065, 0.06], a: 0.4, drag: 1 });
   if ((e.cut = (e.cut || 0) - i) < 0) {

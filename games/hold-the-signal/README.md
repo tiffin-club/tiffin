@@ -17,4 +17,7 @@ A 3D first person game kept on tiffin as one page. This folder is its source, ap
 ## Remaking the files
 
 - Models: Blender 5.2 as a Python module, `python tools/blender/<name>.py` (heron, rifle, trooper, vesk, living, creep, gear, nera), Cycles on the CPU. Geometry is packed as gzip `.bin`, textures as `_c` colour, `_n` normal, `_o` (occlusion, roughness, light).
-- Voices: `node tools/voice/lines.mjs > lines.json`, `python tools/voice/speak.py` (Qwen3-TTS), then `python tools/voice/pack.py <folder> .` writes `assets/say_*.mp3` and `src/voices.js`. Delete a line's wav to speak it again.
+- Voices: `node tools/voice/lines.mjs > lines.json`, `python tools/voice/speak.py` (Qwen3-TTS), `python tools/voice/check.py` (reads each line back and speaks the wrong ones again), then `python tools/voice/pack.py <folder> .` writes `assets/say_*.mp3` and `src/voices.js`. Delete a line's wav to speak it again.
+- After a bake: `python tools/mend_uv.py <name>...` lays triangles smaller than a texel onto their neighbour's texture (they show as black chips otherwise).
+- The soldier also needs `python tools/tuck.py soldier <soldier_o.webp as baked>` after that, then `python tools/mend_ao.py soldier`: cloth and breastplate end where the shoulder caps begin, so a raised arm pushes nothing through.
+- A bake that ends in `OFF THE TEXTURE` wrote a mesh whose UVs are not the ones it baked; the model would render black.

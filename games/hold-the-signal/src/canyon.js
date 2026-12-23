@@ -333,7 +333,7 @@ export async function worldCanyon(gfx, noise) {
     e.shut = t;
     for (const m of e.lobes) {
       const { side, k, x } = m.userData, q = clamp(t * 1.25 - k * 0.25), s = q * q * (3 - 2 * q);
-      m.position.x = x - side * s * (k ? 1.7 : 2.6);
+      m.position.x = x - side * s * (k ? 4.4 : 1.2);
       m.rotation.set(0, side > 0 ? PI : 0, 0);
       m.rotateZ(mix(0.52, -0.05, s));
     }
