@@ -4504,6 +4504,18 @@ window.__g = {
   get squad() {
     return squad;
   },
+  get ship() {
+    return ship;
+  },
+  get boss() {
+    return boss;
+  },
+  get world() {
+    return world;
+  },
+  get nests() {
+    return nests;
+  },
   keys,
   enter: (i) => {
     clearAll();
@@ -4515,6 +4527,10 @@ window.__g = {
   },
   get E() {
     return foes;
+  },
+  spawn,
+  get gun() {
+    return gun;
   },
 };
 boot().catch((i) => {
