@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const page = (name) => fs.readFileSync(path.join(HERE, 'pages', name + '.html'), 'utf8');
+/** The page with the run in its title. tiffin keeps a look by the html's hash, so the same html would be judged by an earlier run's. */
+const fresh = (name, run) => page(name).replace('</title>', ` ${run}</title>`);
 
 /** What a tools/call answered, read the way an agent reads it: its text, its structuredContent, and whether it is an error. */
 export function answerOf(r) {
@@ -81,7 +83,7 @@ export const SCENARIOS = [
   {
     id: 'upload-clean', what: 'a page that plays on every screen goes up, and the agent gets its link',
     async run({ call, ctx, run }) {
-      const a = await call('publish_page', { ...base, title: `Night swim ${run}`, html: page('clean') });
+      const a = await call('publish_page', { ...base, title: `Night swim ${run}`, html: fresh('clean', run) });
       ctx.clean = a.id; ctx.cleanLink = a.link;
       return { pass: !a.error && Boolean(a.id) && Boolean(a.link), metrics: { link_in_structured: Boolean(a.sc?.link), devices: Boolean(a.devices), phone: a.devices?.phone?.verdict ?? null, tablet: a.devices?.tablet?.verdict ?? null, web: a.devices?.web?.verdict ?? null }, note: a.error ? a.text.slice(0, 200) : '' };
     },
@@ -89,14 +91,14 @@ export const SCENARIOS = [
   {
     id: 'resend-same', what: 'the same upload sent again (an app that gave up waiting) makes no second page',
     async run({ call, ctx, run }) {
-      const a = await call('publish_page', { ...base, title: `Night swim ${run}`, html: page('clean') });
+      const a = await call('publish_page', { ...base, title: `Night swim ${run}`, html: fresh('clean', run) });
       return { pass: !a.error && Boolean(ctx.clean) && a.id === ctx.clean, metrics: { same_page: a.id === ctx.clean }, note: a.text.split('\n')[0].slice(0, 160) };
     },
   },
   {
     id: 'upload-screens', what: 'a page that spills off a tablet and keeps to a phone column on the web is kept, with advice naming both',
     async run({ call, ctx, run }) {
-      const a = await call('publish_page', { ...base, title: `Tide pools ${run}`, html: page('screens') });
+      const a = await call('publish_page', { ...base, title: `Tide pools ${run}`, html: fresh('screens', run) });
       ctx.screens = a.id; ctx.screensFixes = { tablet: fixesOn(a, 'tablet').length, web: fixesOn(a, 'web').length };
       const tablet = fixesOn(a, 'tablet'), web = fixesOn(a, 'web');
       return { pass: !a.error && tablet.length > 0 && web.includes('WIDE_COLUMN'), metrics: { phone: a.devices?.phone?.verdict ?? null, tablet_fixes: tablet, web_fixes: web, advice_lines: (a.text.match(/^- /gm) ?? []).length }, note: a.devices ? '' : 'no devices in the answer' };
@@ -104,9 +106,9 @@ export const SCENARIOS = [
   },
   {
     id: 'fix-from-advice', what: 'the agent fixes what the advice named and updates the page: the advice for tablet and web goes away',
-    async run({ call, ctx }) {
+    async run({ call, ctx, run }) {
       if (!ctx.screens) return { pass: false, metrics: {}, note: 'upload-screens made no page' };
-      const a = await call('update_page', { id: ctx.screens, html: page('screens-fixed'), change_description: 'Title fits every screen; the scene fills the width' });
+      const a = await call('update_page', { id: ctx.screens, html: fresh('screens-fixed', run), change_description: 'Title fits every screen; the scene fills the width' });
       const after = { tablet: fixesOn(a, 'tablet').length, web: fixesOn(a, 'web').length };
       return { pass: !a.error && Boolean(a.devices) && ctx.screensFixes.tablet > 0 && after.tablet === 0 && after.web === 0, metrics: { before: ctx.screensFixes, after }, note: a.error ? a.text.slice(0, 200) : '' };
     },
@@ -146,7 +148,7 @@ export const SCENARIOS = [
   {
     id: 'refuse-reach', what: 'a page that reaches a server is refused, and the answer says what it reached',
     async run({ call, ctx, run }) {
-      const a = await call('publish_page', { ...base, title: `Reach ${run}`, html: page('reach') });
+      const a = await call('publish_page', { ...base, title: `Reach ${run}`, html: fresh('reach', run) });
       if (a.id && !a.error) ctx.stray = [...(ctx.stray ?? []), a.id];
       return { pass: a.error && /example\.com|reach/i.test(a.text), metrics: { refused: a.error }, note: a.text.split('\n')[0].slice(0, 200) };
     },
@@ -154,7 +156,7 @@ export const SCENARIOS = [
   {
     id: 'refuse-throws', what: 'a page that throws at its first line is refused, with where it threw',
     async run({ call, ctx, run }) {
-      const a = await call('publish_page', { ...base, title: `Throws ${run}`, html: page('throws') });
+      const a = await call('publish_page', { ...base, title: `Throws ${run}`, html: fresh('throws', run) });
       if (a.id && !a.error) ctx.stray = [...(ctx.stray ?? []), a.id];
       return { pass: a.error && /throws|null|TypeError/i.test(a.text), metrics: { refused: a.error, phone_refuses: (a.devices?.phone?.fixes ?? []).filter((f) => f.refuses).map((f) => f.code) }, note: a.text.split('\n')[0].slice(0, 200) };
     },
@@ -214,8 +216,7 @@ export const SCENARIOS = [
   {
     id: '3d-publish', what: 'a three.js page turned by OrbitControls goes up: the upload\'s look, whose finger is not the preview\'s, refuses nothing',
     async run({ call, ctx, run }) {
-      // The run is in the page: tiffin keeps a look by the html's hash, so the same html would be judged by an earlier run's.
-      const a = await call('publish_page', { ...base, title: `Knot ${run}`, html: page('3d-scene').replace('</title>', ` ${run}</title>`) });
+      const a = await call('publish_page', { ...base, title: `Knot ${run}`, html: fresh('3d-scene', run) });
       if (a.id && !a.error) ctx.knot = a.id;
       const seen = verdicts(a), refuses = Object.values(a.devices ?? {}).flatMap((d) => d?.fixes ?? []).filter((f) => f.refuses).map((f) => f.code);
       const looked = Object.values(seen).every((v) => v && v !== 'unchecked');
