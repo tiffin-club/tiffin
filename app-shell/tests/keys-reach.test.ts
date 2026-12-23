@@ -19,6 +19,13 @@ describe('the keys, with no mouse', () => {
   it('the Lounge\'s turn is a Tab stop', () => {
     expect(leaves).toMatch(/data-at=\{at\} tabIndex=\{0\}/);
   });
+  it('the Lounge just opened, where nothing has the keyboard, turns by the same keys (review 12-23)', () => {
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/pager && !quiet \? stageKeys\(\) : undefined/);
+    const fx = readFileSync(new URL('../web/src/stageKeys.ts', import.meta.url), 'utf8');
+    // Only a key nobody has: one on a card, a button or in a field is its own.
+    expect(fx).toMatch(/e\.target !== document\.body \|\| e\.defaultPrevented/);
+    expect(fx).toMatch(/keyStep\('y', e\.key\)/);
+  });
   it('in Focus, a plain ← → in the app\'s own window turns to the next work, as Ctrl or Cmd with it does', () => {
     expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\)/);
   });

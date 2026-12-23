@@ -12,6 +12,7 @@ import { pressedOn } from './inplace.js';
 import type { Magazine } from './magazine.js';
 import { categoryName } from './category.js';
 import type { Turning } from './turning.js';
+import { stageKeys } from './stageKeys.js';
 
 /** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
 export const AWAY = 96;
@@ -83,6 +84,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); depthOn(q.el, 0); }
   };
   useEffect(() => () => end(), []);
+  useEffect(() => (pager && !quiet ? stageKeys() : undefined), [pager, quiet]);
   const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
     if (e.button !== 0 || !e.isPrimary) return;
     end();
