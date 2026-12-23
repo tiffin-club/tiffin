@@ -233,7 +233,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     await setConnection(env, p.id, b.id, b.on);
     return json({ connections: await listConnections(env, p.id) });
   }
-  if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0), await roomOf(env.DB, p.id, url.searchParams.get('open')))); }
+  if (path === '/api/talk/lines' && request.method === 'GET') { const a = url.searchParams.get('after'); return json(await linesAfter(env.DB, p.id, a === null ? null : Math.max(0, Number(a) || 0), await roomOf(env.DB, p.id, url.searchParams.get('open'), placeOf(env)))); }
   if (path === '/api/talk' && request.method === 'POST') {
     const body = await request.json().catch(() => null);
     const wake = wakeKind(body);
@@ -247,7 +247,7 @@ export async function rails(request: Request, env: TalkEnv, get: Fetch = fetch):
     // The talk is kept as it is said (src/model/lines.ts): the person's words now, the agent's once whole.
     const db = env.DB, win = winOf(request), said = saidOf(body);
     // Each tiffin keeps its own talk: the one of the page open under the curtain, else Home.
-    const room = await roomOf(db, p.id, (body as { open?: unknown }).open);
+    const room = await roomOf(db, p.id, (body as { open?: unknown }).open, placeOf(env));
     if (!wake) await keepLine(db, p.id, win, { who: 'me', ...said }, Date.now(), room);
     const run = async (hear?: (h: Heard) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
       const r = await replied({ ...env, DB: db }, p, body, talk, files, request, get, hear);
