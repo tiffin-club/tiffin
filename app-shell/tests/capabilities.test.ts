@@ -9,6 +9,7 @@ import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
 import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
+import { SCROLL, SCROLL_MOVES } from '../src/connector/scroll.js';
 import { d1 } from './d1.js';
 
 /*
@@ -227,6 +228,29 @@ describe('find_capabilities', () => {
     const line = capabilitiesFor('a moon', undefined, false).rendering!.open_tools as string;
     expect(line).toMatch(/kind motion or 3d.*GSAP.*Playwright/);
     expect(line.length).toBeLessThan(500);
+  });
+
+  it('names the movements a scroll can drive, to choose two or three from (owner 12-23: "a scroll effect" only slides up)', async () => {
+    const eight = ['zoom out', 'scroll snap', 'stacking cards', 'text fill', 'reading progress bar', 'background colour change', 'video scrub', 'image expand'];
+    expect(SCROLL_MOVES.map((m) => m.name)).toEqual(eight);
+    const whole = JSON.parse((await call({ about: 'motion: a mountain railway' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(whole.rendering!.scroll).toEqual(JSON.parse(JSON.stringify(SCROLL)));
+    // Every name is in the plain answer too: the make-page skill asks with no kind.
+    const line = capabilitiesFor('a mountain railway', undefined, false).rendering!.scroll as string;
+    for (const n of eight) expect(line).toContain(n);
+    expect(line).toMatch(/[Tt]wo or three/);
+    expect(line).toContain('"motion:');
+    expect(line.length).toBeLessThan(500);
+    expect(capabilitiesFor('a chair', '3d', false).rendering!.scroll).toBeUndefined();
+    // Names to choose from, never a rule on how a page is made (owner 12-21), and none of it in the frame.
+    expect(JSON.stringify(SCROLL) + line).not.toMatch(/\b(must|never|always)\b/i);
+    expect(SCROLL.how).toMatch(/any other movement, or none, is as welcome/);
+    expect(JSON.stringify(capabilitiesFor('a railway', 'frame', false).frame)).not.toMatch(/stacking cards|video scrub/);
+    // What it says of tiffin holds: the box that scrolls is what the check asks for, and the library plays here.
+    expect(SCROLL.on_tiffin.box).toMatch(/one box inside it.*not the document/);
+    // The short forms were tried and stood still in this layout, in both engines.
+    expect(SCROLL.on_tiffin.css).toMatch(/scroll-timeline on the box, view-timeline on a scene, and timeline-scope[\s\S]*they stood still/);
+    for (const u of SCROLL.on_tiffin.libraries.match(/https:[^\s,)]+/g)!) expect(granted(u), u).toBe(true);
   });
 
   it('says where a subject\'s facts are read, before what a page can load (owner 12-22: the informative editorial had gone)', () => {
