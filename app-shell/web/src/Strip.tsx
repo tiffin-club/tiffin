@@ -69,7 +69,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   leaving?: boolean;
   /** The work that came on stage. */
   onStage?: (id: string) => void;
-  /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
+  /** The Lounge's magazines, in the person's order and without an end (magazine.ts): one of each on stage at a time. */
   magazines?: Magazine<PageInfo>[];
   /** Mine (owner 2026-12-20): a tap opens the work in Focus at once, with no shield to break. */
   tapOpens?: boolean;
@@ -190,17 +190,17 @@ export const Strip = forwardRef<HTMLDivElement, {
     </div>;
   };
   const shown = shelves.filter((s) => s.pages.length);
-  // The Lounge as magazines (magazine.ts; owner 2026-12-20): up and down from one tiffin to the next, across along a
-  // tiffin's chapters, one full screen at a time, turned as the person chose (Leaves.tsx). It never ends (magazine.ts endless).
+  // The Lounge (magazine.ts; owner 12-23): one work a turn, up and down, turned as the person chose (Leaves.tsx). Each tiffin
+  // stands there once a round, on the chapter it opens on; its other chapters are met inside it, in Focus, and on later
+  // rounds. It never ends (magazine.ts endless).
   if (pager) {
     const mags = magazines ?? [];
-    const chapter = (m: Magazine<PageInfo>, p: PageInfo, j: number, first: boolean): Leaf => ({ id: p.id, look: cardLook(p), node: <section className="shelf" aria-label={first && p.id === featured?.id ? 'Featured' : 'Lounge'} data-shelf={first && p.id === featured?.id ? 'featured' : 'lounge'}>
-      {card(p, 'lounge', true)}
-      {m.chapters.length > 1 && <span className="chapter-dots" aria-label={`Chapter ${j + 1} of ${m.chapters.length}`}>{m.chapters.map((c, k) => <i key={c.id} data-on={k === j ? '' : undefined} />)}</span>}
-    </section> });
+    const work = (m: Magazine<PageInfo>, i: number): Leaf => {
+      const p = m.chapters[m.at] ?? m.chapters[0]!, first = i === 0 && p.id === featured?.id;
+      return { id: m.key, look: cardLook(p), node: <section className="shelf" aria-label={first ? 'Featured' : 'Lounge'} data-shelf={first ? 'featured' : 'lounge'}>{card(p, 'lounge', true)}</section> };
+    };
     return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="" data-opening={opening ? '' : undefined}>
-      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} covered={quiet} named="work" leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
-        node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} covered={quiet} named="chapter" leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
+      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} covered={quiet} named="work" leaves={mags.map(work)} />
         : empty}
     </div>;
   }

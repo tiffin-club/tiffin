@@ -21,7 +21,7 @@ const PAGES = {
   plain: ['Plain', '<body style="margin:0;background:#26304a;height:100vh"></body>'],
 };
 /** The Lounge's card on screen and the page playing in it; the page in Focus, the card's own frame grown into it or Focus's own; all that Focus has loaded. */
-const LEAF = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] .leaves[data-way="across"] > .leaf[data-rel="0"] ';
+const LEAF = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] ';
 const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]', LOADED = '.player-stage iframe, .card-live[data-focus]';
 const browser = await chromium.launch();
 /** How long a page has to be back at rest: a slide its 360 ms, paper as slow as its way is long, at most 900 (fold.ts settleMs). */
@@ -52,7 +52,7 @@ try {
     const one = (when) => app.waitForFunction((q) => document.querySelectorAll(q).length === 1, LOADED, { timeout: 2000 }).catch(async () => bad(`${when} these stay loaded: ${await loaded()}`));
     /** Where the page in Focus stands: slid (its transform), or folded (what of its leaf still lies flat). */
     const pose = () => app.evaluate((q) => { const c = getComputedStyle(document.querySelector(q)); return `${c.transform} ${c.clipPath}`; }, FOCUSED);
-    const cards = () => app.evaluate(() => [...document.querySelectorAll('.card-live')].map((f) => { const leaf = f.closest('.leaf'), row = leaf.parentElement.closest('.leaf'); return `${new URL(f.src).pathname.slice(6)} ${row.dataset.rel},${leaf.dataset.rel}`; }).sort());
+    const cards = () => app.evaluate(() => [...document.querySelectorAll('.card-live')].map((f) => { return `${new URL(f.src).pathname.slice(6)} ${f.closest('.leaf').dataset.rel}`; }).sort());
     const cardOn = () => app.evaluate((q) => document.querySelector(q)?.dataset.page, LEAF + '.card');
     const enter = async (id) => {
       await touch('touchStart', 195, 422); await app.waitForTimeout(1000); await touch('touchEnd');
@@ -63,9 +63,9 @@ try {
     /** How many frames of its own loop a page got in half a second. */
     const runs = async (f) => { const a = await f.evaluate(() => window.__frames); await app.waitForTimeout(500); return (await f.evaluate(() => window.__frames)) - a; };
 
-    // 1. At rest on the Lounge two pages are loaded, the card's on screen and the next tiffin's down, and only the first runs.
+    // 1. At rest on the Lounge two pages are loaded, the card's on screen and the next one down, and only the first runs.
     const rest0 = await cards();
-    if (rest0.join() !== 'heavy 0,0,heavy 1,0') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
+    if (rest0.join() !== 'heavy 0,words 1') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
     if ((await loaded()).length) bad('a page is loaded in Focus\'s place, out of Focus: ' + (await loaded()));
     const waiting = await (await app.locator('.leaves[data-way="down"] > .leaf[data-rel="1"] .card-live').elementHandle()).contentFrame();
     const playing = await (await app.locator(LIVE).elementHandle()).contentFrame();
@@ -125,7 +125,7 @@ try {
 
     // 5. The words on the stage are not selected by a press and drag, on their card or in Focus; the mark of the stage goes in Focus and is back out of it.
     if ((await cardOn()) !== 'heavy') bad('Focus closed on the card of ' + (await cardOn()));
-    await pull([320, 422], [80, 422]); await touch('touchEnd');
+    await pull([195, 600], [195, 200]); await touch('touchEnd');
     await app.waitForFunction((q) => document.querySelector(q)?.dataset.page === 'words', LEAF + '.card', { timeout: 4000 }).catch(() => bad('a swipe did not bring the long read\'s card'));
     await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 5000 });
     await app.waitForTimeout(600);
@@ -156,7 +156,7 @@ try {
     if (!(await marked())) bad('out of Focus the page is not on the stage again');
 
     // 6. A finger taken away mid-drag on the Lounge is put back too, never turned.
-    await pull([320, 422], [80, 422]);
+    await pull([195, 600], [195, 200]);
     await touch('touchCancel');
     await app.waitForTimeout(1200);
     if ((await cardOn()) !== 'words') bad(`a cancelled drag turned the Lounge to ${await cardOn()}`);

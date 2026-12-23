@@ -66,21 +66,18 @@ try {
   // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
   if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
-  // The Lounge as magazines (magazine.ts): a turn across (the wheel, as a swipe) moves one chapter along the tiffin, by paper
-  // unless chosen otherwise, and never turns the cube to Mine; a turn down goes on to the next tiffin, and the Lounge has no end.
+  // The Lounge (magazine.ts): one work a turn, up and down, by paper unless chosen otherwise, and it has no end. A turn
+  // across (the wheel, as a swipe) moves nothing there, and never turns the cube to Mine.
   {
-    const LS = '.face[data-face="lounge"] .strip[data-pager] .leaves[data-way="down"] > .leaf[data-rel="0"] .leaves[data-way="across"]';
-    const at = () => app.locator(LS).evaluate((s) => Number(s.dataset.at)).catch(() => fail('the Lounge is not a pager'));
-    if ((await app.locator(LS).getAttribute('data-turn')) !== 'paper') fail('the Lounge does not turn by paper by default');
-    const b = await app.locator(LS).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    const DOWN = '.face[data-face="lounge"] .strip[data-pager] > .leaves[data-way="down"]';
+    const at = () => app.locator(DOWN).evaluate((s) => Number(s.dataset.at)).catch(() => fail('the Lounge is not a pager'));
+    if ((await app.locator(DOWN).getAttribute('data-turn')) !== 'paper') fail('the Lounge does not turn by paper by default');
+    const b = await app.locator(DOWN).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await app.mouse.wheel(b.width, 0); await app.waitForTimeout(1200);
-    if ((await at()) !== 1) fail(`a turn across did not move one work along the Lounge (${await at()})`);
+    if ((await at()) !== 0) fail(`a turn across moved along the Lounge (${await at()})`);
     if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a turn across turned the cube');
-    await app.waitForTimeout(500); await app.mouse.wheel(-b.width, 0); await app.waitForTimeout(1200);
-    if ((await at()) !== 0) fail(`a turn back did not come back to the first work (${await at()})`);
-    const DOWN = '.face[data-face="lounge"] .strip[data-pager] .leaves[data-way="down"]';
     await app.waitForTimeout(500); await app.mouse.wheel(0, b.height); await app.waitForTimeout(1400);
-    if ((await app.locator(DOWN).evaluate((s) => Number(s.dataset.at))) !== 1) fail('a turn down did not go on to the next tiffin: the Lounge ended');
+    if ((await at()) !== 1) fail('a turn down did not go on to the next work: the Lounge ended');
     await app.waitForTimeout(500); await app.mouse.wheel(0, -b.height); await app.waitForTimeout(1400);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });

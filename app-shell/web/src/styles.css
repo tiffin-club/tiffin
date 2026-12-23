@@ -1335,12 +1335,9 @@ body[data-player-full] { overflow: hidden; }
 /* P1-4: the Lounge's turn takes the keys once Tab reaches it, and shows it. */
 .leaves:focus { outline: none; }
 .leaves:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -4px; }
-.chapter-dots { position: absolute; z-index: 3; left: 50%; translate: -50% 0; bottom: calc(var(--safe-bottom) + 10px); display: flex; gap: 5px; pointer-events: none; }
-.chapter-dots i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .38); }
-.chapter-dots i[data-on] { width: 16px; background: rgba(255, 255, 255, .92); }
 /* The turn's buttons, for a mouse: works up and down at the right edge, chapters either side of their dots. */
 .turns { position: absolute; z-index: 5; display: none; color: #fff; }
-@media (hover: hover) and (pointer: fine) and (min-width: 720px) { .turns { display: flex; } .chapter-dots { bottom: calc(var(--safe-bottom) + 20px); } }
+@media (hover: hover) and (pointer: fine) and (min-width: 720px) { .turns { display: flex; } }
 .turns button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; transition: background-color 160ms var(--ease), opacity 160ms var(--ease); }
 .turns button:hover { background: rgba(255, 255, 255, .12); }
 .turns button:disabled { opacity: .28; background: none; }
@@ -1388,7 +1385,6 @@ body[data-player-full] { overflow: hidden; }
 /* The card stays above its frame for the Lounge's press; in Focus every touch is the page's (a link in it, a game's tap). */
 .slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }
 .slot:has(> .card-live[data-focus])::before, .slot:has(> .card-live[data-focus])::after { content: none; }
-.shelf:has(.card-live[data-focus]) > .chapter-dots { visibility: hidden; }
 .slot[data-hero]::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); pointer-events: none; transition: opacity 360ms var(--ease); }
 /* The name and the page's own words (InPlace.tsx data-own). Until the page has told where its words are, and while the name is read
    over them, the shade is deep enough to hold them back; then what lies on them, or says the page's name again, makes room. The tap

@@ -6,9 +6,8 @@ const read = (p: string): string => readFileSync(new URL(`../web/src/${p}`, impo
 const leaves = read('Leaves.tsx'), strip = read('Strip.tsx'), css = read('styles.css');
 
 describe('the Lounge turned with a mouse', () => {
-  it('has a button each way for its works and for a work\'s chapters, on the one on stage alone', () => {
+  it('has a button each way for its works, on the one on stage alone', () => {
     expect(strip).toMatch(/way="down".*? named="work"/);
-    expect(strip).toMatch(/way="across".*? named="chapter"/);
     expect(leaves).toMatch(/\{named && n > 1 && parent === 0 && <span className="turns"/);
     expect(leaves).toMatch(/aria-label=\{`\$\{word\} \$\{named\}`\}/);
     expect(leaves).toMatch(/disabled=\{end\}/);

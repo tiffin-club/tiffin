@@ -28,7 +28,7 @@ const fixtures = async (ctx) => {
   });
 };
 /** The Lounge's card on screen, its page playing in place (InPlace.tsx), and the page in Focus: the card's own frame grown into it, or Focus's. */
-const LEAF = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] .leaves[data-way="across"] > .leaf[data-rel="0"] ';
+const LEAF = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] ';
 const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]';
 /** A page and its finger: real touches, by the browser's own input. */
 const hand = async (ctx, p) => {
@@ -150,7 +150,7 @@ try {
   if ((await chrome()) !== 'on') fail('entering Focus did not show the way out');
   await chromeOff();
   await app.waitForTimeout(400);
-  const gone = await app.evaluate((leaf) => ['.header', leaf + '.card-name', leaf + '.chapter-dots'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }), LEAF);
+  const gone = await app.evaluate((leaf) => ['.header', leaf + '.card-name'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }), LEAF);
   if (gone.some((v) => v !== 'hidden' && v !== 'none')) fail('the chrome is still there in focus: ' + gone);
   const seenMarks = await app.evaluate(() => ['.rail', '.place'].map((q) => getComputedStyle(document.querySelector(q)).opacity));
   if (seenMarks.some((o) => o !== '0')) fail('the rail or the page\'s place still shows over the page: ' + seenMarks);
@@ -274,8 +274,8 @@ try {
   // The load that Restart began hears the finger anew.
   await inside.evaluate(() => { window.__heard = 0; for (const k of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'click']) addEventListener(k, () => { window.__heard++; }, { capture: true, passive: true }); });
 
-  // 4. The close leads out, and the page goes back into its card and is told its box there again. The same drags are the app's now: up to
-  //    the next tiffin, sideways to the next chapter, and the game hears none of them.
+  // 4. The close leads out, and the page goes back into its card and is told its box there again. The same drags are the app's now: up and
+  //    down the Lounge, nothing sideways, and the game hears none of them.
   await chromeOff(); await reveal();
   await app.locator('.focus-exit').click();
   await isOut('the close', 'pg_steer');
@@ -294,9 +294,13 @@ try {
   await app.waitForFunction(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at === '1', null, { timeout: 4000 }).catch(() => fail('out of focus an upward drag did not go on to the next tiffin'));
   await sweep([mid[0], mid[1] - 200], [mid[0], mid[1] + 200]);
   await app.waitForFunction(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at === '0', null, { timeout: 4000 }).catch(() => fail('out of focus a downward drag did not come back'));
+  // Sideways turns nothing in the Lounge (owner 12-23); the tiffin's next chapter is the next round's work, a turn further down.
   await sweep([mid[0] + 120, mid[1]], [mid[0] - 120, mid[1]]);
-  await app.waitForFunction((q) => document.querySelector(q)?.dataset.page === 'pg_first', LEAF + '.card', { timeout: 4000 }).catch(() => fail('out of focus a sideways drag did not go on to the next chapter'));
-  if (await focused() || (await pagerAt()) !== 0) fail('a drag along the Lounge did more than turn it');
+  await app.waitForTimeout(900);
+  if ((await cardOn()) !== 'pg_steer' || (await pagerAt()) !== 0) fail('out of focus a sideways drag turned the Lounge');
+  await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
+  await app.waitForFunction((q) => document.querySelector(q)?.dataset.page === 'pg_first', LEAF + '.card', { timeout: 4000 }).catch(() => fail('out of focus an upward drag did not go on to the next work'));
+  if (await focused() || (await pagerAt()) !== 1) fail('a drag along the Lounge did more than turn it');
   await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 5000 });
   // A finger that stays down a while after it broke through is still the press that led in, the first time in on this page.
   const next = await (await app.locator(LIVE).elementHandle()).contentFrame();
