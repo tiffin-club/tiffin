@@ -9,7 +9,7 @@ import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
 import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
-import { pages } from './page/bundle.js';
+import { loungeSince, pages } from './page/bundle.js';
 import { tiffins } from './track/align.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { making, runMake } from './page/make.js';
@@ -31,6 +31,7 @@ import { stores } from './store/routes.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { coverMissing } from './page/covers.js';
+import { loopsMissing } from './page/loop.js';
 import { connector } from './connector/routes.js';
 import { finishWith } from './connector/mcp.js';
 import { runDrop } from './connector/uploads.js';
@@ -69,7 +70,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -189,7 +190,11 @@ export default {
     // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
     if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', () => coverMissing(env)).then((c) => { if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
+    // Then, once no cover is waiting, Lounge pages that move are given their moving covers, a few a tick (src/page/loop.ts).
+    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { c, l: c.left || c.down ? null : await loopsMissing(env, loungeSince(env)) }; }).then((r) => {
+      if (r && (r.c.shot.length || r.c.failed.length || r.c.down)) console.log(JSON.stringify({ event: 'covers', shot: r.c.shot.length, failed: r.c.failed, left: r.c.left, ...(r.c.down ? { down: r.c.down } : {}) }));
+      if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
+    }));
     // Uploads whose look was put off by the day's C-Side budget are played once the day has room, oldest first (src/page/due.ts).
     if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).

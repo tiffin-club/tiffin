@@ -1355,6 +1355,10 @@ body[data-player-full] { overflow: hidden; }
 /* Two portrait tiles a row on a phone, more as the screen widens: a page is phone-shaped, so its whole front shows. */
 .maker-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 20px 12px; }
 .maker-works .card { aspect-ratio: 3 / 4; border-radius: 16px; }
+.card-loop, .card-loop img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.card-loop img { object-fit: cover; object-position: center top; opacity: 0; transition: opacity 240ms cubic-bezier(.22, 1, .36, 1); }
+.card-loop img[data-drawn] { opacity: 1; }
+.card-loop:has(img)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
 .maker-works .card-name { font-size: 13px; line-height: 18px; font-weight: 500; }
 /* A pin (CONTEXT.md Pin): on the maker's own page a 44 px switch at the tile's top right, its disc filled when pinned; on
    anyone else's page only a pinned tile wears it, still. The disc is tiffin's chrome over the work's cover. */

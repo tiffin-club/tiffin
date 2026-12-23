@@ -2,6 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Eye, Followers, Fork, Pin, Works } from './icons.js';
+import { Loop } from './Loop.js';
 import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
 
@@ -21,7 +22,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
   useEffect(() => backCloses(onClose), []);
-  const line: (PageInfo & { pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
+  const line: (PageInfo & { loop?: string; pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
   // The pin turns at once; the page is asked again so the pinned stand first and a fourth lets the oldest go.
   const pin = (id: string, on: boolean): void => {
     setM((x) => x && { ...x, pages: x.pages.map((q) => (q.id === id ? { ...q, pinned: on || undefined } as typeof q : q)) });
@@ -49,7 +50,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
     </header>
     {m === null ? <p className="maker-none">This maker's page is not open.</p> : m && <div className="maker-works">
       {line.map((p) => <div key={p.id} className="slot">
-        <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)} />
+        <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.loop && <Loop src={p.loop} />}</button>
         {m.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
           : p.pinned && <span className="maker-pin" aria-label="Pinned"><span><Pin on /></span></span>}
         {((t) => <span className="card-name">{t.name}{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}

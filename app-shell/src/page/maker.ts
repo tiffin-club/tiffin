@@ -1,5 +1,6 @@
 import { HELD } from './report.js';
 import { shownName, shownPicture } from '../account/shown.js';
+import { LOOP_FILE } from './loop.js';
 
 /**
  * A maker's public page (owner 2026-12-20, final spec: a tap on an author's name opens their @name page): the name and picture
@@ -14,7 +15,7 @@ export async function madeByOf(db: D1Database, pageId: string): Promise<string |
   return who?.made_by ?? null;
 }
 
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
 
 /** How many works a maker pins to the top of their page. */
 export const PINS = 3;
@@ -24,15 +25,15 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
   if (!who.made_by) return null;
   const person = await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(who.made_by).first<{ name: string; picture: string }>();
   if (!person?.name) return null;
-  const rows = (await db.prepare(`SELECT id, title, color, cover, pinned_at FROM pages WHERE made_by = ? AND lounge_at IS NOT NULL AND lounge_at >= ? AND place = ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND id NOT IN (${HELD}) ORDER BY pinned_at IS NULL, pinned_at DESC, lounge_at DESC LIMIT 60`)
-    .bind(who.made_by, since, place).all<{ id: string; title: string; color: string; cover: string | null; pinned_at: number | null }>()).results;
+  const rows = (await db.prepare(`SELECT id, title, color, cover, loop, pinned_at FROM pages WHERE made_by = ? AND lounge_at IS NOT NULL AND lounge_at >= ? AND place = ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND id NOT IN (${HELD}) ORDER BY pinned_at IS NULL, pinned_at DESC, lounge_at DESC LIMIT 60`)
+    .bind(who.made_by, since, place).all<{ id: string; title: string; color: string; cover: string | null; loop: string | null; pinned_at: number | null }>()).results;
   const ids = rows.map((r) => r.id);
   const count = async (table: 'page_views' | 'kept_pages'): Promise<number> => ids.length
     ? ((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE page_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).first<{ n: number }>())?.n ?? 0) : 0;
   const [views, remixes, followers, following] = await Promise.all([count('page_views'), count('kept_pages'),
     db.prepare('SELECT COUNT(*) AS n FROM follows WHERE maker_id = ?').bind(who.made_by).first<{ n: number }>().then((r) => r?.n ?? 0),
     viewer ? db.prepare('SELECT 1 FROM follows WHERE person_id = ? AND maker_id = ?').bind(viewer, who.made_by).first() : null]);
-  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
+  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.loop ? { loop: `/play/${r.id}/${LOOP_FILE}?v=${r.loop}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
 }
 
 /**
