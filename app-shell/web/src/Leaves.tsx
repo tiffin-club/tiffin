@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type WheelEvent } from 'react';
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
-import { leafPose, letGo, restOf } from './leaf.js';
+import { leafPose, letGo, restOf, stayOn } from './leaf.js';
 import { SLOP } from './shield.js';
 import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
 import { beyondOf } from './beyond.js';
@@ -59,12 +59,9 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   const played = playedTurning(turn, still.current);
   const n = leaves.length;
   // The work on stage stays the same work when the list changes under it (a refill, a read moved on).
-  const ids = leaves.map((l) => l.id), onId = useRef<string | undefined>(ids[at]);
-  useLayoutEffect(() => {
-    const i = onId.current ? ids.indexOf(onId.current) : -1;
-    if (i >= 0 && i !== atRef.current) setAt(i); else if (atRef.current > n - 1) setAt(Math.max(0, n - 1));
-  }, [ids.join(' ')]);
-  onId.current = ids[at];
+  // Set as it renders, so no other work is ever drawn or loaded in between (owner 12-23: another work came up by itself).
+  const ids = leaves.map((l) => l.id), [was, setWas] = useState(ids);
+  if (was.join(' ') !== ids.join(' ')) { setWas(ids); const to = stayOn(was, ids, at); if (to !== at) setAt(to); }
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
     const take = (): void => setSize({ w: el.clientWidth || 390, h: el.clientHeight || 844 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { foldAlong, foldOf, mirrorOf, reflectOf, type Pt } from '../web/src/fold.js';
-import { leafPose, letGo, restOf } from '../web/src/leaf.js';
+import { leafPose, letGo, restOf, stayOn } from '../web/src/leaf.js';
 import { SLOP, pressOf } from '../web/src/shield.js';
 
 /*
@@ -107,6 +107,17 @@ describe('how it is played', () => {
     const strip = read('Strip.tsx');
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
     expect(strip).toMatch(/<Leaves turn=\{turn\} way="across" axisOnly onMove=\{onTurn\} start=\{m\.at\}/);
+  });
+  it('keeps the work on stage when the list changes under it (12-23: the feed came in and another work stood there)', () => {
+    expect(stayOn(['a', 'b', 'c'], ['x', 'y', 'c', 'b', 'a'], 1)).toBe(3);
+    expect(stayOn(['a', 'b', 'c'], ['a', 'b', 'c', 'd'], 2)).toBe(2);
+    // Gone from the list: what stands in its place, or the last.
+    expect(stayOn(['a', 'b', 'c'], ['a', 'c'], 1)).toBe(1);
+    expect(stayOn(['a', 'b', 'c'], ['a'], 2)).toBe(0);
+    expect(stayOn(['a'], [], 0)).toBe(0);
+    expect(stayOn([], ['a'], 0)).toBe(0);
+    // Worked out from the list before, as it renders: kept in a ref written in that same render it was always the new list's own.
+    expect(leaves).toMatch(/if \(was\.join\(' '\) !== ids\.join\(' '\)\) \{ setWas\(ids\); const to = stayOn\(was, ids, at\);/);
   });
   it('puts back a drag the system took away, and never turns on it (#570)', () => {
     expect(leaves).toMatch(/onPointerCancel=\{cancel\}/);
