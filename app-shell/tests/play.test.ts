@@ -114,4 +114,11 @@ describe('the app serves it', () => {
     expect(page.headers.get('strict-transport-security')).toContain('max-age=31536000');
     expect(page.headers.get('x-frame-options')).toBeNull();
   });
+  it('a plugin\'s installer and files carry the public hardening too, found or not', async () => {
+    const env = { ASSETS, APP_ORIGIN: 'https://hermes.tiffin.club', PLACE: 'hermes' } as never;
+    for (const [path, status] of [['/hermes/install.sh', 200], ['/hermes/tiffin/plugin.yaml', 200], ['/claude/install.sh', 200], ['/claude/tree.json', 200], ['/hermes/none', 404], ['/claude/none', 404]] as const) {
+      const r = await handle(new Request('https://hermes.tiffin.club' + path), env);
+      expect([path, r.status, r.headers.get('strict-transport-security'), r.headers.get('x-frame-options'), r.headers.get('x-content-type-options')]).toEqual([path, status, 'max-age=31536000; includeSubDomains; preload', 'DENY', 'nosniff']);
+    }
+  });
 });
