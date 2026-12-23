@@ -91,7 +91,7 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
 
 export const api = {
   /** The person's own signals (src/marks/signals.ts): none when signed out or when the server could not be asked. */

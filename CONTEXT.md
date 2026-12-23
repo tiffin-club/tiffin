@@ -349,6 +349,11 @@ is where it was; a finger to the left goes on to the Lounge; up turns to the nex
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
 
+**Loop**:
+Two and a half silent seconds of a Lounge work's opening, laid over its picture on its maker's @name page while the card is
+on screen. Only a work that moves by itself, and whose picture tiffin shot, has one; a picture its maker chose stays as it is.
+_Avoid_: preview video, trailer
+
 **Pin**:
 A maker's choice of up to three of their Lounge works to stand first on their @name page, the latest pin first; a fourth
 lets the oldest go. Only the maker pins, on their own page; everyone sees the pinned works first (`src/page/maker.ts`).
