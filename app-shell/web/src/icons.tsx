@@ -26,6 +26,8 @@ export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="12" cy="9" r="3.6" /><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5" /></svg>;
+export const Find = (): JSX.Element =>
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg>;
 export const Back = (): JSX.Element =>
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d="M15 5l-7 7 7 7" /></svg>;
 export const Up = (): JSX.Element =>

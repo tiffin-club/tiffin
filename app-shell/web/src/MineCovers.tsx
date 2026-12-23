@@ -4,6 +4,8 @@ import { lastVisit, shelvesOf } from './shelves.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
 import { lineOfCover, pageOfCover } from './mine-open.js';
+import { everyWork, found } from './find.js';
+import { Find } from './icons.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
@@ -17,6 +19,7 @@ import { lineOfCover, pageOfCover } from './mine-open.js';
  * A shelf shows twelve (P1-8, audit 12-21: All was one row 11,571 px wide, its end out of a mouse's reach); a shelf with
  * more opens, by its name, as a grid of pages in Mine's place, turned by a button a page or the arrow keys. A tiffin's
  * chapters are laid out in the same grid (CoverGrid.tsx).
+ * The glass at the shelves' top looks through every work in hand, the Lounge's too (find.ts, review 12-23), in that grid again.
  */
 const SHELF = 12;
 /** The last visit, read once as the app starts (shelves.ts). */
@@ -24,8 +27,8 @@ export const SINCE = lastVisit(localStorage);
 /** The tiffin laid out: one of the covers, or what others sent. */
 const RECEIVED = 'received';
 
-export function MineCovers({ covers, received, looked, stage, awake, here, onCover, onOpen, empty }: {
-  covers: Cover[]; received: PageInfo[];
+export function MineCovers({ covers, received, lounge, looked, stage, awake, here, onCover, onOpen, empty }: {
+  covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
   /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
@@ -41,6 +44,10 @@ export function MineCovers({ covers, received, looked, stage, awake, here, onCov
   const shelves = useMemo(() => shelvesOf(covers, SINCE), [covers]);
   const [open, setOpen] = useState<string | null>(null);
   const [laid, setLaid] = useState<string | null>(null);
+  /** What is looked for; null while nothing is. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const works = useMemo(() => everyWork([...[...covers].sort((a, b) => b.latest - a.latest).flatMap((c) => [...(lineOfCover(c) ?? [pageOfCover(c)])].reverse()) as PageInfo[], ...received], lounge, new Set(covers.filter((c) => c.own).map((c) => c.tr))), [covers, received, lounge]);
+  const hits = useMemo(() => (asked === null ? [] : found(works, asked)), [works, asked]);
   useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
@@ -55,7 +62,7 @@ export function MineCovers({ covers, received, looked, stage, awake, here, onCov
   const sent = laid === RECEIVED && received.length > 0;
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   return <div className="covers">
-    {covers.length || given.length ? <div className="mshelves" inert={Boolean(grid || cover || sent)}>
+    {covers.length || given.length ? <div className="mshelves" inert={Boolean(grid || cover || sent || asked !== null)}>
       {rows.map(([name, list]) => <section key={name} className="mshelf" aria-label={name}>
         <h2 className="mshelf-name">{list.length > SHELF
           ? <button className="mshelf-more tap" type="button" aria-label={`${name}, every one`} onClick={() => setOpen(name)}>{name}<Chevron /></button>
@@ -64,9 +71,11 @@ export function MineCovers({ covers, received, looked, stage, awake, here, onCov
           {list.slice(0, SHELF).map((c) => <Face key={c.key} c={c} />)}
         </div>
       </section>)}
-    </div> : empty}
+    </div> : asked === null && empty}
+    {works.length > 0 && !grid && !cover && !sent && asked === null && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>}
     {grid && <Grid name={grid[0]} list={grid[1]} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => setOpen(null)} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
     {sent && <Grid works name="Received" list={received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) }))} awake={awake} here={here} onBack={() => setLaid(null)} />}
+    {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
   </div>;
 }
