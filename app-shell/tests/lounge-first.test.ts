@@ -75,6 +75,13 @@ describe('the cube between them', () => {
     expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
     expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
   });
+  it('loads the work on screen alone until it has drawn, on a first visit too, where no Lounge was kept to open on (review 12-23)', () => {
+    const strip = read('Strip.tsx');
+    // It hung on `opening`, which is off for a newcomer: their first two works were asked for in the same moment.
+    expect(strip).toMatch(/wait=\{!firstUp\} onDrawn=\{\(\) => setFirstUp\(true\)\}/);
+    // The 4 s it may take run from when there are works, not from an empty stage.
+    expect(strip).toMatch(/if \(!here\) return; const t = setTimeout\(\(\) => setFirstUp\(true\), 4000\)/);
+  });
   it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
     expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railUp \? pick\?\.id : undefined\} onMaker=\{setMaker\} featured=\{featured\}/);
     expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
