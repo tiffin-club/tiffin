@@ -641,6 +641,8 @@ export function App(): JSX.Element {
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
   // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
   const sheet = useRef(false); sheet.current = more || said || sheetOf;
+  // The system's back closes that sheet first, too.
+  useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
     if (!focus) return;
     const esc = (e: KeyboardEvent): void => {
@@ -831,7 +833,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
