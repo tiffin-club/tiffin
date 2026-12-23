@@ -52,8 +52,11 @@ export function holeAt(t: number, reach: number): number {
   return TEAR_FROM + (reach * TEAR_PAST - TEAR_FROM) * e;
 }
 
+/** One step of the work's way through. */
+export type Step = { offset: number; scale: string; translate: string; easing: string };
+
 /** The work coming through, as keyframes of its own scale about the finger (from its middle, in its own pixels): from how far it had sunk, past its size, to rest. */
-export function throughOf(sunk: number, fromMiddle: { x: number; y: number }): Keyframe[] {
-  const at = (s: number, offset: number): Keyframe => ({ offset, scale: String(s), translate: `${(fromMiddle.x * (1 - s)).toFixed(2)}px ${(fromMiddle.y * (1 - s)).toFixed(2)}px`, easing: 'cubic-bezier(.35, 0, .25, 1)' });
+export function throughOf(sunk: number, fromMiddle: { x: number; y: number }): Step[] {
+  const at = (s: number, offset: number): Step => ({ offset, scale: String(s), translate: `${(fromMiddle.x * (1 - s)).toFixed(2)}px ${(fromMiddle.y * (1 - s)).toFixed(2)}px`, easing: 'cubic-bezier(.35, 0, .25, 1)' });
   return [at(sunk, 0), at(PAST, 0.58), at(1, 1)];
 }
