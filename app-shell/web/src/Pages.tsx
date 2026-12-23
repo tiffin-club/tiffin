@@ -681,7 +681,7 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
     })}
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
-    {current && <div className="wait" aria-hidden="true" data-gone={swap?.id === current.id || drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
+    {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-gone={swap?.id === current.id || drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     <div className="line" ref={line} />
   </div>;
 }
