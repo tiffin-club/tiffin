@@ -11,7 +11,7 @@ const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
 
 describe('the ⋯ beside Focus’s ✕', () => {
   it('brings the rail as a tap on the page does', () => {
-    expect(app).toMatch(/<button className="focus-more tap" type="button" aria-label="Show actions" data-on=\{focus && page && !closed \? '' : undefined\}[^\n]*onClick=\{\(\) => \{ setCalled\(true\); setChrome\(true\); \}\}><i><More \/><\/i><\/button>/);
+    expect(app).toMatch(/<button className="focus-more tap" type="button" aria-label="Show actions" data-on=\{focus && page && !closed \? '' : undefined\}[^\n]*onClick=\{\(\) => \{ setCalled\(true\); setChrome\(true\); \}\}><i><Ellipsis \/><\/i><\/button>/);
   });
   it('is there only while the rail is away: hidden by default, faint when the chrome is off or a rail over words waits for a tap', () => {
     expect(css).toMatch(/^\.focus-more \{[^}]*width: 44px; height: 44px;[^}]*opacity: 0; visibility: hidden; pointer-events: none;/m);
