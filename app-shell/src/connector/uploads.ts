@@ -111,7 +111,7 @@ function withUpload(then: Then, id: string, kind: Kind, name: string | null): Re
  * Answers its size and sha256, so the sender can check them against the file it holds, and where the upload carries
  * `then`, how that call went. A call refused keeps the upload, so the agent can fix the page and call again with it.
  */
-export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now(), finish?: Finish, queue?: DropQueue): Promise<Response> {
+export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now(), finish?: Finish, queue?: DropQueue, limit?: Limit): Promise<Response> {
   if (request.method === 'GET' || request.method === 'HEAD') return openUpload(request, r2, id, now);
   if (request.method !== 'PUT' && request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, PUT, POST' } });
   const ptr = ID.test(id) ? await r2.get(KEYS + id) : null;
@@ -121,6 +121,8 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   if (!given || (await hex(given)) !== key) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
   const up = await metaOf(r2, person, id, now);
   if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
+  // By the upload, not the address: one page's many files may come from one sandbox, and many people's sandboxes share one.
+  if (limit && !(await limit.limit({ key: id })).success) return Response.json({ error: 'TOO_MANY' }, { status: 429, headers: { 'retry-after': '60' } });
   // The person's own browser sends it (src/connector/drop.ts): one file at a time, its call made apart from this request.
   const drop = request.headers.get('x-tiffin-drop') === '1';
   if (drop && (await wentOf(r2, id, key, now))?.state === 'playing') return Response.json({ upload_id: id, state: 'playing' });
@@ -146,6 +148,8 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   return Response.json({ ...got, then: { tool: up.meta.then.tool, ...(await finish(person, { ...up.meta.then, args: withUpload(up.meta.then, id, up.meta.kind, up.meta.name) })) } });
 }
 
+/** One of wrangler.toml's [[ratelimits]]; a Worker without it has no limit. */
+export interface Limit { limit(o: { key: string }): Promise<{ success: boolean }> }
 /** Where a drop's call waits for its turn: the runs queue. */
 export interface DropQueue { send(m: DropMsg): Promise<unknown> }
 
