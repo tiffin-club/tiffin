@@ -406,6 +406,12 @@ describe.skipIf(!launch)('the measures, in a real browser', { timeout: 30_000 },
     expect(await voids('<div class="grade" style="position:absolute;inset:0;background:rgba(16,22,20,.2)"></div>')).toEqual([]);
     expect(await voids('<div class="grade" style="position:absolute;inset:0;background:#1F3A3D;mix-blend-mode:multiply;pointer-events:none"></div>')).toEqual([]);
     expect(await voids('<div class="slot" style="width:200px;height:120px;border:1px solid #999"></div>')).toEqual([expect.stringMatching(/^an empty box \(div\.slot, 20\d×12\d/)]);
+    // Sticker Pack (12-23) was refused for the soft shapes drifting behind it: round, and marked as decoration by the page.
+    const blob = (radius: string, hidden = ' aria-hidden="true"'): string => `<div${hidden}><span class="blob" style="display:block;width:200px;height:120px;background:#fcf1d8;border-radius:${radius}"></span></div>`;
+    for (const r of ['62% 38% 46% 54% / 55% 41% 59% 45%', '55% 45% 35% 65% / 62% 38% 55% 45%', '50%', '200px']) expect(await voids(blob(r)), r).toEqual([]);
+    // Either alone is not enough: a round box no one marked is a picture's place, and a marked box with corners is a slab.
+    expect(await voids(blob('50%', ''))).toEqual([expect.stringMatching(/^an empty box \(span\.blob/)]);
+    expect(await voids(blob('24px'))).toEqual([expect.stringMatching(/^an empty box \(span\.blob/)]);
     expect(await voids('<div class="slab" style="width:200px;height:200px;background:#222"></div>')).toEqual([expect.stringMatching(/^an empty box \(div\.slab/)]);
   });
   it('the three pages made for the tests are clean', async () => {

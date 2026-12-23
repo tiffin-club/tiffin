@@ -123,13 +123,17 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
  * and nothing painted inside it (a band drawn of painted parts is a drawing, not a void), and not see-through (a
  * translucent slab is a shade laid over something, as a carousel dims its far cards; so is a fill seen through by its own
  * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17), and not inside a box
- * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). A picture that did not load and a
+ * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). Nor is a
+ * round shape in what the page marks as decoration (aria-hidden, its corners taking nine tenths of each side: Sticker
+ * Pack's soft shapes behind the work, 12-23). A picture that did not load and a
  * canvas that never drew are GEOMETRY's (src/make/geometry.ts).
  * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
  */
 export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
   function name(e){return e.tagName.toLowerCase()+(e.id?'#'+e.id:e.classList[0]?'.'+e.classList[0]:'')}
   function at(e){var b=e.getBoundingClientRect();return ' ('+name(e)+', '+e.offsetWidth+'\u00d7'+e.offsetHeight+' at '+Math.round(b.left)+','+Math.round(b.top)+')'}
+  function round(s,w,h){var c=['TopLeft','TopRight','BottomRight','BottomLeft'].map(function(k){var v=s['border'+k+'Radius'].split(' ');return [w,h].map(function(z,i){var x=v[i]||v[0];return /%/.test(x)?parseFloat(x)/100:parseFloat(x)/z})});
+    return [c[0][0]+c[1][0],c[3][0]+c[2][0],c[0][1]+c[3][1],c[1][1]+c[2][1]].every(function(x){return x>=.9})}
   var FULL='img,svg,canvas,video,picture,iframe,object,embed',boxes=[];
   document.querySelectorAll('body *').forEach(function(e){if(out.length>5||!(e instanceof HTMLElement)||e.matches(FULL+',script,style,html,body'))return;
     var w=e.offsetWidth,h=e.offsetHeight;if(w<120||h<80||w*h>W*H*.9)return;
@@ -137,6 +141,7 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
     function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
     if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
     for(var up=e.parentElement;up;up=up.parentElement){if(parseFloat(getComputedStyle(up).opacity)===0)return}
+    if(e.closest('[aria-hidden="true"]')&&round(s,w,h))return;
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
     if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
   return out.slice(0,6)})()`;

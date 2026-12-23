@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-23: a round shape the page marks as decoration is no longer called an empty box
+
+**Why.** "Sticker Pack", handed over from claude.ai as it was, was refused for "an empty box". The boxes were four soft
+round shapes drifting behind the work, in a layer the page marks as decoration (`aria-hidden="true"`). They hold nothing
+because there is nothing for them to hold.
+
+**What changes.** A flat fill is not called an empty box where both are true: it is in something marked
+`aria-hidden="true"`, and its corners take nine tenths or more of each side, so it is a round shape and no box (`VOIDS`,
+`app-shell/src/make/critic.ts`). A round shape the page does not mark, and a marked box with corners, are named as before.
+
+**Effect.** Sticker Pack is no longer refused for them. A refusal kept from before is not reused (`LOOK_VERSION`). Pages
+already up are unchanged.
+
 ## 2026-12-23: a page that lets its pointer go is no longer refused for the look's own finger
 
 **Why.** The look drags a finger made of events across the page, and the browser knows no pointer of its id. Three's

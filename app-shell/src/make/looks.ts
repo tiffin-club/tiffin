@@ -10,7 +10,7 @@ import type { Devices } from './devices.js';
  * slow that once is played again tomorrow; a kept page's look, 30 days. Bump LOOK_VERSION whenever what the look
  * measures or what the gates decide changes, so no result kept under the old rule is reused.
  */
-export const LOOK_VERSION = 'look-2026-12-23b-release';
+export const LOOK_VERSION = 'look-2026-12-23c-round';
 export const KEPT_MS = 30 * 24 * 3600_000, REFUSED_MS = 24 * 3600_000;
 
 export interface Looked { faults: Fault[]; looked: boolean; gates: Gates; devices?: Devices }
