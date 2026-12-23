@@ -812,6 +812,8 @@
   ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "mousemove", "touchstart", "touchmove", "touchend", "click", "dblclick", "auxclick"].forEach(function(k) {
     var press = /click$/.test(k), move = /move$/.test(k);
     ADD.call(window, k, function(e) {
+      // The page's own (el.click() as it starts, an event it dispatches) is no person's press: it is the page's to have.
+      if (e.isTrusted === false) return;
       if (k === "pointerdown") { px = e.clientX; py = e.clientY; }
       if (!looked(move)) return;
       e.stopImmediatePropagation();

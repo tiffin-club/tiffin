@@ -22,7 +22,8 @@
  *   with no buffer, or the face's main canvas (its largest, over 40% of the screen) left see-through: nothing was drawn
  *   (staging 2026-12-16: a 3D page whose first frame threw showed only its CSS gradient); see-through is read again at
  *   the canvas's own pixels before it is said, since a 48 by 48 sample misses thin lines (staging 2026-12-21). Any other see-through canvas
- *   is a layer (grain, dust, a HUD over a scene) and is left alone. A WebGL canvas can be read because the look makes
+ *   is a layer (grain, dust, a HUD over a scene) and is left alone. A scene that starts late is waited for first, as
+ *   CANVAS_FLAT is (LATE_FRAMES). A WebGL canvas can be read because the look makes
  *   the page keep its buffer.
  * - CANVAS_SCALE: the main canvas's buffer under nine tenths of its box at the phone's pixel ratio (up to 2): the
  *   300 by 150 default stretched over the screen. 'px' starts "main canvas: ".
@@ -63,6 +64,13 @@ export const TEXT_WALL = 480;
  */
 export const ELSEWHERE_SAID = /\b(open|view|play|use|run|try|visit|launch)\s+(this|it|the\s+(page|site|demo|work|experience|app))\s+(on|from|in)\s+(a|your|the)\s+(computer|desktop|laptop|pc|mac)\b|\b(desktop|computer)[- ]only\b|\b(switch|come\s+back)\s+(to|on)\s+(a\s+)?(desktop|computer|laptop)\b|\b(isn'?t|is\s+not|not)\s+(yet\s+)?(supported|available)\s+(on|in|for)\s+(this|your)\s+(device|phone|browser|mobile)\b|\b(this|your)\s+(browser|device|phone)\s+(is\s+not|isn'?t)\s+supported\b|(컴퓨터|데스크톱|데스크탑|PC)(에서|로)\s*(열|보|접속|실행|이용)/i;
 
+/**
+ * How long a canvas that shows nothing yet is waited for before it is called undrawn. By frames first: Gaussian splats light
+ * up at about their 20th frame and stand whole by the 40th, which a phone draws in under a second and the look's box, with
+ * no GPU and every screen playing at once, in 8 to 11 (12-23). A page that never draws costs one second where frames come fast.
+ */
+export const LATE_FRAMES = 60, LATE_MS = 10_000;
+
 /** What the geometry found wrong on one screen. */
 export interface Defect { kind: string; selector: string; px: string; css: string; at: string }
 
@@ -91,6 +99,11 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       if(ok.test(s.overflowY)){r.top=Math.max(r.top,c.top);r.bottom=Math.min(r.bottom,c.bottom)}}
     r.width=r.right-r.left;r.height=r.bottom-r.top;return r.width>0&&r.height>0?r:null}
   var POS=['position','top','right','bottom','left','width','transform'];
+  /* a scene that starts late (a model, splats, shaders) is waited for before it is called undrawn: LATE_FRAMES of the page's own frames, or LATE_MS where frames come slowly; once for the page, and not where it threw */
+  var gone=window.__tiffinLate||(window.__tiffinLate={n:0,ms:0});
+  while(gone.n<${LATE_FRAMES}&&gone.ms<${LATE_MS}&&!(window.__tiffinErrs||[]).length&&anyUndrawn()){
+    await new Promise(function(r){var t0=performance.now(),k=0,done=false;function end(){if(done)return;done=true;gone.n+=k;gone.ms+=performance.now()-t0;r()}
+      setTimeout(end,1000);requestAnimationFrame(function f(){k++;if(k>=15||performance.now()-t0>=500)end();else if(!done)requestAnimationFrame(f)})})}
   var texts=[],tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
   while((n=tw.nextNode())&&texts.length<400){var t=n.textContent.replace(/\\s+/g,' ').trim(),el=n.parentElement;
     if(!t||!el||/^(SCRIPT|STYLE|NOSCRIPT|TITLE)$/.test(el.tagName)||!live(el))continue;
@@ -146,8 +159,28 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       var own=[].some.call(o.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()})||/^(IMG|SVG|VIDEO|PICTURE|IFRAME)$/i.test(o.tagName)||(!/rgba\(0, 0, 0, 0\)|transparent/.test(t.backgroundColor)&&!/rgba\([^)]*,\s*0?\.\d+\)/.test(t.backgroundColor));
       if(!own)return;var v=inter(o.getBoundingClientRect(),cx);if(v)got+=area(v)});
     return got>=.2*area(cx)}
-  var dpr=Math.min(window.devicePixelRatio||1,2),heart=null,most=.4*W*H;
-  document.body.querySelectorAll('canvas').forEach(function(e){if(!live(e))return;var v=inter(clipTo(e,e.getBoundingClientRect(),false)||{left:0,top:0,right:0,bottom:0},VIEW);if(v&&area(v)>=most){most=area(v);heart=e}});
+  var dpr=Math.min(window.devicePixelRatio||1,2),heart=null;
+  function findHeart(){heart=null;var most=.4*W*H;document.body.querySelectorAll('canvas').forEach(function(e){if(!live(e))return;var v=inter(clipTo(e,e.getBoundingClientRect(),false)||{left:0,top:0,right:0,bottom:0},VIEW);if(v&&area(v)>=most){most=area(v);heart=e}})}
+  /* a canvas with a buffer that shows nothing, or one tone at its centre: [kind, px, css], or null where it is drawn */
+  function undrawn(e,b){var main=e===heart;
+    /* see-through at 48 by 48 is read once more at its own pixels: thin lines (a title's rules) fall between the samples */
+    var inked=function(e){var f=document.createElement('canvas');f.width=e.width;f.height=e.height;var g=f.getContext('2d',{willReadFrequently:true});try{g.drawImage(e,0,0);var a=g.getImageData(0,0,f.width,f.height).data;for(var i=3;i<a.length;i+=4)if(a[i]>8)return true}catch(x){return true}return false};
+    /* drawn in lines a few pixels wide on a ground of one tone: read at its own pixels (every third), the centre half or all of it, it has 0.5% of them 16 or more off the ground's luma */
+    var lined=function(e,all){var w=e.width,h=e.height,x0=all?0:w>>2,y0=all?0:h>>2,f=document.createElement('canvas');f.width=all?w:w>>1;f.height=all?h:h>>1;var g=f.getContext('2d',{willReadFrequently:true}),a;try{g.drawImage(e,-x0,-y0);a=g.getImageData(0,0,f.width,f.height).data}catch(x){return false}
+      var hi=new Array(256).fill(0),n=0,i,l;for(i=0;i<a.length;i+=12){hi[Math.round(.2126*a[i]+.7152*a[i+1]+.0722*a[i+2])]++;n++}var c=0,med=0;while(med<255&&(c+=hi[med])<n/2)med++;
+      for(c=0,l=0;l<256;l++)if(Math.abs(l-med)>=16)c+=hi[l];return c>=.005*n};
+    var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
+    try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
+    if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
+      if(u&&d[3]>200&&!lined(e,true)){return ['CANVAS_BLANK',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display'])]}
+      if(main&&u&&d[3]<=8&&!inked(e)){return ['CANVAS_BLANK','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display'])]}
+      if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
+        vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
+        if(q<=6&&!backdrop(e,b)&&!lined(e,false))return ['CANVAS_FLAT','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','']}}
+    return null}
+  function anyUndrawn(){findHeart();return [].some.call(document.body.querySelectorAll('canvas'),function(e){var b=e.getBoundingClientRect();
+    return b.width>=120&&b.height>=120&&e.width&&e.height&&live(e)&&inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW)&&undrawn(e,b)})}
+  findHeart();
   document.body.querySelectorAll('img,video,canvas,svg,picture,iframe').forEach(function(e){if(!live(e))return;var b=e.getBoundingClientRect(),v=inter(clipTo(e,b,false)||{left:0,top:0,right:0,bottom:0},VIEW);if(!v)return;
     if(e.tagName==='IMG'&&e.getAttribute('src')&&e.complete&&!e.naturalWidth){add('IMG_BROKEN',e,e.alt,Math.round(b.width)+'×'+Math.round(b.height)+'px of nothing',st(e,['width','height','object-fit']));return}
     if(e.tagName==='CANVAS'&&b.width>=120&&b.height>=120){
@@ -155,20 +188,7 @@ export const GEOMETRY = (face: 'front' | 'back'): string => `(async function(fac
       /* the face's heart, its largest canvas over 40% of the screen: drawn at the phone's pixels, drawn at all, and not one tone */
       var main=e===heart;
       if(main&&(e.width<.9*b.width*dpr||e.height<.9*b.height*dpr))add('CANVAS_SCALE',e,'','main canvas: '+e.width+'×'+e.height+' of buffer for '+Math.round(b.width)+'×'+Math.round(b.height)+' at dpr '+dpr,st(e,['width','height']));
-      /* see-through at 48 by 48 is read once more at its own pixels: thin lines (a title's rules) fall between the samples */
-      var inked=function(e){var f=document.createElement('canvas');f.width=e.width;f.height=e.height;var g=f.getContext('2d',{willReadFrequently:true});try{g.drawImage(e,0,0);var a=g.getImageData(0,0,f.width,f.height).data;for(var i=3;i<a.length;i+=4)if(a[i]>8)return true}catch(x){return true}return false};
-      /* drawn in lines a few pixels wide on a ground of one tone: read at its own pixels (every third), the centre half or all of it, it has 0.5% of them 16 or more off the ground's luma */
-      var lined=function(e,all){var w=e.width,h=e.height,x0=all?0:w>>2,y0=all?0:h>>2,f=document.createElement('canvas');f.width=all?w:w>>1;f.height=all?h:h>>1;var g=f.getContext('2d',{willReadFrequently:true}),a;try{g.drawImage(e,-x0,-y0);a=g.getImageData(0,0,f.width,f.height).data}catch(x){return false}
-        var hi=new Array(256).fill(0),n=0,i,l;for(i=0;i<a.length;i+=12){hi[Math.round(.2126*a[i]+.7152*a[i+1]+.0722*a[i+2])]++;n++}var c=0,med=0;while(med<255&&(c+=hi[med])<n/2)med++;
-        for(c=0,l=0;l<256;l++)if(Math.abs(l-med)>=16)c+=hi[l];return c>=.005*n};
-      var s=document.createElement('canvas');s.width=s.height=48;var c=s.getContext('2d',{willReadFrequently:true}),d,u=true;c.imageSmoothingEnabled=false;
-      try{c.drawImage(e,0,0,48,48);d=c.getImageData(0,0,48,48).data}catch(x){d=null}
-      if(d){for(var k=4;k<d.length;k+=4){if(Math.abs(d[k]-d[0])>3||Math.abs(d[k+1]-d[1])>3||Math.abs(d[k+2]-d[2])>3||Math.abs(d[k+3]-d[3])>3){u=false;break}}
-        if(u&&d[3]>200&&!lined(e,true)){add('CANVAS_BLANK',e,'',Math.round(b.width)+'×'+Math.round(b.height)+'px of rgba('+d[0]+','+d[1]+','+d[2]+','+Math.round(d[3]/255*100)/100+')',st(e,['width','height','display']));return}
-        if(main&&u&&d[3]<=8&&!inked(e)){add('CANVAS_BLANK',e,'','nothing was drawn: '+Math.round(b.width)+'×'+Math.round(b.height)+'px of a see-through buffer',st(e,['width','height','display']));return}
-        if(main&&!u){var m=0,q=0,vs=[];for(var y=12;y<36;y++)for(var x=12;x<36;x++){var ix=(y*48+x)*4;vs.push(.2126*d[ix]+.7152*d[ix+1]+.0722*d[ix+2])}
-          vs.forEach(function(w){m+=w});m/=vs.length;vs.forEach(function(w){q+=(w-m)*(w-m)});q=Math.sqrt(q/vs.length);
-          if(q<=6&&!backdrop(e,b)&&!lined(e,false))add('CANVAS_FLAT',e,'','the centre is one tone (std '+Math.round(q*10)/10+') over '+Math.round(b.width)+'×'+Math.round(b.height)+'px','')}}}
+      var bad=undrawn(e,b);if(bad){add(bad[0],e,'',bad[1],bad[2]);if(bad[0]==='CANVAS_BLANK')return}}
     if(e.tagName==='IMG'&&e.naturalWidth)crop(e,e.naturalWidth,e.naturalHeight,b,v,getComputedStyle(e),e.currentSrc||e.src);
     media+=area(v)});
 ${CHROME}

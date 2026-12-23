@@ -74,12 +74,12 @@ export interface Spread { span: number; from: number; to: number }
 
 /*
  * Put in the page for the look only. It times the page's own work in each frame, lets a synthetic touch be captured
- * (a real browser refuses to capture a pointer it did not see pressed), and makes a WebGL canvas keep what it drew so
+ * and let go (a real browser refuses either for a pointer it did not see pressed), and makes a WebGL canvas keep what it drew so
  * the geometry can read it back (GEOMETRY CANVAS_BLANK).
  */
 const METER = `<script>(function(){var raf=window.requestAnimationFrame.bind(window),by={};window.__tiffinFrames=by;
 window.requestAnimationFrame=function(f){return raf(function(ts){var a=performance.now();try{f(ts)}finally{by[ts]=(by[ts]||0)+performance.now()-a}})};
-var cap=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(id){try{cap.call(this,id)}catch(e){}};
+['setPointerCapture','releasePointerCapture'].forEach(function(k){var f=Element.prototype[k];Element.prototype[k]=function(id){try{f.call(this,id)}catch(e){}}});
 var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});var c=gc.call(this,t,o),el=this;if(c&&/webgl/.test(t))el.__tiffinGL=1;
 if(c&&!c.__tiffinCounted){c.__tiffinCounted=1;el.__tiffinDraws=el.__tiffinDraws||0;['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','clearRect','fillRect','drawImage','fill','stroke','putImageData'].forEach(function(k){var f=c[k];if(typeof f==='function')c[k]=function(){el.__tiffinDraws++;return f.apply(this,arguments)}})}return c};
 var es=window.__tiffinErrs=[];function err(m,s){if(es.length<8)es.push([String(m).slice(0,240),String(s||'').slice(0,800)])}
