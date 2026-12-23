@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { pages } from '../src/page/bundle.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
-import { setStarter, STARTERS_SHOWN } from '../src/page/remix.js';
+import { allowRemix, setStarter, STARTERS_SHOWN } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
@@ -49,15 +49,19 @@ const said = (r: Out['result']): string => r.content![0]!.text!;
 const idOf = (r: Out['result']): string => said(r).match(/id: (pg_[a-z0-9]+)/)![1]!;
 
 describe('a template', () => {
-  it('is copied whole into the person\'s own Mine, saying where it came from, and only when tiffin picked it', async () => {
+  it('is copied whole into the person\'s own Mine, saying where it came from, and only where its maker allows it', async () => {
     const w = await world();
     const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p><img src="moon.png" alt="">'), assets: [{ name: 'moon.png', base64: png }], data: { high: '06:10' }, category: 'science' }));
     // In the Lounge, but not picked: it is not copied.
     await shareCopy(w.env, 'p1', src);
     const lounge = await copyIdOf(src);
     expect((await w.two(`/api/pages/${lounge}/remix`, 'POST')).status).toBe(404);
-    expect((await w.two('/api/pages?in=starters')).body).toEqual({ pages: [] });
     expect(await setStarter(w.env.DB, lounge, true)).toEqual({ ok: true });
+    // Picked, and still not copied until its maker allows it; its maker alone may say so.
+    expect((await w.two(`/api/pages/${lounge}/remix`, 'POST')).status).toBe(404);
+    expect((await w.two('/api/pages?in=starters')).body).toEqual({ pages: [] });
+    expect((await w.two(`/api/pages/${src}/remixable`, 'POST')).status).toBe(403);
+    expect(await allowRemix(w.env.DB, 'p1', lounge, true)).toBe(true);
     expect((await w.two('/api/pages?in=starters')).body.pages).toEqual([{ id: lounge, title: 'Tide clock', tiffin: 'Tides', color: expect.any(String) }]);
 
     const r = await w.two(`/api/pages/${lounge}/remix`, 'POST');
@@ -65,7 +69,7 @@ describe('a template', () => {
     const mine = r.body.id as string;
     expect(mine).not.toBe(lounge);
     const row = w.raw.prepare('SELECT made_by, remixed_from, origin, lounge_at FROM pages WHERE id = ?').get(mine);
-    expect(row).toEqual({ made_by: 'p2', remixed_from: lounge, origin: 'person', lounge_at: null });
+    expect(row).toEqual({ made_by: 'p2', remixed_from: src, origin: 'person', lounge_at: null });
     expect(dec(w.kept.get(`pages/${mine}/assets/moon.png`))).toBe(dec(w.kept.get(`pages/${lounge}/assets/moon.png`)));
     expect(JSON.parse(dec(w.kept.get(`pages/${mine}/data.json`)))).toEqual({ high: '06:10' });
     expect(dec(w.kept.get(`pages/${mine}/index.html`))).toContain('<p>tide</p>');
@@ -74,7 +78,7 @@ describe('a template', () => {
     expect(w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(lounge)).toEqual({ made_by: 'p1' });
     // Its Details say so, to anyone.
     const k = (await w.two(`/api/pages/${mine}/details`)).body;
-    expect(k.remixedFrom).toEqual({ id: lounge, title: 'Tide clock', open: true });
+    expect(k.remixedFrom).toEqual({ id: src, title: 'Tide clock' });
   });
 
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {
@@ -82,6 +86,7 @@ describe('a template', () => {
     const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>') }));
     expect((await w.one('copy_template', { page: src })).isError).toBe(true);
     await setStarter(w.env.DB, src, true);
+    await allowRemix(w.env.DB, 'p1', src, true);
     const r = await w.one('copy_template', { page: src }), mine = idOf(r);
     expect([r.isError, mine === src]).toEqual([undefined, false]);
     expect(w.raw.prepare('SELECT made_by, remixed_from, lounge_at FROM pages WHERE id = ?').get(mine)).toEqual({ made_by: 'p1', remixed_from: src, lounge_at: null });
@@ -91,7 +96,7 @@ describe('a template', () => {
   it('is listed while it is up, in the order picked, at most eight, and goes when its page goes', async () => {
     const w = await world();
     const ids: string[] = [];
-    for (let i = 0; i < STARTERS_SHOWN + 2; i++) { const id = idOf(await w.one('publish_page', { subject: 'Many', title: `T${i}`, html: floorPage(`<p>${i}</p>`) })); ids.push(id); await setStarter(w.env.DB, id, true, 100 - i); }
+    for (let i = 0; i < STARTERS_SHOWN + 2; i++) { const id = idOf(await w.one('publish_page', { subject: 'Many', title: `T${i}`, html: floorPage(`<p>${i}</p>`) })); ids.push(id); await setStarter(w.env.DB, id, true, 100 - i); await allowRemix(w.env.DB, 'p1', id, true); }
     const listed = ((await w.two('/api/pages?in=starters')).body.pages as { title: string }[]).map((p) => p.title);
     expect(listed).toEqual(['T9', 'T8', 'T7', 'T6', 'T5', 'T4', 'T3', 'T2']);
     await w.one('delete_page', { id: ids[9] });

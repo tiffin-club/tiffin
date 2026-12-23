@@ -8,7 +8,7 @@ import type { Category } from './tags.js';
  * by plain code over what each says of itself (its title, tiffin, line, category, tags and audience). What the person
  * reported is not brought back to them. Every word that leaves here was written by someone else, so it leaves quoted.
  */
-export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** tiffin picked it as a starter (remix.ts): it can be copied. */ template?: true }
+export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true }
 
 /** How many works one answer brings. */
 export const FOUND_MOST = 12;
@@ -19,7 +19,8 @@ const wordsIn = (about: string): string[] => [...new Set(about.normalize('NFKC')
 export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE_SINCE?: string }, person: string, origin: string, about: string, category?: Category): Promise<Found[]> {
   const [pages, starters, reported] = await Promise.all([
     loungePages(env.DB, placeOf(env), loungeSince(env), LOUNGE_SEARCHED),
-    env.DB.prepare('SELECT page_id FROM starter_pages').all<{ page_id: string }>(),
+    // A template is a work its maker lets others remix (remix.ts): its original, or the Lounge copy of one.
+    env.DB.prepare('SELECT p.id AS page_id FROM pages p LEFT JOIN pages o ON o.id = p.copy_of WHERE COALESCE(o.remix_ok, p.remix_ok) = 1').all<{ page_id: string }>(),
     env.DB.prepare("SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report'").bind(person).all<{ page_id: string }>(),
   ]);
   const template = new Set(starters.results.map((r) => r.page_id)), out = new Set(reported.results.map((r) => r.page_id)), words = wordsIn(about);

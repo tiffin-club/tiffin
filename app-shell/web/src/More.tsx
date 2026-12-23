@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash } from './icons.js';
+import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash, Fork, Check } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { madeWith } from './modelname.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
@@ -84,8 +84,10 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
+export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllowRemix, onRemix }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
+  // The copy being made ('') or made (its id): the row's own shape says which.
+  const [copy, setCopy] = useState<string | null>(null);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
   const counts = countLine(d), models = madeWith(d.by?.models ?? []);
@@ -110,6 +112,13 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
     {((d.link && onLink) || exportFrom) && <div className="rows">
       {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
+    </div>}
+    {d.allowRemix !== undefined && onAllowRemix && <div className="rows">
+      <button className="row tap" type="button" aria-pressed={d.allowRemix} onClick={() => onAllowRemix(!d.allowRemix)}><span className="row-mark"><Fork size={20} /></span>Allow remix{d.allowRemix && <span className="row-tail"><Check /></span>}</button>
+    </div>}
+    {d.remix && onRemix && <div className="rows">
+      {copy ? <a className="row tap" href={`/?p=${copy}`}><span className="row-mark"><Check /></span>In your Mine</a>
+        : <button className="row tap" type="button" disabled={copy === ''} data-done={copy === '' || undefined} onClick={() => { setCopy(''); void onRemix().then(setCopy); }}><span className="row-mark"><Fork size={20} /></span>Remix</button>}
     </div>}
     {stop && <div className="rows">{stop}</div>}
   </>;
@@ -144,6 +153,8 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
     const by = el.offsetHeight - from;
     if (by > 0) el.animate?.([{ clipPath: `inset(${by}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }, [details]);
+  const allow = (on: boolean): void => { void api.allowRemix(page.id, on).then((r) => setDetails((d) => (d ? { ...d, allowRemix: r.on } : d)), () => undefined); };
+  const remix = (): Promise<string | null> => api.remix(page.id, page.key ?? viaKey).then((r) => r.id ?? null, () => null);
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
@@ -178,7 +189,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
+        <DetailsView d={details} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}

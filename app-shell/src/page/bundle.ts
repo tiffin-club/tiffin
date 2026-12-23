@@ -54,7 +54,7 @@ import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { metaOf, recordChanger, recordGate, recordReported, reportedOf } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
-import { remixPage, startersOf } from './remix.js';
+import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
 import { CARD_FILE, cardOf } from './card.js';
@@ -556,6 +556,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   if (was) {
+    if (typeof b.remix === 'boolean') await allowRemix(env.DB, personId, was.id, b.remix);
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
     return [{ ...out, ...notice, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
@@ -581,6 +582,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
   const dataSha = await revise(env, id, data, by, now);
+  if (b.remix === true) await allowRemix(env.DB, personId, id, true);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
   await kept(env.DB, tiffin.id, by, now);
@@ -1112,7 +1114,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix|remixable))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1311,7 +1313,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // Templates (src/page/remix.ts): the starters tiffin picked, and one made the person's own.
   if (!id && method === 'GET' && url.searchParams.get('in') === 'starters') return json({ pages: await startersOf(env.DB, here) });
   if (!id) return json({ error: 'NOT_FOUND' }, 404);
-  if (what === 'remix' && method === 'POST') { const [out, status] = await remixPage(store, p.id, id, get); return json(out, status); }
+  if (what === 'remix' && method === 'POST') { const [out, status] = await remixPage(store, p.id, id, get, url.searchParams.get('k')); return json(out, status); }
+  // The maker says whether others may remix it (src/page/remix.ts).
+  if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.

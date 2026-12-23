@@ -136,6 +136,7 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
   const { datasets: _, ...properties } = t.inputSchema.properties;
   return { ...t, inputSchema: { ...t.inputSchema, properties } };
 };
+const REMIX = { type: 'boolean', description: 'true lets other people copy this page into their own tiffin and change the copy, which names this one; the person owns theirs either way. Send it only on their yes. Off when left out.' };
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
@@ -215,6 +216,7 @@ const TOOLS = [
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject. A page\'s id (pg_...) here is take_of' },
       // D1 (owner 12-21): the Lounge stays opt-in; the app asks as it uploads.
       lounge: { type: 'boolean', description: 'true sends it to the Lounge too, where everyone in tiffin can see and play it. Ask the person first whether it goes to the Lounge, and send true only on their yes; left out or false, it stays in their Mine, private, and they can send it later in tiffin.' },
+      remix: REMIX,
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
@@ -284,6 +286,7 @@ const TOOLS = [
       cover: PUBLISH_PROPS.cover,
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       model: PUBLISH_PROPS.model,
+      remix: REMIX,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -859,7 +862,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'copy_template') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
-          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
+          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template: its maker has not allowed remixes, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'my_tiffins') {
