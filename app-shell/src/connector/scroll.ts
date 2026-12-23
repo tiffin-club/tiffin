@@ -6,8 +6,10 @@
  *
  * All eight were played on 12-23 in one page under a page's own policy and bridge (src/play/serve.ts, bridge.ts), at 390
  * by 844, in Chromium and in WebKitGTK 2.52 (Safari's engine, not an iPhone), driven by a scroll listener; the zoom, the
- * bar and the image expand also by CSS timelines alone. The gate (tools/smoke/gate.mjs) kept the page whose box scrolls,
- * and gave V_OVERFLOW to the same page where the document does. ScrollTrigger and Motion were run in Chromium only.
+ * bar and the image expand also by named CSS timelines alone (the short scroll() and view() moved none of the three, in
+ * either engine). The gate (tools/smoke/gate.mjs) found no layout defect on the first screen of the page whose box
+ * scrolls, and V_OVERFLOW on the same page where the document does; it told both that the front does not move.
+ * ScrollTrigger and Motion were run in Chromium only.
  */
 export interface ScrollMove { readonly name: string; readonly does: string; readonly on_tiffin?: string }
 
@@ -18,7 +20,7 @@ export const SCROLL_MOVES: readonly ScrollMove[] = [
   { name: 'text fill', does: 'a sentence stands dim and its words light one after another at the reader\'s own pace' },
   { name: 'reading progress bar', does: 'a thin line grows with how much has been read', on_tiffin: 'a line a few pixels high passes; a filled bar of 36 px or more with words or an icon in it is told as the app\'s header' },
   { name: 'background colour change', does: 'the ground turns to another colour as the story passes to its next part' },
-  { name: 'video scrub', does: 'a film goes forward and back under the finger', on_tiffin: 'the film is the page\'s own .mp4 and the scroll sets its currentTime. A key frame every 5 frames made one seek take about 35 to 55 ms where the encoder\'s default took 285 to 500, for a file a fifth larger (8 s at 720x1280)' },
+  { name: 'video scrub', does: 'a film goes forward and back under the finger', on_tiffin: 'the film is the page\'s own .mp4 and the scroll sets its currentTime. A key frame every 5 frames made one seek take about 35 to 55 ms where the encoder\'s default took 285 to 500, for a file a fifth larger (8 s at 720x1280, timed on a computer in both engines, not on an iPhone)' },
   { name: 'image expand', does: 'a small picture grows until it fills the screen' },
 ];
 
@@ -28,7 +30,7 @@ export const SCROLL = {
   on_tiffin: {
     box: 'A page fills its card, so what scrolls is one box inside it (height 100dvh, overflow-y auto), not the document: a document that scrolls is told as overflow. A timeline, an observer or a library is given that box as its scroller.',
     first_screen: 'The first screen is seen before any scroll, and is what the check looks at: a movement that waits for the finger leaves it still, so something there is alive by itself.',
-    css: 'CSS scroll timelines (animation-timeline: scroll() or view()) drove the zoom, the bar and the picture in Chromium and in Safari\'s engine as of 2026-12. An iPhone on an older iOS has none: @supports (animation-timeline: scroll()) tells, and a scroll listener with requestAnimationFrame does the same work.',
+    css: 'CSS scroll timelines drove the zoom, the bar and the picture in Chromium and in Safari\'s engine as of 2026-12 when each was named: scroll-timeline on the box, view-timeline on a scene, and timeline-scope on a parent of both where what moves is outside the box. The short scroll() and view() take the nearest scroller, and an overflow: hidden holder is one, so there they stood still. An iPhone on an older iOS has no scroll timelines: @supports (animation-timeline: scroll()) tells, and a scroll listener with requestAnimationFrame does the same work.',
     libraries: 'GSAP ScrollTrigger (https://cdn.jsdelivr.net/npm/gsap@3.15.1/ScrollTrigger/+esm, registered with gsap.registerPlugin) takes the box as scroller; Motion\'s scroll() takes it as container.',
     reduced_motion: 'For a person who asks their phone for less motion (prefers-reduced-motion), the same words and pictures stand in place.',
   },

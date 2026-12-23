@@ -248,6 +248,8 @@ describe('find_capabilities', () => {
     expect(JSON.stringify(capabilitiesFor('a railway', 'frame', false).frame)).not.toMatch(/stacking cards|video scrub/);
     // What it says of tiffin holds: the box that scrolls is what the check asks for, and the library plays here.
     expect(SCROLL.on_tiffin.box).toMatch(/one box inside it.*not the document/);
+    // The short forms were tried and stood still in this layout, in both engines.
+    expect(SCROLL.on_tiffin.css).toMatch(/scroll-timeline on the box, view-timeline on a scene, and timeline-scope[\s\S]*they stood still/);
     for (const u of SCROLL.on_tiffin.libraries.match(/https:[^\s,)]+/g)!) expect(granted(u), u).toBe(true);
   });
 
