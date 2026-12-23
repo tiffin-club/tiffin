@@ -103,6 +103,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllow
       {d.subtitle && <p className="says">{d.subtitle}</p>}
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
+      {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
       {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}

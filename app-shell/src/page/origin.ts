@@ -1,0 +1,119 @@
+import { HELD } from './report.js';
+import type { Fault } from '../track/character.js';
+
+/*
+ * Proof of origin (owner 2026-12-24). A print of an upload is a sample of the runs of five words and signs in its html,
+ * code and data: the same run sampled in every page, so two pages are compared by their samples. A near copy differs by
+ * little in all, not merely in proportion: two apps on one framework share most of their runs and still differ by
+ * thousands. The earliest print of a work stands for when it first appeared, so its maker's later uploads are never
+ * caught by a copy of them. No model. What refuses is written in POLICY_CHANGELOG.md.
+ */
+
+export interface Print { mod: number; sample: number[] }
+const RUN = 5, SAMPLES = 6000, KEYS = 24, SHARED_KEYS = 8;
+/** Below this many runs a page is too small to say anything: a hello page is anyone's. */
+const ENOUGH = 250;
+/** What a near copy may differ by: a twentieth of it, and never more than this many runs. */
+const APART = 250, APART_SHARE = 0.05;
+
+function hash(tokens: readonly string[], at: number): number {
+  let h = 0x811c9dc5;
+  for (let i = at; i < at + RUN; i++) {
+    const t = tokens[i]!;
+    for (let j = 0; j < t.length; j++) h = Math.imul(h ^ t.charCodeAt(j), 0x01000193);
+    h = Math.imul(h ^ 31, 0x01000193);
+  }
+  // Mixed, so that taking every mod-th value is a fair sample.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/** The print of a page's words, or null where it holds too little. */
+export function printOf(texts: readonly string[]): Print | null {
+  const tokens = texts.join('\n').replace(/data:[^"'\s)]+/g, '').match(/[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]/gu) ?? [];
+  if (tokens.length - RUN + 1 < ENOUGH) return null;
+  const seen = new Set<number>();
+  for (let i = 0; i + RUN <= tokens.length; i++) seen.add(hash(tokens, i));
+  if (seen.size < ENOUGH) return null;
+  let mod = 1;
+  while (seen.size / mod > SAMPLES) mod *= 2;
+  return { mod, sample: [...seen].filter((h) => h % mod === 0).sort((a, b) => a - b) };
+}
+
+/** Whether two prints are of nearly the same page. */
+export function near(a: Print, b: Print): boolean {
+  const mod = Math.max(a.mod, b.mod), x = a.sample.filter((h) => h % mod === 0), y = new Set(b.sample.filter((h) => h % mod === 0));
+  const both = x.filter((h) => y.has(h)).length, all = x.length + y.size - both;
+  if (!all) return false;
+  return (all - both) * mod <= Math.min(APART, all * mod * APART_SHARE);
+}
+
+const READ = /\.(?:m?js|css|json|csv|txt|md|xml|svg)$/i;
+/** What a page is made of, as printed. */
+export const madeOf = (html: string, files: readonly { name: string; bytes: Uint8Array }[], data: string | null): string[] =>
+  [html, ...files.filter((f) => READ.test(f.name)).sort((a, b) => (a.name < b.name ? -1 : 1)).map((f) => new TextDecoder().decode(f.bytes)), ...(data && data !== 'null' ? [data] : [])];
+
+const pack = (s: readonly number[]): string => s.map((h) => h.toString(36)).join(' ');
+const unpack = (s: string): number[] => (s ? s.split(' ').map((h) => parseInt(h, 36)) : []);
+const keysOf = (p: Print): number[] => p.sample.slice(0, KEYS);
+
+export interface Match { page: string; title: string; at: number; public: boolean }
+
+/**
+ * The earliest work of someone else that this print nearly is, and that appeared before this page's own such print.
+ * `root`: the work this one is a remix of, whose family is no copy of it.
+ */
+export async function earlier(db: D1Database, person: string, place: string, print: Print, page: string | null, root: string | null): Promise<Match | null> {
+  const keys = keysOf(print);
+  if (!keys.length) return null;
+  const rows = (await db.prepare(`SELECT r.page_id, r.at, r.mod, r.sample, p.title, COALESCE(p.remixed_from, p.id) AS root,
+      EXISTS (SELECT 1 FROM pages c WHERE (c.id = p.id OR c.copy_of = p.id) AND c.lounge_at IS NOT NULL AND c.hidden_at IS NULL AND c.deleted_at IS NULL AND c.disabled_at IS NULL) AS public
+    FROM page_prints r JOIN pages p ON p.id = r.page_id
+    WHERE r.id IN (SELECT print_id FROM page_print_keys WHERE h IN (${keys.map(() => '?').join(',')}) GROUP BY print_id HAVING COUNT(*) >= ? ORDER BY print_id LIMIT 50)
+      AND p.made_by != ? AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (${HELD}) ORDER BY r.at`)
+    .bind(...keys, Math.min(SHARED_KEYS, Math.ceil(keys.length / 3)), person, place).all<{ page_id: string; at: number; mod: number; sample: string; title: string; root: string; public: number }>()).results;
+  const own = page ? (await db.prepare('SELECT at, mod, sample FROM page_prints WHERE page_id = ? ORDER BY at').bind(page).all<{ at: number; mod: number; sample: string }>()).results : [];
+  for (const r of rows) {
+    if (root && r.root === root) continue;
+    if (!near(print, { mod: r.mod, sample: unpack(r.sample) })) continue;
+    if (own.some((o) => o.at <= r.at && near(print, { mod: o.mod, sample: unpack(o.sample) }))) return null;
+    return { page: r.page_id, title: r.title, at: r.at, public: r.public === 1 };
+  }
+  return null;
+}
+
+export const copyFault = (m: Match): Fault => ({ code: 'COPY', at: 'the html', says: `this is nearly the same as "${m.title}", which someone else put on tiffin first; remix it where its maker allows that, or, if this work is yours, send it again with appeal, one line on why` });
+
+/** Keeps a page's print. The same sample as its latest is not kept twice, so a work keeps the time it first appeared. */
+export async function keepPrint(db: D1Database, page: string, print: Print, at: number, likeOf: string | null = null): Promise<void> {
+  const sample = pack(print.sample);
+  const last = await db.prepare('SELECT sample FROM page_prints WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first<{ sample: string }>();
+  if (last?.sample === sample) return;
+  const r = await db.prepare('INSERT INTO page_prints (page_id, at, mod, sample, like_of) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(page, at, print.mod, sample, likeOf).first<{ id: number }>();
+  const keys = keysOf(print);
+  if (keys.length) await db.batch(keys.map((h) => db.prepare('INSERT INTO page_print_keys (h, print_id) VALUES (?, ?)').bind(h, r!.id)));
+}
+
+/** A page's prints, gone with it. */
+export const dropPrints = (db: D1Database, pages: string, ...bind: unknown[]): D1PreparedStatement[] => [
+  db.prepare(`DELETE FROM page_print_keys WHERE print_id IN (SELECT id FROM page_prints WHERE page_id IN (${pages}))`).bind(...bind),
+  db.prepare(`DELETE FROM page_prints WHERE page_id IN (${pages})`).bind(...bind),
+];
+
+/**
+ * Pages put up before prints were kept are read on the clock, a few a time, as of when each was made: until a page is
+ * read, nothing is compared with it. One too small to print keeps an empty row, so it is not read again.
+ */
+export async function backfillPrints(env: { DB: D1Database; R2: R2Bucket }, most = 5): Promise<number> {
+  const rows = (await env.DB.prepare("SELECT p.id, p.made_at FROM pages p WHERE p.origin IN ('person', 'app', 'hermes') AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM page_prints r WHERE r.page_id = p.id) ORDER BY p.made_at LIMIT ?")
+    .bind(most).all<{ id: string; made_at: number }>()).results;
+  // A page that cannot be read now is read another tick.
+  for (const r of rows) try {
+    const html = await (await env.R2.get(`pages/${r.id}/index.html`))?.text() ?? '', data = await (await env.R2.get(`pages/${r.id}/data.json`))?.text() ?? null;
+    const files: { name: string; bytes: Uint8Array }[] = [];
+    const list = await env.R2.list({ prefix: `pages/${r.id}/assets/` });
+    for (const o of list.objects) if (READ.test(o.key) && o.size <= 4_000_000) { const f = await env.R2.get(o.key); if (f) files.push({ name: o.key.slice(`pages/${r.id}/assets/`.length), bytes: new Uint8Array(await f.arrayBuffer()) }); }
+    await keepPrint(env.DB, r.id, printOf(madeOf(html, files, data)) ?? { mod: 1, sample: [] }, r.made_at);
+  } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'prints.backfill', page: r.id, error: String(e) })); }
+  return rows.length;
+}

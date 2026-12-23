@@ -30,6 +30,7 @@ import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
+import { backfillPrints } from './page/origin.js';
 import { coverMissing } from './page/covers.js';
 import { loopsMissing } from './page/loop.js';
 import { connector } from './connector/routes.js';
@@ -212,6 +213,8 @@ export default {
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
     // A page 30 days in the Trash is erased (src/page/trash.ts).
+    // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
     if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));

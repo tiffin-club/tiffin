@@ -69,7 +69,7 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     ...(data ? { data: JSON.parse(await data.text()) as unknown } : {}), ...(s.cover && assets.some((a) => a.name === s.cover) ? { cover: s.cover } : {}),
     ...(f?.cat ? { category: f.cat } : {}), ...(f?.tags ? { tags: f.tags } : {}), ...(f?.aud ? { audience: f.aud } : {}), ...(s.datasets ? { datasets: JSON.parse(s.datasets) as unknown } : {}),
     change_description: `Remixed from ${s.title}`,
-  }, get, 'person');
+  }, get, 'person', undefined, await originalOf(env.DB, id));
   if ('error' in out) return [out, status];
   await env.DB.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').bind(await originalOf(env.DB, id), out.id).run();
   return [{ id: out.id, title: out.title }, 200];
