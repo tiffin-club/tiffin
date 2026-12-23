@@ -37,7 +37,7 @@ import { useLiving } from './useLiving.js';
 import { MineCovers, SINCE } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
+import { around, coverBeside, entryOf, leftOn, lineOfCover, lineOfLinked, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close, Halt } from './icons.js';
@@ -122,7 +122,7 @@ const TALKED = 'tiffin.talked';
 /** The line Focus goes along and the page on stage; `torn`, it came up from behind the shield's torn membrane (membrane.ts). */
 /** `living`: opened from Living, whose line says what changed. `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). `from`: the
  *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
-type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean };
+type Focused = { line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean; /** Opened by its address (a link, a reload), not from a shelf: its line becomes its tiffin's chapters once they are in. */ linked?: boolean };
 
 /** The curtain over a page in Focus has one step, never the talk before it. */
 const OVER: Talk[] = [{ step: 'over' }];
@@ -314,7 +314,7 @@ export function App(): JSX.Element {
   const [closed, setClosed] = useState<Closed | null>(null);
   /** The page the address names, until the strip has it and it is opened. */
   const wanted = useRef<string | null>(sharedPage);
-  /** The page opened from no shelf (a link, a reload, the Profile's journal): it leads out to where it lives (leave.ts). */
+  /** The page opened from no shelf (a link, a reload): it leads out to where it lives (leave.ts). */
   const shelfless = useRef<string | null>(sharedPage);
   /** Mine is to show the work on stage once Focus is left (MineCovers.tsx). */
   const [shows, setShows] = useState(false);
@@ -412,7 +412,13 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!loaded) return;
     const want = wanted.current;
-    if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
+    if (want) {
+      wanted.current = null;
+      if (!line.some((p) => p.id === want)) { notify({ title: 'That page is gone' }); lift.current?.now(); return; }
+      const shelf = shelfOfOpened(want);
+      setFocused({ line: shelf, id: want, mine: shelf !== 'lounge', linked: true });
+      return;
+    }
     lift.current?.after(pictured(featured?.cover));
   }, [loaded]);
 
@@ -577,7 +583,10 @@ export function App(): JSX.Element {
     setLooked((s) => (s.has(id) ? s : new Set(s).add(id)));
     if (!tr || !hasChapters(many)) return;
     let live = true;
-    void chaptersIn(tr).then((s) => { if (!s) return; if (live) setWhole(s); setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id })); });
+    void chaptersIn(tr).then((s) => { if (!s) return; if (live) setWhole(s); setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id }));
+      // A work opened by its address goes along its tiffin's chapters once they are in (mine-open.ts lineOfLinked).
+      if (live) setFocused((f) => { if (!f) return f; const l = lineOfLinked(f, s.chapters); return l ? { ...f, line: l } : f; });
+    });
     return () => { live = false; };
   // A link's work is on stage before the covers that say its tiffin has more.
   }, [focused !== null, page?.id, hasChapters(many)]);
@@ -954,7 +963,8 @@ export function App(): JSX.Element {
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
       covers={covers} onCover={(c) => { setProfile(false); atHome(); playCover(c); }} onMineChanged={() => void mineTiffins().then(setCovers)}
       onNewTiffin={() => { setProfile(false); begin('home'); }}
-      onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
+      onJournal={(id, tr) => { setProfile(false); atHome(); void chaptersIn(tr).then((s) => { const found = s?.chapters.find((c) => c.id === id); if (!s || !found) { notify({ title: 'That page is gone' }); return; } setFocused({ line: lineWith(found, s.chapters), id, mine: true }); }); }}
+      onRemixed={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}

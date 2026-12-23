@@ -92,6 +92,21 @@ describe('a page\'s changes, from its Details', () => {
     expect(rule).not.toMatch(/padding/);
   });
 
+  // Audit 12-23: in the 280 px Details panel, "Pickle Anamorphic Demo · 12h" beside "Uploaded" squeezed the line to "Upl / o…".
+  it('set the line above who and when in one column under the mark, so a long name never squeezes the line', () => {
+    const row = css.match(/\.more-menu \.changes \.row \{[^}]*\}/)?.[0] ?? '';
+    expect(row).toMatch(/display: grid/);
+    expect(row).toMatch(/grid-template-columns: 24px minmax\(0, 1fr\)/);
+    expect(row).not.toMatch(/display: flex/);
+    const line = css.match(/\.more-menu \.changes \.change-line \{[^}]*\}/)?.[0] ?? '';
+    expect(line).toMatch(/grid-column: 2/);
+    expect(line).toMatch(/min-width: 0/);
+    const who = css.match(/\.more-menu \.changes \.row > span:last-child \{[^}]*\}/)?.[0] ?? '';
+    expect(who).toMatch(/grid-column: 2/);
+    expect(who).not.toMatch(/flex: none/);
+    expect(css).toMatch(/\.more-menu \.changes \.row \.row-mark \{[^}]*grid-row: 1 \/ span 2/);
+  });
+
   it('scroll in their own box without carrying the page under them', () => {
     const rule = css.match(/\.more-menu \.changes \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/overflow-y: auto/);

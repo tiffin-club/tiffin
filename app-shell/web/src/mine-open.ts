@@ -17,6 +17,15 @@ export const lineOfCover = (c: Cover | undefined): (Page & { lounge?: true; seen
 export const lineWith = <P extends { id: string }>(page: P, chapters: P[] | undefined): P[] => (chapters?.some((c) => c.id === page.id) ? chapters : [page]);
 
 /**
+ * A work opened by its address (a link, a reload) goes along its tiffin's chapters once they are in, as one opened from its
+ * cover does: the shelf's line is the Mine feed, which keeps 12 chapters a tiffin and gives the linked page no `made`, so
+ * chapter 05 of 18 had 04 disabled and jumped to 09 (audit 12-23). Null for a focus opened from a shelf, whose line is its own.
+ */
+export function lineOfLinked<P extends { id: string }>(f: { line: unknown; id: string; linked?: boolean }, chapters: readonly P[]): P[] | null {
+  return f.linked && typeof f.line === 'string' && chapters.length > 1 && chapters.some((c) => c.id === f.id) ? [...chapters] : null;
+}
+
+/**
  * The covers once a page has been on stage: its tiffin is gone on with from there, in hand before the server is asked again
  * (Continue named the page before it). Only a line that is the whole tiffin says where the page stands.
  */

@@ -22,7 +22,7 @@ describe('a page a link names, that no feed brought', () => {
     expect(app).toMatch(/const commentable = page && \(page\.id\.startsWith\('pg_'\) \? inLounge : /);
   });
   it('a link to a page that is gone says so, instead of landing on another page without a word', () => {
-    expect(app).toMatch(/else \{ notify\(\{ title: 'That page is gone' \}\); lift\.current\?\.now\(\); \}/);
+    expect(app).toMatch(/if \(!line\.some\(\(p\) => p\.id === want\)\) \{ notify\(\{ title: 'That page is gone' \}\); lift\.current\?\.now\(\); return; \}/);
   });
 });
 

@@ -827,9 +827,11 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: 15px; }
 .row[data-done] { opacity: .42; }
 .more-menu .changes { max-height: min(40vh, 260px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.more-menu .changes .row { justify-content: flex-start; }
-.more-menu .changes .change-line { flex: 1; min-width: 0; margin: 6px 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
-.more-menu .changes .row > span:last-child { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A change is one column under its mark: the line, then who and when under it. Beside the name (Pickle Anamorphic Demo · 12h) the line was left three letters wide (audit 12-23: "Upl / o…"). */
+.more-menu .changes .row { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-content: center; justify-content: flex-start; padding-top: 8px; padding-bottom: 8px; }
+.more-menu .changes .row .row-mark { grid-row: 1 / span 2; margin-right: 0; }
+.more-menu .changes .change-line { grid-column: 2; min-width: 0; margin: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
+.more-menu .changes .row > span:last-child { grid-column: 2; font-size: 12px; font-variant-numeric: tabular-nums; }
 .more-menu .changes .row[data-current], .more-menu .changes[aria-busy] .row { opacity: 1; }
 .more-menu .changes .row[data-current] .row-mark { color: var(--accent); }
 .more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }

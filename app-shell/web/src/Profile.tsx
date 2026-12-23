@@ -57,8 +57,10 @@ export interface ProfileProps {
   covers: Cover[]; onCover: (c: Cover) => void;
   /** A page shown in Mine again from Profile → Hidden: Mine's covers are fetched again. */
   onMineChanged: () => void;
-  /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
-  onJournal: (page: string) => void;
+  /** The journal's page and its tiffin, made the first time (src/squirrel/page.ts): opened in Focus on its tiffin's chapters. */
+  onJournal: (page: string, tiffin: string) => void;
+  /** A template remixed into Mine (Templates.tsx): opened in Focus once the feed has it. */
+  onRemixed: (page: string) => void;
   onChanged: () => Promise<void>;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
   /** Signed out: the test person's way in (the talk takes it from there). */
@@ -119,7 +121,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         {person && <section className="pf-sec settings-journal">
           <h2>Journal</h2>
           <div className="pf-group">
-            <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.page) p.onJournal(j.page); }, () => p.onSay('That did not go through'))} />
+            <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.page) p.onJournal(j.page, j.tiffin ?? ''); else p.onSay('That did not go through'); }, () => p.onSay('That did not go through'))} />
             <Row label="Tokens" onClick={() => setPage('journal')} />
           </div>
         </section>}
@@ -185,7 +187,7 @@ export function Profile(p: ProfileProps): JSX.Element {
       {page === 'plugins' && <Plugins hermes={p.hermes} onHermes={() => setPage('hermes')} />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
       {page === 'hidden' && <Hidden onShown={p.onMineChanged} />}
-      {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}
+      {page === 'templates' && <Templates onRemixed={p.onRemixed} onSay={p.onSay} />}
       {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
     </div>
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
