@@ -228,7 +228,7 @@ describe('a file sent whole to its put_url', () => {
     for (const name of ['../lake.jpg', '/lake.jpg', 'img//lake.jpg', 'img\\lake.jpg']) expect((await w.mine('start_page_upload', { kind: 'asset', name })).isError, name).toBe(true);
   });
 
-  it('opens only with its own key, for its own upload, within its size, and only to PUT or POST', async () => {
+  it('opens only with its own key, for its own upload, within its size, and takes a file only by PUT or POST', async () => {
     const w = await world();
     const start = await w.mine('start_page_upload', { kind: 'html' });
     const url = new URL(putOf(start)), body = new TextEncoder().encode(floorPage());
@@ -239,7 +239,7 @@ describe('a file sent whole to its put_url', () => {
     expect((await w.put(url.origin + '/mcp/upload/up_nothing' + url.search, body)).status).toBe(404);
     expect((await w.put(url.href, new Uint8Array(10_000_001))).status).toBe(413);
     expect((await w.put(url.href, new Uint8Array(0))).status).toBe(400);
-    expect((await w.req(url.href, { method: 'GET' })).status).toBe(405);
+    expect((await w.req(url.href, { method: 'DELETE' })).status).toBe(405);
     expect((await w.req(url.href, { method: 'POST', body })).status).toBe(200);
     // Sent whole, it takes the place of any chunks sent before.
     expect((await w.mine('publish_page', { subject: 'S', title: 'T', upload_id: idOf(start) })).isError).toBeUndefined();

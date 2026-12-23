@@ -32,6 +32,9 @@ import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { coverMissing } from './page/covers.js';
 import { connector } from './connector/routes.js';
+import { finishWith } from './connector/mcp.js';
+import { runDrop } from './connector/uploads.js';
+import { isDrop, type DropMsg } from './connector/drop.js';
 import { youtube } from './out/youtube.js';
 import { marks } from './marks/marks.js';
 import { signals } from './marks/signals.js';
@@ -203,10 +206,12 @@ export default {
    * times (src/run/retry.ts); on its last try its row is closed as failed and the message goes to the dead-letter queue.
    * A beat that fails is not retried: the next tick beats again, and health says the beat is late.
    */
-  async queue(batch: MessageBatch<RunMsg | BeatMsg>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<RunMsg | BeatMsg | DropMsg>, env: Env): Promise<void> {
     env = metered(await tuned(env));
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
+      // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
+      if (isDrop(m.body)) { if (env.R2) await runDrop(env.R2, m.body, finishWith(env)); m.ack(); continue; }
       const msg = m.body, db = env.DB;
       await settle(m as Message<RunMsg>, { run: msg.run }, async () => {
         // Back after a throw: a run that had begun is closed, not made a second time.
@@ -215,4 +220,4 @@ export default {
       }, async () => { if (db) await closeDead(db, msg.run); });
     }
   },
-} satisfies ExportedHandler<Env, RunMsg | BeatMsg>;
+} satisfies ExportedHandler<Env, RunMsg | BeatMsg | DropMsg>;
