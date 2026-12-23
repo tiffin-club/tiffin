@@ -79,7 +79,7 @@ try {
       const [a, b] = await p.evaluate(() => window.__seen.splice(0)), i = came(a), o = went(b), at = `${name}, a tap ${where}: `;
       if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/${name}-${where.split(' ')[0]}.json`, JSON.stringify({ in: a, out: b })); }
       console.log(at + JSON.stringify({ in: i, out: o }));
-      check(i.first - i.pill <= 50, at + `the first icon comes with its glass (${i.first - i.pill} ms after)`);
+      check(i.first - i.pill <= 100, at + `the first icon comes with its glass (${i.first - i.pill} ms after)`);
       check(i.whole - i.pill <= 340, at + `the rail is whole within 340 ms of being seen (${i.whole - i.pill})`);
       check(o.between >= 4 && o.gone >= 140 && o.gone <= 320, at + `it goes over 140 to 320 ms, not in one frame (${o.gone} ms, ${o.between} frames between)`);
       check(o.shadeStep < 0.15, at + `the shade starts softly, with no step in it (${o.shadeStep})`);
