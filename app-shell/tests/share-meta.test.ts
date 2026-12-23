@@ -27,7 +27,7 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
     const html = await (await open('?p=pg_abcdefghijkl')).text();
     expect(meta(html, 'og:title')).toBe('HBM &quot;supply&quot; &lt;tightens&gt;');
     expect(meta(html, 'og:description')).toBe('Thirteen articles today');
-    expect(meta(html, 'og:image')).toBe(`${ORIGIN}/play/pg_abcdefghijkl/assets/cover.jpg`);
+    expect(meta(html, 'og:image')).toBe(`${ORIGIN}/play/pg_abcdefghijkl/~card.jpg?v=1`);
     expect(meta(html, 'og:url')).toBe(`${ORIGIN}/?p=pg_abcdefghijkl`);
     expect(html).toMatch(/<meta name="twitter:card" content="summary_large_image">[\s\S]*<\/head>/);
   });
