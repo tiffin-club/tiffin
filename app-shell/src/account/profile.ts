@@ -1,3 +1,4 @@
+import { stripGps } from '../make/gps.js';
 import { bake, personOf, SESS } from './auth.js';
 import { randomId } from './google.js';
 import { forgetPages } from '../page/bundle.js';
@@ -62,6 +63,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.length > PHOTO_MAX) return json({ error: 'TOO_BIG' }, 413);
     if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return json({ error: 'NOT_A_PHOTO' }, 400);
+    stripGps(bytes);
     const key = randomId(18);
     await env.R2.put(photoKey(key), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
     await dropOwn();

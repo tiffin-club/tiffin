@@ -1,3 +1,4 @@
+import { stripGps } from '../make/gps.js';
 import { capturedOf, idOf, seoulDay, sha256 } from './day.js';
 import type { Kind } from './types.js';
 
@@ -82,6 +83,8 @@ export type Kept = { itemId: string; kind: Kind; sha256: string; replay: boolean
 /** Keeps one item, or answers the one already kept: the same idem in ten minutes, or the same bytes the same day. */
 export async function keepItem(env: IngestEnv, person: string, it: Item, now = Date.now()): Promise<Kept | Fail> {
   const db = env.DB!, day = seoulDay(it.captured);
+  // A photo is kept without where it was taken (src/make/gps.ts).
+  if (it.kind === 'photo' && it.bytes) stripGps(it.bytes);
   const sha = await sha256(it.bytes ?? `${it.kind}\n${it.path ?? ''}\n${it.text ?? ''}`);
   const old = await db.prepare(`SELECT id, status FROM squirrel_items WHERE person_id = ? AND kind = ? AND ((sha256 = ? AND day = ?) OR (idem IS NOT NULL AND idem = ? AND received_at > ?)) ORDER BY received_at LIMIT 1`)
     .bind(person, it.kind, sha, day, it.idem ?? null, now - REPLAY_MS).first<{ id: string; status: string }>();
