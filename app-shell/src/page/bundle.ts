@@ -40,6 +40,7 @@ import { POLISH_S, type Polish } from '../make/polish.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
+import { privateFaults } from '../make/private.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
@@ -470,7 +471,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   // S1 hygiene, in the html, before any file is fetched or a box is woken (src/make/hygiene.ts): a secret refuses.
   const clean = hygiene(html);
-  if (clean.refuse.length) return [{ error: 'CHECK_FAILED', faults: clean.refuse }, 422];
+  // And its data: no secret, resident number or card number (src/make/private.ts).
+  const refused = [...clean.refuse, ...(newData ? privateFaults(b.data) : [])];
+  if (refused.length) return [{ error: 'CHECK_FAILED', faults: refused }, 422];
 
   const brought = await bringAll(html, list, get);
   if ('error' in brought) return [brought, 400];
@@ -778,7 +781,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   const was = await dataOf(env.R2, id);
-  const faults = [...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
+  const faults = [...privateFaults(data, SCHEDULED.has(by) ? was : undefined), ...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
   const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });

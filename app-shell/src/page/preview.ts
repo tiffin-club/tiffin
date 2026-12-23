@@ -1,5 +1,6 @@
 import { bringAll, lookFilesOf, openSent, withInitialData } from './bundle.js';
 import { hygiene } from '../make/hygiene.js';
+import { privateFaults } from '../make/private.js';
 import { purpose } from '../make/purpose.js';
 import { GEOMETRY, type Defect } from '../make/geometry.js';
 import { ERRS, FRAMES, LOOK_BASE, LOOK_MAX, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, VIEWPORTS, VOIDS, WIDE, WIDE_NAME, forLook, heard, machineFaults, type Look, type Spread } from '../make/critic.js';
@@ -146,7 +147,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const opened = await openSent(env, person, b, get);
   if ('error' in opened) return opened;
   // What a page's text alone sends back is said before a file is fetched or the box is woken, as publishing does.
-  const early = [...htmlFaults(opened.html, null), ...hygiene(opened.html).refuse];
+  const early = [...htmlFaults(opened.html, null), ...hygiene(opened.html).refuse, ...privateFaults(b.data ?? null)];
   if (early.length) return { error: 'PREVIEW_REFUSED', faults: early };
   const brought = await bringAll(opened.html, opened.list, get);
   if ('error' in brought) return brought;
