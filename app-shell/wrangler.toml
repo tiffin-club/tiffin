@@ -55,6 +55,11 @@ migrations_dir = "migrations"
 binding = "R2"
 bucket_name = "tiffin"
 
+# Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. 5,000 a month are free;
+# past them, or without it, a link carries its cover as it is.
+[images]
+binding = "IMAGES"
+
 # Runs (src/run/runs.ts): a request writes the run and hands it here; this worker makes it, one run a message, with
 # its own fifteen minutes. A run whose work throws is tried again up to max_retries times, later each time (src/run/retry.ts);
 # then its row is closed as failed and the message is kept in the dead-letter queue. The release makes both queues if missing.
@@ -101,6 +106,9 @@ migrations_dir = "migrations"
 [[env.staging.r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
+
+[env.staging.images]
+binding = "IMAGES"
 
 # C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
 [[env.staging.services]]
@@ -152,6 +160,9 @@ database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
 [[env.hermes.r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
+
+[env.hermes.images]
+binding = "IMAGES"
 
 # C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
 [[env.hermes.services]]

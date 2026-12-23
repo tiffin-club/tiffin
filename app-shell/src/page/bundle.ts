@@ -53,6 +53,7 @@ import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { remixPage, startersOf } from './remix.js';
 import { dayCap, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
+import { CARD_FILE, cardOf } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -71,7 +72,7 @@ import { pinOf } from './maker.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -1104,6 +1105,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const file = stamped ? stamped[2]! : asIs;
       const open = await filesOpenToAll(env, row);
       if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+      // The picture its link carries (card.ts); where it cannot be made, its cover, by the same key.
+      if (file === CARD_FILE) {
+        if (!row.cover) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+        const card = await cardOf(store, id, row.cover);
+        return card ? new Response(card, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
+          : new Response(null, { status: 302, headers: { location: `/play/${id}/assets/${row.cover}${url.search}`, 'cache-control': 'no-store' } });
+      }
       // The page's html as its maker's agent may send it again (source.ts), as text: whoever has this address plays the page.
       if (file === SOURCE_FILE) {
         const html = await sourceHtml(env.R2, id);

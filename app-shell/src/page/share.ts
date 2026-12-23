@@ -4,6 +4,8 @@
  * line, its cover, only where the page plays for whoever opens the link (src/page/link.ts canSee).
  * Owner 12-11: a link sent from the app showed nothing where it landed.
  */
+import { CARD_FILE, CARD_H, CARD_W } from './card.js';
+
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
 const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+") content="[^"]*">\n?/g;
@@ -19,7 +21,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
 export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null }>();
+  const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }>();
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
   // A private page's front is opened by the same key as its link (src/page/link.ts: its files follow the page).
@@ -27,7 +29,9 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   const tags: [string, string][] = [
     ['og:site_name', 'tiffin'], ['og:type', 'article'], ['og:title', r.title],
     ...(r.subtitle ? [['og:description', r.subtitle] as [string, string]] : []),
-    ...(r.cover ? [['og:image', front] as [string, string]] : []),
+    // The whole cover at a lying shape (card.ts), by an address of its own for each change: a site keeps the picture it read.
+    ...(r.cover ? [['og:image', `${origin}/play/${id}/${CARD_FILE}?v=${r.updated_at.toString(36)}${key && r.lounge_at === null ? `&k=${encodeURIComponent(key)}` : ''}`], ['og:image:type', 'image/jpeg'],
+      ['og:image:width', String(CARD_W)], ['og:image:height', String(CARD_H)], ['og:image:alt', r.title]] as [string, string][] : []),
     ['og:url', `${origin}/?p=${id}${key ? `&k=${encodeURIComponent(key)}` : ''}`],
   ];
   const lines = tags.map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`);
