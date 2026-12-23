@@ -8,12 +8,12 @@ import { privateHost } from './hosts.js';
 export type Get = (url: string, init?: RequestInit) => Promise<Response>;
 const HOPS = 5;
 
-/** An https address on the open web, with no name or password in it. One that moved to http is asked over https. */
+/** An https address on the open web, with no name, password or port of its own in it (443 reads as none). One that moved to http is asked over https. */
 function open(raw: string, at?: string): URL | null {
   try {
     const u = new URL(raw, at);
     if (at && u.protocol === 'http:') u.protocol = 'https:';
-    return u.protocol === 'https:' && !u.username && !u.password && !privateHost(u.hostname) ? u : null;
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && !privateHost(u.hostname) ? u : null;
   } catch { return null; }
 }
 
