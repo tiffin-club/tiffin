@@ -97,6 +97,35 @@ describe.skipIf(!browser)('the zero-token oracle, in a real browser', { timeout:
     expect(d).toEqual([expect.objectContaining({ kind: 'IMG_BROKEN', selector: 'img "the car"', px: '200×120px of nothing' })]);
   });
 
+  it('a canvas that starts late is waited for, by frames: black, then one tone, then drawn is no defect; one that never draws still is', async () => {
+    // Staging 12-23: Gaussian splats light up at about their 20th frame, a moment on a phone, 8 to 10 s where the box plays
+    // six screens at once with no GPU; read at its 11th to 15th, a page that plays was refused as undrawn.
+    const late = (draw: string): string => page('canvas{position:absolute;inset:0;width:100%;height:100%;display:block}', `<canvas id="c"></canvas><script>var c=document.getElementById('c'),g=c.getContext('2d'),n=0;c.width=innerWidth;c.height=innerHeight;
+      function all(f){g.fillStyle=f;g.fillRect(0,0,c.width,c.height)}function scene(){all('#101820');for(var i=0;i<12;i++){g.fillStyle='hsl('+i*30+',70%,55%)';g.fillRect((i%3)*130+10,(i>>2)*200+20,110,160)}}
+      requestAnimationFrame(function f(){n++;${draw};requestAnimationFrame(f)})</script>`);
+    const canvasKinds = async (draw: string, face: 'front' | 'back' = 'front'): Promise<string[]> => kinds(await found(late(draw), { face })).filter((k) => /^(CANVAS_(FLAT|BLANK)|EMPTY_SCREEN)$/.test(k));
+    expect(await canvasKinds("if(n<40)all('#000');else scene()")).toEqual([]);
+    expect(await canvasKinds("if(n<30)all('#000');else if(n<45){all('#101820');g.fillStyle='#fff';g.fillRect(0,0,60,60)}else scene()")).toEqual([]);
+    expect(await canvasKinds("all('#000')")).toContain('CANVAS_BLANK');
+    expect(await canvasKinds("all('#101820');g.fillStyle='#fff';g.fillRect(0,0,60,60)")).toEqual(['CANVAS_FLAT']);
+  });
+
+  it('the wait is one for the page, and none where it threw', async () => {
+    const dead = (script: string): string => page('canvas{position:absolute;inset:0;width:100%;height:100%;display:block}', `<canvas id="c"></canvas><script>var c=document.getElementById('c'),g=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;g.fillRect(0,0,c.width,c.height);${script}</script>`);
+    const waits = async (html: string): Promise<number[]> => {
+      const p = await browser!.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+      try {
+        await p.setContent(forLook(html)); await p.waitForTimeout(100);
+        const frames: number[] = [];
+        for (const face of ['front', 'back'] as const) frames.push((await p.evaluate(`(async function(){var n=0,on=true;requestAnimationFrame(function f(){n++;if(on)requestAnimationFrame(f)});await ${GEOMETRY(face)};on=false;return n})()`)) as number);
+        return frames;
+      } finally { await p.close(); }
+    };
+    const [front, back] = await waits(dead(''));
+    expect(front).toBeGreaterThanOrEqual(55); expect(back).toBeLessThan(15);
+    expect((await waits(dead("throw new Error('no scene')")))[0]).toBeLessThan(15);
+  });
+
   it('CANVAS_BLANK: an opaque canvas of one colour, 2D or WebGL, is named; a see-through layer and a drawn canvas are not', async () => {
     const canvas = (draw: string): string => page('canvas{position:absolute;left:24px;top:200px;width:300px;height:300px}', `<canvas id="c" width="300" height="300"></canvas><script>var c=document.getElementById('c');${draw}</script>`);
     expect(kinds(await found(canvas("var g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,300,300)")))).toEqual(['CANVAS_BLANK']);
