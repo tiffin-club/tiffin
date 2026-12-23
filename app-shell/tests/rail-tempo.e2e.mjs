@@ -56,6 +56,11 @@ const went = (run) => {
   return { gone: gone?.t, between: run.filter((f) => seen(f) >= 0.02 && seen(f) < 0.98).length, name: run.find((f) => f.name < 0.02)?.t, shadeStep: Math.round(Math.abs(run[1].shade - run[0].shade) * 100) / 100, water: run.filter((f) => f.water).at(-1)?.t ?? 0 };
 };
 
+const fixtures = async (ctx) => {
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [{ id: 'pg_wheel', title: TITLE, subtitle: 'Shape a pot with one hand', tiffin: 'Clay', color: '#3b2f28', likes: 0 }] } }));
+  await ctx.route(new RegExp('^' + BASE + '/play/pg_wheel(\\?.*)?$'), (r) => r.fulfill({ body: PAGE, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP } }));
+};
+
 const bad = [];
 const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
 const browser = await chromium.launch();
@@ -63,8 +68,7 @@ try {
   await up();
   for (const [name, w, h] of [['wide', 1376, 860], ['phone', 390, 844]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, colorScheme: 'dark', ...(SHOTS ? { recordVideo: { dir: `${SHOTS}/${name}`, size: { width: w, height: h } } } : {}) });
-    await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [{ id: 'pg_wheel', title: TITLE, subtitle: 'Shape a pot with one hand', tiffin: 'Clay', color: '#3b2f28', likes: 0 }] } }));
-    await ctx.route(new RegExp('^' + BASE + '/play/pg_wheel(\\?.*)?$'), (r) => r.fulfill({ body: PAGE, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP } }));
+    await fixtures(ctx);
     const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
     await p.addInitScript(watch); await p.goto(BASE + '/');
     await p.locator('.slot[data-own="all"]').first().waitFor({ timeout: 15000 });
@@ -82,14 +86,27 @@ try {
       check(Math.abs(o.name - o.gone) <= 80, at + `the name goes with the rail (${o.name}, ${o.gone})`);
       check(o.water <= 60, at + `no ripple runs after the rail is put away (${o.water} ms)`);
     }
-    // Put away and asked for again at once: it comes back whole, one rail, and stays.
-    await tap(w * 0.5, h * 0.4); await p.waitForTimeout(600); await tap(w * 0.5, h * 0.4); await p.waitForTimeout(20); await tap(w * 0.5, h * 0.4); await p.waitForTimeout(900);
+    // Put away while it still comes, and asked for again while it goes: it turns round where it is, with no jump and one rail.
+    const x = w * 0.5, y = h * 0.4, tapQuick = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    const jump = (run) => Math.max(...run.slice(1).map((f, i) => Math.abs(f.pill - run[i].pill) / Math.max(1, (f.t - run[i].t) / 16.7)));
+    await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(2100);
+    const [, off, on] = await p.evaluate(() => window.__seen.splice(0));
+    if (SHOTS) console.log('off ' + off.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' ') + '\non  ' + on.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' '));
+    check(jump(off.filter((f) => f.t < 110)) < 0.35, `${name}: put away while it comes, it turns round where it is (${jump(off.filter((f) => f.t < 110)).toFixed(2)} a frame)`);
+    check(jump(on) < 0.35, `${name}: asked for again while it goes, it turns round where it is (${jump(on).toFixed(2)} a frame)`);
     const back = await p.evaluate(() => ({ n: document.querySelectorAll('.rail').length, o: Number(getComputedStyle(document.querySelector('.rail') ?? document.body).opacity), held: document.querySelector('.rail')?.matches('[inert]') }));
-    check(back.n === 1 && back.o === 1 && !back.held, `${name}: tapped again while it goes, it comes back whole and answers (${JSON.stringify(back)})`);
+    check(back.n === 1 && back.o === 1 && !back.held, `${name}: and it comes back whole and answers (${JSON.stringify(back)})`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
     check(await p.locator('.rail').count() === 0, `${name}: Escape puts it away`);
     await ctx.close();
   }
+  // Where less motion is asked it is there, and away, at once.
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  await fixtures(ctx);
+  const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500);
+  await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
+  const [a, b] = await p.evaluate(() => window.__seen.splice(0)), part = (run) => run.filter((f) => f.icons.some((o) => o > 0.02 && o < 0.98)).length;
+  check(came(a).whole !== undefined && part(a) === 0 && part(b) === 0 && b.at(-1).icons.length === 0, `with less motion the rail is there and away at once (${part(a)}, ${part(b)} frames between)`);
 } finally {
   await browser.close();
   process.kill(-dev.pid, 'SIGTERM');

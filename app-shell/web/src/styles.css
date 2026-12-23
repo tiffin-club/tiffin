@@ -1226,7 +1226,9 @@ body[data-player-full] { overflow: hidden; }
 @keyframes rail-rise { from { opacity: 0; scale: .8; } }
 /* A card's rail comes and goes at one tempo (owner 12-23: "느리게 로딩됐다가 빠르게 사라지고"): glass and icons together, whole in about
    300 ms, and out over 220 ms (wave.ts RAIL_OUT_MS) the way it came, softly from its first frame, with the name and the shade. */
-.app:not([data-focus]) .rail { transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+.app:not([data-focus]) .rail { animation: none; transition: opacity 220ms var(--ease), translate 220ms var(--ease); }
+/* One transition both ways, never an animation: put away while it still comes, it turns round where it is. */
+@starting-style { .app:not([data-focus]) .rail { opacity: 0; translate: 0 12px; } }
 .app:not([data-focus]) .rail[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .shelf .card[data-thud] { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
 /* The Lounge's featured page (owner 2026-12-20, final: "라운지를 먼저 첫 경험으로"): full screen at the top, under the header,

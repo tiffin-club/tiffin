@@ -47,7 +47,8 @@ describe('a quick tap on a card brings up its rail', () => {
     expect(RAIL_OUT_MS).toBe(220);
     expect(app).toMatch(/const railOn = railUp \|\| !railGone;\n\s*useEffect\(\(\) => \{ if \(!more && !railOn && !said\) setPick\(null\); \}/);
     expect(read('Rail.tsx')).toMatch(/inert=\{leaving\}/);
-    expect(css).toMatch(/\.app:not\(\[data-focus\]\) \.rail \{ transition: opacity 220ms /);
+    expect(css).toMatch(/\.app:not\(\[data-focus\]\) \.rail \{ animation: none; transition: opacity 220ms /);
+    expect(css).toMatch(/@starting-style \{ \.app:not\(\[data-focus\]\) \.rail \{ opacity: 0; /);
     // An entrance that holds its last frame keeps a later fade from ever starting.
     expect(css).not.toMatch(/animation: rail-(in|rise)[^;]* (both|forwards)/);
   });
