@@ -202,7 +202,7 @@ function howitzer(f, dt) {
     fx.muzzle(A, B.set(-sin(f.yaw) * 0.6, 0.8, -cos(f.yaw) * 0.6).normalize(), 4);
     for (let i = 0; i < 6; i++) fx.dust(f.x + range(-3, 3), f.y, f.z + range(-3, 3), 2, world.dust);
     snd.boom(0.35 + 0.5 * p.k, p.p);
-    snd.tape.play('cannon', { g: 0.35 + 0.5 * p.k, p: p.p });
+    snd.tape.play('cannon', { g: 0.25 + 0.4 * p.k, p: p.p });
     player.shake = max(player.shake, 0.3 * p.k);
     fx.tracer(A, v3(x, 70, z), [5, 2.6, 0.9], 0.12, 190, 14);
     late.push({ t: 1.15, f: () => explodeAt(x, world.ground(x, z), z, 8.5, 260, { k: 1.5 }) });

@@ -343,7 +343,7 @@ var rndS = Math.random,
     }
     /** big: hers, lower than any other */
     roar(t = 1, big = 0) {
-      this.tape.play('roar', { g: 0.95 * t, rate: (big ? 0.8 : 1) * (0.95 + rndS() * 0.1), gap: 0.5 });
+      this.tape.play('roar', { g: (big ? 0.85 : 0.55) * t, rate: (big ? 0.8 : 1) * (0.95 + rndS() * 0.1), gap: 0.5 });
       this.t({
         f: 118,
         f2: 52,

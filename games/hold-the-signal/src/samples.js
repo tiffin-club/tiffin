@@ -95,14 +95,19 @@ export class Samples {
     n.loopEnd = cut[1] + cut[2];
     f.gain.setValueAtTime(0, t);
     f.gain.setTargetAtTime(1, t, old ? FADE / 3 : 0.4);
-    v.gain.value = 0.5 * this.far;
+    v.gain.value = this.lv = this.level(0);
     n.connect(f).connect(v).connect(this.s.out);
     n.start(t, cut[1]);
     this.tune = { n, f, v, file: cut[0] };
   }
-  /** how hard the fight is, 0 to 1: the music leans in with it, and never over a voice or a shot */
+  /** at 0.45 it lies 11 dB under a burst of fire; the title has nothing else to hear */
+  level(k) {
+    return this.s.still ? 1 : 0.45 * (1 + 0.25 * k) * this.far;
+  }
+  /** how hard the fight is, 0 to 1: the music leans in with it a little, and stays under a shot, a hit and a voice */
   lean(k) {
-    if (this.tune) this.tune.v.gain.setTargetAtTime((0.5 + 0.5 * k) * this.far, this.s.c.currentTime, 0.8);
+    const g = this.level(k);
+    if (this.tune && Math.abs(g - this.lv) > 0.02) this.tune.v.gain.setTargetAtTime((this.lv = g), this.s.c.currentTime, 0.8);
     return !!this.tune;
   }
 }
