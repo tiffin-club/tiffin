@@ -58,6 +58,6 @@ describe('a quick tap on a card brings up its rail', () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
   });
   it('the shield tears with its own heavy beat, as the hole opens', () => {
-    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); skin\.tear\(\);/);
+    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); q\.skin\.tear\(\);/);
   });
 });

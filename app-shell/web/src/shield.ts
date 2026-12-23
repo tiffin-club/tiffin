@@ -1,7 +1,8 @@
 /*
  * The shield over a card in the Lounge (owner 2026-12-19/20; feel standard from the home research, 2026-12-20). A quick tap is
  * never dead: the card gives under the finger within 100 ms, springs back and opens the card menu. A slow press deepens the
- * give and breaks through at about 700 ms into Focus (owner 12-23: "포커스 모드로 진입되는 게 너무 조건이 라이트해서" at 400, a
+ * give and is armed at about 700 ms: the card sinks one step more, and it breaks through into Focus as the finger lifts, never
+ * under a finger still down, so a finger that rested and then swipes only turns the page (owner 12-23: "포커스 모드로 진입되는 게 너무 조건이 라이트해서" at 400, a
  * finger resting before it turned the page went in; 12-20's 600 had been a long wait, before the tear filled the end).
  * The weight is dense: the whole card sinks as one body, and near the end the membrane is drawn in toward the finger, so the
  * picture bends into it (owner 2026-12-20: "뚫고 들어간다는 감흥"). At the commit a ragged hole tears at the fingertip with one
@@ -12,8 +13,10 @@
  * was on, playing all the while, comes forward through it from where it had sunk, a breath past its size, and rests.
  */
 
-/** Held this long, the press breaks through. */
+/** Held this long, the press is armed: lifted, it breaks through. */
 export const HOLD_MS = 700;
+/** The depth an armed card sinks to (--p), a step past the press's own, so the hand sees it may let go. */
+export const ARMED = 1.6;
 /** A finger that moves farther than this is scrolling, not pressing (INTERACTION_SPEC's tap rule). */
 export const SLOP = 10;
 /** The give after a release. */
