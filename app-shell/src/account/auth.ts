@@ -91,6 +91,8 @@ const ageOf = async (db: D1Database, device: string): Promise<Age> => (await hel
 /** A person handed from one twin to the other; its code is kept only as its SHA-256. */
 interface Handoff { person: string; from: string; to: string }
 const HANDOFF_S = 60, HANDOFFS_A_MINUTE = 10;
+/** A handoff code is randomId(24), base64url: anything else of another shape opens nothing and is never hashed or looked up. */
+const HANDOFF_CODE = /^[A-Za-z0-9_-]{24,}$/;
 interface Pending { verifier: string; nonce: string; device: string }
 
 /** Answers the sign-in and account routes; null for anything else. */
@@ -212,7 +214,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/handoff' && request.method === 'GET' && isTwin(env)) {
     // Only where a person is brought by a twin: a link on some other site, made with its maker's own code, signs nobody in as them.
     if (request.headers.get('sec-fetch-site') === 'cross-site') return back(env, 'auth_error=HANDOFF');
-    const rec = await take<Handoff>(db, 'xauth:' + await hash(url.searchParams.get('code') ?? ''));
+    const code = url.searchParams.get('code') ?? '';
+    const rec = HANDOFF_CODE.test(code) ? await take<Handoff>(db, 'xauth:' + await hash(code)) : null;
     const known = rec && rec.to === env.APP_ORIGIN ? await db.prepare('SELECT id, email FROM people WHERE id = ?').bind(rec.person).first<{ id: string; email: string }>() : null;
     if (!known || !twinLets(env, known.email)) return back(env, 'auth_error=HANDOFF');
     return back(env, 'auth=ok', [await signIn(db, known.id)]);

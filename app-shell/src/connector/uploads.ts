@@ -3,6 +3,7 @@ import { fileOf } from '../page/paths.js';
 import { kindOf } from '../page/bundle.js';
 import { unpack } from '../page/unzip.js';
 import { readUpTo } from '../safety/get.js';
+import { same } from '../safety/same.js';
 import { DROPS, dropPage, gonePage, keepWent, wentOf, type DropMsg, type State } from './drop.js';
 
 /*
@@ -118,7 +119,7 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   if (!ptr || !fresh(id, now)) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
   const { person, key } = JSON.parse(await ptr.text()) as { person: string; key: string };
   const given = new URL(request.url).searchParams.get('k') ?? '';
-  if (!given || (await hex(given)) !== key) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
+  if (!given || !same(await hex(given), key)) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
   const up = await metaOf(r2, person, id, now);
   if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
   // By the upload, not the address: one page's many files may come from one sandbox, and many people's sandboxes share one.
@@ -160,7 +161,7 @@ async function openUpload(request: Request, r2: R2Bucket, id: string, now: numbe
   if (!ID.test(id) || !fresh(id, now)) return none(404);
   const given = await hex(new URL(request.url).searchParams.get('k') ?? '');
   const ptr = await r2.get(KEYS + id), held = ptr ? JSON.parse(await ptr.text()) as { person: string; key: string } : null;
-  if (held && held.key !== given) return none(403);
+  if (held && !same(held.key, given)) return none(403);
   const went: State | null = await wentOf(r2, id, given, now) ?? (held ? { state: 'open' } : null);
   // The upload goes once its page is up; what is left is how it went.
   if (!went || (!held && went.state === 'back')) return none(404);
