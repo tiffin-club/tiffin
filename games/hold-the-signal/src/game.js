@@ -30,7 +30,7 @@ import { worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { worldCanyon } from './canyon.js';
 import { Radio } from './radio.js';
-import { NAMED, PERKS, RANK, alive, offered, rank, readStory, setStory, snapshot, story, writeStory } from './story.js';
+import { NAMED, PERKS, RANK, alive, offered, rank, readStory, recallStory, setStory, snapshot, story, writeStory } from './story.js';
 import { boss, clearBoss, drawQueen, hurtQueen, loadQueen, stepQueen, updateQueen } from './queen.js';
 import { clearHazards, hazards, inside, orbital, updateHazards } from './hazards.js';
 import { blastGear, clearGear, clearLate, dropWalker, forts, getWalker, holdDoor, hurtFort, later, leaveRide, loadGear, mendAll, noBot, props, ride, rideEye, rideFire, rockets, shotProp, stepLate, stomp, supply, updateGear, wreckRide } from './gear.js';
@@ -3782,6 +3782,7 @@ async function boot() {
     lib.rampG = boneGeo(_, part, [1]);
     lib.fanG = boneGeo(_, part, [2]);
   } catch {}
+  recallStory();
   await loadGear();
   queenReady = loadQueen();
   await loadChapter(1);

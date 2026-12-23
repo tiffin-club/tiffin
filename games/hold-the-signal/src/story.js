@@ -26,8 +26,14 @@ export function writeStory(ch) {
   try {
     localStorage.hts = JSON.stringify(s);
   } catch {}
+  // tiffin keeps it between visits; a visitor who is not signed in is answered no, or not at all
+  window.tiffin?.action?.(s)?.catch?.(() => {});
+}
+/** the run tiffin kept from an earlier visit: on tiffin a page's own storage lasts one visit */
+export async function recallStory() {
   try {
-    if (window.tiffin) tiffin.action(s);
+    const { mine } = await window.tiffin.load();
+    if (mine?.lost && !readStory()) localStorage.hts = JSON.stringify(mine);
   } catch {}
 }
 export const alive = (id) => !story.lost[id];
