@@ -63,26 +63,31 @@ c.addEventListener('paint', function (e) {
   log.d2 = Array.from(ctx.getImageData(310, 50, 1, 1).data); log.d2knob = Array.from(ctx.getImageData(306, 206, 1, 1).data);
 });
 c.addEventListener('pointerdown', function (e) { log.targets.push(e.target.id || e.target.tagName); }, true);
-try { new ResizeObserver(function () {}).observe(c, { box: 'device-pixel-content-box' }); log.ro = 'ok'; } catch (e) { log.ro = String(e); }
+try { new ResizeObserver(function (en) { var b = en[0].devicePixelContentBoxSize[0]; log.box = [b.inlineSize, b.blockSize]; }).observe(c, { box: 'device-pixel-content-box' }); log.ro = 'ok'; } catch (e) { log.ro = String(e); }
 c.width = innerWidth; c.height = innerHeight;
 c.updateElementGeometry(knob, { canvasTransform: new DOMMatrix([1, 0, 0, 1, 40, 300]) });
 c.requestPaint();
 </script></body></html>`;
 
 const WEBKIT = { args: ['--disable-blink-features=CanvasDrawElement'] };
-// Safari rejects the device-pixel box; Chromium does not, so the stand-in rejects it too.
-const SAFARI_RO = `(() => { const o = ResizeObserver.prototype.observe; ResizeObserver.prototype.observe = function (t, opt) { if (opt && opt.box === 'device-pixel-content-box') throw new TypeError('box'); return o.call(this, t, opt); }; })()`;
+// Safari rejects the device-pixel box and has no size for it on an entry; Chromium has both, so they are taken out.
+const SAFARI_RO = `(() => { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; const o = ResizeObserver.prototype.observe; ResizeObserver.prototype.observe = function (t, opt) { if (opt && opt.box === 'device-pixel-content-box') throw new TypeError('box'); return o.call(this, t, opt); }; })()`;
 
 describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no HTML-in-Canvas', () => {
-  const open = async (launch: unknown, html: string, init?: string) => {
+  const open = async (launch: unknown, html: string, init?: string, dpr = 1) => {
     const browser = await chromium!.launch(launch);
-    const page = await browser.newPage({ viewport: { width: 600, height: 500 } });
-    if (init) await page.addInitScript(init);
+    const page = await browser.newPage({ viewport: { width: 600, height: 500 }, deviceScaleFactor: dpr });
+    // The first blank page is there before the script is: it is opened anew, or the script never runs in it.
+    if (init) { await page.addInitScript(init); await page.goto('about:blank'); }
     await page.setContent(html);
     await page.waitForFunction('window.log && window.log.paints > 0', null, { timeout: 5000 }).catch(() => {});
     return { browser, page };
   };
 
+  it('says a size in device pixels, as a phone of 3 pixels to one has it', async () => {
+    const { browser, page } = await open(WEBKIT, withCanvas(PAGE), SAFARI_RO, 3);
+    try { expect(await page.evaluate('window.log.box')).toEqual([1800, 1500]); } finally { await browser.close(); }
+  }, 30_000);
   it('paints, draws what the page asks for, and moves what the pointer hits', async () => {
     const { browser, page } = await open(WEBKIT, withCanvas(PAGE), SAFARI_RO);
     try {
@@ -93,6 +98,7 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
       expect(log.d2.slice(0, 3)).toEqual([255, 0, 0]);       // and in the 2D canvas
       expect(log.d2knob.slice(0, 3)).toEqual([0, 0, 255]);
       expect(log.ro).toBe('ok');                             // the device-pixel box falls back to the content box
+      expect(log.box).toEqual([600, 500]);                    // and its size is there to read, in device pixels (Swarm, 12-23)
       // As natively, unsized it covers its CSS size in the canvas's own pixels: a canvas of twice the pixels, twice as wide.
       expect(await page.evaluate(`(() => { const c = document.getElementById('c'); c.width = innerWidth * 2; c.height = innerHeight * 2; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
         x.drawElementImage(document.getElementById('knob'), 0, 0); return [x.getImageData(150, 40, 1, 1).data[2], x.getImageData(170, 40, 1, 1).data[2]]; })()`)).toEqual([255, 0]);
@@ -100,6 +106,11 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
       expect(await page.evaluate('document.elementFromPoint(60, 310).id')).toBe('knob');
       await page.mouse.click(60, 310);
       expect(await page.evaluate('window.log.targets')).toEqual(['knob']);
+      // The pointer stays where it is: measuring brings it over the knob again, which is no news, so nothing paints.
+      await page.waitForTimeout(400);
+      const rest = await page.evaluate('window.log.paints') as number;
+      await page.waitForTimeout(500);
+      expect(await page.evaluate('window.log.paints')).toBeLessThanOrEqual(rest + 1);
       // A change inside a drawable paints it again, and names it.
       await page.waitForTimeout(300);
       const before = await page.evaluate('window.log.changed.length');
