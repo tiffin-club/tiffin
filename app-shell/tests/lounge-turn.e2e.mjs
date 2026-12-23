@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DIST = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? fileURLToPath(new URL('../dist', import.meta.url));
 const [W, H] = arg('size', '1400x876').split('x').map(Number), TURN = arg('turn', 'push'), SHOTS = arg('shots', ''), REPORT = process.argv.includes('--report');
-const BASE = 'https://lounge.test', SLOW_MS = 700, WIDE = W >= 720;
+const BASE = 'https://lounge.test', WIDE = W >= 720;
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const HUES = [205, 28, 150, 330, 262, 90, 0], IDS = HUES.map((_, i) => `pg_turn00000000${i}`);
@@ -26,7 +26,7 @@ const faults = [], fail = (m) => { faults.push(m); };
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true });
-let loads = 0; const asked = [];
+let loads = 0, SLOW_MS = 700; const asked = [];
 await ctx.route('**/*', async (r) => {
   const u = new URL(r.request().url());
   if (u.origin !== BASE) return r.abort();
@@ -54,7 +54,7 @@ await app.evaluate(() => {
     for (const l of document.querySelectorAll('.leaves[data-way="down"] > .leaf')) {
       const s = l.querySelector(':scope > .leaves > .leaf[data-rel="0"] .slot'); if (!s || getComputedStyle(l).visibility === 'hidden') continue;
       const live = s.querySelector('.card-live'), y = s.getBoundingClientRect().top, id = s.querySelector('.card').dataset.page;
-      at.push({ id, y: Math.round(y), scale: Math.round(s.querySelector('.card').getBoundingClientRect().width / s.clientWidth * 1000) / 1000, live: live ? +getComputedStyle(live).opacity : 0, frames: window.__frames[id] ?? 0 });
+      at.push({ id, y: Math.round(y), scale: Math.round(Math.min(...[...s.querySelectorAll('.card, .card-live')].map((e) => e.getBoundingClientRect().width)) / s.clientWidth * 1000) / 1000, live: live ? +getComputedStyle(live).opacity : 0, frames: window.__frames[id] ?? 0 });
     }
     window.__seen.push({ t: performance.now(), at }); requestAnimationFrame(each);
   })();
@@ -90,19 +90,29 @@ const a = await turned();
 for (let k = 0; k < 3; k++) { await flick(1, 60); await sleep(90); }
 await sleep(1400);
 const quick = await turned() - a;
+// A page slow to come: on a wide stage its cover lies out of focus until then, never a phone's shape in the middle.
+SLOW_MS = 4000;
+await flick(1, 60); await sleep(90); await flick(1, 60); await sleep(90); const t1 = await app.evaluate(() => performance.now()); await flick(1, 60); await sleep(700);
+const held = await app.evaluate((q) => { const s = document.querySelector(q + ' .slot'), l = s.querySelector('.card-live'), c = s.querySelector('.card'); return { drawn: Boolean(l && getComputedStyle(l).opacity === '1'), soft: getComputedStyle(c, '::before').filter, size: getComputedStyle(c).backgroundSize }; }, ON);
+const waitGap = await app.evaluate((t) => { const f = window.__seen.filter((s) => s.t >= t); return Math.round(Math.max(...f.slice(1).map((s, k) => s.t - f[k].t))); }, t1);
+if (SHOTS) await app.screenshot({ path: join(SHOTS, '9-slow-page.png') });
+SLOW_MS = 700;
+await app.waitForSelector(ON + ' .card-live[data-drawn]', { timeout: 9000 }).catch(async () => fail('a slow page never came: ' + await app.evaluate((q) => JSON.stringify({ focus: Boolean(document.querySelector('.player-stage')), leaf: document.querySelector(q)?.outerHTML.slice(0, 900) }), ON)));
 // A slow press still takes the page on stage into Focus as it stands: the same frame, no load (inplace.ts take).
 await sleep(1200);
 const was = asked.length, mine = await onStage(), x = W / 2, y = H * .5;
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(500);
 const focus = await app.evaluate(() => Boolean(document.querySelector('.card-live[data-focus]'))), again = asked.slice(was).filter((id) => id === mine).length;
-console.table(rows); console.log(JSON.stringify({ size: `${W}x${H}`, turn: TURN, threeQuickFlicks: quick, focusTookTheFrame: focus, focusLoads: again, errors }));
+console.table(rows); console.log(JSON.stringify({ size: `${W}x${H}`, turn: TURN, threeQuickFlicks: quick, slowPage: held, waitGap, focusTookTheFrame: focus, focusLoads: again, errors }));
 await browser.close();
 if (errors.length) fail(errors.join('; '));
+if (WIDE && !held.drawn && !held.soft.startsWith('blur')) fail('a slow page: a phone\'s picture stood in the middle of a wide stage');
 if (quick !== 3) fail(`three quick flicks turned ${quick} works`);
 if (!focus || again) fail('a slow press did not take the page on stage into Focus as it stood');
 for (const r of rows) {
   if (!r.moved) fail(`${r.turn}: the flick did not turn`);
-  if (r.restMs === null || (TURN !== 'paper' && r.restMs > 360)) fail(`${r.turn}: at rest ${r.restMs} ms after the finger let go`);
+  if (WIDE && r.shrank < .99) fail(`${r.turn}: the work drew in to ${r.shrank} of its size as the finger came down`);
+  if (r.restMs === null || (!SHOTS && TURN !== 'paper' && r.restMs > 360)) fail(`${r.turn}: at rest ${r.restMs} ms after the finger let go`);
   if (r.pictureMs > 0 && (WIDE || r.turn.startsWith('next'))) fail(`${r.turn}: a picture stood for the page for ${r.pictureMs} ms`);
 }
 if (faults.length && !REPORT) { console.error(faults.join('\n')); process.exit(1); }
