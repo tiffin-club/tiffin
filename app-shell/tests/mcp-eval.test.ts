@@ -115,6 +115,21 @@ describe('the MCP eval, run against the connector\'s own code', () => {
     });
   });
 
+  it('every upload judged by its look is looked at again on the next run, and the same upload resent within one is not', async () => {
+    const JUDGED = ['upload-clean', 'resend-same', 'upload-screens', 'fix-from-advice', 'refuse-reach', 'refuse-throws'];
+    let looks = 0;
+    const w = await world(() => { looks++; return { errors: [] }; });
+    const looksOf = async (only: string[], run: string): Promise<number> => {
+      const before = looks, { scenarios } = await runAll({ call: w.call, put: w.put, only, run }) as { scenarios: { id: string; pass: boolean }[] };
+      expect(scenarios.filter((s) => !s.pass)).toEqual([]);
+      return looks - before;
+    };
+    const first = await looksOf(JUDGED, 't1');
+    expect(first).toBeGreaterThan(0);
+    expect(await looksOf(JUDGED, 't2')).toBe(first);
+    expect(await looksOf(JUDGED.filter((id) => id !== 'resend-same'), 't3')).toBe(first);
+  });
+
   it('makes its 3D files the same every run: a .glb with one clip, and splats 32 bytes each', async () => {
     // @ts-expect-error: as above
     const { cubeGlb, ringSplat } = await import('../../tools/mcp-eval/scenarios.mjs');
