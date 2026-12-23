@@ -1,4 +1,5 @@
 import { privateHost } from '../play/serve.js';
+import { publicGet, readUpTo } from '../safety/get.js';
 
 /*
  * A store, read as it answers for itself. Every figure on a store's tiffin (name, price, colours, whether it is in
@@ -66,11 +67,12 @@ const MAX_LOGO = 400_000;
 /** A small picture as a data: address, or nothing. */
 async function inline(get: Fetch, url: string): Promise<string | null> {
   try {
-    const r = await get(url, { headers: { 'user-agent': UA, accept: 'image/*' }, signal: AbortSignal.timeout(8_000) });
+    const r = (await publicGet(get, url, { headers: { 'user-agent': UA, accept: 'image/*' } }, 8_000))?.res;
+    if (!r) return null;
     const type = r.headers.get('content-type') ?? '';
     if (!r.ok || !/^image\/(png|jpeg|webp|gif)$/.test(type)) return null;
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    if (bytes.length > MAX_LOGO) return null;
+    const { bytes, whole } = await readUpTo(r, MAX_LOGO);
+    if (!whole) return null;
     let bin = '';
     for (const b of bytes) bin += String.fromCharCode(b);
     return `data:${type};base64,${btoa(bin)}`;
@@ -79,10 +81,9 @@ async function inline(get: Fetch, url: string): Promise<string | null> {
 
 async function page(get: Fetch, url: string): Promise<string | null> {
   try {
-    const r = await get(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(8_000) });
-    if (!r.ok || !/html/i.test(r.headers.get('content-type') ?? 'text/html')) return null;
-    const text = await r.text();
-    return text.length > MAX_BYTES ? text.slice(0, MAX_BYTES) : text;
+    const r = (await publicGet(get, url, { headers: { 'user-agent': UA, accept: 'text/html' } }, 8_000))?.res;
+    if (!r?.ok || !/html/i.test(r.headers.get('content-type') ?? 'text/html')) return null;
+    return new TextDecoder().decode((await readUpTo(r, MAX_BYTES)).bytes);
   } catch { return null; }
 }
 
