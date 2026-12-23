@@ -278,7 +278,7 @@ async function bring(a: unknown, get: Fetch, room = { left: MAX_ASSET }): Promis
   }
   let url: URL;
   try { url = new URL(String(o.url)); } catch { return { error: 'BAD_ASSET' }; }
-  if (url.protocol !== 'https:' || url.username || url.password || privateHost(url.hostname)) return { error: 'BAD_ASSET' };
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || privateHost(url.hostname)) return { error: 'BAD_ASSET' };
   let r: Response, bytes: Uint8Array;
   // It names itself: an open picture archive refuses a client with no user-agent (403), as the largest free one did on 12-20.
   try {

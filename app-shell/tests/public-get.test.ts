@@ -46,6 +46,14 @@ describe('an address somebody else names', () => {
     expect(inside.asked).toEqual([]);
   });
 
+  it('is asked at https\'s own port alone, named there or moved there', async () => {
+    const w = web({ 'https://a.example/1': () => moved('https://b.example:8443/'), 'https://b.example:8443/': () => new Response('a service'), 'https://a.example/2': () => moved('https://b.example:443/'), 'https://b.example/': () => new Response('here') });
+    expect(await publicGet(w.get, 'https://b.example:8443/', {}, 1000)).toBeNull();
+    expect(await publicGet(w.get, 'https://a.example/1', {}, 1000)).toBeNull();
+    expect(w.urls()).toEqual(['https://a.example/1']);
+    expect((await publicGet(w.get, 'https://a.example/2', {}, 1000))?.url).toBe('https://b.example/');
+  });
+
   it('gives no more of its body than asked for, and lets the rest go', async () => {
     const e = endless(1000);
     expect(await readUpTo(new Response(e.body()), 5000)).toMatchObject({ whole: false, bytes: { length: 5000 } });
@@ -74,6 +82,7 @@ describe('where it is used', () => {
     expect(await bringAll('', [{ name: 'x.png', url: 'https://a.example/x.png' }], w.get)).toMatchObject({ assets: [{ name: 'x.png', type: 'image/png' }] });
     expect(await bringAll('', [{ name: 'in.png', url: 'https://a.example/in.png' }], w.get)).toEqual({ error: 'ASSET_UNREADABLE' });
     expect(w.urls()).not.toContain('https://169.254.169.254/x.png');
+    expect(await bringAll('', [{ name: 'x.png', url: 'https://a.example:8443/x.png' }], w.get)).toEqual({ error: 'BAD_ASSET' });
   });
 
   it('a page\'s files stop being read once they are past what a page may weigh, together too', async () => {
