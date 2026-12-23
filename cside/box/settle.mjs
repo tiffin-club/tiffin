@@ -7,3 +7,9 @@
 export function webSettled({ now, quietSince, sameSince, size, words }) {
   return size > 0 && now - sameSince >= 750 && (words || now - quietSince >= 500);
 }
+
+/** What a page that never finished opening still waited on, the longest first, at most three, without their queries. */
+export function waitedOn(pending, now) {
+  const by = [...pending].sort((a, b) => a.t - b.t).slice(0, 3).map((p) => `${p.url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').slice(0, 90)} ${((now - p.t) / 1000).toFixed(1)} s`);
+  return by.length ? `waited on ${by.join(', ')}` : 'waited on no request: the page itself was busy';
+}

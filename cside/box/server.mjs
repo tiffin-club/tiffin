@@ -34,7 +34,7 @@ import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
-import { webSettled } from './settle.mjs';
+import { waitedOn, webSettled } from './settle.mjs';
 import { BARE_PLAYER } from './still.mjs';
 import { COMPARE, pathOf, touch } from './hand.mjs';
 
@@ -140,7 +140,7 @@ async function one(b, l, page0, files = new Map()) {
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
   // Every address the page reached for code or data, let through or not: a page that waits on a site is seen, not
   // silently aborted (G1). Fonts, pictures and styles are the page's look, not its bundle, and are not logged.
-  const inflight = { n: 0 }, errors = [], asked = new Set();
+  const inflight = { n: 0 }, pending = new Map(), errors = [], asked = new Set();
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
@@ -164,13 +164,17 @@ async function one(b, l, page0, files = new Map()) {
     if ((l.steps ?? []).some((s) => s.pictures)) page.on('response', async (r) => {
       try { const t = (r.headers()['content-type'] ?? '').split(';')[0].trim(); if (r.request().resourceType() === 'image' && r.ok() && received.size < 80) received.set(r.url(), { type: t, bytes: await r.body() }); } catch { /* a redirect or a body that is gone */ }
     });
-    page.on('request', () => { inflight.n += 1; });
-    page.on('requestfinished', () => { inflight.n = Math.max(0, inflight.n - 1); });
-    page.on('requestfailed', () => { inflight.n = Math.max(0, inflight.n - 1); });
+    page.on('request', (q) => { inflight.n += 1; pending.set(q, { url: q.url(), t: performance.now() }); });
+    page.on('requestfinished', (q) => { pending.delete(q); inflight.n = Math.max(0, inflight.n - 1); });
+    page.on('requestfailed', (q) => { pending.delete(q); inflight.n = Math.max(0, inflight.n - 1); });
     page.on('pageerror', (e) => errors.push(String(e.message ?? e).slice(0, 160)));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_BLOCKED|ERR_FAILED|net::/i.test(m.text())) errors.push(m.text().slice(0, 160)); });
     const html = typeof l.html === 'string' ? l.html : typeof l.url === 'string' ? null : page0;
-    if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 });
+    if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 }).catch((e) => {
+      // Said with what it waited on: a request that hangs and a page that is busy need different cures.
+      if (e?.name !== 'TimeoutError') throw e;
+      throw new Error(`the page did not open in 20 s, ${waitedOn(pending.values(), performance.now())}`);
+    });
     else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: Math.min(15_000, Math.max(3000, +l.openMs || 15_000)) });
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
