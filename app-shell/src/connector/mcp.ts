@@ -1031,7 +1031,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
   const told = async (m: Rpc): Promise<unknown | null> => {
-    const out = await one(m) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
+    const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
     // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
     if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());

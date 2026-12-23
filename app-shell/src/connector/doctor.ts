@@ -38,8 +38,9 @@ export async function keepAway(db: D1Database, request: Request, origin: string,
 export function diagnose({ live, on, steps: s }: Seen): { state: State; reached: number } {
   const at = (...k: Step[]): number => Math.max(0, ...k.map((x) => s[x]?.at ?? 0));
   const reached = at('done') ? 4 : at('list', 'bad') ? 3 : at('hello') ? 2 : 1;
+  // Turned away while switched off says nothing of its key: once on again, it is only `expired` that needs a new connection.
   const state: State = !live ? 'ended' : !on ? 'off'
-    : at('away') > at('allowed', 'renewed', 'hello', 'list', 'done', 'bad') ? 'away'
+    : s.away?.note === 'expired' && at('away') > at('allowed', 'renewed', 'hello', 'list', 'done', 'bad') ? 'away'
     : at('bad') > at('done') ? (s.bad!.note.startsWith('scope:') ? 'short' : 'erring')
     : at('done') ? 'well' : at('list') ? 'unused' : at('allowed', 'hello') ? 'unasked' : 'unknown';
   return { state, reached };
@@ -71,7 +72,8 @@ function said(l: Link, state: State): [string, string] {
   // OpenAI's help, "Connecting custom MCP servers in ChatGPT" (read 2026-12-23): a new conversation, @, and per message.
   const chat = verifiedMark(l.host) === 'openai' ? 'On ChatGPT’s website, start a new chat, type @ and pick tiffin. Pick it again for each request.' : `Start a new chat in ${app} and turn tiffin on in it.`;
   switch (state) {
-    case 'well': return ['Working', ''];
+    // Never "working": a call that once came through says nothing of the chat in front of them.
+    case 'well': return ['Last used', `No tiffin tools in a chat? ${chat}`];
     case 'off': return ['Switched off', ''];
     case 'ended': return ['This connection has ended', again];
     case 'away': return ['Its access ran out and it did not renew', again];
@@ -95,7 +97,7 @@ const CSS = `*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;backgr
 main{width:100%;max-width:400px;margin:0 auto;display:flex;flex-direction:column;gap:24px}header{display:flex;align-items:center;justify-content:space-between}header a{display:grid;place-items:center;width:44px;height:44px;margin:-8px -12px -8px 0;color:#a1a1a6;border-radius:22px}.mark{display:block;width:40px;height:auto}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;overflow-wrap:anywhere}h2{margin:0;font-size:16px;line-height:24px;font-weight:500;overflow-wrap:anywhere}p{margin:0;color:#a1a1a6;overflow-wrap:anywhere;text-wrap:pretty}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}li{border-radius:16px;background:#19191b;padding:16px;display:flex;flex-direction:column;gap:16px}
-.app{display:flex;align-items:center;gap:12px}.app svg{flex:none}.app b{width:24px;text-align:center}.app div{min-width:0}time{display:block;font-size:13px;color:#85858b}
+.app{display:flex;align-items:center;gap:12px}.app svg{flex:none}.app b{width:24px;text-align:center}.app div{min-width:0}.app time{display:block;font-size:13px;color:#85858b}
 .way{display:flex;align-items:center}.way i{flex:none;width:12px;height:12px;border-radius:6px;background:#ededed}.way i+i{margin-left:0}.way span{flex:1;height:2px;background:#ededed}.way .no{background:none;box-shadow:inset 0 0 0 2px #ff6961}.way .far{background:none;box-shadow:inset 0 0 0 2px #48484b}.way .cut{background:#2c2c2f}
 .say{display:flex;flex-direction:column;gap:4px}form{margin:0}button,summary{display:grid;place-items:center;width:100%;height:44px;border:0;border-radius:12px;background:#2c2c2f;color:#ededed;font:500 15px system-ui;cursor:pointer;touch-action:manipulation;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 summary{list-style:none;background:none;color:#a1a1a6}summary::-webkit-details-marker{display:none}details[open] summary{display:none}.go{background:#ededed;color:#0f0f10}.end{background:#ff6961;color:#0f0f10}
@@ -112,7 +114,7 @@ function row(l: Link, csrf: string): string {
   const way = NAMES.map((_, i) => `${i ? `<span${i > Math.min(reached - 1, stop) ? ' class="cut"' : ''}></span>` : ''}<i${i === stop ? ' class="no"' : i >= reached ? ' class="far"' : ''}></i>`).join('');
   return `<li data-state="${state}"><div class="app">${appMark(l.name, l.host)}<div><h2>${esc(verifiedMark(l.host) ? l.name : l.host)}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
 <div class="way" role="img" aria-label="${NAMES.map((n, i) => `${n}: ${i < reached && i !== stop ? 'yes' : 'no'}`).join(', ')}">${way}</div>
-<div class="say"><h2>${esc(what)}</h2>${todo ? `<p>${esc(todo)}</p>` : ok ? `<time datetime="${new Date(l.steps.done!.at).toISOString()}"></time>` : ''}</div>
+<div class="say"><h2>${esc(what)}${ok ? ` <time datetime="${new Date(l.steps.done!.at).toISOString()}"></time>` : ''}</h2>${todo ? `<p>${esc(todo)}</p>` : ''}</div>
 ${state === 'off' ? act('on', 'go', 'Switch on') : ''}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
 }
 

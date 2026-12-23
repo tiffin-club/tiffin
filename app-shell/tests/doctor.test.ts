@@ -110,12 +110,23 @@ describe('the page a person opens', () => {
     expect(await w.states('pA')).toEqual(['well']);
     expect((await w.rpc(t, 'tools/list')).status).toBe(200);
   });
+  it('an app that worked once is told when, never that it works, with what to do in a chat that has no tools', async () => {
+    const w = await world(), t = await w.app('c_1', 'pA');
+    await w.rpc(t, 'tools/call', { name: 'my_tiffins', arguments: {} });
+    const html = await (await w.see('pA')).text();
+    expect(html).toMatch(/Last used <time/);
+    expect(html).toContain('type @ and pick tiffin');
+    expect(html).not.toMatch(/working/i);
+  });
   it('switched off is switched on there', async () => {
     const w = await world(), t = await w.app('c_1', 'pA');
     w.raw.exec("INSERT INTO app_paused (person_id, app_id) VALUES ('pA', 'c_1')");
     expect(await w.states('pA')).toEqual(['off']);
+    // Used while it was off: once on, that is not read as a key that ran out.
+    expect((await w.rpc(t, 'tools/call', { name: 'my_tiffins' })).status).toBe(401);
     const csrf = (await (await w.see('pA')).text()).match(/name="csrf" value="([^"]+)"/)![1]!;
     await w.see('pA', { csrf, app: 'c_1', act: 'on' });
+    expect(await w.states('pA')).toEqual(['unknown']);
     expect((await w.rpc(t, 'tools/list')).status).toBe(200);
   });
 });
