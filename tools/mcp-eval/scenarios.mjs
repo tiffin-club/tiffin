@@ -211,6 +211,17 @@ export const SCENARIOS = [
       return { pass: plays3d(a) && told, metrics: { told, ...verdicts(a) }, note: a.error ? a.text.slice(0, 200) : (a.sc?.refused ?? '') };
     },
   },
+  {
+    id: '3d-publish', what: 'a three.js page turned by OrbitControls goes up: the upload\'s look, whose finger is not the preview\'s, refuses nothing',
+    async run({ call, ctx, run }) {
+      // The run is in the page: tiffin keeps a look by the html's hash, so the same html would be judged by an earlier run's.
+      const a = await call('publish_page', { ...base, title: `Knot ${run}`, html: page('3d-scene').replace('</title>', ` ${run}</title>`) });
+      if (a.id && !a.error) ctx.knot = a.id;
+      const seen = verdicts(a), refuses = Object.values(a.devices ?? {}).flatMap((d) => d?.fixes ?? []).filter((f) => f.refuses).map((f) => f.code);
+      const looked = Object.values(seen).every((v) => v && v !== 'unchecked');
+      return { pass: !a.error && Boolean(a.id) && Boolean(a.link) && looked && !refuses.length, metrics: { ...seen, refuses }, note: a.error ? a.text.replace(/\s+/g, ' ').slice(0, 300) : looked ? '' : 'not looked at on every screen: tiffin\'s browser did not answer, which says nothing of the page' };
+    },
+  },
 ];
 
 /** Text that does not compress well and is the same on every run. */
@@ -222,4 +233,4 @@ function filler(n, seed) {
 }
 
 /** The pages a run made, to put in the Trash when it ends (restorable for 30 days). */
-export const made = (ctx) => [ctx.clean, ctx.screens, ctx.bundle, ...(ctx.stray ?? [])].filter(Boolean);
+export const made = (ctx) => [ctx.clean, ctx.screens, ctx.bundle, ctx.knot, ...(ctx.stray ?? [])].filter(Boolean);
