@@ -11,7 +11,7 @@ function moduleOf(name, constant) {
 }
 /** The worker module for the source as it stands. */
 export function bridgeModule() { return moduleOf('bridge', 'BRIDGE_CLIENT'); }
-/** The person's own eye on a work (src/play/lens.client.js → lens.gen.ts, tests/lens.test.ts). */
+/** The person's own eye on a work (src/play/lens.client.js → lens.gen.ts, tests/camera.test.ts). */
 export function lensModule() { return moduleOf('lens', 'LENS_CLIENT'); }
 export function storeModule() { return moduleOf('store', 'STORE_CLIENT'); }
 /** HTML-in-Canvas where the browser lacks it (src/play/canvas.client.js → canvas.gen.ts, tests/canvas-html.test.ts). */

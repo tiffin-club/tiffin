@@ -58,7 +58,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
      two fingers, the wheel or `+` `−` come nearer; two fingers together, the right button or Shift move aside; the arrows turn; two
      taps or `0` put it back; Space lets the work run meanwhile. Nothing of the work is changed: its own camera is where it left it.
    - In Focus itself the wheel and two fingers bring a canvas near, unless the work hears the wheel, scrolls, holds the mouse or (for
-     two fingers) is a game. A press lands on what is seen under it. Held by `tests/lens.test.ts` and `tests/lens.e2e.mjs`.
+     two fingers) is a game. A press lands on what is seen under it. Held by `tests/camera.test.ts` and `tests/camera.e2e.mjs`.
 6. **Leave.** `✕`, a pull down from the page's top edge, the menu's Leave or the system back all lead to one place, with the work just
    left in sight there. Nothing ends it on its own.
    - Opened from a shelf: that shelf, where they were.

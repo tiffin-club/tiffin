@@ -1,6 +1,6 @@
 // The person's own eye on a work (src/play/lens.client.js) in a real browser: a three.js scene turned, one that draws only when it
 // must, a flat picture brought near and pressed, a page that is read, one with a zoom of its own, a game under two thumbs.
-//   node tests/lens.e2e.mjs
+//   node tests/camera.e2e.mjs
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { bridgeModule, lensModule } from '../scripts/build-bridge.mjs';
