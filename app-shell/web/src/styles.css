@@ -228,6 +228,8 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .place-say:last-child { padding-bottom: 12px; }
 .place-say b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 19px; font-weight: 600; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }
 .place-say p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; font-size: 13px; line-height: 18px; text-wrap: pretty; color: rgba(255, 255, 255, .82); word-break: keep-all; overflow-wrap: break-word; }
+/* No room for the line between the page's words: the name and who made it, and the line at a tap (Pages.tsx clearFoot). */
+.app:not([data-called]) .place[data-short] .place-say:not(:last-child) p, .app:not([data-called]) .place[data-short] .place-say:not(:last-child):not(:has(b)) { display: none; }
 .place-maker { flex: none; max-width: 60%; height: 44px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; color: inherit; touch-action: manipulation; }
 .place-row > .place-maker:first-child { padding-left: 16px; }
 .place[data-about] .place-on { min-width: 44px; text-align: right; padding-right: 8px; }

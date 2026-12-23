@@ -4,7 +4,7 @@ import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.j
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
-import { boxOf, FOOT_AIR, footAt, railAt, safeQuery, wordsOf, type Mark, type Safe } from './safe.js';
+import { boxOf, FOOT_AIR, footAt, footClear, railAt, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
 import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
@@ -317,7 +317,12 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), o = (current ? frames.current[current.id] : null)?.getBoundingClientRect(); if (!app || !o) return;
     const words = wordsOf(at, o.x, o.y);
-    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .place')], up = footAt(foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })), words, app.offsetHeight);
+    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .place')], place = app.querySelector<HTMLElement>('.place');
+    const stand = (): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+    // With the work's one line first; where that would lie on the page's words, without it (styles.css), until a tap asks.
+    place?.removeAttribute('data-short');
+    let up = footAt(stand(), words, app.offsetHeight);
+    if (place && !footClear(stand(), up, words)) { place.setAttribute('data-short', ''); up = footAt(stand(), words, app.offsetHeight); }
     foot.forEach((e, i) => e.style.setProperty('--foot-up', up[i] + 'px'));
     const rail = app.querySelector<HTMLElement>('.rail');
     if (!rail) return;
