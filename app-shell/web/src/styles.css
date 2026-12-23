@@ -223,6 +223,27 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
    touch; white with a dark edge, so it shows on snow and at night. */
 .focus-grip { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 6px); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; opacity: 0; scale: .3 1; transition: opacity 160ms var(--ease), scale 300ms var(--ease); }
 .app[data-chrome='off'] .focus-grip { opacity: .8; scale: 1; }
+/* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, over the rail's own column, which a page is told
+   to leave clear (safe.ts). It comes and goes with the rail and ✕. */
+.focus-pause { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 12px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-pause i { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+:root[data-light-page] .focus-pause i { color: #1c1c1e; }
+.focus-pause[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
+.app[data-chrome='off'] .focus-pause[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .focus-pause[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause) { opacity: 0 !important; pointer-events: none !important; }
+/* The menu: words over the work as it stands, dimmed and never blurred, for it is still what is looked at. The row chosen is
+   told by its mark and its white; the rows stand in the thumb's half of a phone. */
+.pause { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24vh 24px max(24px, var(--safe-bottom)); background: rgba(0, 0, 0, .72); color: #fff; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; animation: fade 160ms var(--ease); }
+.pause-rows { display: flex; flex-direction: column; min-width: 200px; max-width: min(100%, 420px); }
+.pause-rows b { margin: 0 0 12px; padding-left: 28px; font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(255, 255, 255, .72); overflow-wrap: anywhere; }
+.pause-rows button { height: 56px; display: flex; align-items: center; text-align: left; font-size: 28px; line-height: 32px; font-weight: 500; color: rgba(255, 255, 255, .64); touch-action: manipulation; outline: none; transition: color 120ms var(--ease), transform 120ms var(--ease); }
+.pause-rows button i { flex: none; width: 12px; height: 16px; margin-right: 16px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; transform: translateX(-8px); transition: opacity 120ms var(--ease), transform 120ms var(--ease); }
+.pause-rows button[data-at] { color: #fff; }
+.pause-rows button[data-at] i { opacity: 1; transform: none; }
+.pause-rows button:active { transform: scale(.98); }
+@media (max-height: 480px) { .pause { padding-top: 24px; } .pause-rows button { height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .focus-pause, .pause, .pause-rows button, .pause-rows button i { animation: none; transition: none; } }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }

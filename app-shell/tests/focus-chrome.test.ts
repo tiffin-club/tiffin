@@ -86,8 +86,8 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
   const app = read('../web/src/App.tsx');
   const pages = read('../web/src/Pages.tsx');
   const css = read('../web/src/styles.css');
-  it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open', () => {
-    expect(app).toMatch(/data-chrome=\{focus && !chrome && !more && !said && !sheetOf \? 'off' : undefined\}/);
+  it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open, and under the pause menu', () => {
+    expect(app).toMatch(/data-chrome=\{focus && \(paused \|\| !chrome\) && !more && !said && !sheetOf \? 'off' : undefined\}/);
     // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
     expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); playing\.current = null; setBegun\(null\); \}, \[focus\]\);/);
     expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\/\/[^\n]*\n\s*t = window\.setTimeout\(gone, CHROME_FOR\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);

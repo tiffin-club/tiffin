@@ -45,7 +45,8 @@ import { STORE_CLIENT } from './store.gen.js';
  * An ask (tiffin.load / action / feedback) is answered within 8 s, or fails with Error#code TIMEOUT; the app answers a page off
  * the stage at once with OFF_STAGE, and one taken off mid-ask with LEFT. {tiffin:'stage', on} sets window.tiffinOnStage and fires
  * 'tiffinstage'. While the app's pause holds a drawn page (not in focus), its requestAnimationFrame waits and its CSS animations
- * stand (data-tf-calm, 'tiffincalm').
+ * stand (data-tf-calm, 'tiffincalm'). {tiffin:'still', on} (the pause menu) holds it in Focus too, with its clock, timers and sound;
+ * {tiffin:'again'} loads it from its start.
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */

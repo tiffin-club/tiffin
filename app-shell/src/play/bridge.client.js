@@ -77,25 +77,107 @@
 
   // The app's hold stops the page's own loop too (#570 ③): while held (off the stage, or covered) and once its first frame is
   // drawn, the frames a page asks for wait, and run when it goes on. Not in focus. A page keeping time with tiffinTime keeps its hold and resume.
+  // The pause menu ({tiffin:'still', on}, App.tsx; owner 12-23: Escape opens a menu, as in a game) holds the work in Focus too, whole:
+  // its frames, its clock (performance.now and the time a frame is given; Date stays the day's), its timers, what sounds and what
+  // moves by CSS. It goes on from the very moment it stood at.
   var RAF = window.requestAnimationFrame.bind(window), CAF = window.cancelAnimationFrame.bind(window), drewOnce = false, gated = [], gid = 0;
+  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0;
+  performance.now = function() { return (still ? stillAt : NOW()) - lost; };
   function gate() {
-    return drewOnce && typeof L === "object" && L.paused && !inside();
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside());
   }
-  window.requestAnimationFrame = function(f) {
-    if (!gate()) return RAF(f);
-    var id = -(++gid);
-    gated.push([id, f]);
+  function frame(f) {
+    var id;
+    if (gate()) gated.push([id = -(++gid), f]);
+    // One already on its way as the work was held waits with the others.
+    else id = RAF(function(t) { if (still) gated.push([id, f]); else f(t - lost); });
     return id;
-  };
+  }
+  window.requestAnimationFrame = frame;
   window.cancelAnimationFrame = function(id) {
-    if (id < 0) gated = gated.filter(function(g) { return g[0] !== id; });
-    else CAF(id);
+    gated = gated.filter(function(g) { return g[0] !== id; });
+    if (id > 0) CAF(id);
   };
   function ungate() {
     var q = gated;
     gated = [];
-    for (var i = 0; i < q.length; i++) RAF(q[i][1]);
+    for (var i = 0; i < q.length; i++) frame(q[i][1]);
   }
+  // A timer that runs out while held is run as the work goes on; a beat (setInterval) is skipped.
+  var due = [];
+  [["setTimeout", true], ["setInterval", false]].forEach(function(k) {
+    var set = window[k[0]].bind(window);
+    window[k[0]] = function(f, ms) {
+      if (typeof f !== "function") return set(f, ms);
+      var a = Array.prototype.slice.call(arguments, 2), id = set(function() {
+        if (!still) f.apply(window, a);
+        else if (k[1]) due.push([id, f, a]);
+      }, ms);
+      return id;
+    };
+  });
+  ["clearTimeout", "clearInterval"].forEach(function(k) {
+    var clear = window[k].bind(window);
+    window[k] = function(id) {
+      due = due.filter(function(d) { return d[0] !== id; });
+      clear(id);
+    };
+  });
+  // What sounds: the page's audio contexts, and its films and songs, those it never put in the document too.
+  var contexts = [], players = new Set(), stood = [];
+  ["AudioContext", "webkitAudioContext"].forEach(function(k) {
+    if (window[k]) window[k] = new Proxy(window[k], { construct: function(A, a, as) { var c = Reflect.construct(A, a, as); contexts.push(c); return c; } });
+  });
+  var PLAY = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function() { players.add(this); return PLAY.call(this); };
+  // The keys down as it stopped: their lift is the menu's to hear, so the page is told it now, or it would run on by itself after.
+  var down = new Map();
+  addEventListener("keydown", function(e) { down.set(e.code, e); }, true);
+  addEventListener("keyup", function(e) { down.delete(e.code); }, true);
+  function stand(on) {
+    if (on === still) return;
+    if (on) {
+      down.forEach(function(e) { (document.activeElement || document).dispatchEvent(new KeyboardEvent("keyup", { key: e.key, code: e.code, keyCode: e.keyCode, bubbles: true })); });
+      down.clear();
+      stillAt = NOW();
+      still = true;
+      document.documentElement.setAttribute("data-tf-still", "");
+      document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
+      players.forEach(function(m) { if (!m.paused) { m.pause(); stood.push(function() { m.play().catch(function() {}); }); } });
+      contexts.forEach(function(c) { if (c.state === "running") { c.suspend(); stood.push(function() { c.resume().catch(function() {}); }); } });
+      // What the page animates from its script; its CSS animations stand by data-tf-still.
+      (document.getAnimations ? document.getAnimations() : []).forEach(function(a) {
+        if (a.playState === "running" && !(window.CSSAnimation && a instanceof CSSAnimation)) { a.pause(); stood.push(function() { a.play(); }); }
+      });
+      return;
+    }
+    still = false;
+    lost += NOW() - stillAt;
+    document.documentElement.removeAttribute("data-tf-still");
+    var go = stood, q = due;
+    stood = [];
+    due = [];
+    go.forEach(function(f) { f(); });
+    if (!gate()) ungate();
+    q.forEach(function(d) { d[1].apply(window, d[2]); });
+  }
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data) return;
+    if (e.data.tiffin === "still") stand(e.data.on === true);
+    // Out of Focus it is a card's page again, held or not as the card is.
+    else if (e.data.tiffin === "inside" && e.data.on !== true) stand(false);
+    // From its start again, in the frame it has.
+    else if (e.data.tiffin === "again") location.reload();
+  });
+  // The screen turned while it stands: a canvas made anew is empty, so one frame is drawn, a moment on.
+  addEventListener("resize", function() {
+    if (still) RAF(function() {
+      var q = gated;
+      gated = [];
+      stillAt += 1;
+      q.forEach(function(g) { g[1](stillAt - lost); });
+    });
+  });
   // Held, the page's CSS animations stand too, and it hears 'tiffincalm' {on}.
   function calm(on) {
     if (on && !inside()) document.documentElement.setAttribute("data-tf-calm", "");
@@ -324,7 +406,7 @@
   // A page's words are never picked up by a press, on the stage or in focus: no selection, no handles, no Copy / Translate
   // callout (#570; owner 2026-12-16, a long press on a game and a drag over its own log both selected). Fields and what the
   // page made editable keep theirs. data-tf-stage still marks the page on the stage (not in focus).
-  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after{animation-play-state:paused!important}:not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after,html[data-tf-still] *,html[data-tf-still] *::before,html[data-tf-still] *::after{animation-play-state:paused!important}:not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
   function editable(t) {
     return !!t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
@@ -370,6 +452,19 @@
   addEventListener("keydown", function(e) {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) say({ tiffin: "away" });
   }, true);
+  // A page that holds the mouse (pointer lock): the browser takes Escape to let it go, and the page never hears the key. It is the
+  // menu's all the same, as in a game; the page letting the mouse go itself is not.
+  var locked = false, freed = false;
+  if (document.exitPointerLock) {
+    var FREE = document.exitPointerLock;
+    document.exitPointerLock = function() { freed = true; return FREE.call(document); };
+    document.addEventListener("pointerlockchange", function() {
+      var on = !!document.pointerLockElement;
+      if (locked && !on && !freed && focused && document.hasFocus()) say({ tiffin: "key", key: "Escape" });
+      locked = on;
+      freed = false;
+    });
+  }
   // Escape a game keeps for itself (its own pause) still brings the app's marks, ✕ among them: the key is never a dead end (owner 12-23).
   var escaped = false;
   addEventListener("keydown", function(e) {
@@ -636,7 +731,7 @@
     var was = L.paused;
     L.paused = e.data.on === true;
     if (L.paused !== !!was) calm(L.paused);
-    if (!L.paused) ungate();
+    if (!gate()) ungate();
     if (!L.paused && !was) return;
     if (T.api) {
       if (L.paused) hold();

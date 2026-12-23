@@ -144,7 +144,7 @@ try {
       await f.locator('#dial').click();
       const said = await f.locator('#dial').textContent();
       if (!led || said !== '2') fail(`one: a tap led in ${led}, two taps in focus read "${said}", not 2`); else ok('one: a tap leads in, and two taps in focus are the scene\'s own (dial at 2)');
-      await app.keyboard.press('Escape');
+      await app.keyboard.press('Escape'); await app.getByRole('button', { name: 'Leave' }).click();
       await app.waitForTimeout(8000);
       await shot(app, 'one-1-after');
       const still = await f.evaluate(() => ({ head: +document.getElementById('head').style.opacity, turned: document.body.classList.contains('turned') })).catch(() => null);

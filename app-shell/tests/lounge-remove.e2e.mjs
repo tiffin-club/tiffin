@@ -32,7 +32,7 @@ try {
   const listed = async (tab, id) => (await j('/api/feed?tab=' + tab)).pages.some((p) => p.id === id);
   /** Whether the page comes by as the Lounge is turned: only the page on show and the next stand in the DOM, so it is gone round once. */
   const inLine = async (id) => {
-    if (await focused()) { await app.keyboard.press('Escape'); await app.waitForTimeout(700); }
+    if (await focused()) { await app.keyboard.press('Escape'); await app.getByRole('button', { name: 'Leave' }).click(); await app.waitForTimeout(700); }
     for (let i = 0; i < 5; i++) {
       if (await app.locator(`.face[data-face="lounge"] [data-page="${id}"]`).count()) return true;
       await app.mouse.move(195, 420); await app.mouse.wheel(0, 400); await app.waitForTimeout(900);
