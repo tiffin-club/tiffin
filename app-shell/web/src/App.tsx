@@ -53,7 +53,7 @@ import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
-import { Player } from './Player.js';
+import { Player, playerUp } from './Player.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
 import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
@@ -333,6 +333,7 @@ export function App(): JSX.Element {
   };
   /** Out of a shut stage: the address names no page any more. */
   const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
+  const toLounge = (): void => { unshut(); setTab('lounge'); };
   // Both shelves, asked again when who is signed in changes or something moved (a save, a send to the Lounge, an undo).
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
@@ -518,14 +519,17 @@ export function App(): JSX.Element {
       // In Focus the keys are the page's: Escape only leads out of it (the focus listener below), and Ctrl or Cmd with ← → turns to the next work.
       // A plain ← → never turns, whoever holds the keys (owner 12-23): the page is given them (Pages.tsx giveKeys).
       if (focusNow.current) { if (e.key === '/' && mayTalkNow.current && !writing(e.target)) { e.preventDefault(); setOver(true); setCurtain('open'); return; } if (across(e) && !writing(e.target)) { const s = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (s) { e.preventDefault(); turner.current?.key(s); } } return; }
+      if (e.key === 'Escape' && (e.defaultPrevented || playerUp())) return;
       if (e.key === 'Escape' && curtain === 'closed' && shut.current()) return;
+      // A shut stage goes where a tap on its ground goes.
+      if (e.key === 'Escape' && curtain === 'closed' && closed && !profile) { toLounge(); return; }
       const did = keyDoes({ key: e.key, mod: e.ctrlKey || e.metaKey || e.altKey, editing: writing(e.target), talk: inTalk(e.target), line: false }, curtain, panel, matchMedia('(hover: hover) and (pointer: fine)').matches);
       if (did === 'fold') setCurtain('closed');
       else if (did === 'open' && slash.current()) e.preventDefault();
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [curtain, panel]);
+  }, [curtain, panel, closed, profile]);
 
   /** A tap on the curtain: an address to open, the test sign-in, or a step to go to. */
   const answer = (c: Choice | string): void => {
@@ -677,15 +681,18 @@ export function App(): JSX.Element {
   useEffect(() => { if ((curtain !== 'closed' && !over) || profile) setFocused(null); }, [curtain, profile, over]);
   useEffect(() => { if (talking && !mayTalk) setCurtain('closed'); }, [talking, mayTalk]);
   useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
+  // Down over the home too, the system's back folds it, as Escape does.
+  useEffect(() => { if (open && !over) return backCloses(() => setCurtain('closed')); }, [open && !over]);
   // Escape (the page's own, which the bridge hands up, or the keyboard's) and the system's back lead out of it.
-  // A sheet over it (More, the comments, the chapters) hears Escape first and closes itself; Focus stays.
-  const sheet = useRef(false); sheet.current = more || said || sheetOf;
+  // One Escape closes one thing, the topmost (docs/INTERACTION_SPEC.md §1.1): what lies over Focus (More, the comments, a maker,
+  // Like's sign-in, the chapters, the player) hears it and closes itself; Focus stays.
+  const sheet = useRef(false); sheet.current = more || said || Boolean(maker || likeFor) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
     if (!focus) return;
     const esc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !sheet.current) {
+      if (e.key === 'Escape' && !sheet.current && !playerUp()) {
         e.stopImmediatePropagation();
         if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it leads out of Focus.
@@ -882,7 +889,7 @@ export function App(): JSX.Element {
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
-        {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
+        {closed && <Shut why={closed} onLounge={toLounge} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
       <Header tab={closed ? 'none' : tab as Tab} living={lives} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
