@@ -59,19 +59,25 @@ var { sin: sinW, cos: cosW, abs: absW, min: minW, max: maxW, PI: PI_W, exp: expW
         side: t.side ?? FrontSide,
       },
       {
-        key: 'orm' + (t.metal ? 1 : 0),
+        key: 'orm' + (t.metal ? 1 : 0) + (t.heat ? 'h' : ''),
         uniforms: {
           tO: {
             value: i.o,
           },
+          ...(t.heat ? { uHeat: t.heat } : {}),
           uGl: {
             value: t.glow ?? 3,
           },
         },
-        fPars: 'uniform sampler2D tO; uniform float uGl; vec3 gO;',
-        map: 'vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(1.-.3*uWet);',
+        // heat: the barrel glows as it is fired, and is cold steel before the first shot
+        vPars: t.heat ? 'varying float vBore;' : '',
+        vEnd: t.heat ? 'vBore=position.z;' : '',
+        fPars: 'uniform sampler2D tO; uniform float uGl; vec3 gO;' + (t.heat ? 'uniform float uHeat; varying float vBore;' : ''),
+        map: 'vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(1.-.3*uWet);' + (t.heat ? 'if(vBore<-.46) diffuseColor.rgb=vec3(dot(diffuseColor.rgb,vec3(.4)))*vec3(.34,.33,.33)+.012;' : ''),
         rough: 'float roughnessFactor=clamp(.28+.72*gO.g-uWet*.2,.15,1.);',
-        emissive: 'totalEmissiveRadiance+=sdc.rgb*gO.b*uGl;',
+        emissive: t.heat
+          ? 'totalEmissiveRadiance+=vBore<-.46 ? vec3(1.,.22,.04)*(gO.b*.9+.10*smoothstep(-.55,-.85,vBore))*uHeat*uHeat*2.2 : sdc.rgb*gO.b*uGl*.35;'
+          : 'totalEmissiveRadiance+=sdc.rgb*gO.b*uGl;',
         out: '{ vec3 li=max(vec3(0.),outgoingLight-totalEmissiveRadiance); float Lm=max(li.r,max(li.g,li.b)); outgoingLight=totalEmissiveRadiance+li/(1.+max(0.,Lm-.6)*.8); }',
       },
     ),

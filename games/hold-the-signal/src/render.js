@@ -55,6 +55,7 @@ var U = {
     uRes: {
       value: new Vector2(1, 1),
     },
+    uNear: { value: 0 },
     uFill: {
       value: new Vector4(0, 0, 0, 0),
     },
@@ -105,7 +106,7 @@ varying vec3 vWP;
     r = r.replace(
       '#include <common>',
       `#include <common>
-varying vec3 vWP; uniform float uTime,uWet; uniform vec4 uFill; uniform vec3 uFillC;
+varying vec3 vWP; uniform float uTime,uWet,uNear; uniform vec4 uFill; uniform vec3 uFillC;
 ` +
         FOG_GLSL +
         (t.fPars || ''),
@@ -113,9 +114,11 @@ varying vec3 vWP; uniform float uTime,uWet; uniform vec4 uFill; uniform vec3 uFi
     if (t.map) {
       r = r.replace('#include <map_fragment>', t.map);
     }
-    if (t.normal) {
-      r = r.replace('#include <normal_fragment_maps>', t.normal);
-    }
+    // a sliver of a triangle has no tangent frame: its normal comes out NaN and bloom spreads it as a white flare
+    r = r.replace(
+      '#include <normal_fragment_maps>',
+      (t.normal || '#include <normal_fragment_maps>') + '\n if(isnan(normal.x)||isnan(normal.y)||isnan(normal.z)||dot(normal,normal)<.25) normal=normalize(vViewPosition);',
+    );
     if (t.rough) {
       r = r.replace('#include <roughnessmap_fragment>', t.rough);
     }
@@ -133,6 +136,7 @@ varying vec3 vWP; uniform float uTime,uWet; uniform vec4 uFill; uniform vec3 uFi
       `
       { vec3 fl=uFill.xyz-vWP; float fd2=dot(fl,fl); outgoingLight+=diffuseColor.rgb*uFillC*uFill.w/(1.+fd2*.35)*(.35+.65*max(dot(normalize((viewMatrix*vec4(fl,0.)).xyz),normal),0.)); }
       ${t.out || ''}
+      if(any(isnan(outgoingLight))||any(isinf(outgoingLight))) outgoingLight=vec3(0.); outgoingLight=min(outgoingLight,vec3(40.));
       outgoingLight=applyFog(outgoingLight,vWP,cameraPosition);
       #include <opaque_fragment>`,
     );
@@ -283,13 +287,13 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       this.up.blending = AdditiveBlending;
       this.up.transparent = true;
       this.fin = quadMat(
-        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,over,fade,ca,sat,scope,asp,hurtDir,hurtAmt,shock,contrast; uniform vec3 fadeC;
+        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,stim,pulse,tired,fade,ca,sat,scope,power,asp,hurtDir,hurtAmt,shock,contrast; uniform vec2 eye; uniform vec3 fadeC;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.); }
       float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
       void main(){ vec2 uv=vUv,c=uv-.5; float r2=dot(c*vec2(asp,1.),c*vec2(asp,1.));
        if(shock>0.){ float R=(1.-shock)*1.3; float d=length(c*vec2(asp,1.)); float w=smoothstep(.16,0.,abs(d-R))*shock; uv-=normalize(c+1e-5)*w*.05; }
        vec2 vel=mv; float ml=length(vel); vec3 col=vec3(0.); float j=h(gl_FragCoord.xy+time*61.)-.5; 
-       vec2 cad=c*ca*r2;
+       vec2 cad=c*(ca+stim*(.010+.016*pulse)+tired*.012)*r2;
        #define N ${e.blur}
        if(ml>.0015){ for(int i=0;i<N;i++){ float f=(float(i)+.5+j)/float(N)-.5; vec2 u=uv+vel*f; col+=vec3(texture2D(t,u+cad).r,texture2D(t,u).g,texture2D(t,u-cad).b); } col/=float(N); }
        else { col=vec3(texture2D(t,uv+cad).r,texture2D(t,uv).g,texture2D(t,uv-cad).b); vec3 n=texture2D(t,uv+vec2(0,px.y)).rgb+texture2D(t,uv-vec2(0,px.y)).rgb+texture2D(t,uv+vec2(px.x,0)).rgb+texture2D(t,uv-vec2(px.x,0)).rgb; vec3 sh=col-n*.25; col=max(col+clamp(sh,-.25*col,.25*col+.02)*.55,0.); }
@@ -300,8 +304,16 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
        col*=1.-vig*smoothstep(.12,1.05,r2*1.5);
        float dm=dmg*smoothstep(.10,.85,r2*1.6); col=mix(col,vec3(l*.75+.10,.0,.012),dm*.85);
        if(hurtAmt>0.){ vec2 q=c*vec2(asp,1.); float a=atan(q.x,q.y); float da=abs(mod(a-hurtDir+3.14159,6.28318)-3.14159); float rr=length(q); float w=smoothstep(.55,.15,da)*smoothstep(.30,.335,rr)*smoothstep(.385,.35,rr); col=mix(col,vec3(1.,.09,.05),w*hurtAmt); }
-       col+=vec3(.05,.25,.30)*over*smoothstep(.2,.9,r2*1.8);
-       if(scope>0.){ vec2 q=c*vec2(asp,1.); float rr=length(q); float R=min(.43,.43*asp); float e=smoothstep(R,R-.012,rr); float ring=smoothstep(.006,.0,abs(rr-R)); float cr=0.; float w=max(px.y,.0011); float gap=step(.018,rr); cr=max(smoothstep(w*1.4,0.,abs(q.x)),smoothstep(w*1.4,0.,abs(q.y)))*gap*step(rr,R); for(int i=1;i<5;i++){ float y=-float(i)*.05; cr=max(cr,step(abs(q.x),.016-.002*float(i))*smoothstep(w*1.4,0.,abs(q.y-y))); } float dot_=smoothstep(.0045,.002,rr); vec3 sc=mix(col,vec3(.02),cr*.75); sc=mix(sc,vec3(1.,.35,.12),dot_); sc*=1.-smoothstep(R*.62,R,rr)*.75; col=mix(col,mix(vec3(.004,.005,.006),sc,e)+ring*.10,scope); }
+       if(stim>0.){ float rim=smoothstep(.07,.74,r2*1.7); vec3 hot=vec3(l*1.02+.05+.10*pulse,l*.20,l*.10); col=mix(col,hot,stim*rim*(.46+.34*pulse)); col=mix(col,clamp((col-.5)*1.10+.5,0.,1.)*vec3(1.08,.965,.92),stim*.8); }
+       if(tired>0.){ col=mix(col,vec3(l)*vec3(.92,.96,1.),tired*.5); col*=1.-tired*.62*smoothstep(.05,.85,r2*1.7); }
+       if(scope>0.){ vec2 q=c*vec2(asp,1.); float rr=length(q); float R=min(.43,.44*asp); float e=smoothstep(R,R-.006,rr); float w=max(px.y,.0010);
+         vec3 sc=col; float lg=dot(sc,vec3(.299,.587,.114)); sc*=1.+1.5*(1.-smoothstep(0.,.34,lg)); sc=mix(sc,sc*vec3(1.03,1.,.94),.8);
+         float ln=0.; float cross_=max(smoothstep(w*1.3,0.,abs(q.x))*step(.022,rr),smoothstep(w*1.3,0.,abs(q.y))*step(.022,rr)); ln=cross_*.62;
+         ln=max(ln,smoothstep(w*3.,w*1.6,abs(q.y))*step(R*.62,abs(q.x))); ln=max(ln,smoothstep(w*3.,w*1.6,abs(q.x))*step(R*.62,-q.y));
+         for(int i=1;i<6;i++){ float y=-float(i)*.018*power*.62; ln=max(ln,step(abs(q.x),i==2||i==4?.016:.009)*smoothstep(w*1.4,0.,abs(q.y-y))*step(rr,R*.62)*.85); }
+         sc=mix(sc,vec3(.012),ln*.86); vec2 a=abs(q); float chev=smoothstep(w*1.8,0.,abs(q.y+a.x*1.15-.0012))*step(a.x,.0105)*step(q.y,.004); float dt=smoothstep(.0034,.0016,rr); sc=mix(sc,vec3(1.,.30,.08),max(chev,dt));
+         float sh=smoothstep(R*.55,R*1.02,length(q-eye)); sc*=1.-sh*.82; sc+=vec3(.10,.16,.20)*pow(smoothstep(R*.80,R,rr),3.)*.22*max(0.,dot(normalize(q+1e-5),vec2(-.6,.8)));
+         float rim=smoothstep(R+.030,R+.004,rr); vec3 tube=vec3(.010,.011,.012)+vec3(.060,.062,.066)*pow(smoothstep(R+.026,R+.002,rr),4.)*(.35+.65*max(0.,dot(normalize(q+1e-5),vec2(-.5,.86)))); vec3 outc=mix(col*.055,tube,rim); col=mix(col,mix(outc,sc,e),scope); }
        col=mix(col,fadeC,fade); col+=(h(uv*917.+time)-.5)*.028; gl_FragColor=vec4(col,1.); }`,
         {
           t: {
@@ -337,9 +349,11 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
           dmg: {
             value: 0,
           },
-          over: {
-            value: 0,
-          },
+          stim: { value: 0 },
+          pulse: { value: 0 },
+          tired: { value: 0 },
+          power: { value: 2.5 },
+          eye: { value: new Vector2() },
           fade: {
             value: 0,
           },

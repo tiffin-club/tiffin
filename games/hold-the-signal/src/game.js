@@ -16,6 +16,7 @@ import {
   MeshStandardMaterial,
   OctahedronGeometry,
   PerspectiveCamera,
+  PointLight,
   Quaternion,
   RepeatWrapping,
   RingGeometry,
@@ -27,6 +28,8 @@ import {
 import { smoothstep, pivot, skitterClips, spitterClips, flyerClips, bruteClips, soldierClips, gunPoints, bakeClips, Rig } from './anim.js';
 import { QUALITY, Gfx, U } from './render.js';
 import { Sound } from './audio.js';
+import { MuzzleFlash, makeInjector } from './viewmodel.js';
+import { POWERS, WeakMarks, power, zoomFov } from './optics.js';
 import { setAniso, loadTex, loadBin, Crowd, plainGeo } from './crowd.js';
 import { text, isKO } from './text.js';
 import { worldCanyon, worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
@@ -137,8 +140,19 @@ var slowmo = 0,
     cool: 0,
     ads: 0,
     gr: 1,
-    od: 1,
-    odT: 0,
+    stim: 0, // seconds of the drug left
+    shot: 0, // seconds since the needle was called for; 0 when no injection is under way
+    tired: 0, // seconds of the crash after it
+    beat: 0,
+    breathT: 0,
+    zoom: 0, // which of POWERS
+    zx: 2.5,
+    lungs: 1,
+    gp: vec3(), // recoil: where the gun is, and how fast it moves
+    gv: vec3(),
+    steady: 0,
+    heat: 0,
+    foam: 0,
     dash: 0,
     dcd: 0,
     dv: vec3(),
@@ -173,7 +187,9 @@ var slowmo = 0,
     fire: 0,
     ads: 0,
     gren: 0,
-    od: 0,
+    hold: 0, // right button held
+    tog: 0, // scope left on by a key or a button
+    stim: 0,
     dash: 0,
     jump: 0,
     rel: 0,
@@ -216,6 +232,12 @@ var slowmo = 0,
     md: qsel('#mk b'),
     gr: qsel('#bg circle'),
     od: qsel('#bo circle'),
+    lens: qsel('#lens'),
+    rg: qsel('#rg'),
+    pw: qsel('#pw'),
+    br: qsel('#br i'),
+    tip: qsel('#tip'),
+    doc: qsel('#doc'),
     hud: qsel('#hud'),
     ttl: qsel('#ttl'),
     card: qsel('#card'),
@@ -241,12 +263,16 @@ var slowmo = 0,
 function drawHud(i) {
   hud.hp.style.transform = `scaleX(${clamp(player.hp / 200)})`;
   hud.sh.style.transform = `scaleX(${clamp(player.sh / player.shMax)})`;
-  hud.am.textContent = player.rel > 0 ? '' : player.odT > 0 ? '\u221E' : player.ammo;
+  hud.hp.parentNode.className = player.foam > 0 ? 'foam' : '';
+  hud.am.textContent = player.rel > 0 ? '' : player.ammo;
   hud.mg.style.transform = `scaleX(${player.rel > 0 ? 1 - player.rel / player.relT : player.ammo / player.mag})`;
   hud.gr.style.strokeDashoffset = 100 - 100 * clamp(player.gr);
-  hud.od.style.strokeDashoffset = 100 - 100 * clamp(player.odT > 0 ? player.odT / 6 : player.od);
+  hud.od.style.strokeDashoffset = 100 - 100 * clamp(player.stim > 0 ? player.stim / STIM.time : player.tired > 0 ? 1 - player.tired / STIM.crash : 1);
   qsel('#bg').classList.toggle('rdy', player.gr >= 1);
-  qsel('#bo').classList.toggle('rdy', player.od >= 1 || player.odT > 0);
+  qsel('#bo').className = 'ab' + (player.stim > 0 ? ' hot' : canStim() ? ' rdy' : ' low');
+  drawLens(i);
+  drawTip(i);
+  drawMedic();
   let t = 7 + player.spread * 90 + player.kick * 12;
   hud.x.style.setProperty('--s', t + 'px');
   hud.x.style.opacity = player.ads > 0.7 || player.sprint > 0.6 ? 0 : 1;
@@ -279,6 +305,102 @@ function drawHud(i) {
     e.el.style.opacity = tmpA.z < 1 ? 1 : 0;
     e.el.style.transform = `translate(${(tmpA.x * 0.5 + 0.5) * innerWidth}px,${(-tmpA.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-50%)`;
   }
+}
+var lensT = 0,
+  lensAt = 0,
+  scoped = () => player.ads > 0.7 && !player.tp && !player.dead;
+/** range, power and breath, set around the lens */
+function drawLens(i) {
+  let on = scoped() && !attract;
+  hud.lens.className = on ? 'on' : '';
+  qsel('#ba').classList.toggle('rdy', !!input.tog || on);
+  if (!on) return;
+  hud.lens.style.setProperty('--r', min(0.43 * innerHeight, 0.44 * innerWidth) + 'px');
+  if ((lensT -= i) < 0) {
+    lensT = 0.12;
+    cam.getWorldDirection(tmpC);
+    let t = raycast(cam.position, tmpC, 400);
+    lensAt = t.t < 399 ? t.t : 0;
+    hud.rg.className = t.e || t.n || t.b ? 'foe' : '';
+  }
+  hud.rg.textContent = lensAt ? Math.round(lensAt) + ' m' : '';
+  hud.pw.textContent = POWERS[player.zoom] + '×';
+  hud.br.style.transform = `scaleX(${player.lungs})`;
+  hud.br.parentNode.style.opacity = player.lungs < 0.99 ? 1 : 0;
+}
+/** what can be hit to some effect, ringed while the scope is up */
+function markWeak() {
+  let k = gfx.u.scope.value,
+    list = [];
+  if (k > 0.02) {
+    for (let e of foes)
+      if (!e.dead) {
+        let d = hypot(e.x - cam.position.x, e.z - cam.position.z);
+        if (d > 130) continue;
+        let z = null;
+        for (let q of e.T.z) if (q[5] >= 1.4 && !(q[6] && e.mask & maskOf(q[6]))) z = z && z[5] > q[5] ? z : q;
+        if (!z) continue;
+        let s = sin(e.yaw),
+          c = cos(e.yaw),
+          x = e.x + (-s * z[1] + c * z[2]) * e.s,
+          y = e.y + z[3] * e.s * (e.clip === 'crawl' ? 0.5 : 1),
+          w = e.z + (-c * z[1] - s * z[2]) * e.s;
+        tmpB.set(cam.position.x - x, cam.position.y - y, cam.position.z - w).normalize().multiplyScalar(z[4] * e.s * 1.25);
+        list.push([x + tmpB.x, y + tmpB.y, w + tmpB.z, z[4] * e.s * 1.15]);
+      }
+    if (boss && boss.on) for (let h of boss.hit) if (h.m > 1.3) list.push([h.p.x, h.p.y, h.p.z, h.r]);
+  }
+  weak.set(list, k, gfx.h);
+}
+// first use of a key is shown by its icon and its key, once, when it is first worth using
+var tips = {},
+  tipNow = null,
+  tipT = 0;
+function tip(id) {
+  if (tips[id] || attract) return;
+  tips[id] = 1;
+  tipNow = id;
+  tipT = 7;
+  let from = qsel(id).cloneNode(true);
+  from.removeAttribute('id');
+  from.className = 'ab rdy';
+  hud.tip.replaceChildren(from);
+  if (TOUCH) qsel(id).classList.add('tip');
+}
+function tipDone(id) {
+  tips[id] = 1;
+  if (tipNow === id) tipT = min(tipT, 0.01);
+}
+function drawTip(i) {
+  if (tipNow && (tipT -= i) <= 0) {
+    qsel(tipNow).classList.remove('tip');
+    tipNow = null;
+  }
+  hud.tip.className = tipNow && !TOUCH && !scoped() ? 'on' : '';
+}
+/** the medic, wherever they are: the squad lives as long as they do */
+function drawMedic() {
+  let e = squad.find((s) => s.role === 'medic');
+  if (!e || attract || aboard || e.seat || scoped()) {
+    hud.doc.style.opacity = 0;
+    return;
+  }
+  tmpA.set(e.x, e.y + 2.35, e.z);
+  let far = tmpA.distanceTo(player.p);
+  tmpA.project(cam);
+  let n = tmpA.x,
+    s = tmpA.y;
+  if (tmpA.z > 1) {
+    n = -n;
+    s = -1;
+  }
+  // on a phone the lower part of the screen belongs to the thumbs
+  if (TOUCH && s < -0.1) s = max(s, -0.1 * max(1, abs(n)));
+  let r = max(abs(n) / 0.88, abs(s) / 0.7, 1);
+  hud.doc.style.transform = `translate(${((n / r) * 0.5 + 0.5) * innerWidth}px,${((-s / r) * 0.5 + 0.5) * innerHeight}px)`;
+  hud.doc.style.opacity = r > 1 || far < 34 || e.hp <= 0 ? 1 : 0.5;
+  hud.doc.className = e.hp <= 0 ? 'down' : e.hp < 90 ? 'hurt' : '';
+  hud.doc.firstElementChild.firstElementChild.style.strokeDashoffset = 100 - 100 * clamp(e.hp <= 0 ? e.help || 0 : e.hp / 190);
 }
 var foesNear = (i, t, e, n) => {
   for (let s of foes)
@@ -322,6 +444,11 @@ function spawn(i, t, e, n = {}) {
     st: n.st || (n.emerge ? 'emerge' : 'go'),
     air: 0,
     tx: 0,
+    rx: 0,
+    rl: 0,
+    vrx: 0,
+    vrl: 0,
+    po: 0,
     wait: n.wait || 0,
     tk: 0,
   };
@@ -393,10 +520,11 @@ function hurtFoe(i, t, e, n, s, r = {}) {
   i.fl = 1;
   if (e) {
     i.lh[e[0]] = (i.lh[e[0]] || 0) + t;
-    if (e[0] === 'head' || e[0] === 'abd') {
+    if (e[0] === 'head' || e[0] === 'abd' || e[0] === 'sac') {
       i.hb = e[6] ? e[6][0] : -1;
-      i.ha = 0.5;
+      i.ha = e[0] === 'head' ? 0.75 : -0.45;
     }
+    if (e[0][0] === 'l') i.slow = 0.7;
     if (e[6] && i.lh[e[0]] > (i.type === 'skitter' ? 13 : 45) && e[0] !== 'head' && e[0] !== 'sac') {
       sever(i, e, n, s);
     }
@@ -404,13 +532,25 @@ function hurtFoe(i, t, e, n, s, r = {}) {
   let a = i.type === 'brute' ? 0.02 : i.type === 'spitter' ? 0.4 : 1;
   i.vx += n * 2.1 * a;
   i.vz += s * 2.1 * a;
+  {
+    // the body goes where the round pushes it: back over its legs from the front, over to one side from the flank
+    let w = (i.type === 'brute' ? 0.05 : i.type === 'spitter' ? 0.5 : i.type === 'flyer' ? 1.3 : 1) * min(1.6, t / 16) * (e && e[3] > 1.1 ? 1.35 : 1),
+      f = -n * sin(i.yaw) - s * cos(i.yaw),
+      l = n * cos(i.yaw) - s * sin(i.yaw);
+    i.vrx -= f * 4.2 * w;
+    i.vrl -= l * 5.4 * w;
+    if (i.type !== 'brute' || (e && e[0] === 'flesh')) i.po += t * (e && e[0] === 'head' ? 1.6 : 1);
+  }
   if (['l1', 'l2', 'l3', 'l4'].filter((f) => (i.lh[f] || 0) > 13).length >= 2 && i.type === 'skitter') {
     i.crawl = 1;
   }
   if (i.hp > 0) {
-    if (i.type !== 'brute' && i.type !== 'flyer' && !i.air && i.st === 'go' && rand() < 0.3) {
+    if (i.type !== 'flyer' && !i.air && (i.st === 'go' || i.type === 'brute') && i.st !== 'stag' && i.po > (i.type === 'brute' ? 360 : i.type === 'spitter' ? 52 : 22)) {
+      i.po = 0;
       i.st = 'stag';
+      i.ch = i.rr = 0;
       setClip(i, 'stagger', 0.001);
+      if (i.type === 'brute') snd.roar(0.5);
     }
     return;
   }
@@ -418,7 +558,6 @@ function hurtFoe(i, t, e, n, s, r = {}) {
   i.dt = 0;
   if (r.pl) {
     player.kills++;
-    player.od = min(1, player.od + 0.03);
     hud.hm.className = '';
     hud.hm.offsetWidth;
     hud.hm.className = 'k';
@@ -609,16 +748,22 @@ var aimDir = vec3(),
   tmpD = vec3(),
   sideDir = vec3(),
   tmpE = vec3();
+// where things are on the first person gun, in its own space
+var GUN = { muzzle: [0, 0.045, -0.88], port: [0.044, 0.052, -0.13] },
+  shotFx = null;
 function fireShot() {
-  let i = player.odT > 0;
-  player.cool = i ? 0.062 : 0.1;
-  if (!i) {
-    player.ammo--;
-  }
+  let i = player.stim > 0,
+    q = 1 - player.steady * 0.35;
+  player.cool = 0.1 / (i ? STIM.rate : 1);
+  player.ammo--;
   player.kick = 1;
-  player.kv += 0.018 * (1 - player.ads * 0.5);
-  player.pitch += 0.0052 * (1 - player.ads * 0.3);
-  player.yaw += range(-0.0035, 0.0035);
+  player.kv += 0.018 * (1 - player.ads * 0.62) * q;
+  player.pitch += 0.0052 * (1 - player.ads * 0.55) * q;
+  player.yaw += range(-0.0035, 0.0035) * (1 - player.ads * 0.6);
+  player.gv.z += 2.5;
+  player.gv.x += 3.2;
+  player.gv.y += range(-1.5, 1.5);
+  player.heat = min(1, player.heat + 0.035);
   player.spread = min(0.1, player.spread + 0.012);
   player.last = 0;
   snd.shot(i);
@@ -635,7 +780,7 @@ function fireShot() {
     if (!o) {
       o = l;
     }
-    let c = 16 * (i ? 1.15 : 1);
+    let c = 16 * (player.ads > 0.8 && a.z && a.z[5] >= 1.4 ? 1.35 : 1);
     if (a.e) {
       hurtFoe(a.e, c, a.z, aimDir.x, aimDir.z, {
         pl: 1,
@@ -651,9 +796,12 @@ function fireShot() {
         a.e.type === 'spitter' ? [0.2, 0.42, 0.05] : void 0,
       );
       if (a.z[0] === 'plate') {
-        fx.sparks(l.x, l.y, l.z, -aimDir.x, 0.3, -aimDir.z, 5);
+        fx.sparks(l.x, l.y, l.z, -aimDir.x, 0.3, -aimDir.z, 7);
+      } else if (a.z[5] >= 1.4) {
+        // out the far side
+        fx.blood(l.x + aimDir.x * 0.5, l.y + 0.1, l.z + aimDir.z * 0.5, aimDir.x * 1.5, 0.35, aimDir.z * 1.5, 1.5, a.e.type === 'spitter' ? [0.25, 0.5, 0.05] : void 0);
       }
-      snd.hit(0.8);
+      snd.strike(a.z[0] === 'plate' ? 'plate' : a.z[0] === 'head' ? 'head' : a.z[5] >= 1.4 ? 'soft' : 'shell', clamp(1.05 - a.t / 90, 0.25, 1));
       if (!a.e.dead) {
         snd.mark(0);
         hud.hm.className = '';
@@ -716,50 +864,55 @@ function fireShot() {
     o = l;
     break;
   }
-  gunMuzzle(muzzlePos);
-  fx.tracer(muzzlePos, o, i ? [1.2, 4, 5] : [5, 2.4, 0.7], 0.035, 330, 10);
-  fx.muzzle(muzzlePos, aimDir, 1 - player.ads * 0.5, true);
-  U.uFill.value.set(muzzlePos.x, muzzlePos.y, muzzlePos.z, 3.4);
-  U.uFillC.value.setRGB(1, 0.62, 0.28);
-  fillT = 0.05;
-  if (rand() < 0.8) {
-    sideDir.set(1, 0, 0).applyQuaternion(cam.quaternion);
-    fx.gib(
-      'shell',
-      muzzlePos.x + sideDir.x * 0.05 - aimDir.x * 0.55,
-      muzzlePos.y - 0.02,
-      muzzlePos.z + sideDir.z * 0.05 - aimDir.z * 0.55,
-      sideDir.x * range(2, 3.6) + player.v.x,
-      range(1.8, 3),
-      sideDir.z * range(2, 3.6) + player.v.z,
-      1,
-      null,
-      5,
-    );
-  }
-  if (player.ammo <= 0 && !i) {
+  shotFx = { to: o, hot: i };
+  if (player.ammo <= 0) {
     startReload();
   }
 }
+/** What a shot shows. Runs once the camera and the gun stand where this frame draws them. */
+function showShot() {
+  let { to, hot } = shotFx;
+  shotFx = null;
+  gunMuzzle(muzzlePos);
+  fx.tracer(muzzlePos, to, [5, 2.4, 0.7], 0.035, 330, 10);
+  if (player.tp) fx.muzzle(muzzlePos, aimDir, 1, true);
+  else flash.fire(hot);
+  U.uFill.value.set(muzzlePos.x, muzzlePos.y, muzzlePos.z, 3.4);
+  U.uFillC.value.setRGB(1, 0.62, 0.28);
+  fillT = 0.05;
+  gunFlash.intensity = 5;
+  if (rand() < 0.5) {
+    fx.p({ x: muzzlePos.x, y: muzzlePos.y, z: muzzlePos.z, vx: aimDir.x * 3 + player.v.x, vy: 0.7, vz: aimDir.z * 3 + player.v.z, size: 0.1, grow: 0.9, life: 0.55, cell: (rand() * 4) | 0, col: [0.55, 0.53, 0.5], a: 0.13, drag: 2.5 });
+  }
+  if (player.tp) return;
+  sideDir.set(1, 0, 0).applyQuaternion(cam.quaternion);
+  gunPoint(tmpD, GUN.port);
+  let g = fx.gib('shell', tmpD.x, tmpD.y, tmpD.z, sideDir.x * range(1.6, 2.6) - aimDir.x * range(0.2, 0.9) + player.v.x, range(1.5, 2.5), sideDir.z * range(1.6, 2.6) - aimDir.z * range(0.2, 0.9) + player.v.z, 1, null, 6);
+  if (g) g.w = range(18, 34);
+}
 var startReload = () => {
   if (!(player.rel > 0 || player.ammo >= player.mag)) {
-    player.rel = player.relT = player.up.u4 ? 1.05 : 1.7;
+    player.rel = player.relT = (player.up.u4 ? 1.05 : 1.7) * (player.stim > 0 ? STIM.reload : 1);
     snd.click(700);
   }
 };
-function gunMuzzle(i) {
+/** a point of the gun, drawn by its own camera, where it is seen to be in the world */
+function gunPoint(i, p) {
   let t = Math.tan((cam.fov * PI) / 360) / Math.tan((gunCam.fov * PI) / 360);
+  gun.updateMatrixWorld();
+  i.set(...p).applyMatrix4(gun.matrixWorld);
+  i.x *= t;
+  i.y *= t;
+  return i.applyQuaternion(cam.quaternion).add(cam.position);
+}
+function gunMuzzle(i) {
   return player.tp
     ? i.set(
         player.p.x - sin(player.yaw) * 1.2 + cos(player.yaw) * 0.3,
         player.p.y + 1.7,
         player.p.z - cos(player.yaw) * 1.2 - sin(player.yaw) * 0.3,
       )
-    : (gun.updateMatrixWorld(),
-      i.set(0, 0.052, -1.02).applyMatrix4(gun.matrixWorld),
-      (i.x *= t),
-      (i.y *= t),
-      i.applyQuaternion(cam.quaternion).add(cam.position));
+    : gunPoint(i, GUN.muzzle);
 }
 function hurtNest(i, t) {
   i.hp -= t;
@@ -881,6 +1034,12 @@ function updateFoes(i) {
     e.fl = max(0, e.fl - i * 9);
     e.ha *= exp(-i * 9);
     e.bl = max(0, e.bl - i * (e.bk || 7));
+    e.po = max(0, e.po - i * 26);
+    e.slow -= i;
+    e.vrx += (-e.rx * 210 - e.vrx * 17) * i;
+    e.vrl += (-e.rl * 210 - e.vrl * 17) * i;
+    e.rx += e.vrx * i;
+    e.rl += e.vrl * i;
     let r = hypot(e.vx, e.vz);
     if (e.dead) {
       e.dt += i;
@@ -931,7 +1090,7 @@ function updateFoes(i) {
       h = null;
     for (let T of squad)
       if (T.hp > 0) {
-        let S = hypot(T.x - e.x, T.z - e.z);
+        let S = hypot(T.x - e.x, T.z - e.z) * (T.role === 'medic' && e.type === 'flyer' ? 0.45 : 1);
         if (S < c * 0.62) {
           c = S;
           o = T.x;
@@ -1028,7 +1187,7 @@ function updateFoes(i) {
     }
     let d = f,
       m = u,
-      x = n.sp * (e.crawl ? 0.22 : 1) * (0.9 + e.sd * 0.25);
+      x = n.sp * (e.crawl ? 0.22 : 1) * (0.9 + e.sd * 0.25) * (e.st === 'stag' ? 0.15 : 1) * (e.slow > 0 ? 0.6 : 1);
     if (e.type === 'flyer') {
       let T = now * 0.7 + e.sd * 40,
         S = 5.5 + e.sd * 4;
@@ -1300,9 +1459,89 @@ function makeSquad(i, t, e, n) {
       seat: n,
       burst: 0,
       mag: 30,
-      sd: rand(),
+      sd: rand() * 0.9,
       out: s * 0.16,
+      fl: 0,
+      stim: 0,
+      ...(s === 2 ? { role: 'medic', sd: 0.97, tank: 1, ox: 2.4, oz: 2.8 } : {}),
     });
+}
+/** Doha: finds who needs foam, goes to them, sprays. True while they have someone to look after. */
+function tend(e, i) {
+  if ((e.look = (e.look || 0) - i) < 0) {
+    e.look = 0.3;
+    let best = 0;
+    e.care = null;
+    let want = (who, need, d) => {
+      let s = need - d;
+      if (d < 30 && s > best) {
+        best = s;
+        e.care = who;
+      }
+    };
+    if (player.hp < 178 && !player.dead) want(player, (1 - player.hp / 200) * 130 + 22, hypot(player.p.x - e.x, player.p.z - e.z));
+    for (let s of squad)
+      if (s !== e && !s.float && !s.thrown) {
+        let d = hypot(s.x - e.x, s.z - e.z);
+        if (s.hp <= 0) want(s, 46, d);
+        else if (s.hp < 140) want(s, (1 - s.hp / 190) * 80 + 8, d);
+      }
+  }
+  let t = e.care;
+  if (!t || e.dry) {
+    e.tank = min(1, e.tank + i * 0.11);
+    if (e.tank > 0.4) e.dry = 0;
+    return false;
+  }
+  let me = t === player,
+    x = me ? t.p.x : t.x,
+    z = me ? t.p.z : t.z,
+    d = hypot(x - e.x, z - e.z),
+    fallen = !me && t.hp <= 0,
+    near = fallen ? 2 : 6.5,
+    go = d > near ? min(7.4, (d - near) * 3 + 2) : 0;
+  if (!me && !fallen && t.hp > 178) e.care = null;
+  if (me && t.hp >= 199) e.care = null;
+  e.vx += (((x - e.x) / (d + 0.01)) * go - e.vx) * min(1, i * 7);
+  e.vz += (((z - e.z) / (d + 0.01)) * go - e.vz) * min(1, i * 7);
+  e.x += e.vx * i;
+  e.z += e.vz * i;
+  world.clamp(e);
+  e.y = floorY(e);
+  e.yaw += wrapAngle(atan2(e.x - x, e.z - z) - e.yaw) * min(1, i * 9);
+  let clip = go > 3 ? 'run' : go > 0.6 ? 'runfire' : 'aim';
+  if (clip !== e.clip) {
+    e.rB = e.row;
+    e.bl = 1;
+    e.clip = clip;
+    e.t = 0;
+  }
+  if (d < near + 1.2 && (e.tank -= i * 0.13) > 0) {
+    if (fallen) {
+      if ((t.help = (t.help || 0) + i / 2.1) >= 1) getUp(t);
+    } else if (me) {
+      player.hp = min(200, player.hp + 25 * i);
+      player.foam = 0.25;
+    } else t.hp = min(190, t.hp + 38 * i);
+    if ((e.puff = (e.puff || 0) - i) < 0) {
+      e.puff = 0.035;
+      let a = kinds.soldier.point('muzzle', e.row, e.x, e.y, e.z, e.yaw, vec3()),
+        ty = me ? player.p.y + 1.15 : t.y + (fallen ? 0.3 : 1.2),
+        f = 0.34;
+      for (let k = 0; k < 2; k++)
+        fx.p({ x: a.x, y: a.y, z: a.z, vx: (x - a.x) / f + range(-0.9, 0.9), vy: (ty - a.y) / f + 7 * f * 0.5 + range(-0.6, 0.6), vz: (z - a.z) / f + range(-0.9, 0.9), size: range(0.07, 0.15), grow: 0.9, life: f * range(0.9, 1.25), cell: (rand() * 4) | 0, col: [0.8, 0.98, 0.92], a: 0.6, g: 7 });
+      fx.p({ x: x + range(-0.35, 0.35), y: ty + range(-0.4, 0.3), z: z + range(-0.35, 0.35), vy: 0.25, size: range(0.12, 0.26), grow: 0.35, life: 0.9, cell: (rand() * 4) | 0, col: [0.82, 1, 0.94], a: me ? 0.16 : 0.42, drag: 2 });
+    }
+    if ((e.hiss = (e.hiss || 0) - i) < 0) {
+      e.hiss = 0.16;
+      let p = panOf(e.x, e.z);
+      snd.foam(p.k, p.p);
+    }
+  } else if (e.tank <= 0) e.dry = 1;
+  return true;
+}
+function getUp(t) {
+  Object.assign(t, { hp: 95, down: 0, dead: 0, help: 0, clip: 'idle', t: 0, bl: 1, rB: t.row });
 }
 function downMate(i) {
   if (!i.down) {
@@ -1319,6 +1558,8 @@ function updateSquad(i) {
   let t = kinds.soldier.clips;
   for (let e of squad) {
     e.bl = max(0, e.bl - i * 6);
+    e.fl = max(0, e.fl - i * 3);
+    e.stim -= i;
     let n = t[e.clip];
     e.t += i / n.dur;
     if (e.float) {
@@ -1351,6 +1592,15 @@ function updateSquad(i) {
     if (e.hp <= 0) {
       e.y = world.ground(e.x, e.z);
       e.dead = (e.dead || 0) + i;
+      if (e.role === 'medic') {
+        // only you can lift the one who lifts the rest
+        let by = hypot(player.p.x - e.x, player.p.z - e.z) < 2.3 && !player.dead;
+        e.help = clamp((e.help || 0) + (by ? i / 1.7 : -i * 0.5));
+        if (e.help >= 1) {
+          getUp(e);
+          snd.ui(1);
+        }
+      }
       continue;
     }
     if (e.seat) {
@@ -1366,6 +1616,7 @@ function updateSquad(i) {
       e.seat = 0;
       e.clip = 'run';
     }
+    if (e.role === 'medic' && tend(e, i)) continue;
     let s = null,
       r = 42;
     if ((e.scan = (e.scan || 0) - i) < 0) {
@@ -1401,7 +1652,7 @@ function updateSquad(i) {
       g = hypot(m, x),
       p = g > (e.mv ? 1.2 : 4);
     e.mv = p;
-    let y = p ? min(g * 1.6, o && g < 14 ? 3.6 : 6.4) : 0;
+    let y = p ? min(g * 1.6, o && g < 14 ? 3.6 : 6.4) * (e.stim > 0 ? STIM.speed : 1) : 0;
     e.vx += ((p ? (m / g) * y : 0) - e.vx) * min(1, i * 6);
     e.vz += ((p ? (x / g) * y : 0) - e.vz) * min(1, i * 6);
     for (let T of squad)
@@ -1450,10 +1701,10 @@ function updateSquad(i) {
         e.burst = 4 + ((rand() * 6) | 0);
       }
       e.burst--;
-      e.cd = e.burst > 0 ? 0.11 : range(0.3, 1);
+      e.cd = (e.burst > 0 ? 0.11 : range(0.3, 1)) / (e.stim > 0 ? STIM.rate : 1);
       if (--e.mag < 0) {
         e.mag = 30;
-        e.rel = 1.8;
+        e.rel = 1.8 * (e.stim > 0 ? STIM.reload : 1);
       }
       let T = kinds.soldier.point('muzzle', e.row, e.x, e.y, e.z, e.yaw, vec3()),
         S = o
@@ -1499,6 +1750,82 @@ var aboard = 0,
     return max(t, ship.position.y + 1.36 * clamp((e + 8) / 3));
   },
   eyePos = (i) => i.set(player.p.x, player.p.y + 1.95 - player.dead * 0.9, player.p.z);
+// The needle. A quarter of a life for nine seconds of being faster than they are.
+var STIM = { time: 9, cost: 50, floor: 80, rate: 1.6, speed: 1.3, reload: 0.6, crash: 2.6, prick: 0.34, hand: 1.05 },
+  canStim = () => player.hp > STIM.floor && player.stim <= 0 && player.tired <= 0 && !player.shot && !aboard && !player.dead;
+function takeStim() {
+  player.hp -= STIM.cost;
+  player.stim = STIM.time;
+  player.pulse = 1;
+  player.beat = 0.3;
+  player.breathT = 0.5;
+  player.punch = 1;
+  slowmo = 0.3;
+  snd.inject();
+  for (let s of squad)
+    if (s.hp > STIM.floor && s.role !== 'medic' && !s.seat && hypot(s.x - player.p.x, s.z - player.p.z) < 18) {
+      s.hp -= 47;
+      s.stim = STIM.time;
+      s.fl = 1;
+      s.rel = 0;
+    }
+}
+function updateStim(i) {
+  if (input.stim) {
+    if (canStim()) {
+      player.shot = 0.001;
+      tipDone('#bo');
+    } else if (player.stim <= 0 && !player.shot) snd.click(260);
+  }
+  input.stim = 0;
+  if (player.shot) {
+    let was = player.shot;
+    player.shot += i;
+    if (was < STIM.prick && player.shot >= STIM.prick) takeStim();
+    if (player.shot > STIM.hand) player.shot = 0;
+  }
+  if (player.stim > 0 && (player.stim -= i) <= 0) {
+    player.stim = 0;
+    player.tired = STIM.crash;
+    snd.breath(0, 1.6, 1);
+  }
+  player.tired = max(0, player.tired - i);
+  player.pulse = (player.pulse || 0) * exp(-i * 6.5);
+  player.punch = (player.punch || 0) * exp(-i * 5);
+  player.foam -= i;
+  let spent = player.tired > 0,
+    low = player.hp < 60;
+  if ((player.stim > 0 || spent || low) && !attract) {
+    if ((player.beat -= i) < 0) {
+      player.beat = player.stim > 0 ? 0.43 : spent ? 0.6 : 0.82;
+      player.pulse = player.stim > 0 ? 1 : 0;
+      snd.heart(player.stim > 0 ? 1 : 0.6);
+    }
+    if ((player.breathT -= i) < 0 && !low) {
+      player.air_ ^= 1;
+      player.breathT = spent ? 0.62 : 0.44;
+      snd.breath(player.air_, spent ? 1.5 : 1, spent ? 1 : 0);
+    }
+  }
+}
+/** the scope: power, breath and the drift of a gun held by someone alive */
+function updateScope(i) {
+  if (aboard || inShip(player.p)) input.tog = input.hold = input.ads = 0;
+  player.zx += (POWERS[player.zoom] - player.zx) * min(1, i * 14);
+  let up = scoped(),
+    still = TOUCH && !lookTouch && !stickTouch,
+    want = up && !player.gasp && (keys.ShiftLeft || keys.ShiftRight || still);
+  if (want && !player.holding) snd.breath(1, 0.7);
+  if (!want && player.holding) snd.breath(0, 0.6);
+  player.holding = want;
+  player.lungs = clamp(player.lungs + (want ? -i / 4.2 : i / 3));
+  if (player.lungs <= 0) {
+    player.gasp = 1;
+    snd.breath(1, 1.7, 1);
+  }
+  if (player.lungs > 0.45) player.gasp = 0;
+  player.steady += ((want ? 1 : 0) - player.steady) * min(1, i * 7);
+}
 function updatePlayer(i) {
   if (player.dead) {
     player.dead = min(1, player.dead + i * 1.4);
@@ -1520,9 +1847,9 @@ function updatePlayer(i) {
     r = input.mz / n,
     o = s * e + r * t,
     a = -s * t + r * e,
-    l = input.sprint && r < -0.4 && !input.fire && player.rel <= 0;
+    l = input.sprint && r < -0.4 && !input.fire && player.rel <= 0 && player.ads < 0.3 && !input.ads && player.tired <= 0;
   player.sprint += ((l ? 1 : 0) - player.sprint) * min(1, i * 9);
-  let c = (5.6 + 3.4 * player.sprint) * (1 - player.ads * 0.4) * (player.odT > 0 ? 1.22 : 1) * (aboard ? 0 : 1);
+  let c = (5.6 + 3.4 * player.sprint) * (1 - player.ads * 0.4) * (player.stim > 0 ? STIM.speed : player.tired > 0 ? 0.72 : 1) * (aboard ? 0 : 1);
   player.v.x += (o * c - player.v.x) * min(1, i * 11);
   player.v.z += (a * c - player.v.z) * min(1, i * 11);
   if (input.dash && player.dcd <= 0 && !aboard) {
@@ -1614,7 +1941,10 @@ function updatePlayer(i) {
       g: 0.12,
     });
   }
-  player.ads += ((input.ads && player.rel <= 0 ? 1 : 0) - player.ads) * min(1, i * 13);
+  updateStim(i);
+  updateScope(i);
+  player.ads += ((input.ads && player.rel <= 0 && !player.shot ? 1 : 0) - player.ads) * min(1, i * 13);
+  player.heat = max(0, player.heat - i * (player.last > 0.4 ? 0.3 : 0.05));
   player.cool -= i;
   player.last += i;
   player.spread *= exp(-i * 6);
@@ -1628,30 +1958,11 @@ function updatePlayer(i) {
   if (player.hurtT > 3.2) {
     player.sh = min(player.shMax, player.sh + i * 34);
   }
-  if (player.hurtT > 6) {
-    player.hp = min(200, player.hp + i * 9);
+  // half a life comes back by itself; the rest is the medic's
+  if (player.hurtT > 6 && player.hp < 100) {
+    player.hp = min(100, player.hp + i * 8);
   }
   player.gr = min(1, player.gr + i / 8);
-  if (player.odT > 0) {
-    player.odT -= i;
-  } else {
-    player.od = min(1, player.od + i / 26);
-  }
-  if (input.od && player.od >= 1 && player.odT <= 0) {
-    player.odT = 6;
-    player.od = 0;
-    player.rel = 0;
-    player.ammo = player.mag;
-    snd.ui(1);
-    snd.t({
-      f: 60,
-      f2: 240,
-      d: 0.5,
-      g: 0.3,
-      w: 'sawtooth',
-    });
-  }
-  input.od = 0;
   if (player.rel > 0) {
     let d = player.rel;
     player.rel -= i;
@@ -1667,7 +1978,7 @@ function updatePlayer(i) {
     startReload();
     input.rel = 0;
   }
-  if (input.fire && player.cool <= 0 && player.rel <= 0 && !aboard && (player.ammo > 0 || player.odT > 0)) {
+  if (input.fire && player.cool <= 0 && player.rel <= 0 && !aboard && !(player.shot && player.shot < STIM.prick + 0.12) && player.ammo > 0) {
     fireShot();
   }
   if (input.gren && player.gr >= 1 && !aboard) {
@@ -1718,7 +2029,7 @@ function updatePlayer(i) {
   }
 }
 function updateCamera(i) {
-  let t = player.shake * player.shake * 0.5 + (aboard ? 0.012 : 0) + (player.odT > 0 ? 0.0015 : 0),
+  let t = player.shake * player.shake * 0.5 + (aboard ? 0.012 : 0) + (player.stim > 0 ? 0.0012 : 0),
     e = now;
   eyePos(cam.position);
   let n = player.bob * PI,
@@ -1729,14 +2040,21 @@ function updateCamera(i) {
     cam.position.z -= sin(player.yaw) * sin(n) * 0.03 * s;
   }
   player.lean += (-input.mx * 0.018 - player.lean) * min(1, i * 7);
+  // drift of the aim: breathing and pulse, wider on the move and in the crash, almost gone on a held breath
+  let w = player.ads * 0.0034 * (1 + s * 2.2 + player.tired * 0.9) * (1 - player.steady * 0.94) + player.tired * 0.004,
+    wx = w * (sin(e * 0.93) + 0.45 * sin(e * 2.1 + 1)),
+    wy = w * (sin(e * 1.31 + 2) + 0.35 * sin(e * 2.9));
   cam.rotation.set(
-    player.pitch + player.kv + t * sin(e * 71),
-    player.yaw + t * sin(e * 57 + 2),
+    player.pitch + player.kv + t * sin(e * 71) + wy,
+    player.yaw + t * sin(e * 57 + 2) + wx,
     player.lean + t * 0.7 * sin(e * 63 + 4) + player.dead * 0.7,
     'YXZ',
   );
   let r = cam.aspect < 1 ? 84 : 72,
-    o = r + player.sprint * 6 + (player.dash > 0 ? 9 : 0) - player.kick * 0.6 - (r - 27) * smooth(0.2, 1, player.ads);
+    o =
+      r +
+      (player.sprint * 6 + (player.dash > 0 ? 9 : 0) - player.kick * 0.6 + (player.stim > 0 ? 4 : 0) + (player.punch || 0) * 9) * (1 - player.ads) -
+      (r - zoomFov(r, player.zx)) * smooth(0.2, 1, player.ads);
   if (abs(cam.fov - o) > 0.02) {
     cam.fov += (o - cam.fov) * min(1, i * 18);
     cam.updateProjectionMatrix();
@@ -1751,22 +2069,57 @@ function updateCamera(i) {
     l = player.rel > 0 ? sin(clamp(1 - player.rel / player.relT) * PI) : 0,
     c = player.sprint,
     h = cam.aspect < 1;
+  // recoil: two damped springs, thrown by each round and settling before the next
+  let gv = player.gv,
+    gp = player.gp;
+  for (let k = 0; k < 4; k++) {
+    let q = i / 4;
+    gv.x += (-gp.x * 1100 - gv.x * 40) * q;
+    gv.y += (-gp.y * 900 - gv.y * 36) * q;
+    gv.z += (-gp.z * 1300 - gv.z * 46) * q;
+    gp.x += gv.x * q;
+    gp.y += gv.y * q;
+    gp.z += gv.z * q;
+  }
+  let jab = player.shot ? smooth(0, 0.2, player.shot) * (1 - smooth(0.62, STIM.hand, player.shot)) : 0,
+    tr = player.stim > 0 ? 0.0016 : player.tired * 0.002;
   gun.position.set(
-    (h ? 0.115 : 0.19) * (1 - a) + player.swx * 0.8 + sin(n) * 0.012 * s,
-    -0.205 + a * 0.012 - l * 0.1 - c * 0.03 - abs(cos(n)) * 0.014 * s + player.swy * 0.6 - player.air * 0.01,
-    -0.4 + player.kick * 0.055 + a * 0.06 + c * 0.05,
+    (h ? 0.115 : 0.19) * (1 - a) + player.swx * 0.8 + sin(n) * 0.012 * s + jab * 0.05 + tr * sin(e * 43),
+    -0.205 + a * 0.012 - l * 0.1 - c * 0.03 - abs(cos(n)) * 0.014 * s + player.swy * 0.6 - player.air * 0.01 - jab * 0.05 + tr * sin(e * 37 + 1) + (player.tired ? sin(e * 5) * 0.006 : 0),
+    -0.4 + gp.z + a * 0.06 + c * 0.05,
   );
   gun.rotation.set(
-    player.kick * 0.035 + l * 0.42 - c * 0.22 + player.swy,
-    player.swx * 1.5 + c * 0.55 + (1 - a) * 0.035,
-    -player.swx - l * 0.55 + c * 0.25 + player.kick * range(-0.01, 0.01),
+    gp.x * 0.62 + l * 0.42 - c * 0.22 + player.swy - jab * 0.12,
+    player.swx * 1.5 + c * 0.55 + (1 - a) * 0.035 + gp.y * 0.3 - jab * 0.16,
+    -player.swx - l * 0.55 + c * 0.25 + gp.y * 0.55 - jab * 0.2,
   );
+  poseJab();
+  flash.update(i);
+  gunFlash.intensity *= exp(-i * 38);
+  gunHeat.value = player.heat;
   gunCam.aspect = cam.aspect;
   gunCam.fov = h ? 62 : 50;
   gunCam.updateProjectionMatrix();
   gunHand.position.set(-0.012, 0.012 - l * 0.16, -0.44 + l * 0.26);
+  gunHand.visible = !player.shot;
   gunScene.visible = !player.tp && a < 0.93 && !player.dead;
   gfx.u.scope.value = player.tp ? 0 : smooth(0.8, 0.97, a);
+  gfx.u.power.value = player.zx;
+  gfx.u.eye.value.set(player.swx * 1.1 + gp.y * 0.05, -player.swy * 1.1 + gp.x * 0.16);
+  U.uNear.value = gfx.u.scope.value * player.zx;
+}
+/** The left hand with the needle, before the eye: up from the belt, into the neck, away. */
+function poseJab() {
+  let t = player.shot;
+  jabHand.visible = !!t;
+  if (!t) return;
+  let up = smooth(0, 0.22, t),
+    in_ = smooth(0.25, STIM.prick, t),
+    out = smooth(0.62, STIM.hand, t),
+    h = cam.aspect < 1 ? 0.62 : 1;
+  jabHand.position.set((-0.42 + 0.25 * up + 0.05 * in_ - 0.32 * out) * h, -0.4 + 0.29 * up + 0.035 * in_ - 0.36 * out, (-0.42 + 0.02 * up + 0.13 * in_) * (h < 1 ? 1.75 : 1));
+  jabHand.rotation.set(0.5 * (1 - up) - 0.12 * in_, 0.25 - 0.2 * in_, 0.25 * up - 0.5 * out);
+  injector.set(1 - smooth(STIM.prick, 0.62, t));
 }
 var nerah = {
     on: 0,
@@ -2476,16 +2829,18 @@ var alongPath =
             let t = world.cx(-134) + i * 4.6;
             spawn('skitter', t, -134 + abs(i) * 0.7, {
               clip: 'idle',
-              wait: 3.4,
+              wait: 6.2,
               yaw: PI,
             });
           }
           snd.roar(0.7);
           this.s = 0;
           goal = null;
+          tip('#ba');
         },
         up() {
-          if (beatT > 3.2 && !this.s) {
+          if (beatT > 12 && player.hp > STIM.floor) tip('#bo');
+          if (beatT > 6 && !this.s) {
             this.s = 1;
             say('marta', 'm1d', 3);
             snd.roar(1);
@@ -2502,7 +2857,7 @@ var alongPath =
             });
           }
           objective('o3', max(0, Math.ceil(150 * quality.crowd) - beatKills));
-          return this.s && (beatKills >= 150 * quality.crowd || (beatT > 12 && !foesLeft()));
+          return this.s && (beatKills >= 150 * quality.crowd || (beatT > 15 && !foesLeft()));
         },
       },
       {
@@ -3038,6 +3393,7 @@ async function loadChapter(i) {
     });
   }
   chapter = i;
+  if (i === 3) await queenReady;
   world = await [worldCanyon, worldCity, worldHall][i - 1](gfx, lib.noise);
   world.dust = i === 1 ? [0.42, 0.27, 0.19] : [0.14, 0.15, 0.17];
   scene.add(world.group);
@@ -3337,7 +3693,7 @@ function autopilot(i) {
     input.gren = 1;
   }
   if ((e < 12 && foesLeft() > 25) || (boss && boss.on && boss.st === 'stag')) {
-    input.od = 1;
+    if (canStim() && player.hp > 120) input.stim = 1;
   }
 }
 var keys = {},
@@ -3370,7 +3726,13 @@ addEventListener('keydown', (i) => {
       input.gren = 1;
     }
     if (i.code === 'KeyE') {
-      input.od = 1;
+      input.stim = 1;
+    }
+    if (i.code === 'KeyC' || i.code === 'KeyZ') {
+      toggleScope();
+    }
+    if (i.code === 'KeyX') {
+      setZoom(player.zoom ^ 1);
     }
     if (i.code === 'KeyF' || i.code === 'ControlLeft') {
       input.dash = 1;
@@ -3387,12 +3749,49 @@ addEventListener('keyup', (i) => {
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === gfx.r.domElement;
   if (!locked) {
-    input.fire = input.ads = 0;
-  }
+    input.fire = input.hold = 0;
+  } else noLock = 0;
 });
+document.addEventListener('pointerlockerror', () => (noLock = 1));
+/** aim speed falls with magnification, so a hand's width is the same distance on the screen */
+var aimScale = () => Math.pow(1 / power(cam.aspect < 1 ? 84 : 72, min(cam.fov, cam.aspect < 1 ? 84 : 72)), 0.92),
+  noLock = 0,
+  edge = { x: 0.5, y: 0.5 };
+/** where the pointer cannot be locked, it steers: moving looks, resting on an edge keeps turning */
+function steerEdge(i) {
+  if (!noLock || locked || TOUCH) return;
+  let x = edge.x < 0.08 ? 1 - edge.x / 0.08 : edge.x > 0.92 ? -(edge.x - 0.92) / 0.08 : 0,
+    y = edge.y < 0.08 ? 1 - edge.y / 0.08 : edge.y > 0.92 ? -(edge.y - 0.92) / 0.08 : 0;
+  input.lx -= x * 2.4 * i * aimScale();
+  input.ly -= y * 1.4 * i * aimScale();
+}
+var wheelAt = 0;
+addEventListener(
+  'wheel',
+  (i) => {
+    if (attract) return;
+    i.preventDefault();
+    if (player.ads < 0.3 || abs(i.deltaY) < 4 || i.timeStamp - wheelAt < 160) return;
+    wheelAt = i.timeStamp;
+    setZoom(i.deltaY < 0 ? 1 : 0);
+  },
+  { passive: false },
+);
+function setZoom(z) {
+  if (z !== player.zoom) snd.click(1500);
+  player.zoom = z;
+}
+function toggleScope() {
+  if (aboard || inShip(player.p)) return;
+  input.tog = input.tog || input.hold ? 0 : 1;
+  input.hold = 0;
+  tipDone('#ba');
+}
 addEventListener('mousemove', (i) => {
-  if (!(attract || i.sourceCapabilities?.firesTouchEvents) && (locked || i.buttons)) {
-    let t = 0.0021 * (1 - player.ads * 0.55);
+  edge.x = i.clientX / innerWidth;
+  edge.y = i.clientY / innerHeight;
+  if (!(attract || i.sourceCapabilities?.firesTouchEvents) && (locked || noLock || i.buttons)) {
+    let t = 0.0021 * aimScale();
     input.lx += i.movementX * t;
     input.ly += i.movementY * t;
   }
@@ -3405,7 +3804,7 @@ function begin(i) {
     snd.ui(1);
     hud.ttl.className = 'off';
     hud.hud.className = TOUCH ? 'touch' : '';
-    input.fire = input.ads = input.mx = input.mz = input.sprint = 0;
+    input.fire = input.ads = input.hold = input.tog = input.mx = input.mz = input.sprint = 0;
     player.deaths = 0;
     player.assist = 1;
     if (i && i !== chapter) {
@@ -3422,15 +3821,19 @@ canvas.addEventListener('mousedown', (i) => {
     try {
       let t = canvas.requestPointerLock();
       if (t && t.catch) {
-        t.catch(() => {});
+        t.catch(() => (noLock = 1));
       }
-    } catch {}
+    } catch {
+      noLock = 1;
+    }
   snd.start();
   if (i.button === 0) {
     input.fire = 1;
   }
   if (i.button === 2) {
-    input.ads = 1;
+    input.hold = 1;
+    input.tog = 0;
+    tipDone('#ba');
   }
 });
 addEventListener('mouseup', (i) => {
@@ -3438,7 +3841,7 @@ addEventListener('mouseup', (i) => {
     input.fire = 0;
   }
   if (i.button === 2) {
-    input.ads = 0;
+    input.hold = 0;
   }
 });
 addEventListener('contextmenu', (i) => i.preventDefault());
@@ -3483,7 +3886,7 @@ var touchStart = (i) => {
         qsel('#st i').style.transform = `translate(${e * 34}px,${n * 34}px)`;
       }
       if (lookTouch && t.identifier === lookTouch.id) {
-        let e = 0.0062 * (1 - player.ads * 0.5) * (player.stick ? 0.55 : 1);
+        let e = 0.0062 * aimScale() * (player.stick ? 0.55 : 1);
         input.lx += (t.clientX - lookTouch.x) * e;
         input.ly += (t.clientY - lookTouch.y) * e;
         lookTouch.x = t.clientX;
@@ -3527,9 +3930,10 @@ var bindButton = (i, t, e) => {
   }
 };
 bindButton('#bg', () => (input.gren = 1));
-bindButton('#bo', () => (input.od = 1));
+bindButton('#bo', () => (input.stim = 1));
+bindButton('#pw', () => setZoom(player.zoom ^ 1));
 bindButton('#bd', () => (input.dash = 1));
-bindButton('#ba', () => (input.ads ^= 1));
+bindButton('#ba', toggleScope);
 var fireBtn = qsel('#bf');
 fireBtn.addEventListener(
   'touchstart',
@@ -3567,7 +3971,7 @@ function touchAssist(i) {
     player.stick = !!(t.e || t.n || t.b);
     input.fire = fireTouch || player.stick || t.pod ? 1 : 0;
     let e = null,
-      n = 0.1;
+      n = 0.1 / (1 + (player.zx - 1) * player.ads);
     for (let s of foes)
       if (!s.dead) {
         tmpA.set(s.x, s.y + 0.9, s.z).sub(cam.position);
@@ -3589,6 +3993,12 @@ function touchAssist(i) {
 var crowds = {},
   gun,
   gunHand,
+  jabHand,
+  injector,
+  flash,
+  gunFlash,
+  gunHeat = { value: 0 },
+  weak,
   gunSun,
   gunHemi,
   simming = false,
@@ -3597,16 +4007,17 @@ var crowds = {},
   drawFoe = (i) => {
     let t = crowds[i.type];
     i.row = t.row(i.clip, i.t);
-    return t.add(i.x, i.y, i.z, i.yaw, i.dead ? 0 : -i.tx, 0, i.s, i.row, i.rB, i.bl, i.fl, i.mask, i.hb, i.ha, i.sd);
+    return t.add(i.x, i.y, i.z, i.yaw, (i.dead ? 0 : -i.tx) + i.rx, i.rl, i.s, i.row, i.rB, i.bl, i.fl, i.mask, i.hb, i.ha, i.sd);
   };
 function step(i) {
   if (
     busy ||
     (slowmo > 0 && ((slowmo -= i), (i *= 0.12)),
     (now += i),
-    attract || simming ? autopilot(i) : touchAssist(i),
+    attract || simming ? autopilot(i) : ((input.ads = input.hold || input.tog), steerEdge(i), touchAssist(i)),
     updatePlayer(i),
     updateCamera(i),
+    shotFx && showShot(),
     updateFoes(i),
     updateSquad(i),
     updateBoss(i),
@@ -3635,12 +4046,15 @@ function draw() {
   let i = gfx.u;
   i.time.value = now % 50;
   i.dmg.value = player.dmgV;
-  i.over.value = player.odT > 0 ? min(1, player.odT) : 0;
+  i.stim.value = player.stim > 0 ? min(1, player.stim * 1.4) : 0;
+  i.pulse.value = player.pulse || 0;
+  i.tired.value = min(1, player.tired / 1.3) * 0.85;
+  markWeak();
   i.hurtDir.value = -(player.hurtDir || 0);
   i.hurtAmt.value = player.hurtA;
   i.mv.value.set(
-    clamp(wrapAngle(player.yaw - lastYaw) * 0.42, -0.05, 0.05) + player.shake * 0.004,
-    clamp(-(player.pitch - lastPitch) * 0.42, -0.05, 0.05),
+    (clamp(wrapAngle(player.yaw - lastYaw) * 0.42, -0.05, 0.05) + player.shake * 0.004) * (1 - player.ads * 0.7),
+    clamp(-(player.pitch - lastPitch) * 0.42, -0.05, 0.05) * (1 - player.ads * 0.7),
   );
   lastYaw = player.yaw;
   lastPitch = player.pitch;
@@ -3660,7 +4074,7 @@ function draw() {
     o.target.updateMatrixWorld();
   }
   for (let a in crowds) {
-    crowds[a].zoom = cam.fov < 45 ? 2 : 1;
+    crowds[a].zoom = max(1, power(72, cam.fov));
     crowds[a].begin(cam.position, frustum, o.target.position, t * 1.2);
   }
   for (let a of foes) drawFoe(a);
@@ -3685,7 +4099,7 @@ function draw() {
     );
   for (let a of squad) {
     a.row = kinds.soldier.row(a.clip, a.t);
-    kinds.soldier.add(a.x, a.y, a.z, a.yaw, 0, 0, 1, a.row, a.rB, a.bl, 0, 0, -1, 0, a.sd);
+    kinds.soldier.add(a.x, a.y, a.z, a.yaw, 0, 0, 1, a.row, a.rB, a.bl, a.fl, 0, -1, 0, a.sd);
   }
   if (player.tp) {
     kinds.soldier.add(
@@ -3792,6 +4206,14 @@ async function boot() {
   let i = await loadTex('fx');
   fx = new Fx(i, lib.noise, quality, () => 0);
   scene.add(fx.group);
+  weak = new WeakMarks();
+  scene.add(weak.m);
+  fx.onLand = (k, m) => {
+    if (k === 'shell') {
+      let p = panOf(m.x, m.z);
+      snd.shell(p.k, p.p);
+    }
+  };
   let t = async (_, M, C, A, R) => {
       let T = await loadBin(_),
         S = await loadCNO(_),
@@ -3907,6 +4329,8 @@ async function boot() {
       glow: 5,
       rim: 0.3,
       attach: null,
+      near: 1,
+      key: 'n',
     },
   );
   {
@@ -3928,6 +4352,7 @@ async function boot() {
       ormMat(d, {
         metal: 0.6,
         glow: 4,
+        heat: gunHeat,
       }),
     ),
   );
@@ -3951,6 +4376,18 @@ async function boot() {
   gunHand.add(y);
   gun.add(p, gunHand);
   gunScene.add(gun);
+  flash = new MuzzleFlash(GUN.muzzle);
+  gun.add(flash.g);
+  gunFlash = new PointLight(0xffa55a, 0, 2.2, 1.6);
+  gunFlash.position.set(GUN.muzzle[0], GUN.muzzle[1] + 0.03, GUN.muzzle[2] + 0.06);
+  gun.add(gunFlash);
+  jabHand = new Group();
+  injector = makeInjector();
+  injector.g.rotation.set(1.02, 0, -0.62);
+  injector.g.position.set(0.012, 0.012, 0.02);
+  jabHand.add(g(4, f.armL[2], 0, 0, 0, -0.16, -0.4, 0.12), injector.g);
+  jabHand.visible = false;
+  gunScene.add(jabHand);
   gunSun = new DirectionalLight(16777215, 3);
   gunSun.position.set(-0.6, 0.8, 0.5);
   gunHemi = new HemisphereLight(16777215, 4473924, 1);
@@ -3967,8 +4404,9 @@ async function boot() {
   } catch {}
   await loadChapter(1);
   requestAnimationFrame(frame);
-  loadQueen();
+  queenReady = loadQueen();
 }
+var queenReady;
 async function loadQueen() {
   try {
     let i = await loadBin('queen'),
@@ -4048,8 +4486,14 @@ window.__g = {
   load: loadChapter,
   take0: begin,
   gfx: gfx,
+  hud: drawHud,
+  get squad() {
+    return squad;
+  },
+  keys,
   enter: (i) => {
     clearAll();
+    if (i) aboard = 0;
     enterBeat(i);
   },
   set time(i) {

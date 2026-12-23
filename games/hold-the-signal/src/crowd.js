@@ -118,6 +118,9 @@ void rig(){ float b=aSkin.x; gM=bM(b,i0.w);
 #endif
  gI=mat3(i0.xyz,i1.xyz,i2.xyz); gH=mod(floor(i4.x/exp2(b)+.001),2.); }
 vec3 place(vec3 q){ vec3 p=q*uSz+uMn; float b=aSkin.x; vec3 pv=uPiv[int(b+.5)]; if(gH>.5) p=pv; else if(abs(i4.y-b)<.5){ float a=i4.z; vec3 d=p-pv; p=pv+vec3(d.x*cos(a*.6)+d.z*sin(a*.6),d.y*cos(a)-d.z*sin(a),d.z*cos(a)+d.y*sin(a)-d.x*sin(a*.6)); } return gI*(gM*vec4(p,1.)).xyz+i3.xyz; }`;
+// through the scope, one of us standing close is seen through (a fine dither, so nothing has to be sorted)
+const NEAR =
+  'if(uNear>0.){ float nk=mix(1.,smoothstep(5.,8.+uNear*3.4,distance(vWP,cameraPosition)),min(1.,uNear)); if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nk*.95+.05) discard; }';
 function crowdMat(i, t, e = {}) {
   let n = e.nb,
     s = {
@@ -169,7 +172,7 @@ function crowdMat(i, t, e = {}) {
     beginNormal: 'rig(); vec3 objectNormal=normalize(gI*mat3(gM)*normal);',
     begin: 'vec3 transformed=place(position); vI=vec4(i3.w,i4.w,i0.w,gH);',
     fPars: 'varying vec4 vI; uniform sampler2D tO; uniform float uGlow; vec3 gO;',
-    map: `vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; float tv=fract(vI.y*7.13); diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(${e.metal ? '.9+.2*tv' : '.72+.5*tv'}); ${e.metal ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.86,1.12),step(.72,tv));'} diffuseColor.rgb*=1.-.35*uWet;`,
+    map: `${e.near ? NEAR : ''} vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; float tv=fract(vI.y*7.13); diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(${e.metal ? '.9+.2*tv' : '.72+.5*tv'}); ${e.near ? 'if(vI.y>.94) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.53,.52)*(.35+3.*dot(diffuseColor.rgb,vec3(.33))),.86);' : ''} ${e.metal ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.86,1.12),step(.72,tv));'} diffuseColor.rgb*=1.-.35*uWet;`,
     rough: 'float roughnessFactor=clamp(.42+.58*gO.g-uWet*.22+min(.4,length(fwidth(vNormal))*.55),.24,1.);',
     emissive: 'totalEmissiveRadiance+=sdc.rgb*gO.b*uGlow; totalEmissiveRadiance+=vec3(1.,.42,.22)*vI.x*(.10+.9*sdc.r);',
     out:

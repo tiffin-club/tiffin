@@ -20,7 +20,15 @@ var rndS = Math.random,
       n.threshold.value = -16;
       n.ratio.value = 5;
       n.attack.value = 0.002;
-      e.connect(n).connect(t.destination);
+      // everything passes one low-pass, which closes for a moment when the needle goes in
+      let ear = (this.ear = t.createBiquadFilter());
+      ear.type = 'lowpass';
+      ear.frequency.value = 20000;
+      ear.Q.value = 0.4;
+      e.connect(ear).connect(n).connect(t.destination);
+      // body: heart and breath, heard past that filter
+      this.body = t.createGain();
+      this.body.connect(n);
       let s = (this.nb = t.createBuffer(1, t.sampleRate * 2, t.sampleRate)),
         r = s.getChannelData(0);
       for (let l = 0; l < r.length; l++) r[l] = rndS() * 2 - 1;
@@ -102,6 +110,56 @@ var rndS = Math.random,
       s.start(n);
       s.stop(n + t.d + 0.05);
     }
+    /** the needle: shroud click, gas, and the world going under water */
+    inject() {
+      if (!this.on) return;
+      this.click(1900);
+      this.n({ type: 'highpass', f: 3200, f2: 5200, d: 0.34, g: 0.4, body: 1, a: 0.01 });
+      this.t({ f: 210, f2: 60, d: 0.09, g: 0.7, w: 'triangle', body: 1 });
+      this.n({ type: 'bandpass', f: 900, f2: 240, q: 2, d: 0.16, g: 0.5, body: 1, at: 0.02 });
+      this.t({ f: 48, f2: 150, d: 0.55, g: 0.5, w: 'sine', body: 1, at: 0.06, a: 0.2 });
+      let f = this.ear.frequency,
+        c = this.c.currentTime;
+      f.cancelScheduledValues(c);
+      f.setValueAtTime(20000, c);
+      f.exponentialRampToValueAtTime(260, c + 0.05);
+      f.setValueAtTime(260, c + 0.32);
+      f.exponentialRampToValueAtTime(20000, c + 0.95);
+    }
+    heart(k = 1) {
+      this.t({ f: 62, f2: 36, d: 0.13, g: 0.75 * k, body: 1 });
+      this.t({ f: 54, f2: 32, d: 0.16, g: 0.5 * k, body: 1, at: 0.14 });
+    }
+    /** in: drawing air; otherwise letting it go. spent: after the drug */
+    breath(into, k = 1, spent = 0) {
+      this.n({ type: 'bandpass', f: into ? 1500 : 820, f2: into ? 2300 : 420, q: 0.9, d: (into ? 0.26 : 0.34) * (1 + spent), a: 0.09, g: 0.11 * k, body: 1 });
+      if (!into) this.t({ f: 135 - spent * 25, f2: 92, d: 0.26 + spent * 0.2, a: 0.05, g: 0.028 * k, w: 'sawtooth', fm: 23, fa: 22, body: 1 });
+    }
+    /** foam from the medic's sprayer */
+    foam(k, p) {
+      this.n({ type: 'bandpass', f: 2600, f2: 1700, q: 0.6, d: 0.22, a: 0.05, g: 0.07 * k, p });
+      this.t({ f: 420 + rndS() * 160, f2: 640, d: 0.07, g: 0.02 * k, p });
+    }
+    /** what a round does to what it meets */
+    strike(kind, k = 1, p = 0) {
+      let e = 0.88 + rndS() * 0.24;
+      if (kind === 'plate') {
+        this.t({ f: 2700 * e, f2: 2300 * e, d: 0.16, g: 0.1 * k, w: 'triangle', p, r: 0.5 });
+        this.t({ f: 4300 * e, f2: 3900 * e, d: 0.07, g: 0.06 * k, p });
+        this.n({ type: 'highpass', f: 3600, d: 0.03, g: 0.24 * k, p });
+        return;
+      }
+      // shell cracks, then what is under it
+      this.n({ type: 'bandpass', f: (kind === 'head' ? 2300 : 1500) * e, q: 1.6, d: 0.028, g: 0.42 * k, p });
+      this.n({ f: (kind === 'soft' ? 620 : 420) * e, f2: 130, d: kind === 'soft' ? 0.15 : 0.1, g: 0.42 * k, p, at: 0.006 });
+      this.t({ f: 150 * e, f2: 52, d: 0.08, g: 0.36 * k, w: 'triangle', p });
+      if (kind === 'head') this.n({ type: 'bandpass', f: 1100 * e, f2: 380, q: 3, d: 0.12, g: 0.34 * k, p, at: 0.02 });
+    }
+    shell(k, p) {
+      let f = 3400 + rndS() * 1500;
+      this.t({ f, f2: f * 0.96, d: 0.09, g: 0.022 * k, p });
+      this.t({ f: f * 1.51, d: 0.05, g: 0.012 * k, p, at: 0.05 + rndS() * 0.05 });
+    }
     env(t, e, n) {
       let s = this.c,
         r = s.createGain();
@@ -116,7 +174,7 @@ var rndS = Math.random,
         r.connect(a);
         o = a;
       }
-      o.connect(this.out);
+      o.connect(n.body ? this.body : this.out);
       if (n.r) {
         let a = s.createGain();
         a.gain.value = n.r;
