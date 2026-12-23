@@ -285,7 +285,7 @@ try {
   await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
   // Where it stands and the ways on (Place.tsx): next goes to its second chapter and back; before its first, the tiffin on the
   // shelf above (New) is named on the way before it is taken, and the turn straight back is to the very chapter left.
-  const place = app.locator('.place'), on = place.locator('.place-on b');
+  const place = app.locator('.place'), on = place.locator('b');
   const stands = (t) => on.filter({ hasText: t }).waitFor({ timeout: 5000 }).catch(async () => fail(`${t} is not on stage: ` + (await place.textContent())));
   await stands('Banff, this week'); await reveal(app);
   await place.getByRole('button', { name: 'Next: Banff, next week' }).click(); await stands('Banff, next week');

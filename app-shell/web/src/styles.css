@@ -221,7 +221,18 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .app[data-chrome='off'] .rail:focus-within, .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
 /* Where the page stands and the ways on (Place.tsx), at the foot between ✕ and the rail: one pill, on a ground of its
    own, dark enough for its words over any page. */
-.place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; height: 44px; margin: 0 auto; display: flex; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
+.place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
+/* What the work is and who made it, over the ways on: its name, its maker's one line, their name. */
+.place-row { display: flex; height: 44px; }
+.place-say { padding: 12px 16px 0; }
+.place-say:last-child { padding-bottom: 12px; }
+.place-say b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 19px; font-weight: 600; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }
+.place-say p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; font-size: 13px; line-height: 18px; text-wrap: pretty; color: rgba(255, 255, 255, .82); word-break: keep-all; overflow-wrap: break-word; }
+.place-maker { flex: none; max-width: 60%; height: 44px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; color: inherit; touch-action: manipulation; }
+.place-row > .place-maker:first-child { padding-left: 16px; }
+.place[data-about] .place-on { min-width: 44px; text-align: right; padding-right: 8px; }
+.place[data-about] .place-on > span { justify-content: flex-end; font-size: 12px; line-height: 16px; }
+.place-gap { flex: 1; }
 .place-way { flex: none; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; color: inherit; touch-action: manipulation; }
 .place-way[data-step='1'] { flex-direction: row-reverse; }
 .place-way[data-step='1'] svg { transform: scaleX(-1); }
@@ -492,6 +503,9 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 .notice { position: absolute; z-index: 60; left: 50%; top: calc(var(--safe-top) + 4px); width: min(360px, calc(100% - 32px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 24px; background: #000; color: var(--t1); box-shadow: 0 8px 24px rgba(0, 0, 0, .32); text-align: left; animation: notice-in 520ms var(--ease) both; }
 .notice[data-leaving] { animation: notice-out 360ms var(--ease) both; }
 .notice .swatch { flex: none; width: 32px; height: 32px; border-radius: 8px; }
+/* Over the opening mark and a link's front (Notice.tsx). */
+.notice:has(.notice-mark) { z-index: 2147483002; }
+.notice .notice-mark { flex: none; width: 55px; height: 24px; }
 .notice b { display: block; font-weight: 500; font-size: 14px; line-height: 20px; }
 .notice span { display: block; font-size: 13px; line-height: 20px; color: var(--t2); }
 @keyframes notice-in { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.42, .6); border-radius: 18px; } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%); } }
@@ -757,6 +771,7 @@ body[data-player-full] { overflow: hidden; }
 /* Details (More.tsx DetailsView): a page's numbers as figures in one row, aligned by their digits (owner 12-21: five figures
    in a 3 + 2 grid left a hole); what is known of the page under them in one quiet block, no rule between its lines. */
 .more-menu .about { display: flex; flex-direction: column; gap: 2px; padding: 0 16px 12px; }
+.more-menu .about .says { margin: 0 0 8px; color: var(--t1); font-size: 15px; line-height: 21px; word-break: keep-all; overflow-wrap: break-word; }
 .more-menu .about .counts { margin: 0 0 2px; color: var(--t1); font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .more-menu .about .made-by { padding: 0; box-shadow: none; font-size: 13px; line-height: 18px; color: var(--t2); }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
@@ -1296,6 +1311,9 @@ body[data-player-full] { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .slot[data-breath] .card { animation: none; } }
 /* The one category a work is shown under (src/page/tags.ts), above its name: one word, small, no chip. */
 .slot[data-hero] .card-cat { display: block; margin-bottom: 4px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
+/* A tap that brings its rail also says what it is. */
+.slot[data-hero] .card-says { display: block; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(255, 255, 255, .92); }
+.slot[data-hero] .card-name:has(.card-says) { display: block; }
 .slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
 .card-maker::after { content: ''; position: absolute; inset: -12px -8px; }
 .maker { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: var(--deep); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); animation: maker-in 240ms cubic-bezier(.22, 1, .36, 1) both; }

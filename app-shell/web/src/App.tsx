@@ -61,6 +61,12 @@ import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf
 export const VIEWED_AFTER = 2000;
 /** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
 export const CHROME_FOR = 3000;
+/** The first time, for whoever came by a link: long enough to read what the work is and who made it. */
+export const CHROME_FIRST = 5000;
+/** Someone new is told what tiffin is once (`greets`). */
+const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
+/** A page that never says it drew holds them no longer than this. */
+const CHROME_WAIT = 15_000;
 /** How long Share stands as a check once the link went (P1-3). */
 export const SHARED_MS = 1600;
 
@@ -540,14 +546,27 @@ export function App(): JSX.Element {
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
   // Entering Focus shows them first, for those 3 s (audit 2, P1-8): a link's first visitor sees the way out and the rail once.
   const [chrome, setChrome] = useState(false);
+  /** The page in Focus that has drawn (Pages.tsx), and whether this is still the first look of someone a link brought. */
+  const [up, setUp] = useState<string | null>(null), came = useRef(sharedPage !== null);
   useEffect(() => { setChrome(focus); }, [focus]);
   // Gone on to another tiffin, its name shows; a turn by a button keeps the buttons there for the next.
   useEffect(() => { if (focus) setChrome(true); }, [page?.tr]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
-    const t = setTimeout(() => setChrome(false), CHROME_FOR);
+    // Counted from when the page is there to be seen: while it loads, what it is stands with its cover.
+    const t = setTimeout(() => { came.current = false; setChrome(false); }, up !== page?.id ? CHROME_WAIT : came.current ? CHROME_FIRST : CHROME_FOR);
     return () => clearTimeout(t);
-  }, [chrome, more, said, sheetOf, page?.id]);
+  }, [chrome, more, said, sheetOf, page?.id, up]);
+  // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
+  // is on its way: what time there is to read it in is the wait's. It goes by itself or with the first touch, and a tap on it opens where their agents connect.
+  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile;
+  useEffect(() => {
+    if (!greets || localStorage.getItem(GREETED)) return;
+    const t = setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);
+    return () => clearTimeout(t);
+  }, [greets]);
+  /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */
+  const toldOf = (p: PageInfo): PageInfo => { const q = p.subtitle && p.maker ? undefined : lounge.find((x) => x.id === p.id) ?? mine.find((x) => x.id === p.id); return q ? { ...p, subtitle: p.subtitle ?? q.subtitle, maker: p.maker ?? q.maker } : p; };
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
   const on: Shelf | null = page ? (page.id.startsWith('pg_') && ownsTiffin(page.tr, covers) ? 'mine' : shelfOf(mine, page.id)) : null;
   // The address says which page is in Focus (/?p=…), so a reload opens it again; the strip is '/'.
@@ -793,7 +812,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} picked={railUp ? pick?.id : undefined} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>
@@ -810,7 +829,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onTone={tone} onOut={() => setFocused(null)} onTap={() => setChrome(true)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onTap={() => setChrome(true)} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={() => { unshut(); setTab('lounge'); }} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -825,7 +844,7 @@ export function App(): JSX.Element {
         onTalk={mayTalk ? talkOver : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
-      {focus && page && !closed && (ways.prev || ways.next || hasChapters(many)) && <Place page={page} {...ways} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
+      {focus && page && !closed && <Place page={toldOf(page)} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
         {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.short : undefined} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
