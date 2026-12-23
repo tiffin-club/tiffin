@@ -8,7 +8,8 @@ import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
 import { THREE_VERSION } from '../src/play/three.js';
 import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
-import { LIBRARIES, OPEN_TOOLS, SESSION } from '../src/connector/tools.js';
+import { LIBRARIES, OPEN_TOOLS, SESSION, SKILLS } from '../src/connector/tools.js';
+import { DESIGN, EFFECTS, LOOKS } from '../src/connector/design.js';
 import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
 import { CHANGE, CHANGE_MOVES } from '../src/connector/change.js';
 import { FRAME } from '../src/connector/frame.js';
@@ -223,6 +224,44 @@ describe('find_capabilities', () => {
     expect(OPEN_TOOLS.characters).toMatch(/starting point, not a rule/);
     expect(SESSION.find((t) => t.name === 'Humanoit')!.license).toMatch(/character models.*not in that grant/);
     expect(SESSION.find((t) => t.name === 'charbaby')!.ran).toBe(false);
+  });
+
+  it('names the looks and effects a person may ask by, and where to look by kind of place, naming no service (owner 12-24)', async () => {
+    const a = JSON.parse((await call({ about: 'design: a launch page' })).text) as ReturnType<typeof capabilitiesFor>;
+    expect(a.design).toEqual(JSON.parse(JSON.stringify(DESIGN)));
+    expect([a.data, a.pictures, a.rendering]).toEqual([undefined, undefined, undefined]);
+    expect(capabilitiesFor('a launch page', 'motion', false).design).toEqual(DESIGN);
+    expect(capabilitiesFor('a chair', '3d', false).design).toBeUndefined();
+    // Ten effects and, beside them, the looks; none twice.
+    expect(EFFECTS).toHaveLength(10);
+    const names = [...EFFECTS, ...LOOKS].map((x) => x.name);
+    expect(new Set(names).size).toBe(names.length);
+    const line = capabilitiesFor('a launch page', undefined, false).design as string;
+    for (const e of EFFECTS) expect(line).toContain(e.name);
+    expect(line).toContain('"design:');
+    expect(line.length).toBeLessThan(500);
+    // Names to choose from, never a rule; a commercial service is told by its kind and not by name.
+    const say = JSON.stringify(DESIGN) + line;
+    expect(say).not.toMatch(/\b(must|never|always)\b/i);
+    expect(say).not.toMatch(/https?:|webzibition|supahero|gdweb|refero|awwwards|cosmos|figma|canva|framer|notion/i);
+  });
+
+  it('names agent skills and two more 3D sources, each with its licence and limits, none as run here (owner 12-24)', () => {
+    for (const t of SKILLS) {
+      expect(t.repo, t.name).toMatch(/^https:\/\/github\.com\//);
+      for (const k of ['version', 'license', 'get', 'needs', 'gives'] as const) expect(t[k], `${t.name} ${k}`).not.toBe('');
+      expect(t.ran, t.name).toBe(false);
+    }
+    expect(SKILLS.map((t) => t.name)).toEqual(['Emil Kowalski skills', 'Motion AI Kit', 'motiscope', 'Pixel Worlds', 'sprite-gen']);
+    expect(OPEN_TOOLS.skills.list).toBe(SKILLS);
+    expect(OPEN_TOOLS.skills.how).toMatch(/read it before you add it/);
+    const by = (n: string) => [...SESSION, ...SKILLS].find((t) => t.name === n)!;
+    expect(by('GNM').license).toBe('Apache-2.0');
+    expect(by('GNM').note).toMatch(/preview[\s\S]*no clothes or hair/);
+    expect(by('anime-train').license).toMatch(/CC BY 4\.0[\s\S]*films are under neither/);
+    expect(by('Motion AI Kit').license).toMatch(/paid/);
+    expect(by('sprite-gen').note).toMatch(/billed per call[\s\S]*credits/);
+    expect(by('Pixel Worlds').note).toMatch(/three\/webgpu[\s\S]*bundle/);
   });
 
   it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
