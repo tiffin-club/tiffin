@@ -148,7 +148,8 @@ dead_letter_queue = "tiffin-runs-staging-dlq"
 # hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
 # commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
 # queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
-# meant to sit behind Cloudflare Access (the Worker checks no Access JWT itself). Secrets as staging's, TWIN_PEOPLE the same.
+# open, as staging is: no Cloudflare Access stands before it, and the Worker checks no Access JWT. A Hermes machine, Claude Code
+# and the connector reach it with no browser to sign in to Access with. Who may sign in with Google is TWIN_PEOPLE's alone. Secrets as staging's, TWIN_PEOPLE the same.
 # Deploy: wrangler deploy --env hermes
 [env.hermes]
 name = "tiffin-hermes"
