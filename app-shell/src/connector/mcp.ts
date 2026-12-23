@@ -28,6 +28,7 @@ const DATA_SAID: Record<string, string> = {
   ROW_TOO_BIG: `One row is past ${ROW_CHARS / 1024} KB of JSON: make it smaller. Nothing was written.`,
   DATASET_FULL: `That would take the dataset past ${DATASET_ROWS} rows. Nothing was written.`,
   DATASET_TOO_BIG: `That would take the dataset past ${DATASET_CHARS / 1024} KB of JSON, the most a page is handed. Nothing was written: take rows out, or split it into two datasets.`,
+  PRIVATE: 'A row holds a secret key, a resident registration number or a card number; a page that reads it shows it, so take it out. Nothing was written.',
   MARKUP: 'A row holds markup (a tag, a handler or a script link): rows are text and numbers, and the page draws them. Nothing was written.',
   WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
 };
