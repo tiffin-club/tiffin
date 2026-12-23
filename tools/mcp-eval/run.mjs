@@ -36,16 +36,18 @@ function jar() {
  * A bearer for a new test person, as an app gets one: the twin's test sign-in (x-test-key), then the connector's own
  * OAuth, registered, consented and exchanged with PKCE. Production has no test sign-in, so this never reaches it.
  */
-export async function testBearer(base, key) {
+export const testBearer = async (base, key) => (await testSession(base, key)).access_token;
+/** The whole answer an app gets, with its client_id. `at`: the twin that signs in, where `base` shares its people. */
+export async function testSession(base, key, at = base) {
   // x-tiffin: a write to tiffin's own account routes must come from the app (app-shell/src/account/auth.ts).
-  const c = jar(), go = async (path, init = {}) => {
-    const r = await fetch(base + path, { redirect: 'manual', ...init, headers: { cookie: c.header, origin: base, 'x-tiffin': '1', ...(init.headers ?? {}) } });
+  const c = jar(), go = async (path, init = {}, on = base) => {
+    const r = await fetch(on + path, { redirect: 'manual', ...init, headers: { cookie: c.header, origin: on, 'x-tiffin': '1', ...(init.headers ?? {}) } });
     c.take(r); return r;
   };
-  await go('/manifest.webmanifest');
-  const signed = await go('/auth/test', { method: 'POST', headers: { 'x-test-key': key } });
+  await go('/manifest.webmanifest', {}, at);
+  const signed = await go('/auth/test', { method: 'POST', headers: { 'x-test-key': key } }, at);
   if (!signed.ok) throw new Error(`test sign-in: ${signed.status} ${(await signed.text()).slice(0, 120)}`);
-  const joined = await go('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const joined = await go('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, at);
   if (!joined.ok) throw new Error(`join: ${joined.status} ${(await joined.text()).slice(0, 120)}`);
   const redirect = 'http://127.0.0.1:9/callback';
   const reg = await (await go('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'tiffin MCP eval', redirect_uris: [redirect] }) })).json();
@@ -61,7 +63,7 @@ export async function testBearer(base, key) {
   if (!code) throw new Error(`no code: ${back.status}`);
   const tok = await (await go('/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: reg.client_id, redirect_uri: redirect }) })).json();
   if (!tok.access_token) throw new Error('no token: ' + JSON.stringify(tok).slice(0, 120));
-  return tok.access_token;
+  return { ...tok, client_id: reg.client_id };
 }
 
 /** tools/call on the connector, read as an agent reads it, with how long it took. */

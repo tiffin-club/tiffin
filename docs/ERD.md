@@ -78,6 +78,8 @@ erDiagram
   people ||--o{ app_tokens : allowed
   people ||--o{ app_paused : "switched an app off"
   apps ||--o{ app_paused : paused
+  people ||--o{ app_steps : "whose app took it"
+  apps ||--o{ app_steps : took
   people ||--o| google_grants : "connects Google Workspace"
 ```
 
@@ -142,6 +144,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
 | `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at`, `family`, `used_at`, `audience`, `scope` | a token a person let an app hold; `family`: every token from one consent, ended together when a used refresh token comes back; `used_at`: when a refresh token was used, kept a week to see it reused; `audience`: the origin that gave it out, the only one that takes it; `scope`: what the person let the app do, none for a token of before (all) |
 | `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
+| `app_steps` | `person_id`, `app_id`, `origin`, `step`, `at`, `n`, `note` | how far a connected AI app has come, a row per step (allowed, renewed, hello, list, done, bad, away): when last, how often, a word; never what was sent. Read by the doctor (src/connector/doctor.ts); gone with the connection or the account |
 | `google_grants` | `person_id`, `email`, `scopes`, `access_enc`, `refresh_enc`, `expires_at`, `status`, `use`, `connected_at` | a person's Google Workspace connection: which of Calendar, Drive and Gmail Google granted, tokens sealed, whether it works and whether the agent may read |
 | `settings` | `key`, `value`, `set_by`, `set_at` | a knob the owner set on `/admin` (src/admin/settings.ts): laid over the Worker's env on each request, run and tick, so a change needs no deploy; no row, the value in code or wrangler.toml |
 | `audit_log` | `id`, `at`, `actor`, `role`, `action`, `target`, `before`, `after`, `place` | what an operator did on `/admin`, a refresh token used twice and an account deleted (src/admin/audit.ts): written only, never changed or deleted |

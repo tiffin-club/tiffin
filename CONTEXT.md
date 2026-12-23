@@ -46,6 +46,12 @@ opened in a browser is one place for the file, and it goes up from there by itse
 tiffin is all a person ever sets up; no setting of their AI app is asked of them.
 _Avoid_: manual upload, import
 
+**Doctor**:
+What says how far a person's AI app has come with tiffin (allowed, reached tiffin, given its tools, used one), names the
+first step missing and the one thing to do about it: their own page, `/mcp/doctor` (src/connector/doctor.ts). An app with
+no tools can call nothing, so it is never a tool. `tools/mcp-doctor` asks the same of the connector from outside.
+_Avoid_: diagnostics, health check
+
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
 chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.

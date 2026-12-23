@@ -32,7 +32,8 @@ const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.include
 export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
   return <li data-on={app.on} data-asking={asking || undefined}>
     <span className="conn-face">{face(app.name)}</span>
-    <span className="conn-name">{app.name}{app.may && <small>{mayOf(app.may)}</small>}</span>
+    {/* How far it has come, and what to do where it stopped: the doctor's page (src/connector/doctor.ts). */}
+    <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{mayOf(app.may)}</small>}</a>
     {!asking && <button className="tap switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><i /></button>}
     {asking
       ? <button className="tap drop" type="button" onClick={onDrop}>Disconnect</button>

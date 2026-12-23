@@ -8,7 +8,8 @@ import { FRESH } from '../track/character.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
-import { bearer, type Scope } from './oauth.js';
+import { keepAway, keepStep, type Step } from './doctor.js';
+import { bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
@@ -796,10 +797,16 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
 
+/** The tools an app is given here. */
+const listed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return env.CSIDE ? [...l, ...EYES] : l; };
+/** That list, in a word: how many, and a mark that changes when it does, so a kept old one is told from today's (doctor.ts). */
+export const listStamp = async (env: McpEnv): Promise<string> => { const l = listed(env); return `${l.length}:${(await sha(JSON.stringify(l))).slice(0, 8)}`; };
+
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
   if (request.method !== 'POST') return new Response(`This is tiffin's MCP address: an AI app connects to it. What tiffin holds a page to, to read: ${origin}/llms.txt\n`, { status: 405, headers: { allow: 'POST', 'content-type': 'text/plain; charset=utf-8' } });
   const who = await bearer(request, env.DB!, origin || null);
+  if (!who) await keepAway(env.DB!, request, origin);
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
   // Who keeps a tiffin through this call, stamped on it (src/track/upkeep.ts): the app, by the name it registered.
@@ -807,6 +814,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   const by = 'app:' + app;
   const notice = pluginNotice(env, origin, request, app);
   if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400 });
+  const lacks = new Map<Rpc, string>(); // calls outside what the person let the app do
   const one = async (m: Rpc): Promise<unknown | null> => {
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
@@ -814,7 +822,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
-      case 'tools/list': { const listed = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...SQUIRREL]; return ok(m.id, { tools: env.CSIDE ? [...listed, ...EYES] : listed }); }
+      case 'tools/list': return ok(m.id, { tools: listed(env) });
       case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }, ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] }); }
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
       case 'resources/read': { const at = [card(origin), appCard(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
@@ -831,6 +839,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        if (short) lacks.set(m, short[0]!);
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
@@ -1059,7 +1068,12 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
   const told = async (m: Rpc): Promise<unknown | null> => {
-    const out = await one(m) as { result?: { content?: unknown[] } } | null;
+    const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
+    // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
+    const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
+    if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());
+    if (m.method === 'tools/list') await step('list', await listStamp(env));
+    if (m.method === 'tools/call') await (out?.error || out?.result?.isError ? step('bad', lacks.has(m) ? 'scope:' + lacks.get(m) : /^[a-z_]{1,40}$/.test(String(m.params?.name)) ? String(m.params?.name) : 'an unknown tool') : step('done', String(m.params?.name)));
     if (notice && m.method === 'tools/call' && TOLD_IN.has(m.params?.name) && Array.isArray(out?.result?.content)) out.result.content.push({ type: 'text', text: notice.fact });
     return out;
   };
