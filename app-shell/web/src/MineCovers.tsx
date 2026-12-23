@@ -1,9 +1,10 @@
-import { type JSX, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo } from './api.js';
 import { lastVisit, shelvesOf } from './shelves.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
 import { lineOfCover, pageOfCover } from './mine-open.js';
+import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
 
@@ -24,15 +25,15 @@ import { Find } from './icons.js';
 const SHELF = 12;
 /** The last visit, read once as the app starts (shelves.ts). */
 export const SINCE = lastVisit(localStorage);
-/** The tiffin laid out: one of the covers, or what others sent. */
-const RECEIVED = 'received';
 
-export function MineCovers({ covers, received, lounge, looked, stage, awake, here, onCover, onOpen, empty }: {
+export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, onCover, onOpen, empty }: {
   covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
   /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
   stage?: string;
+  /** The work in Focus, from wherever it was opened; `shows`, opened from no shelf, Mine shows it once Focus is left (leave.ts), and says so. */
+  playing?: PageInfo; shows: boolean; onShown: () => void;
   /** Mine is the face shown (`here`), and nothing plays over it (`awake`): only then are the keys Mine's. */
   awake: boolean; here: boolean;
   /** Goes on with a tiffin where it was left. */
@@ -57,11 +58,27 @@ export function MineCovers({ covers, received, lounge, looked, stage, awake, her
     ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
   const rows = ([['New', shelves.fresh.map(card)], ['Continue', shelves.going.map(going)], ['All', [...given, ...shelves.all.map(card)]]] as [string, Card[]][])
     .filter(([, list]) => list.length);
+  const box = useRef<HTMLDivElement>(null), played = useRef<PageInfo | undefined>(undefined);
+  if (playing) played.current = playing;
+  /** The card ringed in the grid laid out for the work just left: its key. */
+  const [mark, setMark] = useState<string | null>(null);
+  useEffect(() => {
+    // Left before the covers came: it waits for them.
+    if (!shows || !awake || !played.current || !(covers.length || received.length)) return;
+    const to = laidOn(played.current, covers, received.map((p) => p.id), rows.map(([name, list]) => [name, list.map((c) => c.key)] as const), SHELF);
+    onShown();
+    if (!to) return;
+    const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
+    el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
+    if (to.laid) { setMark(played.current.id); setLaid(to.cover); } else if (to.open) { setMark(to.cover); setOpen(to.open); }
+  }, [shows, awake, covers, received.length]);
+  /** Where a list opens at, and its card ringed: the work just left. */
+  const marked = (list: Card[]): { list: Card[]; start?: number } => { const i = list.findIndex((c) => c.key === mark); return i < 0 ? { list } : { list: list.map((c, j) => (j === i ? { ...c, on: true } : c)), start: i }; };
   const grid = rows.find(([name, list]) => name === open && list.length > SHELF);
   const cover = laid ? covers.find((c) => c.tr === laid) : undefined;
   const sent = laid === RECEIVED && received.length > 0;
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
-  return <div className="covers">
+  return <div className="covers" ref={box}>
     {covers.length || given.length ? <div className="mshelves" inert={Boolean(grid || cover || sent || asked !== null)}>
       {rows.map(([name, list]) => <section key={name} className="mshelf" aria-label={name}>
         <h2 className="mshelf-name">{list.length > SHELF
@@ -73,9 +90,9 @@ export function MineCovers({ covers, received, lounge, looked, stage, awake, her
       </section>)}
     </div> : asked === null && empty}
     {works.length > 0 && !grid && !cover && !sent && asked === null && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>}
-    {grid && <Grid name={grid[0]} list={grid[1]} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => setOpen(null)} />}
+    {grid && <Grid name={grid[0]} {...marked(grid[1])} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
-    {sent && <Grid works name="Received" list={received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) }))} awake={awake} here={here} onBack={() => setLaid(null)} />}
+    {sent && <Grid works name="Received" {...marked(received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) })))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
     {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
   </div>;
 }

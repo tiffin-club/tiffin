@@ -27,10 +27,10 @@ const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.
 
 export const Face = ({ c }: { c: Card }): JSX.Element => c.all
   ? <div className="cover">
-    <button className="cover-play tap" type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
+    <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
     <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
   </div>
-  : <button className="cover tap" type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
+  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
 
 export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
 

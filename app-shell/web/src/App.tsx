@@ -47,6 +47,7 @@ import { Rail } from './Rail.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
 import { addressOf, linkOf, loungeAddress, loungeAt, titleOf } from './stand.js';
+import { homeOf } from './leave.js';
 import { arrive, namesPage, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
@@ -179,7 +180,7 @@ export function App(): JSX.Element {
   /** The signals as they stood when the Lounge was last loaded: its order and first work are worked out from these, once. */
   const sigsThen = useRef<Sigs>(sigs);
   /** The work the kept Lounge opened on: the feed's first answer comes in under it (opened.ts). */
-  const held = useRef<string | null>(stoodAt);
+  const held = useRef<string | null>(stoodAt ?? sharedPage);
   /** Opened on the kept Lounge, until the first turn: the work on screen comes up from its own colour, not from its picture (styles.css data-opening). */
   const [opening, setOpening] = useState(lounge.length > 0);
   useEffect(() => { localStorage.setItem(SIGS, JSON.stringify(sigs)); }, [sigs]);
@@ -247,7 +248,7 @@ export function App(): JSX.Element {
   /** The Lounge's work on stage (InPlace.tsx). */
   const [stand, setStand] = useState<string | null>(null);
   /** The work the address brought them back to, until they turn from it; and whether they have turned at all. */
-  const stay = useRef(stoodAt), firstStand = useRef<string | null>(null), turned = useRef(stoodAt !== null);
+  const stay = useRef(stoodAt ?? sharedPage), firstStand = useRef<string | null>(null), turned = useRef(stoodAt !== null);
   if (stand && firstStand.current === null) firstStand.current = stand;
   if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
@@ -310,6 +311,10 @@ export function App(): JSX.Element {
   const [closed, setClosed] = useState<Closed | null>(null);
   /** The page the address names, until the strip has it and it is opened. */
   const wanted = useRef<string | null>(sharedPage);
+  /** The page opened from no shelf (a link, a reload, the Profile's journal): it leads out to where it lives (leave.ts). */
+  const shelfless = useRef<string | null>(sharedPage);
+  /** Mine is to show the work on stage once Focus is left (MineCovers.tsx). */
+  const [shows, setShows] = useState(false);
   /** The page a link named that no feed brings (someone else's, sent by its link; an older one of the person's): it stands on its shelf. */
   const named = useRef<{ page: PageInfo; own: boolean } | null>(null);
   useEffect(() => {
@@ -385,13 +390,25 @@ export function App(): JSX.Element {
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lineOfMagazines(magazines) }], [magazines]);
   // Their uploads read as the Lounge does (review 12-23: a series' 02 stood before its 01): the tiffin added to last first, each one's chapters first to latest.
   const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: lineOfMagazines(magazinesOf(mine.filter((p) => !p.kept))) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }, { id: 'remembered', label: 'Remembered', pages: rememberedOf(line, sigs, Date.now()) }], [mine, line, read, sigs]);
+  /** Mine under Focus, at once and unseen, to show the work on stage when it is left. */
+  const atHome = (): void => { setTab('mine'); setDrawn('mine'); setShows(true); };
   /** The shelf a page stands on, for Focus to go along. */
   const bayOf = (id: string): Bay['id'] => (lounge.some((p) => p.id === id) ? 'lounge' : mine.some((p) => p.id === id && p.kept) ? (mine.some((p) => p.id === id && p.key) ? 'shared' : 'saved') : 'uploads');
+  /** The shelf a page asked for by its id goes along. Opened from no shelf, it is one of the face it lives on, and that face is under it. */
+  const shelfOfOpened = (id: string): Bay['id'] => {
+    // One a link brought that no feed holds only stands in for the Lounge's: it lives in Mine where they kept it.
+    if (shelfless.current !== id) return bayOf(id);
+    shelfless.current = null;
+    const it = mine.find((p) => p.id === id), own = Boolean(it && !it.kept);
+    if (homeOf({ own, lounge: lounge.some((p) => p.id === id && p !== named.current?.page), kept: Boolean(it) }) === 'lounge') return 'lounge';
+    atHome();
+    return own ? 'uploads' : it?.key ? 'shared' : 'saved';
+  };
   // The page a link or a reload names opens in Focus once the strip has it; where the app opens on the Lounge, the strip starts there.
   useEffect(() => {
     if (!loaded) return;
     const want = wanted.current;
-    if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: bayOf(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
+    if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
     lift.current?.after(pictured(featured?.cover));
   }, [loaded]);
 
@@ -555,7 +572,8 @@ export function App(): JSX.Element {
     let live = true;
     void chaptersIn(tr).then((s) => { if (!s) return; if (live) setWhole(s); setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id })); });
     return () => { live = false; };
-  }, [focused !== null, page?.id]);
+  // A link's work is on stage before the covers that say its tiffin has more.
+  }, [focused !== null, page?.id, hasChapters(many)]);
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
@@ -854,7 +872,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={() => setShows(false)}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
@@ -915,9 +933,9 @@ export function App(): JSX.Element {
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
       onOpen={(s) => { setProfile(false); if (s === 'mine') { setTab('mine'); return; } void feed(s).then((ps) => { if (ps[0]) setFocused({ line: ps, id: ps[0].id }); }, () => undefined); }}
-      covers={covers} onCover={(c) => { setProfile(false); playCover(c); }} onMineChanged={() => void mineTiffins().then(setCovers)}
+      covers={covers} onCover={(c) => { setProfile(false); atHome(); playCover(c); }} onMineChanged={() => void mineTiffins().then(setCovers)}
       onNewTiffin={() => { setProfile(false); begin('home'); }}
-      onJournal={(id) => { setProfile(false); wanted.current = id; setLoaded(false); setFresh((f) => f + 1); }}
+      onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
