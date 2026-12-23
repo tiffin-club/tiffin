@@ -36,3 +36,6 @@ export function lastAsk(): { ask: () => () => boolean } {
   let n = 0;
   return { ask: () => { const mine = ++n; return () => mine === n; } };
 }
+
+/** What the tab is called: the work playing, then tiffin; tiffin alone where none is (src/page/share.ts writes the same into a link's own page). */
+export const titleOf = (work?: string | null): string => (work ? `${work} · tiffin` : 'tiffin');

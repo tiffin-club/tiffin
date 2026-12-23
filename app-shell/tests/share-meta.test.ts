@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { handle } from '../src/worker.js';
 import { linkKey } from '../src/page/link.js';
+import { titleOf } from '../web/src/stand.js';
 import { d1 } from './d1.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
@@ -39,6 +40,16 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
       expect(html).not.toMatch(/og:image|<script>"/);
       expect(r.headers.get('content-security-policy')).toMatch(/script-src [^;]*\/assets\/ [^;]*\/look\.js;/);
     }
+  });
+  it('names the tab after the work, escaped, only for whoever it plays for (review 12-23: every tab read "tiffin")', async () => {
+    const title = async (q: string, lounge = true): Promise<string | undefined> => (await (await open(q, lounge)).text()).match(/<title>(.*?)<\/title>/)?.[1];
+    expect(await title('?p=pg_abcdefghijkl')).toBe('HBM &quot;supply&quot; &lt;tightens&gt; · tiffin');
+    expect(await title('?p=pg_abcdefghijkl', false)).toBe('tiffin');
+    expect(await title('')).toBe('tiffin');
+    // The app says the same as the person goes on from work to work.
+    expect(titleOf('One sheet')).toBe('One sheet · tiffin');
+    expect(titleOf(null)).toBe('tiffin');
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/document\.title = titleOf\(focus && !closed \? page\?\.title : null\)/);
   });
   it('a named page is not answered from the plain shell\'s tag', async () => {
     const r = await open('?p=pg_abcdefghijkl');
