@@ -74,7 +74,7 @@ describe('how it looks and answers', () => {
     expect(read('Strip.tsx')).toMatch(/if \(!gave && ms >= GIVE_AT\) \{ gave = true; feel\('give'\); \}/);
   });
   it('Focus is under the hole at once and comes up from behind it, a little larger and soft, settling sharp', () => {
-    expect(read('Strip.tsx')).toMatch(/onOpen\(id, shelf, !still\.current\);/);
+    expect(read('Strip.tsx')).toMatch(/onOpen\(q\.id, q\.shelf, !still\.current\);/);
     expect(read('App.tsx')).toMatch(/<div className="player-stage" data-torn=\{focused\.torn \? '' : undefined\}>/);
     expect(css).toMatch(/@keyframes player-torn \{ from \{ scale: 1\.04; filter: blur\(10px\); \} to \{ scale: 1; filter: none; \} \}/);
     expect(css).toMatch(/\.membrane\[data-screen\] \{ position: fixed; z-index: 60;/);
@@ -86,7 +86,7 @@ describe('how it looks and answers', () => {
     expect(css).toMatch(/\.shelf \.card \{ -webkit-touch-callout: none; user-select: none;/);
   });
   it('the finger that broke through is the card\'s until it lifts: its lift makes no click on the page now under it (12-22: held a second, it clicked it)', () => {
-    expect(read('Strip.tsx')).toMatch(/q\.done = true; end\(true\);\n        if \(touch\) liftUnheard\(el\);/);
+    expect(read('Strip.tsx')).toMatch(/if \(e\.pointerType === 'touch'\) liftUnheard\(q\.el\);\n      feel\('breach'\); q\.skin\.tear\(\);/);
     const el = new EventTarget(), lift = (): boolean => el.dispatchEvent(new Event('touchend', { cancelable: true }));
     liftUnheard(el);
     expect(lift()).toBe(false);
