@@ -7,6 +7,7 @@ import {
 import { stdMat, U, FOG_GLSL } from './render.js';
 import { loadBin, plainGeo } from './crowd.js';
 import { addSky, addSun, boneGeo, loadCN, loadCNO, setFog } from './world.js';
+import { GRAIN_PARS, living } from './growth.js';
 
 const { sin, cos, abs, min, max, PI, exp, floor, hypot, sqrt } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -93,8 +94,6 @@ const TERR_MAP = `{ vec3 N=normalize(vWN); vec2 u=vWP.xz; vec4 nn=texture2D(nz,u
  for(int i=0;i<6;i++){ vec2 d=u-uFoot[i].xy; float l=length(d*vec2(1.,1.)); float k=uFoot[i].w*(.35+.65*gC); g+=normalize(d+1e-4)*k*1.9*smoothstep(.34,.20,abs(l-.20)+.12); a*=1.-.38*k*smoothstep(.30,.10,l); }
  vec3 X=normalize(cross(vec3(0.,0.,1.),N)*-1.+1e-5),Z=normalize(cross(N,X)); gN=normalize(N+X*g.x+Z*g.y); diffuseColor.rgb=a; }`;
 // what a map stretched over ten metres has lost, put back from noise laid in the world: grain, stains, and a bump of its own
-const GRAIN_PARS = `uniform sampler2D nz; float gH; vec3 grainN(vec3 N,float h,float k){ vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition),r1=cross(sy,N),r2=cross(N,sx); float d=dot(sx,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*N-g*k); }
-float grain(vec3 p){ vec3 b=abs(normalize(cross(dFdx(p),dFdy(p)))); b*=b; b/=b.x+b.y+b.z; return texture2D(nz,p.zy).g*b.x+texture2D(nz,p.xz).g*b.y+texture2D(nz,p.xy).g*b.z; }`;
 // a wet floor lit from ahead throws the sun straight back: it may shine, it may not burn out
 const TERR_OUT = `{ vec3 li=max(vec3(0.),outgoingLight-totalEmissiveRadiance); float Lm=max(li.r,max(li.g,li.b)); outgoingLight=totalEmissiveRadiance+li/(1.+max(0.,Lm-.22)*2.6); }`;
 
@@ -279,17 +278,7 @@ export async function worldCanyon(gfx, noise) {
   [[rA, tA], [rB, tB], [rC, tC]].forEach(([b, [c, n]], i) => stretches(e, plainGeo(b, 0), slate(c, n), rocks[i], true));
 
   // the living
-  const alive = (key, o, tint, foot, bump) => stdMat({ map: lifeT.c, normalMap: lifeT.n, roughness: 1, ...o }, {
-    key, uniforms: { tO: V(lifeT.o), nz: V(noise) }, fPars: GRAIN_PARS + 'uniform sampler2D tO; vec3 gO;',
-    map: `vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; float g1=grain(vWP*.16),g2=grain(vWP*.75); gH=g1*.35+g2*.13; diffuseColor*=sdc; diffuseColor.rgb*=gO.r*${tint}; ${foot}`,
-    rough: 'float roughnessFactor=clamp(.22+.72*gO.g+(g2-.5)*.3,.18,1.);'.replace('g2', 'gH*2.'),
-    normal: `#include <normal_fragment_maps>\n normal=grainN(normal,gH,${bump});`,
-    // the light inside it follows the same beat as the floor
-    emissive: 'float bt=fract(uTime*.42-length(vWP.xz-vec2(-6.,-300.))*.0115); totalEmissiveRadiance+=sdc.rgb*gO.b*(.75+1.5*exp(-bt*5.));',
-    out: '{ vec3 li=max(vec3(0.),outgoingLight-totalEmissiveRadiance); float Lm=max(li.r,max(li.g,li.b)); outgoingLight=totalEmissiveRadiance+li/(1.+max(0.,Lm-.45)*1.3); }',
-  });
-  const flesh = alive('alive', {}, '(.55+.9*g1)', '', '.35');
-  const bones = alive('dead', { side: DoubleSide }, 'mix(vec3(.30,.27,.235),vec3(.95,.92,.88),smoothstep(.30,.72,g1*.65+g2*.35))', 'float low=smoothstep(3.6,.3,vWP.y-1.+(g1-.5)*5.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.018,.016),low*.8);', '.6');
+  const { flesh, bones } = living(lifeT, noise);
   const L = (b) => boneGeo(life, lod, [b]);
   // the carcass: something died here long before anyone came, and the way in goes through it
   const ribs = [], spine = [], rz0 = -54;

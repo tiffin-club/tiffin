@@ -287,7 +287,7 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       this.up.blending = AdditiveBlending;
       this.up.transparent = true;
       this.fin = quadMat(
-        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,stim,pulse,tired,fade,ca,sat,scope,power,asp,hurtDir,hurtAmt,shock,contrast; uniform vec2 eye; uniform vec3 fadeC;
+        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,stim,pulse,tired,fade,ca,sat,scope,power,asp,hurtDir,hurtAmt,shock,contrast,visor,mist; uniform vec2 eye; uniform vec3 fadeC;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.); }
       float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
       void main(){ vec2 uv=vUv,c=uv-.5; float r2=dot(c*vec2(asp,1.),c*vec2(asp,1.));
@@ -297,7 +297,11 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
        #define N ${e.blur}
        if(ml>.0015){ for(int i=0;i<N;i++){ float f=(float(i)+.5+j)/float(N)-.5; vec2 u=uv+vel*f; col+=vec3(texture2D(t,u+cad).r,texture2D(t,u).g,texture2D(t,u-cad).b); } col/=float(N); }
        else { col=vec3(texture2D(t,uv+cad).r,texture2D(t,uv).g,texture2D(t,uv-cad).b); vec3 n=texture2D(t,uv+vec2(0,px.y)).rgb+texture2D(t,uv-vec2(0,px.y)).rgb+texture2D(t,uv+vec2(px.x,0)).rgb+texture2D(t,uv-vec2(px.x,0)).rgb; vec3 sh=col-n*.25; col=max(col+clamp(sh,-.25*col,.25*col+.02)*.55,0.); }
-       vec3 bl=texture2D(b,uv).rgb; col+=bl*bloom; col*=exp_; 
+       vec3 bl=texture2D(b,uv).rgb; col+=bl*bloom;
+       // the visor: what burns outside comes back off the inside of the glass at its rim, and her own breath clouds the foot of it
+       if(visor>0.){ float rim=smoothstep(.16,.62,r2); vec3 g=texture2D(b,vec2(.5-c.x*.62,.5+c.y*.62)).rgb+texture2D(b,vec2(.5-c.x*.8,.42+c.y*.5)).rgb*.5; col+=g*vec3(.55,.8,1.)*rim*.16*visor;
+         float hz=.5+.5*sin(uv.x*9.+sin(uv.x*23.)*.6); float m=mist*visor*smoothstep(.34+.05*hz,.0,uv.y)*smoothstep(.62,.12,abs(c.x)); col=mix(col,bl*.5+vec3(.045,.05,.055),m*.62); }
+       col*=exp_; 
        col=aces(col); col=pow(col,vec3(1./2.2));
        col=(col-.5)*contrast+.5; col=clamp(col,0.,1.);
        float l=dot(col,vec3(.299,.587,.114)); col=mix(vec3(l),col,sat); col=col*mix(vec3(1.),gain.rgb,l)+lift.rgb*(1.-l)*(1.-l);
@@ -352,6 +356,8 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
           stim: { value: 0 },
           pulse: { value: 0 },
           tired: { value: 0 },
+          visor: { value: 0 },
+          mist: { value: 0 },
           power: { value: 2.5 },
           eye: { value: new Vector2() },
           fade: {

@@ -1,3 +1,5 @@
+import { Voice } from './voice.js';
+
 var rndS = Math.random,
   Sound = class {
     constructor() {
@@ -6,6 +8,11 @@ var rndS = Math.random,
       this.bpm = 162;
       this.step = 0;
       this.next = 0;
+      this.v = new Voice(this);
+    }
+    /** a line of the radio; null to fall silent; answers the seconds it takes */
+    voice(e) {
+      return e ? this.v.say(e) : (this.v.stop(), 0);
     }
     start() {
       if (this.on) {
@@ -63,6 +70,7 @@ var rndS = Math.random,
     }
     amb(t) {
       if (!this.on) return;
+      this.v.load(t);
       let e = this.c.currentTime,
         n = (s, r) => s.gain.setTargetAtTime(r, e, 0.8);
       n(this.wind, t === 1 ? 0.1 : 0.03);

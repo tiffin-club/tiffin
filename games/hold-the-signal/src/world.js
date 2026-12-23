@@ -28,6 +28,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stdMat, U } from './render.js';
 import { loadTex, plainGeo, loadBin } from './crowd.js';
 import { fires, Rain } from './fx.js';
+import { lair, overgrow } from './growth.js';
 
 var { sin: sinW, cos: cosW, abs: absW, min: minW, max: maxW, PI: PI_W, exp: expW } = Math,
   clampW = (i, t = 0, e = 1) => minW(e, maxW(t, i)),
@@ -250,7 +251,8 @@ var facadeMat = (i) => ({
   emissive:
     'float lk=h1(gI2+7.); totalEmissiveRadiance+=gW*step(.91,lk)*mix(vec3(1.,.62,.28),vec3(.5,.7,1.),step(.965,lk))*.75*(.4+.6*step(.03,fract(uTime*.7+lk*31.)));',
 });
-async function worldCity(i, t) {
+/** the harbour; `grown`: the same street a night later, longer, and hers */
+async function worldCity(i, t, grown = 0) {
   seed = 23;
   let e = {
       group: new Group(),
@@ -261,7 +263,7 @@ async function worldCity(i, t) {
   e.ground = () => 0;
   e.clamp = (y) => {
     y.x = clampW(y.x, -21, 21);
-    y.z = clampW(y.z, -34, 26);
+    y.z = clampW(y.z, grown ? -152 : -34, 26);
   };
   let [s, r] = await loadCN('asph'),
     [o, a] = await loadCN('rubb'),
@@ -298,10 +300,13 @@ async function worldCity(i, t) {
           fp: {
             value: l.map((y) => new Vector4(...y)),
           },
+          uG: {
+            value: grown,
+          },
         },
         fPars:
-          'uniform sampler2D ac,an,uc,un,nz; uniform vec4 fp[6]; vec3 gN; float gR,gP; vec2 rip(vec2 u,float t){ vec2 o=vec2(0.); for(int i=0;i<2;i++){ vec2 q=u*(1.+float(i)*.7)+float(i)*3.7; vec2 c=floor(q); vec2 f=fract(q)-.5; float h=fract(sin(dot(c,vec2(12.98,78.2)))*43758.5); float a=fract(t*1.3+h); vec2 d=f-(vec2(h,fract(h*7.3))-.5)*.5; float l=length(d); o+=d/max(l,.01)*sin((l-a*.45)*60.)*smoothstep(.06,0.,abs(l-a*.45))*(1.-a); } return o; }',
-        map: '{ vec2 u=vWP.xz; vec4 n=texture2D(nz,u*.021),n3=texture2D(nz,u*.11); float rb=smoothstep(.60,.72,n.g*.8+n3.r*.3)*.9; vec3 a=mix(texture2D(ac,u*.17).rgb,texture2D(uc,u*.22).rgb,rb)*.62; vec3 t=mix(texture2D(an,u*.17).rgb,texture2D(un,u*.22).rgb,rb); gP=smoothstep(.46,.58,n.r+(t.b-.5)*.1)*(1.-rb); float ln=step(abs(abs(u.x)-7.),.12)*step(.4,fract(u.y*.12))*step(.45,n3.g); a=mix(a,vec3(.55,.5,.42),ln*.5*(1.-gP)); a*=mix(.55,.22,gP); vec2 g=(t.xy*2.-1.)*mix(.9,.05,gP)+rip(u*1.6,uTime)*mix(.12,.30,gP); gN=normalize(vec3(g.x,1.,-g.y)); gR=mix(.34+.2*t.b,.05,gP); diffuseColor.rgb=a; }',
+          'uniform sampler2D ac,an,uc,un,nz; uniform float uG; uniform vec4 fp[6]; vec3 gN; float gR,gP; vec2 rip(vec2 u,float t){ vec2 o=vec2(0.); for(int i=0;i<2;i++){ vec2 q=u*(1.+float(i)*.7)+float(i)*3.7; vec2 c=floor(q); vec2 f=fract(q)-.5; float h=fract(sin(dot(c,vec2(12.98,78.2)))*43758.5); float a=fract(t*1.3+h); vec2 d=f-(vec2(h,fract(h*7.3))-.5)*.5; float l=length(d); o+=d/max(l,.01)*sin((l-a*.45)*60.)*smoothstep(.06,0.,abs(l-a*.45))*(1.-a); } return o; }',
+        map: '{ vec2 u=vWP.xz; vec4 n=texture2D(nz,u*.021),n3=texture2D(nz,u*.11); float rb=smoothstep(.60,.72,n.g*.8+n3.r*.3)*.9; vec3 a=mix(texture2D(ac,u*.17).rgb,texture2D(uc,u*.22).rgb,rb)*.62; vec3 t=mix(texture2D(an,u*.17).rgb,texture2D(un,u*.22).rgb,rb); gP=smoothstep(.46,.58,n.r+(t.b-.5)*.1)*(1.-rb); float ln=step(abs(abs(u.x)-7.),.12)*step(.4,fract(u.y*.12))*step(.45,n3.g); a=mix(a,vec3(.55,.5,.42),ln*.5*(1.-gP)); a*=mix(.55,.22,gP); vec2 g=(t.xy*2.-1.)*mix(.9,.05,gP)+rip(u*1.6,uTime)*mix(.12,.30,gP); gN=normalize(vec3(g.x,1.,-g.y)); gR=mix(.34+.2*t.b,.05,gP); if(uG>.5){ vec4 n4=texture2D(nz,u*.31); float v=1.-smoothstep(.0,.07,abs(n3.r-.5)); float cr=smoothstep(.50,.62,n.b*.55+n3.b*.25+n4.r*.2+smoothstep(6.,-120.,u.y)*.26+smoothstep(10.,20.,abs(u.x))*.14-.06); a=mix(a,mix(vec3(.060,.020,.017),vec3(.15,.045,.03),v)*(.5+n4.g),cr); gN=normalize(mix(gN,vec3((n4.r-.5)*1.1,1.,(n4.g-.5)*1.1),cr)); gR=mix(gR,.20+.25*n4.b,cr); gP*=1.-cr; } diffuseColor.rgb=a; }',
         normal: 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);',
         rough: 'float roughnessFactor=gR;',
         out: '{ vec3 v=normalize(vWP-cameraPosition); vec3 r=reflect(v,normalize(vec3(gN.x*.35,1.,gN.z*.35))); float fr=.05+.95*pow(1.-max(-v.y,0.),4.); vec3 s=vec3(0.); for(int i=0;i<6;i++){ vec3 d=fp[i].xyz+vec3(0.,fp[i].w*.45,0.)-vWP; float k=max(dot(d,r),0.); vec3 q=d-r*k; float e=length(q*vec3(1.,.42,1.))/(fp[i].w*.42); s+=vec3(1.9,.62,.14)*exp(-e*e*2.2)*(.8+.2*sin(uTime*11.+float(i)*4.)); } outgoingLight+=s*fr*mix(.35,1.5,gP); }',
@@ -317,7 +322,7 @@ async function worldCity(i, t) {
       if (y < 0 ? _ < -28 && _ > -80 : _ < -30 && _ > -90) continue;
       let M = sbetween(22, 58),
         C = y * sbetween(38, 44);
-      if (!(absW(_ + 8) < 13)) {
+      if (grown || !(absW(_ + 8) < 13)) {
         f.push(box(C, M / 2, _, 22, M, 21));
       }
     }
@@ -382,7 +387,7 @@ async function worldCity(i, t) {
     );
   g.castShadow = g.receiveShadow = true;
   e.group.add(g);
-  {
+  if (!grown) {
     let y = await loadBin('barrier'),
       _ = [],
       M = maxW(...y.size),
@@ -419,6 +424,7 @@ async function worldCity(i, t) {
         [15, 12, 2],
         [-15, 16, 0.2],
         [6, -66, 0.9],
+        ...(grown ? [[-14, -84, 2.2], [13, -98, 0.4], [-8, -128, 1.7], [16, -132, 2.8]] : []),
       ].map(([C, A, R]) => ({
         x: C,
         y: 0,
@@ -462,13 +468,15 @@ async function worldCity(i, t) {
   e.group.add(fires(p, t));
   e.rain = new Rain(n.rain);
   e.group.add(e.rain.m);
-  addSun(e, v3w(0.35, 0.75, 0.45), [0.62, 0.72, 0.95], 1.35, [0.3, 0.36, 0.46], [0.16, 0.13, 0.12], 1.5, n);
+  if (grown) addSun(e, v3w(...(e.sunDir = [0.25, 0.42, -0.87])), [1, 0.66, 0.46], 2.4, [0.34, 0.3, 0.32], [0.16, 0.1, 0.08], 1.25, n);
+  else addSun(e, v3w(0.35, 0.75, 0.45), [0.62, 0.72, 0.95], 1.35, [0.3, 0.36, 0.46], [0.16, 0.13, 0.12], 1.5, n);
   U.uSunDir.value.set(0, 0.12, -1).normalize();
-  setFog(0.0075, 0.02, 0, 0.97, [0.085, 0.1, 0.125], [0.3, 0.19, 0.13]);
+  if (grown) setFog(0.0105, 0.02, 0, 0.98, [0.085, 0.07, 0.066], [0.42, 0.2, 0.11]);
+  else setFog(0.0075, 0.02, 0, 0.97, [0.085, 0.1, 0.125], [0.3, 0.19, 0.13]);
   addSky(
     e,
     i,
-    {
+    grown ? { top: [0.026, 0.022, 0.024], hor: [0.13, 0.085, 0.07], sun: [0.75, 0.3, 0.1], cA: [0.2, 0.13, 0.11], cB: [0.04, 0.03, 0.03], am: 0.86 } : {
       top: [0.028, 0.036, 0.05],
       hor: [0.105, 0.115, 0.135],
       sun: [0.3, 0.14, 0.05],
@@ -492,6 +500,11 @@ async function worldCity(i, t) {
   e.start = [0, 4, 0];
   e.storm = 1;
   e.update = () => {};
+  if (grown) {
+    // no lamp is lit any more: what light there is comes low, from the end of the street
+    e.start = [0, 18, 0];
+    await overgrow(e, i, t);
+  }
   return e;
 }
 async function worldHall(i, t) {
@@ -572,7 +585,6 @@ async function worldHall(i, t) {
     m.push(box(s - 0.3, a / 2, T, 1.6, a, 1.1));
     x.push(box(s - 1.14, 5, T, 0.06, 7, 0.14));
     m.push(box(0, a - 0.5, T, s * 2, 1, 0.8));
-    x.push(box(0, a - 1.02, T, 22, 0.05, 0.12));
   }
   for (let R of [-1, 1])
     for (let T of [-20, -7, 6]) {
@@ -613,9 +625,14 @@ async function worldHall(i, t) {
   {
     let R = new Mesh(
       new PlaneGeometry(40, 20),
-      new MeshBasicMaterial({
-        color: col3(0.3, 0.05, 0.06),
-        fog: false,
+      // what is out there: haze with a fire low behind it, so whatever stands in the gate stands against it
+      new ShaderMaterial({
+        uniforms: { ...U, nz: { value: t } },
+        vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `varying vec2 u; uniform sampler2D nz; uniform float uTime,uFlash; void main(){ float n=texture2D(nz,u*vec2(.5,.25)+vec2(uTime*.006,-uTime*.004)).g*.6+texture2D(nz,u*vec2(1.3,.7)-vec2(uTime*.01,0.)).r*.4; float l=exp(-pow((u.x-.5)*3.1,2.)-pow((u.y-.34)*2.7,2.)); vec3 c=mix(vec3(.030,.036,.044),vec3(.50,.37,.26),l*(.35+n*.9)); float U=u.x*40.;
+          for(int i=0;i<3;i++){ float f=float(i),w=1.9-f*.42,k=floor(U/w+f*7.3),r=fract(sin(k*12.99+f*78.2)*43758.5),q=fract(U/w+f*7.3); float top=(3.9+f*.9+r*r*(4.6-f*.7)-abs(U-20.)*-.06)/20.; if(r>.22&&q>.05){ float m=smoothstep(top+.0015,top-.0015,u.y); vec3 s=mix(vec3(.012,.013,.016),c*.62,.16+f*.27); float wn=step(.985,fract(sin(dot(floor(vec2(U*2.6,u.y*42.)),vec2(12.7,78.2))+f)*4375.)); s+=vec3(.5,.36,.16)*wn*(.25+.3*f)*step(u.y,top-.01); c=mix(c,s,m*(1.-f*.12)); } }
+          float g=smoothstep(.215,.17,u.y); c=mix(c,vec3(.035,.028,.024)+vec3(.20,.13,.08)*exp(-pow((u.x-.5)*7.,2.))*(.4+n*.6),g*.85);
+          gl_FragColor=vec4(c+vec3(.3,.34,.4)*uFlash*l,1.); }`,
       }),
     );
     R.position.set(0, 6, r - 14);
@@ -672,20 +689,6 @@ async function worldHall(i, t) {
   );
   C.renderOrder = 15;
   e.group.add(C);
-  let A = (e.holo = new Mesh(
-    new IcosahedronGeometry(2.6, 3),
-    new MeshBasicMaterial({
-      wireframe: true,
-      color: col3(0.25, 1.1, 1.5),
-      transparent: true,
-      opacity: 0.3,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    }),
-  ));
-  A.position.set(0, 7.4, 13.4);
-  e.group.add(A);
   e.rain = new Rain(n.rain, {
     min: v3w(-s, -1, r - 20),
     max: v3w(s + 60, 30, o + 40),
@@ -698,6 +701,7 @@ async function worldHall(i, t) {
     let T = new PointLight(col3(1, 0.13, 0.07), 90, 26, 1.8);
     T.position.set(9, 5, R);
     e.group.add(T);
+    (e.lamps = e.lamps || []).push(T);
   }
   e.key = new PointLight(col3(0.6, 0.75, 1), 0, 30, 1.6);
   e.key.position.set(0, 9, -8);
@@ -730,8 +734,50 @@ async function worldHall(i, t) {
   e.storm = 1;
   e.open = 0;
   e.update = (R) => {
-    A.rotation.y += R * 0.3;
     e.gate.forEach((T, S) => (T.position.x = (S ? 1 : -1) * e.open * 5.6));
+    // his light: a call that keeps its beat, and steadies as it is held
+    let J = e.jun,
+      T = U.uTime.value;
+    J.k += (J.want - J.k) * minW(1, R * 2);
+    let b = maxW(0, sinW(T * 6.2)) ** 3 * (1 - (e.signal || 0)) + (e.signal || 0) * 0.8;
+    J.light.intensity = J.k * (6 + 26 * b);
+    J.say.value = J.k * 0.9;
+    e.dark += (e.darkTo - e.dark) * minW(1, R * 3);
+    e.red.color.setRGB(1.5 * (1 - e.dark), 0.17 * (1 - e.dark), 0.08 * (1 - e.dark));
+    e.lamps.forEach((l) => (l.intensity = 46 * (1 - e.dark)));
+    if (!e.dawned) e.envK = 0.8 * (1 - 0.45 * e.dark);
+  };
+  await lair(e, i, t);
+  e.jun.want = 0.25;
+  e.dark = e.darkTo = 0;
+  e.wake = (k) => (e.jun.want = k);
+  /** 1 as it was, 2 the lamps go, 3 the glass goes and the weather is in the room */
+  e.phase = (k) => {
+    e.darkTo = k > 1 ? 1 : 0;
+    _.visible = C.visible = k < 3;
+    if (k > 2) {
+      e.wet = 1;
+      e.sun.intensity = 7;
+      setFog(0.016, 0.03, 0, 0.92, [0.06, 0.075, 0.1], [0.13, 0.15, 0.19]);
+    }
+  };
+  e.cutOut = () => {
+    e.jun.want = 0;
+    e.signal = 0;
+    e.darkTo = 1;
+    e.sun.intensity = 0.5;
+    e.dawned = 1;
+    e.envK = 0.12;
+  };
+  /** morning, let in through where the glass was */
+  e.dawn = (k) => {
+    e.dawned = k + 0.0001;
+    e.darkTo = 1;
+    e.sun.color.setRGB(0.58 + 0.42 * k, 0.72 + 0.02 * k, 1 - 0.55 * k);
+    e.sun.intensity = 5 + 4.5 * k;
+    e.envK = 0.5 + 0.6 * k;
+    e.rain.m.visible = k < 0.4;
+    setFog(0.012, 0.03, 0, 0.92, [0.06 + 0.18 * k, 0.075 + 0.1 * k, 0.1 + 0.03 * k], [0.13 + 0.6 * k, 0.15 + 0.28 * k, 0.19 + 0.02 * k]);
   };
   return e;
 }
