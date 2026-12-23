@@ -26,6 +26,15 @@ describe('the rail in Focus stands clear of the page\'s controls', () => {
   });
 });
 
+describe('the rail that could only stand on the page\'s own controls', () => {
+  it('waits for the tap that calls it: as a work opens, what it is and who made it is enough', () => {
+    const app = read('web/src/App.tsx');
+    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setCalled\(false\); \}, \[focus, page\?\.tr\]\)/);
+    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.rail\[data-over\]:not\(:focus-within\) \{ opacity: 0; pointer-events: none; \}/);
+  });
+});
+
 describe('a Lounge card\'s name makes room for the page', () => {
   it('goes whole where it lies on the page\'s words, alone where the page says it, else stays', () => {
     expect(captionOf([caption], [{ x: 16, y: 770, w: 100, h: 20 }], false)).toBe('all');
