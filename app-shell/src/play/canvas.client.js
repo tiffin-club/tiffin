@@ -474,6 +474,18 @@
     return ok;
   }
 
+  // Safari counts a pattern made of an SVG picture as another site's, and the page's upload would throw from then on
+  // (Droste, 12-23: a grain behind its tiles). Drawn into a canvas first, at the picture's own size, the same picture is clean.
+  var tiles = new WeakMap();
+  function tileOf(img) {
+    if (tiles.has(img)) return tiles.get(img);
+    var c = D.createElement('canvas'), x = c.getContext('2d'), t = img;
+    c.width = c.height = 1; x.fillStyle = x.createPattern(img, 'repeat'); x.fillRect(0, 0, 1, 1);
+    try { x.getImageData(0, 0, 1, 1); } catch (e) { t = D.createElement('canvas'); t.width = img.naturalWidth; t.height = img.naturalHeight; t.getContext('2d').drawImage(img, 0, 0); }
+    tiles.set(img, t);
+    return t;
+  }
+
   /** Background, inset shadows, border and outer shadows of one box. `get` reads its style, computed or declared. */
   function paintBox(R, get, x, y, w, h, fs) {
     var r = radii(get, w, h);
@@ -512,7 +524,7 @@
       var dx = pad.x + place1(pp[0] || '0%', pad.w - dw), dy = pad.y + place1(pp[1] || '0%', pad.h - dh), repeat = rep[0].trim() !== 'no-repeat';
       op(R, function (ctx) {
         ctx.save(); ctx.clip(outer);
-        if (repeat) { var pat = ctx.createPattern(img, 'repeat'); if (pat) { pat.setTransform && pat.setTransform(new DOMMatrix([dw / iw, 0, 0, dh / ih, dx, dy])); ctx.fillStyle = pat; ctx.fill(outer); } }
+        if (repeat) { var pat = ctx.createPattern(tileOf(img), 'repeat'); if (pat) { pat.setTransform && pat.setTransform(new DOMMatrix([dw / iw, 0, 0, dh / ih, dx, dy])); ctx.fillStyle = pat; ctx.fill(outer); } }
         else ctx.drawImage(img, dx, dy, dw, dh);
         ctx.restore();
       });
@@ -579,21 +591,36 @@
     var name = el.localName, fs = num(cs.fontSize);
     var rects = cs.display === 'inline' ? el.getClientRects() : [el.getBoundingClientRect()];
     if (cs.display === 'contents') rects = [];
-    var box = null, get = styleGet(cs);
+    var box = null, get = styleGet(cs), first = R.ops.length;
     for (var i = 0; i < rects.length; i++) {
       var q = rects[i], x = q.left - R.ox, y = q.top - R.oy;
       if (vis && (q.width || q.height)) { var b = paintBox(R, get, x, y, q.width, q.height, fs); if (!box) box = { x: x, y: y, w: q.width, h: q.height, r: b.r, pad: b.pad, inner: b.inner }; }
       else if (!box) box = { x: x, y: y, w: q.width, h: q.height, r: null, pad: { x: x, y: y, w: q.width, h: q.height }, inner: null };
     }
-    if (el.namespaceURI === 'http://www.w3.org/2000/svg') { if (name === 'svg') paintSvg(R, el, box); return; }
-    if (box && vis) paintReplaced(R, el, cs, box);
+    if (R.ink) R.ops.length = first;   // only the letters are wanted (inked)
+    else if (vis && /text/.test(cs.webkitBackgroundClip || cs.backgroundClip)) inked(R, el, cs, R.ops.splice(first));
+    if (el.namespaceURI === 'http://www.w3.org/2000/svg') { if (name === 'svg' && !R.ink) paintSvg(R, el, box); return; }
+    if (box && vis && !R.ink) paintReplaced(R, el, cs, box);
     var clips = box && cs.display !== 'inline' && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible');
     if (clips) { var cp = rrPath(box.pad.x, box.pad.y, box.pad.w, box.pad.h, box.inner); op(R, function (ctx) { ctx.save(); ctx.clip(cp); }); }
     if (box) pseudo(R, el, cs, box, '::before');
     if (!/^(input|textarea|select|img|video|canvas|svg|picture)$/.test(name)) children(R, el, cs);
     if (box) pseudo(R, el, cs, box, '::after');
     if (clips) R.ops.push(function (ctx) { ctx.restore(); });
-    if (box && vis) paintOutline(R, cs, box.x, box.y, box.w, box.h);
+    if (box && vis && !R.ink) paintOutline(R, cs, box.x, box.y, box.w, box.h);
+  }
+  /** background-clip: text: the background (`fill`, already recorded) kept only where the element's letters are. */
+  function inked(R, el, cs, fill) {
+    var from = R.ops.length;
+    R.ink = true;
+    try { children(R, el, cs); } finally { R.ink = false; }
+    var letters = R.ops.splice(from);
+    R.ops.push(function (ctx, kx, ky) {
+      var on = function (ops) { var c = D.createElement('canvas'), x; c.width = ctx.canvas.width; c.height = ctx.canvas.height; x = c.getContext('2d'); ops.forEach(function (o) { o(x, kx, ky); }); x.setTransform(1, 0, 0, 1, 0, 0); return x; };
+      var x = on(fill);
+      x.globalCompositeOperation = 'destination-in'; x.drawImage(on(letters).canvas, 0, 0);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(x.canvas, 0, 0); ctx.restore();
+    });
   }
   /** Children in an order close to CSS's: negative z, the flow, positioned, then positive z. */
   function children(R, el, cs) {
@@ -614,6 +641,7 @@
   }
   /** An absolutely placed ::before / ::after box (an arrow, a dot, a rule). */
   function pseudo(R, el, cs, box, which) {
+    if (R.ink) return;
     var ps; try { ps = getComputedStyle(el, which); } catch (e) { return; }
     if (!ps || ps.content === 'none' || ps.content === 'normal' || ps.display === 'none' || ps.visibility !== 'visible' || !/absolute|fixed/.test(ps.position) || cs.position === 'static') return;
     var bx = ps.boxSizing === 'border-box', w = num(ps.width) + (bx ? 0 : num(ps.paddingLeft) + num(ps.paddingRight) + num(ps.borderLeftWidth) + num(ps.borderRightWidth));
@@ -647,21 +675,25 @@
   var cased = function (s, tt) { return tt === 'uppercase' ? s.toUpperCase() : tt === 'lowercase' ? s.toLowerCase() : tt === 'capitalize' ? s.replace(/(^|\s)(\S)/g, function (a, b, c) { return b + c.toUpperCase(); }) : s; };
   var baseline = function (top, height, m) { return top + (height - (m.asc + m.desc)) / 2 + m.asc; };
   var range = D.createRange();
+  // Safari also says the end of the line before, a rect of no width, for the first word of a wrapped line: a letter drawn
+  // there left its line ("real W / eb page", 12-23). It counts only where there is no other.
+  function wide(r) { var all = Array.prototype.slice.call(r.getClientRects()), some = all.filter(function (q) { return q.width > 0; }); return some.length ? some : all; }
   function paintText(R, node, cs) {
     var text = node.data;
     if (!/\S/.test(text)) return;
     var font = fontOf(cs), color = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color && !/currentcolor/i.test(cs.webkitTextFillColor) ? cs.webkitTextFillColor : cs.color;
     var tt = cs.textTransform, ls = cs.letterSpacing === 'normal' ? 0 : num(cs.letterSpacing), m = metricsOf(font), deco = cs.textDecorationLine || cs.textDecoration || '';
     var ts = shadows(cs.textShadow, num(cs.fontSize))[0], runs = [], re = /\S+/g, w;
+    if (R.ink) { color = '#000'; ts = null; deco = ''; }
     while ((w = re.exec(text))) {
       range.setStart(node, w.index); range.setEnd(node, w.index + w[0].length);
-      var rs = range.getClientRects();
+      var rs = wide(range);
       if (!rs.length) continue;
       if (rs.length === 1 && !ls) { var q = rs[0]; runs.push([cased(w[0], tt), q.left - R.ox, baseline(q.top - R.oy, q.height, m), q.width, q.top - R.oy, q.height]); continue; }
       for (var i = 0; i < w[0].length; i++) {
         var code = w[0].charCodeAt(i), n = code >= 0xd800 && code < 0xdc00 ? 2 : 1;
         range.setStart(node, w.index + i); range.setEnd(node, w.index + i + n);
-        var cr = range.getClientRects()[0];
+        var cr = wide(range)[0];
         if (cr) runs.push([cased(w[0].substr(i, n), tt), cr.left - R.ox, baseline(cr.top - R.oy, cr.height, m), 0, cr.top - R.oy, cr.height]);
         i += n - 1;
       }
