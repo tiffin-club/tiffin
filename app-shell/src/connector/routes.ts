@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { finishWith, mcp, type McpEnv } from './mcp.js';
+import { openFrame } from './open.js';
 import { putUpload, type DropQueue, type Limit } from './uploads.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
@@ -13,6 +14,8 @@ const withCors = (r: Response): Response => { const h = new Headers(r.headers); 
 
 export async function connector(request: Request, env: McpEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
+  const open = openFrame(request, env.APP_ORIGIN ?? new URL(request.url).origin);
+  if (open) return open;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
     return Response.json({ apps: p ? await connected(env.DB!, p.id) : [] }, { headers: { 'cache-control': 'no-store' } });

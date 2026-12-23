@@ -100,7 +100,7 @@ const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and pas
 /** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
 const SEEN_HERE = ' Where your session has no browser of its own, preview_page plays the page on tiffin\'s and gives you its frames, before anything is published; where it has one, preview_page is a last look at the page as tiffin plays it.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
-const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
+export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
 export const titleOf = (origin: string): string => (twin(origin) ? `tiffin ${hostOf(origin).split('.')[0]} (${hostOf(origin)})` : 'tiffin');
 export const placeLine = (origin: string): string => twin(origin)
@@ -795,7 +795,7 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
 
 export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Promise<Response> {
   const origin = env.APP_ORIGIN ?? '';
-  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  if (request.method !== 'POST') return new Response(`This is tiffin's MCP address: an AI app connects to it. What tiffin holds a page to, to read: ${origin}/llms.txt\n`, { status: 405, headers: { allow: 'POST', 'content-type': 'text/plain; charset=utf-8' } });
   const who = await bearer(request, env.DB!, origin || null);
   if (!who) return Response.json({ error: 'invalid_token' }, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"` } });
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
