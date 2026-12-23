@@ -1425,6 +1425,9 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 .mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .mshelf-row::-webkit-scrollbar { display: none; }
+/* A shelf's row cuts what stands past it, so the keyboard's mark goes round the picture, inside its edge. */
+.mshelf-row :is(.cover, .cover-play):focus-visible { outline: none; }
+.mshelf-row :is(.cover, .cover-play):focus-visible .cover-face { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
    tall without moving the shelf's line. */
 .mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }

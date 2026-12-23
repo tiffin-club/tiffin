@@ -47,3 +47,10 @@ describe('the app', () => {
     expect(app).not.toMatch(/api\.fork\([^;]*shelfless/);
   });
 });
+
+describe('the mark on the cover it leads out to', () => {
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('stands whole: inside the picture, where the shelf\'s row cannot cut it', () => {
+    expect(css).toMatch(/\.mshelf-row :is\(\.cover, \.cover-play\):focus-visible \.cover-face \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
+  });
+});
