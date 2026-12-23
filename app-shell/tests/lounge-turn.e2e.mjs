@@ -54,7 +54,7 @@ await app.evaluate(() => {
     for (const l of document.querySelectorAll('.leaves[data-way="down"] > .leaf')) {
       const s = l.querySelector(':scope > .leaves > .leaf[data-rel="0"] .slot'); if (!s || getComputedStyle(l).visibility === 'hidden') continue;
       const live = s.querySelector('.card-live'), y = s.getBoundingClientRect().top, id = s.querySelector('.card').dataset.page;
-      at.push({ id, y: Math.round(y), scale: Math.round(s.querySelector('.card').getBoundingClientRect().width / s.clientWidth * 1000) / 1000, live: live ? +getComputedStyle(live).opacity : 0, frames: window.__frames[id] ?? 0 });
+      at.push({ id, y: Math.round(y), scale: Math.round(Math.min(...[...s.querySelectorAll('.card, .card-live')].map((e) => e.getBoundingClientRect().width)) / s.clientWidth * 1000) / 1000, live: live ? +getComputedStyle(live).opacity : 0, frames: window.__frames[id] ?? 0 });
     }
     window.__seen.push({ t: performance.now(), at }); requestAnimationFrame(each);
   })();
@@ -102,7 +102,8 @@ if (quick !== 3) fail(`three quick flicks turned ${quick} works`);
 if (!focus || again) fail('a slow press did not take the page on stage into Focus as it stood');
 for (const r of rows) {
   if (!r.moved) fail(`${r.turn}: the flick did not turn`);
-  if (r.restMs === null || (TURN !== 'paper' && r.restMs > 360)) fail(`${r.turn}: at rest ${r.restMs} ms after the finger let go`);
+  if (WIDE && r.shrank < .99) fail(`${r.turn}: the work drew in to ${r.shrank} of its size as the finger came down`);
+  if (r.restMs === null || (!SHOTS && TURN !== 'paper' && r.restMs > 360)) fail(`${r.turn}: at rest ${r.restMs} ms after the finger let go`);
   if (r.pictureMs > 0 && (WIDE || r.turn.startsWith('next'))) fail(`${r.turn}: a picture stood for the page for ${r.pictureMs} ms`);
 }
 if (faults.length && !REPORT) { console.error(faults.join('\n')); process.exit(1); }

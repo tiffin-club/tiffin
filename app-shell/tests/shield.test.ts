@@ -36,6 +36,9 @@ describe('how it looks and answers', () => {
     expect(css).toMatch(/\.shelf \.card\[data-held\] \{ transform: scale\(calc\(\.97 - \.025 \* var\(--p, 0\)\)\); transition: transform 90ms/);
     expect(css).toMatch(/\.shelf \.card \{[^}]*transition: transform 240ms cubic-bezier\(\.22, 1, \.36, 1\)/);
   });
+  it('from a tablet\'s width it begins at its own size and only the press sinks it, as deep as on a phone: a swipe never draws the edges in (owner 12-23)', () => {
+    expect(css).toMatch(/@media \(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-hero\] > \.card:active \{ transform: none; opacity: 1; \}\n  \.slot\[data-hero\] > \.card\[data-held\], \.slot\[data-hero\]:has\(> \.card\[data-held\]\) > :is\(\.card-live, \.membrane\) \{ transform: scale\(calc\(1 - \.055 \* var\(--p, 0\)\)\); \}/);
+  });
   it('near the end the membrane is drawn in toward the finger, so the picture bends into it, not only brightens', () => {
     expect(pullOf(depthOf(HOLD_MS / 3))).toBe(0);
     expect(pullOf(1)).toBe(1);
