@@ -1,0 +1,8 @@
+{
+  "name": "hold-the-signal",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node tools/build.mjs" },
+  "dependencies": { "three": "0.170.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

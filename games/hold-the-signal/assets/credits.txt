@@ -1,0 +1,5 @@
+three.js r170 - MIT License, (c) three.js authors
+Poly Haven (surface, rock, barrier and car scans) - CC0
+Smithsonian Open Access 3D scans (Psalidognathus, Leptomithrax, Corydalus, Chonecetus) - CC0
+MakeHuman / MPFB base mesh (queen body) - CC0
+Creatures, soldier, rifle, dropship, animation, effects, music and sound: original work for this page
