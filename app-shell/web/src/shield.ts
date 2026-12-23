@@ -1,7 +1,8 @@
 /*
  * The shield over a card in the Lounge (owner 2026-12-19/20; feel standard from the home research, 2026-12-20). A quick tap is
  * never dead: the card gives under the finger within 100 ms, springs back and opens the card menu. A slow press deepens the
- * give and breaks through at about 400 ms into Focus (owner 12-20: 600 was too long a wait; the torn hole's opening fills the rest).
+ * give and breaks through at about 700 ms into Focus (owner 12-23: "포커스 모드로 진입되는 게 너무 조건이 라이트해서" at 400, a
+ * finger resting before it turned the page went in; 12-20's 600 had been a long wait, before the tear filled the end).
  * The weight is dense: the whole card sinks as one body, and near the end the membrane is drawn in toward the finger, so the
  * picture bends into it (owner 2026-12-20: "뚫고 들어간다는 감흥"). At the commit a ragged hole tears at the fingertip with one
  * heavy beat; over TEAR_MS it opens past the screen's edges, the pieces of the membrane thrown outward and gone, and the work
@@ -12,7 +13,7 @@
  */
 
 /** Held this long, the press breaks through. */
-export const HOLD_MS = 400;
+export const HOLD_MS = 700;
 /** A finger that moves farther than this is scrolling, not pressing (INTERACTION_SPEC's tap rule). */
 export const SLOP = 10;
 /** The give after a release. */
@@ -26,7 +27,7 @@ export const TEAR_PAST = 1.25;
 /** How much of the press draws the membrane in: none until this depth, all of it at the commit. */
 export const PULL_FROM = 0.35;
 /** When in the press that begins, in ms: the hand hears the membrane give. A quick tap is over before it. */
-export const GIVE_AT = 154;
+export const GIVE_AT = 270;
 /** How far past its own size the work comes as it breaks through, before it rests. */
 export const PAST = 1.022;
 

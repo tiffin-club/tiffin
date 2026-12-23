@@ -84,7 +84,7 @@ try {
     await app.waitForTimeout(500); await app.mouse.wheel(0, -b.height); await app.waitForTimeout(1400);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 700 ms hold breaks through to Focus.
+  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
   const FIRST = '.shelf[data-shelf="featured"] [data-page="first"]';
   {
@@ -100,7 +100,7 @@ try {
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
   await app.keyboard.press('Escape');
   await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
-  await press(app, FIRST, 700);
+  await press(app, FIRST, 1000);
   // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
   if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
@@ -334,7 +334,7 @@ try {
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await press(ph, FIRST, 700);
+  await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));

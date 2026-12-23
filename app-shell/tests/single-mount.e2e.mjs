@@ -55,7 +55,7 @@ try {
     const cards = () => app.evaluate(() => [...document.querySelectorAll('.card-live')].map((f) => { const leaf = f.closest('.leaf'), row = leaf.parentElement.closest('.leaf'); return `${new URL(f.src).pathname.slice(6)} ${row.dataset.rel},${leaf.dataset.rel}`; }).sort());
     const cardOn = () => app.evaluate((q) => document.querySelector(q)?.dataset.page, LEAF + '.card');
     const enter = async (id) => {
-      await touch('touchStart', 195, 422); await app.waitForTimeout(700); await touch('touchEnd');
+      await touch('touchStart', 195, 422); await app.waitForTimeout(1000); await touch('touchEnd');
       await app.waitForFunction((id) => document.querySelector('.app').hasAttribute('data-focus') && new URL(location.href).searchParams.get('p') === id, id, { timeout: 2000 }).catch(() => bad(`a slow press on its card did not play ${id} in Focus: ${app.url()}`));
       await app.waitForTimeout(600);
     };
