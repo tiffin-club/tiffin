@@ -6,7 +6,8 @@ import { DATA_FILES, walk } from './private.js';
  * said, never the number or the address.
  */
 
-const EMAIL = /[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!(?:png|jpe?g|gif|webp|svg|avif)\b)[A-Za-z]{2,}/;
+/* Starting only where the run of letters starts, so a long run is read once. */
+const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!(?:png|jpe?g|gif|webp|svg|avif)\b)[A-Za-z]{2,}/;
 /** A Korean mobile with or without hyphens; a Korean landline, a +country number or a North American one in its groups. */
 const PHONE = /(?<![\d.-])(?:01[016789][- ]?\d{3,4}[- ]?\d{4}|0\d{1,2}-\d{3,4}-\d{4}|\+\d{1,3}[- ]\d{1,4}(?:[- ]\d{2,4}){2,3}|(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4})(?![\d-]|\.\d)/;
 
