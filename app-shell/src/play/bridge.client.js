@@ -364,6 +364,36 @@
     say({ tiffin: "mouse" });
   }, { passive: true, capture: true });
 
+  // Forms: in this sandbox Chromium drops a form before the page hears its submit, so a Go button, Enter in a field,
+  // requestSubmit and a dialog's Close did nothing there (12-23, measured; WebKit tells the page). The page is told here,
+  // once in either, and nothing is ever sent.
+  function submitted(f, by) {
+    if (!f.noValidate && !(by && by.formNoValidate) && !f.reportValidity()) return;
+    var go = f.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: by || null }));
+    var box = go && f.getAttribute("method") && f.method === "dialog" && f.closest("dialog");
+    if (box) box.close(by ? by.value : undefined);
+  }
+  function sends(b) {
+    return b && b.form && !b.disabled && (b.type === "submit" || b.type === "image");
+  }
+  HTMLFormElement.prototype.requestSubmit = function(by) {
+    submitted(this, by);
+  };
+  addEventListener("click", function(e) {
+    var b = !e.defaultPrevented && !e.button && e.target && e.target.closest && e.target.closest("button,input");
+    if (!sends(b)) return;
+    e.preventDefault();
+    submitted(b.form, b);
+  });
+  // Enter in a field clicks the form's button, heard above; a form with none is sent by the field itself.
+  addEventListener("keydown", function(e) {
+    var t = e.target;
+    if (e.key !== "Enter" || e.isComposing || e.defaultPrevented || !t || t.tagName !== "INPUT" || !t.form || /^(button|reset|submit|image|checkbox|radio|file|color|range)$/.test(t.type)) return;
+    if (Array.prototype.some.call(t.form.elements, function(b) { return b.type === "submit" || b.type === "image"; })) return;
+    e.preventDefault();
+    submitted(t.form, null);
+  });
+
   // Links: an https link leaves through the app, never from the sandboxed frame.
   addEventListener("click", function(e) {
     if (e.defaultPrevented || e.button) return;
