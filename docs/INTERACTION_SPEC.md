@@ -84,6 +84,26 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - Known limit: while the app turns on a claimed element, the page still hears its own `pointermove` for that drag. A
   sandboxed page's events cannot be taken back.
 
+### 1.1 Escape
+
+One Escape closes one thing, the topmost, and what is under it stays as it was (owner 12-23). The system's back does the same,
+and so does the thing's own button. The topmost first:
+
+| On top | Escape leads to |
+| --- | --- |
+| A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape. |
+| The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The curtain | What it came down over. |
+| The profile | A page of it: the profile. The profile: the home. |
+| **A page in Focus** | Where the work lives, that work in sight (§0.5). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
+| A shut stage (a link that does not open) | The Lounge. |
+| A card's rail | The card. |
+| A tiffin or a shelf laid out in Mine | Mine's shelves, where they were. |
+| The Lounge, Mine's shelves | Nothing: this is the ground. |
+
+A new thing that lies over the app takes a row here, hears Escape, and takes its entry in the history (`opener.ts` `backCloses`).
+Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` and `tests/escape.e2e.mjs`.
+
 ## 2. Human scale
 
 - **Hit area**: every control on a phone ≥ 44×44 px, whatever its drawn size; ≥ 24×24 px elsewhere (Vercel). Apple's
@@ -134,6 +154,7 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - [ ] A modal or sheet without `overscroll-behavior: contain`, or text selectable mid-drag.
 - [ ] `prefers-reduced-motion` not honoured.
 - [ ] A swipe or drag with no button and no key.
+- [ ] Something over the app that one Escape, or one system back, does not close alone (§1.1).
 - [ ] A HUD under the notch, the home bar or the app's marks (`env(safe-area-inset-*)`, `--tf-safe-*`).
 
 Tests that hold this: `tests/interaction.test.ts` (the CSS rules above), `tests/stealth.test.ts` (A keeps its chrome),

@@ -37,6 +37,9 @@ function sc(w: Window, method: string, value?: string): void {
 }
 
 /** Listens for pages asking to open something: plays it in the player curtain, or opens the in-app browser. */
+/** Its curtain, or its link's sheet, lies over whatever is on screen: Escape is its own (docs/INTERACTION_SPEC.md §1.1). */
+export const playerUp = (): boolean => document.body.hasAttribute('data-player-open') || document.querySelector('.out') !== null;
+
 export function Player(): JSX.Element | null {
   const [media, setMedia] = useState<Media | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -154,7 +157,7 @@ export function Player(): JSX.Element | null {
   useEffect(() => (up_ ? backCloses(() => { setFull(false); setMini(true); }) : undefined), [up_]);
   useEffect(() => {
     if (!media && !link) return;
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { if (link) setLink(null); else if (full) leaveFull(); else if (!mini) setMini(true); } };
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { if (link || !mini) e.preventDefault(); if (link) setLink(null); else if (full) leaveFull(); else if (!mini) setMini(true); } };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [media, link, full, mini]);
 
