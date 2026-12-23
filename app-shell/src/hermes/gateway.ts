@@ -412,7 +412,8 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
   if (path === '/api/hermes/lines' && m === 'GET') {
     const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
     // Each line names the tiffin it was said in (`room`, its subject; null: Home): the app shows it in that tiffin's talk.
-    const rows = (await db.prepare('SELECT l.*, t.subject FROM hermes_lines l LEFT JOIN tracks t ON t.id = l.track_id WHERE l.person_id = ? AND l.n > ? ORDER BY l.n DESC LIMIT 50').bind(p.id, after).all<LineRow>()).results.reverse();
+    // A page their Hermes put up on the other twin is not here (src/page/place.ts), and neither is the line that carries it.
+    const rows = (await db.prepare('SELECT l.*, t.subject FROM hermes_lines l LEFT JOIN tracks t ON t.id = l.track_id WHERE l.person_id = ? AND l.n > ? AND NOT EXISTS (SELECT 1 FROM pages q WHERE q.id = l.page_id AND q.place != ?) ORDER BY l.n DESC LIMIT 50').bind(p.id, after, placeOf(env)).all<LineRow>()).results.reverse();
     const ids = rows.map((r) => r.page_id).filter((x): x is string => Boolean(x));
     const pages = new Map(ids.length ? (await db.prepare(`SELECT p.id, p.title, p.color, t.subject AS tiffin FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; title: string; color: string; tiffin: string }>()).results.map((r) => [r.id, { title: r.title, color: r.color, tiffin: r.tiffin }]) : []);
     const working = await db.prepare('SELECT COUNT(*) AS n FROM hermes_seats WHERE person_id = ? AND typing_at > ?').bind(p.id, now - TYPING_MS).first<{ n: number }>();
@@ -425,7 +426,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     if (!text) return json({ error: 'NOTHING_SAID' }, 400);
     if (text.length > MAX_SAY) return json({ error: 'TOO_LONG', max: MAX_SAY }, 413);
     // Said over the page open under the curtain, a thread of its tiffin (src/model/lines.ts roomOf), else at Home.
-    const room = await roomOf(db, p.id, said.open);
+    const room = await roomOf(db, p.id, said.open, placeOf(env));
     const r = await db.prepare("INSERT INTO hermes_lines (person_id, who, win, text, at, track_id, thread_page) VALUES (?, 'me', ?, ?, ?, ?, ?) RETURNING n").bind(p.id, winOf(request), text, now, room.track, room.page).first<{ n: number }>();
     return json({ n: r?.n ?? 0 });
   }
