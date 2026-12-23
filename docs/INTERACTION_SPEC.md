@@ -48,8 +48,14 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    key sends them away at once, no tap or mouse on the game brings them, and its top edge does, by a tap or the mouse; a small grip stands there while they are away. An Escape the game
    keeps for itself brings them too; one it does not leads out. What a
    work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
-5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: back on the strip where they were. Nothing
-   ends it on its own.
+5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back all lead to one place, with the work just
+   left in sight there. Nothing ends it on its own.
+   - Opened from a shelf: that shelf, where they were.
+   - Opened from none (a link, a reload, the Profile's list; owner 12-23): where the work lives (`leave.ts`). Their own work is in
+     Mine, though the Lounge shows it too: a tiffin of several is laid out with that chapter ringed, a tiffin of one has its cover
+     brought into sight. Someone else's is in the Lounge, on that work; one they kept and the Lounge does not show is in Mine.
+     Mine is under Focus before it is left, so no cube turns: a link is the one way there but the pill.
+   Held by `tests/leave.test.ts` and `tests/leave.e2e.mjs`.
 
 ---
 
@@ -58,7 +64,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
 | **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. No page is loaded on it. | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
-| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back. |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, `Esc`, the system back (where to: §0.5). |
 | **B · Focus, the curtain down** (hermes.tiffin.club, the person's own page, 12-22) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, or `/`. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
