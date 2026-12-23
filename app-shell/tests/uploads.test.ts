@@ -234,6 +234,15 @@ describe('a file sent whole to its put_url', () => {
     const url = new URL(putOf(start)), body = new TextEncoder().encode(floorPage());
     expect((await w.put(url.origin + url.pathname, body)).status).toBe(403);
     expect((await w.put(url.origin + url.pathname + '?k=' + 'x'.repeat(43), body)).status).toBe(403);
+    // A key left empty, cut short, run long, or of its own length with one place wrong is refused the same way (security
+    // audit 12-23: compared in time that does not depend on where the two first differ).
+    const k = url.searchParams.get('k')!;
+    const guess = (q: string): Promise<number> => w.put(url.origin + url.pathname + q, body).then((r) => r.status);
+    expect(await guess('?k=')).toBe(403);
+    expect(await guess('?k=' + k.slice(0, -1))).toBe(403);
+    expect(await guess('?k=' + k + 'x')).toBe(403);
+    expect(await guess('?k=' + k.slice(0, -1) + (k.endsWith('a') ? 'b' : 'a'))).toBe(403);
+    expect(await guess('?k=' + k.slice(1) + k.slice(0, 1))).toBe(403);
     const other = new URL(putOf(await w.theirs('start_page_upload', { kind: 'html' })));
     expect((await w.put(url.origin + other.pathname + url.search, body)).status).toBe(403);
     expect((await w.put(url.origin + '/mcp/upload/up_nothing' + url.search, body)).status).toBe(404);

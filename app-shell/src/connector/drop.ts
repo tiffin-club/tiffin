@@ -6,6 +6,8 @@
  * kept at once and the upload's call is made on the runs queue, so it goes up though they leave the page; how it went is
  * kept here for the upload's day, past the upload itself, so the link opened again leads to the page it made.
  */
+import { same } from '../safety/same.js';
+
 export type Kind = 'html' | 'asset' | 'bundle';
 export type State =
   | { state: 'open' }
@@ -28,7 +30,7 @@ export async function wentOf(r2: R2Bucket, id: string, key: string, now: number)
   const o = await r2.get(DROPS + id);
   if (!o) return null;
   const r = JSON.parse(await o.text()) as Record_;
-  if (r.key !== key) return null;
+  if (!same(r.key, key)) return null;
   return r.went.state === 'playing' && now - r.went.at > PLAYING_MS ? { state: 'back', said: 'It took too long to play. Send it again.' } : r.went;
 }
 export const keepWent = async (r2: R2Bucket, id: string, key: string, went: State): Promise<void> => {

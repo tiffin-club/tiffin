@@ -36,6 +36,7 @@ describe('a person taken from one twin to the other', () => {
   it('is not, by a code made up, late, or opened on another origin or from another site', async () => {
     const w = await world(), url = async () => ((await (await hand(w)).json()) as { url: string }).url;
     expect(went(await open(w, `${HOSTS.hermes}/auth/handoff?code=${'x'.repeat(32)}`))).toEqual(FAILED);
+    expect(went(await open(w, `${HOSTS.hermes}/auth/handoff?code=short`))).toEqual(FAILED);
     expect(went(await open(w, `${HOSTS.hermes}/auth/handoff`))).toEqual(FAILED);
     const elsewhere = await url();
     expect(went(await open(w, elsewhere, 'staging'))).toEqual([302, `${HOSTS.staging}/?auth_error=HANDOFF`, null]);

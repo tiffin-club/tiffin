@@ -1,3 +1,5 @@
+import { same } from './safety/same.js';
+
 /*
  * Staging runs open, as production does: a person starts with Google sign-in in the app, never at a phrase door
  *. Only search engines are kept out of the twin, by a noindex on every answer from an origin that is
@@ -34,13 +36,6 @@ export function twin(r: Response, env: GateEnv): Response {
 }
 
 const KEY_MIN = 32;
-
-/** Compared in time that does not depend on where the two first differ. */
-function same(a: string, b: string): boolean {
-  let d = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return d === 0;
-}
 
 export const testLoginOn = (env: GateEnv, key = ''): boolean => {
   if (env.APP_ORIGIN === PRODUCTION) return false;
