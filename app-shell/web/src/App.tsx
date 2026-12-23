@@ -8,7 +8,7 @@ import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
-import { FRONT_MS, SPLASH_MS, splash } from './splash.js';
+import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import { GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -371,7 +371,7 @@ export function App(): JSX.Element {
     if (!loaded) return;
     const want = wanted.current;
     if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: bayOf(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
-    lift.current?.now();
+    lift.current?.after(pictured(featured?.cover));
   }, [loaded]);
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.

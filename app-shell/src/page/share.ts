@@ -8,6 +8,12 @@ const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
 const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+") content="[^"]*">\n?/g;
 
+/** Dark ink on a light colour, white on a dark one: the app's own rule (web/src/badge.ts inkOn). */
+const inkOn = (hex: string): string => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
+};
+
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
@@ -32,6 +38,12 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     // The front is a phone's shot: on a wide screen it stands at its own shape in the middle, on the page's colour, not blown up to the width.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
     lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } html[data-arrive='page'] #opening img { display: none; }</style>`);
+  }
+  // With no front, its name on its colour, as the app shows it while it waits (web/src/ready.ts): never a black screen.
+  else {
+    const ground = r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#101010';
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; color: ${inkOn(ground)}; } html[data-arrive='page'] #opening { place-content: center start; padding: 0 28px; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    html = html.replace('<div id="opening">', () => `<div id="opening"><b>${esc(r.title)}</b>`);
   }
   return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

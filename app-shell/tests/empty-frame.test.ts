@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { sharedShell } from '../src/page/share.js';
+import { PICTURE_MS, SPLASH_MS, pictured, splash } from '../web/src/splash.js';
+
+/*
+ * CONTENT_BOUNDARY.md, what the platform owes the page: it never shows an empty frame while a page loads. On 12-23 a first visit
+ * lifted the mark the moment the feed answered, so the first work stood as one flat colour until its picture came; a visit after
+ * that stood on the colour for 4 s; and a work with no picture was one flat colour (or black, by its link) until it drew.
+ */
+const src = (f: string): string => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
+
+describe('the mark gives way to the first work\'s picture, not to an empty card', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('holds until the picture is in', async () => {
+    const lift = vi.fn(), s = splash(lift); let come = (): void => undefined;
+    s.after(pictured('/cover.jpg', () => new Promise<void>((r) => { come = r; })));
+    await vi.advanceTimersByTimeAsync(PICTURE_MS - 1);
+    expect(lift).not.toHaveBeenCalled();
+    come(); await vi.advanceTimersByTimeAsync(0);
+    expect(lift).toHaveBeenCalledTimes(1);
+  });
+  it('never longer than PICTURE_MS for a picture that does not come, even past the mark\'s own time', async () => {
+    const lift = vi.fn(), s = splash(lift);
+    await vi.advanceTimersByTimeAsync(SPLASH_MS - 100);
+    s.after(pictured('/cover.jpg', () => new Promise<void>(() => undefined)));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(lift).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(PICTURE_MS);
+    expect(lift).toHaveBeenCalledTimes(1);
+    expect(PICTURE_MS).toBeLessThanOrEqual(1500);
+  });
+  it('lifts at once for a work with no picture, or one that fails to load', async () => {
+    for (const p of [pictured(undefined), pictured('/x.jpg', () => Promise.reject(new Error('404')))]) {
+      const lift = vi.fn(); splash(lift).after(p); await vi.advanceTimersByTimeAsync(0);
+      expect(lift).toHaveBeenCalledTimes(1);
+    }
+  });
+  it('is what the app waits for', () => { expect(src('src/App.tsx')).toMatch(/lift\.current\?\.after\(pictured\(featured\?\.cover\)\)/); });
+});
+
+describe('a page with no picture is never an empty frame', () => {
+  const row = (title: string, color: string | null) => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', link_gen: 1, lounge_at: 1, title, subtitle: null, cover: null, color });
+  const db = (r: object) => ({ prepare: () => ({ bind: () => ({ first: async () => r }) }) }) as unknown as D1Database;
+  const shell = (title: string, color: string | null) => sharedShell(src('index.html'), db(row(title, color)), 'pg_1f655k1g006y3h4v6e', 'https://staging.tiffin.club', '', async () => true);
+  it('by its link, from the shell itself', async () => {
+    const html = (await shell('Lit Room', '#e9e4da'))!;
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #e9e4da; color: #1c1c1e; \}/);
+    expect(html).toContain('<b>Lit Room</b>');
+  });
+  it('its name is words, never markup', async () => {
+    const html = (await shell('</div><script>alert(1)</script>', '#101010'))!;
+    expect(html).not.toContain('<script>alert(1)');
+    expect(html).toContain('&lt;script&gt;alert(1)');
+  });
+  it('on the stage and in the Lounge, where its name already stands at the foot, a light breathes on it', () => {
+    expect(src('src/Pages.tsx')).toMatch(/className="wait"[^\n]*data-bare=\{current\.cover \? undefined : ''\}/);
+    expect(src('src/Strip.tsx')).toMatch(/data-bare=\{hero && !p\.cover \? '' : undefined\}/);
+    expect(src('src/styles.css')).toMatch(/prefers-reduced-motion: no-preference\) \{ \.slot\[data-bare\]/);
+  });
+});
