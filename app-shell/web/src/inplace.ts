@@ -1,22 +1,34 @@
 /*
  * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
- * next tiffin down is loaded and held, so it is ready when the turn comes; every other card stays a poster. A page drawn
- * crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
+ * next tiffin down is loaded and held, and on a wide stage the one before too, so it is there, drawn, as the turn begins;
+ * every other card stays a poster. A page drawn crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
  */
 
-/** How far a card is from the screen: 0 on it, 1 next down (loaded, held), 2 and more poster only. */
+/** The work just above the one on screen: held as the next is, after it, where the stage has room for it (liveOf's `reach`). */
+export const BEHIND = 1.5;
+
+/** How far a card is from the screen: 0 on it, 1 next down (loaded, held), BEHIND the one before it, 2 and more poster only. */
 export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): number {
   if (rel === 0) return parent;
-  return parent + (rel === 1 && way === 'down' ? 1 : 2);
+  return parent + (way === 'across' ? 2 : rel === 1 ? 1 : BEHIND);
 }
+
+/** How far pages are held: a phone keeps the next alone, a tablet or a computer the one before too, so a way back loads nothing (owner 12-23). */
+export const reachOf = (wide: boolean): number => (wide ? BEHIND : 1);
+
+/**
+ * How long a page held and never played yet runs after it says it drew, before it is paused: 'ready' comes two frames in
+ * (bridge.client.js), when a 3D page may have drawn nothing, and paused there it would stand empty as it comes in. A cover is shot at 1.5 s.
+ */
+export const WARM_MS = 1200;
 
 /**
  * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
  * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
  * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
  */
-export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
-  if (still || staged > 1) return null;
+export function liveOf(staged: number, quiet: boolean, still: boolean, reach = 1): 'live' | 'held' | null {
+  if (still || staged > reach) return null;
   return staged === 0 && !quiet ? 'live' : 'held';
 }
 
