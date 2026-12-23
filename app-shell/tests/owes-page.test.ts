@@ -33,6 +33,10 @@ describe('a Lounge card\'s name makes room for the page', () => {
     expect(captionOf([caption], [{ x: 16, y: 100, w: 100, h: 60 }], false)).toBe('stays');
     expect(lies(caption, [{ x: 20, y: 740, w: 200, h: 20 }])).toBe(false);
   });
+  it('never says a name beside the page saying it: that one goes at once, while a caption that goes whole is read first', () => {
+    const fx = read('web/src/InPlace.tsx');
+    expect(fx).toMatch(/if \(own === 'all' && !read && slot\.dataset\.own !== 'stays'\) return;\s+slot\.dataset\.own = own;/);
+  });
   it('takes only boxes of numbers from the page', () => {
     expect(wordsOf([[1, 2, 3, 4], ['1', 2, 3, 4], [Number.NaN, 0, 1, 1], null, [5, 6]], 10, 20)).toEqual([{ x: 11, y: 22, w: 3, h: 4 }]);
     expect(wordsOf('no')).toEqual([]);
