@@ -9,7 +9,7 @@ import { titleParts } from './titleparts.js';
 /** The header's way back after Focus (styles.css `.app[data-focus] .header`, 360 ms), and a little. */
 const HEADER_BACK_MS = 420;
 
-/** How long a card's name stands over its page before it makes room, where it lies on the page's words or says a name the page says. */
+/** How long a card's name stands over its page before it makes room, where it lies on the page's words. */
 export const CAPTION_FOR = 2600;
 
 /** The box the card's name, its maker and the header leave free of a card's page. */
@@ -67,8 +67,8 @@ export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageI
     return () => removeEventListener('message', on);
   }, [run, p.id]);
   // What the platform owes the page (CONTENT_BOUNDARY.md): the card's name never lies on the page's words, nor says a name the
-  // page says. The page tells where its words are; the name stands long enough to be read, on a shade that keeps it off them,
-  // then makes room (styles.css data-own). The tap that brings the card's rail brings it back (Strip.tsx `picked`).
+  // page says. The page tells where its words are; a caption that lies on them stands long enough to be read, on a shade that keeps
+  // it off them, then makes room; a name the page says itself goes at once (styles.css data-own). The tap that brings the card's rail brings it back (Strip.tsx `picked`).
   const [over, setOver] = useState<{ at: unknown; named: boolean } | null>(null), [read, setRead] = useState(false);
   const plays = run === 'live' && shown && !mine;
   useEffect(() => { if (staged !== 0) { setOver(null); setRead(false); } }, [staged]);
@@ -80,8 +80,11 @@ export function InPlace({ p, quiet, wait = false, onDrawn, onStage }: { p: PageI
   }, [plays, p.title]);
   useLayoutEffect(() => {
     const slot = frame.current?.parentElement;
-    if (!slot || !over || (!read && slot.dataset.own === undefined && captionOf(marksIn(slot), wordsOf(over.at), over.named) !== 'stays')) return;
-    slot.dataset.own = captionOf(marksIn(slot), wordsOf(over.at), over.named);
+    if (!slot || !over) return;
+    const own = captionOf(marksIn(slot), wordsOf(over.at), over.named);
+    // Only a caption that goes whole is given its time to be read: a name the page says is being read there already.
+    if (own === 'all' && !read && slot.dataset.own !== 'stays') return;
+    slot.dataset.own = own;
   }, [over, read]);
   useEffect(() => () => { const slot = anchor.current?.parentElement ?? frame.current?.parentElement; if (slot) delete slot.dataset.own; }, []);
   useEffect(() => { if (!over) delete frame.current?.parentElement?.dataset.own; }, [over]);

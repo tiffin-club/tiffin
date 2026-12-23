@@ -3,7 +3,7 @@ import { chaptersOf, type PageInfo, type Sheet } from './api.js';
 import { cardOf, dotsOf, gridOf } from './shelves.js';
 import { faceOf } from './badge.js';
 import { backCloses } from './opener.js';
-import { Back } from './icons.js';
+import { Back, Find } from './icons.js';
 
 /*
  * Cards of tiffins and of chapters, and the one grid that lays them out: a long shelf of Mine's and a tiffin's chapters in
@@ -62,8 +62,8 @@ export function Laid({ tr, name, count, page, known, marked, looked, onOpen, hea
 }
 
 /** Every card of a shelf or a tiffin, as pages of a grid that fits the screen (shelves.ts gridOf), one page across at a time. */
-export function Grid({ name, count, list, start, works = false, under = false, head: extra, foot, awake, here, onBack }: {
-  name: string; count?: number; /** Null: its place, until it comes. */ list: (Card | null)[];
+export function Grid({ name, count, list, start, works = false, under = false, head: extra, foot, awake, here, onBack, find }: {
+  name: string; /** Its name is a field: the grid holds what is asked for there. */ find?: { asked: string; onAsk: (asked: string) => void }; count?: number; /** Null: its place, until it comes. */ list: (Card | null)[];
   /** The card to open at, by its place: its page is turned to, again whenever it changes. */
   start?: number;
   /** Chapters, whose names take two lines; else tiffins. */
@@ -73,7 +73,7 @@ export function Grid({ name, count, list, start, works = false, under = false, h
   /** Another grid lies over this one. */
   under?: boolean; awake: boolean; here: boolean; onBack: () => void;
 }): JSX.Element {
-  const box = useRef<HTMLDivElement>(null), head = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null), head = useRef<HTMLButtonElement>(null), field = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [at, setAt] = useState(0);
   useLayoutEffect(() => {
@@ -103,6 +103,8 @@ export function Grid({ name, count, list, start, works = false, under = false, h
     if (!awake || under) return;
     const key = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') { e.stopImmediatePropagation(); onBack(); }
+      // The field keeps its own arrows.
+      else if (e.target === field.current) return;
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); turn.current(now.current + (e.key === 'ArrowRight' ? 1 : -1)); }
     };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
@@ -111,11 +113,13 @@ export function Grid({ name, count, list, start, works = false, under = false, h
   // The keyboard goes in with the grid, and back to the card that opened it.
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
-    head.current?.focus({ preventScroll: true });
+    (field.current ?? head.current)?.focus({ preventScroll: true });
     return () => was?.focus?.({ preventScroll: true });
   }, []);
   return <section className="mgrid" aria-label={name} data-works={works ? '' : undefined} inert={under}>
-    <h2 className="mgrid-head"><button ref={head} className="mgrid-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button><span className="mgrid-name">{name}</span>{count !== undefined && <span className="cover-n">{count}</span>}{extra}</h2>
+    <h2 className="mgrid-head"><button ref={head} className="mgrid-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button>{find
+      ? <form className="mgrid-find" role="search" onSubmit={(e) => { e.preventDefault(); field.current?.blur(); }}><Find /><input ref={field} type="search" aria-label={name} value={find.asked} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => { find.onAsk(e.currentTarget.value); if (box.current) box.current.scrollLeft = 0; setAt(0); }} /></form>
+      : <span className="mgrid-name">{name}</span>}{count !== undefined && <span className="cover-n">{count}</span>}{extra}</h2>
     <div className="mgrid-pages" ref={box} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
       {size.w > 0 && pages.map((page, i) => <div key={i} className="mgrid-page" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, ${cardOf(size.w - 24, cols, below)}px))` }}>
         {/* Only the page shown and those beside it: a long tiffin's pictures are fetched as they are turned to. */}

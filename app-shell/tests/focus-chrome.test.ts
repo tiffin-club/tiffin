@@ -9,12 +9,14 @@ import { describe, expect, it } from 'vitest';
  */
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const bridge = read('../src/play/bridge.client.js');
+/** The page on stage says it is a game. */
+let game = false;
 const tapCode = bridge.slice(bridge.indexOf('var tx = 0, ty = 0, tt = -1;'), bridge.indexOf('// Esc the work did not use'));
 
 function press(steps: [string, Record<string, unknown>][]): unknown[] {
   const said: unknown[] = [];
   const on: Record<string, (e: unknown) => void> = {};
-  runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, setTimeout: () => 0 });
+  runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, played: () => game, atTop: (y: number) => y < 48, setTimeout: () => 0 });
   for (const [type, e] of steps) on[type]?.({ isPrimary: true, ...e });
   return said;
 }
@@ -36,7 +38,7 @@ describe('a tap on a control of the page is the page\'s alone (review 12-23: the
   const el = (tag: string, w: number, h: number, parent: unknown = body, cursor = 'auto') => ({ nodeType: 1, tag, cursor, parentElement: parent, isContentEditable: false, getBoundingClientRect: () => ({ width: w, height: h }), matches: (q: string) => q.split(',').includes(tag) });
   const tapOn = (target: unknown): unknown[] => {
     const said: unknown[] = [], on: Record<string, (e: unknown) => void> = {};
-    runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, setTimeout: () => 0, innerWidth: 390, innerHeight: 844, document: { body, documentElement: {} }, getComputedStyle: (e: { cursor: string }) => ({ cursor: e.cursor }) });
+    runInNewContext(tapCode, { say: (m: unknown) => said.push(m), addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, words: () => {}, played: () => game, atTop: (y: number) => y < 48, setTimeout: () => 0, innerWidth: 390, innerHeight: 844, document: { body, documentElement: {} }, getComputedStyle: (e: { cursor: string }) => ({ cursor: e.cursor }) });
     for (const [t, timeStamp] of [['pointerdown', 0], ['pointerup', 90]] as const) on[t]?.({ isPrimary: true, clientX: 100, clientY: 100, timeStamp, target, pointerType: 'touch' });
     return said;
   };
@@ -52,6 +54,17 @@ describe('a tap on a control of the page is the page\'s alone (review 12-23: the
   });
 });
 
+describe('a game being played has the screen alone (owner 12-23: "작품설명때문에 게임에 몰입안됨")', () => {
+  const at = (y: number): unknown[] => press([['pointerdown', { clientX: 100, clientY: y, timeStamp: 0 }], ['pointerup', { clientX: 100, clientY: y, timeStamp: 90, pointerType: 'touch' }]]);
+  it('a tap in it is its own, and one at its top edge brings the marks', () => {
+    game = true;
+    try { expect(at(400)).toEqual([]); expect(at(20)).toEqual([{ tiffin: 'tap', touch: true }]); } finally { game = false; }
+  });
+  it('the person\'s own work is not described to them, nor a game once it has been played', () => {
+    expect(read('../web/src/App.tsx')).toMatch(/<Place page=\{own \|\| begun === page\.id \? \{ \.\.\.page, subtitle: undefined, maker: undefined \} : toldOf\(page\)\}/);
+  });
+});
+
 describe('in Focus the rail and ✕ are away until that tap', () => {
   const app = read('../web/src/App.tsx');
   const pages = read('../web/src/Pages.tsx');
@@ -59,15 +72,15 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
   it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open', () => {
     expect(app).toMatch(/data-chrome=\{focus && !chrome && !more && !said && !sheetOf \? 'off' : undefined\}/);
     // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
-    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); \}, \[focus\]\);/);
-    expect(app).toMatch(/if \(!chrome \|\| more \|\| said \|\| sheetOf\) return;\s*\/\/[^\n]*\s*const t = setTimeout\(\(\) => \{ came\.current = false; setChrome\(false\); \}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); playing\.current = null; setBegun\(null\); \}, \[focus\]\);/);
+    expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
     // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
-    expect(app).toMatch(/onTap=\{\(touch\) => setChrome\(\(on\) => !\(touch && on\)\)\}/);
+    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
   it('brings it on the page\'s tap or a mouse over the page, in Focus only', () => {
     expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(m\.touch === true\); return; \}/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(false\); \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\) && m\.quiet !== true\) tapRef\.current\?\.\(false\); \}/);
   });
   it('hides rail and ✕ so they take no touch, and shows what the keyboard reaches', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail, \.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: 0; pointer-events: none;/);
