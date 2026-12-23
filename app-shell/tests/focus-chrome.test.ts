@@ -90,7 +90,7 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
     expect(app).toMatch(/data-chrome=\{focus && !chrome && !more && !said && !sheetOf \? 'off' : undefined\}/);
     // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
     expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); playing\.current = null; setBegun\(null\); \}, \[focus\]\);/);
-    expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
+    expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\/\/[^\n]*\n\s*t = window\.setTimeout\(gone, CHROME_FOR\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
     // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
     expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);

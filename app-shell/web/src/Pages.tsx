@@ -575,6 +575,8 @@ export function Pages({ axis, pages, at, onAt, covered, onFirst, flip, turning =
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        // Told it is in Focus as it draws, not only once loaded: a game still fetching heard its first presses as taps for the app's marks (12-23).
+        if (id && focusRef.current && e.source === win()) (e.source as Window).postMessage({ tiffin: 'inside', on: true }, '*');
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }
         return;
       }

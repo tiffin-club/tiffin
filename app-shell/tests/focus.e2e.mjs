@@ -57,6 +57,29 @@ const marksOf = (p) => p.evaluate(() => Object.fromEntries(Object.entries({ rail
 const browser = await chromium.launch();
 try {
   await up();
+  // 0. A heavy game (staging, 12-23): drawn while it still fetches, its first press is already the game's, and brings nothing of the
+  //    app's; and marks called again in the very moment they go are counted once more, and go.
+  {
+    const c = await browser.newContext({ ...devices['iPhone 14'] }); await fixtures(c);
+    await c.route(BASE + '/slow.png', async (r) => { await new Promise((ok) => setTimeout(ok, 9000)); await r.fulfill({ status: 404 }).catch(() => {}); });
+    await c.route(new RegExp('^' + BASE + '/play/pg_steer(\\?.*)?$'), (r) => r.fulfill({ body: readFileSync(new URL('./fixtures/pages/steer.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace('</body>', '<img src="/slow.png" alt=""></body>'), headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } }));
+    await c.addInitScript(() => {
+      if (window !== top) return;
+      const later = window.setTimeout.bind(window);
+      window.setTimeout = (f, ms, ...a) => later(() => { f(...a); if (window.__again && (ms === 3000 || ms === 5000)) { window.__again = false; dispatchEvent(new MessageEvent('message', { data: { tiffin: 'tap', touch: false }, source: document.querySelector('.player-stage iframe').contentWindow })); } }, ms);
+    });
+    const p = await c.newPage(), h = await hand(c, p);
+    await p.goto(BASE + '/?p=pg_steer', { waitUntil: 'commit' });
+    await p.waitForFunction(() => document.querySelector('.player-stage .wait')?.hasAttribute('data-gone'), null, { timeout: 8000 }).catch(() => fail('the heavy game never drew'));
+    await p.waitForTimeout(300);
+    // The first sends away what was said as it opened; the next would call it back, were the press not the game's.
+    for (const n of [1, 2]) { await h.tap(195, 420); await p.waitForTimeout(500); if ((await h.chrome()) !== 'off') fail(`press ${n} on a game still fetching left the app's marks over it`); }
+    await h.reveal();
+    await p.evaluate(() => { window.__again = true; });
+    await p.waitForFunction(() => !window.__again, null, { timeout: 8000 }).catch(() => fail('the marks\' time never ran out'));
+    await h.chromeOff('called again as they went, ');
+    await c.close();
+  }
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
   await fixtures(ctx);
   const app = await ctx.newPage();
