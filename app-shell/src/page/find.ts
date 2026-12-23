@@ -1,0 +1,39 @@
+import { quoted } from '../safety/outside.js';
+import { LOUNGE_SEARCHED, loungePages, loungeSince } from './bundle.js';
+import { placeOf } from './place.js';
+import type { Category } from './tags.js';
+
+/*
+ * The Lounge, searched for an agent (find_in_lounge, src/connector/mcp.ts): only the pages the Lounge lists here and now,
+ * by plain code over what each says of itself (its title, tiffin, line, category, tags and audience). What the person
+ * reported is not brought back to them. Every word that leaves here was written by someone else, so it leaves quoted.
+ */
+export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** tiffin picked it as a starter (remix.ts): it can be copied. */ template?: true }
+
+/** How many works one answer brings. */
+export const FOUND_MOST = 12;
+
+/** The words asked for, each without a plural's s, so "lamps" meets "lamp". */
+const wordsIn = (about: string): string[] => [...new Set(about.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 || /[^\x00-\x7f]/.test(w)).map((w) => (/^[a-z]{4,}s$/.test(w) && !w.endsWith('ss') ? w.slice(0, -1) : w)))];
+
+export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE_SINCE?: string }, person: string, origin: string, about: string, category?: Category): Promise<Found[]> {
+  const [pages, starters, reported] = await Promise.all([
+    loungePages(env.DB, placeOf(env), loungeSince(env), LOUNGE_SEARCHED),
+    env.DB.prepare('SELECT page_id FROM starter_pages').all<{ page_id: string }>(),
+    env.DB.prepare("SELECT page_id FROM marks WHERE person_id = ? AND kind = 'report'").bind(person).all<{ page_id: string }>(),
+  ]);
+  const template = new Set(starters.results.map((r) => r.page_id)), out = new Set(reported.results.map((r) => r.page_id)), words = wordsIn(about);
+  const score = (p: (typeof pages)[number]): number => {
+    // An English word is met where a word begins ("ring" is not in "string"); Korean and the like are written without that gap.
+    const has = (texts: (string | undefined)[], w: string): boolean => texts.some((t) => t && (/^[\x00-\x7f]+$/.test(w) ? new RegExp(`(?<![a-z0-9])${w}`, 'i').test(t) : t.toLowerCase().includes(w)));
+    return words.reduce((n, w) => n + (has([p.title], w) ? 5 : 0) + (has(p.feat?.tags ?? [], w) ? 3 : 0) + (has([p.tiffin], w) ? 2 : 0) + (has([p.feat?.cat, ...(p.feat?.aud ?? [])], w) ? 2 : 0) + (has([p.subtitle], w) ? 1 : 0), 0);
+  };
+  // The sort is stable, so works that match alike stay newest first.
+  return pages.filter((p) => !out.has(p.id) && (!category || p.feat?.cat === category))
+    .map((p) => ({ p, n: score(p) })).filter((x) => !words.length || x.n > 0).sort((a, b) => b.n - a.n).slice(0, FOUND_MOST)
+    .map(({ p }) => ({
+      page: p.id, title: quoted(p.title, 80), ...(p.subtitle ? { line: quoted(p.subtitle, 120) } : {}), ...(p.maker ? { maker: quoted(p.maker.name, 60) } : {}),
+      ...(p.feat?.cat ? { category: p.feat.cat } : {}), ...(p.feat?.tags ? { tags: p.feat.tags.map((t) => quoted(t, 32)) } : {}),
+      url: `${origin}/?p=${p.id}`, ...(p.cover ? { cover: origin + encodeURI(p.cover) } : {}), color: p.color, ...(template.has(p.id) ? { template: true as const } : {}),
+    }));
+}
