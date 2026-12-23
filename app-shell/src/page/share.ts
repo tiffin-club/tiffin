@@ -39,9 +39,10 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
     lines.push(`<link rel="preload" as="image" href="${front}">`);
-    // The front is a phone's shot: on a wide screen it stands at its own shape in the middle, on the page's colour, not blown up to the width.
+    // The front is a phone's shot: on a wide screen it lies out of focus over all of it, as in the app (styles.css), never a phone's shape that
+    // then turns into a wide page; with less motion it stands at its own shape in the middle, on the page's colour.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening { background-size: 0 0; overflow: hidden; } html[data-arrive='page'] #opening::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); } } html[data-arrive='page'] #opening img { display: none; }</style>`);
   }
   // With no front, its name on its colour, as the app shows it while it waits (web/src/ready.ts): never a black screen.
   else {

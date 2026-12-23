@@ -23,6 +23,9 @@ describe('the work on the Lounge\'s screen', () => {
   it('stands whole on its colour from 720 px, the turning sheet\'s print with it, and fills a phone', () => {
     expect(css).toMatch(/\.card \{[^}]*background: var\(--tint\) center top \/ cover no-repeat;/);
     expect(css).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\] \.card, \.leaf-back \{ background-size: contain; background-position: center; \} \}/);
+    // Where works play it only holds the place until the page has drawn: out of focus, with no phone's shape to change (owner 12-23).
+    expect(css).toMatch(/@media \(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.leaf-back \{ background-size: cover; \}\n  \.slot\[data-hero\] > \.card, \.pages \.wait \{ background-size: 0 0; overflow: hidden; \}\n  :is\([^)]*\)[^{]*::before \{[^}]*background-size: cover;[^}]*filter: blur\(48px\); \}/);
+    expect(readFileSync(new URL('../web/src/membrane.ts', import.meta.url), 'utf8')).toMatch(/\.card-live\[data-drawn\]'\) \|\| softIn\(el\) \? el\.parentElement : null/);
     // Said inline it would win over the rule above.
     expect(cardLook({ color: '#1b2a4a', cover: '/a.jpg' })).not.toHaveProperty('backgroundSize');
   });
