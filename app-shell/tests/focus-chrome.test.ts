@@ -60,6 +60,23 @@ describe('a game being played has the screen alone (owner 12-23: "작품설명�
     game = true;
     try { expect(at(400)).toEqual([]); expect(at(20)).toEqual([{ tiffin: 'tap', touch: true }]); } finally { game = false; }
   });
+  it('while the marks are away a grip at that edge says where they come from; it takes no touch', () => {
+    const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
+    expect(app).toContain('games.has(page.id) && <i className="focus-grip" aria-hidden="true" />');
+    expect(css).toMatch(/\.focus-grip \{[^}]*env\(safe-area-inset-top\)[^}]*pointer-events: none; opacity: 0;/);
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-grip \{ opacity: \.8;/);
+  });
+  it('an Escape the game keeps brings the marks, and one it does not leads out', () => {
+    const from = bridge.indexOf('var escaped = false;'), code = bridge.slice(from, bridge.indexOf('// Touch and a moving mouse', from));
+    const esc = (kept: boolean, playing = true): unknown[] => {
+      const said: unknown[] = [], later: (() => void)[] = []; let hear = (_: unknown): void => {};
+      const box = { say: (m: unknown) => said.push(m), played: () => playing, setTimeout: (f: () => void) => later.push(f), addEventListener: (_: string, f: (e: unknown) => void) => { hear = f; } };
+      runInNewContext(code, box); hear({ key: 'Escape' });
+      if (!kept) (box as unknown as { escaped: boolean }).escaped = true;
+      later.forEach((f) => f()); return said;
+    };
+    expect(esc(true)).toEqual([{ tiffin: 'tap' }]); expect(esc(false)).toEqual([]); expect(esc(true, false)).toEqual([]);
+  });
   it('the person\'s own work is not described to them, nor a game once it has been played', () => {
     expect(read('../web/src/App.tsx')).toMatch(/<Place page=\{own \|\| begun === page\.id \? \{ \.\.\.page, subtitle: undefined, maker: undefined \} : toldOf\(page\)\}/);
   });

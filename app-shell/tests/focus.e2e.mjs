@@ -182,8 +182,19 @@ try {
   if ((await heard()) <= h0) fail('a tap in focus did not reach the game');
   if ((await chrome()) !== 'off') fail('a tap in the game brought the app\'s marks over it');
   for (let i = 0; i < 6; i++) { await app.mouse.move(100 + i * 20, 300 + i * 10); await app.waitForTimeout(250); if ((await chrome()) !== 'off') fail('a mouse moving over the game brought the app\'s marks over it'); }
-  await tap(mid[0], 20); await app.waitForTimeout(500);
-  if ((await chrome()) !== 'on') fail('a tap at the game\'s top edge did not bring the rail and ✕');
+  // A grip at that edge says so while they are away (owner 12-23: how is the menu brought back?), and goes as they come.
+  const grip = () => app.evaluate(() => { const e = document.querySelector('.focus-grip'), r = e?.getBoundingClientRect(); return e ? { seen: Number(getComputedStyle(e).opacity) > 0.5, x: r.x + r.width / 2, y: r.y + r.height / 2 } : { seen: false }; });
+  const g = await grip();
+  if (!g.seen || Math.abs(g.x - 195) > 1 || g.y > 48) fail('no grip at the game\'s top edge while the marks are away: ' + JSON.stringify(g));
+  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f3-grip.png` });
+  await tap(g.x, g.y); await app.waitForTimeout(500);
+  if ((await chrome()) !== 'on') fail('a tap on the grip did not bring the rail and ✕');
+  if ((await grip()).seen) fail('the grip stayed with the marks up');
+  // An Escape the game keeps for itself (its pause) brings them too, and Focus stays.
+  await app.keyboard.press('ArrowRight'); await chromeOff();
+  await inside.evaluate(() => addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, once: true }));
+  await app.keyboard.press('Escape'); await app.waitForTimeout(300);
+  if (!(await focused()) || (await chrome()) !== 'on') fail('an Escape the game kept did not bring the rail and ✕');
   await app.keyboard.press('ArrowRight'); await app.waitForTimeout(100);
   if ((await chrome()) !== 'off') fail('the app\'s marks stayed over the game being played');
   await tap(mid[0], 20); await app.waitForTimeout(500);

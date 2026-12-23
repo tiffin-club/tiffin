@@ -45,7 +45,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
    They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
    A page that says it is a game (`tiffin-mode` `play`) has the screen alone while it is played (owner 12-23): the first press or
-   key sends them away at once, no tap or mouse on the game brings them, and its top edge does, by a tap or the mouse. What a
+   key sends them away at once, no tap or mouse on the game brings them, and its top edge does, by a tap or the mouse; a small grip stands there while they are away. An Escape the game
+   keeps for itself brings them too; one it does not leads out. What a
    work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
 5. **Leave.** `✕`, a pull down from the page's top edge, Escape or the system back: back on the strip where they were. Nothing
    ends it on its own.
