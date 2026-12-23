@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { challengeOf } from '../src/account/google.js';
 import { connector } from '../src/connector/routes.js';
+import { NAME } from '../src/model/persona.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
@@ -106,7 +107,14 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
     expect(hello.instructions).toMatch(/upload it with publish_page/);
     expect(hello.instructions).toMatch(/listed nowhere else[^.]*link[^.]*until the person stops/);
-    expect(hello.instructions).not.toMatch(/concierge|curator|keep_track/i);
+    // Owner 12-23: an app is told near the start that the name is a name and who it is;
+    // it is still handed no voice to speak in, and nothing on hold.
+    expect(hello.instructions.indexOf(NAME)).toBeGreaterThanOrEqual(0);
+    expect(hello.instructions.indexOf(NAME)).toBeLessThan(2048);
+    expect(NAME).toMatch(/never translated/);
+    expect(NAME).toMatch(/티핀/);
+    expect(NAME).toMatch(/concierge curator.*very young, very capable French gentleman/);
+    expect(hello.instructions).not.toMatch(/speak as|you are its|keep_track/i);
     // The curator's pages: an app publishes one into the person's tiffin, then keeps its data current.
     const page = (await call(rpc('tools/call', { name: 'publish_page', arguments: { subject: 'Banff trip', title: 'Banff, this week', html: floorPage('Banff'), assets: [{ name: 'dot.png', base64: 'iVBORw0KGgo=' }], cover: 'dot.png', data: { n: 1 } } }))).result;
     expect(page.isError).toBeUndefined();
