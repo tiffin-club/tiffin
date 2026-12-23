@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DIST = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? fileURLToPath(new URL('../dist', import.meta.url));
 const [W, H] = arg('size', '1400x876').split('x').map(Number), TURN = arg('turn', 'push'), SHOTS = arg('shots', ''), REPORT = process.argv.includes('--report');
-const BASE = 'https://lounge.test', SLOW_MS = 700, WIDE = W >= 720;
+const BASE = 'https://lounge.test', WIDE = W >= 720;
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const HUES = [205, 28, 150, 330, 262, 90, 0], IDS = HUES.map((_, i) => `pg_turn00000000${i}`);
@@ -26,7 +26,7 @@ const faults = [], fail = (m) => { faults.push(m); };
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true });
-let loads = 0; const asked = [];
+let loads = 0, SLOW_MS = 700; const asked = [];
 await ctx.route('**/*', async (r) => {
   const u = new URL(r.request().url());
   if (u.origin !== BASE) return r.abort();
@@ -90,14 +90,23 @@ const a = await turned();
 for (let k = 0; k < 3; k++) { await flick(1, 60); await sleep(90); }
 await sleep(1400);
 const quick = await turned() - a;
+// A page slow to come: on a wide stage its cover lies out of focus until then, never a phone's shape in the middle.
+SLOW_MS = 4000;
+await flick(1, 60); await sleep(90); await flick(1, 60); await sleep(90); const t1 = await app.evaluate(() => performance.now()); await flick(1, 60); await sleep(700);
+const held = await app.evaluate((q) => { const s = document.querySelector(q + ' .slot'), l = s.querySelector('.card-live'), c = s.querySelector('.card'); return { drawn: Boolean(l && getComputedStyle(l).opacity === '1'), soft: getComputedStyle(c, '::before').filter, size: getComputedStyle(c).backgroundSize }; }, ON);
+const waitGap = await app.evaluate((t) => { const f = window.__seen.filter((s) => s.t >= t); return Math.round(Math.max(...f.slice(1).map((s, k) => s.t - f[k].t))); }, t1);
+if (SHOTS) await app.screenshot({ path: join(SHOTS, '9-slow-page.png') });
+SLOW_MS = 700;
+await app.waitForSelector(ON + ' .card-live[data-drawn]', { timeout: 9000 }).catch(async () => fail('a slow page never came: ' + await app.evaluate((q) => JSON.stringify({ focus: Boolean(document.querySelector('.player-stage')), leaf: document.querySelector(q)?.outerHTML.slice(0, 900) }), ON)));
 // A slow press still takes the page on stage into Focus as it stands: the same frame, no load (inplace.ts take).
 await sleep(1200);
 const was = asked.length, mine = await onStage(), x = W / 2, y = H * .5;
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(500);
 const focus = await app.evaluate(() => Boolean(document.querySelector('.card-live[data-focus]'))), again = asked.slice(was).filter((id) => id === mine).length;
-console.table(rows); console.log(JSON.stringify({ size: `${W}x${H}`, turn: TURN, threeQuickFlicks: quick, focusTookTheFrame: focus, focusLoads: again, errors }));
+console.table(rows); console.log(JSON.stringify({ size: `${W}x${H}`, turn: TURN, threeQuickFlicks: quick, slowPage: held, waitGap, focusTookTheFrame: focus, focusLoads: again, errors }));
 await browser.close();
 if (errors.length) fail(errors.join('; '));
+if (WIDE && !held.drawn && !held.soft.startsWith('blur')) fail('a slow page: a phone\'s picture stood in the middle of a wide stage');
 if (quick !== 3) fail(`three quick flicks turned ${quick} works`);
 if (!focus || again) fail('a slow press did not take the page on stage into Focus as it stood');
 for (const r of rows) {

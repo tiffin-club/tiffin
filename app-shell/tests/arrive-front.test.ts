@@ -25,6 +25,8 @@ describe('a link to a page holds its front until the page has drawn', () => {
     const html = (await sharedShell(SHELL, db(row('front.jpg')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
     expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #050403 url\("[^"]+"\) center \/ cover no-repeat; \}/);
     expect(html).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-size: contain; \} \}/);
+    // Until the page has drawn it lies out of focus over the whole screen (owner 12-23); with less motion it stands whole.
+    expect(html).toMatch(/\(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening \{ background-size: 0 0; overflow: hidden; \} html\[data-arrive='page'\] #opening::before \{[^}]*url\("[^"]+"\) center \/ cover no-repeat; filter: blur\(48px\); \} \}/);
   });
 
   it('a colour that is not a plain hex is not written into the style', async () => {

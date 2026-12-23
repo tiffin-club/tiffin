@@ -1250,6 +1250,15 @@ body[data-player-full] { overflow: hidden; }
 /* On a screen wider than a phone a phone's picture stands whole on its colour, as Focus shows it while a page loads (.pages .wait):
    filling the width blew it up five times (owner 12-21, 1905 by 915). The sheet's print and membrane.ts lie the same way. */
 @media (min-width: 720px) { .slot[data-hero] .card, .leaf-back { background-size: contain; background-position: center; } }
+/* Where works play, that picture is only what stands until the page has drawn, and a phone's shape in the middle that then became a
+   wide page read as the wrong screen first (owner 12-23). It lies out of focus over the whole stage instead: the work's own light and
+   colours, and no shape to change. The paper's back fills the sheet, dimmed by its veil and not blurred: it is redrawn every frame of the
+   turn. With less motion the picture is the work itself, and stays whole and sharp. */
+@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .leaf-back { background-size: cover; }
+  .slot[data-hero] > .card, .pages .wait { background-size: 0 0; overflow: hidden; }
+  :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
+}
 .strip[data-pager] .shelf { display: contents; }
 .strip[data-pager] .shelf-name { display: none; }
 .strip[data-pager] .slot { height: 100%; }

@@ -171,8 +171,10 @@ function draw(s: Scene): void {
   g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
 }
 
-/** The card's slot when its page plays in place and is drawn: the canvas then lies over the page, and draws light alone. */
-const overOf = (el: HTMLElement): HTMLElement | null => (el.parentElement?.querySelector(':scope > .card-live[data-drawn]') ? el.parentElement : null);
+/** On a wide stage a card's picture lies out of focus (styles.css): the canvas has no such picture to bend. */
+const softIn = (el: HTMLElement): boolean => getComputedStyle(el, '::before').filter.startsWith('blur');
+/** The card's slot when its page plays in place and is drawn, or its picture is out of focus: the canvas then lies over it, and draws light alone. */
+const overOf = (el: HTMLElement): HTMLElement | null => (el.parentElement?.querySelector(':scope > .card-live[data-drawn]') || softIn(el) ? el.parentElement : null);
 
 /** What is drawing now: one at a time, a new one ends the last. */
 let live: { stop: () => void } | null = null;
