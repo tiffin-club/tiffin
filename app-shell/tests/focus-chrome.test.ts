@@ -88,9 +88,9 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   const css = read('../web/src/styles.css');
   it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open, and under the pause menu', () => {
     expect(app).toMatch(/data-chrome=\{focus && \(paused \|\| !chrome\) && !more && !said && !sheetOf \? 'off' : undefined\}/);
-    // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8).
-    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus\); playing\.current = null; setBegun\(null\); \}, \[focus\]\);/);
-    expect(app).toMatch(/came\.current = false; setChrome\(false\);\s*\/\/[^\n]*\n\s*t = window\.setTimeout\(gone, CHROME_FOR\);\s*\}, up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR\);/);
+    // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8). A link's arrival starts without them.
+    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus && !came\.current\); playing\.current = null; setBegun\(null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
+    expect(app).toMatch(/setChrome\(false\);\s*\/\/[^\n]*\n\s*t = window\.setTimeout\(gone, CHROME_FOR\);\s*\}, up !== page\?\.id \? CHROME_WAIT : CHROME_FOR\);/);
     // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
     expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);

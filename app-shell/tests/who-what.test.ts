@@ -64,9 +64,10 @@ describe('the foot of Focus says it', () => {
     expect(place({ tiffin: 'Paper' })).toMatch(/<em>Paper<\/em>/);
     expect(place({ maker: { name: 'Kiwon', picture: '' } })).not.toMatch(/<p>/);
   });
-  it('is counted from when the work is there to be seen, and longer the first time a link brings someone', () => {
+  it('is counted from when the work is there to be seen, and waits for a tap the first time a link brings someone', () => {
     const app = read('src/App.tsx');
-    expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : came\.current \? CHROME_FIRST : CHROME_FOR/);
+    expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
+    expect(app).toMatch(/if \(focus && !came\.current\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
     expect(app).toMatch(/\{focus && page && !closed && <Place page=\{[^\n]*?toldOf\(page\)\}/);
   });
 });
@@ -81,7 +82,7 @@ it('Details leads with the work\'s line', () => {
 describe('tiffin tells someone new what it is, once', () => {
   it('in its own words, signed out only, and it goes with the first touch', () => {
     const app = read('src/App.tsx');
-    expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && !closed/);
+    expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && !closed[^\n]*&& sharedPage === null;/);
     expect(app).toMatch(/passing: true, title: 'Hello people\.', line: 'Upload your things to share with the others via MCP\.'/);
     expect(app).toMatch(/localStorage\.setItem\(GREETED, '1'\); notify\(/);
   });

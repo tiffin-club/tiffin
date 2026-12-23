@@ -65,8 +65,6 @@ import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf
 export const VIEWED_AFTER = 2000;
 /** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
 export const CHROME_FOR = 3000;
-/** The first time, for whoever came by a link: long enough to read what the work is and who made it. */
-export const CHROME_FIRST = 5000;
 /** Someone new is told what tiffin is once (`greets`). */
 const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
 /** A page that never says it drew holds them no longer than this. */
@@ -488,13 +486,14 @@ export function App(): JSX.Element {
       const mark = document.getElementById('opening');
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
-      window.setTimeout(() => mark?.remove(), 400);
+      window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 400);
     }, fronted() ? FRONT_MS : SPLASH_MS);
     // The kept Lounge is drawn already: nothing to wait for.
     if (lounge.length) lift.current.now();
     return () => lift.current?.cancel();
   }, []);
-  const first = useCallback(() => lift.current?.now(), []);
+  // A link's front stays until its work has drawn (below), not only loaded; any other mark goes on the first frame.
+  const first = useCallback(() => { if (!fronted()) lift.current?.now(); }, []);
   // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).
   const opened = useRef<string | null>(null), calm = useRef(true);
   calm.current = quietFor({ focus, curtain, profile: Boolean(profile), sheet: more || said || sheetOf });
@@ -584,7 +583,8 @@ export function App(): JSX.Element {
   // In Focus the page has the screen alone (owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트"): the rail and ✕ are
   // away until a short tap on the page (or a mouse over it) brings them, and they go again 3 s later, unless a sheet of
   // theirs is open. Tab reaches them still (styles.css shows what holds the keyboard's focus); Esc, back and a pull down lead out.
-  // Entering Focus shows them first, for those 3 s (audit 2, P1-8): a link's first visitor sees the way out and the rail once.
+  // Entering Focus shows them first, for those 3 s (audit 2, P1-8). Not for whoever a link brought (owner 12-24): their first
+  // screen is the work alone, with the faint ✕ and ⋯ as the way out and the way to the rest.
   const [chrome, setChrome] = useState(false);
   /** Whether they were called by a tap; else they came by themselves, as a work was opened or turned to. */
   const [called, setCalled] = useState(false);
@@ -597,24 +597,29 @@ export function App(): JSX.Element {
   const [begun, setBegun] = useState<string | null>(null), playing = useRef<string | null>(null);
   /** The pages that say they are games: over one, a grip at the top edge says where the app's marks come from (owner 12-23). */
   const [games, setGames] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => { setChrome(focus); playing.current = null; setBegun(null); }, [focus]);
+  useEffect(() => { setChrome(focus && !came.current); playing.current = null; setBegun(null); return () => { if (focus) came.current = false; }; }, [focus]);
+  // Turned on from the work the link brought, the marks come as for anyone.
+  useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);
   // Gone on to another tiffin, its name shows; a turn by a button keeps the buttons there for the next.
-  useEffect(() => { if (focus) setChrome(true); }, [page?.tr]);
+  useEffect(() => { if (focus && !came.current) setChrome(true); }, [page?.tr]);
+  // The link's front is the lid of its box: it lifts off once the work under it has drawn (index.html #opening.lid).
+  useEffect(() => { if (up === null || up !== sharedPage || !fronted()) return; document.getElementById('opening')?.classList.add('lid'); lift.current?.now(); }, [up]);
   useEffect(() => {
     if (!chrome || more || said || sheetOf) return;
     // Counted from when the page is there to be seen: while it loads, what it is stands with its cover.
     let t = window.setTimeout(function gone() {
       // Not from under the mouse on its way to one of them.
       if (matchMedia('(hover: hover)').matches && document.querySelector('.rail:hover, .place:hover, .focus-exit:hover')) { t = window.setTimeout(gone, 500); return; }
-      came.current = false; setChrome(false);
+      setChrome(false);
       // Called again in this same breath they stay up, and nothing here is counted anew: so it goes on counting until they are gone.
       t = window.setTimeout(gone, CHROME_FOR);
-    }, up !== page?.id ? CHROME_WAIT : came.current ? CHROME_FIRST : CHROME_FOR);
+    }, up !== page?.id ? CHROME_WAIT : CHROME_FOR);
     return () => clearTimeout(t);
   }, [chrome, more, said, sheetOf, page?.id, up]);
   // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
   // is on its way: what time there is to read it in is the wait's. It goes by itself or with the first touch, and a tap on it opens where their agents connect.
-  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile;
+  // Not over a work a link brought (owner 12-24): that screen is the work's.
+  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && sharedPage === null;
   useEffect(() => {
     if (!greets || localStorage.getItem(GREETED)) return;
     const t = setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);

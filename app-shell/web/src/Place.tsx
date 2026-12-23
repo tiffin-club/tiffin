@@ -1,10 +1,16 @@
-import type { JSX, ReactNode } from 'react';
+import { useState, type JSX, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
-import { faceOf } from './badge.js';
 import { Back } from './icons.js';
 
 /** Where a turn leads: the chapter beside, or, across a tiffin's end, another tiffin's page, which shows its face. */
 export type Beside = { title: string; tiffin?: { name: string; color: string; cover?: string } };
+
+/* Another tiffin's picture, once it is in. One with no picture, or not here yet, leaves no box: its colour alone read as a
+ * black hole in the card (owner 12-24). */
+function Face({ src }: { src: string }): JSX.Element {
+  const [here, setHere] = useState(false);
+  return <img src={src} alt="" hidden={!here} onLoad={() => setHere(true)} />;
+}
 
 /*
  * Where the page playing stands, and the ways on from it (owner 12-22: 38 nameless segments along the top said neither which
@@ -23,7 +29,7 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
   const way = (to: Beside | null, step: 1 | -1): JSX.Element => {
     const label = to ? `${step < 0 ? 'Previous' : 'Next'}${to.tiffin ? ' tiffin' : ''}: ${to.tiffin?.name ?? to.title}` : '';
     return <button className="place-way tap" type="button" data-step={step} disabled={!to} aria-label={label || (step < 0 ? 'Previous' : 'Next')} title={label || undefined} onClick={() => onTurn(step)}>
-      <Back />{to?.tiffin && <i style={faceOf(to.tiffin, '').look} />}
+      <Back />{to?.tiffin?.cover && <Face key={to.tiffin.cover} src={to.tiffin.cover} />}
     </button>;
   };
   // Its tiffin is named only where that is another name than its own.
