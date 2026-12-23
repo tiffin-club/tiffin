@@ -69,6 +69,13 @@ const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/appl
 const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
+/** A plugin's file as it goes out, with the public hardening; not found where there is none. */
+function hardened(r: Response | null): Response {
+  const out = r ?? new Response('Not found', { status: 404 });
+  for (const [k, v] of Object.entries(PUBLIC)) out.headers.set(k, v);
+  return out;
+}
+
 /** What the worker is given. Production sets none of the staging names. */
 export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
@@ -135,9 +142,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (url.pathname.startsWith('/play/')) return new Response('Not found', { status: 404 });
   // The Hermes plugin and its installer (src/hermes/gateway.ts): curl -fsSL <origin>/hermes/install.sh | sh
-  if (url.pathname.startsWith('/hermes/')) return hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname) ?? new Response('Not found', { status: 404 });
+  if (url.pathname.startsWith('/hermes/')) return hardened(hermesFiles(env.APP_ORIGIN ?? url.origin, url.pathname));
   // The Claude Code plugin and its installer, on hermes alone (src/claude/serve.ts): curl -fsSL <origin>/claude/install.sh | sh
-  if (url.pathname.startsWith('/claude/')) return claudeFiles(env, url.pathname) ?? new Response('Not found', { status: 404 });
+  if (url.pathname.startsWith('/claude/')) return hardened(claudeFiles(env, url.pathname));
   // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
   if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
