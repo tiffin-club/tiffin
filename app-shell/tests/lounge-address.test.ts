@@ -23,7 +23,7 @@ describe('a reload opens the Lounge where it stood', () => {
   });
   it('the app holds it from the first load on, until they turn from it', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/const held = useRef<string \| null>\(stoodAt\);/);
+    expect(app).toMatch(/const held = useRef<string \| null>\(stoodAt \?\? sharedPage\);/);
     expect(app).toMatch(/held\.current = stay\.current \?\? /);
     expect(app).toMatch(/: loungeAddress\(stand, turned\.current\);/);
   });

@@ -62,13 +62,14 @@
     document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < WORDS_MOST + 40) add(el, [el.getBoundingClientRect()]); });
     say({ tiffin: "words", at: at, named: !!called && large.indexOf(called) >= 0 });
   }
-  // Once the page stands in Focus, again when what it opens with has settled, and before a touch brings the app's marks back.
+  // Once the page stands in Focus, often while the app's marks are up as it opens (a page puts another screen in the first
+  // one's place, and they stood where that one had room), and before a touch brings them back.
   function wordsSoon() {
-    [60, 900, 2400, 6000, 12000].forEach(function(ms) { setTimeout(words, ms); });
+    [60, 500, 900, 1500, 2100, 2700, 3300, 3900, 4500, 6000, 8000, 12000].forEach(function(ms) { setTimeout(function() { if (Date.now() - wordsAt > 250) words(); }, ms); });
   }
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data) return;
-    if (e.data.tiffin === "named" && typeof e.data.title === "string") { called = plain(e.data.title); wordsSoon(); }
+    if (e.data.tiffin === "named" && typeof e.data.title === "string") { called = plain(e.data.title); wordsAt = 0; wordsSoon(); }
     else if (/^(safe|shown|inside)$/.test(e.data.tiffin)) wordsSoon();
   });
   ["pointerdown", "pointermove"].forEach(function(k) {

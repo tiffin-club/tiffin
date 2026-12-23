@@ -107,8 +107,8 @@ describe('the menu', () => {
   });
   it('Escape opens it, never leaves; back closes it; a finger has a button for it', () => {
     expect(app).toMatch(/setColumn\(false\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
-    expect(app).toMatch(/sheet\.current = paused \|\| more \|\| said \|\| sheetOf;/);
-    expect(app).toMatch(/backCloses\(\(\) => setPausedOn\(null\)\)/);
+    expect(app).toMatch(/sheet\.current = paused \|\| more /);
+    expect(read('../web/src/Pause.tsx')).toMatch(/backCloses\(\(\) => now\.current\.onResume\(\)\)/);
     expect(app).toMatch(/className="focus-pause tap"[^>]*aria-label="Pause"/);
     expect(css).toMatch(/\.focus-pause \{[^}]*width: 44px; height: 44px;/);
   });

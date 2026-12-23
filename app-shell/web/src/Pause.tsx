@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
+import { backCloses } from './opener.js';
 
 /*
  * The pause menu of a work in Focus (owner 12-23: Escape opens a menu, as in a game). The work stands whole behind it, on the
@@ -15,12 +16,13 @@ export function Pause({ title, onResume, onRestart, onLeave }: { title: string; 
   const rows: [string, () => void][] = [['Resume', onResume], ['Restart', onRestart], ['Leave', onLeave]];
   const [at, setAt] = useState(0), list = useRef<HTMLDivElement>(null);
   const now = useRef({ at, onResume }); now.current = { at, onResume };
+  useEffect(() => backCloses(() => now.current.onResume()), []);
   // The keyboard comes off the work to the row chosen: Enter is that button's own.
   useEffect(() => { list.current?.querySelectorAll('button')[at]?.focus({ preventScroll: true }); }, [at]);
   useEffect(() => {
     const on = (e: KeyboardEvent): void => {
-      const to = stepOf(e.key, e.shiftKey, now.current.at, rows.length);
-      if (to === null && e.key !== 'Escape') return;
+      const to = stepOf(e.key, e.shiftKey, now.current.at, rows.length), out = e.key === 'Escape';
+      if (to === null && !out) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (to !== null) setAt(to); else if (!e.repeat) now.current.onResume();
     };

@@ -55,6 +55,17 @@ describe('the work\'s one line at the foot', () => {
     expect(footClear([full], footAt([full], [card, button], screen), [card, button])).toBe(false);
     expect(footClear([short], footAt([short], [card, button], screen), [card, button])).toBe(true);
   });
+  it('has none at all once the page fills that gap too: the foot waits for the tap, as the rail does', () => {
+    const more = { x: 12, y: 698, w: 366, h: 64 };
+    expect(footClear([short], footAt([short], [card, more, button], screen), [card, more, button])).toBe(false);
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/place\?\.hasAttribute\('data-short'\) && !footClear\(\[stand\(\)\[foot\.indexOf\(place\)\]!\], [^\n]*place\.setAttribute\('data-short', 'none'\);/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app:not\(\[data-called\]\) \.place\[data-short='none'\]:not\(:has\(:focus-visible\)\) \{ opacity: 0; pointer-events: none; \}/);
+  });
+  it('is told where the page\'s words are often enough while it is up: no more than 600 ms apart, from .9 s to 4.5 s', () => {
+    const at = /\[([\d, ]+)\]\.forEach\(function\(ms\) \{ setTimeout\(function\(\) \{ if \(Date\.now\(\) - wordsAt > 250\) words\(\); \}, ms\); \}\)/.exec(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8'))![1]!.split(',').map(Number).filter((ms) => ms >= 900 && ms <= 4500);
+    expect([at[0], at.at(-1)]).toEqual([900, 4500]);
+    expect(Math.max(...at.slice(1).map((ms, i) => ms - at[i]!))).toBeLessThanOrEqual(600);
+  });
   it('is left out there until a tap calls the marks', () => {
     expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/if \(place && !footClear\(stand\(\), up, words\)\) \{ place\.setAttribute\('data-short', ''\); up = footAt\(stand\(\), words, app\.offsetHeight\); \}/);
     expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app:not\(\[data-called\]\) \.place\[data-short\] \.place-say:not\(:last-child\) p,/);

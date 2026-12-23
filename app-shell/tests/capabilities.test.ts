@@ -209,6 +209,18 @@ describe('find_capabilities', () => {
     for (const ext of splats.match(/\.(ply|spz|splat)\b/g)!) expect(kindOf('x' + ext), ext).not.toBeNull();
   });
 
+  it('starts a person in 3D from four repositories, each with its licence, as a start and not a rule (owner 12-23)', () => {
+    const four = ['Handcraft', 'Mesh2Hair', 'charbaby', 'Humanoit'];
+    for (const n of four) {
+      expect(SESSION.find((t) => t.name === n)!.repo, n).toMatch(/^https:\/\/github\.com\//);
+      expect(OPEN_TOOLS.characters, n).toContain(n);
+      expect(capabilitiesFor('a card game', undefined, false).rendering!.people_in_3d, n).toContain(n);
+    }
+    expect(OPEN_TOOLS.characters).toMatch(/starting point, not a rule/);
+    expect(SESSION.find((t) => t.name === 'Humanoit')!.license).toMatch(/character models.*not in that grant/);
+    expect(SESSION.find((t) => t.name === 'charbaby')!.ran).toBe(false);
+  });
+
   it('gives the open tools whole to a kind that makes, and in a line otherwise', () => {
     expect(capabilitiesFor('a moon', 'motion', false).rendering!.open_tools).toEqual(OPEN_TOOLS);
     expect(capabilitiesFor('a moon', '3d', false).rendering!.open_tools).toEqual(OPEN_TOOLS);

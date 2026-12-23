@@ -33,6 +33,8 @@ try {
   /** Whether the page comes by as the Lounge is turned: only the page on show and the next stand in the DOM, so it is gone round once. */
   const inLine = async (id) => {
     if (await focused()) { await app.keyboard.press('Escape'); await app.getByRole('button', { name: 'Leave' }).click(); await app.waitForTimeout(700); }
+    // Opened by its link, one's own work leads out to Mine: the Lounge is a turn of the pill away (the notice lies over it).
+    await app.locator('.tabs button', { hasText: 'Lounge' }).evaluate((b) => b.click()); await app.waitForTimeout(700);
     for (let i = 0; i < 5; i++) {
       if (await app.locator(`.face[data-face="lounge"] [data-page="${id}"]`).count()) return true;
       await app.mouse.move(195, 420); await app.mouse.wheel(0, 400); await app.waitForTimeout(900);
