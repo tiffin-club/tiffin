@@ -4,7 +4,7 @@ import { cardLook } from './badge.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
-import { depthOf, GIVE_AT, liftUnheard, pressOf } from './shield.js';
+import { ARMED, depthOf, GIVE_AT, liftUnheard, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Leaf } from './Leaves.js';
 import { InPlace } from './InPlace.js';
@@ -26,7 +26,7 @@ export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | '
  * time, its featured page first, the next a sideways swipe away (pager). Mine, scrolled up and down: the person's uploads,
  * what they saved, what was shared with them, what they read.
  * Nothing here plays: a card is a page's
- * picture (or its colour) and its name. A quick tap brings up the card's rail beside it (App.tsx); a slow press breaks through the shield into Focus (shield.ts).
+ * picture (or its colour) and its name. A quick tap brings up the card's rail beside it (App.tsx); a slow press, let go, breaks through the shield into Focus (shield.ts).
  */
 /**
  * The press's depth (--p), on the card and on its slot: the page that plays in place over the card (InPlace.tsx) and the
@@ -84,12 +84,12 @@ export const Strip = forwardRef<HTMLDivElement, {
   // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
   const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
   // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
-  const press = useRef<{ el: HTMLElement; pid: number; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean; skin: Hold } | null>(null);
+  const press = useRef<{ el: HTMLElement; pid: number; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; skin: Hold } | null>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   const end = (keep = false): void => {
     const q = press.current; if (!q) return;
     cancelAnimationFrame(q.frame); press.current = null;
-    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); depthOn(q.el, 0); }
+    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0); }
   };
   useEffect(() => () => end(), []);
   useEffect(() => (pager && !quiet ? stageKeys() : undefined), [pager, quiet]);
@@ -102,9 +102,9 @@ export const Strip = forwardRef<HTMLDivElement, {
     depthOn(el, 0);
     el.setAttribute('data-held', '');
     const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
-    const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
+    const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, skin };
     press.current = q;
-    const t0 = performance.now(), touch = e.pointerType === 'touch';
+    const t0 = performance.now();
     let gave = tapOpens;
     const tick = (now: number): void => {
       if (press.current !== q) return;
@@ -113,12 +113,9 @@ export const Strip = forwardRef<HTMLDivElement, {
       depthOn(el, p); skin.depth(p);
       if (!gave && ms >= GIVE_AT) { gave = true; feel('give'); }
       if (pressOf(ms, q.moved, false) === 'focus') {
-        // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
-        q.done = true; end(true);
-        if (touch) liftUnheard(el);
-        feel('breach'); skin.tear();
-        el.removeAttribute('data-held'); depthOn(el, 0);
-        onOpen(id, shelf, !still.current);
+        // Armed: the card sinks one step more and ticks, and waits. Nothing opens under a finger still down; one that moves now
+        // was scrolling all along (owner 12-23: a swipe after a rest went into Focus).
+        el.setAttribute('data-armed', ''); depthOn(el, ARMED); feel('give');
         return;
       }
       q.frame = requestAnimationFrame(tick);
@@ -159,14 +156,19 @@ export const Strip = forwardRef<HTMLDivElement, {
     if (drag.current) { letGo(); return; }
     const q = press.current; if (!q) return;
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
-    end();
-    if (did === 'menu' && tapOpens) onOpen(q.id, q.shelf);
+    end(did === 'focus');
+    if (did === 'focus') {
+      // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
+      if (e.pointerType === 'touch') liftUnheard(q.el);
+      feel('breach'); q.skin.tear();
+      q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0);
+      onOpen(q.id, q.shelf, !still.current);
+    } else if (did === 'menu' && tapOpens) onOpen(q.id, q.shelf);
     else if (did === 'menu') {
       // The tap that puts the rail away sends no ripple: it ran on for a second after the rail had gone (12-23).
       if (picked !== q.id || leaving) wave(q.el, e.clientX, e.clientY);
       onMenu(q.id, q.shelf, { x: e.clientX, y: e.clientY });
     }
-    else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
   };
   const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
     const lit = news(p);
