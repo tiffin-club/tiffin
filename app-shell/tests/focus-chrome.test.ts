@@ -82,7 +82,7 @@ describe('a game being played has the screen alone (owner 12-23: "작품설명�
   });
 });
 
-describe('in Focus the rail and ✕ are away until that tap', () => {
+describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   const app = read('../web/src/App.tsx');
   const pages = read('../web/src/Pages.tsx');
   const css = read('../web/src/styles.css');
@@ -99,8 +99,13 @@ describe('in Focus the rail and ✕ are away until that tap', () => {
     expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(m\.touch === true\); return; \}/);
     expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\) && m\.quiet !== true\) tapRef\.current\?\.\(false\); \}/);
   });
-  it('hides rail and ✕ so they take no touch, and shows what the keyboard reaches', () => {
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail, \.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: 0; pointer-events: none;/);
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail:focus-within, \.app\[data-chrome='off'\] \.focus-exit\[data-on\]:focus-visible \{ opacity: 1; pointer-events: auto; \}/);
+  it('hides the rail so it takes no touch, and shows what the keyboard reaches', () => {
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail \{ opacity: 0; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail:focus-within \{ opacity: 1; pointer-events: auto; \}/);
+  });
+  // Owner 12-23: over a game no tap brought ✕, and only the system's back led out.
+  it('keeps ✕ in sight and in reach, faded, so there is always a way out', () => {
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: \.5; transition:/);
+    expect(css).not.toMatch(/\.app\[data-chrome='off'\][^{}]*\.focus-exit[^{}]*\{[^}]*pointer-events: none/);
   });
 });

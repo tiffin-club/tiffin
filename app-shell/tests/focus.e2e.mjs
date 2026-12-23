@@ -152,8 +152,10 @@ try {
   await app.waitForTimeout(400);
   const gone = await app.evaluate((leaf) => ['.header', leaf + '.card-name', leaf + '.chapter-dots'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }), LEAF);
   if (gone.some((v) => v !== 'hidden' && v !== 'none')) fail('the chrome is still there in focus: ' + gone);
-  const seenMarks = await app.evaluate(() => ['.rail', '.focus-exit', '.place'].map((q) => getComputedStyle(document.querySelector(q)).opacity));
-  if (seenMarks.some((o) => o !== '0')) fail('the rail, ✕ or the page\'s place still shows over the page: ' + seenMarks);
+  const seenMarks = await app.evaluate(() => ['.rail', '.place'].map((q) => getComputedStyle(document.querySelector(q)).opacity));
+  if (seenMarks.some((o) => o !== '0')) fail('the rail or the page\'s place still shows over the page: ' + seenMarks);
+  // ✕ only fades (owner 12-23): there is always a way out.
+  if ((await app.evaluate(() => getComputedStyle(document.querySelector('.focus-exit')).opacity)) !== '0.5') fail('✕ is not there, faded, while the rail is away');
   const full = await frame.boundingBox();
   if (Math.round(full.width) !== 390 || Math.round(full.height) !== 844 || full.x !== 0 || full.y !== 0) fail('the page does not have the whole screen: ' + JSON.stringify(full));
   // Nothing covers the page: sample the screen, and count what is on top that is neither the page nor, on the screen's outer 16 px, the edge a sweep begins on.
@@ -161,7 +163,7 @@ try {
     const out = [], page = document.querySelector(q);
     for (let y = 2; y < innerHeight; y += 22) for (const x of [2, 15, ...Array.from({ length: Math.ceil((innerWidth - 40) / 22) }, (_, i) => 18 + i * 22), innerWidth - 18, innerWidth - 15, innerWidth - 2]) {
       const e = document.elementFromPoint(x, y);
-      if (e === page || (e?.classList.contains('edge') && (x < 16 || x >= innerWidth - 16))) continue;
+      if (e === page || e?.closest('.focus-exit') || (e?.classList.contains('edge') && (x < 16 || x >= innerWidth - 16))) continue;
       out.push({ at: `${x},${y}:${e?.tagName}.${e?.className}`, mark: Boolean(e?.closest('.rail, .focus-exit, .focus-pause, .place')) });
     }
     return out;
