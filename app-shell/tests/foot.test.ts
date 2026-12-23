@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOCUS_BOX } from '../src/page/covers.js';
-import { FOOT_AIR, FOOT_LOW, FOOT_UP_MAX, footAt, footUp } from '../web/src/safe.js';
+import { FOOT_AIR, FOOT_LOW, FOOT_UP_MAX, footAt, footClear, footUp } from '../web/src/safe.js';
 
 /*
  * Owner 2026-12-22: Focus's ✕ lay on a page's own words ("Rises 4:18"). A page that keeps no safe box (safe.ts) is not
@@ -45,5 +45,18 @@ describe('Focus\'s foot stands clear of what the page says', () => {
   it('is told where the words are, never what they say, and moves by transform alone', () => {
     expect(read('src/play/bridge.client.js')).toMatch(/say\(\{ tiffin: "words", at: at, named: !!called && large\.indexOf\(called\) >= 0 \}\)/);
     expect(read('web/src/styles.css')).toMatch(/\.focus-exit, \.place \{ translate: 0 calc\(-1 \* var\(--foot-up, 0px\)\); \}/);
+  });
+});
+
+describe('the work\'s one line at the foot', () => {
+  const screen = 844, button = { x: 158, y: 784, w: 200, h: 52 }, card = { x: 16, y: 516, w: 358, h: 184 };
+  const full = { x: 64, y: 704, w: 256, h: 112 }, short = { x: 64, y: 772, w: 256, h: 44 };
+  it('has no room between a page\'s card and its button, where the short form has', () => {
+    expect(footClear([full], footAt([full], [card, button], screen), [card, button])).toBe(false);
+    expect(footClear([short], footAt([short], [card, button], screen), [card, button])).toBe(true);
+  });
+  it('is left out there until a tap calls the marks', () => {
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/if \(place && !footClear\(stand\(\), up, words\)\) \{ place\.setAttribute\('data-short', ''\); up = footAt\(stand\(\), words, app\.offsetHeight\); \}/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app:not\(\[data-called\]\) \.place\[data-short\] \.place-say:not\(:last-child\) p,/);
   });
 });

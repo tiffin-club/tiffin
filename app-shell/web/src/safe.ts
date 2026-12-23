@@ -72,6 +72,9 @@ export function footAt(marks: readonly Rect[], words: readonly Rect[], height: n
   return marks.map((m) => footUp(m, words));
 }
 
+/** Whether the marks, each lifted by its `up`, are off every word. */
+export const footClear = (marks: readonly Rect[], up: readonly number[], words: readonly Rect[]): boolean => !marks.some((m, i) => lies({ ...m, y: m.y - (up[i] ?? 0) }, words));
+
 /** How far up the rail may stand: it is tall, and what it is for is under the thumb. */
 export const RAIL_UP_MAX = 260;
 
