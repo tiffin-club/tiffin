@@ -32,26 +32,28 @@ function bucket(): R2Bucket {
 
 /** C-Side, answering by the fixture: the column page spills on a tablet and keeps to a column on the web; one throws; one reaches out. */
 const OVER = { kind: 'H_OVERFLOW', selector: 'h1.title "Tide pools at dusk"', px: 'the page scrolls 520 px sideways', css: 'font-size: 150px; white-space: nowrap' };
-function eyes(): Fetcher {
+function eyes(phoneOf: (page: string) => { errors: string[] } | null = () => ({ errors: [] })): Fetcher {
   return { fetch: async (_u: string, init: { body: string }) => {
     const b = JSON.parse(init.body) as { page?: string; loads: { viewport: { width: number }; html?: string; maxMs?: number; steps: { shot?: unknown; touch?: { path: unknown } }[] }[] };
     // preview_page: every step answered as a page that plays cleanly would (a picture, no defects, no words thrown).
     if (b.loads[0]?.maxMs) return Response.json({ outs: b.loads.map((l) => ({ ok: true, errors: [], outputs: l.steps.map((s) => s.shot ? SHOT : s.touch ? s.touch.path : []) })) });
     const page = b.page ?? b.loads[0]?.html ?? '', column = page.includes('max-width:430px'), throws = page.includes('missing-canvas');
+    const seen = phoneOf(page);
+    if (!seen) return new Response('no box', { status: 502 });
     const phone = { ok: true, outputs: PHONE.names.map((n) => ({ p1: SHOT, p2: SHOT + 'M', p3: SHOT + 'B', p4: SHOT + 'C', frames: 5, front: [] } as Record<string, unknown>)[n] ?? null),
-      errors: throws ? ["TypeError: null is not an object (evaluating 'c.getContext')"] : [], asked: page.includes('example.com') ? ['https://example.com/tides.json'] : [] };
+      errors: throws ? ["TypeError: null is not an object (evaluating 'c.getContext')"] : seen.errors, asked: page.includes('example.com') ? ['https://example.com/tides.json'] : [] };
     return Response.json({ outs: b.loads.map((l) => l.viewport.width === 390 ? phone
       : l.viewport.width === 1440 ? { ok: true, outputs: [null, column ? { span: 0.3, from: 0, to: 430 } : { span: 0.96, from: 20, to: 1420 }, []] }
         : { ok: true, outputs: [null, column && l.viewport.width >= 600 && l.viewport.width <= 1100 ? [OVER] : [], null, []] }) });
   } } as unknown as Fetcher;
 }
 
-async function world() {
+async function world(phoneOf?: Parameters<typeof eyes>[0]) {
   const { db, raw } = d1();
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T1), Date.now() + 3_600_000);
-  const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, CSIDE: eyes() };
+  const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, CSIDE: eyes(phoneOf) };
   let n = 0;
   const call = async (name: string, args: unknown) => answerOf(await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json());
   const put = async (url: string, body: Uint8Array) => { const r = (await connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } }), env as never))!; return { ok: r.ok, status: r.status, bytes: body.length }; };
@@ -59,9 +61,9 @@ async function world() {
 }
 
 describe('the MCP eval, run against the connector\'s own code', () => {
-  it('names sixteen scenarios: upload, resend, advice by screen, fix, preview, update, a large bundle, three refusals and six of 3D', () => {
+  it('names seventeen scenarios: upload, resend, advice by screen, fix, preview, update, a large bundle, three refusals and seven of 3D', () => {
     expect(SCENARIOS.map((s: { id: string }) => s.id)).toEqual(['upload-clean', 'resend-same', 'upload-screens', 'fix-from-advice', 'preview', 'update-keeps-link', 'large-bundle', 'refuse-reach', 'refuse-throws', 'refuse-nothing',
-      '3d-guide', '3d-scene', '3d-glb', '3d-splats', '3d-no-resize', '3d-cdn-three']);
+      '3d-guide', '3d-scene', '3d-glb', '3d-splats', '3d-no-resize', '3d-cdn-three', '3d-publish']);
   });
 
   it('every scenario the in-process connector can play passes, and the advice by screen goes away once fixed', async () => {
@@ -79,6 +81,38 @@ describe('the MCP eval, run against the connector\'s own code', () => {
     expect(by['3d-guide']).toEqual({ pinned_three: true, addons: true, gltf: true, mixer: true, refit: true, splats: true });
     expect(by['3d-no-resize']).toMatchObject({ told: true });
     expect(by['3d-cdn-three']).toMatchObject({ told: true });
+  });
+
+  /*
+   * hermes 12-23: every page with OrbitControls was refused at publishing (the look's own finger could not be let go), while
+   * the five 3D scenarios, which only preview, all passed. This one publishes, and passes only on a look made in this run.
+   */
+  describe('3d-publish', () => {
+    const run = async (w: Awaited<ReturnType<typeof world>>, at: string) => (await runAll({ call: w.call, put: w.put, only: ['3d-publish'], run: at })) as { scenarios: { pass: boolean; note: string; metrics: Record<string, unknown> }[]; made: string[] };
+
+    it('fails where the page is refused, and says why', async () => {
+      const { scenarios: [s], made } = await run(await world(() => ({ errors: ["NotFoundError: Failed to execute 'releasePointerCapture' on 'Element'"] })), 't1');
+      expect(s!.pass).toBe(false);
+      expect(s!.note).toContain('releasePointerCapture');
+      expect(made).toEqual([]);
+    });
+
+    it('fails where no browser looked, says so, and still leaves the page to the Trash', async () => {
+      const { scenarios: [s], made } = await run(await world(() => null), 't1');
+      expect(s).toMatchObject({ pass: false, metrics: { phone: 'unchecked' } });
+      expect(s!.note).toContain('not looked at');
+      expect(made).toHaveLength(1);
+    });
+
+    it('is looked at again on every run, never judged by a look kept from an earlier one (make/looks.ts)', async () => {
+      let looks = 0;
+      const w = await world(() => { looks++; return { errors: [] }; });
+      expect((await run(w, 't1')).scenarios[0]).toMatchObject({ pass: true, metrics: { phone: 'ok', tablet: 'ok', web: 'ok' } });
+      const first = looks;
+      expect(first).toBeGreaterThan(0);
+      expect((await run(w, 't2')).scenarios[0]!.pass).toBe(true);
+      expect(looks).toBe(2 * first);
+    });
   });
 
   it('makes its 3D files the same every run: a .glb with one clip, and splats 32 bytes each', async () => {
