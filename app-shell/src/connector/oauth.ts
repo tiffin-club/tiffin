@@ -3,6 +3,7 @@ import { challengeOf, randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
 import { consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
+import { keepStep } from './doctor.js';
 
 /*
  * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
@@ -34,7 +35,7 @@ const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;
 interface Ask { app: string; name: string; redirect: string; challenge: string; state: string; scopes?: Scope[] }
 interface Code { app: string; person: string; redirect: string; challenge: string; scopes?: Scope[] }
 
-const sha = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
+export const sha = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const fail = (error: string, status = 400): Response => json({ error }, status);
 /** A redirect whose headers the worker may still add to (Response.redirect's are immutable). */
@@ -128,13 +129,14 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES] });
 }
 
-async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null): Promise<Response> {
+async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null, step: 'allowed' | 'renewed' = 'renewed'): Promise<Response> {
   const access = randomId(32), refresh = randomId(32);
   await db.batch([
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
     db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family, audience, scope),
     db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience, scope),
   ]);
+  await keepStep(db, { person, app }, audience ?? '', step, '', now);
   return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: scope ?? SCOPE });
 }
 
@@ -165,7 +167,7 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '));
+    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '), 'allowed');
   }
   if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
@@ -197,10 +199,12 @@ export async function connected(db: D1Database, person: string): Promise<{ name:
 export async function switchApp(db: D1Database, person: string, name: string, act: 'off' | 'on' | 'disconnect'): Promise<boolean> {
   const ids = ((await db.prepare('SELECT DISTINCT t.app_id AS id FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.person_id = ? AND a.name = ?').bind(person, name).all<{ id: string }>()).results ?? []).map((r) => r.id);
   if (!ids.length) return false;
-  for (const id of ids) {
-    if (act === 'on') await db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id).run();
-    else if (act === 'off') await db.prepare('INSERT OR IGNORE INTO app_paused (person_id, app_id) VALUES (?, ?)').bind(person, id).run();
-    else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id)]);
-  }
+  for (const id of ids) await switchOne(db, person, id, act);
   return true;
+}
+/** One registration of theirs, whatever others share its name (the doctor's, src/connector/doctor.ts). */
+export async function switchOne(db: D1Database, person: string, id: string, act: 'off' | 'on' | 'disconnect'): Promise<void> {
+  if (act === 'on') await db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id).run();
+  else if (act === 'off') await db.prepare('INSERT OR IGNORE INTO app_paused (person_id, app_id) VALUES (?, ?)').bind(person, id).run();
+  else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_steps WHERE person_id = ? AND app_id = ?').bind(person, id)]);
 }

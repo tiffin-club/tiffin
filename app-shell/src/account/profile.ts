@@ -90,7 +90,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
       db.prepare('DELETE FROM hooks WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM datasets WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM tracks WHERE person_id = ?').bind(p.id),
-      ...['marks', 'published', 'plans', 'app_tokens', 'sessions', 'hermes_seats', 'hermes_lines', 'talk_lines', 'signals'].map((t) => db.prepare(`DELETE FROM ${t} WHERE person_id = ?`).bind(p.id)),
+      ...['marks', 'published', 'plans', 'app_tokens', 'app_steps', 'sessions', 'hermes_seats', 'hermes_lines', 'talk_lines', 'signals'].map((t) => db.prepare(`DELETE FROM ${t} WHERE person_id = ?`).bind(p.id)),
       db.prepare("DELETE FROM spend WHERE key LIKE '%:' || ?").bind(p.id),
       db.prepare('UPDATE tiffins SET made_by = NULL WHERE made_by = ?').bind(p.id),
       db.prepare('DELETE FROM people WHERE id = ?').bind(p.id),

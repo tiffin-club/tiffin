@@ -51,7 +51,7 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
  * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
  */
-const THEN = { test: (t: string): boolean => /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || PAGE_THEN.test(t) };
+const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || PAGE_THEN.test(t) };
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
   return t && THEN.test(t) ? t : null;

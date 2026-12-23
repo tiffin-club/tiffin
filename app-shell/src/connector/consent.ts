@@ -25,7 +25,7 @@ const VERIFIED: Record<string, keyof typeof MARKS> = {
 export const verifiedMark = (host: string): keyof typeof MARKS | null => VERIFIED[host.toLowerCase()] ?? null;
 
 /** The asking app's own mark in one ink, when its host is one we know; its initial otherwise. */
-function appMark(app: string, host: string): string {
+export function appMark(app: string, host: string): string {
   const m = verifiedMark(host);
   return m ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${MARKS[m]}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
 }
@@ -79,9 +79,9 @@ export function consentPage(p: { app: string; host: string; who: string; csrf: s
 }
 
 /** Signed out: sign in to tiffin, and the app's request picks up again right after. */
-export function signInPage(origin: string, set: string[]): Response {
+export function signInPage(origin: string, set: string[], asks = 'Sign in to tiffin to connect', then = 'You’ll come back here to allow it.'): Response {
   return page('Sign in to tiffin', `<div class="pair" aria-hidden="true">${TIFFIN}</div>
-<h1>Sign in to tiffin to connect</h1>
-<p>You’ll come back here to allow it.</p>
+<h1>${esc(asks)}</h1>
+<p>${esc(then)}</p>
 <a class="go" href="${esc(origin)}/">Sign in</a>`, set);
 }
