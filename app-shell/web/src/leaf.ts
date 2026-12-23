@@ -11,6 +11,12 @@ const ON = .22, FLICK = .35;
 /** How fast a push or a fade comes to rest, per ms: within a hair of it in a quarter of a second. */
 const PULL = .03;
 
+/** Where the work on stage stands once the list changed under it (`was`, the ids before): the same work where the new list has it, else the same place, or the last. */
+export function stayOn(was: readonly string[], ids: readonly string[], at: number): number {
+  const i = was[at] === undefined ? -1 : ids.indexOf(was[at]);
+  return i >= 0 ? i : clamp(at, 0, Math.max(0, ids.length - 1));
+}
+
 /**
  * Which way a turn let go goes: 1 on, -1 back, 0 to where it was going. `went` is how far this finger carried it, of a whole
  * turn, never where the turn stands: one caught while it settles and let go again goes on settling. `v` is the finger's speed
