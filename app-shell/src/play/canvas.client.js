@@ -37,7 +37,8 @@
   var CSSS = D.createElement('style');
   CSSS.textContent = ':where([data-tiffin-canvas])>*{pointer-events:auto}';
 
-  // Safari rejects the device-pixel box; a page that asks for it is answered with the content box.
+  // Safari rejects the device-pixel box and says no size for it: a page that asks for it is answered with the content
+  // box, its size told in device pixels (Swarm stopped at reading it, 12-23).
   var RO = W.ResizeObserver;
   if (RO) {
     var observe = RO.prototype.observe;
@@ -47,6 +48,14 @@
         throw e;
       }
     };
+    var EP = W.ResizeObserverEntry && W.ResizeObserverEntry.prototype;
+    if (EP && !('devicePixelContentBoxSize' in EP)) Object.defineProperty(EP, 'devicePixelContentBoxSize', {
+      configurable: true,
+      get: function () {
+        var dpr = W.devicePixelRatio || 1;
+        return [].concat(this.contentBoxSize).map(function (b) { return { inlineSize: Math.round(b.inlineSize * dpr), blockSize: Math.round(b.blockSize * dpr) }; });
+      }
+    });
   }
 
   // ------------------------------------------------------------------ the canvases and their layers
@@ -73,7 +82,13 @@
         if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) if (r.addedNodes[j].nodeType === 1) watch(s, r.addedNodes[j]);
       }
     }).observe(layer, { subtree: true, childList: true, attributes: true, characterData: true });
-    var hit = function (e) { mark(s, e.target); if (e.relatedTarget) mark(s, e.relatedTarget); if (e.type !== 'pointerover' && e.type !== 'pointerout') blinkOn(); };
+    // Measuring clears a transform for a moment, and the browser says the still pointer is over the same element again:
+    // that is no news, or every paint would bring the next (12-23, 60 a second under a resting pointer).
+    var over = null;
+    var hit = function (e) {
+      if (e.type === 'pointerover') { if (e.target === over) return; over = e.target; } else if (e.type === 'pointerout') over = null;
+      mark(s, e.target); if (e.relatedTarget) mark(s, e.relatedTarget); if (e.type !== 'pointerover' && e.type !== 'pointerout') blinkOn();
+    };
     ['input', 'change', 'focusin', 'focusout', 'pointerover', 'pointerout', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'select', 'load', 'scroll'].forEach(function (t) { add(layer, t, hit, { capture: true, passive: true }); });
     if (W.ResizeObserver) s.ro = new RO(function (en) { gen++; en.forEach(function (e) { mark(s, e.target); }); place(s); });
     if (s.ro) observe.call(s.ro, c);
