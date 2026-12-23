@@ -506,6 +506,9 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 /* Over the opening mark and a link's front (Notice.tsx). */
 .notice:has(.notice-mark) { z-index: 2147483002; }
 .notice .notice-mark { flex: none; width: 55px; height: 24px; }
+/* It says tiffin's name: the header, whose mark says it too, steps back while it stands, and is there as it folds. */
+body:has(> .notice:not([data-leaving]) > .notice-mark) .header { opacity: 0; }
+body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-events: none; }
 .notice b { display: block; font-weight: 500; font-size: 14px; line-height: 20px; }
 .notice span { display: block; font-size: 13px; line-height: 20px; color: var(--t2); }
 @keyframes notice-in { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.42, .6); border-radius: 18px; } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%); } }
