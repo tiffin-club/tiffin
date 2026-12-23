@@ -6,6 +6,9 @@
  * picture bends into it (owner 2026-12-20: "뚫고 들어간다는 감흥"). At the commit a ragged hole tears at the fingertip with one
  * heavy beat; over TEAR_MS it opens past the screen's edges, the pieces of the membrane thrown outward and gone, and the work
  * in Focus comes up from behind it, a little larger and soft, settling sharp. membrane.ts draws it.
+ * Finer (owner 2026-12-23: "뚫고 들어갈 때 느낌이 조금 더 섬세했으면"): a light tick as the membrane begins to give (GIVE_AT), all
+ * but the finger's own place going soft as it strains; it parts first as a hairline, and then opens; and the work the finger
+ * was on, playing all the while, comes forward through it from where it had sunk, a breath past its size, and rests.
  */
 
 /** Held this long, the press breaks through. */
@@ -15,13 +18,17 @@ export const SLOP = 10;
 /** The give after a release. */
 export const BACK_MS = 240;
 /** The torn hole's opening, fingertip to past the screen's corners; Focus comes up from behind it over the same time. */
-export const TEAR_MS = 450;
+export const TEAR_MS = 620;
 /** The hole the instant it tears, in CSS pixels. */
 export const TEAR_FROM = 18;
 /** How far past the farthest corner the hole opens, so its ragged edge leaves the screen. */
 export const TEAR_PAST = 1.25;
 /** How much of the press draws the membrane in: none until this depth, all of it at the commit. */
 export const PULL_FROM = 0.35;
+/** When in the press that begins, in ms: the hand hears the membrane give. A quick tap is over before it. */
+export const GIVE_AT = 154;
+/** How far past its own size the work comes as it breaks through, before it rests. */
+export const PAST = 1.022;
 
 /** How far the press has gone through the shield, 0 to 1: slow at first, gathering weight. */
 export const depthOf = (ms: number): number => { const t = Math.min(1, Math.max(0, ms / HOLD_MS)); return t * t * (3 - 2 * t); };
@@ -39,8 +46,17 @@ export const liftUnheard = (el: EventTarget): void => el.addEventListener('touch
 /** How far the membrane is drawn in toward the finger, 0 to 1: nothing early, gathering toward the commit. */
 export const pullOf = (depth: number): number => { const t = Math.min(1, Math.max(0, (depth - PULL_FROM) / (1 - PULL_FROM))); return t * t; };
 
-/** The hole's radius t ms after it tore, for a reach to the farthest corner: fast at first, heavy as it leaves the screen. */
+/** The hole's radius t ms after it tore, for a reach to the farthest corner: a hairline first, then it gives way, and leaves the screen gently. */
 export function holeAt(t: number, reach: number): number {
-  const u = Math.min(1, Math.max(0, t / TEAR_MS)), e = 1 - (1 - u) ** 3;
+  const u = Math.min(1, Math.max(0, t / TEAR_MS)), e = u * u * (3 - 2 * u);
   return TEAR_FROM + (reach * TEAR_PAST - TEAR_FROM) * e;
+}
+
+/** One step of the work's way through. */
+export type Step = { offset: number; scale: string; translate: string; easing: string };
+
+/** The work coming through, as keyframes of its own scale about the finger (from its middle, in its own pixels): from how far it had sunk, past its size, to rest. */
+export function throughOf(sunk: number, fromMiddle: { x: number; y: number }): Step[] {
+  const at = (s: number, offset: number): Step => ({ offset, scale: String(s), translate: `${(fromMiddle.x * (1 - s)).toFixed(2)}px ${(fromMiddle.y * (1 - s)).toFixed(2)}px`, easing: 'cubic-bezier(.35, 0, .25, 1)' });
+  return [at(sunk, 0), at(PAST, 0.58), at(1, 1)];
 }

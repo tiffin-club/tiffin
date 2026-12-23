@@ -1178,7 +1178,7 @@ body[data-player-full] { overflow: hidden; }
    torn shield (membrane.ts) it comes up from behind, a little larger and soft, and settles sharp as the hole opens (shield.ts TEAR_MS). */
 .player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
 @keyframes player-in { from { opacity: 0; } }
-.player-stage[data-torn] { animation: player-torn 450ms cubic-bezier(.2, .8, .2, 1) both; }
+.player-stage[data-torn] { animation: player-torn 620ms cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes player-torn { from { scale: 1.04; filter: blur(10px); } to { scale: 1; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .player-stage, .player-stage[data-torn] { animation: none; } }
 /* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
@@ -1219,6 +1219,8 @@ body[data-player-full] { overflow: hidden; }
 /* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
 .membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
 .membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
+/* The glass the hole opens in, over a page that plays (membrane.ts veil). */
+.membrane-glass { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .shelf .card, .shelf .card[data-held] { transform: none; transition: none; }
   .shelf .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
@@ -1319,6 +1321,8 @@ body[data-player-full] { overflow: hidden; }
   .slot[data-hero] > .card:active { transform: none; opacity: 1; }
   .slot[data-hero] > .card[data-held], .slot[data-hero]:has(> .card[data-held]) > :is(.card-live, .membrane) { transform: scale(calc(1 - .055 * var(--p, 0))); }
 }
+/* It gives where the finger is: the work is drawn toward it, not to the middle of the screen (owner 12-23). */
+.slot[data-hero] > .card[data-held], .slot[data-hero]:has(> .card[data-held]) > :is(.card-live, .membrane) { transform-origin: var(--sx, 50%) var(--sy, 50%); }
 .slot:has(> .card[data-thud]) > :is(.card-live, .membrane) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
 @media (prefers-reduced-motion: reduce) { .slot > :is(.card-live, .membrane) { transform: none; animation: none; } }
 /* Focus goes on with the page in place (inplace.ts; owner 12-21: the press into Focus loaded the page again from its start):

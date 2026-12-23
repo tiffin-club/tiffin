@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BACK_MS, HOLD_MS, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, liftUnheard, pressOf, pullOf } from '../web/src/shield.js';
+import { BACK_MS, GIVE_AT, HOLD_MS, PAST, PULL_FROM, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, liftUnheard, pressOf, pullOf, throughOf } from '../web/src/shield.js';
 
 /*
  * The shield over a Lounge card (owner 2026-12-19/20: a slow press breaks through into Focus, a quick tap opens the card menu;
@@ -46,14 +46,29 @@ describe('how it looks and answers', () => {
     expect(css).not.toMatch(/\.shelf \.card\[data-held\]::after \{ content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;/);
     expect(read('membrane.ts')).toMatch(/s \+= d \* \(0\.42 \* uPull \* exp/);
   });
-  it('tears a ragged hole at the fingertip that opens past the screen\'s corners in about 450 ms, its pieces thrown outward', () => {
-    expect(TEAR_MS).toBe(450);
+  it('parts as a hairline at the fingertip, then opens past the screen\'s corners in about 620 ms, leaving gently (owner 12-23: finer)', () => {
+    expect(TEAR_MS).toBe(620);
     expect(holeAt(0, 900)).toBe(TEAR_FROM);
+    expect(holeAt(60, 900)).toBeLessThan(60);
+    expect(holeAt(TEAR_MS / 2, 900)).toBeGreaterThan(450);
     expect(holeAt(TEAR_MS, 900)).toBeGreaterThan(900);
-    expect(holeAt(TEAR_MS / 3, 900)).toBeGreaterThan(450);
+    expect(read('membrane.ts')).toMatch(/s -= dir \* near \* \(10\.0 \+ 30\.0 \* uOpen\);/);
+  });
+  it('over a page that plays, lays glass clear about the finger, never a grey sheet, and the page itself comes forward from where it sank', () => {
     const m = read('membrane.ts');
-    expect(m).toMatch(/float edge = uHole \* \(1\.0 \+ 0\.16 \* wob/);
-    expect(m).toMatch(/s -= dir \* near \* \(10\.0 \+ 30\.0 \* uOpen\);/);
+    expect(css).toMatch(/\.membrane-glass \{ position: fixed; inset: 0; z-index: 59; pointer-events: none; \}/);
+    expect(m).toMatch(/if \(over\) veil\(tap\.x, tap\.y, r, /);
+    expect(m).toMatch(/page\?\.animate\(throughOf\(/);
+    // About the finger: the point under it does not move while the page grows.
+    const [from, past, rest] = throughOf(.945, { x: 100, y: -200 });
+    expect(from).toMatchObject({ offset: 0, scale: '0.945', translate: '5.50px -11.00px' });
+    expect(past).toMatchObject({ scale: String(PAST) });
+    expect(rest).toMatchObject({ offset: 1, scale: '1', translate: '0.00px 0.00px' });
+  });
+  it('the hand hears it begin to give, once, on the way: never on a quick tap', () => {
+    expect(depthOf(GIVE_AT)).toBeCloseTo(PULL_FROM, 1);
+    expect(GIVE_AT).toBeGreaterThan(120);
+    expect(read('Strip.tsx')).toMatch(/if \(!gave && ms >= GIVE_AT\) \{ gave = true; feel\('give'\); \}/);
   });
   it('Focus is under the hole at once and comes up from behind it, a little larger and soft, settling sharp', () => {
     expect(read('Strip.tsx')).toMatch(/onOpen\(id, shelf, !still\.current\);/);
