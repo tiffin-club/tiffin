@@ -8,7 +8,7 @@ Accepted 2026-12-08.
 | `www.tiffin.club` | `tiffin-web` | **301 →** `https://tiffin.club/...` | redirect |
 | `app.tiffin.club` | `tiffin-app` | PWA app shell origin (login/SW/play) | `x-tiffin-surface: app-shell` |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot | `x-tiffin-surface: staging-slot` |
-| `hermes.tiffin.club` | `tiffin-hermes` | Owner's space on the staging twin, the agent on their own Hermes; released with staging, behind Cloudflare Access | — |
+| `hermes.tiffin.club` | `tiffin-hermes` | Owner's space on the staging twin, the agent on their own Hermes; released with staging and open as it is (no Cloudflare Access) | — |
 
 ## Deploy
 
