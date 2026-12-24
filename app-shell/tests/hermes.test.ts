@@ -95,6 +95,34 @@ describe('connecting a Hermes by saying its four letters in the talk', () => {
     for (let i = 0; i < 10; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } });
     expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } })).status).toBe(429);
   });
+  /*
+   * Pentest 12-24: four letters are 390,625, and ten tries a day were counted for each account alone, so many accounts
+   * guessed without end at a link waiting on someone's terminal. Wrong tries are counted across the place: a waiting link
+   * lives through three of them, whoever made them, and then its letters approve nothing. Its QR and its address still do.
+   */
+  it('a waiting link whose letters were guessed at is no longer approved by letters, only by its own address', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const wrong = start.code === 'AAAA' ? 'CCCC' : 'AAAA';
+    for (let i = 0; i < 4; i++) expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } })).status).toBe(404);
+    // The right letters now answer as wrong ones do, so a guesser learns nothing from the answer.
+    const said = await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } });
+    expect(said.status).toBe(404);
+    expect(await json(said)).toEqual({ error: 'NO_SUCH_CODE' });
+    expect((await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).status).toBe('pending');
+    expect((await w.send(`/api/hermes/link/${start.link}`, { method: 'POST', body: { approve: true } })).status).toBe(200);
+    expect((await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).status).toBe('approved');
+  });
+  it('three wrong tries leave the letters good, and a link started after the guessing takes its letters', async () => {
+    const w = await world();
+    const first = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const wrong = first.code === 'AAAA' ? 'CCCC' : 'AAAA';
+    for (let i = 0; i < 3; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } });
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: first.code } })).status).toBe(200);
+    for (let i = 0; i < 2; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong === 'AAAA' ? 'DDDD' : 'EEEE' } });
+    const next = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: next.code } })).status).toBe(200);
+  });
   it('the letters work once', async () => {
     const w = await world();
     const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));

@@ -51,6 +51,13 @@ export interface GatewayEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; A
 
 const LINK_TTL_S = 600;
 const CODE_TRIES_PER_DAY = 10;
+/*
+ * Four letters are 390,625, and the day's tries are each account's own, so many accounts could guess without end at a
+ * link waiting on someone's terminal (pentest 12-24). Wrong tries are counted across the place, whoever made them: a
+ * waiting link lives through this many, and then its letters approve nothing. So a waiting link is guessed at four
+ * times at most, 1 in 97,656, however many accounts try. Its QR and its address, which carry the long link id, still approve it.
+ */
+const MISSES_A_LINK = 3;
 const STARTS_PER_HOUR = 20;
 const SEATS_MAX = 4;
 const ANSWERS_PER_DAY = 400;
@@ -78,7 +85,7 @@ const picturesOf = (html: string): { name: string; capture: string }[] => [...ne
 const LETTERS = 'ACDEFGHJKMNPQRTUVWXY34679';
 const LINK_RE = /^lk_[A-Za-z0-9_-]{16,40}$/, DEVICE_RE = /^dv_[A-Za-z0-9_-]{24,64}$/, CODE_RE = /^tp_[A-Za-z0-9_-]{12,40}$/, TOKEN_RE = /^tf_[A-Za-z0-9_-]{20,64}$/;
 
-interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string }
+interface LinkRecord { dev: string; code: string; host: string; status: 'pending' | 'approved' | 'declined'; pair?: string; /** The place's wrong tries at letters when this link began (missesOf). */ misses?: number }
 interface Seat { hash: string; person_id: string; name: string; seen_at: number; typing_at: number }
 interface LineRow { n: number; who: 'me' | 'hermes'; win: string; seat: string | null; text: string; page_id: string | null; next: string | null; visual: string | null; at: number; track_id?: string | null; thread_page?: string | null; subject?: string | null }
 
@@ -94,6 +101,11 @@ const letters = (n: number): string => [...crypto.getRandomValues(new Uint8Array
 async function count(db: D1Database, key: string): Promise<number> {
   return (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day()).first<{ n: number }>())?.n ?? 0;
 }
+
+/** The wrong tries at letters this place has ever had: one row, never a day's (MISSES_A_LINK). */
+const MISSES = 'hcodemiss', EVER = 'ever';
+const missesOf = async (db: D1Database): Promise<number> => (await db.prepare('SELECT n FROM spend WHERE key = ? AND day = ?').bind(MISSES, EVER).first<{ n: number }>())?.n ?? 0;
+const missed = async (db: D1Database): Promise<void> => { await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1').bind(MISSES, EVER).run(); };
 
 /** A machine's name as the phone shows it: what it called itself, plain, short. */
 export const seatName = (raw: unknown): string =>
@@ -227,7 +239,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     for (let i = 0; i < 5 && (await held<string>(db, 'hcode:' + code)); i++) code = letters(4);
     await hold(db, 'hcode:' + code, link, LINK_TTL_S);
     const host = seatName((await body<{ host?: unknown }>()).host);
-    const rec: LinkRecord = { dev: await sha256(device), code, host, status: 'pending' };
+    const rec: LinkRecord = { dev: await sha256(device), code, host, status: 'pending', misses: await missesOf(db) };
     await hold(db, 'hlink:' + link, rec, LINK_TTL_S);
     await hold(db, 'hdev:' + rec.dev, link, LINK_TTL_S);
     const at = `${origin}/?link=${link}`;
@@ -447,7 +459,9 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
     const said = String((await body<{ code?: unknown }>()).code ?? '').trim().toUpperCase();
     const link = /^[A-Z0-9]{4}$/.test(said) ? await held<string>(db, 'hcode:' + said) : null;
     const rec = link ? await held<LinkRecord>(db, 'hlink:' + link) : null;
-    if (!link || !rec || rec.status !== 'pending' || rec.code !== said) return json({ error: 'NO_SUCH_CODE' }, 404);
+    if (!link || !rec || rec.status !== 'pending' || rec.code !== said) { await missed(db); return json({ error: 'NO_SUCH_CODE' }, 404); }
+    // Guessed at since it began: its letters are closed, and answer as wrong ones do. A link from before this count began is closed too.
+    if (rec.misses === undefined || (await missesOf(db)) - rec.misses > MISSES_A_LINK) { await drop(db, 'hcode:' + said); return json({ error: 'NO_SUCH_CODE' }, 404); }
     return approve(link, rec);
   }
   const linkAt = path.match(/^\/api\/hermes\/link\/([^/]+)$/)?.[1] ?? '';
