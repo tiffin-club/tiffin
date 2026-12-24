@@ -31,7 +31,7 @@ describe('the Lounge, first', () => {
     expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
   });
   it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\}<\/button>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?(?:\{hero && <i className="card-shade" \/>\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
+    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\}<\/button>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?(?:\{hero && <i className="card-shade" \/>\}\s*)?(?:\{pager && hero && p\.cover && <span className="still-on"[^\n]*\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
   });
 });
 
