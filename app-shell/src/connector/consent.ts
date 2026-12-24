@@ -39,7 +39,7 @@ fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;backgr
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85858b}
 label input:checked{background:#ededed;box-shadow:none}label input:checked::before{content:"";width:6px;height:12px;margin-top:-3px;border:solid #0f0f10;border-width:0 2px 2px 0;transform:rotate(45deg)}.can{padding:8px 0;color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
 input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
-.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.always a{color:#a1a1a6}.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
@@ -75,7 +75,7 @@ export function consentPage(p: { app: string; host: string; who: string; csrf: s
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
 <fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(CAN[x]!)}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`)).join('')}
-<p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in AI apps.</p></fieldset>
+<p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these</button><button class="look" name="decision" value="look">Let it only look</button>' : '<button class="allow" name="decision" value="allow">Allow</button>'}<button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }
 

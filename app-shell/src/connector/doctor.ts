@@ -2,7 +2,7 @@ import { deviceCookie, personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
 import { appMark, signInPage, verifiedMark } from './consent.js';
-import { SCOPE, sha, switchOne } from './oauth.js';
+import { allowMore, SCOPE, SCOPES, sha, switchOne, type Scope } from './oauth.js';
 
 /*
  * The doctor (CONTEXT.md; owner 2026-12-23): a person's AI app says tiffin is connected and has no tool to call. An app
@@ -14,7 +14,7 @@ import { SCOPE, sha, switchOne } from './oauth.js';
  */
 export type Step = 'allowed' | 'renewed' | 'hello' | 'list' | 'done' | 'bad' | 'away';
 type Kept = { at: number; n: number; note: string };
-export interface Seen { live: boolean; on: boolean; steps: Partial<Record<Step, Kept>> }
+export interface Seen { live: boolean; on: boolean; steps: Partial<Record<Step, Kept>>; /** What its key holds, as kept; not given, what it was refused is still refused. */ scopes?: string }
 export type State = 'well' | 'off' | 'ended' | 'away' | 'unasked' | 'unused' | 'short' | 'erring' | 'unknown';
 
 const KEEP = 'INSERT INTO app_steps (person_id, app_id, origin, step, at, n, note) VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(person_id, app_id, origin, step) DO UPDATE SET at = excluded.at, n = n + 1, note = excluded.note';
@@ -34,14 +34,21 @@ export async function keepAway(db: D1Database, request: Request, origin: string,
   } catch { /* the answer matters more */ }
 }
 
+/** What its last refused call needed, any one of them, while its key still holds none of them; [] once it does. */
+const lacking = ({ steps: s, scopes = '' }: Seen): Scope[] => {
+  const need = s.bad?.note.startsWith('scope:') ? SCOPES.filter((x) => s.bad!.note.slice(6).split(' ').includes(x)) : [], held = scopes.split(' ');
+  return held.includes(SCOPE) || need.some((x) => held.includes(x)) ? [] : need;
+};
+
 /** The first step missing. `reached`: how many of the page's four marks it has (allowed, hello, list, call). */
-export function diagnose({ live, on, steps: s }: Seen): { state: State; reached: number } {
+export function diagnose(l: Seen): { state: State; reached: number } {
+  const { live, on, steps: s } = l;
   const at = (...k: Step[]): number => Math.max(0, ...k.map((x) => s[x]?.at ?? 0));
   const reached = at('done') ? 4 : at('list', 'bad') ? 3 : at('hello') ? 2 : 1;
   // Turned away while switched off says nothing of its key: once on again, it is only `expired` that needs a new connection.
   const state: State = !live ? 'ended' : !on ? 'off'
     : s.away?.note === 'expired' && at('away') > at('allowed', 'renewed', 'hello', 'list', 'done', 'bad') ? 'away'
-    : at('bad') > at('done') ? (s.bad!.note.startsWith('scope:') ? 'short' : 'erring')
+    : at('bad') > at('done') && lacking(l).length ? 'short' : at('bad') > at('done') && !s.bad!.note.startsWith('scope:') ? 'erring'
     : at('done') ? 'well' : at('list') ? 'unused' : at('allowed', 'hello') ? 'unasked' : 'unknown';
   return { state, reached };
 }
@@ -79,7 +86,7 @@ function said(l: Link, state: State): [string, string] {
     case 'away': return ['Its access ran out and it did not renew', again];
     case 'unasked': return ['It has not asked for its tools', `${again} ${chat}`];
     case 'unused': return ['It was given its tools and has used none', chat];
-    case 'short': return [`It may not ${MAY[l.steps.bad!.note.slice(6)] ?? 'do that'}`, `${again} Leave that ticked.`];
+    case 'short': return [`It may not ${lacking(l).map((x) => MAY[x]).join(' or ')}`, ''];
     case 'erring': return [`tiffin turned down its last call, ${l.steps.bad!.note}`, 'Ask your chat what tiffin answered.'];
     case 'unknown': return ['Not seen lately', `${chat} Then look here again.`];
   }
@@ -107,18 +114,18 @@ for(const b of document.querySelectorAll('[data-copy]'))b.onclick=()=>navigator.
 
 const NAMES = ['Allowed', 'Reached tiffin', 'Given its tools', 'Used one'];
 function row(l: Link, csrf: string): string {
-  const { state, reached } = diagnose(l), [what, todo] = said(l, state), ok = state === 'well';
+  const { state, reached } = diagnose(l), [what, todo] = said(l, state), ok = state === 'well', more = lacking(l); // still offered after a later call that only read
   // The mark it stopped at: the first one missing, or the last one reached where that one is what failed.
   const stop = ok || state === 'unknown' ? 4 : ['off', 'ended', 'away', 'short', 'erring'].includes(state) ? Math.min(reached, 3) : reached;
-  const act = (a: string, cls: string, word: string): string => `<form method="post" action="/mcp/doctor"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}"><button class="${cls}" name="act" value="${a}">${word}</button></form>`;
+  const act = (a: string, cls: string, word: string, scope = ''): string => `<form method="post" action="/mcp/doctor"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}">${scope && `<input type="hidden" name="scope" value="${esc(scope)}">`}<button class="${cls}" name="act" value="${a}">${word}</button></form>`;
   const way = NAMES.map((_, i) => `${i ? `<span${i > Math.min(reached - 1, stop) ? ' class="cut"' : ''}></span>` : ''}<i${i === stop ? ' class="no"' : i >= reached ? ' class="far"' : ''}></i>`).join('');
   return `<li data-state="${state}"><div class="app">${appMark(l.name, l.host)}<div><h2>${esc(verifiedMark(l.host) ? l.name : l.host)}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
 <div class="way" role="img" aria-label="${NAMES.map((n, i) => `${n}: ${i < reached && i !== stop ? 'yes' : 'no'}`).join(', ')}">${way}</div>
 <div class="say"><h2>${esc(what)}${ok ? ` <time datetime="${new Date(l.steps.done!.at).toISOString()}"></time>` : ''}</h2>${todo ? `<p>${esc(todo)}</p>` : ''}</div>
-${state === 'off' ? act('on', 'go', 'Switch on') : ''}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
+${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('allow', 'go', `Let it ${more.map((x) => MAY[x]).join(' and ')}`, more.join(' ')) : ''}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
 }
 
-/** GET: the page. POST: the person's own tap on one connection, switched on or disconnected. `tools`: the list as it stands (mcp.ts listStamp). */
+/** GET: the page. POST: the person's own tap on one connection, switched on, let do what it was refused, or disconnected. `tools`: the list as it stands (mcp.ts listStamp). */
 export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string }, tools: string): Promise<Response> {
   const db = env.DB, origin = env.APP_ORIGIN ?? '', person = await personOf(request, db);
   if (request.method === 'POST') {
@@ -126,6 +133,7 @@ export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN
     const c = await take<{ person: string }>(db, 'dcsrf:' + String(f?.get('csrf') ?? ''));
     if (!c || !person || c.person !== person.id) return new Response('Open the page again', { status: 403 });
     if (act === 'on' || act === 'disconnect') await switchOne(db, person.id, String(f?.get('app') ?? ''), act);
+    if (act === 'allow') { const add = String(f?.get('scope') ?? '').split(' '); await allowMore(db, person.id, String(f?.get('app') ?? ''), SCOPES.filter((x) => add.includes(x)), origin); }
     return new Response(null, { status: 303, headers: { location: '/mcp/doctor', 'cache-control': 'no-store' } });
   }
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });

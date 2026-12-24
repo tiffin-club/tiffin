@@ -221,3 +221,13 @@ export async function switchOne(db: D1Database, person: string, id: string, act:
   else if (act === 'off') await db.prepare('INSERT OR IGNORE INTO app_paused (person_id, app_id) VALUES (?, ?)').bind(person, id).run();
   else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_steps WHERE person_id = ? AND app_id = ?').bind(person, id)]);
 }
+
+/**
+ * What a connected app was refused, allowed after the fact by the person (doctor.ts): added to the keys it holds here, so
+ * its next call goes through with nothing to reconnect. A key of before the scopes holds them all already and is left alone.
+ */
+export async function allowMore(db: D1Database, person: string, app: string, scopes: Scope[], audience: string): Promise<void> {
+  if (!scopes.length) return;
+  await db.batch(scopes.map((x) => db.prepare("UPDATE app_tokens SET scope = TRIM(scope || ' ' || ?1) WHERE person_id = ?2 AND app_id = ?3 AND scope IS NOT NULL AND used_at IS NULL AND (audience IS NULL OR audience = ?4) AND ' ' || scope || ' ' NOT LIKE '% ' || ?1 || ' %'").bind(x, person, app, audience)));
+  await audit(db, { actor: person, action: 'oauth.scope_added', target: app, after: { scopes } });
+}

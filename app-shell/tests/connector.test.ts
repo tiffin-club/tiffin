@@ -74,7 +74,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(consent).toContain('Put web apps it makes into your Mine, seen by no one else until you share a link');
     expect(consent).toContain('Change pages of yours and the data they show, under the same link');
     expect(consent).toContain('Read and draft your journal');
-    expect(consent).toContain('Switch it off or disconnect it at any time in AI apps');
+    expect(consent).toContain('Switch it off or disconnect it at any time in <a href="/mcp/doctor"');
     expect(consent).not.toMatch(/Keep what you track|store’s address|can’t buy, share or delete/);
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
