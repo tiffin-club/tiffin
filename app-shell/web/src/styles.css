@@ -1475,7 +1475,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mscroll[data-lead] { --edge: calc(var(--safe-bottom) + 72px); --head: calc(var(--safe-top) + 64px); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
 .mscroll[data-lead]::-webkit-scrollbar { display: none; }
 .mlead { position: relative; height: calc(100% - var(--edge)); scroll-snap-align: start; }
-.mlead-page { position: absolute; inset: 0 0 calc(var(--edge) * -1); clip-path: inset(0 0 var(--edge) 0 round 0 0 20px 20px); background: var(--tint) center top / cover no-repeat; transition: clip-path 320ms var(--ease), opacity 180ms var(--ease); }
+.mlead-page { position: absolute; inset: 0 0 calc(var(--edge) * -1); clip-path: inset(0 0 var(--edge) 0 round 0 0 20px 20px); background: var(--tint) center top / cover no-repeat; transition: opacity 180ms var(--ease); }
 .mlead[data-away] .mlead-page { opacity: 0; }
 /* The header reads over any page on the shade the Lounge's featured page has; where the shelves' edge begins, the page is told (InPlace.tsx measure). */
 .mlead-page::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
