@@ -11,6 +11,8 @@ import type { Sigs } from './signals.js';
 export const LOUNGE = 'tiffin.lounge';
 /** The colour the next opening stands on, read by public/look.js before the first paint. */
 export const GROUND = 'tiffin.ground';
+/** That work's picture, asked for by public/look.js before the app is there, so it stands as soon as the app draws. */
+export const FRONT = 'tiffin.front';
 
 type Work = { id: string; title: string; color: string; key?: string; feat?: Feat };
 

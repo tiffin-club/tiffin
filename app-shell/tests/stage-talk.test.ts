@@ -112,7 +112,7 @@ describe('where it is', () => {
   it('the new version stays unseen until it has drawn, and only its opacity moves', () => {
     expect(pages).toMatch(/if \(!swap \|\| !came\) return;/);
     // What the old frame said is forgotten, or the new one would count as drawn before it is.
-    expect(pages).toMatch(/setDrew\(\(d\) => new Map\(\[\.\.\.d\]\.filter\(\(\[k\]\) => k !== id\)\)\);\n\s+setSwap\(/);
+    expect(pages).toMatch(/for \(const set of \[setDrew, setStood\]\) set\(\(d\) => new Map\(\[\.\.\.d\]\.filter\(\(\[k\]\) => k !== id\)\)\);\n\s+setSwap\(/);
     // The old frame, taken out, says it left (left.ts): measured, it had the new one loaded again, twice, and blank meanwhile.
     expect(pages).toMatch(/letGo\.current\[swap\.id\] = Date\.now\(\); setSwap\(null\);/);
     expect(pages).toMatch(/if \(f && e\.source !== f\.contentWindow && Date\.now\(\) - \(letGo\.current\[m\.page\] \?\? 0\) < LET_GO_MS\) return;/);

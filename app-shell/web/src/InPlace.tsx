@@ -54,20 +54,22 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
   const run = staged > upTo ? null : liveOf(staged, quiet, still.current, reachOf(wide));
   const frame = useRef<HTMLIFrameElement>(null);
   const [drawn, setDrawn] = useState(false);
+  // Its files are in and its own loader is gone (the bridge's 'settled'): only then does it come in over its picture.
+  const [stood, setStood] = useState(false);
   // Once it has played on screen it stays shown while held (covered), paused on the frame it was at.
   const [shown, setShown] = useState(false);
   // A neighbour never played yet runs unseen for WARM_MS once it says it drew, then is paused and shown: it comes in under the
   // finger as it stands on this stage, never as its cover, a phone's picture that changed shape on arrival (owner 12-23).
   const [warm, setWarm] = useState(false);
-  useEffect(() => { if (!run) { setDrawn(false); setShown(false); setWarm(false); } else if (drawn && run === 'live') setShown(true); }, [run, drawn]);
-  useEffect(() => { if (!run || !drawn || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, drawn, warm, quiet]);
+  useEffect(() => { if (!run) { setDrawn(false); setStood(false); setShown(false); setWarm(false); } else if (stood && run === 'live') setShown(true); }, [run, stood]);
+  useEffect(() => { if (!run || !stood || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, stood, warm, quiet]);
   const stands = run === 'held' && (quiet || shown || warm);
   // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts): a new address loads, not yet drawn.
   const version = versionOf(p);
-  useEffect(() => () => { setDrawn(false); setShown(false); setWarm(false); }, [version]);
+  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); }, [version]);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
-  useEffect(() => { const f = run && shown ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown]);
+  useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
   // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
   // quiets this card, and a pause sent after that would hold the page Focus just set playing.
   useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }, [run, mine, stands]);
@@ -77,6 +79,7 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       if (m.tiffin === 'ready') { setDrawn(true); onDrawn?.(staged); }
+      else if (m.tiffin === 'settled') setStood(true);
       else if (m.tiffin === 'words') setOver({ at: (m as { at?: unknown }).at, named: (m as { named?: unknown }).named === true });
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
@@ -129,5 +132,5 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   return <iframe key={version ?? 0} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={drawn && (run === 'live' || shown || warm) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+    data-drawn={stood && (run === 'live' || shown || warm || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
 }

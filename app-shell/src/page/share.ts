@@ -15,6 +15,8 @@ const inkOn = (hex: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
 };
+/** The umbrella as the app draws it (web/src/Brolly.ts), in the shell before the app is there. */
+export const BROLLY = `<span class="brolly" aria-hidden="true"><span class="turn"><span class="shaft"></span><span class="hook"></span>${[0, 1, 2, 3, 4, 5].map((k) => `<b style="--k:${k}"><i></i></b>`).join('')}</span></span>`;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -42,13 +44,13 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     // The front is a phone's shot: on a wide screen it lies out of focus over all of it, as in the app (styles.css), never a phone's shape that
     // then turns into a wide page; with less motion it stands at its own shape in the middle, on the page's colour.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening { background-size: 0 0; overflow: hidden; } html[data-arrive='page'] #opening::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); } } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening { background-size: 0 0; overflow: hidden; } html[data-arrive='page'] #opening::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); } } html[data-arrive='page'] #opening img { display: none; } @media (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } html[data-arrive='page'] #opening { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }</style>`);
   }
-  // With no front, its name on its colour, as the app shows it while it waits (web/src/ready.ts): never a black screen.
+  // With no front, tiffin's umbrella on its colour, as the app shows it while it waits (web/src/Brolly.ts, styles.css): never a black screen, never its name alone.
   else {
     const ground = r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#101010';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; color: ${inkOn(ground)}; } html[data-arrive='page'] #opening { place-content: center start; padding: 0 28px; } html[data-arrive='page'] #opening img { display: none; }</style>`);
-    html = html.replace('<div id="opening">', () => `<div id="opening"><b>${esc(r.title)}</b>`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; --say: ${ground}; --say-ink: ${inkOn(ground)}; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
   html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);

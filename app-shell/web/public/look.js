@@ -14,5 +14,7 @@ try {
   if (g && localStorage.getItem('tiffin.lounge') && document.documentElement.dataset.arrive !== 'page' && /^#[0-9a-fA-F]{6}$/.test(g)) {
     document.documentElement.style.setProperty('--ground', g);
     document.documentElement.dataset.ground = '';
+    var f = localStorage.getItem('tiffin.front');
+    if (f && /^\/play\/pg_[a-z0-9]{12,32}\/assets\/[\w.-]+$/.test(f)) new Image().src = f;
   }
 } catch (e) {}
