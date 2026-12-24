@@ -10,7 +10,7 @@ import { keepStep } from './doctor.js';
  * only (PKCE S256), dynamic client registration as MCP clients expect. The person signs in to tiffin as always and
  * allows one thing: making tiffins and seeing their own. Tokens are kept only as hashes.
  *   apps        a registered app          app_tokens  access (1 h) and refresh (90 days, rotated; a reused one ends its family)
- *   held oreq:  an asking app, 10 min     held ocsrf: the consent form, 10 min     held ocode: a code, 5 min, once
+ *   held oreq:  an asking app, 30 min     held ocsrf: the consent form, 30 min     held ocode: a code, 5 min, once
  *   held then:  where a person signing in on the way goes next (src/account/auth.ts)
  */
 export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string }
@@ -28,7 +28,7 @@ export function asked(scope: string | null): Scope[] {
   const known = SCOPES.filter((x) => said.includes(x));
   return said.includes(SCOPE) || !known.length ? [...SCOPES] : known;
 }
-const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 600, CODE_S = 300;
+const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 1800, CODE_S = 300;
 /** A used refresh token is kept this long, to see it come back; a reuse within GRACE_MS is the app's own retry. */
 const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;
 
@@ -122,7 +122,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     // Signed out: sign in to tiffin the usual way, then come back to this request (held for this device).
     const { device, set } = deviceCookie(request);
     await hold(db, 'then:' + device, '/oauth/authorize?ask=' + askId, ASK_S);
-    return signInPage(env.APP_ORIGIN ?? '', set);
+    return signInPage(set, undefined, undefined, q.get('auth_error'));
   }
   const csrf = randomId(24);
   await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);

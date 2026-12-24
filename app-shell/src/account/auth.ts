@@ -68,6 +68,15 @@ const holdThen = async (db: D1Database, device: string, then: string | null): Pr
   if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
 };
 
+/**
+ * A sign-in on the way somewhere that does not finish comes back there, saying why (a page, owner 12-18; an AI app's request
+ * or the doctor, 12-24), never to the app's front. The address is left held, for a second try.
+ */
+const unfinished = async (db: D1Database, env: AccountEnv, device: string | null, query: string): Promise<Response> => {
+  const then = device ? await held<string>(db, 'then:' + device) : null;
+  return then && THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}${then.includes('?') ? '&' : '?'}${query}`, 'cache-control': 'no-store' } }) : back(env, query);
+};
+
 /** The person signed in on this request, if any. */
 export async function personOf(request: Request, db: D1Database, now = Date.now()): Promise<Person | null> {
   const token = cookieOf(request, SESS);
@@ -135,12 +144,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/google/callback' && request.method === 'GET') {
     if (!googleOn(env)) return json({ error: 'NOT_HERE' }, 404);
     const saved = await take<Pending>(db, 'oauth:' + (url.searchParams.get('state') ?? ''));
-    // A sign-in on the way to a page that does not finish comes back to that page, saying why (owner 12-18), never to the
-    // weather. The page's address is left held, for a second try.
-    const failed = async (query: string): Promise<Response> => {
-      const then = had ? await held<string>(db, 'then:' + had) : null;
-      return then && PAGE_THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}&${query}`, 'cache-control': 'no-store' } }) : back(env, query);
-    };
+    const failed = (query: string): Promise<Response> => unfinished(db, env, had, query);
     // Sign-in finishes only in the browser that started it: a callback link handed to someone else signs nobody in.
     if (!saved || saved.device !== had) return failed('auth_error=STATE_INVALID');
     if (url.searchParams.get('error')) return failed('auth_error=ACCESS_DENIED');
@@ -239,7 +243,7 @@ export function twinLets(env: AccountEnv, email: string): boolean {
 /** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
 async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
   // A twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED), so who signs in there is the owner's list (C1).
-  if (!twinLets(env, claims.email)) return back(env, 'auth_error=NOT_INVITED');
+  if (!twinLets(env, claims.email)) return unfinished(db, env, device, 'auth_error=NOT_INVITED');
   const id = 'g_' + claims.sub;
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {

@@ -39,7 +39,7 @@ fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;backgr
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{width:22px;height:22px;flex:none;margin:0;accent-color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
 input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
 .who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:grid;place-items:center;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
+button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
 
@@ -78,10 +78,17 @@ export function consentPage(p: { app: string; host: string; who: string; csrf: s
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }
 
-/** Signed out: sign in to tiffin, and the app's request picks up again right after. */
-export function signInPage(origin: string, set: string[], asks = 'Sign in to tiffin to connect', then = 'You’ll come back here to allow it.'): Response {
+const GOOGLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335"/></svg>';
+/** Why a sign-in on the way here did not finish, as its heading: Google was left, or this twin is for invited people. */
+const FAILED = (why: string): string => (why === 'NOT_INVITED' ? 'This test space is open to invited people only' : 'Google sign-in did not finish');
+
+/**
+ * Signed out: one tap to Google, and what the person was doing picks up again right after (`then:`, src/account/auth.ts).
+ * Never by way of the app's own front, where nothing says how to go on (owner 2026-12-24). `failed`: they were just there.
+ */
+export function signInPage(set: string[], asks = 'Sign in to tiffin to connect', then = 'You’ll come back here to allow it.', failed: string | null = null): Response {
   return page('Sign in to tiffin', `<div class="pair" aria-hidden="true">${TIFFIN}</div>
-<h1>${esc(asks)}</h1>
+<h1>${esc(failed ? FAILED(failed) : asks)}</h1>
 <p>${esc(then)}</p>
-<a class="go" href="${esc(origin)}/">Sign in</a>`, set);
+<a class="go" href="/auth/google/start">${GOOGLE}Continue with Google</a>`, set);
 }
