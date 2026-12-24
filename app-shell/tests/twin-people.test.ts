@@ -24,8 +24,7 @@ describe('who may sign in to a twin with Google', () => {
   it('production lets anyone: the list is a twin\'s', () => {
     expect(twinLets({ APP_ORIGIN: PROD, TWIN_PEOPLE: 'one@example.com' }, 'three@example.com')).toBe(true);
   });
-  it('is asked before anything of the person is kept, and the app says so politely', () => {
-    expect(auth).toMatch(/async function arrive\([^)]*\): Promise<Response> \{\n[^\n]*\n\s+if \(!twinLets\(env, claims\.email\)\) return unfinished\(db, env, device, 'auth_error=NOT_INVITED'\);/);
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/arrival\.error === 'NOT_INVITED' \? 'This test space is open to invited people only'/);
+  it('is asked before anything of the person is kept', () => {
+    expect(auth).toMatch(/async function arrive\([^)]*\): Promise<Response> \{\n[^\n]*\n\s+if \(!\(await letsIn\(db, env, claims\.email\)\)\) \{/);
   });
 });

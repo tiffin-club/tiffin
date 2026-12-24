@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     # tools/iphone/ is what the iphone and keyboard jobs run: a fix to a check releases again (#605 did not, 12-16).
-    paths: ['app-shell/**', 'tools/iphone/**', '.github/workflows/release.yml']
+    paths: ['app-shell/**', 'admin-worker/**', 'tools/iphone/**', '.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       target:
@@ -168,6 +168,11 @@ jobs:
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
           echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+      # admin.tiffin.club rides with staging too: it reads staging's data, migrated above (admin-worker/, no build step).
+      - name: admin.tiffin.club with staging
+        if: env.TARGET == 'staging'
+        working-directory: admin-worker
+        run: npx wrangler@4 deploy --var RELEASE:$(git rev-parse HEAD)
       - name: tiffin.club with production
         if: env.TARGET == 'production'
         working-directory: holding

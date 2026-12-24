@@ -61,6 +61,9 @@ tbody tr:hover td{background:#151518}
 .q small{color:var(--dim);font-size:12px;word-break:break-word}
 .q blockquote{margin:0;padding:7px 10px;background:#1d1d21;border-radius:8px;font-size:13px;white-space:pre-wrap;word-break:break-word}
 .q pre{margin:0;max-height:180px;overflow:auto;background:#1d1d21;border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap;word-break:break-word}
+.inv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
+.inv>div:first-child{min-width:0}
+.inv small{display:block}
 .gname{color:var(--dim);font-size:12px;font-weight:600;margin:14px 0 2px}
 .k{display:grid;grid-template-columns:1fr 170px auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .k label{min-width:0;font-size:14px}
@@ -165,6 +168,20 @@ export const APP = `(() => {
         el('span', { class: 'muted' }, 'C-Side ' + cs.used + ' / ' + cs.perDay + ' s · ' + byline + (cs.limited && cs.limited.length ? ' · stopped: ' + cs.limited.join(', ') : ''))
       ));
     }
+
+    var inv = d.invites || [];
+    parts.push(el('h2', {}, 'Requests · ' + inv.filter(function (i) { return i.state === 'asked'; }).length));
+    if (!inv.length) parts.push(el('p', { class: 'muted' }, 'No requests.'));
+    inv.forEach(function (i) {
+      function answer(on) { act({ act: 'invite', email: i.email, on: on }); }
+      parts.push(el('div', { class: 'q inv' },
+        el('div', {}, el('b', {}, i.name || i.email), el('small', {}, i.email + ' · ' + ago(i.askedAt))),
+        el('div', { class: 'acts' },
+          i.state === 'approved' ? el('span', { class: 'badge b-lounge' }, 'Approved') : el('button', { type: 'button', class: 'act', onclick: function () { answer(true); } }, 'Approve'),
+          i.state === 'rejected' ? el('span', { class: 'badge b-bad' }, 'Rejected') : el('button', { type: 'button', class: 'act bad', onclick: function () { answer(false); } }, 'Reject')
+        )
+      ));
+    });
 
     parts.push(el('h2', {}, 'Catalog'));
     var search = el('input', { type: 'search', placeholder: 'Title, page id, maker email or name, tiffin…', value: state.q, 'aria-label': 'Search catalog' });

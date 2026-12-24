@@ -394,3 +394,39 @@ describe('one-click acts', () => {
     assert.equal((await act(w, { act: 'pin', page: 'pg_zzzzzzzzzzzzzzzzzz', on: true })).status, 404);
   });
 });
+
+describe('requests to join a twin', () => {
+  const asked = (w) => {
+    w.raw.prepare("INSERT INTO invites (email, name, asked_at, state) VALUES ('new@x.test', 'New Person', ?, 'asked')").run(NOW - 100);
+    return w;
+  };
+  const stateIn = (w) => w.raw.prepare("SELECT state, decided_by FROM invites WHERE email = 'new@x.test'").get();
+
+  it('lists who asked, approves and rejects them, and audits each answer', async () => {
+    const w = asked(world());
+    assert.deepEqual((await getState(w)).invites.map((i) => [i.email, i.state]), [['new@x.test', 'asked']]);
+    assert.equal((await act(w, { act: 'invite', email: 'new@x.test', on: true })).status, 200);
+    assert.deepEqual({ ...stateIn(w) }, { state: 'approved', decided_by: OWNER });
+    assert.equal(lastAudit(w).action, 'admin.invite');
+    assert.equal((await act(w, { act: 'invite', email: 'new@x.test', on: false })).status, 200);
+    assert.equal(stateIn(w).state, 'rejected');
+  });
+
+  it('ends the sign-ins an approval opened when it is taken back, and no one else\'s', async () => {
+    const w = asked(world());
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_new', 'new@x.test', 'New', '', 1)").run();
+    w.raw.prepare("INSERT INTO sessions (token_hash, person_id, expires_at) VALUES ('a', 'g_new', 9), ('b', 'g_owner', 9)").run();
+    await act(w, { act: 'invite', email: 'new@x.test', on: true });
+    await act(w, { act: 'invite', email: 'new@x.test', on: false });
+    assert.deepEqual(w.raw.prepare('SELECT token_hash FROM sessions').all().map((r) => r.token_hash), ['b']);
+  });
+
+  it('answers only an address that asked, and only an operator', async () => {
+    const w = asked(world());
+    assert.equal((await act(w, { act: 'invite', email: 'nobody@x.test', on: true })).status, 404);
+    assert.equal((await act(w, { act: 'invite', email: 'new@x.test' })).status, 400);
+    assert.equal((await act(w, { act: 'invite', email: 'new@x.test', on: true }, token('other@x.test'))).status, 403);
+    assert.equal((await act(w, { act: 'invite', email: 'new@x.test', on: true }, null)).status, 401);
+    assert.equal(stateIn(w).state, 'asked');
+  });
+});

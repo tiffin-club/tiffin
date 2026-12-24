@@ -11,7 +11,7 @@
  * and the tiffin-staging R2 bucket (appealed uploads' text). It deploys with no build step: plain modules.
  */
 import { verifyAccess, adminEmailsOf } from './auth.js';
-import { catalogOf, categoryCountsOf, summaryOf, reviewOf, knobsOf, beatOf, meterOf } from './data.js';
+import { catalogOf, categoryCountsOf, summaryOf, reviewOf, knobsOf, beatOf, meterOf, invitesOf } from './data.js';
 import { applyAct } from './actions.js';
 import { PAGE, APP } from './ui.js';
 
@@ -32,15 +32,16 @@ export async function stateOf(env, searchParams, actor, now = Date.now()) {
   if (!db) return { error: 'NO_DB' };
   const knobs = await knobsOf(env, now);
   const perDay = Number(knobs.find((k) => k.key === 'cside_day_seconds')?.value) || 0;
-  const [catalog, summary, categories, review, beat] = await Promise.all([
+  const [catalog, summary, categories, review, beat, invites] = await Promise.all([
     catalogOf(db, Object.fromEntries(searchParams.entries())),
     summaryOf(db),
     categoryCountsOf(db),
     reviewOf(db, env.R2),
     beatOf(db, now),
+    invitesOf(db),
   ]);
   const cside = perDay > 0 ? await meterOf(db, perDay, now).catch(() => null) : null;
-  return { actor, admins: adminEmailsOf(env), now, release: env.RELEASE ?? null, beat, cside, knobs, review, catalog: { ...catalog, summary, categories } };
+  return { actor, admins: adminEmailsOf(env), now, release: env.RELEASE ?? null, beat, cside, knobs, review, invites, catalog: { ...catalog, summary, categories } };
 }
 
 /** The Worker's fetch, with `now` and `fetchFn` handed in so the tests can pin the clock and the JWKS. */
