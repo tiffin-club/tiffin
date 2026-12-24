@@ -1,4 +1,5 @@
 import { BEST, FRAME } from './frame.js';
+import { BEGIN, PHILOSOPHY } from './grammar.js';
 import { hostOf, placeLine } from './mcp.js';
 import { QUALITY_CHAPTER } from './quality.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
@@ -23,6 +24,10 @@ export function openText(origin: string): string {
 ${placeLine(origin).trim()}
 
 ${BEST}
+
+${PHILOSOPHY}
+
+${BEGIN}
 
 ## With no tiffin tool in your session
 A work can be made to fit from this page alone. Uploading needs the connector:

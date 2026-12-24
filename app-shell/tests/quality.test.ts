@@ -12,7 +12,7 @@ describe('find_capabilities, kind quality', () => {
   it('is one chapter, reached by kind, by infographic, and by an app holding an old tool list', () => {
     const only = capabilitiesFor('Global Voices', 'quality', true);
     expect(only.quality).toBe(QUALITY_CHAPTER);
-    expect(Object.keys(only)).toEqual(['subject', 'quality']);
+    expect(Object.keys(only)).toEqual(['subject', 'grammar', 'quality']);
     expect(askedOf({ about: 'voices', kind: 'infographic' }).kind).toBe('quality');
     expect(askedOf({ about: 'quality: Global Voices' })).toEqual({ subject: 'Global Voices', kind: 'quality' });
   });

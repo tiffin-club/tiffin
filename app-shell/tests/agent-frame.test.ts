@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
+import { BEGIN, GRAMMAR, PHILOSOPHY } from '../src/connector/grammar.js';
 import { mcp } from '../src/connector/mcp.js';
 import { BOUNDARY } from '../src/make/boundary.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
@@ -40,6 +41,24 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text).toMatch(/find_capabilities with kind frame/);
       expect(text.length, origin).toBeLessThan(CUT);
     }
+  });
+  it('what tiffin is, and the first step of a page, whole and early: study works, then read quality and frame (12-24)', async () => {
+    for (const [origin, place, headers] of [['https://staging.tiffin.club', undefined, {}], ['https://hermes.tiffin.club', 'hermes', { 'x-tiffin-plugin': '0.1.0' }]] as const) {
+      const text = (await said(origin, place, 'initialize', headers)).instructions as string;
+      for (const line of [PHILOSOPHY, BEGIN]) expect(text.split(line)).toHaveLength(2);
+      expect(text.indexOf(BEGIN) + BEGIN.length).toBeLessThan(CUT * 0.7);
+      expect(text.indexOf(BEGIN)).toBeLessThan(text.indexOf('publish_page'));
+    }
+    expect(BEGIN).toMatch(/find_in_lounge.*tell the person.*kind quality.*kind frame.*each session/);
+    expect(BEGIN).toContain(GRAMMAR);
+    expect(PHILOSOPHY).toMatch(/hotel, department store or museum.*your performance.*one person.*never say why it was chosen.*label or a segment.*media review/);
+    // Every connected app reads it: what tiffin is to a person, never the house's own plan.
+    expect(PHILOSOPHY).not.toMatch(/premium|strategy|segmentation|benefit|revenue|margin|founder|owner/i);
+    expect(PHILOSOPHY.split(/\s+/).length).toBeLessThan(130);
+  });
+  it('the grammar is stamped, and an answer read from it carries the same stamp', () => {
+    expect(GRAMMAR).toMatch(/^[0-9a-f]{8}$/);
+    for (const kind of ['frame', 'quality'] as const) expect(capabilitiesFor('a page', kind, false).grammar).toBe(GRAMMAR);
   });
   it('in publish_page, with what refuses a page and where the app ends, before the cut', async () => {
     const tools = (await said('https://staging.tiffin.club', undefined, 'tools/list')).tools as { name: string; description: string }[];
