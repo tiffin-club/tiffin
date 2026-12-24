@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { aroundOf, cardOf, dotsOf, gridOf, shelvesOf } from '../web/src/shelves.js';
+import { aroundOf, cardOf, dotsOf, gridOf, sharesOf, shelvesOf, wallOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -63,9 +63,9 @@ describe('Mine by upload day', () => {
 describe('a shelf of more than twelve', () => {
   it('shows twelve on the shelf, and its name opens every one of them', () => {
     const tsx = both();
-    expect(tsx).toMatch(/list\.slice\(0, SHELF\)/);
+    expect(tsx).toMatch(/list\.slice\(0, shown\(name\)\)/);
     expect(tsx).toMatch(/const SHELF = 12;/);
-    expect(tsx).toMatch(/list\.length > SHELF/);
+    expect(tsx).toMatch(/ : SHELF\);/);
   });
   it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
     expect(gridOf(366, 700)).toEqual({ cols: 3, rows: 3 });
@@ -157,5 +157,37 @@ describe('what a card in Mine does is what it shows', () => {
   });
   it('fetches only the pictures of the page shown and those beside it', () => {
     expect(tsx).toMatch(/Math\.abs\(i - at\) < 2 && page\.map/);
+  });
+});
+
+// Owner 12-24 ("layout of mine is the worst"): one tiffin on Continue took a third of a computer's screen, as much as the
+// 200 on All, and what a shelf held past the edge was out of a mouse's reach.
+describe('Mine with room to spare', () => {
+  it('is one wall of cards of one size that fills the screen, and the phone keeps its shelves', () => {
+    for (const [w, h] of [[1403, 884], [1896, 976], [1256, 536], [1000, 664], [810, 1090], [645, 847]] as const) {
+      const g = wallOf(w, h, 239)!, at = `${w}x${h}: ${JSON.stringify(g)}`, tall = g.rows * (cardOf(w, g.cols, 48) + 10) - 10;
+      expect((h - tall) / h, at).toBeLessThan(0.12);
+      expect(tall / h, at).toBeLessThanOrEqual(1.18);
+      expect(g.cols * g.rows, at).toBeGreaterThanOrEqual(10);
+    }
+    expect(wallOf(366, 700, 239)).toBeNull();
+  });
+  it('stands few tiffins larger, all of them there', () => {
+    const g = wallOf(1403, 884, 6)!;
+    expect(g.cols * g.rows).toBeGreaterThanOrEqual(6);
+    expect((1403 - (g.cols - 1) * 10) / g.cols).toBeGreaterThan(220);
+  });
+  it('gives each shelf the places it needs, All a line of its own at the least, and leaves none empty while there is a card', () => {
+    expect(sharesOf(21, 7, [9, 1, 200])).toEqual([9, 1, 11]);
+    expect(sharesOf(21, 7, [40, 1, 200])).toEqual([13, 1, 7]);
+    expect(sharesOf(21, 7, [1, 0, 200])).toEqual([1, 0, 20]);
+    expect(sharesOf(21, 7, [30, 12, 200])).toEqual([11, 3, 7]);
+    expect(sharesOf(21, 7, [30, 12, 0])).toEqual([18, 3, 0]);
+    expect(sharesOf(21, 7, [2, 12, 3])).toEqual([2, 12, 3]);
+  });
+  it('opens a shelf by its name, and finds the work just left, by what each shelf shows', () => {
+    const tsx = read('MineCovers.tsx');
+    expect(tsx).toMatch(/list\.length > shown\(name\)/);
+    expect(tsx).toMatch(/laidOn\([^\n]*, shown\);/);
   });
 });

@@ -33,6 +33,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    A page that just came for them stands first in Mine (12-24, `MineLead.tsx`): it fills the stage, playing, over the shelves'
    edge. A tap opens it in Focus, in the same frame; a scroll, or Tab, goes to the shelves, and the scroll rests on one or the
    other. With none, Mine is its shelves alone, and nothing scrolls down.
+   From 600 px wide the shelves are one wall that fills the screen, and nothing on it scrolls sideways either (12-24).
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place; from 600 px wide, with Mine's other tiffins around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.

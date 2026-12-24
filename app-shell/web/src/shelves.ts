@@ -110,6 +110,38 @@ export function aroundOf(w: number, h: number, n: number, others: number): Aroun
   return null;
 }
 
+/** What stands over and under a picture on the wall: its shelf's name or its day, and its own name. */
+export const WALL_UNDER = 48;
+
+/**
+ * Mine with room to spare (owner 12-24): its three shelves on one wall of cards of one size, line after line, as many as fill
+ * the screen. Where all `n` fit larger, they stand larger. Null on a phone, which keeps its shelves.
+ */
+export function wallOf(w: number, h: number, n: number): { cols: number; rows: number } | null {
+  if (w < ROOMY) return null;
+  const wide = (cols: number): number => (w - (cols - 1) * GAP) / cols, tall = (cols: number): number => cardOf(w, cols, WALL_UNDER) + GAP;
+  const fit = (cols: number): number => Math.floor((h * SQUEEZE + GAP) / tall(cols));
+  let best = { cols: Math.max(2, Math.floor((w + GAP) / (160 + GAP))), rows: 1 }, least = Infinity;
+  for (let cols = 2; wide(cols) >= 148; cols++) {
+    if (wide(cols) > 280 || !fit(cols)) continue;
+    if (cols * fit(cols) >= n) return { cols, rows: fit(cols) };
+    const left = Math.max(0, h + GAP - fit(cols) * tall(cols));
+    if (wide(cols) <= 220 && left < least - GAP) { least = left; best = { cols, rows: fit(cols) }; }
+  }
+  return best;
+}
+
+/** How many of its cards each shelf shows on a wall of `cells`: All has a line at the least, Continue at the most half a line
+ *  while the others have cards for the rest, and the latest day what is left of that; then All, and Continue, whatever is still empty. */
+export function sharesOf(cells: number, cols: number, [recent, going, all]: readonly [number, number, number]): [number, number, number] {
+  const least = Math.min(all, cols);
+  let g = Math.min(going, Math.floor(cols / 2), Math.max(0, cells - least));
+  const r = Math.min(recent, cells - least - g);
+  const a = Math.min(all, cells - r - g);
+  g = Math.min(going, cells - r - a);
+  return [r, g, a];
+}
+
 /** The page dots shown, [from, to): as many as fit one line, the page at among them, kept near the middle as pages turn. */
 export function dotsOf(n: number, at: number, fit: number): [number, number] {
   const k = Math.max(1, Math.min(n, fit));
