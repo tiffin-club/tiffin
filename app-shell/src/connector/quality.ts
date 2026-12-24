@@ -56,7 +56,7 @@ export const QUALITY_CHAPTER = {
     'Keep the choice unspoken: a page never says why it was chosen, what is known of the person, or what kind of person they are.',
   ],
   sharpen: { take_away: TAKE_AWAY, empty: EMPTY },
-  see_also: 'kind frame has how people on tiffin read a page (how_people_read).',
+  see_also: 'kind frame has how people on tiffin read a page (how_people_read). kind components has infographic components as typed data, for a page that wants them.',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
 export const QUALITY_LINE = 'Ask with kind quality, or with about opening "quality:", before you design: what an infographic and its motion are held to, honest scales, what reads as generated, media and its rights, how facts are checked across sources, and where a page leads.';

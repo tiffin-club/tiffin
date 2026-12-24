@@ -12,6 +12,7 @@ import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
 import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
+import { SPEC, SPEC_LINE } from '../make/blocks.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
@@ -21,6 +22,7 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  *
  * - frame: what tiffin holds a page to, how people read one and what a page can ask of the app (src/connector/frame.ts).
  * - quality: what a premium page is held to, told and never gated (src/connector/quality.ts).
+ * - components: ten infographic components as typed data, offered (src/make/blocks.ts).
  * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
  *   had grown to most of the answer, with nothing on where to read).
  * - data: the keyless APIs of the 100-API catalog (docs/open-apis-100) a subject matches, with the keep publish_page takes
@@ -34,7 +36,7 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - design: the names of looks and effects a person may ask by, and the kinds of place a design is looked for
  *   (src/connector/design.ts). Kind motion carries it too.
  */
-export const KINDS = ['frame', 'quality', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
+export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -227,6 +229,7 @@ export interface Capabilities {
   /** The grammar this was read from (grammar.ts), with the frame and the quality chapter. */ grammar?: string;
   frame?: typeof FRAME | string;
   quality?: typeof QUALITY_CHAPTER | string;
+  components?: typeof SPEC | string;
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
   data?: { how: string; rows: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
@@ -298,6 +301,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
+  if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
   return out;
 }
