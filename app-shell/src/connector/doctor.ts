@@ -132,7 +132,7 @@ export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN
   if (!person) {
     const { device, set } = deviceCookie(request);
     await hold(db, 'then:' + device, '/mcp/doctor', 600);
-    return signInPage(origin, set, 'Sign in to check your AI apps', 'You’ll come back here.');
+    return signInPage(set, 'Sign in to check your AI apps', 'You’ll come back here.', new URL(request.url).searchParams.get('auth_error'));
   }
   const links = await linksOf(db, person.id, origin), csrf = randomId(24), nonce = crypto.randomUUID();
   if (links.length) await hold(db, 'dcsrf:' + csrf, { person: person.id }, 3600);
