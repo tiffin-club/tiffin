@@ -15,7 +15,7 @@ import { allowMore, SCOPE, SCOPES, sha, switchOne, type Scope } from './oauth.js
 export type Step = 'allowed' | 'renewed' | 'hello' | 'list' | 'done' | 'bad' | 'away';
 type Kept = { at: number; n: number; note: string };
 export interface Seen { live: boolean; on: boolean; steps: Partial<Record<Step, Kept>>; /** What its key holds, as kept; not given, what it was refused is still refused. */ scopes?: string }
-export type State = 'well' | 'off' | 'ended' | 'away' | 'unasked' | 'unused' | 'short' | 'erring' | 'unknown';
+export type State = 'well' | 'off' | 'ended' | 'away' | 'unasked' | 'unused' | 'short' | 'granted' | 'erring' | 'unknown';
 
 const KEEP = 'INSERT INTO app_steps (person_id, app_id, origin, step, at, n, note) VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(person_id, app_id, origin, step) DO UPDATE SET at = excluded.at, n = n + 1, note = excluded.note';
 /** Keeps a step. An app is answered whether or not it could be kept. */
@@ -48,7 +48,7 @@ export function diagnose(l: Seen): { state: State; reached: number } {
   // Turned away while switched off says nothing of its key: once on again, it is only `expired` that needs a new connection.
   const state: State = !live ? 'ended' : !on ? 'off'
     : s.away?.note === 'expired' && at('away') > at('allowed', 'renewed', 'hello', 'list', 'done', 'bad') ? 'away'
-    : at('bad') > at('done') && lacking(l).length ? 'short' : at('bad') > at('done') && !s.bad!.note.startsWith('scope:') ? 'erring'
+    : at('bad') > at('done') && lacking(l).length ? 'short' : at('bad') > at('done') ? (s.bad!.note.startsWith('scope:') ? 'granted' : 'erring')
     : at('done') ? 'well' : at('list') ? 'unused' : at('allowed', 'hello') ? 'unasked' : 'unknown';
   return { state, reached };
 }
@@ -87,6 +87,8 @@ function said(l: Link, state: State): [string, string] {
     case 'unasked': return ['It has not asked for its tools', `${again} ${chat}`];
     case 'unused': return ['It was given its tools and has used none', chat];
     case 'short': return [`It may not ${lacking(l).map((x) => MAY[x]).join(' or ')}`, ''];
+    // What it was refused has been allowed since, on this page or as it connected again: nothing to reconnect (12-24).
+    case 'granted': return ['Allowed', `Go back to ${app} and ask again.`];
     case 'erring': return [`tiffin turned down its last call, ${l.steps.bad!.note}`, 'Ask your chat what tiffin answered.'];
     case 'unknown': return ['Not seen lately', `${chat} Then look here again.`];
   }
@@ -116,7 +118,7 @@ const NAMES = ['Allowed', 'Reached tiffin', 'Given its tools', 'Used one'];
 function row(l: Link, csrf: string): string {
   const { state, reached } = diagnose(l), [what, todo] = said(l, state), ok = state === 'well', more = lacking(l); // still offered after a later call that only read
   // The mark it stopped at: the first one missing, or the last one reached where that one is what failed.
-  const stop = ok || state === 'unknown' ? 4 : ['off', 'ended', 'away', 'short', 'erring'].includes(state) ? Math.min(reached, 3) : reached;
+  const stop = ok || state === 'unknown' || state === 'granted' ? 4 : ['off', 'ended', 'away', 'short', 'erring'].includes(state) ? Math.min(reached, 3) : reached;
   const act = (a: string, cls: string, word: string, scope = ''): string => `<form method="post" action="/mcp/doctor"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}">${scope && `<input type="hidden" name="scope" value="${esc(scope)}">`}<button class="${cls}" name="act" value="${a}">${word}</button></form>`;
   const way = NAMES.map((_, i) => `${i ? `<span${i > Math.min(reached - 1, stop) ? ' class="cut"' : ''}></span>` : ''}<i${i === stop ? ' class="no"' : i >= reached ? ' class="far"' : ''}></i>`).join('');
   return `<li data-state="${state}"><div class="app">${appMark(l.name, l.host)}<div><h2>${esc(verifiedMark(l.host) ? l.name : l.host)}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
