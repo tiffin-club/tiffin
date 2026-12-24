@@ -5,7 +5,7 @@ import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';
 import type { DropMsg } from '../src/connector/drop.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID, stated } from './floor.js';
 
 /*
  * A put_url is the app's own hand, held for a day: an app the person disconnected or switched off kept publishing and
@@ -30,7 +30,7 @@ async function world() {
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   } as unknown as R2Bucket;
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, RUNS: { send: async (m: DropMsg) => { sent.push(m); } } } as never;
-  const mine = async (name: string, args: unknown, key = T1): Promise<string> => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
+  const mine = async (name: string, args: unknown, key = T1): Promise<string> => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env)).json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
   const put = (url: string, body: Uint8Array, drop = false) => connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length), ...(drop ? { 'x-tiffin-drop': '1' } : {}) } }), env).then((r) => r!);
   const open = async (url: string, json = false) => (await connector(new Request(url, { headers: { accept: json ? 'application/json' : 'text/html' } }), env))!;
   const queue = async () => { for (const m of sent.splice(0)) await runDrop(r2, m, finishWith(env), Date.now(), mayStill(env)); };
@@ -39,7 +39,7 @@ async function world() {
 }
 const urlOf = (said: string): string => said.match(/put_url: (\S+)/)![1]!;
 const idOf = (said: string): string => said.match(/id: (pg_[a-z0-9]+)/)![1]!;
-const NEW = { kind: 'html', then: { tool: 'publish_page', arguments: { title: 'After', subject: 'Tides' } } };
+const NEW = { kind: 'html', then: { tool: 'publish_page', arguments: { ...SAID, title: 'After', subject: 'Tides' } } };
 const PAGE = enc(floorPage('<p>after</p>'));
 const uploads = (kept: Map<string, Uint8Array>): string[] => [...kept.keys()].filter((k) => k.startsWith('tmp/mcp-upload'));
 
@@ -78,7 +78,7 @@ describe('a put_url of an app the person no longer lets in', () => {
   it('changes no page already up: an update_page waiting on a put_url ends with its app', async () => {
     const w = await world();
     const id = idOf(await w.mine('publish_page', { subject: 'Tides', title: 'Before', html: floorPage('<p>before</p>') }));
-    const url = urlOf(await w.mine('start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { id, change_description: 'Swapped' } } }));
+    const url = urlOf(await w.mine('start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { ...SAID, id, change_description: 'Swapped' } } }));
     await switchApp(w.db, 'p1', 'Claude', 'disconnect');
     expect((await w.put(url, enc(floorPage('<p>swapped</p>')))).status).toBe(403);
     expect(new TextDecoder().decode(w.kept.get(`pages/${id}/index.html`))).toContain('before');
