@@ -6,7 +6,7 @@
 import { linkKey, linkOpens, type LinkEnv } from './link.js';
 import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
-import { idsOf, originalOf } from './copy.js';
+import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
 import { shownTerms, type Commerce, type Provenance } from './terms.js';
 
@@ -36,7 +36,7 @@ export interface Details {
   /** Its owner's alone. */
   views?: number; people?: number; byLink?: number; byLounge?: number;
   link?: { on: boolean; key: string | null };
-  /** The page it was remixed from (src/page/remix.ts), while that page is up; `open` where the asker may go to it. */
+  /** The page it was remixed from (src/page/remix.ts), while that page is up and plays for the asker (or its Lounge copy is up); `open` where the asker may go to it. */
   remixedFrom?: { id: string; title: string; open?: true };
   /** Who first put the work up, and when (origin.ts): the original's, under a copy too. */
   first?: { name: string; at: number };
@@ -61,8 +61,15 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     // A Lounge copy says what its original was made with.
     metaOf(env.DB, page.made_by, ids[0]),
   ]);
-  const src = await env.DB.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string; made_by: string; lounge_at: number | null }>();
-  const from = src ? { id: src.id, title: src.title, ...(src.lounge_at !== null || src.made_by === asker ? { open: true as const } : {}) } : null;
+  const src = await env.DB.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at, s.link_gen FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string; made_by: string; lounge_at: number | null; link_gen: number }>();
+  // Where it came from is named only to someone that page plays for (attack test 12-24: a remix in the Lounge named its
+  // link-only source, id and title, to everyone, after Stop link too): anyone while it is in the Lounge, its maker (both may
+  // go to it); and, by name alone as before, anyone while its Lounge copy is up, and someone who saved it by its live link.
+  const goes = !!src && (src.lounge_at !== null || src.made_by === asker);
+  const named = goes || (!!src && (
+    !!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND lounge_at IS NOT NULL AND disabled_at IS NULL AND deleted_at IS NULL').bind(await copyIdOf(src.id)).first())
+    || (asker !== null && src.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first()))));
+  const from = src && named ? { id: src.id, title: src.title, ...(goes ? { open: true as const } : {}) } : null;
   const original = asker === page.made_by && ids[0] !== page.id ? await env.DB.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null;
   let count = 0, bytes = 0;
   for (let cursor: string | undefined, more = true; more;) {
