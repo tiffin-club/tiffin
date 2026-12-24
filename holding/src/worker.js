@@ -16,6 +16,17 @@ const SEC = {
         "x-tiffin-surface": "marketing",
         "cache-control": "public, max-age=300",
 };
+/*
+ * The obvious address an agent guesses, tiffin.club/mcp, points to where the connector answers today (owner 2026-12-24).
+ * Staging until launch: at launch this one line becomes https://app.tiffin.club.
+ */
+const LIVE = "https://staging.tiffin.club";
+const POINTED = /^\/(?:mcp|llms\.txt|\.well-known\/oauth-(?:protected-resource|authorization-server)(?:\/mcp)?)$/;
+/** 307, which keeps a POST a POST; the body says the address for a client that stops at the redirect. */
+const pointed = (path) => new Response(
+  path === "/mcp" ? JSON.stringify({ error: "moved", message: `tiffin's MCP address is ${LIVE}/mcp. Connect to that one.`, mcp: `${LIVE}/mcp` }) : `${LIVE}${path}\n`,
+  { status: 307, headers: { location: LIVE + path, "content-type": path === "/mcp" ? "application/json; charset=utf-8" : "text/plain; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" } },
+);
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -25,6 +36,7 @@ export default {
     }
     let path = url.pathname;
     if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+    if (POINTED.test(path)) return pointed(path);
     const html = PAGES[path];
     if (!html) return Response.redirect("https://tiffin.club/", 302);
     return new Response(html, {
