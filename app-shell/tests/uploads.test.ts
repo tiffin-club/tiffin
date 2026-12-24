@@ -283,7 +283,19 @@ describe('my_tiffins names the tiffins publish_page files into', () => {
       w.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${String(i).padStart(18, '0')}`, 'p1', `k${i}`, `S${i}`);
       w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, 'tr_000000000000000000', ?, 'T', 1, 1)").run(`pg_${String(i).padStart(18, '0')}`, 'p1');
     }
-    expect(said(await w.mine('my_tiffins', {})).match(/\(tr_/g)).toHaveLength(120);
+    // 12-24: forty at a time, each answer saying how many there are and how to go on, so walking them gives every one.
+    const seen = new Set<string>();
+    for (let offset = 0; offset < 120; offset += 40) {
+      const page = said(await w.mine('my_tiffins', offset ? { offset } : {}));
+      expect(page).toContain(`${offset + 1} to ${offset + 40} of 120`);
+      for (const id of page.match(/tr_\d+/g)!) seen.add(id);
+    }
+    expect(seen.size).toBe(120);
+    expect(said(await w.mine('my_tiffins', { about: 's119' })).match(/\(tr_/g)).toHaveLength(1);
+    expect(said(await w.mine('my_tiffins', { about: 'volcano' }))).toContain('None of the 120');
+    expect((await w.mine('my_tiffins', { offset: 500 })).isError).toBe(true);
+    // An app that keeps the old tool list can send neither, and still reaches the oldest by its subject.
+    expect(said(await w.mine('tiffin_pages', { tiffin: 'S0' }))).toContain('(pg_');
     expect(said(await w.mine('tiffin_pages', { tiffin: 'tr_000000000000000000' })).match(/\(pg_/g)).toHaveLength(120);
   });
   it('lists each subject with its id (tr_...), and that id puts the next page into the same tiffin', async () => {
