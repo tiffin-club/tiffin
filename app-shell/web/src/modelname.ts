@@ -28,5 +28,20 @@ export function modelName(said: string): string | null {
   return `GPT-${words[0]}` + words.slice(1).map((w) => (/^codex$/i.test(w) ? '-Codex' : ' ' + (/^(mini|nano)$/i.test(w) ? w.toLowerCase() : cap(w)))).join('');
 }
 
-/** The models of a page by name, each once, the one that made it first; none where none was named. */
-export const madeWith = (models: readonly string[]): string[] => [...new Set(models.map(modelName).filter((m) => m !== null))];
+/** A thinking level as a reader reads it. */
+const levelName = (said: string): string => (/^unknown$/i.test(said) ? 'unknown' : /^x[- ]?high$/i.test(said) ? 'Extra high' : cap(said));
+
+/**
+ * What a page was made with: each model by name, once, the one that made it first, with the thinking level said with it
+ * ("Claude Opus 5.6 · Thinking High"). A model its agent said it did not know is said so; none where nothing was stated.
+ */
+export function madeWith(models: readonly string[], thinking: readonly (string | null)[] = []): string[] {
+  const by = new Map<string, Set<string>>();
+  models.forEach((m, i) => {
+    const name = modelName(m) ?? (/^unknown$/i.test(m) ? 'Unknown model' : null);
+    if (name === null) return;
+    const levels = by.get(name) ?? by.set(name, new Set()).get(name)!;
+    if (thinking[i]) levels.add(levelName(thinking[i]!));
+  });
+  return [...by].map(([name, levels]) => (levels.size ? `${name} · Thinking ${[...levels].join(', ')}` : name));
+}
