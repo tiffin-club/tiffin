@@ -71,6 +71,7 @@ describe('a page with no picture is never an empty frame', () => {
     expect(at('#f7f4ee')).toBe('<span class="walker" aria-hidden="true"></span>'); expect(at('#101010')).toBe('<span class="walker" data-night="" aria-hidden="true"></span>'); expect(at()).toContain('data-night');
     expect(groundUnder({ color: '#fff' })).toBe('#fff'); expect(groundUnder({ color: '#fff', cover: '/play/pg_1/assets/tiffin-front.jpg' })).toBe('#fff'); expect(groundUnder({ color: '#fff', cover: '/play/pg_1/assets/a.jpg' })).toBeUndefined();
   });
+  it('the name on the opening is gone before he shows where it stood', () => { expect(src('index.html')).toMatch(/#opening\.gone > img \{ opacity: 0; transition: opacity \.06s; \}/); });
   it('his walk is thirteen drawings, one loop; with less motion he stands', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/background: url\(\.\/walk\.webp\) 0 0 \/ 1300% 100% no-repeat; animation: walk 1125ms steps\(13\) infinite;/);

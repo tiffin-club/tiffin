@@ -24,6 +24,7 @@
   /* Above the status band too (z-index of .status-strip + 1): the band took the page's colour while the mark was still on a black screen, a slate bar fading into black. */
   #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147483001; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
+  /* The name goes first: tiffin may be walking where it stood, and they were seen through each other. */ #opening.gone > img { opacity: 0; transition: opacity .06s; }
   html[data-arrive='page'] #opening { display: none; }
   /* Opened before: the first work's own colour, no mark and no picture (src/opened.ts). */
   html[data-look][data-ground] #opening { background: var(--ground); }
