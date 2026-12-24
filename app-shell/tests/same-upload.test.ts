@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stated } from './floor.js';
 import { PHONE } from '../src/make/critic.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
@@ -122,7 +123,7 @@ describe('the connector, told the same upload again', () => {
     w.raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
     w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_1', 'c_1', ?)").run(createHash('sha256').update(T).digest('hex'), Date.now() + 3_600_000);
     const env = { DB: w.db, R2: w.R2, APP_ORIGIN: 'https://staging.tiffin.club', VAULT_SECRET: SECRET };
-    const said = async (): Promise<string> => ((await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: up() } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    const said = async (): Promise<string> => ((await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: stated('publish_page', up()) } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
     const first = await said(), again = await said();
     const link = first.match(/https:\S+&k=\S+/)![0];
     expect(again).toMatch(/^Glass text editor is already up: .*nothing new was made\. Its link: /);

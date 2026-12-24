@@ -7,7 +7,7 @@ import { PAGE_FILES_MAX } from '../src/page/limits.js';
 import { unzip } from '../src/page/unzip.js';
 import { zip } from '../src/page/export.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * A built web app with many files (owner, 12-21: 46 works from claude.ai hit a cap of 40 files; a Vite or three.js build
@@ -39,7 +39,7 @@ async function world() {
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN };
   let n = 0;
   const rpc = async (method: string, params: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }) }), env as never)).json() as Out).result;
-  const mine = (name: string, args: unknown) => rpc('tools/call', { name, arguments: args });
+  const mine = (name: string, args: unknown) => rpc('tools/call', { name, arguments: stated(name, args) });
   const put = (url: string, body: Uint8Array) => connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } }), env as never).then((r) => r!);
   // What the browser asks for as the page plays, signed out: a page's files are served to anyone it plays for.
   const fetchPlay = async (path: string) => (await pages(new Request(ORIGIN + path), env as never))!;

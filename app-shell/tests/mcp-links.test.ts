@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { canSee } from '../src/page/link.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * Every page link the connector gives plays for whoever has it, signed in or not (owner 12-21: a link an agent handed
@@ -34,7 +34,7 @@ async function world() {
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
   const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, VAULT_SECRET };
   let n = 0;
-  const said = async (name: string, args: unknown): Promise<string> => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+  const said = async (name: string, args: unknown): Promise<string> => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
   // Whether a link plays for someone signed out: the page it names, opened with the key it carries.
   const playsSignedOut = async (link: string): Promise<boolean> => {
     const u = new URL(link), id = u.searchParams.get('p')!;

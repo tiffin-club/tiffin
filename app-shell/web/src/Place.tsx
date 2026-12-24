@@ -1,6 +1,7 @@
-import { useState, type JSX, type ReactNode } from 'react';
-import type { PageInfo } from './api.js';
+import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { api, type PageInfo } from './api.js';
 import { Back } from './icons.js';
+import { madeWith } from './modelname.js';
 
 /** Where a turn leads: the chapter beside, or, across a tiffin's end, another tiffin's page, which shows its face. */
 export type Beside = { title: string; tiffin?: { name: string; color: string; cover?: string } };
@@ -18,7 +19,7 @@ function Face({ src }: { src: string }): JSX.Element {
  * tiffin and its place in it, which opens the tiffin laid out; and a button to each side, for the sweep at the screen's edge.
  * A way that leads into another tiffin shows that tiffin's face before it is taken. It comes and goes with the rail and ✕.
  * Over them, for whoever comes by a link and knows neither: what the work is, in its maker's one line, and who made it. What
- * a work does not say of itself is left out.
+ * a work does not say of itself is left out. Above it all, the model and thinking level it was made with (owner 2026-12-24).
  */
 export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false }: {
   /** The page says its name itself: it is not said again. */ named?: boolean;
@@ -26,6 +27,16 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;
   /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void; /** Opens its maker's page. */ onMaker?: () => void;
 }): JSX.Element | null {
+  // Asked of the work itself, so one reached by a link, a chapter or Mine says it as one from the Lounge does.
+  const [asked, setAsked] = useState<{ id: string; of: PageInfo['madeWith'] | null }>();
+  useEffect(() => {
+    if (!page.id.startsWith('pg_')) return;
+    let on = true;
+    void api.madeOf(page.id, page.key ?? null).then((of) => { if (on) setAsked({ id: page.id, of }); });
+    return () => { on = false; };
+  }, [page.id, page.key]);
+  const of = asked?.id === page.id ? asked.of : page.madeWith;
+  const made = of ? madeWith(of.models, of.thinking).join(' + ') : '';
   const way = (to: Beside | null, step: 1 | -1): JSX.Element => {
     const label = to ? `${step < 0 ? 'Previous' : 'Next'}${to.tiffin ? ' tiffin' : ''}: ${to.tiffin?.name ?? to.title}` : '';
     return <button className="place-way tap" type="button" data-step={step} disabled={!to} aria-label={label || (step < 0 ? 'Previous' : 'Next')} title={label || undefined} onClick={() => onTurn(step)}>
@@ -40,8 +51,9 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
   const place = (beside || count) && <span>{beside && <em>{beside}</em>}{count && <span>{count}</span>}</span>;
   const on = (words: ReactNode): JSX.Element => onAll ? <button className="place-on tap" type="button" aria-label={label} onClick={onAll}>{words}</button> : <div className="place-on">{words}</div>;
   const name = named ? null : <b>{page.title}</b>, about = Boolean(page.subtitle || page.maker), turns = Boolean(prev || next);
-  if (!name && !page.subtitle && !by && !place && !turns) return null;
+  if (!name && !page.subtitle && !by && !place && !turns && !made) return null;
   return <nav className="place" data-about={about ? '' : undefined} aria-label="This work">
+    {made && <p className="place-made">{made}</p>}
     {about && (name || page.subtitle) && <div className="place-say">{name}{page.subtitle && <p>{page.subtitle}</p>}</div>}
     {(!about || turns || onAll || by) && <div className="place-row">
       {turns && way(prev, -1)}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID, stated } from './floor.js';
 
 /*
  * One approval for one page (owner 12-21: claude.ai asked to allow start_page_upload, then asked again for update_page).
@@ -34,7 +34,7 @@ async function world() {
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN };
   let n = 0;
   const rpc = async (method: string, params: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }) }), env as never)).json() as Out).result;
-  const mine = (name: string, args: unknown) => rpc('tools/call', { name, arguments: args });
+  const mine = (name: string, args: unknown) => rpc('tools/call', { name, arguments: stated(name, args) });
   const put = (url: string, body: Uint8Array) => connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } }), env as never).then((r) => r!);
   return { mine, put, kept, tools: async () => (await rpc('tools/list', {})).tools! };
 }
@@ -55,7 +55,7 @@ describe('an upload that publishes itself when its file arrives', () => {
 
   it('publishes on the PUT, from one tool call, and answers the link to curl', async () => {
     const w = await world();
-    const start = await w.mine('start_page_upload', { kind: 'html', then: { tool: 'publish_page', arguments: { subject: 'Light', title: 'The shortest day' } } });
+    const start = await w.mine('start_page_upload', { kind: 'html', then: { tool: 'publish_page', arguments: { ...SAID, subject: 'Light', title: 'The shortest day' } } });
     expect(start.isError, said(start)).toBeUndefined();
     expect(said(start)).toMatch(/makes the publish_page call itself/);
     const r = await w.put(putOf(start), new TextEncoder().encode(floorPage('<p>Solstice</p>')));
@@ -72,7 +72,7 @@ describe('an upload that publishes itself when its file arrives', () => {
     const w = await world();
     const first = await w.mine('publish_page', { subject: 'Light', title: 'The shortest day', html: floorPage('<p>one</p>') });
     const id = pageOf(said(first));
-    const start = await w.mine('start_page_upload', { kind: 'asset', name: 'cover.jpg', then: { tool: 'update_page', arguments: { id, change_description: 'A new cover', cover: 'cover.jpg', html: floorPage('<p>one</p>') } } });
+    const start = await w.mine('start_page_upload', { kind: 'asset', name: 'cover.jpg', then: { tool: 'update_page', arguments: { ...SAID, id, change_description: 'A new cover', cover: 'cover.jpg', html: floorPage('<p>one</p>') } } });
     const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
     const out = (await (await w.put(putOf(start), jpg)).json()) as Put;
     expect(out.then, JSON.stringify(out)).toMatchObject({ tool: 'update_page', ok: true });
@@ -82,7 +82,7 @@ describe('an upload that publishes itself when its file arrives', () => {
 
   it('keeps the upload when the call is refused, so it can be fixed and called again', async () => {
     const w = await world();
-    const start = await w.mine('start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { id: 'pg_none', change_description: 'x' } } });
+    const start = await w.mine('start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { ...SAID, id: 'pg_none', change_description: 'x' } } });
     const out = (await (await w.put(putOf(start), new TextEncoder().encode(floorPage('<p>two</p>')))).json()) as Put;
     expect(out.then).toMatchObject({ tool: 'update_page', ok: false });
     const up = said(start).match(/up_[0-9a-z]+/)![0];

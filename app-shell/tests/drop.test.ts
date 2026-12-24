@@ -4,7 +4,7 @@ import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';
 import type { DropMsg } from '../src/connector/drop.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID } from './floor.js';
 
 /*
  * A person with tiffin connected in claude.ai had their work made and could not put it up: the code sandbox reaches only
@@ -34,7 +34,7 @@ async function world() {
   return { start, open, drop, queue, kept, sent, r2, env };
 }
 const urlOf = (said: string): string => said.match(/put_url: (\S+)/)![1]!;
-const NEW = { kind: 'html', then: { tool: 'publish_page', arguments: { title: 'Through a <salmon> eye', subject: 'Rivers' } } };
+const NEW = { kind: 'html', then: { tool: 'publish_page', arguments: { ...SAID, title: 'Through a <salmon> eye', subject: 'Rivers' } } };
 
 describe('an upload the person sends themself', () => {
   it('is what the agent is told to do where its sandbox cannot reach tiffin, with no setting to change', async () => {

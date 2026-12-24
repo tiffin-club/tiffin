@@ -5,7 +5,7 @@ import { forgetPages, patchData } from '../src/page/bundle.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { purgeVersions } from '../src/page/versions.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * Owner 2026-12-21: every change to a page is a version that its owner, or an agent of theirs, can
@@ -39,7 +39,7 @@ async function world() {
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN };
   let n = 0;
-  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   const one = as(T1);
   const html = (id: string): string => dec(kept.get(`pages/${id}/index.html`));
   const blobs = (id: string): string[] => [...kept.keys()].filter((k) => k.startsWith(`vers/${id}/`));
