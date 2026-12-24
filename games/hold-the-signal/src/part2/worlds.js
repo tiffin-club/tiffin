@@ -33,7 +33,9 @@ const paint = (c, n, noise, k, o = {}) =>
     fPars: 'varying vec3 vWN; uniform sampler2D tc,tn,nz; vec3 gN; float gR;',
     map: `{ vec3 N=normalize(vWN),b=abs(N); vec2 u=b.y>.6?vWP.xz:(b.x>.6?vWP.zy:vWP.xy); vec3 a=texture2D(tc,u*.23).rgb,t=texture2D(tn,u*.23).rgb; vec4 n=texture2D(nz,u*.037),n2=texture2D(nz,u*.19); vec2 g=t.xy*2.-1.; gR=t.b; ${o.map || ''} gN=normalize(N+(b.y>.6?vec3(g.x,0.,-g.y):(b.x>.6?vec3(0.,g.y,g.x):vec3(g.x,g.y,0.)))*.8); diffuseColor.rgb=a; }`,
     normal: 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);' + (o.side === DoubleSide ? ' if(dot(normal,normalize(vViewPosition))<0.) normal=-normal;' : ''),
-    rough: 'float roughnessFactor=clamp(gR,.08,1.);',
+    rough: `float roughnessFactor=clamp(gR,${o.dull || '.08'},1.);`,
+    // the lamps shine in the wet floor and stay under white
+    out: o.dull ? 'outgoingLight/=1.+.6*max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));' : '',
   });
 const point = (e, c, k, r, x, y, z) => { const l = new PointLight(new Color(...c), k, r, 1.7); l.position.set(x, y, z); e.group.add(l); return l; };
 const cot = (e, x, z, a) => { prop('cot', x, 0, z, a); const c = { x, y: 0, z, yaw: a + PI, who: null }; H.cots.push(c); e.circles.push([x, z, 0.5]); return c; };
@@ -77,7 +79,7 @@ export async function shelter(gfx, noise) {
   group = e.group;
   const [cc, cn] = await loadCN('conc');
   const conc = paint(cc, cn, noise, 'h', { map: 'a*=vec3(.52,.55,.56)*(.55+.7*n.r); if(b.y<.6){ float d=smoothstep(1.5,0.,vWP.y+n2.r*.8-.3); a*=1.-.55*d; float band=step(1.06,vWP.y)*step(vWP.y,1.32); a=mix(a,vec3(.05,.13,.15)*(.6+n2.g*.8),band*step(.32,n2.r)*.9); a*=1.-.5*smoothstep(.62,.75,texture2D(nz,u*vec2(.4,.03)).g); }' });
-  const tile = paint(cc, cn, noise, 'f', { map: 'a*=vec3(.42,.42,.40)*(.5+.8*n.r); vec2 q=abs(fract(u/1.2)-.5); float ln=smoothstep(.485,.497,max(q.x,q.y)); a*=1.-.55*ln; float wet=smoothstep(.50,.64,n.g+.35*smoothstep(11.,7.,vWP.z)); a*=1.-.45*wet; gR=mix(.55+.3*t.b,.10,wet*(1.-ln)); g*=1.-wet*.8; float ye=step(abs(vWP.z-8.4),.10); a=mix(a,vec3(.42,.27,.04)*(.5+n2.r),ye*step(.3,n2.g));' });
+  const tile = paint(cc, cn, noise, 'f', { dull: '.2', map: 'a*=vec3(.42,.42,.40)*(.5+.8*n.r); vec2 q=abs(fract(u/1.2)-.5); float ln=smoothstep(.485,.497,max(q.x,q.y)); a*=1.-.55*ln; float wet=smoothstep(.50,.64,n.g+.35*smoothstep(11.,7.,vWP.z)); a*=1.-.45*wet; gR=mix(.55+.3*t.b,.10,wet*(1.-ln)); g*=1.-wet*.8; float ye=step(abs(vWP.z-8.4),.10); a=mix(a,vec3(.42,.27,.04)*(.5+n2.r),ye*step(.3,n2.g));' });
   const f = new Mesh(new PlaneGeometry(X * 2, B - Z).rotateX(-PI / 2), tile);
   f.position.set(0, 0.018, (Z + B) / 2);
   f.receiveShadow = true;

@@ -7,8 +7,10 @@ part = sys.argv[3] if len(sys.argv) > 3 else ''; art = f'{game}/assets{part}'; c
 L = json.load(open(f'{src}/lines.json')); SR = 24000; GAP = .16; REST = .5
 def cut(x):
     e = np.sqrt(np.convolve(x * x, np.ones(480) / 480, 'same')); on = np.where(e > max(.006, e.max() * .1))[0]
+    # a soft first or last syllable belongs to the line; a long breath before it does not
+    soft = np.where(e > max(.004, e.max() * .035))[0]; a = soft[soft > on[0] - SR * .3][0]; b = soft[soft < on[-1] + SR * .3][-1]
     # a breath between two sentences and no longer: what lies past it goes
-    keep = np.zeros(len(x), bool); keep[max(0, on[0] - 1400): on[-1] + 2600] = 1
+    keep = np.zeros(len(x), bool); keep[max(0, a - 1200): b + 1900] = 1
     for i in np.where(np.diff(on) > SR * REST)[0]: keep[on[i] + int(SR * REST * .6): on[i + 1] - int(SR * REST * .4)] = 0
     x = x[keep]
     loud = np.sqrt((x[np.abs(x) > .02] ** 2).mean()); x = np.tanh(x * (.17 / loud) * 1.05)

@@ -1,3 +1,13 @@
 {
-  "drop": ["nera\\..*", "nera_.*", "life\\..*", "life_.*", "gunfp.*", "cliff.*", "rock.*", "sand_.*", "strata_.*", "crack_.*", "creep_.*", "plate_.*", "floor_.*", "say_.*"]
+  "drop": ["nera\\..*", "nera_.*", "life\\..*", "life_.*", "gunfp.*", "cliff.*", "rock.*", "sand_.*", "strata_.*", "crack_.*", "creep_.*", "plate_.*", "floor_.*", "say_.*", "rust_.*"],
+  "fit": [
+    ["(soldier|folk)_n\\.webp", 1536, 82],
+    ["(soldier|folk)_o\\.webp", 1024, 86],
+    ["(soldier|folk|foamfp)_c\\.webp", 1536, 86],
+    ["foamfp_[no]\\.webp", 1536, 84],
+    ["(gear|ship|ward)_[cno]\\.webp", 1024, 86],
+    ["(lurk|sac)_o\\.webp", 512, 86],
+    ["(skitter|spitter|brute|flyer|lurk|sac)_[cn]\\.webp", 1024, 76],
+    ["asph_[cn]\\.webp", 1024, 80]
+  ]
 }
