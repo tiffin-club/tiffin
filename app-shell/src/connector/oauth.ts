@@ -1,7 +1,7 @@
 import { deviceCookie, personOf } from '../account/auth.js';
 import { challengeOf, randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
-import { consentPage, signInPage } from './consent.js';
+import { connectedPage, consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
 import { keepStep } from './doctor.js';
 
@@ -108,7 +108,8 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     const code = randomId(32);
     await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
     back.searchParams.set('code', code);
-    return to(back.toString());
+    // A browser's own page is shown that it went through; anything else (a script, an older browser) is sent on at once.
+    return request.headers.get('sec-fetch-dest') === 'document' ? connectedPage(a.name, back) : to(back.toString());
   }
 
   let askId = q.get('ask') ?? '';

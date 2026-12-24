@@ -45,16 +45,16 @@ async function connecting(scope = 'pages:create pages:edit datasets') {
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('pA', 'a@x', 'A', '', 0)").run();
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha('s'.repeat(32)), 'pA', Date.now() + 1e9);
   const env = { DB: db, APP_ORIGIN: ORIGIN } as never;
-  const hit = async (path: string, form?: string[][]): Promise<Response> => (await connector(new Request(ORIGIN + path, { headers: { cookie: 'tf_sess=' + 's'.repeat(32) }, ...(form ? { method: 'POST', body: new URLSearchParams(form) } : {}) }), env))!;
+  const hit = async (path: string, form?: string[][], more = {}): Promise<Response> => (await connector(new Request(ORIGIN + path, { headers: { cookie: 'tf_sess=' + 's'.repeat(32), ...more }, ...(form ? { method: 'POST', body: new URLSearchParams(form) } : {}) }), env))!;
   const reg = await (await connector(new Request(ORIGIN + '/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: 'Muse', redirect_uris: [BACK] }) }), env))!.json() as { client_id: string };
   const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(V), code_challenge_method: 'S256', state: 's', scope, resource: ORIGIN + '/mcp' });
   const tokens = async (form: string[][]): Promise<{ access_token: string; refresh_token: string; scope: string }> => (await hit('/oauth/token', [['client_id', reg.client_id], ...form])).json() as never;
   return {
     screen: async () => (await hit('/oauth/authorize?' + q)).text(),
     /** Taps a button of the form, with these boxes ticked: every one drawn ticked, unless told otherwise. */
-    tap: (html: string, button: string, boxes = [...html.matchAll(/name="scope" value="([^"]+)" checked/g)].map((m) => m[1]!)) => {
+    tap: (html: string, button: string, boxes = [...html.matchAll(/name="scope" value="([^"]+)" checked/g)].map((m) => m[1]!), more = {}) => {
       expect(html).toContain(`name="decision" value="${button}"`);
-      return hit('/oauth/authorize', [['csrf', html.match(/name="csrf" value="([^"]+)"/)![1]!], ...boxes.map((b) => ['scope', b]), ['decision', button]]);
+      return hit('/oauth/authorize', [['csrf', html.match(/name="csrf" value="([^"]+)"/)![1]!], ...boxes.map((b) => ['scope', b]), ['decision', button]], more);
     },
     token: (r: Response) => tokens([['grant_type', 'authorization_code'], ['code', new URL(r.headers.get('location')!).searchParams.get('code')!], ['redirect_uri', BACK], ['code_verifier', V]]),
     refresh: (t: string) => tokens([['grant_type', 'refresh_token'], ['refresh_token', t]]),
@@ -77,6 +77,13 @@ describe('from the consent form to the token', () => {
   it('gives only what was left ticked, and nothing the app did not ask for', async () => {
     const w = await connecting();
     expect((await w.token(await w.tap(await w.screen(), 'allow', ['pages:edit', 'journal']))).scope).toBe('pages:edit');
+  });
+  it('shows a browser that it went through, and sends it on to the app with its code', async () => {
+    const w = await connecting(), r = await w.tap(await w.screen(), 'allow', undefined, { 'sec-fetch-dest': 'document' }), html = await r.text();
+    expect(html).toContain('<h1>Connected</h1>');
+    const [, on] = r.headers.get('refresh')!.match(/^1;url=(https:\/\/agent\.example\/cb\?state=s&code=[\w-]+)$/)!;
+    expect(html).toContain(`href="${on!.replace('&', '&amp;')}">Return to agent.example<`);
+    expect((await w.token(new Response(null, { headers: { location: on! } }))).scope).toBe('pages:create pages:edit datasets');
   });
   it('asks once more when no box comes through, and gives what is then tapped', async () => {
     for (const [button, scope] of [['all', 'pages:create pages:edit datasets'], ['look', '']] as const) {
