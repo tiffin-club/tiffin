@@ -1,5 +1,6 @@
 import { BEST, FRAME } from './frame.js';
 import { hostOf, placeLine } from './mcp.js';
+import { QUALITY_CHAPTER } from './quality.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 
 /*
@@ -30,7 +31,7 @@ A work can be made to fit from this page alone. Uploading needs the connector:
 - Until then, give the person the work as one html file, or as a zip with index.html at its top and every file beside it. Either goes up as it is.
 
 ## With it
-- find_capabilities, kind frame: this page, as data. Kind motion, design, 3d, data, pictures, sound or reading: what tiffin can give a page on its subject.
+- find_capabilities, kind frame: this page, as data. Kind quality: what makes a page premium. Kind motion, design, 3d, data, pictures, sound or reading: what tiffin can give a page on its subject.
 - preview_page, where it is listed: plays a draft on a phone, a tablet and the web, keeps nothing, and answers with its pictures and what to fix on each.
 - publish_page: puts it in the person's Mine and answers its link. update_page changes it, and set_page_data gives it new data, under the same link.
 
@@ -54,6 +55,12 @@ ${list([holds.plays, holds.phone, holds.card, holds.app, holds.links])}
 
 ## What a chapter is
 ${list(chapter)}
+
+## What makes one premium
+${QUALITY_CHAPTER.bar}
+${list([...QUALITY_CHAPTER.infographic, ...QUALITY_CHAPTER.honest_scale, ...QUALITY_CHAPTER.media, ...QUALITY_CHAPTER.rights, ...QUALITY_CHAPTER.sure, ...QUALITY_CHAPTER.leads_on, ...QUALITY_CHAPTER.for_one_person])}
+Reads as generated:
+${list(QUALITY_CHAPTER.reads_as_generated)}
 
 ## How a work goes up
 ${list(Object.values(up))}

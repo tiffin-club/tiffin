@@ -10,14 +10,16 @@ import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { CHANGE, CHANGE_LINE } from './change.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
+import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
  * answered from tiffin's own lists by plain code, with no model and no fetch. It says what there is; how to make the page
- * stays the agent's. Seven parts, each its own kind:
+ * stays the agent's. Its parts, each its own kind:
  *
  * - frame: what tiffin holds a page to, how people read one and what a page can ask of the app (src/connector/frame.ts).
+ * - quality: what a premium page is held to, told and never gated (src/connector/quality.ts).
  * - reading: where a subject's facts and sources are read, before the page is written (owner 12-22: what a page can load
  *   had grown to most of the answer, with nothing on where to read).
  * - data: the keyless APIs of the 100-API catalog (docs/open-apis-100) a subject matches, with the keep publish_page takes
@@ -31,7 +33,7 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - design: the names of looks and effects a person may ask by, and the kinds of place a design is looked for
  *   (src/connector/design.ts). Kind motion carries it too.
  */
-export const KINDS = ['frame', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
+export const KINDS = ['frame', 'quality', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -41,7 +43,7 @@ export type Kind = (typeof KINDS)[number];
  * with nothing for its person to do (owner 2026-12-22). For the same reason kind is listed as a string and not an enum.
  */
 export function askedOf(args: { about?: unknown; kind?: unknown }): { subject: string; kind: Kind | undefined } {
-  const about = String(args.about ?? ''), known = (k: unknown): Kind | undefined => KINDS.find((x) => x === String(k ?? '').trim().toLowerCase());
+  const about = String(args.about ?? ''), known = (k: unknown): Kind | undefined => { const w = String(k ?? '').trim().toLowerCase(); return w === 'infographic' ? 'quality' : KINDS.find((x) => x === w); };
   const named = known(args.kind);
   const at = about.indexOf(':'), opens = at > 0 ? known(about.slice(0, at)) : undefined;
   return opens && (!named || named === opens) ? { subject: about.slice(at + 1).trim(), kind: opens } : { subject: about, kind: named };
@@ -222,6 +224,7 @@ const GIVES_READING: Record<string, string> = {
 export interface Capabilities {
   subject: string;
   frame?: typeof FRAME | string;
+  quality?: typeof QUALITY_CHAPTER | string;
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
   data?: { how: string; rows: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
@@ -291,6 +294,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
     };
   }
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
+  if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
   return out;
 }
