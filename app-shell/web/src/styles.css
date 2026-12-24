@@ -1212,17 +1212,13 @@ body[data-player-full] { overflow: hidden; }
 @keyframes walk { to { background-position-x: 108.3333%; } }
 #opening > .walker { position: absolute; left: 50%; top: 46%; translate: -50% -50%; animation: card-late 300ms var(--ease) 300ms both; }
 /* On a plain colour he walks in the middle; over a picture he comes only when the wait is long, small and out of its way, at the foot on the right: the one sign that it goes on. */
-.still-on { position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; animation: card-late 300ms var(--ease) 4s both; }
+.still-on { position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; /* Let go once he is there: held, it would keep him from fading. */ animation: card-late 300ms var(--ease) 4s backwards; }
 .still-on > .walker { --h: 72px; }
 .still-on[data-bare] { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
 .still-on[data-bare] > .walker { --h: 208px; }
 .leaf:not([data-rel="0"]) .still-on { display: none; }
-/* The work is there: he strides on toward whoever is looking and past their shoulder, as at the end of every scene of the film, and it stands behind him. */
-:is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
-@media (prefers-reduced-motion: no-preference) {
-  :is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 1; transition: visibility 0s .5s; }
-  :is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on, #opening.gone) > .walker { animation: none; transform: translate(calc(50vw + 460px), 36vh) scale(7); transition: transform .5s cubic-bezier(.55, 0, .9, .4); }
-}
+/* The work is there: he fades where he walks, no larger and no nearer (owner 12-24). */
+:is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
 /* A link's front has him already (src/page/share.ts): the app's own waits behind it. */
 :root:has(#opening > .walker) .pages > .still-on { display: none; }
 /* With less motion he stands, both feet down; in the Lounge and in Mine the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
