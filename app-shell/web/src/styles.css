@@ -1008,26 +1008,31 @@ body[data-player-full] { overflow: hidden; }
 .c-menu .row[data-armed] .row-mark { color: var(--red); }
 .c-menu .row[data-armed] .row-mark path { fill: currentColor; }
 
-/* The connections screen (Linkup.tsx): connected as ✓ chips, one recommendation large, the rest behind All. */
+/* Profile > AI apps (Linkup.tsx): how an agent comes in, a chat's line or an editor's setting; then what is connected. */
 /* P0-5 (audit 12-21): `margin: 4px 0 8px` undid `.pf-body > *`'s margin-inline: auto, so AI apps sat at the left edge of a wide
    screen while every other Profile page was centred. Only its block margins are its own. */
-.linkup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-block: 4px 8px; min-width: 0; }
-.linked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 16px; }
-.chip > svg:last-child { color: var(--accent); }
-.chip[data-paused] { opacity: .5; }
-.chip-face { display: grid; place-items: center; width: 22px; height: 22px; color: var(--t2); }
-.chip-face svg { width: 20px; height: 20px; }
-.next-link { display: flex; align-items: center; gap: 14px; width: min(100%, 320px); height: 64px; padding: 0 12px 0 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; }
-.next-link:active { transform: scale(.98); }
-.next-face { display: grid; place-items: center; width: 32px; color: var(--t1); }
-.next-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.next-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--t1); color: var(--deep); }
-.next-link[data-fix] .next-plus { background: var(--accent); }
-.all-links { height: 32px; padding: 0 4px; border: 0; background: none; color: var(--t3); font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
-.all-links[aria-expanded='true'] { color: var(--t1); }
-.all-fold { align-self: stretch; }
-@media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
+.linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
+.pf-seg button[aria-selected='true'] { background: var(--t1); color: var(--on-t1); }
+.pair { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 0 14px 0 18px; border: 0; border-radius: 20px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; transition: transform 140ms var(--ease); }
+.pair:active { transform: scale(.98); }
+.pair > svg { flex: none; }
+.pair-name { flex: 1; min-width: 0; }
+.pair-name small { display: block; color: var(--t3); font-size: 13px; line-height: 18px; }
+.pair-left { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--t2); }
+.pair-do { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: var(--t1); color: var(--on-t1); transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+.pair[data-live] .pair-do { background: transparent; color: var(--t1); }
+.pair[aria-busy='true'] .pair-do { opacity: .5; }
+.pair-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pair-ring circle { fill: none; stroke: var(--accent); stroke-width: 2; transition: stroke-dasharray 1s linear; }
+.pair-line { margin: 8px 0 0; padding: 12px 18px; border-radius: 16px; background: var(--card); color: var(--t2); font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-line; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; animation: rise 240ms var(--ease) both; }
+.pair-said { padding: 4px 18px 0; font-size: 13px; line-height: 20px; color: var(--t2); }
+.pair-said:empty { padding: 0; }
+.setting + .setting { margin-top: 16px; }
+.setting h3 { margin: 0 0 8px; padding: 0 16px; font-size: 14px; font-weight: 400; color: var(--t3); }
+.setting .cmd { max-width: none; align-items: flex-start; padding: 4px 4px 4px 16px; border-radius: 16px; background: var(--card); animation: none; }
+.setting .cmd code { padding: 12px 0; color: var(--t2); white-space: pre; overflow-x: auto; overscroll-behavior-x: contain; }
+.setting .cmd-copy { width: 44px; height: 44px; }
+@media (prefers-reduced-motion: reduce) { .pair, .pair-ring circle { transition: none; } .pair:active { transform: none; } .pair-line { animation: none; } }
 
 /* The tiffin the talk is turned to (spec 12-11): its capsule at the curtain's top, and the agent's taps for it as ↳ chips. */
 .scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; white-space: nowrap; }

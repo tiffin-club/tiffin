@@ -243,6 +243,10 @@ export const api = {
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
   apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },
+  /** A one-time line for an agent that cannot open a sign-in page (src/connector/pair.ts). */
+  pair: () => post<{ code: string; expires_at: number; prompt: string }>('/api/connectors/pair', {}),
+  /** Whether that line still waits; null, not told. */
+  pairWaits: async (): Promise<boolean | null> => { const r = await fetch('/api/connectors/pair', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { waits: boolean }).waits : null; },
   switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),
   /** Ends every token the app holds for the person: it must be connected again to act. */
   dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
