@@ -8,6 +8,7 @@ import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
 import { idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
+import { shownTerms, type Commerce, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
 export const VIEWED_AFTER = 2000;
@@ -45,6 +46,8 @@ export interface Details {
   allowRemix?: boolean;
   /** On a Lounge copy, for its owner: the original the numbers and words are kept on (src/page/copy.ts). */
   original?: { id: string; title: string };
+  /** What it sells, and whose work and money is in it, as its upload said (terms.ts). Never the brief it was made to. */
+  commerce?: Commerce; provenance?: Provenance;
 }
 
 /** A page's Details, as the asker may see them. */
@@ -66,7 +69,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}) };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
   const open = await remixAllowed(env.DB, page.id);
   const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
   if (first?.name) out.first = { name: first.name, at: first.at };

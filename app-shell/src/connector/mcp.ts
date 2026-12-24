@@ -3,6 +3,7 @@ import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } fr
 import { findInLounge } from '../page/find.js';
 import { isExemplar, seenAt, studyLines } from './exemplars.js';
 import { remixPage } from '../page/remix.js';
+import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
 import { appealDecision, statusOf } from '../page/report.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
@@ -145,7 +146,11 @@ const PUBLISH_PROPS = {
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
   category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'The one category it is shown under: ' + Object.entries(CATEGORIES).map(([k, v]) => `${k} (${v})`).join(', ') + '. Pick the closest; tiffin uses it to introduce and recommend the page' },
   tags: { type: 'array', maxItems: TAGS_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'A few short tags of your own on what it is about (subject, place, people, kind of work), lower case, such as "f1", "2026 season", "data story". tiffin recommends by them, by plain code' },
-  audience: { type: 'array', maxItems: AUDIENCE_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'Your own judgement of who it serves best, in a few words each, such as "f1 fans", "seoul commuters", "luxury buyers"' },
+  audience: { type: 'array', maxItems: AUDIENCE_MAX, items: { type: 'string', maxLength: TAG_LEN }, description: 'The moment or the need it serves best, in a few words each, such as "race day", "choosing a winter coat", "first trip to seoul". tiffin finds the page by them, so never a label of who a person is: no age, income, class or group' },
+  // Owner 2026-12-24 (src/page/terms.ts): the brief is kept and never shown; what is sold, and whose work and money is in it, are said in Details.
+  for_whom: { type: 'string', maxLength: FOR_WHOM_MAX, description: 'The brief you made it to, in one line: the one reader, the moment they open it and what they leave with, such as "someone who missed last night\'s final and has the train ride to catch up". Kept for the person\'s own agents to change the page by (get_page_source), and shown to nobody. No name or private detail of anyone' },
+  commerce: { type: 'object', description: 'Only where the page sells something: said in its Details', properties: { product: { type: 'string', maxLength: NAME_MAX }, price: { type: 'number', minimum: 0, description: 'As the seller has it now; with currency' }, currency: { type: 'string', description: 'ISO 4217, such as USD' }, url: { type: 'string', description: 'Where it is bought, https' } }, required: ['product'], additionalProperties: false },
+  provenance: { type: 'object', description: 'Whose work and money is in it: said in its Details. Say it on the page too, beside what it is of', properties: { sponsor: { type: 'string', maxLength: NAME_MAX, description: 'Who paid for the page, or gave what it shows. Always named where there is one' }, attribution: { type: 'string', maxLength: LINE_MAX, description: 'Credit and licence of the photographs, footage, music and data in it' }, disclosure: { type: 'string', maxLength: LINE_MAX, description: 'What a reader should know, such as "the pictures are generated" or "links earn a commission"' } }, additionalProperties: false },
   // P1-1 (2026-12-21): the person's datasets this page reads, by name.
   datasets: { type: 'array', maxItems: PAGE_DATASETS, items: { type: 'string' }, description: `The person's datasets this page reads, by name (list_datasets): the page gets them read-only in window.__TIFFIN_DATASETS__ from its first frame, as {name: {row key: value}}, kept up as the rows change with no new version of the page. A name the viewer may not have (a private dataset, played by someone other than the person), that does not exist, or past ${PLAY_CHARS / 1024} KB together with the ones before it, arrives as null. On update_page, [] stops reading them; left out, it reads what it did` },
 };
@@ -239,6 +244,7 @@ const TOOLS = [
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
       datasets: PUBLISH_PROPS.datasets,
+      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance,
       keep_as_is: { type: 'string', maxLength: 200, description: 'Only after tiffin sent this page back to you once: one line on why it is meant to be this way; it is then kept as it is' },
       appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
@@ -294,6 +300,7 @@ const TOOLS = [
       model: PUBLISH_PROPS.model,
       remix: REMIX,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
+      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
@@ -554,6 +561,9 @@ export const SAID: Record<string, string> = {
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
   TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, or change that chapter with update_page (or publish_page with "pg_... update: what changed" as tiffin).',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
+  BAD_COMMERCE: `commerce is {product, price, currency, url}: product at most ${NAME_MAX} characters, price a number with its currency (three letters, such as USD), url an https address. Leave commerce out where the page sells nothing.`,
+  BAD_PROVENANCE: `provenance is {sponsor, attribution, disclosure}, at least one: sponsor at most ${NAME_MAX} characters, the others one line of at most ${LINE_MAX}.`,
+  BAD_FOR_WHOM: `for_whom is one line of at most ${FOR_WHOM_MAX} characters.`,
   BAD_DATASETS: `datasets is a list of up to ${PAGE_DATASETS} names of the person's datasets, each once (list_datasets).`,
   BAD_HTML: 'Give the whole page as one html document of at most 10 MB (30 MB with its files), once data: pictures in it are taken out into assets (that is done for you).',
   BAD_DATA: 'The data must be JSON of at most 6 MB.',
@@ -803,8 +813,10 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   }
   const s = await pageSource({ ...env, DB: env.DB!, R2: env.R2 }, row, origin, file, offset);
   if ('error' in s) return text(s.error === 'NO_FILE' ? `The page has no file of that path: call ${old ? `this with tiffin "${row.id}"` : 'this without file'} to see its files.` : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? `That is past the end: start again ${old ? `with tiffin "${row.id}"` : 'from offset 0'}.` : SAID.NOT_FOUND!, true);
+  const brief = file || offset ? null : await briefOf(env.DB!, row.id);
   const next = old ? `tiffin "${row.id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
   const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
+    ...(brief ? [`for_whom (the brief it was made to; shown to nobody): ${brief}`] : []),
     ...(file || s.from ? [] : [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`, `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
       s.files.length ? `files (${s.files.length}, all of them), which stay on the page unless update_page replaces them, and come along to a take whose html names one, each at files_url and its path${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\nfiles_url: ${s.filesUrl}\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes`).join('\n')}` : 'files: none'])].join('\n');
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };

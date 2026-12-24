@@ -62,3 +62,12 @@ describe('Details of a page its maker put up with no agent', () => {
     expect(other).toContain('<small class="made-by"><span>2 files · 76 KB</span></small>');
   });
 });
+
+/* Owner 2026-12-24 (src/page/terms.ts): what a page sells, and whose work and money is in it. */
+describe('Details of what a page sells and who is in it', () => {
+  it('names the sponsor first, then the price as an American reads it and where it is sold', () => {
+    const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null, commerce: { product: 'Linen shirt', price: 120, currency: 'USD', url: 'https://shop.example.com/linen' }, provenance: { sponsor: 'Loom House', attribution: 'Photographs: Loom House', disclosure: 'Links earn a commission' } };
+    expect(renderToStaticMarkup(createElement(DetailsView, { d }))).toMatch(/Sponsored by <span>Loom House<\/span>.*Links earn a commission.*Linen shirt · \$120 · <a href="https:\/\/shop\.example\.com\/linen" target="_blank" rel="[^"]*nofollow[^"]*">shop\.example\.com<\/a>.*Credits · Photographs: Loom House/);
+    expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, commerce: undefined, provenance: undefined } }))).not.toMatch(/Sponsored|Credits/);
+  });
+});
