@@ -20,7 +20,7 @@ function measure(slot: HTMLElement): Safe {
   // The header stands over where the card comes to rest: measured while a turn still carries the card (Leaves.tsx), it is not over the card yet.
   const at = slot.getBoundingClientRect(), rest = slot.closest('.strip')?.getBoundingClientRect() ?? at, marks: Mark[] = [];
   const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(), o = edge === 'top' ? rest : at; marks.push({ x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height, edge }); };
-  add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
+  add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom'); add(slot.querySelector('.mlead-edge'), 'bottom');
   document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
   return boxOf(marks, at.width, at.height, deviceInsets());
 }

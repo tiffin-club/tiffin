@@ -353,7 +353,11 @@ they saved). A tiffin there is a folder of pages on one subject, never a new uni
 A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
 all its chapters, first to latest, in Mine's place, the one left off marked. **Continue** shows the chapter left off (the one
 looked at last, never the newest one made) and plays it; its name lays the tiffin out.
-_Avoid_: On demand, my feed
+Over the shelves stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,
+the whole stage of it with the shelves' edge under it. It is the latest chapter, two days old at the most and not looked at
+yet; a tiffin they have looked into before leads first, then the newest. Seen and not opened, it gives its place to the next at
+the following visit (`web/src/shelves.ts` `leadOf`). Opened, it goes to its shelf. No word, dot or count says it is there.
+_Avoid_: On demand, my feed, hero, banner, new
 
 **Living**:
 The pages a person keeps an eye on, whoever made them, as a contents page: the first one playing, the rest a line each. A page

@@ -1469,7 +1469,30 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on shelves that go
    sideways, never a scroll down; one picture plays, several are a tiffin that lays its chapters out. */
 .covers { position: absolute; inset: 0; overflow: hidden; }
-.mshelves { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
+.mscroll { height: 100%; }
+/* With a page just come (MineLead.tsx), Mine has two floors: that page, the whole stage of it less the shelves' edge, and the
+   shelves as they stand alone. The scroll rests on one or the other. In Focus the page is laid whole and the floor holds still. */
+.mscroll[data-lead] { --edge: calc(var(--safe-bottom) + 72px); --head: calc(var(--safe-top) + 64px); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.mscroll[data-lead]::-webkit-scrollbar { display: none; }
+.mlead { position: relative; height: calc(100% - var(--edge)); scroll-snap-align: start; }
+.mlead-page { position: absolute; inset: 0 0 calc(var(--edge) * -1); clip-path: inset(0 0 var(--edge) 0 round 0 0 20px 20px); background: var(--tint) center top / cover no-repeat; transition: opacity 180ms var(--ease); }
+.mlead[data-away] .mlead-page { opacity: 0; }
+/* The header reads over any page on the shade the Lounge's featured page has; where the shelves' edge begins, the page is told (InPlace.tsx measure). */
+.mlead-page::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
+.mlead-page:has(> .card-live[data-focus])::before { content: none; }
+.mlead-edge { position: absolute; inset: auto 0 0 0; height: var(--edge); pointer-events: none; visibility: hidden; }
+.mlead-hit { position: absolute; inset: 0; border-radius: 0 0 20px 20px; touch-action: pan-y; }
+.mlead-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.mscroll[data-lead]:has(.card-live[data-focus]) { overflow: hidden; }
+.mlead:has(.card-live[data-focus]) { z-index: 8; }
+.mlead:has(.card-live[data-focus]) .mlead-page { clip-path: inset(0); }
+.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); box-sizing: border-box; padding-top: 14px; scroll-snap-align: end; }
+.mscroll[data-lead] .mfind { top: 1px; }
+.mscroll[inert] { visibility: hidden; }
+/* Where nothing plays by itself and there is no picture, the page's name stands on its colour. */
+.mlead-title { display: none; position: absolute; left: 24px; right: 24px; bottom: calc(var(--edge) + 32px); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: break-word; }
+@media (prefers-reduced-motion: reduce) { .mlead-page { transition: none; } .mlead-title { display: block; } .card-live[data-focus] ~ .mlead-title { display: none; } }
+.mshelves { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
 /* A shelf takes its share of the screen, up to a tall card's height: with one or two left, they stand at the top. */
 .mshelf { flex: 1 1 0; max-height: 330px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
@@ -1488,7 +1511,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-find input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 17px; -webkit-appearance: none; appearance: none; caret-color: var(--accent); }
 .mgrid-find input::-webkit-search-cancel-button { display: none; }
 /* A grid takes Mine's place; the shelves under it keep where they were (hidden, not gone). */
-.mshelves[inert], .mgrid[inert] { visibility: hidden; }
+.mgrid[inert] { visibility: hidden; }
 .mgrid { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: calc(var(--safe-top) + 60px) 0 calc(var(--safe-bottom) + 8px); }
 .mgrid-head { flex: none; margin: 0; display: flex; align-items: center; height: 44px; padding: 0 16px 0 4px; font-size: 15px; font-weight: 600; color: var(--t1); }
 .mgrid-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -30,6 +30,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    then every page in big cards as they scroll. Nothing there plays.
 2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
+   A page that just came for them stands first in Mine (12-24, `MineLead.tsx`): it fills the stage, playing, over the shelves'
+   edge. A tap opens it in Focus, in the same frame; a scroll, or Tab, goes to the shelves, and the scroll rests on one or the
+   other. With none, Mine is its shelves alone, and nothing scrolls down.
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.

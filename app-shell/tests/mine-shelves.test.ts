@@ -41,7 +41,7 @@ describe('Mine by upload day', () => {
     expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name">\{c\.name\}<\/span>\{c\.day && <span className="cover-day">\{c\.day\}<\/span>\}/);
   });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
-    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\)/);
+    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers, lead\?\.tr\), \[covers, lead\?\.tr\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('lays the shelves one above the other on one screen, each going sideways, and folds a shelf with nothing in it', () => {

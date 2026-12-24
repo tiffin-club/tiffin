@@ -717,15 +717,17 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocused(null));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
+  /** Mine's lead is on screen: the header stands over a page there too (MineLead.tsx). */
+  const [leads, setLeads] = useState(false);
   // Mine stands on the app's own ground (styles.css, data-floor), and so does a Lounge with no work yet; a work on stage is
   // behind the header, under its shade. The page in Focus gives the band its colour.
   const showing = focus;
   useEffect(() => {
     const r = document.documentElement;
-    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand));
+    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand) && !(tab === 'mine' && leads));
     if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (page?.color) tone(page.color);
-  }, [showing, page?.id, tab, stand]);
+  }, [showing, page?.id, tab, stand, leads]);
   const [shared, setShared] = useState<string | null>(null);
   const share = async (): Promise<void> => {
     if (!page) return;
@@ -893,7 +895,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onLead={setLeads} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
