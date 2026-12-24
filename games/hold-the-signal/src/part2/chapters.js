@@ -520,7 +520,7 @@ const CH2 = () => [
       objective('p12', ceil(max(0, this.t)));
       // what is left of the door on their side
       if (rand() < dt * 22) fx.p({ x: world.cx(-91) + range(-0.1, 0.1) + mix(-1, 1, 1 - this.t / 38), y: range(1.6, 1.8), z: -90.6, vx: range(-2, 2), vy: range(0, 3), vz: range(1, 4), size: 0.03, life: 0.5, cell: 15, col: [5, 2.2, 0.5], add: 1, a: 1, g: 9, stretch: 1 });
-      if ((this.c -= dt) < 0 && this.t > 2 && foesLeft() < K(40)) { this.c = 0.6; const z = -60 + range(-3, 5); spawn(rand() < 0.1 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', world.cx(z) + range(-2.4, 2.4), z); }
+      if ((this.c -= dt) < 0 && this.t > 2 && foesLeft() < K(36) * player.assist) { this.c = 0.68 / player.assist; const z = -60 + range(-3, 5); spawn(rand() < 0.1 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', world.cx(z) + range(-2.4, 2.4), z); }
       if (this.t < 24 && !this.l) { this.l = 1; spawn('lurk', world.cx(-80) + 1, -80); }
       if (this.t > 0) return false;
       if (!this.o) {

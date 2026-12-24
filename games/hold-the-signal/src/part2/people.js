@@ -42,6 +42,8 @@ export function setPose(e, clip, t = 0, k = 1) {
   e.t = t;
 }
 export function wound(e, k, o = {}) {
+  // where there is no cot to carry anyone to, foam is enough
+  if (k === 'grave' && !H.cots.length) k = 'cut';
   e.w = { k, t: TIME[k] / min(1, player.assist), foam: 0, need: NOW[k], pull: 0, press: 0, rest: 0, ...o };
   e.w.max = o.t || e.w.t;
   e.hp = 0;
