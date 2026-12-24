@@ -1,10 +1,14 @@
 import { BOUNDARY } from '../make/boundary.js';
 import { ON_IPHONE, VIEWPORTS, WIDE, WIDE_NAME } from '../make/critic.js';
 import { EMPTY, READS, TAKE_AWAY } from '../make/kept.js';
-import { FORMAT, LINKS } from '../make/magazine.js';
+import { FORMAT, LINKS, MAGAZINE, QUALITY, REPORTED, TAGGED } from '../make/magazine.js';
 import { PLAY } from '../make/safe.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../page/limits.js';
+import { FONTS_NOTE } from '../play/fonts.js';
+import { GOOGLE_FONTS_NOTE } from '../play/googlefonts.js';
+import { KIT_NOTE } from '../play/microkit.js';
 import { SOUND_NOTE } from '../sound/catalog.js';
+import { FRESH } from '../track/character.js';
 
 /*
  * What tiffin holds a connected agent to, and what it leaves to it (owner 2026-12-22): models keep getting better, so
@@ -41,6 +45,21 @@ const IN_THE_PAGE = {
   sound: SOUND_NOTE,
 } as const;
 
+/** What a chapter of a tiffin is, beside its card and its links (holds). */
+const CHAPTER_IS = [MAGAZINE, REPORTED, QUALITY, TAGGED] as const;
+
+/** How a work goes up, in full: publish_page's own text keeps to what an agent needs before the call (12-24). */
+const GOING_UP = {
+  files: 'Each file is an asset, an https address tiffin fetches once, now, or base64, named by its path beside index.html, folders and all (img/pic.jpg, assets/index-a1.js), and it plays at that same path: loop.mp4 and sub/data.json load as written. Pictures written into the html as data: addresses are taken out into assets, and an http:// address is made https://. Data, notices and documents (.txt .md .csv .xml .pdf) go up as they are.',
+  built: 'A built app goes up as built, with relative paths (Vite base: \'./\'). Many files go best as one zip of the built folder (cd dist && zip -qr ../site.zip . , or python3 -c "import shutil; shutil.make_archive(\'site\', \'zip\', \'dist\')"), sent with start_page_upload kind bundle to its put_url, then publish_page with that upload_id and no html: its index.html is the page, and a file of a kind not listed (a source map, a favicon) is left out and named.',
+  large: 'Where one tool call carries only about 64 KB (claude.ai): start_page_upload gives an upload_id and a put_url. A file in a code sandbox goes to the put_url whole (curl -T), never retyped, and with this call\'s arguments given as then, the put_url publishes it once the file arrives. Otherwise append_page_chunk, in chunks of 40 to 50 KB, then publish_page with the upload_id in place of html, or of an asset\'s url or base64.',
+  fed: 'A page whose data comes from a public JSON API with no key stays alive with no model: give keep, or declare it in the page\'s head as <script type="application/json" id="tiffin-keep">{"url", "gives" (one to three), "pick" (the paths read), "into" (page data path: picked path), "every" (optional)}</script>. tiffin copies the picked values into its data daily; with every (seconds, 30 at least) it reads the API that often while someone watches, once for everyone watching.',
+  fonts: `${FONTS_NOTE}. ${GOOGLE_FONTS_NOTE}`,
+  kit: KIT_NOTE,
+  fresh: FRESH,
+  again: 'The same html, data and files as a page already in their Mine make no second page: the answer names that page. take_of keeps a second take of the same work beside it.',
+} as const;
+
 /** find_capabilities, kind frame: all of it, from the constants the gate and the tools use themselves. */
 export const FRAME = {
   yours: BEST,
@@ -48,6 +67,8 @@ export const FRAME = {
   sizes: SIZES,
   how_people_read: { lines: READS, change: TAKE_AWAY, empty: EMPTY },
   in_the_page: IN_THE_PAGE,
+  chapter: CHAPTER_IS,
+  going_up: GOING_UP,
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const FRAME_LINE = 'Ask again with kind frame, or with about opening "frame:", for what tiffin holds a page to today (that it plays, its shape in the card, what is safe), how people on tiffin read a page, and what a page can ask of the app.';
+export const FRAME_LINE = 'Ask again with kind frame, or with about opening "frame:", for what tiffin holds a page to today (that it plays, its shape in the card, what is safe), how people on tiffin read a page, what a chapter is, how files, data and fonts go up, and what a page can ask of the app.';

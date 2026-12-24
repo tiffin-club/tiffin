@@ -14,7 +14,7 @@ const list = (lines: readonly string[]): string => lines.map((l) => `- ${l}`).jo
 const mb = (n: number): string => `${Math.floor(n / 1_000_000)} MB`;
 
 export function openText(origin: string): string {
-  const { holds, sizes, how_people_read: read, in_the_page: page } = FRAME;
+  const { holds, sizes, how_people_read: read, in_the_page: page, chapter, going_up: up } = FRAME;
   return `# tiffin
 
 > tiffin keeps the web apps a person's agents make, and one link plays each for anyone. An agent uploads through tiffin's MCP connector: ${origin}/mcp
@@ -51,6 +51,12 @@ ${page.clock}
 
 ## What a page is held to
 ${list([holds.plays, holds.phone, holds.card, holds.app, holds.links])}
+
+## What a chapter is
+${list(chapter)}
+
+## How a work goes up
+${list(Object.values(up))}
 
 ## How people read one
 ${list([...read.lines, read.change, ...read.empty])}
