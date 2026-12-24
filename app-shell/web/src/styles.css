@@ -1595,6 +1595,13 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 @media (prefers-reduced-motion: reduce) { .mgrid-dots i { transition: none; } }
 /* min-width 0: a long name is cut with an ellipsis; without it the name set the card's width, and its picture lost the shape. */
 .mshelf-row > .cover { flex: none; box-sizing: border-box; height: 100%; padding-bottom: 8px; min-width: 0; aspect-ratio: 0.7; scroll-snap-align: start; }
+/* With room to spare: the three on one wall (shelves.ts wallOf), each shelf's name and each day over its first card. */
+.mshelves[data-wall] { display: grid; box-sizing: border-box; align-content: start; gap: 10px; padding-inline: 12px; }
+[data-wall] > .mshelf { display: contents; }
+.mwall-card { min-width: 0; min-height: 0; display: grid; grid-template-rows: 18px minmax(0, 1fr); gap: 6px; }
+.mwall-card > .cover { min-width: 0; }
+.mwall-top { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; white-space: nowrap; }
+.mwall-top .mshelf-name { padding: 0; }
 @media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */

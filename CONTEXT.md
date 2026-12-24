@@ -376,6 +376,8 @@ all its chapters, first to latest, in Mine's place, the one left off marked. **C
 looked at last, never the newest one made) and plays it; its name lays the tiffin out.
 With room to spare (a tablet, a computer) a tiffin laid out fills the screen with the rest of Mine: its chapters twice as wide and
 tall, or in rows of their own over a line, and the other tiffins in every place left (`web/src/shelves.ts` `aroundOf`).
+There the shelves too stand on one wall of cards of one size that fills the screen, each shelf's name and each day over its first
+card; what a shelf holds past its share opens by its name (`wallOf`, `sharesOf`).
 Over the shelves stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,
 the whole stage of it with the shelves' edge under it. It is the latest chapter, two days old at the most and not looked at
 yet; a tiffin they have looked into before leads first, then the newest. Seen and not opened, it gives its place to the next at
