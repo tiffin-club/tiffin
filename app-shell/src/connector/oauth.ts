@@ -161,13 +161,16 @@ async function issue(db: D1Database, app: string, person: string, family: string
  * Rotated: a refresh token works once, and the new pair replaces it. The used one is kept, marked, for a week (backend
  * review 12-21, S2): if it comes back after GRACE_MS, someone else holds a copy, so the whole family is ended, the app's
  * own tokens with the thief's, and the person connects the app again. Within GRACE_MS it is refused and nothing ends: a
- * client retrying a refresh whose answer it lost.
+ * client retrying a refresh whose answer it lost. Switched off by its person, an app is refused and its token is left
+ * unspent, so switching it on again is all it takes; until 12-24 it still renewed, though /mcp refused what it was given.
  */
+const AWAKE = 'NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = app_tokens.person_id AND p.app_id = app_tokens.app_id)';
 async function rotate(db: D1Database, presented: string, client: string, now: number, audience: string | null): Promise<Response> {
   const hash = await sha(presented);
   // A token of before this has no family: it is given one now, with the pair that replaces it.
-  const r = await db.prepare("UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) RETURNING person_id, app_id, family, scope").bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string; scope: string | null }>();
+  const r = await db.prepare(`UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) AND ${AWAKE} RETURNING person_id, app_id, family, scope`).bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string; scope: string | null }>();
   if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now, audience, r.scope) : fail('invalid_grant');
+  if (await db.prepare(`SELECT 1 FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND app_id = ? AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) AND NOT ${AWAKE}`).bind(hash, client, now, audience, audience).first()) return fail('access_denied', 403);
   const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL AND (audience IS NULL OR ? IS NULL OR audience = ?)").bind(hash, audience, audience).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
   if (used && now - used.used_at > GRACE_MS) {
     await db.prepare('DELETE FROM app_tokens WHERE family = ?').bind(used.family).run();

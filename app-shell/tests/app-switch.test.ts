@@ -55,6 +55,17 @@ describe('a person\'s switch on an app they connected', () => {
     expect([refreshed.status, ((await refreshed.json()) as { error: string }).error]).toEqual([400, 'invalid_grant']);
     expect(await w.call(TB)).toBe(200);
   });
+  it('switched off, its refresh token buys nothing and is not spent; switched on, the same one works', async () => {
+    const w = await world(), renew = () => token(new Request(ORIGIN + '/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: RA, client_id: 'c_1' }) }), w.db, Date.now(), ORIGIN);
+    await w.A('POST', { name: 'Claude', on: false });
+    const no = await renew();
+    // Not invalid_grant: an app told that throws its key away, and switching it on would no longer bring it back.
+    expect([no.status, ((await no.json()) as { error: string }).error]).toEqual([403, 'access_denied']);
+    expect(w.raw.prepare("SELECT COUNT(*) AS n FROM app_tokens WHERE person_id = 'pA'").get()).toEqual({ n: 2 });
+    await w.A('POST', { name: 'Claude', on: true });
+    const yes = (await (await renew()).json()) as { access_token: string };
+    expect(await w.call(yes.access_token)).toBe(200);
+  });
   it('touches only the caller\'s own connection, needs the app\'s own header, and says when there is nothing to switch', async () => {
     const w = await world();
     expect((await w.B('POST', { name: 'Claude', on: false })).status).toBe(200);
