@@ -32,7 +32,7 @@ describe('the umbrella that waits', () => {
   });
 
   it('is a 3D scene: a perspective, ribs that keep their depth, and a turn about its own shaft', () => {
-    expect(block('.brolly')).toMatch(/perspective: \d+px/);
+    expect(block('.brolly')).toMatch(/perspective: calc\(\d+ \* var\(--u\)\)/);
     expect(block('.brolly .turn')).toMatch(/transform-style: preserve-3d/);
     expect(block('.brolly .turn')).toMatch(/animation: [^;]*\bturn\b[^;]*infinite/);
     expect(block('.brolly b')).toMatch(/transform-style: preserve-3d/);
@@ -43,6 +43,8 @@ describe('the umbrella that waits', () => {
     expect(block('.say.typing')).toMatch(/height: 44px/);
     expect(block('.brolly')).toMatch(/scale: \.5\d?;/);
     expect(block('.brolly')).toMatch(/margin: -\d+px/);
+    // Shown large while a work comes up it is drawn larger still and shown at half: grown from its small drawing its edge was ragged (12-24).
+    expect(css).toMatch(/> \.brolly \{ --u: 4px; [^}]*scale: \.5;/); expect(css).toMatch(/\.still-on > \.brolly \{ --u: 4px; margin: 0; scale: \.5; \}/);
   });
 
   it('takes the bubble’s own ink, so it is seen on a dark look and on a light one', () => {
