@@ -1,3 +1,4 @@
+import { MADE_BLOCK } from './meta.js';
 import { childHeld } from './report.js';
 import { filesAt, type LinkEnv } from './link.js';
 import { fileOf } from './paths.js';
@@ -31,7 +32,8 @@ export interface Source {
 /** The page's html as update_page takes it back. */
 export async function sourceHtml(r2: R2Bucket, id: string): Promise<string | null> {
   const o = (await r2.get(`pages/${id}/sent.html`)) ?? (await r2.get(`pages/${id}/index.html`));
-  return o ? liftInline(rooted(await o.text())).html : null;
+  // Who made it is said anew by whoever changes it: the block is not handed on (meta.ts MADE_BLOCK).
+  return o ? liftInline(rooted(await o.text())).html.replace(MADE_BLOCK, '') : null;
 }
 
 const readable = (type: string | null): boolean => !!type && (/^text\//.test(type) || /(?:json|xml|javascript)$/.test(type));

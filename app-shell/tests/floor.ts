@@ -6,3 +6,13 @@ export const FLOOR_HEAD = '<style>@keyframes up{from{opacity:0;transform:transla
 export const FLOOR_FACES = '<section class="face front"><h1>Front</h1><h2>Two</h2></section><section class="face back"><a href="https://example.com/source">Source</a></section>';
 /** `body` goes after the faces, inside the page. */
 export const floorPage = (body = '', head = ''): string => `<!doctype html><html><head><title>Page</title>${head}${FLOOR_HEAD}</head><body>${FLOOR_FACES}${body}</body></html>`;
+
+/** What every connected app's upload states (owner 2026-12-24), for a test that is about something else. */
+export const SAID = { model: 'unknown', thinking: 'unknown' } as const;
+/** A tool call's arguments as an app sends them, stating SAID where the call is an upload that did not say. */
+export function stated(name: unknown, args: unknown): unknown {
+  const a = args as { then?: { tool?: unknown; arguments?: object } } | undefined;
+  if (name === 'publish_page' || name === 'update_page') return { ...SAID, ...a };
+  if (name === 'start_page_upload' && a?.then?.arguments) return { ...a, then: { ...a.then, arguments: { ...SAID, ...a.then.arguments } } };
+  return args;
+}

@@ -11,10 +11,12 @@ import { GATES, type Gates } from '../make/verdict.js';
  * connected app, they are that app's word on its own work (publish_page's `meta`), marked `reported`. The first page
  * that could be opened is what `firstMs` times; `enriched` says a fixed page took its place behind it.
  */
-export interface Reported { model?: string; turns?: number; tokensIn?: number; tokensOut?: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; ms?: number; firstMs?: number; firstPass?: boolean }
+export interface Reported { model?: string; thinking?: string; turns?: number; tokensIn?: number; tokensOut?: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; ms?: number; firstMs?: number; firstPass?: boolean }
 
 export interface PageMeta {
   page: string; source: string; run: string | null; models: string[]; turns: number | null;
+  /** The thinking level said with each of `models`, in their order; null where none was said (CONTEXT.md, Made with). */
+  thinking: (string | null)[];
   tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null;
   /** US dollars: what tiffin paid (0 on the person's own plan), and the same tokens at list price. */
   costUsd: number | null; listUsd: number | null;
@@ -27,6 +29,29 @@ const count = (v: unknown, max: number): number | undefined => (typeof v === 'nu
 const MODEL = /^[\w.:@/ ()[\]-]{1,80}$/;
 /** A model as its agent said it, kept so and named where it is shown (web/src/modelname.ts); undefined where it is no name. */
 const saidModel = (v: unknown): string | undefined => (typeof v === 'string' && MODEL.test(v.trim()) ? v.trim() : undefined);
+const LEVEL = /^[\w .+-]{1,24}$/;
+/** A thinking level as its agent said it: a word or a number; undefined where it is neither. */
+const saidLevel = (v: unknown): string | undefined => { const s = typeof v === 'number' ? String(v) : v; return typeof s === 'string' && LEVEL.test(s.trim()) ? s.trim() : undefined; };
+/** What an app is called is not the model it runs. */
+const APP_NAME = /^(claude|chatgpt|gpt|gemini|grok|none)$/i;
+/** The same two said in the page's head, for an app whose tool list is from before `thinking` (as tiffin-keep is). */
+export const MADE_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-made-with["']\s*>([\s\S]*?)<\/script>\s*/i;
+function madeInHtml(html: unknown): { model?: unknown; thinking?: unknown } {
+  const block = typeof html === 'string' ? html.match(MADE_BLOCK)?.[1] : undefined;
+  if (!block) return {};
+  try { const v = JSON.parse(block) as unknown; return v && typeof v === 'object' ? v as { model?: unknown; thinking?: unknown } : {}; } catch { return {}; }
+}
+/**
+ * The model and thinking level a connected app's upload states (owner 2026-12-24: both required), by its arguments, else
+ * the page's head. "unknown" states either; an app's name states no model. What is not stated is named in `lacks`.
+ */
+export function madeSaid(args: Record<string, unknown>): { model: string; thinking: string } | { lacks: ('model' | 'thinking')[] } {
+  const head = madeInHtml(args.html), meta = (args.meta && typeof args.meta === 'object' ? args.meta : {}) as { model?: unknown };
+  const model = [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m));
+  const thinking = saidLevel(args.thinking) ?? saidLevel(head.thinking);
+  if (model && thinking) return { model, thinking };
+  return { lacks: [...(model ? [] : ['model' as const]), ...(thinking ? [] : ['thinking' as const])] };
+}
 /** How many models one page keeps. */
 const MODELS_MOST = 8;
 
@@ -34,12 +59,14 @@ const MODELS_MOST = 8;
  * What a connected app said of its own work, read strictly: a field that is not what it should be is left out. Null when
  * nothing is left. Its model is an argument of the call itself; an app with an older list of tools says it in `meta`.
  */
-export function reportedOf(raw: unknown, said?: unknown): Reported | null {
+export function reportedOf(raw: unknown, said?: unknown, level?: unknown): Reported | null {
   const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
   const model = saidModel(said) ?? saidModel(o.model);
+  const thinking = saidLevel(level);
   const cost = typeof o.cost_usd === 'number' && Number.isFinite(o.cost_usd) && o.cost_usd >= 0 && o.cost_usd <= 1000 ? o.cost_usd : undefined;
   const r: Reported = {
     ...(model ? { model } : {}),
+    ...(thinking ? { thinking } : {}),
     ...(count(o.turns, 1000) !== undefined ? { turns: count(o.turns, 1000)! } : {}),
     ...(count(o.tokens_in, 1e9) !== undefined ? { tokensIn: count(o.tokens_in, 1e9)! } : {}),
     ...(count(o.tokens_out, 1e9) !== undefined ? { tokensOut: count(o.tokens_out, 1e9)! } : {}),
@@ -62,11 +89,11 @@ const listMicros = (model: string, t: { in: number; out: number; cacheRead: numb
 
 const usd = (micros: number | null): number | null => (micros === null ? null : Math.round(micros) / 1_000_000);
 
-interface Written { page: string; source: string; run: string | null; models: string[]; turns: number | null; tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null; cost: number | null; list: number | null; ms: number | null; firstMs: number | null; enriched: boolean | null; reported: boolean }
+interface Written { page: string; source: string; run: string | null; models: string[]; thinking?: (string | null)[]; turns: number | null; tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null; cost: number | null; list: number | null; ms: number | null; firstMs: number | null; enriched: boolean | null; reported: boolean }
 
 async function write(db: D1Database, w: Written, now: number): Promise<void> {
-  await db.prepare('INSERT OR REPLACE INTO page_meta (page_id, source, run_id, models, turns, tokens_in, tokens_out, cache_read, cache_write, cost_micros, list_micros, ms, first_ms, enriched, reported, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(w.page, w.source, w.run, JSON.stringify(w.models), w.turns, w.tokens?.in ?? null, w.tokens?.out ?? null, w.tokens?.cacheRead ?? null, w.tokens?.cacheWrite ?? null, w.cost, w.list, w.ms, w.firstMs, w.enriched === null ? null : Number(w.enriched), Number(w.reported), now).run();
+  await db.prepare('INSERT OR REPLACE INTO page_meta (page_id, source, run_id, models, turns, tokens_in, tokens_out, cache_read, cache_write, cost_micros, list_micros, ms, first_ms, enriched, reported, at, thinking) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(w.page, w.source, w.run, JSON.stringify(w.models), w.turns, w.tokens?.in ?? null, w.tokens?.out ?? null, w.tokens?.cacheRead ?? null, w.tokens?.cacheWrite ?? null, w.cost, w.list, w.ms, w.firstMs, w.enriched === null ? null : Number(w.enriched), Number(w.reported), now, w.thinking?.some((t) => t !== null) ? JSON.stringify(w.thinking) : null).run();
   console.log(JSON.stringify({ level: 'info', event: 'page.meta', page: w.page, source: w.source, run: w.run, models: w.models, turns: w.turns, tokens_in: w.tokens?.in ?? null, tokens_out: w.tokens?.out ?? null, cost_usd: usd(w.cost), list_usd: usd(w.list), ms: w.ms, first_ms: w.firstMs, enriched: w.enriched, reported: w.reported }));
 }
 
@@ -81,19 +108,47 @@ export async function recordReported(db: D1Database, page: string, by: string, r
   const t = r && (r.tokensIn !== undefined || r.tokensOut !== undefined) ? { in: r.tokensIn ?? 0, out: r.tokensOut ?? 0, cacheRead: r.cacheRead ?? 0, cacheWrite: r.cacheWrite ?? 0 } : null;
   const list = r?.costUsd !== undefined ? Math.round(r.costUsd * 1_000_000) : t && r?.model ? listMicros(r.model, t) : null;
   await write(db, {
-    page, source: sourceOf(by), run: null, models: r?.model ? [r.model] : [], turns: r?.turns ?? null, tokens: t, cost: null, list,
+    page, source: sourceOf(by), run: null, models: r?.model ? [r.model] : [], thinking: r?.model ? [r.thinking ?? null] : [], turns: r?.turns ?? null, tokens: t, cost: null, list,
     ms: r?.ms ?? null, firstMs: r?.firstMs ?? null, enriched: r?.firstPass === undefined ? null : !r.firstPass, reported: true,
   }, now);
 }
 
 /**
- * A model that changed a page joins the ones that made it (CONTEXT.md, Made with): said once, and nothing else on the row
- * is touched. A page tiffin's own agent made names no model, whoever changed it.
+ * A model that changed a page joins the ones that made it (CONTEXT.md, Made with): named once, with the thinking level it
+ * last said, and nothing else on the row is touched. A page tiffin's own agent made names no model, whoever changed it.
  */
 export async function recordChanger(db: D1Database, page: string, r: Reported | null): Promise<void> {
   if (!r?.model) return;
-  await db.prepare("UPDATE page_meta SET models = json_insert(models, '$[#]', ?1) WHERE page_id = ?2 AND reported = 1 AND json_array_length(models) < ?3 AND NOT EXISTS (SELECT 1 FROM json_each(page_meta.models) WHERE value = ?1)")
-    .bind(r.model, page, MODELS_MOST).run();
+  const row = await db.prepare('SELECT models, thinking FROM page_meta WHERE page_id = ? AND reported = 1').bind(page).first<{ models: string; thinking: string | null }>();
+  if (!row) return;
+  const models = JSON.parse(row.models) as string[], thinking = levelsOf(row.thinking, models.length);
+  let i = models.indexOf(r.model);
+  if (i < 0) { if (models.length >= MODELS_MOST) return; i = models.push(r.model) - 1; thinking.push(null); }
+  if (r.thinking) thinking[i] = r.thinking;
+  await db.prepare('UPDATE page_meta SET models = ?, thinking = ? WHERE page_id = ?')
+    .bind(JSON.stringify(models), thinking.some((t) => t !== null) ? JSON.stringify(thinking) : null, page).run();
+}
+
+/** The kept levels, one a model; null where a row from before has none. */
+export function levelsOf(raw: string | null | undefined, n: number): (string | null)[] {
+  let v: unknown = null;
+  try { v = raw ? JSON.parse(raw) : null; } catch { /* a row that is no list has no levels */ }
+  return Array.from({ length: n }, (_, i) => (Array.isArray(v) && typeof v[i] === 'string' ? v[i] as string : null));
+}
+
+/** What a work says it was made with, as anyone who may play it reads it; undefined where nothing was stated. */
+export interface MadeWith { models: string[]; thinking: (string | null)[] }
+export function madeFrom(r: { models?: string | null; thinking?: string | null; reported?: number | null } | null): MadeWith | undefined {
+  // A model tiffin's own agent used is named to nobody.
+  if (!r?.reported || !r.models) return undefined;
+  const models = JSON.parse(r.models) as string[];
+  return models.length ? { models, thinking: levelsOf(r.thinking, models.length) } : undefined;
+}
+export const madeWithOf = async (db: D1Database, page: string): Promise<MadeWith | undefined> => madeFrom(await db.prepare('SELECT models, thinking, reported FROM page_meta WHERE page_id = ?').bind(page).first<{ models: string; thinking: string | null; reported: number }>());
+
+/** A remix is the original's work until an agent changes it: it keeps what the original was made with. */
+export async function copyMade(db: D1Database, from: string, to: string): Promise<void> {
+  await db.prepare('UPDATE page_meta SET (models, thinking, reported) = (SELECT models, thinking, reported FROM page_meta WHERE page_id = ?1) WHERE page_id = ?2 AND EXISTS (SELECT 1 FROM page_meta WHERE page_id = ?1)').bind(from, to).run();
 }
 
 /** A page the app made: summed from the run's ledger, with when the first page could be opened and whether a fixed one took its place. */
@@ -108,10 +163,10 @@ export async function recordRun(db: D1Database, run: Row, page: string, shown: {
   }, now);
 }
 
-interface Stored { source: string; run_id: string | null; models: string; turns: number | null; tokens_in: number | null; tokens_out: number | null; cache_read: number | null; cache_write: number | null; cost_micros: number | null; list_micros: number | null; ms: number | null; first_ms: number | null; enriched: number | null; reported: number; at: number; gate?: string | null }
+interface Stored { source: string; run_id: string | null; models: string; turns: number | null; tokens_in: number | null; tokens_out: number | null; cache_read: number | null; cache_write: number | null; cost_micros: number | null; list_micros: number | null; ms: number | null; first_ms: number | null; enriched: number | null; reported: number; at: number; gate?: string | null; thinking?: string | null }
 
 const fromRow = (page: string, r: Stored): PageMeta => ({
-  page, source: r.source, run: r.run_id, models: JSON.parse(r.models) as string[], turns: r.turns,
+  page, source: r.source, run: r.run_id, models: JSON.parse(r.models) as string[], thinking: levelsOf(r.thinking, (JSON.parse(r.models) as string[]).length), turns: r.turns,
   tokens: r.tokens_in === null && r.tokens_out === null ? null : { in: r.tokens_in ?? 0, out: r.tokens_out ?? 0, cacheRead: r.cache_read ?? 0, cacheWrite: r.cache_write ?? 0 },
   costUsd: usd(r.cost_micros), listUsd: usd(r.list_micros), ms: r.ms, firstMs: r.first_ms, enriched: r.enriched === null ? null : r.enriched === 1, reported: r.reported === 1, at: r.at, gate: gateOf(r.gate),
 });
@@ -151,7 +206,7 @@ export function metaLine(m: PageMeta): string {
   return [
     m.reported ? `${m.source} reported` : 'measured',
     // A model is named only as a connected app reported its own; tiffin's own agent's is named to nobody.
-    m.reported && m.models.length ? m.models.join('+') : null,
+    m.reported && m.models.length ? m.models.map((x, i) => (m.thinking?.[i] ? `${x} (thinking ${m.thinking[i]})` : x)).join('+') : null,
     m.turns === null ? null : `${m.turns} turn${m.turns === 1 ? '' : 's'}`,
     m.tokens ? `${m.tokens.in}+${m.tokens.out} tokens` : null,
     m.listUsd === null ? null : `$${m.listUsd.toFixed(3)} at list price`,

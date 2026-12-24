@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { canSee } from '../src/page/link.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * The Lounge at upload (owner 12-21, decision D1 of the UI review): the Lounge stays opt-in, but publish_page lets the
@@ -19,7 +19,7 @@ async function world() {
   const kept = new Map<string, unknown>();
   const R2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
   const env = { DB: db, R2, APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
-  const call = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: name === 'tools/list' ? 'tools/list' : 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content?: { text: string }[]; tools?: { name: string; inputSchema: { properties: Record<string, { description?: string }> } }[] } }).result;
+  const call = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: name === 'tools/list' ? 'tools/list' : 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as { result: { content?: { text: string }[]; tools?: { name: string; inputSchema: { properties: Record<string, { description?: string }> } }[] } }).result;
   const row = (id: string) => raw.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ?').get(id) as { id: string; made_by: string; lounge_at: number | null; link_gen: number };
   return { env, call, row };
 }

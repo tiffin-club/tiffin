@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * The eyes tiffin lends a connected agent where C-Side is set up: look at a page, watch a clip, then
@@ -41,7 +41,7 @@ async function world(over: { CSIDE?: Fetcher } = {}) {
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, ...over };
   let n = 0;
   const call = async (method: string, params?: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, ...(params ? { params } : {}) }) }), env as never)).json()) as { result: { tools?: { name: string }[]; content?: { type: string; text?: string; data?: string }[]; isError?: boolean } };
-  const tool = (name: string, args: unknown) => call('tools/call', { name, arguments: args });
+  const tool = (name: string, args: unknown) => call('tools/call', { name, arguments: stated(name, args) });
   return { call, tool, kept, raw, r2, env };
 }
 

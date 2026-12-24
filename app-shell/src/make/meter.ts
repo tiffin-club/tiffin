@@ -25,12 +25,12 @@ export const BOX_HOLD_S = 130 + SLEEP_S;
 export type Use = 'make' | 'keep' | 'covers' | 'eyes' | 'preview';
 /**
  * Each use's most of the day. Making a page (its pictures, references and looks) may take the whole day; the others
- * together leave it at least an eighth. Since the upload pivot an upload's look (eyes) is most of the work: on an
- * 18000 s day it has 10800 s, about a hundred looks (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서"). The covers' clock
- * has 3600 s, room to shoot every page in Mine with no picture in a day (owner 12-21, "예산 늘려가지고 바로 하라고");
- * on 1080 s the shots that timed out spent it by early morning and a person's own pages went a week with none.
+ * together leave it at least an eighth. The day is 86400 s, what the pool's three boxes can run (owner 12-24). Since the
+ * upload pivot an upload's look (eyes) is most of the work: it has 51840 s (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서").
+ * The covers' clock has 17280 s, room to shoot every page in Mine with no picture in a day (owner 12-21,
+ * "예산 늘려가지고 바로 하라고").
  * A preview an agent asks for before it publishes (src/page/preview.ts) has a share of its own, so agents looking again
- * and again never spend the looks that uploads wait on: 2160 s, the part of the day the three above leave, which it and
+ * and again never spend the looks that uploads wait on: 10368 s, the part of the day the three above leave, which it and
  * the making draw on together. An agent with a browser of its own plays its page there (owner 12-22), and spends none.
  */
 export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.08, covers: 0.2, eyes: 0.6, preview: 0.12 };

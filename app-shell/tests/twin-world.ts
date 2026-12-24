@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import worker, { type Env } from '../src/worker.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * The twin as it runs: staging.tiffin.club and hermes.tiffin.club, two Workers on one D1 and one R2, and the same people
@@ -48,7 +48,7 @@ export async function twinWorld(extra: Partial<Env> = {}) {
   let n = 0;
   /** A tool call from the person's app on that host. */
   const tool = async (at: At, name: string, args: Record<string, unknown>, person = 'p1'): Promise<Told> => {
-    const r = await send(at, '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + `tok-${at}-${person}`.padEnd(32, '0'), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) });
+    const r = await send(at, '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + `tok-${at}-${person}`.padEnd(32, '0'), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) });
     const { result: x, error } = await r.json() as { result?: { content: { text?: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> }; error?: { message: string } };
     return { text: x ? x.content.map((c) => c.text ?? '').join('\n') : error!.message, error: !x || x.isError === true, ...(x?.structuredContent ? { structured: x.structuredContent } : {}) };
   };

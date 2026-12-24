@@ -5,7 +5,7 @@ import { connector } from '../src/connector/routes.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID } from './floor.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18): the AI app shows a card in its message, the card asks
@@ -109,7 +109,7 @@ describe('a private page, opened in the chat that made it', () => {
 
   it('hands the page to the person who made it, and to nobody else', async () => {
     const w = world(); const me = await w.connected(); const other = await w.connected();
-    const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble'), data: { names: ['A', 'B'] } } });
+    const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble'), data: { names: ['A', 'B'] } } });
     expect(made.result!.isError).toBeFalsy();
     const card = made.result!.structuredContent as { page: string; title: string };
     expect(card).toMatchObject({ page: expect.stringMatching(/^pg_/), title: 'Marble Grand Prix', kept: true });
@@ -130,7 +130,7 @@ describe('a private page, opened in the chat that made it', () => {
     expect(page.html).toContain('tiffinOnStage');
 
     // A page with files of its own asks for them under their stamp, which the card's play floor lets through.
-    const tune = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { subject: 'Marble draw', title: 'Marble tune', html: floorPage('Tune'), assets: [{ name: 'tune.mp3', base64: 'SUQz' }] } });
+    const tune = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble tune', html: floorPage('Tune'), assets: [{ name: 'tune.mp3', base64: 'SUQz' }] } });
     const { page: tuned } = tune.result!.structuredContent as { page: string };
     const played = (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page: tuned } })).result!.structuredContent as { html: string };
     expect(played.html).toMatch(new RegExp(`<base href="${ORIGIN}/play/${tuned}/~v[0-9a-f]{10}/">`));
@@ -149,7 +149,7 @@ describe('a private page, opened in the chat that made it', () => {
 
   it('keeps what the person did on the page, for them alone', async () => {
     const w = world(); const me = await w.connected(); const other = await w.connected();
-    const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble') } });
+    const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble') } });
     const page = (made.result!.structuredContent as { page: string }).page;
     const kept = await w.call(me, 'tools/call', { name: 'page_action', arguments: { page, set: { winner: 'B' } } });
     expect(kept.result!.structuredContent).toEqual({ mine: { winner: 'B' } });

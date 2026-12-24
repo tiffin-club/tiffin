@@ -77,7 +77,9 @@ const verdicts = (a) => Object.fromEntries(['phone', 'tablet', 'web'].map((k) =>
 const adviceOf = (a) => [...(a.sc?.advice ?? []), a.text].join('\n');
 
 const TIFFIN = 'MCP eval';
-const base = { subject: TIFFIN, category: 'science', tags: ['eval'] };
+/** No model runs here, so it says it knows neither. */
+const SAID = { model: 'unknown', thinking: 'unknown' };
+const base = { subject: TIFFIN, category: 'science', tags: ['eval'], ...SAID };
 
 export const SCENARIOS = [
   {
@@ -108,7 +110,7 @@ export const SCENARIOS = [
     id: 'fix-from-advice', what: 'the agent fixes what the advice named and updates the page: the advice for tablet and web goes away',
     async run({ call, ctx, run }) {
       if (!ctx.screens) return { pass: false, metrics: {}, note: 'upload-screens made no page' };
-      const a = await call('update_page', { id: ctx.screens, html: fresh('screens-fixed', run), change_description: 'Title fits every screen; the scene fills the width' });
+      const a = await call('update_page', { ...SAID, id: ctx.screens, html: fresh('screens-fixed', run), change_description: 'Title fits every screen; the scene fills the width' });
       const after = { tablet: fixesOn(a, 'tablet').length, web: fixesOn(a, 'web').length };
       return { pass: !a.error && Boolean(a.devices) && ctx.screensFixes.tablet > 0 && after.tablet === 0 && after.web === 0, metrics: { before: ctx.screensFixes, after }, note: a.error ? a.text.slice(0, 200) : '' };
     },
@@ -125,7 +127,7 @@ export const SCENARIOS = [
     id: 'update-keeps-link', what: 'a change to a page keeps its link',
     async run({ call, ctx }) {
       if (!ctx.clean) return { pass: false, metrics: {}, note: 'upload-clean made no page' };
-      const a = await call('update_page', { id: ctx.clean, html: page('clean').replace('Night swim</h1>', 'Night swim, again</h1>'), change_description: 'New heading' });
+      const a = await call('update_page', { ...SAID, id: ctx.clean, html: page('clean').replace('Night swim</h1>', 'Night swim, again</h1>'), change_description: 'New heading' });
       const same = Boolean(a.link) && Boolean(ctx.cleanLink) && a.link.split('&k=')[0] === ctx.cleanLink.split('&k=')[0];
       return { pass: !a.error && same, metrics: { same_link: same }, note: a.error ? a.text.slice(0, 200) : '' };
     },
