@@ -42,6 +42,7 @@ import { roomFor } from '../make/meter.js';
 import { howPeopleRead } from '../make/kept.js';
 import { ON_IPHONE, SHOT, WIDE } from '../make/critic.js';
 import { AT_MOST, PLAY_MOST, TABLET, TOUCHES_MOST, previewPage, type Frame, type Preview } from '../page/preview.js';
+import { qualitySaid } from '../make/reads.js';
 import { devicesSaid, type Devices } from '../make/devices.js';
 import { metaLine, metasOf } from '../page/meta.js';
 import { GATES, type Gates } from '../make/verdict.js';
@@ -464,7 +465,7 @@ const TOOLS = [
 const EYES = [
   {
     name: 'preview_page',
-    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone.`,
+    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone; and quality: a score of the checks code can measure (text, motion, touch, media, links, type, a choice left unspoken, a paid link disclosed), each that failed by name, and what to look for with your own eye. Fix those before you publish, so the person need not ask. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
@@ -730,9 +731,9 @@ export const previewSaid = (v: Preview): { content: unknown[]; structuredContent
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
     ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : []),
-    ...(v.devices ? [devicesSaid(v.devices)] : [])].join('\n') },
+    ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
-], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}) } });
+], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
