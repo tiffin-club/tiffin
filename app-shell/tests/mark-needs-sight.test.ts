@@ -98,6 +98,32 @@ describe('a mark, a seen and an action need a page that plays for the one asking
     expect((await w.stranger.go(`/api/pages/${w.id}/action?k=${w.key}`, post({ set: { a: 2 } }))).status).toBe(200);
     expect(w.count('page_state')).toBe(2);
   });
+  it('a signed-in holder of the live link, who has not saved the page, has their action and seen kept, and loads it, by the key; without it, or once the link is stopped, the page is not there', async () => {
+    const w = await world();
+    expect((await w.stranger.go(`/api/pages/${w.id}/action?k=${w.key}`, post({ set: { level: 3 } }))).status).toBe(200);
+    expect((await w.stranger.go(`/api/pages/${w.id}/seen?k=${w.key}`, post())).status).toBe(200);
+    const load = await w.stranger.go(`/api/pages/${w.id}/load?k=${w.key}`);
+    expect([load.status, (await load.json() as { mine: unknown }).mine]).toEqual([200, { level: 3 }]);
+    expect([w.count('page_state'), w.count('page_seen')]).toEqual([1, 1]);
+    for (const tail of ['action', 'seen']) expect((await w.stranger.go(`/api/pages/${w.id}/${tail}`, post({ set: { level: 4 } }))).status).toBe(404);
+    expect((await w.stranger.go(`/api/pages/${w.id}/action?k=${w.key.slice(0, -2)}xx`, post({ set: { level: 4 } }))).status).toBe(404);
+    w.raw.prepare('UPDATE pages SET link_gen = -1 WHERE id = ?').run(w.id);
+    for (const tail of ['action', 'seen']) expect((await w.stranger.go(`/api/pages/${w.id}/${tail}?k=${w.key}`, post({ set: { level: 5 } }))).status).toBe(404);
+    expect((w.raw.prepare('SELECT state FROM page_state WHERE page_id = ?').get(w.id) as { state: string }).state).toBe('{"level":3}');
+  });
+  it('the app asks for a page opened by its link with that link\'s key: load, action and seen, and nothing else', async () => {
+    const { askPath } = await import('../web/src/inplace.js');
+    const { readFileSync } = await import('node:fs');
+    for (const op of ['load', 'action', 'seen']) expect(askPath('pg_abc', op, 'g1.a+b')).toBe(`/api/pages/pg_abc/${op}?k=g1.a%2Bb`);
+    for (const op of ['load', 'action', 'seen']) expect(askPath('pg_abc', op, null)).toBe(`/api/pages/pg_abc/${op}`);
+    for (const op of ['feedback', 'command']) expect(askPath('pg_abc', op, 'g1.ab')).toBe(`/api/pages/pg_abc/${op}`);
+    const src = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    // The page's own asks, the ones a turn held back, and the seen the app sends as a page leaves the stage.
+    expect(src).toMatch(/void answer\(id, m, e\.source as Window, keys\.current\[id\]\)/);
+    expect(src).toMatch(/void answer\(id, a\.m, a\.to, keys\.current\[id\]\)/);
+    expect(src).toMatch(/fetch\(askPath\(id, 'seen', key\)/);
+    expect(src).toMatch(/keys\.current = Object\.fromEntries\(pages\.map\(\(p\) => \[p\.id, p\.key\]\)\)/);
+  });
   it('the app sends the key of the link a page was opened by with its mark', async () => {
     const { readFileSync } = await import('node:fs');
     const api = readFileSync(new URL('../web/src/api.ts', import.meta.url), 'utf8'), app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');

@@ -6,7 +6,7 @@ import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, railAt, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
-import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf } from './inplace.js';
+import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -53,12 +53,12 @@ export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT'): void {
 }
 
 /** Asks tiffin for a page, as the person, and answers the page that asked. Only a bundled page (pg_) has a runtime. */
-async function answer(id: string, m: Said, to: Window): Promise<void> {
+async function answer(id: string, m: Said, to: Window, key?: string | null): Promise<void> {
   const method = ASKS[m.op ?? ''];
   let ok = false, body: unknown = { error: 'NOT_HERE' };
   if (method && id.startsWith('pg_')) {
     try {
-      const r = await fetch(`/api/pages/${id}/${m.op}`, { method, credentials: 'same-origin', headers: method === 'POST' ? { 'content-type': 'application/json', 'x-tiffin': '1' } : {}, ...(method === 'POST' ? { body: JSON.stringify(m.body ?? {}) } : {}) });
+      const r = await fetch(askPath(id, m.op!, key), { method, credentials: 'same-origin', headers: method === 'POST' ? { 'content-type': 'application/json', 'x-tiffin': '1' } : {}, ...(method === 'POST' ? { body: JSON.stringify(m.body ?? {}) } : {}) });
       ok = r.ok; body = await r.json();
     } catch { body = { error: 'OFFLINE' }; }
   }
@@ -200,6 +200,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   const outRef = useRef(onOut); outRef.current = onOut;
   const tapRef = useRef(onTap); tapRef.current = onTap; const awayRef = useRef(onAway); awayRef.current = onAway;
   const current = pages[at];
+  // The key of the link each page was opened by, for what the app asks tiffin on its behalf (askPath).
+  const keys = useRef<Record<string, string | undefined>>({});
+  keys.current = Object.fromEntries(pages.map((p) => [p.id, p.key]));
   // Focus goes on with the page in place (inplace.ts, owner 12-21): opening on a Lounge card's page that has played, Focus takes
   // that same frame as it stands, instead of loading the page again from its start. It stays where it is in the Lounge, laid
   // over this stage (styles.css `[data-focus]`), is answered and told the stage as a frame of this stage is, and is given back,
@@ -454,9 +457,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   // Once the person moves on from a page, or leaves the app, what it held is what they saw: the next time, what came in
   // since is marked fresh for them (src/page/fresh.ts). Not when it comes on stage: it is still being served then.
   useEffect(() => {
-    const id = current?.id;
+    const id = current?.id, key = current?.key;
     if (!id?.startsWith('pg_')) return;
-    const saw = (): void => { void fetch(`/api/pages/${id}/seen`, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => undefined); };
+    const saw = (): void => { void fetch(askPath(id, 'seen', key), { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => undefined); };
     addEventListener('pagehide', saw);
     return () => { removeEventListener('pagehide', saw); saw(); };
   }, [current?.id]);
@@ -546,7 +549,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     const q = asks.current.get(id);
     if (!q) return;
     asks.current.delete(id);
-    for (const a of q) { clearTimeout(a.t); if (how === 'answer') void answer(id, a.m, a.to); else refuse(a.m, a.to, 'LEFT'); }
+    for (const a of q) { clearTimeout(a.t); if (how === 'answer') void answer(id, a.m, a.to, keys.current[id]); else refuse(a.m, a.to, 'LEFT'); }
   };
   /** A drag the bridge began and then went quiet on (no move, no 'holding', no release) is put back after LOST_MS (#570). */
   const lost = useRef(0), along = useRef<'dx' | 'dy'>('dy'), movedAt = useRef(0);
@@ -638,7 +641,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       if (m.tiffin === 'ask' && typeof m.n === 'number') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (!id) return;
-        if (e.source === win()) void answer(id, m, e.source as Window);
+        if (e.source === win()) void answer(id, m, e.source as Window, keys.current[id]);
         else if (id === pairRef.current) { const q = { m, to: e.source as Window, t: window.setTimeout(() => { asks.current.get(id)?.delete(q); refuse(m, q.to, 'OFF_STAGE'); }, ASK_WAIT) }; asks.current.set(id, (asks.current.get(id) ?? new Set()).add(q)); }
         else refuse(m, e.source as Window, 'OFF_STAGE');
         return;
