@@ -33,7 +33,7 @@ export function appMark(app: string, host: string): string {
 const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededed;font:15px/22px -apple-system,system-ui,sans-serif;padding:24px}
 main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
 .pair{display:flex;align-items:center;gap:12px;margin-bottom:8px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
-.disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}
+.disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}.wire.on{background:#ededed}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}p,label span,h1{text-wrap:pretty}
 fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}.may{padding:8px 0 4px;font-size:13px}
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85858b}
@@ -44,8 +44,8 @@ button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;widt
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
 
-const page = (title: string, body: string, set: string[] = []): Response => {
-  const h = new Headers({
+const page = (title: string, body: string, set: string[] = [], more: Record<string, string> = {}): Response => {
+  const h = new Headers({ ...more,
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
     'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
   });
@@ -77,6 +77,19 @@ export function consentPage(p: { app: string; host: string; who: string; csrf: s
 <fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(CAN[x]!)}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`)).join('')}
 <p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these</button><button class="look" name="decision" value="look">Let it only look</button>' : '<button class="allow" name="decision" value="allow">Allow</button>'}<button class="cancel" name="decision" value="deny">Cancel</button></form>`);
+}
+
+/** How long "Connected" stands before the browser goes on to the app by itself. */
+const SEEN_S = 1;
+/**
+ * Allowed: said on tiffin's side, then on to the app with its code (owner 2026-12-24: nobody could tell it had gone
+ * through). It goes by itself, by the Refresh header; the button is the same address, for a browser that does not.
+ */
+export function connectedPage(app: string, back: URL): Response {
+  const name = verifiedMark(back.host) ? app : back.host;
+  return page('Connected', `<div class="pair" role="img" aria-label="Connected"><span class="disc">${appMark(app, back.host)}</span><span class="wire on"></span>${TIFFIN}</div>
+<h1>Connected</h1>
+<a class="go" href="${esc(back.toString())}">Return to ${esc(name)}</a>`, [], { refresh: `${SEEN_S};url=${back.toString()}` });
 }
 
 const GOOGLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335"/></svg>';
