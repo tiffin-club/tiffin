@@ -86,6 +86,7 @@ const CAN: Record<string, string> = {
   'pages:trash': 'Move pages of yours to the Trash, and bring them back',
   datasets: 'Keep data for your pages and change it',
   journal: 'Read and draft your journal',
+  comments: 'Comment on works in the Lounge, for everyone to read, under your name',
 };
 
 export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean }): Response {

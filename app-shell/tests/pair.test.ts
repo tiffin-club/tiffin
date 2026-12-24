@@ -85,9 +85,9 @@ describe('the code handed in', () => {
 });
 
 describe('what a paired agent may do', () => {
-  it('adds and changes pages; the Trash and the journal wait for the person to allow them', async () => {
+  it('adds and changes pages and comments; the Trash and the journal wait for the person to allow them', async () => {
     const w = await world(), t = await w.pair();
-    expect((await w.apps())[0]).toMatchObject({ name: 'Pickle', on: true, live: true, may: ['pages:create', 'pages:edit'] });
+    expect((await w.apps())[0]).toMatchObject({ name: 'Pickle', on: true, live: true, may: ['pages:create', 'pages:edit', 'comments'] });
     expect((await w.call(t.access_token, 'delete_page', { id: 'pg_1' })).body).toContain('/mcp/doctor');
     expect((await w.call(t.access_token, 'squirrel_inbox')).body).toContain('did not let this app');
   });
