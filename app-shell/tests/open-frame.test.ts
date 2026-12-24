@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME } from '../src/connector/frame.js';
+import { BEST, FRAME } from '../src/connector/frame.js';
+import { BEGIN, PHILOSOPHY } from '../src/connector/grammar.js';
 import { openText } from '../src/connector/open.js';
 import { VIEWPORTS, WIDE } from '../src/make/critic.js';
+import { MAGAZINE, QUALITY, REPORTED, TAGGED } from '../src/make/magazine.js';
 import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 
@@ -17,7 +19,11 @@ describe('the frame, readable with no tool and no sign-in', () => {
     const r = await go('/llms.txt'), text = await r.text();
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toMatch(/^text\/plain/);
-    for (const line of [...Object.values(FRAME.holds), ...FRAME.how_people_read.lines, ...FRAME.how_people_read.empty, ...Object.values(FRAME.in_the_page), FRAME.sizes.how]) expect(text).toContain(line);
+    for (const line of [...Object.values(FRAME.holds), ...Object.values(FRAME.in_the_page), ...Object.values(FRAME.going_up), FRAME.sizes.how, MAGAZINE, TAGGED]) expect(text).toContain(line);
+  });
+  it('holds the spec alone: nothing of what tiffin is or of what makes a page good', () => {
+    const text = openText(at);
+    for (const line of [BEST, PHILOSOPHY, BEGIN, REPORTED, QUALITY, ...FRAME.how_people_read.lines, FRAME.how_people_read.change, ...FRAME.how_people_read.empty]) expect(text).not.toContain(line);
   });
   it('answers what the agent asked: how large, in what form, how its data gets in, and where to upload', async () => {
     const text = await (await go('/llms.txt')).text();

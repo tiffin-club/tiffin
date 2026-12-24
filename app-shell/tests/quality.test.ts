@@ -40,7 +40,7 @@ describe('find_capabilities, kind quality', () => {
     for (const line of READS) expect(JSON.stringify(QUALITY_CHAPTER)).not.toContain(line);
     expect(JSON.stringify(QUALITY_CHAPTER)).not.toMatch(/three\.js|webgl|canvas|gsap|css|svg/i);
   });
-  it('is on the open page too, for an agent with no tiffin tool', () => {
-    for (const line of [QUALITY_CHAPTER.bar, ...QUALITY_CHAPTER.honest_scale, ...QUALITY_CHAPTER.reads_as_generated]) expect(openText('https://staging.tiffin.club')).toContain(line);
+  it('is told to connected apps only, never on the public page', () => {
+    for (const line of [QUALITY_CHAPTER.bar, ...QUALITY_CHAPTER.honest_scale, ...QUALITY_CHAPTER.reads_as_generated]) expect(openText('https://staging.tiffin.club')).not.toContain(line);
   });
 });
