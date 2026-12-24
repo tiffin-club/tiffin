@@ -50,6 +50,7 @@ import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
 import type { Gates } from '../make/verdict.js';
 import { devicesOf, type Devices } from '../make/devices.js';
+import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/reads.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
@@ -83,7 +84,7 @@ export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -536,7 +537,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
-  let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined;
+  let unchecked = false, deferred = false, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
@@ -547,6 +548,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const seen = await played(env, personId, html, files);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
+    measured = seen.seen;
     advice = [...(seen.unseen ? [seen.unseen] : []), ...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
     deferred = !!seen.deferred;
@@ -570,13 +572,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);
   // An update is checked and played as a new page is, so it spends one of the day's pages too.
   if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
+  // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
+  // by it. An update sent no data is read with the data the page keeps.
+  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : await dataOf(env.R2, was!.id), measured) } : {};
   if (was) {
     if (typeof b.remix === 'boolean') await allowRemix(env.DB, personId, was.id, b.remix);
     if (print) await keepPrint(env.DB, was.id, print, Date.now(), likeOf);
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
     await keepTerms(env.DB, was.id, terms, Date.now());
-    return [{ ...out, ...notice, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
+    return [{ ...out, ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
   }
 
   const id = fresh?.id ?? newId(), now = Date.now();
@@ -620,7 +625,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   await drop();
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */

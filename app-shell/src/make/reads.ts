@@ -1,4 +1,5 @@
 import { hasPicture } from './polish.js';
+import { onPhone, type Look } from './critic.js';
 import { TEXT_WALL } from './geometry.js';
 import { blockFaults } from './blocks.js';
 
@@ -11,6 +12,8 @@ import { blockFaults } from './blocks.js';
  *
  * `look_for` is what code cannot tell of a page written freehand (whether a bar starts at zero, whether motion carries
  * data): the agent has its own frames in the same answer and is asked to look, and it is said that nobody measured it.
+ *
+ * An upload's answer says the same checks, on what its own look measured (uploadQualityOf below).
  *
  * Told to the agent that asked, and to nobody else. It refuses nothing, sends nothing back and is not part of the gate
  * (src/make/verdict.ts) or of the quiet return (src/make/polish.ts).
@@ -64,6 +67,35 @@ export function qualityOf(html: string, files: readonly { name: string }[], data
     look_for: LOOK_FOR,
   };
 }
+
+/**
+ * What an upload's own look measured (src/make/inspect.ts): it reads no words off the screen and shows no frame, so it
+ * holds less than a preview's. null: not measured. None where only the smoke played the page.
+ */
+export interface UploadSeen { /** Whether the layout was read, and the wall of text it met. */ layout: boolean; wall: string | null; still: boolean | null; answers: boolean | null }
+export function uploadSeen(look: Pick<Look, 'smoke' | 'compared' | 'defects'>): UploadSeen | undefined {
+  if (look.smoke || !look.compared) return undefined;
+  const wall = (look.defects ?? []).find((d) => d.kind === 'TEXT_WALL' && onPhone(d));
+  return { ...look.compared, wall: wall ? wall.px.replace(/ on one screen$/, '') : null };
+}
+
+/** The same checks as a preview's, on what an upload has: the page as sent, and what its look did measure. */
+export function uploadQualityOf(html: string, files: readonly { name: string }[], data: unknown, seen: UploadSeen | undefined): UploadQuality {
+  const frame = (moved: number | null, touch = false): Seen['frames'][number] => ({ words: '', moved, touch });
+  const frames = [
+    ...(seen && seen.still !== null ? [frame(null), frame(seen.still ? 0 : 1)] : []),
+    ...(seen && seen.answers !== null ? [frame(seen.answers ? 1 : 0, true)] : []),
+  ];
+  const { score, checks } = qualityOf(html, files, data, { frames, wall: seen?.wall ?? null, measured: seen?.layout ?? false });
+  return { score, checks };
+}
+export type UploadQuality = Pick<Quality, 'score' | 'checks'>;
+
+/** An upload's answer, in lines: the score and what to fix. */
+export const uploadSaid = (q: UploadQuality): string => [
+  `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.`,
+  ...q.checks.filter((c) => !c.ok).map((c) => `- ${c.name}: ${c.says}`),
+].join('\n');
 
 /** What only an eye can tell, asked of the agent's own (it has the frames). */
 export const LOOK_FOR: string[] = [
