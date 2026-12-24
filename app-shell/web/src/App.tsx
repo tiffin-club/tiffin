@@ -9,6 +9,7 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
+import { shotFor } from './badge.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -411,7 +412,7 @@ export function App(): JSX.Element {
     if (!loaded) return;
     const want = wanted.current;
     if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
-    lift.current?.after(pictured(featured?.cover));
+    lift.current?.after(pictured(featured?.cover && shotFor(featured.cover)));
   }, [loaded]);
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
@@ -505,7 +506,7 @@ export function App(): JSX.Element {
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
   // The colour the next opening stands on: of the work it will open on, what was read since counted in (opened.ts).
-  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge, sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
+  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge, sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover && shotFor(first.cover)]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';

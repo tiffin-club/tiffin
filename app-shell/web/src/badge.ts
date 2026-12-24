@@ -36,10 +36,14 @@ export function inkOn(hex: string): '#fff' | '#1c1c1e' {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
 }
 
+const darkPhone = (): boolean => (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.('(prefers-color-scheme: dark)').matches === true;
+/** The cover as this phone will show its page: tiffin shoots a page that follows the phone twice (src/page/dark.ts), and a maker's own picture is one. */
+export const shotFor = (cover: string, dark = darkPhone()): string => (dark ? cover.replace(/\/tiffin-front\.jpg(?=\?|$)/, '/tiffin-front-dark.jpg') : cover);
+
 /** A card's look: its page's picture where it has one, else the page's tint. How the picture lies in the card is the card's own (styles.css `.card`). */
 export function cardLook(p: { color: string; cover?: string }): CSSProperties {
   return p.cover
-    ? { '--tint': p.color, backgroundImage: `url("${p.cover}")` } as CSSProperties
+    ? { '--tint': p.color, backgroundImage: `url("${shotFor(p.cover)}")` } as CSSProperties
     : { '--tint': p.color } as CSSProperties;
 }
 
@@ -48,5 +52,5 @@ export function cardLook(p: { color: string; cover?: string }): CSSProperties {
  * that reads there (P0-2, audit 12-21: 19 of 60 Mine covers were tiles of one colour, five black, none told apart).
  */
 export function faceOf(p: { color: string; cover?: string }, title: string): { look: CSSProperties; title?: string } {
-  return p.cover ? { look: { backgroundImage: `url("${p.cover}")` } } : { look: { background: p.color, color: inkOn(p.color) }, title };
+  return p.cover ? { look: { backgroundImage: `url("${shotFor(p.cover)}")` } } : { look: { background: p.color, color: inkOn(p.color) }, title };
 }

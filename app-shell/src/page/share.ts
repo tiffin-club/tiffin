@@ -6,6 +6,7 @@
  */
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
+import { DARK_NAME } from './dark.js';
 
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
@@ -41,13 +42,15 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   lines.push(`<meta name="twitter:card" content="${r.cover ? 'summary_large_image' : 'summary'}">`);
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
-    lines.push(`<link rel="preload" as="image" href="${front}">`);
+    // tiffin's own shot is a phone's alone, and has a second one for a dark phone where the page follows it (dark.ts); a maker's picture is one.
+    const dark = r.cover === COVER_NAME ? front.replace(COVER_NAME, DARK_NAME) : null, phone = '(max-width: 719.98px) and (prefers-color-scheme:';
+    lines.push(dark ? `<link rel="preload" as="image" href="${front}" media="${phone} light)"><link rel="preload" as="image" href="${dark}" media="${phone} dark)">` : `<link rel="preload" as="image" href="${front}">`);
     // On a wide screen, as in the app (styles.css): a picture the maker chose lies out of focus over all of it, tiffin's own shot of a phone's
     // screen is left out, and tiffin's umbrella turns there; with less motion the maker's picture stands at its own shape in the middle.
-    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', shot = r.cover === COVER_NAME, on = "html[data-arrive='page'] #opening";
-    const say = shot && ground.length === 7 ? `--say: ${ground}; --say-ink: ${inkOn(ground)};` : '--say: #8e8e93; --say-ink: #fff;';
+    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', on = "html[data-arrive='page'] #opening";
+    const say = dark && ground.length === 7 ? `--say: ${ground}; --say-ink: ${inkOn(ground)};` : '--say: #8e8e93; --say-ink: #fff;';
     lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; ${say} } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .brolly { display: none; } }`
-      + (shot ? ` @media (min-width: 720px) { ${on} { background-image: none; } }`
+      + (dark ? ` @media ${phone} dark) { ${on} { background-image: url("${dark}"); } } @media (min-width: 720px) { ${on} { background-image: none; } }`
         : ` @media (min-width: 720px) { ${on} { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { ${on} { background-size: 0 0; overflow: hidden; } ${on}::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); }`
           + ` } @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } ${on} { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }`) + '</style>');
     html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);

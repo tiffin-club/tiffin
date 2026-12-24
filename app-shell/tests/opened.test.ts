@@ -64,7 +64,7 @@ describe('the app opens on the first work, already coming to life', () => {
     };
     expect(asked('/play/pg_1f655k1g006y3h4v6e/assets/cover.jpg')).toEqual(['/play/pg_1f655k1g006y3h4v6e/assets/cover.jpg']);
     for (const f of ['https://x.example/a.jpg', '/api/me', '/play/pg_1f655k1g006y3h4v6e/assets/../../../api/me']) expect(asked(f)).toEqual([]);
-    expect(src('src/App.tsx')).toMatch(/\[FRONT, first\?\.cover\]/);
+    expect(src('src/App.tsx')).toMatch(/\[FRONT, first\?\.cover && shotFor\(first\.cover\)\]/);
   });
   it('the next work loads once the one on screen has drawn, and a picture stands in only for a page that does not draw', () => {
     expect(src('src/InPlace.tsx')).toMatch(/const run = staged > upTo \? null : liveOf\(/);
