@@ -593,16 +593,17 @@ const CH3 = () => [
       explodeAt(4.5, 2.2, 13, 5, 0, { k: 1.2 });
       if (s) {
         Object.assign(s, { x: -6.4, z: 3.6, y: 0, yaw: 0.4, vx: 0, vz: 0, hp: 0, down: 1, clip: 'dieA', t: 0, keep: 1 });
-        wound(s, 'heart', { t: 60 });
+        // her clock runs on through the hull: both can be had, by quick hands
+        wound(s, 'heart', { t: 32 });
       }
       radio.say('c5', { urgent: 1, wait: 0.4 });
       radio.say('c6', { wait: 3 });
       radio.say('c7', { wait: 5.4 });
-      this.s = { x: HOLE[0] + 0.5, y: HOLE[1], z: HOLE[2], r: 0.75, need: 5, v: 0, nx: 1, lump: blob, done: () => { story.choice = 'ship'; } };
+      this.s = { x: HOLE[0] + 0.5, y: HOLE[1], z: HOLE[2], r: 0.75, need: 8, v: 0, nx: 1, lump: blob, done: () => { story.choice = 'ship'; } };
       H.spots = [this.s];
       this.t = 34;
       setGoals([{ p: v3(HOLE[0] + 0.8, 2.5, HOLE[2]), key: 'ship' }]);
-      H.want = () => (auto.choice === 'heart' ? { x: s.x, z: s.z, r: 1 } : { x: this.s.x + 2.6, y: this.s.y, z: this.s.z, r: 1.6, fire: 1, lookx: this.s.x });
+      H.want = () => (auto.choice === 'heart' ? { x: s.x, z: s.z, r: 1 } : { x: this.s.x + 2.6, y: this.s.y, z: this.s.z, r: 1.6, fire: 1, first: 1, lookx: this.s.x });
       if (s) s.back = () => { this.b = 1; };
       wave(44, { over: 26, sp: 0.06, at: street(-96, -70) });
     },
@@ -611,7 +612,7 @@ const CH3 = () => [
       objective('p14', ceil(max(0, this.t)));
       const k = 1 - this.s.v / this.s.need;
       if (k > 0 && rand() < dt * 26) fx.p({ x: HOLE[0] + 0.3, y: HOLE[1], z: HOLE[2], vx: range(2, 5), vy: range(0, 2), vz: range(-1, 1), size: range(0.2, 0.5), grow: 2, life: 0.9, cell: (rand() * 4) | 0, col: rand() < 0.35 ? [2.6, 1, 0.25] : [0.10, 0.10, 0.11], a: 0.7, drag: 1 });
-      if (this.e && this.e.w) this.e.w.t = max(4, this.e.w.t);
+      if (this.e && this.e.w) this.e.w.t = max(6, this.e.w.t);
       if (this.b) { story.choice = 'heart'; return true; }
       if (story.choice === 'ship') return true;
       if (this.t <= 0) { story.choice = 'heart'; return true; }
@@ -639,7 +640,7 @@ const CH3 = () => [
         later(2.9, () => { for (let n = 0; n < 4; n++) later(n * 0.2, () => explodeAt(ship.position.x + range(-2, 2), ship.position.y + range(1, 4), ship.position.z + range(-2, 2), 6, 0, { k: 1.7 })); ship.fall = 1; });
       }
       dropHorde(0.7);
-      if (s && s.w) { s.w.t = s.w.max = 40; s.keep = 0; s.w.press = min(s.w.press, 0.3); objective('p15'); }
+      if (s && s.w) { s.w.t = max(good ? 9 : 22, s.w.t); s.keep = 0; s.w.press = min(s.w.press, 0.3); objective('p15'); }
       this.g = good;
     },
     up(dt) {

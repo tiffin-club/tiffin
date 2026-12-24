@@ -549,7 +549,7 @@ function auto(dt) {
     if (k) { H.fill = H.tank < 0.9 ? 1 : 0; if (!foe) look(k.x, 1.2, k.z, dt, 5); bot.go = hypot(k.x - player.p.x, k.z - player.p.z) > 2; if (bot.go) walk(k.x, k.z); return; }
   }
   H.fill = 0;
-  if (w) {
+  if (w && !(want && want.first)) {
     const c = chest(w, 0.35), d = hypot(c[0] - player.p.x, c[2] - player.p.z), foam = bleeding(w.w);
     if (!foe || r > 4) { const a = look(c[0], c[1], c[2], dt); if (foam && d < 5.6 && a < 0.16) I.fire = 1; }
     if (d > (foam ? 3.6 : 1.5)) { bot.go = 1; walk(c[0], c[2]); }
@@ -582,7 +582,7 @@ export const hero = {
   ship: (i, make) => shipAt(i, make),
   load(i) {
     H.tank = 1;
-    i === 2 ? foamGlow(0.35, 0.62) : foamGlow(0.05);
+    i === 2 ? foamGlow(0.3, 0.5) : foamGlow(0.05);
     H.noWall = 0;
     H.squadless = i === 2;
     people(i, 0);

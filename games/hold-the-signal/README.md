@@ -9,7 +9,7 @@ A 3D first person game kept on tiffin as one page. This folder is its source, ap
 
 ## The parts
 
-The story is seven parts, each a page of its own in the same tiffin and each played as someone else. A page keeps its own records, so nothing carries over; who lives is asked at the start of part 7.
+The story is seven parts (`STORY.md`), each a page of its own in the same tiffin and each played as someone else. A page keeps its own records, so nothing carries over; who lives is asked at the start of part 7.
 
 1. The drop: Rin, rifle. `src/` as it stands, `dist/`.
 2. **Foam**: Doha, medic, no gun. `src/part2/` over `src/`, `assets2/` beside `assets/`, `dist2/`: `node tools/build.mjs --part 2`.
