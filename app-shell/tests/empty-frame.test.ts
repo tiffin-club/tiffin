@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Brolly } from '../web/src/Brolly.js';
 import { sharedShell } from '../src/page/share.js';
+import { STAND_MAX_MS, WAITING_MS, isShot, standsBy } from '../web/src/ready.js';
 import { PICTURE_MS, SPLASH_MS, pictured, splash } from '../web/src/splash.js';
 
 /*
@@ -79,5 +80,28 @@ describe('on a wide screen the picture is read while a page loads, not only its 
     const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database;
     const html = await sharedShell(src('index.html'), db, id, 'https://staging.tiffin.club', '', async () => true);
     expect(html).toMatch(/#opening::after \{[^}]*aspect-ratio: 390 \/ 844;[^}]*mask-image/);
+  });
+});
+
+/* 12-24, on staging: a game of 26 MB was bared at the limit while it still loaded, so its own name and bar stood there. */
+describe('a page that says it is still loading keeps its picture', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  it('past the limit of a silent one, and not for ever', () => {
+    const silent = vi.fn(), waits = vi.fn();
+    standsBy(() => false, silent); standsBy(() => true, waits);
+    vi.advanceTimersByTime(STAND_MAX_MS); expect(silent).toHaveBeenCalledTimes(1); expect(waits).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(WAITING_MS); expect(waits).toHaveBeenCalledTimes(1);
+  });
+  it('over a picture the umbrella is small, at the foot, only once the wait is long, and gone with it', () => {
+    const css = src('src/styles.css');
+    expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s both;/);
+    expect(css).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on \{ display: none; \}/);
+    expect(src('src/Pages.tsx')).toMatch(/\{current\?\.cover && !\(swap\?\.id === current\.id \|\| up\) && <span className="still-on"/);
+  });
+  it('tiffin\'s own shot of the page stands still, a picture its maker chose comes nearer', () => {
+    expect(isShot('/play/pg_1/assets/tiffin-front.jpg')).toBe(true); expect(isShot('/play/pg_1/assets/tiffin-front.jpg?k=1')).toBe(true);
+    expect(isShot('/play/pg_1/assets/cover.jpg')).toBe(false); expect(isShot(undefined)).toBe(false);
+    expect(src('src/styles.css')).toMatch(/\.pages \.wait:not\(\[data-bare\], \[data-shot\]\) \{ animation: nearer/);
   });
 });

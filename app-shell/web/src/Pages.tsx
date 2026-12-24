@@ -17,7 +17,7 @@ import { heardFromPage, setMood } from './sound/air.js';
 import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { Brolly } from './Brolly.js';
-import { NUDGE_MS, STAND_MAX_MS, drawn, waitStyle } from './ready.js';
+import { NUDGE_MS, drawn, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 
@@ -243,6 +243,8 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   /** The frame each page stands in whole, its files in and no loader of its own up (the bridge's 'settled'): until then its picture stays over it. */
   const [stood, setStood] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
+  /** The frames that said they are still loading ('waiting'). */
+  const waits = useRef(new WeakSet<HTMLIFrameElement>());
   const stoodIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setStood((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
@@ -587,6 +589,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (m.tiffin === 'waiting') { const el = Object.values(frames.current).find((f) => f?.contentWindow === e.source); if (el) waits.current.add(el); return; }
       if (m.tiffin === 'settled') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
@@ -722,7 +725,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
         {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); window.setTimeout(() => stoodIn(p.id, el), STAND_MAX_MS); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={look} />}
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
@@ -736,7 +739,8 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     })}
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
-    {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)}>{!current.cover && !(swap?.id === current.id || up) && <Brolly />}</div>}
+    {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)}>{!current.cover && !(swap?.id === current.id || up) && <Brolly />}</div>}
+    {current?.cover && !(swap?.id === current.id || up) && <span className="still-on" aria-hidden="true"><Brolly /></span>}
     <div className="line" ref={line} />
   </div>;
 }

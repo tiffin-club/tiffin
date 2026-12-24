@@ -1192,14 +1192,18 @@ body[data-player-full] { overflow: hidden; }
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
 /* The picture is a phone's shot of the page: on a wide stage it stands at its own shape in the middle, on the page's colour, never blown up and cropped to the width. */
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
-/* While a page loads its picture is not a still: it comes slowly nearer, and rests where it is once the page stands over it. A page with
+/* While a page loads a picture its maker chose comes slowly nearer, and rests where it is once the page stands over it; tiffin's own shot
+   of the page stands still, for the page comes up in its very place. A page with
    no picture has tiffin's umbrella turning on its colour (Brolly.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
    텍스트인것은 말이 안됨"). */
 @keyframes nearer { to { scale: 1.08; } }
 :is(.pages .wait, .slot > .card, #opening) > .brolly { position: absolute; left: 50%; top: 46%; margin: -26px 0 0 -24px; scale: 2; animation: card-late 300ms var(--ease) 300ms both; }
 .slot:has(> .card-live[data-drawn]) > .card > .brolly { display: none; }
+/* Over a picture the umbrella comes only when the wait is long, small and out of the picture's way, at the foot on the right: the one sign that it goes on. */
+.still-on { --say: #8e8e93; --say-ink: #fff; position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; animation: card-late 300ms var(--ease) 4s both; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
+.leaf:not([data-rel="0"]) .still-on, .slot:has(> .card-live[data-drawn]) > .still-on { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .leaf[data-rel="0"] .slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
+  .leaf[data-rel="0"] .slot[data-hero]:not([data-bare], [data-shot]) > .card, .pages .wait:not([data-bare], [data-shot]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
   .slot[data-hero]:has(> .card-live[data-drawn]) > .card, .pages .wait[data-gone] { animation-play-state: paused; }
 }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }

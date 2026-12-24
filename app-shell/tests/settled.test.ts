@@ -55,6 +55,20 @@ describe.skipIf(!browser)('the bridge says when a work stands', { timeout: 30_00
     expect((await said()).settled).toBeLessThan(1000);
     await page.close();
   });
+  it('not at ten seconds while its loader is up and a big file is still coming (12-24: a game of 26 MB bared its own loader), and says it waits', async () => {
+    const { page, said } = await play('<div id="ld">富士見小路</div><script>fetch("/slow").then(function(r){return r.text()}).then(function(){document.getElementById("ld").remove()})</script>', 12_500);
+    await page.waitForTimeout(12_000);
+    expect((await said()).settled).toBeUndefined(); expect((await said()).waiting).toBeLessThan(4000);
+    await page.waitForTimeout(2500);
+    expect((await said()).settled).toBeGreaterThan(12_000);
+    await page.close();
+  });
+  it('nor while its files are in and its bar still moves; a loader that has stopped gives way at ten seconds', async () => {
+    const { page, said } = await play('<div id="ld"><i id="b"></i></div><script>var n=0,t=setInterval(function(){document.getElementById("b").style.width=++n+"px";if(n>12){clearInterval(t);document.getElementById("ld").remove()}},1000)</script>');
+    await page.waitForTimeout(12_000); expect((await said()).settled).toBeUndefined();
+    await page.waitForTimeout(2500); expect((await said()).settled).toBeGreaterThan(12_000);
+    await page.close();
+  });
   it('at a press in it, whatever is still loading, and never later than about ten seconds', async () => {
     const [pressed, never] = await Promise.all([play('<div id="ld"></div>'), play('<div id="ld"></div>')]);
     await pressed.page.waitForTimeout(600); await pressed.page.mouse.click(200, 400); await pressed.page.waitForTimeout(100);

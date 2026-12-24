@@ -29,7 +29,7 @@ It never shows the page's name twice, never leaves an empty band where a page be
 
 - **The name once.** The page tells the app whether it says its own name in large type (the bridge's `words`, places only, never the words); then the app leaves it out, in the Lounge and in Focus. A name drawn into a canvas or a picture cannot be told.
 - **Never on the page's words or controls.** In Focus the rail, ✕ and the page's place stand up clear of them; where nowhere is free, the rail stands on a ground of its own, and only once a tap has called it, and the work's one line is left out until then; where even its name and maker have no room, they wait for that tap too. In the Lounge a card's name is read for a moment, then makes room; a tap brings it back. A tap on a page's own control is the page's alone.
-- **No empty frame, and no wait in words.** A page waits behind its own picture until the work itself stands: its files in and its own loader gone, 10 s at most. Where it has no picture, tiffin's umbrella opens on its colour.
+- **No empty frame, and no wait in words.** A page waits behind its own picture until the work itself stands: its files in and its own loader gone, 10 s at most, or a minute for one whose loader is still at work, with a small umbrella at the foot. Where it has no picture, tiffin's umbrella opens on its colour.
 
 Held by `app-shell/tests/owes-page.test.ts`, `foot.test.ts`, `focus-chrome.test.ts`, `empty-frame.test.ts` and `settled.test.ts`.
 
