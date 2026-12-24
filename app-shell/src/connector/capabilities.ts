@@ -11,6 +11,7 @@ import { CHANGE, CHANGE_LINE } from './change.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
 import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
+import { GRAMMAR } from './grammar.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
 
 /*
@@ -223,6 +224,7 @@ const GIVES_READING: Record<string, string> = {
 
 export interface Capabilities {
   subject: string;
+  /** The grammar this was read from (grammar.ts), with the frame and the quality chapter. */ grammar?: string;
   frame?: typeof FRAME | string;
   quality?: typeof QUALITY_CHAPTER | string;
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
@@ -294,6 +296,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
     };
   }
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
+  if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
   return out;
