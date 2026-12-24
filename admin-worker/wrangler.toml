@@ -23,7 +23,7 @@ ADMIN_EMAILS = "ckiwon7@gmail.com,support@tiffin.club"
 ACCESS_TEAM_DOMAIN = "https://frosty-base-c899.cloudflareaccess.com"
 ACCESS_AUD = "e90e5e7cadfb48cd9fb505e9742686f4a417af873e8f7ad132f873f71eef28b6"
 # Staging's own deploy values, so the knobs panel shows the same "from deploy" numbers the app runs with.
-CSIDE_DAY_SECONDS = "18000"
+CSIDE_DAY_SECONDS = "86400"
 MAKES_PER_DAY = "100"
 
 [[d1_databases]]

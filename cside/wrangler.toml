@@ -14,7 +14,7 @@ class_name = "CSide"
 image = "./box/Dockerfile"
 # standard-3, 2 vCPU: at standard-1 (0.5 vCPU) the phone look of a 3D page took up to 92 s and ran past the app's
 # clock, so most 3D pages were kept unseen (2026-12-19). At 2 vCPU the same look took 35 s. The bill is still capped by
-# BOX_DAY_S (src/pool.ts): 3 boxes x 3,600 s a day at most.
+# BOX_DAY_S (src/pool.ts): 3 boxes x 28,800 s a day at most (owner 12-24).
 instance_type = "standard-3"
 max_instances = 3
 
