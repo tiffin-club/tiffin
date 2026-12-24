@@ -93,11 +93,19 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if ((await personOf(request, db))?.id !== c.person) return fail('access_denied', 403);
     const back = new URL(a.redirect);
     if (a.state) back.searchParams.set('state', a.state);
-    if (form?.get('decision') !== 'allow') { back.searchParams.set('error', 'access_denied'); return to(back.toString()); }
-    const code = randomId(32);
+    const said = form?.get('decision');
+    if (said !== 'allow' && said !== 'all' && said !== 'look') { back.searchParams.set('error', 'access_denied'); return to(back.toString()); }
     // Only what it asked for and the person left ticked (A2).
-    const given = form?.getAll('scope').map(String) ?? [];
-    const scopes = (a.scopes ?? [...SCOPES]).filter((x) => given.includes(x));
+    const offered = a.scopes ?? [...SCOPES], given = form?.getAll('scope').map(String) ?? [];
+    const scopes = said === 'all' ? offered : said === 'look' ? [] : offered.filter((x) => given.includes(x));
+    // Allow with no box ticked, or none that came through (Muse, 2026-12-24: every box was ticked on the screen and the app
+    // could only look, which nobody was told): never taken for a yes to either. Asked once more, by buttons alone.
+    if (said === 'allow' && !scopes.length) {
+      console.log(JSON.stringify({ level: 'warn', event: 'oauth.none_ticked', app: a.app, fields: [...new Set(form?.keys() ?? [])], scopes: given.length }));
+      await hold(db, 'oreq:' + c.ask, a, ASK_S);
+      return consent(db, c.ask, a, (await personOf(request, db))!, true);
+    }
+    const code = randomId(32);
     await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
     back.searchParams.set('code', code);
     return to(back.toString());
@@ -124,9 +132,14 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     await hold(db, 'then:' + device, '/oauth/authorize?ask=' + askId, ASK_S);
     return signInPage(set, undefined, undefined, q.get('auth_error'));
   }
+  return consent(db, askId, ask, person);
+}
+
+/** The consent screen for a held request, its form good once and for this person alone. */
+async function consent(db: D1Database, askId: string, ask: Ask, person: { id: string; email: string }, none = false): Promise<Response> {
   const csrf = randomId(24);
   await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
-  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES] });
+  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
 }
 
 async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null, step: 'allowed' | 'renewed' = 'renewed'): Promise<Response> {
