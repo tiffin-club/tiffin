@@ -37,6 +37,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
  *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
  *                      and 'tiffindata' {data, set, at}.
+ *   'credential'       someone typed into a field for a password, a one-time code or a card. The bridge let none of it in and the
+ *                      page heard none of it (bridge.client.js, Credentials; tests/bridge-credential.test.ts); said once, never what was typed.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
