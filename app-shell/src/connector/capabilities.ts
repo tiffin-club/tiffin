@@ -223,7 +223,7 @@ export interface Capabilities {
   subject: string;
   frame?: typeof FRAME | string;
   reading?: { how: string; apis: { id: string; name: string; gives: string; license: License; sample: string }[] };
-  data?: { how: string; apis: Api[]; kinds?: Record<string, string[]> };
+  data?: { how: string; rows: string; apis: Api[]; kinds?: Record<string, string[]> };
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
   sound?: typeof SOUNDS | string;
   design?: typeof DESIGN | string;
@@ -250,8 +250,8 @@ const MADE = {
   film: 'A film rendered in your session (ManimGX, Blender or any renderer) goes as .mp4 (H.264) or .webm, rendered at the phone\'s ratio (1080x1920), and plays as <video muted playsinline autoplay loop>. A finger can set its currentTime, and the tiffinseek event (detail.t, in seconds) says the second to show.',
 } as const;
 
-/** What tiffin offers a page on a subject; a kind narrows it to that part. eyes says whether look_at_page and watch_video are listed. */
-export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: boolean): Capabilities {
+/** What tiffin offers a page on a subject; a kind narrows it to that part. eyes says whether look_at_page and watch_video are listed, datasets whether a person's shared tables are on here (src/page/datasets.ts). */
+export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: boolean, datasets = false): Capabilities {
   const s = String(subject ?? '').slice(0, 200);
   const out: Capabilities = { subject: s };
   if (!kind || kind === 'reading') {
@@ -264,6 +264,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
     const apis = matched(s, OFFERED).map(apiOf);
     out.data = {
       how: 'A page reaches no server as it plays. publish_page and update_page take a keep: tiffin reads its url daily (or every N seconds while someone watches, with every) and copies the values at pick, dot paths in the API\'s answer (or path~marker~n for the n-th word after marker in text), into the page\'s data by into; its url may carry {today}. Each keep here holds its url and gives; pick and into are paths in its answer, which tiffin does not hold. A keep\'s url is the catalog\'s sample, one example record on that host, not chosen for the subject; the same host with its own path or query is kept the same way. An API with keep null can be read as the page is made, not kept. sample is an address the catalog verified, as it is.',
+      rows: 'A page\'s own rows and figures go in its data, any JSON: publish_page\'s data, then set_page_data under the same link.' + (datasets ? ' Rows that several pages read go in a dataset (create_dataset), named in datasets.' : ' Datasets, tables that several pages read, are switched off here: no dataset tool is listed, and none is needed for one page.'),
       apis,
       ...(apis.length ? {} : { kinds: kindsOf() }),
     };

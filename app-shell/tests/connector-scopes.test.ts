@@ -40,11 +40,11 @@ describe('what an app asks for and what the person ticks', () => {
 });
 
 /** An app connecting as Muse does (2026-12-24): the consent form as the server draws it, sent as a browser sends it. */
-async function connecting(scope = 'pages:create pages:edit datasets') {
+async function connecting(scope = 'pages:create pages:edit datasets', datasets = true) {
   const { db, raw } = d1(), BACK = 'https://agent.example/cb', V = 'v'.repeat(64);
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('pA', 'a@x', 'A', '', 0)").run();
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha('s'.repeat(32)), 'pA', Date.now() + 1e9);
-  const env = { DB: db, APP_ORIGIN: ORIGIN } as never;
+  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(datasets ? { DATASETS: 'on' } : {}) } as never;
   const hit = async (path: string, form?: string[][], more = {}): Promise<Response> => (await connector(new Request(ORIGIN + path, { headers: { cookie: 'tf_sess=' + 's'.repeat(32), ...more }, ...(form ? { method: 'POST', body: new URLSearchParams(form) } : {}) }), env))!;
   const reg = await (await connector(new Request(ORIGIN + '/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: 'Muse', redirect_uris: [BACK] }) }), env))!.json() as { client_id: string };
   const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(V), code_challenge_method: 'S256', state: 's', scope, resource: ORIGIN + '/mcp' });
@@ -77,6 +77,15 @@ describe('from the consent form to the token', () => {
   it('gives only what was left ticked, and nothing the app did not ask for', async () => {
     const w = await connecting();
     expect((await w.token(await w.tap(await w.screen(), 'allow', ['pages:edit', 'journal']))).scope).toBe('pages:edit');
+  });
+  // Owner 12-21 hid datasets; the screen still offered them, and an app that was given them found no tool (12-24).
+  it('offers datasets only where they are on, and never more for having asked for them alone', async () => {
+    const off = await connecting('pages:create datasets', false), html = await off.screen();
+    expect(html).not.toContain('value="datasets"');
+    expect((await off.token(await off.tap(html, 'allow'))).scope).toBe('pages:create');
+    const alone = await connecting('datasets', false), page = await alone.screen();
+    expect(page).not.toContain('type="checkbox"');
+    expect((await alone.token(await alone.tap(page, 'allow'))).scope).toBe('');
   });
   it('shows a browser that it went through, and sends it on to the app with its code', async () => {
     const w = await connecting(), r = await w.tap(await w.screen(), 'allow', undefined, { 'sec-fetch-dest': 'document' }), html = await r.text();

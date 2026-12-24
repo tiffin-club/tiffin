@@ -4,6 +4,7 @@ import { hold, take } from '../account/held.js';
 import { connectedPage, consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
 import { keepStep } from './doctor.js';
+import { datasetsOn } from '../page/datasets.js';
 
 /*
  * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
@@ -28,6 +29,8 @@ export function asked(scope: string | null): Scope[] {
   const known = SCOPES.filter((x) => said.includes(x));
   return said.includes(SCOPE) || !known.length ? [...SCOPES] : known;
 }
+/** The scopes there is something behind here: datasets is offered only where its tools are listed (src/page/datasets.ts). */
+const offered = (env: object): Scope[] => SCOPES.filter((x) => x !== 'datasets' || datasetsOn(env));
 const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 1800, CODE_S = 300;
 /** A used refresh token is kept this long, to see it come back; a reuse within GRACE_MS is the app's own retry. */
 const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;
@@ -51,13 +54,13 @@ const goodRedirect = (u: unknown): u is string => {
 };
 
 export function metadata(env: ConnectorEnv): { resource: Record<string, unknown>; server: Record<string, unknown> } {
-  const o = env.APP_ORIGIN ?? '';
+  const o = env.APP_ORIGIN ?? '', scopes = [SCOPE, ...offered(env)];
   return {
-    resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: [SCOPE, ...SCOPES], bearer_methods_supported: ['header'] },
+    resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: scopes, bearer_methods_supported: ['header'] },
     server: {
       issuer: o, authorization_endpoint: o + '/oauth/authorize', token_endpoint: o + '/oauth/token', registration_endpoint: o + '/oauth/register',
       response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none'], scopes_supported: [SCOPE, ...SCOPES],
+      token_endpoint_auth_methods_supported: ['none'], scopes_supported: scopes,
     },
   };
 }
@@ -96,11 +99,11 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     const said = form?.get('decision');
     if (said !== 'allow' && said !== 'all' && said !== 'look') { back.searchParams.set('error', 'access_denied'); return to(back.toString()); }
     // Only what it asked for and the person left ticked (A2).
-    const offered = a.scopes ?? [...SCOPES], given = form?.getAll('scope').map(String) ?? [];
-    const scopes = said === 'all' ? offered : said === 'look' ? [] : offered.filter((x) => given.includes(x));
+    const all = a.scopes ?? offered(env), given = form?.getAll('scope').map(String) ?? [];
+    const scopes = said === 'all' ? all : said === 'look' ? [] : all.filter((x) => given.includes(x));
     // Allow with no box ticked, or none that came through (Muse, 2026-12-24: every box was ticked on the screen and the app
     // could only look, which nobody was told): never taken for a yes to either. Asked once more, by buttons alone.
-    if (said === 'allow' && !scopes.length) {
+    if (said === 'allow' && all.length && !scopes.length) {
       console.log(JSON.stringify({ level: 'warn', event: 'oauth.none_ticked', app: a.app, fields: [...new Set(form?.keys() ?? [])], scopes: given.length }));
       await hold(db, 'oreq:' + c.ask, a, ASK_S);
       return consent(db, c.ask, a, (await personOf(request, db))!, true);
@@ -121,7 +124,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if (!app || !app.redirects.includes(redirect)) return fail('invalid_client');
     const challenge = q.get('code_challenge') ?? '';
     if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge)) return fail('invalid_request');
-    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 4096), scopes: asked(q.get('scope')) };
+    ask = { app: app.id, name: app.name, redirect, challenge, state: (q.get('state') ?? '').slice(0, 4096), scopes: asked(q.get('scope')).filter((x) => offered(env).includes(x)) };
     askId = randomId(24);
   }
   if (!ask) return fail('invalid_request');

@@ -862,7 +862,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'find_capabilities') {
           const { subject, kind } = askedOf(args);
-          return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE)))));
+          return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE), datasetsOn(env)))));
         }
         if (name === 'find_in_lounge') {
           const category = args.category === undefined ? undefined : args.category;

@@ -137,6 +137,9 @@ describe('find_capabilities', () => {
   });
 
   it('names Seoul\'s place APIs for a Seoul subject', () => {
+    // Datasets are hidden (owner 12-21): said where an agent looks for data, and not while they are on.
+    expect(capabilitiesFor('Seoul subway', 'data', false).data!.rows).toMatch(/Datasets.*switched off here/);
+    expect(capabilitiesFor('Seoul subway', 'data', false, true).data!.rows).toMatch(/create_dataset/);
     const ids = capabilitiesFor('Seoul subway', undefined, false).data!.apis.map((x) => x.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.some((id) => ['wikipedia-rest', 'nominatim', 'photon'].includes(id))).toBe(true);
