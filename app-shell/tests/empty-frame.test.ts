@@ -65,3 +65,19 @@ describe('a page with no picture is never an empty frame', () => {
     expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.card > \.brolly \{ display: none; \}/);
   });
 });
+
+/* Unfolded (12-24): the wait now lasts until the work stands, and a wide screen showed only the picture's blurred light under the work's name. */
+describe('on a wide screen the picture is read while a page loads, not only its light', () => {
+  const upright = /::after \{ content: ''; [^}]*aspect-ratio: 390 \/ 844;[^}]*background-size: cover;[^}]*mask-image: linear-gradient\(90deg, transparent, #000/;
+  it('in the app, on the card and on the wait', () => {
+    const rule = src('src/styles.css').split('\n').find((l) => l.includes("::after { content: ''; position: absolute; top: 0;") && l.includes('.pages .wait:not([data-bare])'));
+    expect(rule).toMatch(upright);
+    expect(rule).toContain('.slot[data-hero]:not([data-bare]) > .card');
+  });
+  it('and by its link', async () => {
+    const id = 'pg_1f655k1g006y3h4v6e', row = { id, title: 'A', cover: 'cover.jpg', color: '#102030', made_by: 'p', link_gen: 1, lounge_at: 1, updated_at: 1 };
+    const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database;
+    const html = await sharedShell(src('index.html'), db, id, 'https://staging.tiffin.club', '', async () => true);
+    expect(html).toMatch(/#opening::after \{[^}]*aspect-ratio: 390 \/ 844;[^}]*mask-image/);
+  });
+});
