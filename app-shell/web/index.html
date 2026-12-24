@@ -34,6 +34,19 @@
     #opening[data-bare].gone { opacity: 1; background: transparent; transition: background-color .25s, visibility 0s .5s; }
     @media (min-width: 720px) { #opening[data-walks].gone { opacity: 1; background-color: transparent; transition: background-color .25s, visibility 0s .5s; } #opening[data-walks]::before { transition: opacity .25s; } #opening[data-walks].gone::before { opacity: 0; } }
   }
+  /* The door (look.js): the film over all of it; then in through the light, which fills the screen and clears to the app behind it. */
+  #opening .door { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; opacity: 0; transform-origin: var(--dx) var(--dy); transition: opacity .3s; }
+  @media (max-aspect-ratio: 2/3) { #opening .door { object-position: 50% 50%; } }
+  html:is([data-door='on'], [data-door='through'], [data-door='skip']) #opening .door { opacity: 1; }
+  html[data-door='through'] #opening.gone { visibility: visible; overflow: hidden; transition: none; animation: door-clear .95s linear both; }
+  html[data-door='through'] #opening .door { animation: door-near .6s cubic-bezier(.6,0,.6,1) both; }
+  /* Drawn small and grown by transform alone, so the light, the way in and the clearing keep step however busy the device is. */
+  html[data-door='through'] #opening i { position: absolute; left: var(--dx); top: var(--dy); width: 40vmax; height: 40vmax; margin: -20vmax; border-radius: 50%; background: radial-gradient(closest-side, #ffefb8 62%, rgba(255, 226, 140, 0)); animation: door-light .5s cubic-bezier(.5,0,.8,.6) both; }
+  html[data-door='through'] #opening i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, #f0932b 62%, rgba(240, 147, 43, 0)); animation: door-glow .3s .45s ease-out both; }
+  @keyframes door-light { from { transform: scale(0); } to { transform: scale(9); } }
+  @keyframes door-glow { from { opacity: 0; } }
+  @keyframes door-near { to { transform: scale(3.4); } }
+  @keyframes door-clear { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
   /* A link's front, over its drawn work, lifts off as the lid of a box (src/App.tsx); with less motion it fades as above. */
   @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening.lid.gone:not([data-bare]) { opacity: 1; translate: 0 -105%; box-shadow: 0 24px 48px rgba(0, 0, 0, .35); transition: translate .6s cubic-bezier(.65,0,.35,1), visibility 0s .6s; } }
   /* Zero specificity for html and body: the app's own rule (the page's tone) wins once its CSS is in; only #opening keeps this. */ :where(html[data-look='light'], html[data-look='light'] body) { background: #f2f2f7; } html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
