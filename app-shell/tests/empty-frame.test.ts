@@ -60,11 +60,13 @@ describe('a page with no picture is never an empty frame', () => {
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;script&gt;alert(1)');
   });
-  it('on the stage, in the Lounge and at the top of Mine he walks on it until the work stands, then on past whoever is looking', () => {
+  it('on the stage, in the Lounge and at the top of Mine he walks on it until the work stands, then fades where he is, no larger', () => {
     const css = src('src/styles.css');
     for (const f of ['Pages', 'Strip', 'MineLead']) expect(src(`src/${f}.tsx`)).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Walker on=\{groundUnder\(\w+\)\} \/>/);
     expect(src('src/Pages.tsx')).toMatch(/className="still-on"[^\n]*data-gone=\{swap\?\.id === current\.id \|\| up \? '' : undefined\}/);
-    expect(css).toMatch(/\.still-on\[data-gone\], :is\(\.slot, \.mlead-page\):has\(> \.card-live\[data-drawn\]\) > \.still-on, #opening\.gone\) > \.walker \{ animation: none; transform: translate\(calc\(50vw \+ 460px\), 36vh\) scale\(7\); transition: transform \.5s/);
+    expect(css).toMatch(/:is\(\.still-on\[data-gone\], :is\(\.slot, \.mlead-page\):has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
+    expect(css).toMatch(/\.still-on \{ position: absolute;[^}]*card-late 300ms var\(--ease\) 4s backwards; \}/);
+    expect(css).not.toMatch(/\.walker \{[^}]*(?:transform|scale)/); expect(src('index.html')).not.toMatch(/data-(?:bare|walks)\]\.gone/);
   });
   it('he stands on the colour itself where there is one, and has a line of light round him on a dark one or over a maker\'s picture', () => {
     const at = (on?: string) => renderToStaticMarkup(createElement(Walker, { on }));
@@ -119,7 +121,7 @@ describe('a page that says it is still loading keeps its picture', () => {
   });
   it('over a picture tiffin is small, at the foot, only once the wait is long, and gone with it', () => {
     const css = src('src/styles.css');
-    expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s both;/);
+    expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s backwards;/);
     expect(css).toMatch(/\.still-on > \.walker \{ --h: 72px; \}/);
     expect(css).toMatch(/:is\(\.slot, \.mlead-page\):has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden;/);
   });
