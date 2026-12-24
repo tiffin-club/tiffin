@@ -79,7 +79,7 @@ describe('admin-worker is its own Worker and fails closed', () => {
     expect(iAction).toBeGreaterThan(iHeader);
     // Every act that changes anything writes one audit_log row.
     const acts = actions.match(/await audit\(db, \{/g) ?? [];
-    expect(acts.length).toBe(10); // decide, appeal, upload, starter, knob, lounge, trash/untrash, pin/unpin
+    expect(acts.length).toBe(11); // invite, decide, appeal, upload, starter, knob, lounge, trash/untrash, pin/unpin
     expect(actions).toMatch(/INSERT INTO audit_log \(at, actor, role, action, target, before, after, place\)/);
   });
 
