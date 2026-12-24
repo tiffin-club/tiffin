@@ -782,7 +782,7 @@ export function App(): JSX.Element {
     put(yes);
     if (kind === 'like' && yes) signal(id, LIKE);
     // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
-    void api.mark(id, kind, yes).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
+    void api.mark(id, kind, yes, page.key ?? (id === sharedPage ? sharedKey : null)).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
   };
   // A report goes with its reason, signed in or not (src/page/report.ts); said once it is kept, as a mark is.
   const report = (reason: ReportReason): void => {
@@ -809,7 +809,7 @@ export function App(): JSX.Element {
     if (!likedIn || likedBack.current || !me?.person) return;
     likedBack.current = true;
     setMarks((m) => ({ ...m, like: [...m.like.filter((x) => x !== likedIn), likedIn] })); signal(likedIn, LIKE);
-    void api.mark(likedIn, 'like', true).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
+    void api.mark(likedIn, 'like', true, likedIn === sharedPage ? sharedKey : null).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
   }, [me?.person?.email]);
   // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus.
   const brought = useRef(false);

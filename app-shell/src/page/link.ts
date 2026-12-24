@@ -60,6 +60,15 @@ export async function canSee(env: LinkEnv, row: { id: string; made_by: string; l
   return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row, key, now);
 }
 
+/**
+ * Whether a page plays for this person, so that what they do on it may be kept (a mark, a seen, an action): anyone canSee
+ * lets in, and someone who saved it by its live link (kept_pages at the link's number), who holds no key any more.
+ */
+export async function playsFor(env: LinkEnv & { DB: D1Database }, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null): Promise<boolean> {
+  if (await canSee(env, row, viewer, key)) return true;
+  return viewer !== null && row.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(viewer, row.id, row.link_gen).first());
+}
+
 /** The key a page's files are asked for by while it plays: the page and its link number, signed. Null without the secret. */
 export async function filesKey(env: LinkEnv, id: string, gen: number): Promise<string | null> {
   const h = await hmacOf(env);

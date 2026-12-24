@@ -196,7 +196,7 @@ export const api = {
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
   wipe: () => post<{ ok: boolean }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
-  mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  mark: (page: string, kind: keyof Marks, on: boolean, key: string | null = null) => post<{ ok: boolean }>('/api/mark', { page, kind, on, ...(key ? { k: key } : {}) }),
   /** A report with its reason (src/page/report.ts), signed in or not; k is the link it was opened by. */
   report: (page: string, reason: string, k?: string | null) => post<{ ok: boolean }>('/api/report', { page, reason, ...(k ? { k } : {}) }),
   /** Share from Mine: the page's copy is sent to the Lounge (src/page/copy.ts); its id is already in the feed. */
