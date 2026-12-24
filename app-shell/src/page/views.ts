@@ -32,7 +32,7 @@ export interface Details {
   saved: number; likes: number; comments: number;
   files: { n: number; bytes: number };
   /** Who uploaded it: the app or agent that sent it, and the models it said it used (src/page/meta.ts). */
-  by: { source: string; models: string[] } | null;
+  by: { source: string; models: string[]; thinking?: (string | null)[] } | null;
   /** Its owner's alone. */
   views?: number; people?: number; byLink?: number; byLounge?: number;
   link?: { on: boolean; key: string | null };
@@ -58,7 +58,8 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id IN (?, ?) AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
     n("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"),
     n('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'),
-    metaOf(env.DB, page.made_by, page.id),
+    // A Lounge copy says what its original was made with.
+    metaOf(env.DB, page.made_by, ids[0]),
   ]);
   const src = await env.DB.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string; made_by: string; lounge_at: number | null }>();
   const from = src ? { id: src.id, title: src.title, ...(src.lounge_at !== null || src.made_by === asker ? { open: true as const } : {}) } : null;
@@ -69,7 +70,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [] } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
   const open = await remixAllowed(env.DB, page.id);
   const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
   if (first?.name) out.first = { name: first.name, at: first.at };

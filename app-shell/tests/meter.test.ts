@@ -153,7 +153,7 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     expect(useOf('preview-g_1')).toBe('preview');
   });
 
-  it('gives an upload\'s look most of the day on staging and Hermes, the covers room for every page in Mine, and the keeping no more than it had', () => {
+  it('gives an upload\'s look most of the day on staging and Hermes, the covers room for every page in Mine, and the keeping under a tenth', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     const days = [...toml.matchAll(/CSIDE_DAY_SECONDS = "(\d+)"/g)].map((m) => Number(m[1]));
     for (const day of days) {
@@ -161,7 +161,9 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
       // The covers' clock: at least 3600 s a day, and no more than a fifth of it (owner 12-21).
       expect(day * SHARES.covers).toBeGreaterThanOrEqual(3600);
       expect(SHARES.covers).toBeLessThanOrEqual(0.2);
-      expect(day * SHARES.keep).toBeLessThanOrEqual(7200 * 0.2);
+      expect(SHARES.keep).toBeLessThanOrEqual(0.1);
+      // The house's day is what the boxes can really run (cside/src/pool.ts: POOL boxes of BOX_DAY_S), no more and no less.
+      expect(day).toBe(3 * 28_800);
       // Making's floor: since the upload pivot tiffin's own maker is one uploader among many.
       expect(day * (1 - SHARES.keep - SHARES.covers - SHARES.eyes)).toBeGreaterThanOrEqual(2000);
     }

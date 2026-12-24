@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hear, type HearEnv } from '../src/hear/hear.js';
+import { hear, holdsADay, type HearEnv } from '../src/hear/hear.js';
 import { account } from '../src/account/auth.js';
 import { d1 } from './d1.js';
 
@@ -26,14 +26,14 @@ function scribe(ok = true) {
 }
 
 const setup = async (over: Partial<HearEnv> = {}, ok = true) => {
-  const { db, raw } = d1(), sid = await signedIn(db), s = scribe(ok);
+  const { db, raw } = d1(), sid = await signedIn(db), s = scribe(ok), clock = { now: Date.UTC(2026, 11, 24, 12) };
   const env: HearEnv = { DB: db, ELEVENLABS_API_KEY: 'k', HEAR_DAY_SECONDS: '6000', HEAR_HOLD_SECONDS: '60', ...over };
   const call = async (method: string, path: string, body?: unknown, cookie: string | null = sid) => {
-    const r = (await hear(new Request(ORIGIN + path, { method, headers: { 'x-tiffin': '1', ...(cookie ? { cookie } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }), env, s.fetcher))!;
+    const r = (await hear(new Request(ORIGIN + path, { method, headers: { 'x-tiffin': '1', ...(cookie ? { cookie } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }), env, s.fetcher, () => clock.now))!;
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const used = () => (raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM spend WHERE key LIKE 'hear:%'").get() as { n: number }).n;
-  return { call, used, asked: s.asked };
+  return { call, used, asked: s.asked, clock };
 };
 
 describe('hearing: a single-use token for ElevenLabs Scribe, within the day', () => {
@@ -118,5 +118,43 @@ describe('hearing: a single-use token for ElevenLabs Scribe, within the day', ()
     const t = await setup({}, false);
     const r = await t.call('POST', '/api/hear', {});
     expect(r.body).toMatchObject({ error: 'HEAR_DOWN', upstream: 401 });
+  });
+
+  // Pentest 12-24: done's seconds are the app's word, and the token stays good at ElevenLabs for its whole hold.
+  it('gives back no more than the time that really passed since the token was given', async () => {
+    const t = await setup();
+    const { body } = await t.call('POST', '/api/hear', {});
+    t.clock.now += 20_000;
+    await t.call('POST', '/api/hear/done', { id: body.id, seconds: 0 });
+    expect(t.used()).toBe(20);
+    // A hold that says more than the clock saw is kept at what it says.
+    const long = await t.call('POST', '/api/hear', {});
+    t.clock.now += 3_000;
+    await t.call('POST', '/api/hear/done', { id: long.body.id, seconds: 9 });
+    expect(t.used()).toBe(29);
+  });
+
+  it('a loop of tokens settled at nothing ends: a day has so many holds, whatever was given back', async () => {
+    const t = await setup({ HEAR_DAY_SECONDS: '120', HEAR_HOLD_SECONDS: '60' });
+    expect(holdsADay(120, 60)).toBe(8);
+    let given = 0, last = { status: 0, body: {} as Record<string, unknown> };
+    for (let i = 0; i < 20; i++) {
+      last = await t.call('POST', '/api/hear', {});
+      if (last.status !== 200) break;
+      given++;
+      await t.call('POST', '/api/hear/done', { id: last.body.id, seconds: 0 });
+    }
+    expect(given).toBe(8);
+    expect(last.status).toBe(429);
+    expect(last.body.error).toBe('HEAR_LIMIT');
+    expect(t.asked).toHaveLength(8);
+    // The refused hold kept nothing against the day.
+    expect(t.used()).toBe(0);
+  });
+
+  it('the owner\'s day (100 minutes, a minute a hold) has 400 holds; a hold ElevenLabs refused is not one of them', async () => {
+    expect(holdsADay(6000, 60)).toBe(400);
+    const t = await setup({ HEAR_DAY_SECONDS: '60', HEAR_HOLD_SECONDS: '60' }, false);
+    for (let i = 0; i < 6; i++) expect((await t.call('POST', '/api/hear', {})).status).toBe(502);
   });
 });

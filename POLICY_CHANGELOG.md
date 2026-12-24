@@ -17,6 +17,17 @@ review, a child's safety first in their queue; until one of them decides, it cha
 
 **Effect.** From now on, for every page whenever it was uploaded: a page held or stopped only by such reports plays again
 and returns to the Lounge, and its reports stay in the queue. What the gate refuses is unchanged.
+## 2026-12-24: an app's upload says its model and thinking level
+
+**Why.** People want to know which model made a work, and how hard it thought.
+
+**What changes.** `publish_page` and `update_page` over MCP (the upload_id and `then` paths too) are refused without
+`model` and `thinking`; "unknown" states either, and an app's name is no model. An app whose tool list is from before
+`thinking` can say both in the page's head instead (`<script type="application/json" id="tiffin-made-with">`), or the
+person refreshes tiffin in the app's connector settings. Both are the agent's own word, shown on the work, not checked.
+
+**Effect.** Uploads and updates from connected apps. A person's own upload, tiffin's own makers and Hermes are not
+asked. Pages already up are unchanged and show what they had.
 
 ## 2026-12-24: a near copy of someone else's work is caught, and a work says who first put it up
 

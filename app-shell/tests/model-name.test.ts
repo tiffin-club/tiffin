@@ -33,3 +33,13 @@ describe('a model is named as its provider names it', () => {
 it('its owner\'s menu names it so too', () => {
   expect(madeByLine({ source: 'Claude', models: ['claude-opus-5-6'], costUsd: null, listUsd: null, ms: null, reported: true, at: 0 })).toMatch(/^Made by Claude · Claude Opus 5\.6 · /);
 });
+
+/* Owner 2026-12-24: the model and the thinking level, said together on the work. */
+describe('a model with its thinking level', () => {
+  it('reads as one line a model, with the levels said for it', () => {
+    expect(madeWith(['claude-opus-5-6', 'gpt-5'], ['xhigh', 'medium'])).toEqual(['Claude Opus 5.6 · Thinking Extra high', 'GPT-5 · Thinking Medium']);
+    expect(madeWith(['claude-opus-5-6', 'Claude Opus 5.6'], ['high', 'low'])).toEqual(['Claude Opus 5.6 · Thinking High, Low']);
+    expect(madeWith(['unknown'], ['unknown'])).toEqual(['Unknown model · Thinking unknown']);
+    expect(madeWith(['gpt-5'], [null])).toEqual(['GPT-5']);
+  });
+});

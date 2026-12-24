@@ -100,7 +100,7 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(dry.has(last)).toBe(false);
     // All three dry: its own, which refuses.
     expect(await boxFor('preview-p1', async () => true)).toBe(own);
-    expect([BOX_DAY_S, POOL]).toEqual([3600, 3]);
+    expect([BOX_DAY_S, POOL]).toEqual([28_800, 3]);
     expect(at('src/index.ts')).toMatch(/if \(ran >= BOX_DAY_S\) return/);
   });
 
@@ -215,9 +215,9 @@ describe('the last nets: a box stops without the library, and runs at most its d
     expect(ranToday(Date.UTC(2026, 11, 16, 0, 5), 0, Date.UTC(2026, 11, 15, 23, 50))).toBe(300);
   });
 
-  it('a box past its day of running refuses to start: three boxes run at most three hours a day', async () => {
+  it('a box past its day of running refuses to start: three boxes run at most 24 hours a day', async () => {
     const { BOX_DAY_S, POOL } = await import('../../cside/src/pool.js');
-    expect(BOX_DAY_S * POOL).toBeLessThanOrEqual(3 * 3600);
+    expect(BOX_DAY_S * POOL).toBeLessThanOrEqual(24 * 3600);
     const src = at('src/index.ts');
     expect(src).toMatch(/if \(ran >= BOX_DAY_S\) return Response\.json\([^)]*\{ status: 503 \}\);\n\s+try \{\n\s+return await this\.guard\.run/);
     expect(src).toMatch(/override async onStart\(\)/);
