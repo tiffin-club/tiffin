@@ -41,6 +41,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
+import { dropTerms, keepTerms, termsOf } from './terms.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, madeOf } from './origin.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
@@ -465,6 +466,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The datasets it reads (P1-1): left as they were when an update does not name them.
   const reads = datasetsOn(env) ? bindingOf(b.datasets) : undefined;
   if (reads && 'error' in reads) return [reads, 400];
+  const terms = termsOf(b);
+  if ('error' in terms) return [terms, 400];
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -572,6 +575,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (print) await keepPrint(env.DB, was.id, print, Date.now(), likeOf);
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
     const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, deferred, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
+    await keepTerms(env.DB, was.id, terms, Date.now());
     return [{ ...out, ...notice, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
   }
 
@@ -597,6 +601,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const dataSha = await revise(env, id, data, by, now);
   if (b.remix === true) await allowRemix(env.DB, personId, id, true);
   if (print) await keepPrint(env.DB, id, print, now, likeOf);
+  await keepTerms(env.DB, id, terms, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
   await kept(env.DB, tiffin.id, by, now);
@@ -1085,6 +1090,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     ...dropPrints(env.DB, '?', id),
+    dropTerms(env.DB, '?', id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
     // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
@@ -1101,6 +1107,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
+    dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;

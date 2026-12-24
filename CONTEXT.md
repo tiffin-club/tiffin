@@ -343,6 +343,10 @@ what it leaves to go past (`app-shell/src/connector/exemplars.ts`). It is a floo
 it is offered only while the Lounge lists it.
 _Avoid_: template (which is copied), best practice, reference
 
+**Brief**:
+Who a page was made for, in one line its agent wrote at upload (`for_whom`): the reader, the moment, what they leave with. Its owner's own agent alone reads it back; no screen, list or answer to anyone else carries it.
+_Avoid_: persona, target, segment
+
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.

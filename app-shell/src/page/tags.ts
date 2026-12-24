@@ -55,7 +55,7 @@ const asList = (v: unknown): unknown[] => {
 };
 const list = (v: unknown, max: number): string[] => [...new Set(asList(v).map(tidy).filter((s): s is string => Boolean(s)))].slice(0, max);
 
-/** What an upload says about itself: its category (given, or read from its words), its tags and who it is for. */
+/** What an upload says about itself: its category (given, or read from its words), its tags and the moment or need it serves. */
 export type About = { cat: Category; tags?: string[]; aud?: string[] };
 export function aboutOf(b: { category?: unknown; tags?: unknown; audience?: unknown }, title: string, subject?: string | null): About {
   const given0 = list(b.tags, TAGS_MAX), aud = list(b.audience, AUDIENCE_MAX);

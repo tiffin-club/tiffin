@@ -68,6 +68,8 @@ export function Changes({ list, onRestore, going: was = null }: { list: PageVers
   </div>;
 }
 
+/** A price as a reader in the United States reads it, whole where it has no cents; a code no browser knows is said as it is. */
+const priceOf = (n: number, code: string): string => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...(Number.isInteger(n) ? { maximumFractionDigits: 0 } : {}) }).format(n); } catch { return `${code} ${n}`; } };
 const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
 const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
@@ -103,10 +105,14 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllow
       {d.subtitle && <p className="says">{d.subtitle}</p>}
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
+      {d.provenance?.sponsor && <small className="made-by">Sponsored by <span>{d.provenance.sponsor}</span></small>}
+      {d.provenance?.disclosure && <small className="made-by">{d.provenance.disclosure}</small>}
+      {d.commerce && <small className="made-by">{d.commerce.product}{d.commerce.currency ? ` · ${priceOf(d.commerce.price!, d.commerce.currency)}` : ''}{d.commerce.url ? <> · <a href={d.commerce.url} target="_blank" rel="noopener noreferrer nofollow ugc">{new URL(d.commerce.url).hostname}</a></> : null}</small>}
       {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
       {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
+      {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
     {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
