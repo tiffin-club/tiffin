@@ -337,6 +337,12 @@ A page tiffin picked as a starter. A person makes it their own with one tap in P
 `copy_template`: a new page of theirs, which says where it came from. No other page, in the Lounge or not, is copied.
 _Avoid_: starter (in the UI), example, remix (as a noun for the page)
 
+**Exemplar**:
+A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
+what it leaves to go past (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
+it is offered only while the Lounge lists it.
+_Avoid_: template (which is copied), best practice, reference
+
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.

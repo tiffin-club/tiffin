@@ -1,4 +1,5 @@
 import { EMPTY, TAKE_AWAY } from '../make/kept.js';
+import { STUDY_FIRST } from './exemplars.js';
 
 /*
  * What makes a page premium, as an agent is told it before it designs (find_capabilities, kind quality; asked for on
@@ -9,6 +10,7 @@ import { EMPTY, TAKE_AWAY } from '../make/kept.js';
  * Told, never a gate: nothing here refuses a page (CLAUDE.md "Platform promises").
  */
 export const QUALITY_CHAPTER = {
+  first: STUDY_FIRST,
   bar: 'A page is finished when a person would keep it without having asked for one correction. If it reads like a memo it is not there yet, and neither is a moving picture that tells nothing.',
   infographic: [
     'The graphic is the information: take the words away and the figures, their order and their size still say it.',
@@ -54,7 +56,7 @@ export const QUALITY_CHAPTER = {
     'Keep the choice unspoken: a page never says why it was chosen, what is known of the person, or what kind of person they are.',
   ],
   sharpen: { take_away: TAKE_AWAY, empty: EMPTY },
-  see_also: 'kind frame has how people on tiffin read a page (how_people_read). find_in_lounge has works to measure yours against.',
+  see_also: 'kind frame has how people on tiffin read a page (how_people_read).',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
 export const QUALITY_LINE = 'Ask with kind quality, or with about opening "quality:", before you design: what an infographic and its motion are held to, honest scales, what reads as generated, media and its rights, how facts are checked across sources, and where a page leads.';

@@ -132,7 +132,7 @@ export function kindOf(name: unknown): string | null {
 
 const key = (id: string, file: string): string => `pages/${id}/${file}`;
 /** Base64 of bytes, 32 KB at a time: one string per byte (Array.from) held hundreds of MB for a 16 MB file. */
-const base64Of = (b: Uint8Array): string => {
+export const base64Of = (b: Uint8Array): string => {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
