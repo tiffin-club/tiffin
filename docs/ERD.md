@@ -94,6 +94,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 |---|---|---|
 | `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo`, `turn` | a person who joined; `turn`: how their pages turn up and down (NULL: the device's own) |
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
+| `invites` | `email`, `name`, `asked_at`, `state`, `decided_at`, `decided_by` | who asked to be let into a twin from its closed sign-in, one row an address, and the owner's answer on admin.tiffin.club (src/account/auth.ts, admin-worker/) |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, OAuth codes, the keeper's wait after a failure, and `tick:<job>`, the lease one tick holds on a job while it runs (src/run/lease.ts) |
 | `plans` | `person_id`, `sub`, `email`, `sid`, `access_enc`, `refresh_enc`, `expires_at`, `models`, `status`, `use`, `connected_at` | a person's ChatGPT plan, sealed |
 | `hermes_seats` | `hash`, `person_id`, `name`, `seen_at`, `typing_at`, `made_at` | a Hermes Agent connected by QR: its token's hash, the machine's name |

@@ -1,6 +1,7 @@
 import { countryOf, oldEnough, type Born } from './age.js';
 import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
 import { drop, held, hold, take } from './held.js';
+import { invitePage } from '../connector/consent.js';
 import { audit } from '../admin/audit.js';
 import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
@@ -14,7 +15,7 @@ import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
  * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
  * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. */ TWIN_PEOPLE?: string }
+export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -103,15 +104,20 @@ const HANDOFF_S = 60, HANDOFFS_A_MINUTE = 10;
 /** A handoff code is randomId(24), base64url: anything else of another shape opens nothing and is never hashed or looked up. */
 const HANDOFF_CODE = /^[A-Za-z0-9_-]{24,}$/;
 interface Pending { verifier: string; nonce: string; device: string }
+/** Someone Google verified whom a twin does not let in yet, held for this device while they ask: with the ask form's own token. */
+interface Asking { email: string; name: string; csrf: string }
+/** Asks waiting for the owner at once; past it a new one is not kept. */
+const ASK_S = 3600, ASKS_WAITING = 200;
 
 /** Answers the sign-in and account routes; null for anything else. */
 export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff)|api\/(me|age|join|about|auth\/handoff))$/.test(path)) return null;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff|invite)|api\/(me|age|join|about|auth\/handoff))$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
   // A write must come from the app itself: a custom header a form on another site cannot send.
-  if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  // The ask form is a plain page's, with no script to set one: it carries its own token.
+  if (request.method === 'POST' && path !== '/auth/invite' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const had = cookieOf(request, DEV);
   const device = had ?? randomId(18);
   const minted = had ? [] : [bake(DEV, device, 365 * 86_400)];
@@ -128,6 +134,21 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
     }, 200, minted);
+  }
+
+  // A twin's closed sign-in: asking to be let in. Only for the address Google just verified on this device.
+  if (path === '/auth/invite' && isTwin(env)) {
+    const asking = had ? await held<Asking>(db, 'invite:' + had) : null;
+    const again = new Response(null, { status: 303, headers: { location: `${env.APP_ORIGIN}/auth/invite`, 'cache-control': 'no-store' } });
+    if (request.method === 'POST') {
+      const form = await request.formData().catch(() => null);
+      if (!asking || form?.get('csrf') !== asking.csrf) return again;
+      await db.prepare("INSERT INTO invites (email, name, asked_at, state) SELECT ?, ?, ?, 'asked' WHERE (SELECT COUNT(*) FROM invites WHERE state = 'asked') < ? ON CONFLICT (email) DO NOTHING")
+        .bind(asking.email, asking.name, Date.now(), ASKS_WAITING).run();
+      return again;
+    }
+    const row = asking ? await db.prepare('SELECT state FROM invites WHERE email = ?').bind(asking.email).first<{ state: 'asked' | 'approved' | 'rejected' }>() : null;
+    return invitePage(asking, row?.state ?? null, minted);
   }
 
   if (path === '/auth/google/start' && request.method === 'GET') {
@@ -206,7 +227,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     if (!person) return json({ error: 'SIGN_IN' }, 401);
     const to = ((await request.json().catch(() => null)) as { to?: unknown } | null)?.to;
     if (typeof to !== 'string' || !siblingsOf(env).includes(to)) return json({ error: 'NOT_SIBLING' }, 403);
-    if (!twinLets(env, person.email)) return json({ error: 'NOT_INVITED' }, 403);
+    if (!(await letsIn(db, env, person.email))) return json({ error: 'NOT_INVITED' }, 403);
     const now = new Date().toISOString();
     const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(`xauth:${person.id}:${now.slice(11, 16)}`, now.slice(0, 10)).first<{ n: number }>())?.n ?? 0;
     if (n > HANDOFFS_A_MINUTE) return json({ error: 'TOO_MANY' }, 429);
@@ -221,7 +242,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     const code = url.searchParams.get('code') ?? '';
     const rec = HANDOFF_CODE.test(code) ? await take<Handoff>(db, 'xauth:' + await hash(code)) : null;
     const known = rec && rec.to === env.APP_ORIGIN ? await db.prepare('SELECT id, email FROM people WHERE id = ?').bind(rec.person).first<{ id: string; email: string }>() : null;
-    if (!known || !twinLets(env, known.email)) return back(env, 'auth_error=HANDOFF');
+    if (!known || !(await letsIn(db, env, known.email))) return back(env, 'auth_error=HANDOFF');
     return back(env, 'auth=ok', [await signIn(db, known.id)]);
   }
 
@@ -233,17 +254,26 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   return json({ error: 'NOT_FOUND' }, 404);
 }
 
-/** Whether a twin lets this address sign in with Google: anyone while TWIN_PEOPLE is empty; else one on it. Production lets anyone. */
+/** Whether TWIN_PEOPLE lets this address sign in to a twin: anyone while it is empty; else one on it. Production lets anyone. */
 export function twinLets(env: AccountEnv, email: string): boolean {
   if (!isTwin(env)) return true;
   const who = (env.TWIN_PEOPLE ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   return !who.length || who.includes(email.trim().toLowerCase());
 }
 
+/** Whether this address may sign in: TWIN_PEOPLE's, always; else one the owner approved on admin.tiffin.club. */
+export async function letsIn(db: D1Database, env: AccountEnv, email: string): Promise<boolean> {
+  return twinLets(env, email) || Boolean(await db.prepare("SELECT 1 FROM invites WHERE email = ? AND state = 'approved'").bind(email.trim().toLowerCase()).first());
+}
+
 /** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
 async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
   // A twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED), so who signs in there is the owner's list (C1).
-  if (!twinLets(env, claims.email)) return unfinished(db, env, device, 'auth_error=NOT_INVITED');
+  if (!(await letsIn(db, env, claims.email))) {
+    // Where they were going stays held (then:), so once approved the same way in lands there.
+    await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, ASK_S);
+    return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/auth/invite`, 'cache-control': 'no-store' } });
+  }
   const id = 'g_' + claims.sub;
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {

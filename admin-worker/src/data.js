@@ -302,3 +302,11 @@ export async function setKnob(db, key, value, by, now = Date.now(), place = '') 
 
 /** The operators whose addresses are on the whitelist (for the page footer and the appeal's two-person rule). */
 export const adminsOf = (env) => adminEmailsOf(env);
+
+/** Who asked to be let into the twins (app-shell/src/account/auth.ts), those waiting first. */
+export async function invitesOf(db) {
+  const r = await db.prepare("SELECT email, name, asked_at, state, decided_at FROM invites ORDER BY state = 'asked' DESC, COALESCE(decided_at, asked_at) DESC LIMIT 300")
+    .all()
+    .catch(() => null);
+  return (r?.results ?? []).map((x) => ({ email: x.email, name: x.name, askedAt: x.asked_at, state: x.state, decidedAt: x.decided_at }));
+}

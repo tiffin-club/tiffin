@@ -41,7 +41,7 @@ label input:checked{background:#ededed;box-shadow:none}label input:checked::befo
 input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
 .always a{color:#a1a1a6}.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
-button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
+button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.done{height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px rgba(237,237,237,.16);color:#a1a1a6;font-weight:500;font-size:16px}a.disc{text-decoration:none}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
 
 const page = (title: string, body: string, set: string[] = [], more: Record<string, string> = {}): Response => {
@@ -93,16 +93,31 @@ export function connectedPage(app: string, back: URL): Response {
 }
 
 const GOOGLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335"/></svg>';
-/** Why a sign-in on the way here did not finish, as its heading: Google was left, or this twin is for invited people. */
-const FAILED = (why: string): string => (why === 'NOT_INVITED' ? 'This test space is open to invited people only' : 'Google sign-in did not finish');
-
 /**
  * Signed out: one tap to Google, and what the person was doing picks up again right after (`then:`, src/account/auth.ts).
  * Never by way of the app's own front, where nothing says how to go on (owner 2026-12-24). `failed`: they were just there.
  */
 export function signInPage(set: string[], asks = 'Sign in to tiffin to connect', then = 'You’ll come back here to allow it.', failed: string | null = null): Response {
   return page('Sign in to tiffin', `<div class="pair" aria-hidden="true">${TIFFIN}</div>
-<h1>${esc(failed ? FAILED(failed) : asks)}</h1>
+<h1>${esc(failed ? 'Google sign-in did not finish' : asks)}</h1>
 <p>${esc(then)}</p>
 <a class="go" href="/auth/google/start">${GOOGLE}Continue with Google</a>`, set);
+}
+
+const CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/**
+ * A twin's closed sign-in (src/account/auth.ts): who Google said you are, and one button to ask to be let in. Asked,
+ * the button becomes a mark; approved, the way in. `asking` null: the address is no longer held, so Google again.
+ */
+export function invitePage(asking: { email: string; csrf: string } | null, state: 'asked' | 'approved' | 'rejected' | null, set: string[] = []): Response {
+  const go = `<a class="go" href="/auth/google/start">${GOOGLE}Continue with Google</a>`;
+  const act = !asking || state === 'approved' ? go
+    : state === 'asked' ? `<p class="done" role="status">${CHECK}Asked</p>`
+    : state === 'rejected' ? '<p class="done" role="status">Not approved</p>'
+    : `<form method="post" action="/auth/invite"><input type="hidden" name="csrf" value="${esc(asking.csrf)}"><button class="allow">Ask to join</button></form>`;
+  return page('Invite only', `<div class="pair"><a class="disc" href="/" aria-label="tiffin"><img src="/wordmark.png" alt=""></a></div>
+<h1>Invite only</h1>${asking ? `
+<p class="who">${esc(asking.email)}</p>` : ''}
+${act}`, set);
 }

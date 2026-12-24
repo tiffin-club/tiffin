@@ -45,6 +45,25 @@ export async function applyAct(env, actor, b, now = Date.now()) {
   const act = b.act;
   const placeOf = (p) => (p && typeof p.place === 'string' ? p.place : env.PLACE ?? '');
 
+  // Let someone into the twins, or not (app-shell/src/account/auth.ts letsIn). Only an address that asked.
+  if (act === 'invite') {
+    const email = String(b.email ?? '').trim().toLowerCase();
+    if (typeof b.on !== 'boolean') return fail(400, 'BAD_OUTCOME');
+    const was = await db.prepare('SELECT state FROM invites WHERE email = ?').bind(email).first();
+    if (!was) return fail(404, 'NOT_FOUND');
+    const state = b.on ? 'approved' : 'rejected';
+    await db.prepare('UPDATE invites SET state = ?, decided_at = ?, decided_by = ? WHERE email = ?').bind(state, now, actor, email).run();
+    // Taken back: the sign-ins and the AI apps that approval opened end with it.
+    if (was.state === 'approved' && !b.on) {
+      await db.batch([
+        db.prepare('DELETE FROM sessions WHERE person_id IN (SELECT id FROM people WHERE email = ?)').bind(email),
+        db.prepare('DELETE FROM app_tokens WHERE person_id IN (SELECT id FROM people WHERE email = ?)').bind(email),
+      ]);
+    }
+    await audit(db, { actor, role: 'owner_ops', action: 'admin.invite', target: email, before: { state: was.state }, after: { state }, place: env.PLACE ?? '' }, now);
+    return ok({ ok: true });
+  }
+
   if (act === 'decide') {
     const id = String(b.page ?? '');
     const decision = b.decision;

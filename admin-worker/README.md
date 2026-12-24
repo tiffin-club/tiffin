@@ -38,6 +38,7 @@ Lounge/hidden/Trash/taken-down state, pin, starter rank, views (`page_views`), r
 
 | `act` | Body | What it does |
 |---|---|---|
+| `invite` | `{ email, on }` | let someone who asked from a twin's closed sign-in in (`invites.state`), or not; taking an approval back ends their sessions and AI app tokens |
 | `lounge` | `{ page, on }` | out of the Lounge (`lounge_at = NULL`) / back in (`COALESCE(lounge_at, now)`; not when hidden or in Trash) |
 | `trash` | `{ page, on }` | to the Trash (`deleted_at`, `deleted_by = 'admin:<email>'`, takes stand on the next take) / back (`deleted_at = NULL`) |
 | `pin` | `{ page, on }` | pin to the maker's page / unpin (a pin needs the page in the Lounge; the latest 3 pins of a maker stand) |
@@ -57,8 +58,8 @@ written for the staging place (no `hermes:` prefix), exactly as staging's own pa
 - Vars: `ADMIN_EMAILS`, `ACCESS_TEAM_DOMAIN` (`https://<team>.cloudflareaccess.com`), `ACCESS_AUD` (Zero Trust →
   Access → Applications → the admin.tiffin.club application → Overview), `APP_ORIGIN` (twin), `CSIDE_DAY_SECONDS`,
   `MAKES_PER_DAY` (staging's deploy values, so the knobs show what staging runs with).
-- `workers_dev = true`, `preview_urls = false`; custom domain `admin.tiffin.club`. Deploy: `cd admin-worker && wrangler
-  deploy`.
+- `workers_dev = true`, `preview_urls = false`; custom domain `admin.tiffin.club`. Deploy: the staging release (`release.yml`), after it migrates
+  staging's database; by hand, `cd admin-worker && wrangler deploy`.
 
 ## Zero Trust Access
 
