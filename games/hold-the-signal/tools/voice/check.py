@@ -5,7 +5,7 @@ import librosa, soundfile as sf, torch
 from transformers import pipeline
 
 least = float(sys.argv[1]) if len(sys.argv) > 1 else 0.76
-ear = pipeline('automatic-speech-recognition', 'openai/whisper-small', device='cpu', dtype=torch.float32)
+ear = pipeline('automatic-speech-recognition', 'openai/whisper-small', device='cpu', dtype=torch.bfloat16)
 NUM = {'400': '사백', '40m': '사십미터', '2km': '이킬로미터'}
 
 
@@ -19,7 +19,7 @@ def plain(s):
 def hear(takes, ko):
     """what whisper makes of several takes at once"""
     ys = [librosa.resample(x.astype('float32'), orig_sr=sr, target_sr=16000) for x, sr in takes]
-    return [r['text'].strip() for r in ear(ys, batch_size=len(ys), generate_kwargs=dict(language='korean' if ko else 'english', task='transcribe'))]
+    return [r['text'].strip() for r in ear(ys, batch_size=len(ys), generate_kwargs=dict(language='korean' if ko else 'english', task='transcribe', max_new_tokens=48))]
 
 
 def score(x, sr, l, heard):
