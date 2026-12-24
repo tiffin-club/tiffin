@@ -5,7 +5,7 @@ import { MineLead } from './MineLead.js';
 import { dayName } from './dates.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
-import { lineOfCover, pageOfCover } from './mine-open.js';
+import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
 import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
@@ -118,6 +118,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const marked = (list: Card[]): { list: Card[]; start?: number } => { const i = list.findIndex((c) => c.key === mark); return i < 0 ? { list } : { list: list.map((c, j) => (j === i ? { ...c, on: true } : c)), start: i }; };
   const grid = rows.find(([name, list]) => name === open && list.length > SHELF);
   const cover = laid ? covers.find((c) => c.tr === laid) : undefined;
+  /** Mine's tiffins in the order they stand in, for those around the one laid out. */
+  const all = [...shelves.recent, ...shelves.going, ...shelves.all];
   const sent = laid === RECEIVED && received.length > 0;
   const over = Boolean(grid || cover || sent || asked !== null);
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
@@ -138,7 +140,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
       </div>
     </div> : <>{asked === null && empty}{find}</>}
     {grid && <Grid name={grid[0]} {...marked(grid[1])} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
-    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
+    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: all.filter((c) => c.tr !== cover.tr).length, of: (k) => besideOf(all, cover.tr, k).map(card) }} />}
     {sent && <Grid works name="Received" {...marked(received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) })))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
     {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
   </div>;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { cardOf, dotsOf, gridOf, shelvesOf } from '../web/src/shelves.js';
+import { aroundOf, cardOf, dotsOf, gridOf, shelvesOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -69,7 +69,6 @@ describe('a shelf of more than twelve', () => {
   });
   it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
     expect(gridOf(366, 700)).toEqual({ cols: 3, rows: 3 });
-    expect(gridOf(1416, 760)).toEqual({ cols: 8, rows: 2 });
     expect(gridOf(0, 0)).toEqual({ cols: 2, rows: 1 });
   });
   it('turns its pages by a button each, the arrow keys, and Escape goes back to the shelves (a button for every gesture)', () => {
@@ -85,7 +84,6 @@ describe('a shelf of more than twelve', () => {
     // No card taller than its picture's shape: a stretched one cut the picture's sides off.
     expect(cardOf(366, 2, 44)).toBeCloseTo(178 / 0.7 + 44);
     expect(both()).toMatch(/minmax\(0, \$\{cardOf\(size\.w - 24, cols, below\)\}px\)/);
-    expect(gridOf(1416, 760, 3, 44)).toEqual({ cols: 3, rows: 1 });
   });
   // Staging 12-21: the owner's 103 tiffins made 18 pages, and their dots wrapped into three rows that took a row of covers.
   it('keeps its dots on one line: as many as fit, the page shown among them, sliding as the pages turn', () => {
@@ -95,6 +93,51 @@ describe('a shelf of more than twelve', () => {
     expect(dotsOf(3, 1, 8)).toEqual([0, 3]);
     expect(both()).toMatch(/dotsOf\(pages\.length, at, Math\.floor\(size\.w \/ 44\)\)/);
     expect(read('styles.css')).toMatch(/\.mgrid-dots \{[^}]*flex-wrap: nowrap/);
+  });
+});
+
+// Owner 12-24 ("layout of mine is the worst"): on a computer a tiffin of three stood as three posters 461 px wide, an empty band
+// under them and the rest of Mine in a line of 72 px stamps; upright on a tablet over half the screen was empty.
+describe('a tiffin laid out with room to spare', () => {
+  /** What is left empty under the cards, and how much of a picture's foot is cut, for a screen's room. */
+  const fit = (w: number, h: number, n: number) => {
+    const g = aroundOf(w, h, n, 200)!, natural = g.rows * cardOf(w, g.cols, 24) + (g.rows - 1) * 10;
+    return { ...g, left: Math.max(0, h - natural), over: natural / h, small: (w - (g.cols - 1) * 10) / g.cols };
+  };
+  const ROOMS = [[1403, 902], [1896, 994], [2536, 1304], [1256, 554], [1000, 682], [810, 1108], [645, 865]] as const;
+  it('stands its chapters twice as wide and tall as the tiffins around them, and the two fill the screen', () => {
+    for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) {
+      const g = fit(w, h, n), at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`;
+      expect(g.left / h, at).toBeLessThan(0.1);
+      expect(g.over, at).toBeLessThanOrEqual(1.18);
+      expect(g.small, at).toBeGreaterThan(140); expect(g.small, at).toBeLessThanOrEqual(200);
+      // Every chapter whole, and at least two of the others.
+      expect(Math.floor(g.rows / 2) * Math.floor(g.cols / 2), at).toBeGreaterThanOrEqual(n);
+      expect(g.cols * g.rows - 4 * n, at).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('stands more chapters in rows of their own over a line, the others filling the rows under it', () => {
+    for (const [w, h] of ROOMS.filter(([, h]) => h > 600)) for (const n of [4, 5, 6, 8]) {
+      const g = aroundOf(w, h, n, 200), at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`;
+      expect(g, at).not.toBeNull();
+      if (g!.span === 2) continue;
+      expect(g!.own * g!.cols, at).toBeGreaterThanOrEqual(n);
+      expect(g!.rows, at).toBeGreaterThan(g!.own);
+      expect((h - g!.rows * (cardOf(w, g!.cols, 24) + 10)) / h, at).toBeLessThan(0.15);
+    }
+  });
+  it('leaves the phone, a long tiffin and one with none around it to the grid of pages', () => {
+    expect(aroundOf(366, 700, 3, 200)).toBeNull();
+    expect(aroundOf(1403, 902, 46, 200)).toBeNull();
+    expect(aroundOf(1403, 902, 3, 0)).toBeNull();
+  });
+  it('fills a wide screen with whole rows, and stands no card wider than a chapter there', () => {
+    expect(gridOf(1416, 760)).toEqual({ cols: 8, rows: 3 });
+    for (const [w, h] of ROOMS.filter(([w]) => w >= 720)) for (const n of [2, 3, 5]) expect((w - (gridOf(w, h, n, 44).cols - 1) * 10) / gridOf(w, h, n, 44).cols, `${n} on ${w}`).toBeLessThanOrEqual(410);
+  });
+  it('is one layout in Mine and over the page playing, each tiffin around it named and a tap away', () => {
+    expect(read('MineCovers.tsx')).toMatch(/<Laid [^\n]*beside=\{/);
+    expect(read('ChapterSheet.tsx')).toMatch(/<Laid [^\n]*beside=\{/);
   });
 });
 

@@ -1577,6 +1577,17 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
 .mgrid-page > .cover { min-width: 0; }
+/* With room to spare (shelves.ts aroundOf): a few chapters are each two cards wide and two tall and Mine's other tiffins fill the
+   places around them; more chapters keep rows of their own over a line. Every name is one line, so the pictures' feet meet. */
+.mgrid-page[data-around='2'] { grid-auto-flow: row dense; }
+.mgrid-page[data-around='2'] > .cover { grid-area: span 2 / span 2; }
+.mgrid-cut { grid-column: 1 / -1; align-self: center; height: 1px; background: var(--line); }
+.mgrid-beside { display: grid; min-width: 0; min-height: 0; }
+.mgrid-beside > .cover { min-width: 0; }
+.mgrid[data-works] [data-around] .cover-tag { height: 18px; }
+.mgrid[data-works] [data-around] .cover-name { display: block; line-height: 18px; white-space: nowrap; }
+.mgrid[data-works] .mgrid-beside .cover-name { color: var(--t2); }
+.mgrid-page[data-few] { justify-content: center; align-content: center; }
 .mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
 .mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
 .mgrid-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .28); transition: background-color .2s cubic-bezier(0.22, 1, 0.36, 1); }
