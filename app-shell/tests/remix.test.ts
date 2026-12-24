@@ -5,7 +5,7 @@ import { pages } from '../src/page/bundle.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
 import { allowRemix, setStarter, STARTERS_SHOWN } from '../src/page/remix.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * Owner 2026-12-21: a template tiffin picked becomes a person's own page with one tap: its html, files
@@ -40,7 +40,7 @@ async function world() {
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(createHash('sha256').update('tok2tok2tok2tok2').digest('hex'), 'p2', Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
   let n = 0;
-  const one = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  const one = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   // The other person, in the app.
   const two = async (path: string, method = 'GET') => { const r = (await pages(new Request(ORIGIN + path, { method, headers: { cookie: 'tf_sess=tok2tok2tok2tok2', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }), env as never))!; return { status: r.status, body: await r.json() as Record<string, unknown> }; };
   return { one, two, raw, env, kept };

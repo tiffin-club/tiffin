@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SAID, stated } from './floor.js';
 import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
 
@@ -29,7 +30,7 @@ async function world() {
   }
   for (const [t, scope] of [[EDIT, 'pages:create pages:edit'], [OLD, null], [READ, 'pages:create']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', 'pA', 'c_claude', ?, ?)").run(await sha(t), Date.now() + 3_600_000, scope);
   const call = async (token: string, name: string, args: Record<string, unknown>) => {
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), { DB: db, R2: r2, APP_ORIGIN: ORIGIN } as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), { DB: db, R2: r2, APP_ORIGIN: ORIGIN } as never);
     const out = ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
     return { said: out.content[0]!.text, bad: Boolean(out.isError) };
   };
@@ -43,7 +44,7 @@ describe('an app let change pages changes any page of the person\'s', () => {
       expect((await w.call(token, 'set_page_data', { id: 'pg_bygpt', data: { n } })).bad).toBe(false);
       expect(JSON.parse(w.kept.get('pages/pg_bygpt/data.json')!)).toEqual({ n });
     }
-    expect((await w.call(EDIT, 'start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { id: 'pg_bygpt', change_description: 'x' } } })).said).toMatch(/upload_id: up_/);
+    expect((await w.call(EDIT, 'start_page_upload', { kind: 'html', then: { tool: 'update_page', arguments: { ...SAID, id: 'pg_bygpt', change_description: 'x' } } })).said).toMatch(/upload_id: up_/);
     // Past the door: what stops this one is the html it was not given, not who made the page.
     expect((await w.call(EDIT, 'update_page', { id: 'pg_bygpt', change_description: 'x' })).said).not.toMatch(/another|did not let|not yours/i);
     expect((await w.call(EDIT, 'revert_page', { id: 'pg_bygpt', version: 1 })).bad).toBe(false);

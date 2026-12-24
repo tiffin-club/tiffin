@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { finishWith, mcp } from '../src/connector/mcp.js';
+
 import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { polishOf } from '../src/make/polish.js';
 import { howPeopleRead } from '../src/make/kept.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID } from './floor.js';
 
 /*
  * The quiet return (owner 12-21): a connected agent's new page that the phone measured as slop goes back to that agent
@@ -43,7 +44,7 @@ async function world(CSIDE: Fetcher) {
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
   const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, CSIDE };
   let n = 0;
-  const call = async (args: Record<string, unknown>) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name: 'publish_page', arguments: { subject: 'Habits', ...args } } }) }), env as never)).json()) as { result: { isError?: boolean; content: { type: string; text?: string; data?: string }[] } }).result;
+  const call = async (args: Record<string, unknown>) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name: 'publish_page', arguments: { ...SAID, subject: 'Habits', ...args } } }) }), env as never)).json()) as { result: { isError?: boolean; content: { type: string; text?: string; data?: string }[] } }).result;
   const pages = (): number => (raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n;
   return { env, call, pages };
 }
@@ -98,12 +99,12 @@ describe('the quiet return (src/make/polish.ts)', () => {
   it('an upload whose then is sent back tells curl the page is not up, and where to see it', async () => {
     const w = await world(STILL());
     const env = w.env as never;
-    const got = await finishWith(env)('p1', { tool: 'publish_page', args: { subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never);
+    const got = await finishWith(env)('p1', { tool: 'publish_page', args: { ...SAID, subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never);
     expect(got.ok).toBe(false);
     expect(got.said).toMatch(/^Not kept yet\.[\s\S]*at its end: Those pictures are not in this answer: preview_page with the same upload_id/);
     expect(w.pages()).toBe(0);
     // Sent again, it is up.
-    expect((await finishWith(env)('p1', { tool: 'publish_page', args: { subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never)).ok).toBe(true);
+    expect((await finishWith(env)('p1', { tool: 'publish_page', args: { ...SAID, subject: 'Habits', title: 'Morning radio', html: POSTER }, by: 'app:Claude' } as never)).ok).toBe(true);
     expect(w.pages()).toBe(1);
   });
 

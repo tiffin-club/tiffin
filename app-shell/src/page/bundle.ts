@@ -4,7 +4,7 @@ import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
-import { SHARED, copyIdOf, copyTakes, shareCopy } from './copy.js';
+import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
@@ -54,7 +54,7 @@ import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/re
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
-import { metaOf, recordChanger, recordGate, recordReported, reportedOf } from './meta.js';
+import { madeFrom, madeWithOf, metaOf, recordChanger, recordGate, recordReported, reportedOf, type MadeWith } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
@@ -617,7 +617,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (!pic && !shot && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
-  if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model), now).catch(() => undefined);
+  if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model, b.thinking), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
   // Past the day's C-Side budget, also when: the clock's tick plays it once the day has room (src/page/due.ts).
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(deferred ? now : null, id).run().catch(() => undefined);
@@ -708,7 +708,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, u.unchecked && u.deferred ? now : null, id).run().catch(() => undefined);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
-  await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model)).catch(() => undefined);
+  await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model, u.b.thinking)).catch(() => undefined);
   const k = await linkKey(env, id, was.link_gen);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
     version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
@@ -986,11 +986,11 @@ export async function pagesOf(db: D1Database, personId: string, place: string): 
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** When it was sent to the Lounge. */ at: number }[]> {
+export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, t.upkeep, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, t.upkeep, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
   // Its tiffin and when it was made: the app turns a tiffin's Lounge pages as one magazine's chapters, in the order made (web/src/magazine.ts).
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), at: r.lounge_at }));
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
 }
 
 /** A twin's Lounge start (LOUNGE_SINCE, ms): 0 everywhere else, so production lists every page it ever had. */
@@ -1290,7 +1290,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // list shows someone else only those sent to the Lounge (src/page/chapters.ts).
     // Who made it is told where it is already public, in the Lounge (loungePages): a link sent by itself names no one.
     const maker = row.lounge_at ? await env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null;
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}) };
+    // What it was made with is said to whoever it plays for, a copy's by its original.
+    const madeWith = await madeWithOf(env.DB, await originalOf(env.DB, id));
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
     const out = viewer?.id === row.made_by ? await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null;
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: out ? { ...look, hidden: true } : look } : {}) });
@@ -1361,7 +1363,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     const m = await metaOf(env.DB, p.id, id);
     // How it was made is shown to its owner; a model tiffin's own agent used is named to nobody (only a connected app's own report names one).
-    return m ? json({ ...m, models: m.reported ? m.models : [] }) : json({ error: 'NOT_FOUND' }, 404);
+    return m ? json({ ...m, models: m.reported ? m.models : [], thinking: m.reported ? m.thinking : [] }) : json({ error: 'NOT_FOUND' }, 404);
   }
   // The owner has a kept page judged again by the five gates (src/page/audit.ts); nobody else may.
   if (what === 'audit' && method === 'POST') {

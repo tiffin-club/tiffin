@@ -16,6 +16,18 @@ keys. A sign-in or checkout screen drawn as a design still passes the check and 
 
 **Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
 
+## 2026-12-24: an app's upload says its model and thinking level
+
+**Why.** People want to know which model made a work, and how hard it thought.
+
+**What changes.** `publish_page` and `update_page` over MCP (the upload_id and `then` paths too) are refused without
+`model` and `thinking`; "unknown" states either, and an app's name is no model. An app whose tool list is from before
+`thinking` can say both in the page's head instead (`<script type="application/json" id="tiffin-made-with">`), or the
+person refreshes tiffin in the app's connector settings. Both are the agent's own word, shown on the work, not checked.
+
+**Effect.** Uploads and updates from connected apps. A person's own upload, tiffin's own makers and Hermes are not
+asked. Pages already up are unchanged and show what they had.
+
 ## 2026-12-24: a near copy of someone else's work is caught, and a work says who first put it up
 
 **Why.** Proof of origin: the person who made a work should be the one it is known by.
