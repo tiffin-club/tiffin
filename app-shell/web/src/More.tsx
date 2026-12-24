@@ -92,7 +92,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllow
   const [copy, setCopy] = useState<string | null>(null);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
-  const counts = countLine(d), models = madeWith(d.by?.models ?? []);
+  const counts = countLine(d), models = madeWith(d.by?.models ?? [], d.by?.thinking);
   // A page its maker put up themself is "you" to them alone (views are told only to them); to anyone else it names no app.
   const who = d.by && (d.by.source !== 'person' || d.views !== undefined) ? nameOf(d.by.source) : null;
   // Owner 12-21 ("너무 혼잡하고 세련되지 않아", iOS glass): the figures in one row, what is known of the page in one quiet

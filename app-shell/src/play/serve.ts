@@ -3,7 +3,7 @@
  *
  * A page is served with a Content-Security-Policy sandbox and no allow-same-origin, so it runs with no origin of its
  * own: it cannot read the app's cookies or storage, open a window or move the top page. It may load scripts, styles
- * and fonts from a few public libraries, the typefaces the app hosts (src/play/fonts.ts) and its page kit (src/play/microkit.ts), and nothing else it can talk to (no http(s) in connect-src). A link it shows
+ * and fonts from a few public libraries, the typefaces the app hosts (src/play/fonts.ts) and its page kit (src/play/microkit.ts), and nothing else it can talk to (no http(s) in connect-src; no WebRTC, which no policy holds, so the page's first script takes it away: src/play/store.client.js). A link it shows
  * leaves only through the app (src/play/bridge.ts), which is where tiffin keeps the one way out to a store.
  */
 

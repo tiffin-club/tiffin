@@ -3,7 +3,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { liftInline, pages, rooted } from '../src/page/bundle.js';
 import { PIECE } from '../src/page/source.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * Owner 2026-12-21: a page in the person's account can be changed by any app they let, whichever app or model made it, so
@@ -28,7 +28,7 @@ async function world() {
   for (const [t, p, app, scope] of [[GPT, 'pA', 'c_gpt', 'pages:create'], [CLAUDE, 'pA', 'c_claude', 'pages:edit'], [OTHER, 'pB', 'c_claude', null], [JOURNAL, 'pA', 'c_claude', 'journal']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', ?, ?, ?, ?)").run(await sha(t), p, app, Date.now() + 3_600_000, scope);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: SECRET };
   const call = async (token: string, name: string, args: Record<string, unknown>) => {
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never);
     const out = ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
     return { head: out.content[0]!.text, body: out.content[1]?.text ?? '', bad: Boolean(out.isError) };
   };

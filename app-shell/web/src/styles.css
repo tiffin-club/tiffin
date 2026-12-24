@@ -275,7 +275,10 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 56px); max-width: 380px; margin: 0 auto; border-radius: 22px; overflow: hidden; background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; transition: opacity 160ms var(--ease); }
 /* What the work is and who made it, over the ways on: its name, its maker's one line, their name. */
 .place-row { display: flex; height: 44px; }
+.place-made { overflow: hidden; margin: 0; padding: 10px 16px 0; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .72); }
+.place-made:last-child { padding-bottom: 10px; }
 .place-say { padding: 12px 16px 0; }
+.place-made + .place-say { padding-top: 4px; }
 .place-say:last-child { padding-bottom: 12px; }
 .place-say b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 19px; font-weight: 600; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }
 .place-say p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 2px 0 0; font-size: 13px; line-height: 18px; text-wrap: pretty; color: rgba(255, 255, 255, .82); word-break: keep-all; overflow-wrap: break-word; }
@@ -1432,6 +1435,10 @@ body[data-player-full] { overflow: hidden; }
 /* A tap that brings its rail also says what it is. */
 /* The category is a line of its own: the name keeps its two (review 12-23: it was cut after one). */
 .slot[data-hero] .card-name:has(.card-cat) { -webkit-line-clamp: 3; }
+/* What the work was made with (owner 2026-12-24): one quiet line over its name. */
+.slot[data-hero] .card-made { display: block; overflow: hidden; margin-bottom: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .72); }
+.slot[data-hero] .card-name:has(.card-made) { -webkit-line-clamp: 3; }
+.slot[data-hero] .card-name:has(.card-cat):has(.card-made) { -webkit-line-clamp: 4; }
 .slot[data-hero] .card-says { display: block; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(255, 255, 255, .92); }
 .slot[data-hero] .card-name:has(.card-says) { display: block; }
 .slot[data-hero] .card-maker { z-index: 2; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--safe-bottom) + 8px); padding: 2px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }

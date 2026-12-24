@@ -1,3 +1,4 @@
+import { copyMade } from './meta.js';
 import { publishPage, type PageEnv } from './bundle.js';
 import { featRead } from './feat.js';
 import { originalOf } from './copy.js';
@@ -72,5 +73,6 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   }, get, 'person', undefined, await originalOf(env.DB, id));
   if ('error' in out) return [out, status];
   await env.DB.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').bind(await originalOf(env.DB, id), out.id).run();
+  await copyMade(env.DB, await originalOf(env.DB, id), out.id);
   return [{ id: out.id, title: out.title }, 200];
 }

@@ -38,43 +38,68 @@ async function world() {
     publish: (o: Record<string, unknown>) => call('publish_page', { subject: 'Tide tables', title: `Low tide ${++n}`, html: floorPage(`<p>${n}</p>`), ...o }),
     update: (id: string, o: Record<string, unknown>) => call('update_page', { id, html: floorPage(`<p>again ${++n}</p>`), change_description: 'Another line', ...o }),
     row: (id: string) => raw.prepare('SELECT * FROM page_meta WHERE page_id = ?').get(id) as Record<string, unknown>,
+    thinking: (id: string) => JSON.parse((raw.prepare('SELECT thinking FROM page_meta WHERE page_id = ?').get(id) as { thinking: string }).thinking) as string[],
     models: (id: string) => JSON.parse((raw.prepare('SELECT models FROM page_meta WHERE page_id = ?').get(id) as { models: string }).models) as string[],
   };
 }
 
 describe('the model an agent says it is', () => {
-  it('is asked for plainly by publish_page and update_page, and never required', async () => {
+  it('is required by publish_page and update_page, with its thinking level (owner 2026-12-24)', async () => {
     const w = await world(), { tools } = await w.rpc('tools/list', {});
     for (const name of ['publish_page', 'update_page']) {
       const { properties, required } = tools.find((t) => t.name === name)!.inputSchema;
-      expect(properties.model, name).toMatchObject({ type: 'string', description: expect.stringMatching(/Details.*Leave it out if you do not know/) });
-      expect(required).not.toContain('model');
+      for (const k of ['model', 'thinking']) {
+        expect(properties[k], name).toMatchObject({ type: 'string', description: expect.stringMatching(/^Required\..*"unknown" if you do not know it: never guess/) });
+        expect(required, name).toContain(k);
+      }
     }
   });
-  it('is kept as it was said, a setting in brackets and all; in meta too, from an app with an older list', async () => {
+  it('keeps nothing from an upload that does not say both, and says what to send', async () => {
     const w = await world();
-    expect(w.models(await w.publish({ model: 'claude-opus-5-6[1m]' }))).toEqual(['claude-opus-5-6[1m]']);
-    expect(w.models(await w.publish({ meta: { model: 'gpt-5', turns: 3 } }))).toEqual(['gpt-5']);
-    expect(w.models(await w.publish({}))).toEqual([]);
-    expect(w.models(await w.publish({ model: '<b>x</b>' }))).toEqual([]);
+    const send = async (name: string, o: Record<string, unknown>) => w.rpc('tools/call', { name, arguments: { subject: 'Tide tables', title: 'Low tide', html: floorPage('<p>x</p>'), ...o } });
+    for (const [said, lacks] of [[{}, 'model or thinking'], [{ model: 'gpt-5' }, 'thinking'], [{ thinking: 'high' }, 'model'], [{ model: 'ChatGPT', thinking: 'high' }, 'model'], [{ model: '<b>x</b>', thinking: 'high' }, 'model']] as const) {
+      const r = await send('publish_page', said);
+      expect(r.isError, lacks).toBe(true);
+      expect(r.content[0]!.text).toContain(`does not say its ${lacks}.`);
+      expect(r.content[0]!.text).toMatch(/"unknown", never a guess.*tiffin-made-with.*refresh tiffin/s);
+    }
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    const id = await w.publish({ model: 'gpt-5', thinking: 'high' });
+    const r = await send('update_page', { id, change_description: 'Another line' });
+    expect(r.isError).toBe(true);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions').get()).toEqual({ n: 1 });
   });
-  it('joins the page\'s models when another changes it, once, and leaves the rest of its row alone', async () => {
+  it('takes "unknown", a number, meta.model, and the page\'s head from an app with an older list', async () => {
     const w = await world();
-    const id = await w.publish({ model: 'claude-opus-5-6', meta: { turns: 4, tokens_in: 100, tokens_out: 20 } });
+    const a = await w.publish({ model: 'claude-opus-5-6[1m]', thinking: 'high' });
+    expect([w.models(a), w.thinking(a)]).toEqual([['claude-opus-5-6[1m]'], ['high']]);
+    const b = await w.publish({ model: 'unknown', thinking: 'unknown' });
+    expect([w.models(b), w.thinking(b)]).toEqual([['unknown'], ['unknown']]);
+    const c = await w.publish({ meta: { model: 'gpt-5', turns: 3 }, thinking: 32 });
+    expect([w.models(c), w.thinking(c)]).toEqual([['gpt-5'], ['32']]);
+    const head = '<script type="application/json" id="tiffin-made-with">{"model":"gpt-5.2","thinking":"medium"}</script>';
+    const d = await w.publish({ html: floorPage('<p>old list</p>', head) });
+    expect([w.models(d), w.thinking(d)]).toEqual([['gpt-5.2'], ['medium']]);
+    // Read back, the block is not handed on: who changes it says their own.
+    const read = await w.rpc('tools/call', { name: 'get_page_source', arguments: { id: d } });
+    expect(read.content.map((x) => x.text).join('')).not.toContain('tiffin-made-with');
+  });
+  it('joins the page\'s models when another changes it, once each with its latest level, and leaves the rest of its row alone', async () => {
+    const w = await world();
+    const id = await w.publish({ model: 'claude-opus-5-6', thinking: 'high', meta: { turns: 4, tokens_in: 100, tokens_out: 20 } });
     const before = w.row(id);
-    await w.update(id, { model: 'gpt-5' });
-    await w.update(id, { model: 'gpt-5' });
-    await w.update(id, {});
-    expect(w.models(id)).toEqual(['claude-opus-5-6', 'gpt-5']);
+    await w.update(id, { model: 'gpt-5', thinking: 'low' });
+    await w.update(id, { model: 'gpt-5', thinking: 'medium' });
+    expect([w.models(id), w.thinking(id)]).toEqual([['claude-opus-5-6', 'gpt-5'], ['high', 'medium']]);
     // What an update measures again is its own: the gate, and whether a check played it.
-    const same = ({ models: _m, unchecked: _u, look_due: _l, gate: _g, ...rest }: Record<string, unknown>): unknown => rest;
+    const same = ({ models: _m, thinking: _t, unchecked: _u, look_due: _l, gate: _g, ...rest }: Record<string, unknown>): unknown => rest;
     expect(same(w.row(id))).toEqual(same(before));
     expect(w.row(id)).toMatchObject({ turns: 4, tokens_in: 100, tokens_out: 20 });
   });
   it('is not put on a page tiffin\'s own agent made, whose models are named to nobody', async () => {
-    const w = await world(), id = await w.publish({});
-    w.raw.prepare("UPDATE page_meta SET reported = 0, source = 'app' WHERE page_id = ?").run(id);
-    await w.update(id, { model: 'gpt-5' });
-    expect(w.models(id)).toEqual([]);
+    const w = await world(), id = await w.publish({ model: 'unknown', thinking: 'unknown' });
+    w.raw.prepare("UPDATE page_meta SET reported = 0, source = 'app', models = '[]', thinking = NULL WHERE page_id = ?").run(id);
+    await w.update(id, { model: 'gpt-5', thinking: 'high' });
+    expect([w.models(id), w.row(id).thinking]).toEqual([[], null]);
   });
 });

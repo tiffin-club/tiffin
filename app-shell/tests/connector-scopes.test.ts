@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stated } from './floor.js';
 import { mcp } from '../src/connector/mcp.js';
 import { asked, SCOPES } from '../src/connector/oauth.js';
 import { connector } from '../src/connector/routes.js';
@@ -20,7 +21,7 @@ async function world(scope: string | null) {
   const T = 't'.repeat(32);
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', 'pA', 'c_1', ?, ?)").run(await sha(T), Date.now() + 3_600_000, scope);
   return async (name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError?: boolean }> => {
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
     const j = (await r.json()) as { result: { content: { text: string }[]; isError?: boolean } };
     return { text: j.result.content[0]!.text, isError: j.result.isError };
   };
@@ -33,7 +34,7 @@ describe('what an app asks for and what the person ticks', () => {
     expect(asked('journal pages:create nonsense')).toEqual(['pages:create', 'journal']);
   });
   it('shows a box per scope asked, ticked, that the person can untick', async () => {
-    const html = await consentPage({ app: 'Claude', host: 'claude.ai', who: 'a@b.c', csrf: 'x', scopes: ['pages:create', 'journal'] }).text();
+    const html = await consentPage({ app: 'Claude', back: 'https://claude.ai/api/mcp/auth_callback', who: 'a@b.c', csrf: 'x', scopes: ['pages:create', 'journal'] }).text();
     expect([...html.matchAll(/type="checkbox" name="scope" value="([^"]+)" checked/g)].map((m) => m[1])).toEqual(['pages:create', 'journal']);
     expect(html).toContain('It always sees your tiffins and the pages in them');
   });

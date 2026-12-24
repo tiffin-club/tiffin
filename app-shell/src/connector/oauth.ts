@@ -112,7 +112,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
     back.searchParams.set('code', code);
     // A browser's own page is shown that it went through; anything else (a script, an older browser) is sent on at once.
-    return request.headers.get('sec-fetch-dest') === 'document' ? connectedPage(a.name, back) : to(back.toString());
+    return request.headers.get('sec-fetch-dest') === 'document' ? connectedPage(a.name, back, a.redirect) : to(back.toString());
   }
 
   let askId = q.get('ask') ?? '';
@@ -143,7 +143,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
 async function consent(db: D1Database, askId: string, ask: Ask, person: { id: string; email: string }, none = false): Promise<Response> {
   const csrf = randomId(24);
   await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
-  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
+  return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
 }
 
 async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null, step: 'allowed' | 'renewed' = 'renewed'): Promise<Response> {
@@ -196,6 +196,18 @@ export async function bearer(request: Request, db: D1Database, audience: string 
   if (!t) return null;
   const r = await db.prepare("SELECT t.person_id, t.app_id, t.scope FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string; scope: string | null }>();
   return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
+}
+
+/**
+ * Whether an app may still act for a person with no key in hand, as an upload's put_url does (src/connector/uploads.ts).
+ * 'may': it holds a key of theirs that is neither spent nor past its time, it is not switched off, and a key lets it do one
+ * of `need` (none: anything it is connected for). 'gone': it holds no such key at all, as once the person disconnected it
+ * or left tiffin. 'off': it is switched off, or allowed less than `need`; both the person can undo.
+ */
+export async function appMay(db: D1Database, person: string, app: string, need: readonly Scope[], now = Date.now()): Promise<'may' | 'off' | 'gone'> {
+  const rows = (await db.prepare('SELECT t.scope AS scope, EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id) AS off FROM app_tokens t WHERE t.person_id = ? AND t.app_id = ? AND t.used_at IS NULL AND t.expires_at > ?').bind(person, app, now).all<{ scope: string | null; off: number }>()).results ?? [];
+  if (!rows.length) return 'gone';
+  return rows.some((r) => !r.off && (r.scope === null || !need.length || need.some((x) => r.scope!.split(' ').includes(x)))) ? 'may' : 'off';
 }
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), whether it can still renew its access and is switched on, and what they allowed it (`may`; it always reads their tiffins). */

@@ -1,3 +1,4 @@
+import { madeSaid } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { findInLounge } from '../page/find.js';
@@ -9,7 +10,7 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { keepAway, keepStep, type Step } from './doctor.js';
-import { bearer, sha, type Scope } from './oauth.js';
+import { appMay, bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
@@ -57,7 +58,7 @@ import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
 import { HANDOVER, SLOW } from './handover.js';
-import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish } from './uploads.js';
+import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { BEST, FLOOR } from './frame.js';
@@ -142,7 +143,9 @@ const REMIX = { type: 'boolean', description: 'true lets other people copy this 
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
-  model: { type: 'string', maxLength: 80, description: 'The model you are, by the name or id its provider gives it, version and all. The page\'s Details say it was made with it. Leave it out if you do not know' },
+  // Owner 2026-12-24: both required, and shown on the work.
+  model: { type: 'string', maxLength: 80, description: 'Required. The model you are, by the name or id its provider gives it, version and all; not the app\'s name. Shown on the work. "unknown" if you do not know it: never guess' },
+  thinking: { type: 'string', maxLength: 24, description: 'Required. Your thinking (reasoning) level as you were set, such as low, medium, high, max or a number. Shown beside the model. "unknown" if you do not know it: never guess' },
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm and Gaussian splats ply spz splat, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
@@ -242,6 +245,7 @@ const TOOLS = [
       // The Mine redesign (12-21): a card shows its cover whole, and tiffin writes the name under it, never on it.
       cover: PUBLISH_PROPS.cover,
       model: PUBLISH_PROPS.model,
+      thinking: PUBLISH_PROPS.thinking,
       category: PUBLISH_PROPS.category,
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
@@ -266,7 +270,7 @@ const TOOLS = [
           into: { type: 'object', description: 'Where each picked value goes in the page\'s data: {"page data dot path": "picked path"}, at most ten', additionalProperties: { type: 'string' } },
           every: { type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page: seconds between reads while someone watches it (30 at least). tiffin reads the API once for everyone watching, and the page hears each new value with tiffin.live(fn) as fn(data, {set, at}). Leave it out for a page kept daily' },
         }, required: ['url', 'gives', 'pick', 'into'], additionalProperties: false },
-    }, required: ['title'], additionalProperties: false },
+    }, required: ['title', 'model', 'thinking'], additionalProperties: false },
     // Not open-world: the page stays in tiffin, in the person's own Mine. Assets are only fetched in, once.
     annotations: { title: 'Publish a page to my Mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     // The message it answers shows the page itself, for the person who made it (src/connector/card.ts).
@@ -300,10 +304,11 @@ const TOOLS = [
       cover: PUBLISH_PROPS.cover,
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       model: PUBLISH_PROPS.model,
+      thinking: PUBLISH_PROPS.thinking,
       remix: REMIX,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
       for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance,
-    }, required: ['id', 'change_description'], additionalProperties: false },
+    }, required: ['id', 'change_description', 'model', 'thinking'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
   },
@@ -632,10 +637,15 @@ function lacksOf(then: unknown): string[] {
   const { tool, arguments: a } = (then ?? {}) as { tool?: unknown; arguments?: unknown };
   if (!a || typeof a !== 'object') return [];
   const has = (k: string): boolean => { const v = (a as Record<string, unknown>)[k]; return typeof v === 'string' && v.trim() !== ''; };
-  if (tool === 'update_page') return ['id', 'change_description'].filter((k) => !has(k));
-  if (tool === 'publish_page') return [...(has('title') ? [] : ['title']), ...(has('subject') || has('tiffin') || has('take_of') ? [] : ['subject (or tiffin, by its id)'])];
+  const made = madeSaid(a as Record<string, unknown>), unsaid = 'lacks' in made ? made.lacks.map((k) => `${k} ("unknown" if you do not know it)`) : [];
+  if (tool === 'update_page') return [...['id', 'change_description'].filter((k) => !has(k)), ...unsaid];
+  if (tool === 'publish_page') return [...(has('title') ? [] : ['title']), ...(has('subject') || has('tiffin') || has('take_of') ? [] : ['subject (or tiffin, by its id)']), ...unsaid];
   return [];
 }
+
+/** Said back to an upload that states no model or thinking level (owner 2026-12-24). */
+const unstated = (lacks: readonly string[]): string => `Not kept: tiffin shows the model and thinking level a work was made with, and this upload does not say its ${lacks.join(' or ')}. Send it again with model (your provider's name or id for you, with its version; not the app's name) and thinking (your reasoning level, such as low, medium, high or a number). Where you do not know one, send "unknown", never a guess.`
+  + ` If your tool list has no thinking argument, it was read before tiffin asked for it: put <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script> in the html's head, with your own two, and send it again, or ask the person to refresh tiffin in your app's connector settings. An upload already sent is kept for a day.`;
 
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
 const SENT_BACK = 'Not kept yet.';
@@ -651,6 +661,12 @@ const blocked = (host: string, a: Record<string, unknown>): string => {
     + `give the person the file to download and the put_url as a link to tap. It opens a page with one place to put the file${tool ? ', and from there it goes up by itself and opens' : ''}. When they say it is sent, ${tool === 'update_page' ? 'look with list_page_versions' : tool ? 'look with tiffin_pages' : 'call publish_page with this upload_id'}${tool ? `; if it came back, call ${String(tool)} with this upload_id and you are told why` : ''}.`;
 };
 
+/**
+ * A table's entry for a name that came from outside (a call's tool name): its own entry only. A plain object also answers
+ * to constructor, toString, __proto__ and the rest, and that inherited function was read as the entry (a 500, 12-24).
+ */
+const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
+
 /** The argument that names a page, of every tool that acts on one page. */
 const PAGE_ARG: Record<string, string> = {
   update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
@@ -658,7 +674,7 @@ const PAGE_ARG: Record<string, string> = {
 };
 /** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
 async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const arg = PAGE_ARG[name];
+  const arg = own(PAGE_ARG, name);
   return arg && await elsewhere(env.DB!, args[arg], placeOf(env)) ? { ...args, [arg]: '' } : args;
 }
 
@@ -676,10 +692,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const at = { ...env, DB: env.DB!, R2: env.R2 };
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+    const made = madeSaid(up.args);
+    if ('lacks' in made) return text(unstated(made.lacks), true);
     // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
-    const [out] = await updatePage(at, person, String(args.id ?? ''), up.args, get, by);
+    const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made }, get, by);
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
@@ -694,7 +712,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
-    const given = up.args;
+    const made = name === 'publish_page' ? madeSaid(up.args) : null;
+    if (made && 'lacks' in made) return text(unstated(made.lacks), true);
+    const given: Record<string, unknown> = { ...up.args, ...made };
     // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).
     const pipe = name === 'publish_page' ? await pipeAsked(at, person, by, given, get) : null;
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
@@ -756,6 +776,12 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
   if (said.startsWith(SENT_BACK)) return { ok: false, said: `${said}${r.content?.some((c) => c.type === 'image') ? ' Those pictures are not in this answer: preview_page with the same upload_id shows the page.' : ''}` };
   return { ok: !r.isError, said, ...(!r.isError && typeof link === 'string' ? { link } : {}) };
 };
+
+/**
+ * Whether the app that started an upload may still make its call (src/connector/uploads.ts): asked each time its put_url
+ * is opened or given a file, for a put_url is the app's hand with no key in it, and ends when the person ends the app.
+ */
+export const mayStill = (env: McpEnv): May => async (person, app, tool) => appMay(env.DB!, person, app, Object.hasOwn(NEED, tool) ? NEED[tool]! : []);
 
 /** The exemplar a tiffin address plays, where it is one of this host's; undefined for any other page. */
 const exemplarAt = (origin: string, url: unknown): ReturnType<typeof isExemplar> => {
@@ -865,7 +891,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         args = await inPlace(env, String(name), args);
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
-        const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        const short = [String(name), ...(then ? [then] : [])].map((t) => own(NEED, t)).find((need) => need && !need.some((x) => who.scopes.includes(x)));
         if (short) lacks.set(m, short.join(' '));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. They can allow it now at ${origin}/mcp/doctor, with nothing to reconnect: give them that link, and make the same call again once they have.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');

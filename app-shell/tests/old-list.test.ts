@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PIECE } from '../src/page/source.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, SAID, stated } from './floor.js';
 
 /*
  * Owner 2026-12-22: an app that keeps the tool list it read as it connected (ChatGPT, until its person presses Refresh)
@@ -37,7 +37,7 @@ async function world() {
   const call = async (name: string, args: Record<string, unknown>, token = GPT) => {
     const has = OLD[name];
     if (!has || Object.keys(args).some((k) => !has.args.includes(k)) || has.required.some((k) => !(k in args))) throw new Error(`an old list cannot send ${name}(${Object.keys(args)})`);
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never);
     const out = ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
     return { head: out.content[0]!.text, body: out.content[1]?.text ?? '', bad: Boolean(out.isError) };
   };
@@ -155,7 +155,7 @@ describe('a page changed in place from an old list', () => {
     const w = await world(), id = await w.made(html), sent = { tiffin: `${id} update: x`, title: 'Low tide', html: floorPage('<p>other</p>') };
     expect((await w.call('publish_page', sent)).head).toMatch(/did not let this app change pages/);
     expect((await w.call('publish_page', sent, OTHER)).head).toMatch(/Only the person a page was made for can change it/);
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'start_page_upload', arguments: { kind: 'html', then: { tool: 'publish_page', arguments: { tiffin: sent.tiffin, title: 'Low tide' } } } } }) }), w.env as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'start_page_upload', arguments: { kind: 'html', then: { tool: 'publish_page', arguments: { ...SAID, tiffin: sent.tiffin, title: 'Low tide' } } } } }) }), w.env as never);
     expect(JSON.stringify(await r.json())).toMatch(/did not let this app change pages/);
     expect((await w.call('tiffin_pages', { tiffin: id })).body).toBe(html);
   });
@@ -169,7 +169,7 @@ describe('a page changed in place from an old list', () => {
 const REFRESH = 'refresh';
 const SINCE: Record<string, string> = {
   get_page_source: 'tiffin_pages tiffin "pg_..."', 'publish_page.take_of': 'publish_page tiffin "pg_..."',
-  update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)', 'publish_page.model': 'publish_page meta.model',
+  update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)', 'publish_page.model': 'publish_page meta.model', 'publish_page.thinking': 'declared in the head (tiffin-made-with)',
   ...Object.fromEntries(['find_capabilities', 'find_in_lounge', 'copy_template', 'publish_page.lounge', 'publish_page.upload_id', 'publish_page.category', 'publish_page.tags', 'publish_page.audience',
     'publish_page.keep_as_is', 'publish_page.appeal', 'publish_page.private', 'publish_page.remix', 'publish_page.for_whom', 'publish_page.commerce', 'publish_page.provenance', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
     'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note'].map((n) => [n, REFRESH])),
