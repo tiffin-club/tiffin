@@ -34,7 +34,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    edge. A tap opens it in Focus, in the same frame; a scroll, or Tab, goes to the shelves, and the scroll rests on one or the
    other. With none, Mine is its shelves alone, and nothing scrolls down.
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
-   Mine's place. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
+   Mine's place; from 600 px wide, with Mine's other tiffins around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
 3. **Open a page.** A slow press on a card, in the Lounge or the Profile, that breaks through its shield (held about 700 ms until the card sinks a step, entering as the finger lifts; moving first only scrolls, and a quick tap opens the card's menu): the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. While the rail is away a faint `⋯`
@@ -45,7 +45,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    under a last line that brushes them, or, with no room below, each stands up as far as it needs (12-22, `safe.ts` `footAt`; the bridge says where the words are, never what they say).
    Beside `✕` stands the work's place (12-22, `Place.tsx`): its name, its tiffin, 16/40, and a button each way for the sweep at
    the edge. Where a way leads into another tiffin, that tiffin's face is on the button. Its middle lays the tiffin out, with the
-   tiffins beside it along the foot when it plays from Mine. Nothing goes on by itself.
+   tiffins beside it along the foot (around it, from 600 px wide) when it plays from Mine. Nothing goes on by itself.
    The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
    They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
    A page that says it is a game (`tiffin-mode` `play`) has the screen alone while it is played (owner 12-23): the first press or
