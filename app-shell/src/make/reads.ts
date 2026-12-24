@@ -1,5 +1,6 @@
 import { hasPicture } from './polish.js';
 import { TEXT_WALL } from './geometry.js';
+import { blockFaults } from './blocks.js';
 
 /*
  * What preview_page reads of a page's quality before a person has to (2026-12-24). Two lists, kept apart on purpose.
@@ -53,6 +54,9 @@ export function qualityOf(html: string, files: readonly { name: string }[], data
   const basis = BASIS.exec(words);
   add('unspoken_choice', !basis, 'it does not say why it was chosen', `"${basis?.[0].slice(0, 60)}" tells the person why this was chosen or what they are: keep the choice, take the words out`);
   if (PAID.test(all)) add('disclosure', PAID_SAID.test(words), 'a paid link is said to be one', 'a link carries an affiliate mark and nothing says so: say it quietly and plainly beside the link');
+  // Declared components say where a bar starts and where a figure is from; what the page's own code then draws is still the eye's.
+  const lacks = blockFaults(data);
+  if (lacks) add('components', !lacks.length, 'each declared component has its unit, source and scale', lacks.join('; '));
   const full = seen.frames.reduce((a, f) => (f.words.length > a.length ? f.words : a), '');
   return {
     score: { passed: checks.filter((c) => c.ok).length, of: checks.length }, checks,
