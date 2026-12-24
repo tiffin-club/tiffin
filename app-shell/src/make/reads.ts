@@ -1,0 +1,80 @@
+import { hasPicture } from './polish.js';
+import { TEXT_WALL } from './geometry.js';
+
+/*
+ * What preview_page reads of a page's quality before a person has to (2026-12-24). Two lists, kept apart on purpose.
+ *
+ * `checks` is what plain code can measure on the page as sent and as played, each by name, with what was found and what to
+ * do; `score` counts them and nothing more: so many of so many that could be measured, with no weights, since a weight
+ * nobody measured is the invented figure the quality chapter warns of. A check that could not be made is not counted.
+ *
+ * `look_for` is what code cannot tell of a page written freehand (whether a bar starts at zero, whether motion carries
+ * data): the agent has its own frames in the same answer and is asked to look, and it is said that nobody measured it.
+ *
+ * Told to the agent that asked, and to nobody else. It refuses nothing, sends nothing back and is not part of the gate
+ * (src/make/verdict.ts) or of the quiet return (src/make/polish.ts).
+ */
+export interface QualityCheck { name: string; ok: boolean; says: string }
+export interface Quality { score: { passed: number; of: number }; checks: QualityCheck[]; /** Seen, with no verdict: how dense its fullest screen is. */ density: { characters: number; figures: number }; look_for: string[] }
+
+/** The most type sizes any of the exemplars uses (measured on the eight, 12-24: five to eight in seven of them, 15 in one). */
+export const TYPE_SIZES = 15;
+/** Words that tell a person why a page was picked for them, or what kind of person they are. */
+const BASIS = /\b(?:because you(?:'ve| have)? (?:like|liked|love|loved|read|watch|watched|search|searched|follow|bought|viewed|visited)|based on your (?:interests?|history|activity|profile|reading|viewing|browsing|searches|taste|preferences|purchases|age|location)|(?:picked|chosen|selected|recommended|curated|tailored|personali[sz]ed) (?:just |especially )?for you|people like you|as an? (?:\w+ )?(?:man|woman|parent|mother|father|millennial|gen z|investor) (?:like you|in (?:your|his|her) \d0s))\b|(?:회원|고객|당신|님)[^.\n]{0,14}(?:위한|맞춤)[^.\n]{0,6}추천|(?:관심사|검색 기록|시청 기록|구매 이력)(?:를|을|에)?\s*(?:바탕|기반|따라)|맞춤\s*추천/i;
+const PAID = /[?&](?:tag|aff|affid|aff_id|affiliate|affiliate_id|afid)=|utm_medium=affiliate/i;
+const PAID_SAID = /\b(?:ad|ads|advert|advertisement|sponsored|sponsor|affiliate|commission|paid)\b|광고|협찬|제휴|수수료/i;
+const VIDEO = /https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch|shorts)|youtu\.be\/|vimeo\.com\/\d)/i;
+const PHOTO = /\.(?:jpe?g|png|webp|avif|gif|mp4|webm)$/i;
+
+/** The words of the page as a person would read them: its html without scripts and styles, and the words in its data. */
+const wordsOf = (html: string, data: unknown): string => {
+  const said: string[] = [], walk = (v: unknown, depth = 0): void => { if (typeof v === 'string') said.push(v); else if (v && typeof v === 'object' && depth < 12) for (const x of Object.values(v)) walk(x, depth + 1); };
+  walk(data);
+  return html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<[^>]+>/g, ' ') + '\n' + said.join('\n');
+};
+const sizesOf = (html: string): number => new Set([/font-size\s*:\s*([^;}"'!]+)/gi, /\bfont\s*:[^;}"']*?(\d[\w.]*(?:px|rem|em|vw))/gi].flatMap((re) => [...html.matchAll(re)].map((m) => m[1]!.trim().toLowerCase()))).size;
+
+export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean }
+
+export function qualityOf(html: string, files: readonly { name: string }[], data: unknown, seen: Seen): Quality {
+  const checks: QualityCheck[] = [], add = (name: string, ok: boolean, good: string, bad: string): void => { checks.push({ name, ok, says: ok ? good : bad }); };
+  const all = html + '\n' + JSON.stringify(data ?? null), words = [wordsOf(html, data), ...seen.frames.map((f) => f.words)].join('\n');
+  if (seen.measured) add('text', !seen.wall, 'no screen seen is a wall of text', `one screen holds ${seen.wall} (a wall from ${TEXT_WALL} characters): say it with a figure, a picture or a clip, or a screen at a time`);
+  const timed = seen.frames.filter((f) => !f.touch).slice(1).filter((f) => f.moved !== null);
+  if (timed.length) add('motion', timed.some((f) => f.moved! > 0), 'the screen moves by itself', 'nothing moved between the seconds seen: let a quantity, a sequence or a place arrive in motion');
+  const touched = seen.frames.filter((f) => f.touch && f.moved !== null);
+  if (touched.length) add('touch', touched.some((f) => f.moved! > 0.002), 'the screen answers a finger', 'a finger changed nothing on the screen');
+  const photo = files.some((f) => PHOTO.test(f.name)) || /<(?:img|video|picture)\b|data:image\/(?:jpe?g|png|webp|avif)/i.test(html), video = VIDEO.test(all);
+  add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
+  const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
+  add('leads_on', out, 'it links out', 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
+  const n = sizesOf(html);
+  if (n) add('type', n <= TYPE_SIZES, `${n} sizes of type`, `${n} sizes of type are declared, where the strongest works use five to eight: set a scale and keep to it`);
+  const basis = BASIS.exec(words);
+  add('unspoken_choice', !basis, 'it does not say why it was chosen', `"${basis?.[0].slice(0, 60)}" tells the person why this was chosen or what they are: keep the choice, take the words out`);
+  if (PAID.test(all)) add('disclosure', PAID_SAID.test(words), 'a paid link is said to be one', 'a link carries an affiliate mark and nothing says so: say it quietly and plainly beside the link');
+  const full = seen.frames.reduce((a, f) => (f.words.length > a.length ? f.words : a), '');
+  return {
+    score: { passed: checks.filter((c) => c.ok).length, of: checks.length }, checks,
+    density: { characters: full.length, figures: (full.match(/\d[\d.,:]*/g) ?? []).length },
+    look_for: LOOK_FOR,
+  };
+}
+
+/** What only an eye can tell, asked of the agent's own (it has the frames). */
+export const LOOK_FOR: string[] = [
+  'scale: each bar, area and position comes from a number the page holds, starts at zero or says where it starts, and its scale is printed',
+  'motion carries data: what moved between the frames is a quantity, a sequence, a place or a cause, and not decoration',
+  'density: with the words covered, the figures, their order and their size still tell the story',
+  'provenance: each picture, clip and quotation is credited, and what is generated says so',
+  'sureness: where sources conflict, or a thing is not known, the page shows it',
+  'against the work you studied: which of the two would you keep',
+];
+
+/** The same in lines, what to fix first. */
+export const qualitySaid = (q: Quality): string => [
+  `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.`,
+  ...q.checks.filter((c) => !c.ok).map((c) => `- ${c.name}: ${c.says}`),
+  `The fullest screen seen holds ${q.density.characters} characters and ${q.density.figures} figures.`,
+  'Not measured, for your own eye on the frames below:', ...q.look_for.map((l) => `- ${l}`),
+].join('\n');

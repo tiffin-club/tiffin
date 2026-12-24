@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, type Seen } from '../src/make/reads.js';
+import { previewLoad, previewOf } from '../src/page/preview.js';
+import { previewSaid } from '../src/connector/mcp.js';
+
+/*
+ * What preview_page tells an agent of its page's quality (2026-12-24): each check by name, a score that only counts, and
+ * what no code measured said as that. Plumbing: that pages get better for it is seen on real pages, not here.
+ */
+const frame = (words = 'A line', moved: number | null = 0.1, touch = false) => ({ words, moved, touch });
+const seen = (more: Partial<Seen> = {}): Seen => ({ frames: [frame('A line', null), frame(), frame('A line', 0.2, true)], wall: null, measured: true, ...more });
+const good = '<h1 style="font-size:40px">Voices</h1><p style="font-size:16px">Said</p><img src="a.jpg"><a href="https://example.org/story">Source</a>';
+const failed = (html: string, data: unknown = null, s = seen()): string[] => qualityOf(html, [], data, s).checks.filter((c) => !c.ok).map((c) => c.name);
+
+describe('the quality read of a preview', () => {
+  it('passes a page with none of the faults, and counts only what was measured', () => {
+    const q = qualityOf(good, [{ name: 'a.jpg' }], null, seen());
+    expect(q.checks.map((c) => c.name)).toEqual(['text', 'motion', 'touch', 'media', 'leads_on', 'type', 'unspoken_choice']);
+    expect(q.score).toEqual({ passed: 7, of: 7 });
+    const blind = qualityOf(good, [], null, seen({ measured: false, frames: [frame('A line', null)] }));
+    expect(blind.checks.map((c) => c.name)).toEqual(['media', 'leads_on', 'type', 'unspoken_choice']);
+  });
+  it('names each fault', () => {
+    expect(failed(good, null, seen({ wall: '612 characters' }))).toEqual(['text']);
+    expect(failed(good, null, seen({ frames: [frame('A', null), frame('A', 0), frame('A', 0, true)] }))).toEqual(['motion', 'touch']);
+    expect(failed(good.replace('<img src="a.jpg">', '<canvas></canvas>'))).toEqual(['media']);
+    expect(failed(good.replace(/<a .*<\/a>/, ''))).toEqual(['leads_on']);
+    expect(failed(good + `<style>${Array.from({ length: TYPE_SIZES + 1 }, (_, i) => `.t${i}{font-size:${i + 50}px}`).join('')}</style>`)).toEqual(['type']);
+  });
+  it('a clip linked, or kept in the data, is media and a way on', () => {
+    expect(failed('<canvas></canvas>', { next: 'https://www.youtube.com/watch?v=abc' })).toEqual([]);
+  });
+  it('hears a page say why it was chosen, or who it takes the person for, in English and Korean, in the html or the data', () => {
+    for (const w of ['Because you liked Paris', 'Based on your interests', 'Picked for you', 'For people like you', '회원님을 위한 추천', '관심사를 바탕으로 골랐습니다', '맞춤 추천']) {
+      expect(failed(good + `<p>${w}</p>`), w).toEqual(['unspoken_choice']);
+      expect(failed(good, { line: w }), w).toEqual(['unspoken_choice']);
+    }
+    for (const w of ['Based on your answers, the tide is high', 'Because you can hear it', 'A film made for you to touch', '추천 도서']) expect(failed(good + `<p>${w}</p>`), w).toEqual([]);
+    expect(failed(good + '<script>// picked for you</script>')).toEqual([]);
+  });
+  it('asks a paid link to say so, and asks nothing where none is paid', () => {
+    const paid = good + '<a href="https://shop.example/x?tag=ab-20">Buy</a>';
+    expect(failed(paid)).toEqual(['disclosure']);
+    expect(failed(paid + '<small>Affiliate link</small>')).toEqual([]);
+  });
+  it('says what nobody measured, and never puts it in the score', () => {
+    const q = qualityOf(good, [], null, seen()), said = qualitySaid(q);
+    expect(q.look_for).toBe(LOOK_FOR);
+    expect(said).toMatch(/Not measured.*starts at zero.*motion carries data/s);
+    expect(q.checks.map((c) => c.name)).not.toContain('scale');
+  });
+});
+
+describe('in preview_page', () => {
+  it('comes with the frames, and changes nothing of whether publishing would keep the page', () => {
+    const ask = { at: [1.5, 6], touch: null }, { names } = previewLoad(ask);
+    const out = { ok: true, outputs: names.map((n) => (n.includes('shot') ? '/9j/' + 'A'.repeat(40) : n.includes('words') ? 'Picked for you' : n === 'touch0' ? [[1, 1], [9, 9]] : ['geometry', 'voids', 'errs', 'after'].includes(n) ? [] : null)), seen: names.filter((n) => n.includes('shot')).map(() => ({ moved: 0.1, flat: false })) };
+    const v = previewOf('<!doctype html><html><body><canvas></canvas></body></html>', [], ask, names, out)!;
+    expect([v.refused, v.once]).toEqual([null, []]);
+    expect(v.quality.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(['media', 'leads_on', 'unspoken_choice']);
+    expect(v.found.join()).not.toContain('Picked for you');
+    const said = previewSaid(v);
+    expect(said.structuredContent).toMatchObject({ kept: true, quality: { score: v.quality.score } });
+    expect((said.content[0] as { text: string }).text).toContain('Quality, for you alone');
+  });
+});
