@@ -42,8 +42,10 @@ describe('the first step missing', () => {
     ['away', seen({ steps: { allowed: at(1), list: at(2), away: at(3, 'expired') } })],
     ['well', seen({ steps: { allowed: at(1), list: at(2), away: at(3, 'expired'), renewed: at(4), done: at(5) } })],
     ['short', seen({ steps: { allowed: at(1), list: at(2), done: at(3), bad: at(4, 'scope:pages:edit') } })],
-    // Allowed since: no longer short, and not called broken.
-    ['unused', seen({ scopes: 'pages:edit', steps: { allowed: at(1), list: at(2), bad: at(4, 'scope:pages:edit') } })],
+    // Allowed since: no longer short, not called broken, and nothing to connect again, listed or not.
+    ['granted', seen({ scopes: 'pages:edit', steps: { allowed: at(1), bad: at(4, 'scope:pages:edit') } })],
+    ['well', seen({ scopes: 'pages:edit', steps: { allowed: at(1), bad: at(4, 'scope:pages:edit'), done: at(5) } })],
+    ['granted', seen({ scopes: 'pages:edit', steps: { allowed: at(1), list: at(2), bad: at(4, 'scope:pages:edit') } })],
     ['erring', seen({ steps: { allowed: at(1), list: at(2), bad: at(4, 'publish_page') } })],
     ['unasked', seen({ steps: { allowed: at(1) } })],
     ['unasked', seen({ steps: { allowed: at(1), hello: at(2) } })],
@@ -137,6 +139,15 @@ describe('the page a person opens', () => {
     expect(await call('update_page')).not.toMatch(/did not let this app/);
     expect(await call('delete_page')).toMatch(/did not let this app/);
     expect(w.raw.prepare('SELECT person_id AS p, kind, scope FROM app_tokens ORDER BY p, kind').all().map((r) => Object.values(r).join('|'))).toEqual(['pA|access|pages:create pages:edit', 'pA|refresh|pages:create pages:edit', 'pB|access|', 'pB|refresh|']);
+  });
+  it('says Allowed right after, never to connect again', async () => {
+    const w = await world(), t = await w.app('c_1', 'pA', { scope: '' });
+    await w.rpc(t, 'tools/call', { name: 'preview_page', arguments: {} });
+    const html = await (await w.see('pA')).text(), of = (n: string): string => html.match(new RegExp(`name="${n}" value="([^"]+)"`))![1]!;
+    await w.see('pA', { csrf: of('csrf'), app: 'c_1', act: 'allow', scope: of('scope') });
+    const after = await (await w.see('pA')).text();
+    expect(after).toMatch(/<h2>Allowed<\/h2><p>Go back to [^<]+ and ask again\.<\/p>/);
+    expect(after).not.toMatch(/connect it again|class="no"/);
   });
   it('switched off is switched on there', async () => {
     const w = await world(), t = await w.app('c_1', 'pA');
