@@ -8,25 +8,48 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 
 /*
  * Which mark an app wears is decided by where its answers go, never by the name it registered with (backend review
- * 12-21, S1: any app could call itself by a known app's name and wear its mark). Only the hosts those apps were seen
- * returning to on staging are listed, each exactly; an address on the person's own machine is anyone's.
+ * 12-21, S1: any app could call itself by a known app's name and wear its mark). And by the whole callback, never its
+ * host alone (attack test 12-24): registering is open, and on a host many builders share
+ * (chatgpt.com/aip/g-<theirs>/…, oauth-redirect.googleusercontent.com/r/<their project>) the path is the builder's, so
+ * the answer is anyone's. An app is known only by the callback its product documents for its own connector:
+ *   Claude       claude.com/docs/connectors/building/authentication: "register exactly this redirect URI"
+ *   ChatGPT      developers.openai.com/apps-sdk/build/auth: the stable redirect, and the callback-ID-specific one
+ *   Antigravity  antigravity.google/docs/mcp: the app, CLI and IDE; and its Remote Agents
+ * Grok has none here: xAI documents no callback for grok.com's connectors (read 12-24), so it is shown as any app is
+ * until its own is known. An address on the person's own machine is anyone's.
  */
-const VERIFIED: Record<string, keyof typeof MARKS> = {
-  'claude.ai': 'claude',
-  'chatgpt.com': 'openai',
-  'grok.com': 'grok',
-  'antigravity.google': 'gemini',
-  'oauth-redirect.googleusercontent.com': 'gemini',
-  'oauth-redirect-sandbox.googleusercontent.com': 'gemini',
-  'oauth-redirect-test.googleusercontent.com': 'gemini',
-};
+interface Known { mark: keyof typeof MARKS; name: string }
+const CLAUDE: Known = { mark: 'claude', name: 'Claude' }, CHATGPT: Known = { mark: 'openai', name: 'ChatGPT' }, ANTIGRAVITY: Known = { mark: 'gemini', name: 'Antigravity' };
+const KNOWN: readonly [RegExp, Known][] = [
+  [/^https:\/\/claude\.ai\/api\/mcp\/auth_callback$/, CLAUDE],
+  [/^https:\/\/chatgpt\.com\/connector_platform_oauth_redirect$/, CHATGPT],
+  [/^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]{1,128}$/, CHATGPT],
+  [/^https:\/\/antigravity\.google\/oauth-callback$/, ANTIGRAVITY],
+  [/^https:\/\/antigravity\.google\.com\/oauth\/callback$/, ANTIGRAVITY],
+];
 
-/** The mark of the app this host belongs to, when it is one we know; null otherwise. */
-export const verifiedMark = (host: string): keyof typeof MARKS | null => VERIFIED[host.toLowerCase()] ?? null;
+/**
+ * The product a callback belongs to, when it is exactly one that product documents as its own; null otherwise. Taken as
+ * the browser will follow it: https, no port, no name before the host, no query, and the path to the letter.
+ */
+export function knownApp(back: string): Known | null {
+  let u: URL;
+  try { u = new URL(back); } catch { return null; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password || u.search || u.hash || back.includes('?') || back.includes('#')) return null;
+  const at = u.origin + u.pathname;
+  return KNOWN.find(([shape]) => shape.test(at))?.[1] ?? null;
+}
 
-/** The asking app's own mark in one ink, when its host is one we know; its initial otherwise. */
-export function appMark(app: string, host: string): string {
-  const m = verifiedMark(host);
+/** The mark of the app this callback belongs to, when it is one we know; null otherwise. */
+export const verifiedMark = (back: string): keyof typeof MARKS | null => knownApp(back)?.mark ?? null;
+
+/** How an app is called: its product's name when its callback is known, never the name it gave itself; else the host its answers go to. */
+export const appName = (back: string): string => knownApp(back)?.name ?? hostOf(back);
+const hostOf = (back: string): string => { try { return new URL(back).host; } catch { return back; } };
+
+/** The asking app's own mark in one ink, when its callback is one we know; its initial otherwise. */
+export function appMark(app: string, back: string): string {
+  const m = verifiedMark(back);
   return m ? `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${MARKS[m]}"/></svg>` : `<b>${esc(app.slice(0, 1))}</b>`;
 }
 
@@ -34,7 +57,7 @@ const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid
 main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
 .pair{display:flex;align-items:center;gap:12px;margin-bottom:8px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
 .disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}.wire.on{background:#ededed}
-h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}p,label span,h1{text-wrap:pretty}
+h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}p,label span,h1{text-wrap:pretty}h1,p b{overflow-wrap:anywhere}
 fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}.may{padding:8px 0 4px;font-size:13px}
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85858b}
 label input:checked{background:#ededed;box-shadow:none}label input:checked::before{content:"";width:6px;height:12px;margin-top:-3px;border:solid #0f0f10;border-width:0 2px 2px 0;transform:rotate(45deg)}.can{padding:8px 0;color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
@@ -65,13 +88,16 @@ const CAN: Record<string, string> = {
   journal: 'Read and draft your journal',
 };
 
-export function consentPage(p: { app: string; host: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean }): Response {
-  // An app we cannot tell from its host is named by its host, and the name it gave itself is said to be only that.
-  const known = verifiedMark(p.host) !== null;
-  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.host)}</span><span class="wire"></span>${TIFFIN}</div>
-<h1>${p.none ? 'Nothing was ticked' : `${esc(known ? p.app : p.host)} wants to upload to your tiffin`}</h1>${known ? '' : `
+export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean }): Response {
+  // An app we cannot tell from its callback is named by its host, the name it gave itself is said to be only that, and
+  // where its answers go is said in full: on a shared host the path is what tells whose it is.
+  const known = knownApp(p.back), host = hostOf(p.back);
+  let goes = host;
+  if (!known) try { const u = new URL(p.back); goes = u.host + (u.pathname === '/' ? '' : u.pathname); } catch { /* as given */ }
+  return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.back)}</span><span class="wire"></span>${TIFFIN}</div>
+<h1>${p.none ? 'Nothing was ticked' : `${esc(known ? known.name : host)} wants to upload to your tiffin`}</h1>${known ? '' : `
 <p class="who">Unverified app · named “${esc(p.app)}” by whoever registered it</p>`}
-<p>Answers go back to <b>${esc(p.host)}</b>.</p>
+<p>Answers go back to <b>${esc(goes)}</b>.</p>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
 <fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(CAN[x]!)}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`)).join('')}
@@ -85,11 +111,10 @@ const SEEN_S = 1;
  * Allowed: said on tiffin's side, then on to the app with its code (owner 2026-12-24: nobody could tell it had gone
  * through). It goes by itself, by the Refresh header; the button is the same address, for a browser that does not.
  */
-export function connectedPage(app: string, back: URL): Response {
-  const name = verifiedMark(back.host) ? app : back.host;
-  return page('Connected', `<div class="pair" role="img" aria-label="Connected"><span class="disc">${appMark(app, back.host)}</span><span class="wire on"></span>${TIFFIN}</div>
+export function connectedPage(app: string, back: URL, /** The callback as the app registered it; `back` is that with the code. */ registered: string = back.origin + back.pathname): Response {
+  return page('Connected', `<div class="pair" role="img" aria-label="Connected"><span class="disc">${appMark(app, registered)}</span><span class="wire on"></span>${TIFFIN}</div>
 <h1>Connected</h1>
-<a class="go" href="${esc(back.toString())}">Return to ${esc(name)}</a>`, [], { refresh: `${SEEN_S};url=${back.toString()}` });
+<a class="go" href="${esc(back.toString())}">Return to ${esc(appName(registered))}</a>`, [], { refresh: `${SEEN_S};url=${back.toString()}` });
 }
 
 const GOOGLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335"/></svg>';
