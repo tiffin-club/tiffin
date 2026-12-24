@@ -419,8 +419,8 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       if (o > s.maxPx) {
         r *= Math.sqrt(s.maxPx / o);
       }
-      this.outW = Math.max(2, Math.round(t * r));
-      this.outH = Math.max(2, Math.round(e * r));
+      this.outW = Math.max(2, Math.ceil(t * r));
+      this.outH = Math.max(2, Math.ceil(e * r));
       this.r.setSize(this.outW, this.outH, false);
       let a = this.r.domElement;
       a.style.width = t + 'px';
@@ -429,6 +429,16 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       this.cam.aspect = t / e;
       this.asp = t / e;
       this.u.asp.value = t / e;
+    }
+    /** a picture over the whole canvas, cut to fit: what stands there until the scene itself is ready */
+    still(tex) {
+      const m = (this.pic ||= quadMat('varying vec2 vUv; uniform sampler2D t; uniform vec2 k; void main(){ gl_FragColor=vec4(texture2D(t,(vUv-.5)*k+.5).rgb,1.); }', { t: { value: null }, k: { value: new Vector2() } })),
+        a = tex.image.width / tex.image.height / this.asp;
+      m.uniforms.t.value = tex;
+      m.uniforms.k.value.set(Math.min(1, 1 / a), Math.min(1, a));
+      this.q.material = m;
+      this.r.setRenderTarget(null);
+      this.r.render(this.qs, this.qc);
     }
     setDyn(t) {
       this.dyn = t;

@@ -12,7 +12,7 @@ A 3D first person game kept on tiffin as one page. This folder is its source, ap
 The story is seven parts (`STORY.md`), each a page of its own in the same tiffin and each played as someone else. A page keeps its own records, so nothing carries over; who lives is asked at the start of part 7.
 
 1. The drop: Rin, rifle. `src/` as it stands, `dist/`.
-2. **Foam**: Doha, medic, no gun. `src/part2/` over `src/`, `assets2/` beside `assets/`, `dist2/`: `node tools/build.mjs --part 2`.
+2. **Foam**: Doha, medic, no gun. `src/part2/` over `src/`, `assets2/` beside `assets/`, `dist2/`: `node tools/build.mjs --part 2 && python3 tools/fit.py dist2 src/part2/assets.json`. Private in Mine as `pg_1u084g312t344y354i`.
 3. Fire: Ban, flame. 4. Eyes: Sera, spotter. 5. Iron legs: the mechanics. 6. The heron: Marta, pilot. 7. The queen: all of them.
 
 A module of `src/` that also stands in `src/partN/` is taken from there. Who is played is `hero.js`: `game.js` asks it at the seams named in `src/hero.js`; part 1's is `null` and the game is Rin's. Files of `assets/` a part does not need are listed in its `assets.json`.
@@ -35,3 +35,10 @@ Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's h
 - After a bake: `python tools/mend_uv.py <name>...` lays triangles smaller than a texel onto their neighbour's texture (they show as black chips otherwise).
 - The soldier also needs `python tools/tuck.py soldier <soldier_o.webp as baked>` after that, then `python tools/mend_ao.py soldier`: cloth and breastplate end where the shoulder caps begin, so a raised arm pushes nothing through.
 - A bake that ends in `OFF THE TEXTURE` wrote a mesh whose UVs are not the ones it baked; the model would render black.
+
+### Before a page goes up
+
+- tiffin's check plays a page with at most 23,000,000 characters of base64 files (about 17.2 MB). Past that it leaves out the largest files no script names, and the page throws a 404 there. `tools/fit.py` sizes a built part's pictures to that and says OK or TOO MANY. The baked pictures in `assets*/` stay as they are.
+- The zip keeps the `assets/` folder, as the code asks for it, with `cover.webp` beside `index.html`.
+- The check opens the folding phone, the tablet and the web at once with no GPU and looks after about 4 s. `hero.stills` are the title's own frames, put on the canvas while the rest is read; take them again when the title's camera moves.
+- `tools/lighten.mjs` takes triangles out of a model's first level (it needs `meshoptimizer`).

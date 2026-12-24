@@ -7,6 +7,7 @@ import {
   Group,
   HemisphereLight,
   IcosahedronGeometry,
+  LinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -3645,7 +3646,17 @@ addEventListener('tiffinresume', () => {
   held = false;
   if (snd.on) snd.c.resume();
 });
+/** The title's first frame, taken beforehand: it is on the canvas while everything else is read. */
+async function firstFrame() {
+  const [f] = hero.stills.reduce((a, b) => (abs(Math.log(a[1] / gfx.asp)) <= abs(Math.log(b[1] / gfx.asp)) ? a : b)), t = await new TextureLoader().loadAsync('assets/' + f), put = () => busy && gfx.still(t);
+  t.generateMipmaps = false;
+  t.minFilter = LinearFilter;
+  put();
+  addEventListener('resize', put);
+  return () => { removeEventListener('resize', put); t.dispose(); };
+}
 async function boot() {
+  const shown = hero && hero.stills && firstFrame();
   qsel('#ttl h1').textContent = text('title');
   qsel('#ttl p').textContent = text('sub');
   qsel('#boss b').textContent = text('boss');
@@ -3822,6 +3833,8 @@ async function boot() {
   await loadGear();
   queenReady = loadQueen();
   await loadChapter(1);
+  // the scene takes over from its still without a dip to black
+  if (shown) shown.then((off) => off()), (gfx.u.fade.value = 0);
   hud.ttl.classList.remove('wait');
   if (asked) begin(asked);
   requestAnimationFrame(frame);

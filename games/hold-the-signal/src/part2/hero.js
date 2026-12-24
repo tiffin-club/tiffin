@@ -579,6 +579,7 @@ export const hero = {
   amb: (i) => (i === 2 ? 3 : 2),
   // rain on the city, then her own from far off, then the drop turned round: a ship going up
   tune: { 1: 2, 2: 3, 3: 1 },
+  stills: [['still_h.webp', 0.462], ['still_m.webp', 0.69], ['still_w.webp', 1.6]],
   ship: (i, make) => shipAt(i, make),
   load(i) {
     H.tank = 1;
