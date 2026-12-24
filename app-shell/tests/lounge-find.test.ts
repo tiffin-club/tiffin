@@ -122,6 +122,21 @@ describe('the picker in the message', () => {
     // It loads pictures from tiffin and nothing from anywhere else.
     expect((await at(PICK_APP_URI))._meta).toMatchObject({ ui: { csp: { connectDomains: [], resourceDomains: [ORIGIN] } } });
   });
+  it('says ui/initialize in every host, one that also gives window.openai among them', async () => {
+    const w = await world();
+    const read = (await w.ask('resources/read', { uri: PICK_APP_URI })).result.contents![0]!;
+    const script = /<script>([\s\S]*)<\/script>/.exec((read as unknown as { text: string }).text)![1]!;
+    for (const openai of [undefined, { toolOutput: null, theme: 'dark' }]) {
+      const sent: string[] = [];
+      const row = { getBoundingClientRect: () => ({ height: 0 }) };
+      new Function('window', 'document', 'addEventListener', script)(
+        { parent: { postMessage: (m: { method: string }) => sent.push(m.method) }, openai },
+        { getElementById: () => row, documentElement: { setAttribute: () => {} } },
+        () => {},
+      );
+      expect(sent).toEqual(['ui/initialize']);
+    }
+  });
   it('writes what people wrote as text, and sends the page picked by its id and place, never by its title', () => {
     const src = readFileSync(new URL('../src/connector/picker.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
