@@ -252,7 +252,7 @@ var facadeMat = (i) => ({
     'float lk=h1(gI2+7.); totalEmissiveRadiance+=gW*step(.91,lk)*mix(vec3(1.,.62,.28),vec3(.5,.7,1.),step(.965,lk))*.75*(.4+.6*step(.03,fract(uTime*.7+lk*31.)));',
 });
 /** the harbour; `grown`: the same street a night later, longer, and hers */
-async function worldCity(i, t, grown = 0) {
+async function worldCity(i, t, grown = 0, opt = {}) {
   seed = 23;
   let e = {
       group: new Group(),
@@ -417,7 +417,7 @@ async function worldCity(i, t, grown = 0) {
   {
     let y = await loadBin('car'),
       _ = 4.6 / maxW(...y.size),
-      M = [
+      M = (opt.cars || [
         [-13, -24, 0.5],
         [12, -31, -0.7],
         [-9, -52, 1.2],
@@ -425,7 +425,7 @@ async function worldCity(i, t, grown = 0) {
         [-15, 16, 0.2],
         [6, -66, 0.9],
         ...(grown ? [[-14, -84, 2.2], [13, -98, 0.4], [-8, -128, 1.7], [16, -132, 2.8]] : []),
-      ].map(([C, A, R]) => ({
+      ]).map(([C, A, R]) => ({
         x: C,
         y: 0,
         z: A,
@@ -466,36 +466,39 @@ async function worldCity(i, t, grown = 0) {
       k: 0.7,
     });
   e.group.add(fires(p, t));
-  e.rain = new Rain(n.rain);
+  e.rain = new Rain(n.rain, opt.dry);
   e.group.add(e.rain.m);
-  if (grown) addSun(e, v3w(...(e.sunDir = [0.25, 0.42, -0.87])), [1, 0.66, 0.46], 2.4, [0.34, 0.3, 0.32], [0.16, 0.1, 0.08], 1.25, n);
-  else addSun(e, v3w(0.35, 0.75, 0.45), [0.62, 0.72, 0.95], 1.35, [0.3, 0.36, 0.46], [0.16, 0.13, 0.12], 1.5, n);
-  U.uSunDir.value.set(0, 0.12, -1).normalize();
-  if (grown) setFog(0.0105, 0.02, 0, 0.98, [0.085, 0.07, 0.066], [0.42, 0.2, 0.11]);
-  else setFog(0.0075, 0.02, 0, 0.97, [0.085, 0.1, 0.125], [0.3, 0.19, 0.13]);
-  addSky(
-    e,
-    i,
-    grown ? { top: [0.026, 0.022, 0.024], hor: [0.13, 0.085, 0.07], sun: [0.75, 0.3, 0.1], cA: [0.2, 0.13, 0.11], cB: [0.04, 0.03, 0.03], am: 0.86 } : {
-      top: [0.028, 0.036, 0.05],
-      hor: [0.105, 0.115, 0.135],
-      sun: [0.3, 0.14, 0.05],
-      cA: [0.17, 0.19, 0.23],
-      cB: [0.035, 0.042, 0.055],
-      am: 0.86,
-    },
-    t,
-    0.9,
-  );
-  e.grade = {
-    exp: 1.18,
-    bloom: 0.7,
-    vig: 0.62,
-    sat: 0.92,
-    con: 1.1,
-    lift: [0.004, 0.012, 0.024],
-    gain: [1.02, 1, 1],
-  };
+  if (opt.light) opt.light(e, i, t, n);
+  else {
+    if (grown) addSun(e, v3w(...(e.sunDir = [0.25, 0.42, -0.87])), [1, 0.66, 0.46], 2.4, [0.34, 0.3, 0.32], [0.16, 0.1, 0.08], 1.25, n);
+    else addSun(e, v3w(0.35, 0.75, 0.45), [0.62, 0.72, 0.95], 1.35, [0.3, 0.36, 0.46], [0.16, 0.13, 0.12], 1.5, n);
+    U.uSunDir.value.set(0, 0.12, -1).normalize();
+    if (grown) setFog(0.0105, 0.02, 0, 0.98, [0.085, 0.07, 0.066], [0.42, 0.2, 0.11]);
+    else setFog(0.0075, 0.02, 0, 0.97, [0.085, 0.1, 0.125], [0.3, 0.19, 0.13]);
+    addSky(
+      e,
+      i,
+      grown ? { top: [0.026, 0.022, 0.024], hor: [0.13, 0.085, 0.07], sun: [0.75, 0.3, 0.1], cA: [0.2, 0.13, 0.11], cB: [0.04, 0.03, 0.03], am: 0.86 } : {
+        top: [0.028, 0.036, 0.05],
+        hor: [0.105, 0.115, 0.135],
+        sun: [0.3, 0.14, 0.05],
+        cA: [0.17, 0.19, 0.23],
+        cB: [0.035, 0.042, 0.055],
+        am: 0.86,
+      },
+      t,
+      0.9,
+    );
+    e.grade = {
+      exp: 1.18,
+      bloom: 0.7,
+      vig: 0.62,
+      sat: 0.92,
+      con: 1.1,
+      lift: [0.004, 0.012, 0.024],
+      gain: [1.02, 1, 1],
+    };
+  }
   e.gore = [0.13, 0.01, 0.012];
   e.start = [0, 4, 0];
   e.storm = 1;
@@ -782,4 +785,4 @@ async function worldHall(i, t) {
   return e;
 }
 
-export { worldCity, worldHall, loadCNO, loadCN, ormMat, boneGeo, addSun, addSky, setFog };
+export { Rain, box, instances, scanMat, worldCity, worldHall, loadCNO, loadCN, ormMat, boneGeo, addSun, addSky, setFog };

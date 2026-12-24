@@ -68,6 +68,8 @@ export const LINES = {
   lost_doha: ['marta', '도하의 신호가 꺼졌다', "Doha's signal is gone"],
   lost_sera: ['marta', '세라의 신호가 꺼졌다', "Sera's signal is gone"],
 };
+/** whose own ears these are, and the lines that are said in more than one voice */
+export const NEAR = 'rin', TWO = { c4: 1, c8: 1, b13: 1, b17: 1, c16: 1 };
 export const NAMES = {
   rin: ['린', 'Rin'],
   doha: ['도하', 'Doha'],

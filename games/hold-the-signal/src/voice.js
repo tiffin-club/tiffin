@@ -1,8 +1,9 @@
 import { VOICES } from './voices.js';
+import { NEAR, TWO } from './lines.js';
 import { isKO } from './text.js';
 
 /** Spoken lines: one sprite of sound per chapter and tongue, cut by an index, put through what each of them speaks through. */
-const LANG = isKO ? 'ko' : 'en', TWO = { c4: 1, c8: 1, b13: 1, b17: 1, c16: 1 };
+const LANG = isKO ? 'ko' : 'en';
 export class Voice {
   constructor(snd) {
     this.s = snd;
@@ -35,7 +36,7 @@ export class Voice {
     const cut = d.at[TWO[e.key] ? `${e.key}_${e.voice || 'jun'}` : e.key];
     const b = cut && this.buf[d.files[cut[0]]];
     if (!b || !b.duration) return 0;
-    const t = c.currentTime + 0.05, dur = cut[2], out = c.createGain(), nera = e.who === 'nera', jun = e.who === 'jun', near = e.who === 'rin';
+    const t = c.currentTime + 0.05, dur = cut[2], out = c.createGain(), nera = e.who === 'nera', jun = e.who === 'jun', near = e.who === NEAR;
     const f = (type, hz, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = hz; n.Q.value = q; return n; };
     const src = (cents, when, g) => {
       const n = c.createBufferSource(), v = c.createGain();

@@ -659,7 +659,8 @@ function gunPoints(i) {
     eject: n(0.04, 0.08, 0.06),
   };
 }
-function soldierClips(i) {
+/** `more(pose, joints)`: clips another part adds to these; J.wear: what a bone past the arms rides on, where it is not the kit's own place */
+function soldierClips(i, more) {
   let t = gunPoints(i),
     e = vecOf(i.gun),
     n = vec(0, 1, 0),
@@ -694,7 +695,7 @@ function soldierClips(i) {
         );
       }
       // kit rides on the back, whatever the hands hold rides with the gun
-      for (let p = 14; p < f.n; p++) f.G[p].copy(f.G[p < 18 ? 1 : 13]);
+      for (let p = 14; p < f.n; p++) f.G[p].copy(f.G[i.wear ? i.wear[p] ?? 1 : p < 18 ? 1 : 13]);
       for (let [p, y, _] of [
         [0, 'legL', 7],
         [1, 'legR', 10],
@@ -782,7 +783,9 @@ function soldierClips(i) {
         ],
       });
     };
+  if (more && i.wear) return more(s, t);
   return {
+    ...(more ? more(s, t) : {}),
     aim: {
       n: 40,
       dur: 2.6,

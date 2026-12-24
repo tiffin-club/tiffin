@@ -38,6 +38,7 @@ import { cine, cut, frameCine, stepCine } from './cine.js';
 import { CHAPTERS, SET, foesLeft, hall } from './chapters.js';
 import { NAMES } from './lines.js';
 import { sacClips, lurkClips, Quills } from './vesk.js';
+import { hero } from './hero.js';
 import { Fx } from './fx.js';
 
 var { sin: sin, cos: cos, abs: abs, min: min, max: max, PI: PI, exp: exp, hypot: hypot, atan2: atan2, random: rand } = Math,
@@ -307,7 +308,7 @@ function drawHud(i) {
   hud.sh.style.transform = `scaleX(${clamp(rd ? ride.hp / ride.max : player.sh / player.shMax)})`;
   hud.sh.parentNode.className = rd ? 'ride' : '';
   hud.hp.parentNode.className = player.foam > 0 ? 'foam' : '';
-  hud.am.textContent = ride || player.rel > 0 ? '' : player.ammo;
+  hud.am.textContent = hero || ride || player.rel > 0 ? '' : player.ammo;
   hud.mg.style.transform = `scaleX(${ride ? 1 - ride.heat : player.rel > 0 ? 1 - player.rel / player.relT : player.ammo / player.mag})`;
   hud.mg.className = ride && ride.over ? 'over' : '';
   hud.hud.classList.toggle('riding', !!ride);
@@ -320,7 +321,8 @@ function drawHud(i) {
   qsel('#bo').className = 'ab' + (player.stim > 0 ? ' hot' : canStim() ? ' rdy' : ' low');
   drawLens(i);
   drawTip(i);
-  drawMates();
+  if (hero) hero.hud(i);
+  else drawMates();
   let t = 7 + player.spread * 90 + player.kick * 12;
   hud.x.style.setProperty('--s', t + 'px');
   hud.x.style.opacity = player.ads > 0.7 || player.sprint > 0.6 ? 0 : 1;
@@ -575,6 +577,7 @@ function sever(i, t, e, n, s = 1) {
 }
 function hurtFoe(i, t, e, n, s, r = {}) {
   if (i.dead || i.st === 'bur') return;
+  if (i.ice) t *= 3;
   let o = i.T;
   t *= e ? e[5] : 1;
   i.hp -= t;
@@ -1068,6 +1071,7 @@ function hurtPlayer(i, t, e) {
 var grid = new Map(),
   gridKey = (i, t) => ((i + 512) >> 1) * 1024 + ((t + 1024) >> 1);
 function updateFoes(i) {
+  let lures = hero ? forts.concat(hero.prey()) : forts;
   grid.clear();
   for (let t of foes) {
     if (t.dead || t.st === 'bur') continue;
@@ -1140,6 +1144,7 @@ function updateFoes(i) {
       e.t += i / s.dur;
       continue;
     }
+    if (hero && hero.foe(e, i)) continue;
     let o = player.p.x,
       a = player.p.z,
       l = player.p.y,
@@ -1159,7 +1164,7 @@ function updateFoes(i) {
         }
       }
     if (e.type !== 'flyer')
-      for (let T of forts)
+      for (let T of lures)
         if (T.lure && !T.down) {
           let D = max(0.5, hypot(T.x - e.x, T.z - e.z) - T.r),
             S = D * T.lure * (e.type === 'brute' ? 0.5 : 1);
@@ -1260,7 +1265,7 @@ function updateFoes(i) {
     }
     let d = f,
       m = u,
-      x = n.sp * (e.crawl ? 0.22 : 1) * (e.type === 'skitter' ? 0.80 + e.sd * 0.52 : 0.9 + e.sd * 0.25) * (e.st === 'stag' ? 0.15 : 1) * (e.slow > 0 ? 0.6 : 1);
+      x = n.sp * (e.crawl ? 0.22 : 1) * (e.type === 'skitter' ? 0.80 + e.sd * 0.52 : 0.9 + e.sd * 0.25) * (e.st === 'stag' ? 0.15 : 1) * (e.slow > 0 ? 0.6 : 1) * (e.goo ? 1 - 0.85 * min(1, e.goo) : 1);
     if (e.type === 'flyer') {
       let T = now * 0.7 + e.sd * 40,
         S = 5.5 + e.sd * 4;
@@ -1353,9 +1358,9 @@ function updateFoes(i) {
         x = 12;
         player.shake = max(player.shake, 0.1 * panOf(e.x, e.z).k);
         // what is welded across the street is what it is for
-        for (let T of forts)
+        for (let T of lures)
           if (T.kind === 'wall' && !T.down && hypot(T.x - e.x, T.z - e.z) < 4.6) {
-            hurtFort(T, 430);
+            hurtMate(T, 430);
             player.shake = max(player.shake, 0.4 * panOf(e.x, e.z).k);
             if (!T.down) {
               e.vx = -d * 9;
@@ -1771,7 +1776,7 @@ function makeSquad(i, t, e, n) {
       stim: 0,
       role: 'grunt',
       // a place left empty is taken by someone without a name
-      ...(s === 2 && alive('doha') ? { id: 'doha', role: 'medic', tank: 1, ox: 2.4, oz: 2.8 } : s === 1 && alive('ban') ? { id: 'ban', role: 'heavy', ox: 3.4, oz: -3.4 } : s === 3 && alive('sera') ? { id: 'sera', role: 'spotter', ox: -4.6, oz: 3.6 } : {}),
+      ...(hero ? hero.cast(s) : s === 2 && alive('doha') ? { id: 'doha', role: 'medic', tank: 1, ox: 2.4, oz: 2.8 } : s === 1 && alive('ban') ? { id: 'ban', role: 'heavy', ox: 3.4, oz: -3.4 } : s === 3 && alive('sera') ? { id: 'sera', role: 'spotter', ox: -4.6, oz: 3.6 } : {}),
     });
   for (let s of squad) s.mask = maskOf(KIT[s.role]);
 }
@@ -1865,6 +1870,7 @@ function lose(e) {
 }
 /** anyone or anything on our side that is struck */
 function hurtMate(t, n) {
+  if (t.chew) return t.chew(n);
   if (t.fort) return hurtFort(t, n);
   if (t.hp <= 0 || t.seat || cine.on) return;
   t.hp -= n * (t.id ? 0.62 : 1);
@@ -1926,6 +1932,7 @@ function updateSquad(i) {
       }
       continue;
     }
+    if (hero && hero.fallen(e, i)) continue;
     if (e.hp <= 0) {
       e.y = world.ground(e.x, e.z);
       e.dead = (e.dead || 0) + i;
@@ -1980,6 +1987,7 @@ function updateSquad(i) {
       u = world.hold + abs(e.oz) * 0.8;
     }
     let d = vec3(f, 0, u);
+    if (hero) hero.post(e, d);
     world.clamp(d);
     if (inShip(e)) {
       d.set(ship.position.x, 0, ship.position.z - 11);
@@ -2236,6 +2244,7 @@ function updatePlayer(i) {
     return;
   }
   let walker = ride && ride.kind === 'walker';
+  if (hero) hero.act(i);
   if (input.strike && player.strikes > 0 && !(aboard && !ride)) {
     // the carrier is asked for the place looked at
     cam.getWorldDirection(aimDir);
@@ -2272,7 +2281,7 @@ function updatePlayer(i) {
     a = -s * t + r * e,
     l = input.sprint && r < -0.4 && !input.fire && player.rel <= 0 && player.ads < 0.3 && !input.ads && player.tired <= 0;
   player.sprint += ((l ? 1 : 0) - player.sprint) * min(1, i * 9);
-  let c = (walker ? 6.4 + 2.6 * player.sprint : 5.6 + 3.4 * player.sprint) * (1 - player.ads * 0.4) * (player.stim > 0 ? STIM.speed : player.tired > 0 ? 0.72 : 1) * (aboard ? 0 : 1);
+  let c = (walker ? 6.4 + 2.6 * player.sprint : 5.6 + 3.4 * player.sprint) * (1 - player.ads * 0.4) * (player.stim > 0 ? STIM.speed : player.tired > 0 ? 0.72 : 1) * (aboard ? 0 : 1) * (hero ? hero.speed() : 1);
   player.v.x += (o * c - player.v.x) * min(1, i * (walker ? 3.4 : 11));
   player.v.z += (a * c - player.v.z) * min(1, i * (walker ? 3.4 : 11));
   if (input.dash && player.dcd <= 0 && !aboard) {
@@ -2525,16 +2534,17 @@ function updateCamera(i) {
     -player.swx - l * 0.55 + c * 0.25 + gp.y * 0.55 - jab * 0.2,
   );
   poseJab();
-  flash.update(i);
-  gunFlash.intensity *= exp(-i * 38);
+  if (hero) hero.pose(i);
+  else flash.update(i);
+  if (gunFlash) gunFlash.intensity *= exp(-i * 38);
   gunHeat.value = player.heat;
   gunCam.aspect = cam.aspect;
   gunCam.fov = h ? 62 : 50;
   gunCam.updateProjectionMatrix();
   gunHand.position.set(-0.03 * l, -l * 0.2, l * 0.27);
   gunHand.visible = !player.shot;
-  gunScene.visible = !player.tp && a < 0.93 && !player.dead && !ride;
-  gfx.u.scope.value = player.tp ? 0 : smooth(0.8, 0.97, a);
+  gunScene.visible = !player.tp && (hero || a < 0.93) && !player.dead && !ride;
+  gfx.u.scope.value = hero || player.tp ? 0 : smooth(0.8, 0.97, a);
   gfx.u.power.value = player.zx;
   gfx.u.eye.value.set(player.swx * 1.1 + gp.y * 0.05, -player.swy * 1.1 + gp.x * 0.16);
   U.uNear.value = gfx.u.scope.value * player.zx;
@@ -2626,6 +2636,7 @@ function clearAll(gone) {
     clearGear();
     noBot();
   } else mendAll();
+  if (hero) hero.clear(gone);
   goal = null;
   goals = [];
   if (world) world.hold = 0;
@@ -2660,7 +2671,8 @@ function respawn() {
   fadeTo = 0;
   aboard = 0;
   beats = CHAPTERS[chapter](world.indoor);
-  if (chapter === 1) {
+  if (hero) hero.respawn(t);
+  else if (chapter === 1) {
     player.p.set(world.cx(t.z + 10), 0, t.z + 10);
     world.clamp(player.p);
   } else if (world.grown) {
@@ -2670,7 +2682,8 @@ function respawn() {
   }
   player.p.y = world.ground(player.p.x, player.p.z);
   player.air = 0;
-  if (world.indoor) {
+  if (hero) enterBeat(i);
+  else if (world.indoor) {
     if (hall.ph < 3) CHAPTERS.seat(9);
     makeSquad(8, 0, 11);
     enterBeat(max(1, i));
@@ -2699,9 +2712,9 @@ async function loadChapter(i, part = 0) {
   }
   chapter = i;
   if (i > 1) await queenReady;
-  world = await (i === 1 ? worldCanyon(gfx, lib.noise) : i === 2 ? worldCity(gfx, lib.noise) : part ? worldHall(gfx, lib.noise) : worldCity(gfx, lib.noise, 1));
+  world = await (hero ? hero.world(i, gfx, lib.noise) : i === 1 ? worldCanyon(gfx, lib.noise) : i === 2 ? worldCity(gfx, lib.noise) : part ? worldHall(gfx, lib.noise) : worldCity(gfx, lib.noise, 1));
   world.grown = i === 3 && !part;
-  world.dust = i === 1 ? [0.27, 0.255, 0.235] : [0.14, 0.15, 0.17];
+  world.dust ||= i === 1 ? [0.27, 0.255, 0.235] : [0.14, 0.15, 0.17];
   scene.add(world.group);
   scene.environment = gunScene.environment = world.env;
   scene.environmentIntensity = world.envK;
@@ -2710,10 +2723,10 @@ async function loadChapter(i, part = 0) {
   gfx.grade(world.grade);
   fx.ground = world.ground;
   fx.gore = world.gore;
-  fx.lit.value.setRGB(...(i === 1 ? [0.95, 0.88, 0.76] : [0.45, 0.52, 0.65]));
-  fx.amb.value.setRGB(...(i === 1 ? [0.30, 0.32, 0.34] : [0.2, 0.24, 0.3]));
+  fx.lit.value.setRGB(...(world.lit ? world.lit : i === 1 ? [0.95, 0.88, 0.76] : [0.45, 0.52, 0.65]));
+  fx.amb.value.setRGB(...(world.amb ? world.amb : i === 1 ? [0.30, 0.32, 0.34] : [0.2, 0.24, 0.3]));
   gunSun.color.copy(world.sun.color);
-  gunSun.intensity = i === 1 ? 3 : 1.7;
+  gunSun.intensity = world.gunK ?? (i === 1 ? 3 : 1.7);
   gunHemi.color.copy(world.hemi.color);
   gunHemi.groundColor.copy(world.hemi.groundColor);
   gunHemi.intensity = world.hemi.intensity * 1.1;
@@ -2758,12 +2771,13 @@ async function loadChapter(i, part = 0) {
       world.group.add(a);
       return a;
     };
-    if (i === 1) {
+    if (hero) ship = hero.ship(i, e);
+    if (!hero && i === 1) {
       ship = e(0, 0, 46);
       shuttles = [e(-24, world.ground(-24, 34), 34, 0.4), e(25, world.ground(25, 30), 30, -0.5)];
       world.circles.push([-24, 34, 5], [25, 30, 5]);
     }
-    if (i === 2) {
+    if (!hero && i === 2) {
       shuttles = [-15, 0, 15].map((n) => e(n, 0, 40, PI));
       ship = e(0, 0, 200);
       ship.visible = false;
@@ -2772,7 +2786,7 @@ async function loadChapter(i, part = 0) {
   if (!ship) {
     ship = new Group();
     ship.ramp = new Group();
-    ship.visible = i === 1;
+    ship.visible = !hero && i === 1;
     world.group.add(ship);
   }
   if (!attract && !part) writeStory(i);
@@ -2787,10 +2801,11 @@ async function loadChapter(i, part = 0) {
   player.vy = player.air = 0;
   aboard = 0;
   hall.ph = 1;
+  if (hero) hero.load(i);
   SET[i]();
   beats = CHAPTERS[i](part);
   enterBeat(0);
-  snd.amb(i);
+  snd.amb(hero ? hero.amb(i) : i);
   snd.bpm = i === 3 ? 103 : 162;
   hud.card.innerHTML = `<b>${i}</b><span>${text('c' + i)}</span>`;
   hud.card.className = attract || part ? '' : 'on';
@@ -2820,6 +2835,7 @@ function choose(done) {
   hud.card.querySelectorAll('button').forEach((b, i) => (b.onclick = (e) => (e.stopPropagation(), pickOne(l[i]))));
 }
 function showEnd(good) {
+  if (hero) return hero.end(good);
   story.kills = max(story.kills, player.kills);
   let row = (k, v) => `<li><span>${text(k)}</span><b>${v}</b></li>`;
   hud.card.innerHTML = `<h2>${text(good ? 'endA' : 'endB')}</h2><p>${['rin', ...NAMED].map((n) => (n === 'rin' ? good : alive(n)) ? `<em>${pick(NAMES[n])}</em>` : `<s>${pick(NAMES[n])}</s>`).join('')}</p><ul>${row('ships', `${story.ships} / 3`)}${row('tags', `${story.tags.length} / 5`)}<li><span>${pick(RANK[rank()])}</span><b>${story.kills}</b></li></ul><button id=ag>${text('again')}</button>`;
@@ -2872,7 +2888,7 @@ function updateBeat(i) {
   } else if (e) {
     enterBeat(beat + 1);
   }
-  if (world.storm && (boltT -= i) < 0 && ((boltT = range(4, 11)), (U.uFlash.value = 1), snd.thunder(range(0.5, 1)), chapter === 2)) {
+  if (world.storm && (boltT -= i) < 0 && ((boltT = range(4, 11)), (U.uFlash.value = 1), snd.thunder(range(0.5, 1)), hero || chapter === 2)) {
     let n = range(-120, 120),
       s = -range(90, 200);
     fx.bolt(vec3(n, 130, s), vec3(n + range(-20, 20), 0, s), {
@@ -2938,6 +2954,7 @@ var autoT = 0,
   auto = { choice: 'guard' };
 var mark = null;
 function autopilot(i) {
+  if (hero) return hero.auto(i);
   autoT += i;
   let t = null,
     e = 60;
@@ -3161,7 +3178,7 @@ function setZoom(z) {
   player.zoom = z;
 }
 function toggleScope() {
-  if (aboard || ride || inShip(player.p)) return;
+  if (!hero && (aboard || ride || inShip(player.p))) return;
   input.tog = input.tog || input.hold ? 0 : 1;
   input.hold = 0;
   tipDone('#ba');
@@ -3381,6 +3398,7 @@ document.querySelectorAll('#chs button').forEach((i, t) => {
   });
 });
 function touchAssist(i) {
+  if (hero) return hero.assist(i, TOUCH && !attract && fireTouch, lookTouch || stickTouch);
   if (!(!TOUCH || attract) && !keys.any) {
     cam.getWorldDirection(tmpC);
     let t = raycast(cam.position, tmpC, 70);
@@ -3439,13 +3457,14 @@ function step(i) {
     busy ||
     (slowmo > 0 && ((slowmo -= i), (i *= 0.12)),
     (now += i),
-    attract || simming ? autopilot(i) : ((input.ads = input.hold || input.tog), steerEdge(i), touchAssist(i)),
+    window.__byhand ? 0 : attract || simming ? autopilot(i) : ((input.ads = input.hold || input.tog), steerEdge(i), touchAssist(i)),
     cine.on && still(),
     updatePlayer(i),
     updateCamera(i),
     shotFx && showShot(),
     updateFoes(i),
     updateSquad(i),
+    hero && hero.step(i),
     updateGear(i),
     stepLate(i),
     updateQueen(i),
@@ -3513,7 +3532,8 @@ function draw() {
     crowds[a].begin(cam.position, frustum, o.target.position, t * 1.2);
   }
   for (let a of foes) drawFoe(a);
-  if (chapter === 1 && player.p.z > -430) {
+  if (hero) hero.draw();
+  else if (chapter === 1 && player.p.z > -430) {
     // something the size of a hill walks the cliff top, under the sun, always a stretch further on
     let near = player.p.z > -200,
       w = now * 0.021 + 0.9,
@@ -3575,7 +3595,7 @@ function draw() {
     kinds.soldier.add(J.x, J.y, J.z, 0, 0.1, 0, 1, kinds.soldier.row('float', 0.35), 0, 0, 0, maskOf(KIT.grunt), -1, 0, 0.7);
   }
   if (cine.on && !aboard && !ride && hypot(cam.position.x - player.p.x, cam.position.z - player.p.z) > 1.3)
-    kinds.soldier.add(player.p.x, player.p.y, player.p.z, player.yaw, 0, 0, 1, kinds.soldier.row('aim', now * 0.4), 0, 0, 0, maskOf(KIT.grunt), -1, 0, 0.4);
+    kinds.soldier.add(player.p.x, player.p.y, player.p.z, player.yaw, 0, 0, 1, kinds.soldier.row('aim', now * 0.4), 0, 0, 0, maskOf(hero ? KIT.medic : KIT.grunt), -1, 0, 0.4);
   drawQueen();
   for (let a in crowds) {
     crowds[a].end();
@@ -3748,7 +3768,7 @@ async function boot() {
   });
   let [c, h, f] = await t(
     'soldier',
-    soldierClips,
+    hero ? hero.poses : soldierClips,
     22,
     () => Array.from({ length: 22 }, () => n),
     {
@@ -3768,31 +3788,13 @@ async function boot() {
     let { muzzle, cutter, foam, long } = gunPoints(f);
     crowds.soldier.b.attach = bakeClips(soldierClips(f), 22, { bone: 13, pts: { muzzle, cutter, foam, long } }).attach;
   }
-  let u = await loadBin('gunfp'),
-    d = await loadCNO('gunfp'),
-    m = ormMat(d, { metal: 0.45, glow: 4, heat: gunHeat }),
-    x = ormMat(d, { metal: 0.12, glow: 3 }),
-    y = quality.lodBias ? 1 : 0;
   gun = new Group();
-  // the steel, the hand on the grip, the hand on the guard, the hand that holds the needle
-  gun.add(new Mesh(boneGeo(u, y, [0]), m), new Mesh(boneGeo(u, y, [2]), x));
-  gunHand = new Group();
-  gunHand.add(new Mesh(boneGeo(u, y, [1]), x));
-  gun.add(gunHand);
-  gunScene.add(gun);
-  flash = new MuzzleFlash(GUN.muzzle);
-  gun.add(flash.g);
-  gunFlash = new PointLight(0xffa55a, 0, 2.2, 1.6);
-  gunFlash.position.set(GUN.muzzle[0], GUN.muzzle[1] + 0.03, GUN.muzzle[2] + 0.06);
-  gun.add(gunFlash);
   jabHand = new Group();
-  injector = makeInjector();
-  let g = new Group();
-  g.rotation.set(1.02, 0, -0.62);
-  g.add(new Mesh(boneGeo(u, y, [3]), x), injector.g);
-  jabHand.add(g);
-  jabHand.visible = false;
-  gunScene.add(jabHand);
+  if (hero) {
+    gunHand = new Group();
+    gunScene.add(gun);
+    await hero.boot(t);
+  } else await loadGun();
   gunSun = new DirectionalLight(16777215, 3);
   gunSun.position.set(-0.6, 0.8, 0.5);
   gunHemi = new HemisphereLight(16777215, 4473924, 1);
@@ -3823,6 +3825,32 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 var queenReady;
+/** the carbine, the hands on it, and the hand with the needle */
+async function loadGun() {
+  let u = await loadBin('gunfp'),
+    d = await loadCNO('gunfp'),
+    m = ormMat(d, { metal: 0.45, glow: 4, heat: gunHeat }),
+    x = ormMat(d, { metal: 0.12, glow: 3 }),
+    y = quality.lodBias ? 1 : 0;
+  // the steel, the hand on the grip, the hand on the guard, the hand that holds the needle
+  gun.add(new Mesh(boneGeo(u, y, [0]), m), new Mesh(boneGeo(u, y, [2]), x));
+  gunHand = new Group();
+  gunHand.add(new Mesh(boneGeo(u, y, [1]), x));
+  gun.add(gunHand);
+  gunScene.add(gun);
+  flash = new MuzzleFlash(GUN.muzzle);
+  gun.add(flash.g);
+  gunFlash = new PointLight(0xffa55a, 0, 2.2, 1.6);
+  gunFlash.position.set(GUN.muzzle[0], GUN.muzzle[1] + 0.03, GUN.muzzle[2] + 0.06);
+  gun.add(gunFlash);
+  injector = makeInjector();
+  let g = new Group();
+  g.rotation.set(1.02, 0, -0.62);
+  g.add(new Mesh(boneGeo(u, y, [3]), x), injector.g);
+  jabHand.add(g);
+  jabHand.visible = false;
+  gunScene.add(jabHand);
+}
 window.__g = {
   get crowds() {
     return crowds;
@@ -3890,6 +3918,11 @@ window.__g = {
   },
   keys,
   enter: (i) => {
+    if (hero) {
+      beat = i;
+      before = snapshot();
+      return respawn();
+    }
     clearAll();
     if (i) aboard = 0;
     enterBeat(i);
@@ -3911,4 +3944,4 @@ window.__g = {
 boot().catch((i) => {
   console.error(i);
 });
-export { attract, beatKills, beatT, cam, clearQueue, crowds, dropHorde, explodeAt, floorY, foes, foesNear, fx, gfx, goSlow, growNest, holdThe, hurtFoe, hurtMate, hurtNest, hurtPlayer, input, kinds, launchShuttle, lose, makeSquad, nests, now, objective, panOf, player, quality, queue, quietNow, radio, raycast, resetBeatT, reviveSquad, scene, setAboard, setGoal, setGoals, ship, showEnd, shuttles, simming, snd, spawn, squad, tip, wave, world };
+export { BARREL, KIT, TOUCH, attract, beat, beatKills, beatT, cam, chapter, clearQueue, corpses, crowds, dropHorde, explodeAt, floorY, foes, foesNear, fx, getUp, gfx, goSlow, growNest, gun, gunCam, gunHand, gunPoint, gunScene, holdThe, hurtFoe, hurtMate, hurtNest, hurtPlayer, input, kinds, launchShuttle, lib, loadChapter, lose, makeSquad, maskOf, nests, now, objective, panOf, player, qsel, tipDone, quality, queue, quietNow, radio, raycast, resetBeatT, reviveSquad, scene, setAboard, setClip, setGoal, setGoals, ship, showEnd, shuttles, simming, snd, spawn, squad, tip, wave, world };

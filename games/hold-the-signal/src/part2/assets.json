@@ -1,0 +1,3 @@
+{
+  "drop": ["nera\\..*", "nera_.*", "life\\..*", "life_.*", "gunfp.*", "cliff.*", "rock.*", "sand_.*", "strata_.*", "crack_.*", "creep_.*", "plate_.*", "floor_.*", "music_1.mp3", "music_3.mp3", "say_.*"]
+}

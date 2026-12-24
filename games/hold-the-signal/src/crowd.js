@@ -193,7 +193,7 @@ function crowdMat(i, t, e = {}) {
     beginNormal: 'rig(); vec3 objectNormal=normalize(gI*mat3(gM)*normal);',
     begin: 'vec3 transformed=place(position); vI=vec4(i3.w,i4.w,i0.w,gH);',
     fPars: 'varying vec4 vI; uniform sampler2D tO; uniform float uGlow; vec3 gO;',
-    map: `${e.near ? NEAR : ''} vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; float tv=fract(vI.y*7.13); diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(${e.metal ? '.9+.2*tv' : '.72+.5*tv'}); ${e.near ? 'if(vI.y>.94) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.53,.52)*(.35+3.*dot(diffuseColor.rgb,vec3(.33))),.86);' : ''} ${e.metal ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.86,1.12),step(.72,tv));'} diffuseColor.rgb*=1.-.35*uWet;`,
+    map: `${e.near ? NEAR : ''} vec4 sdc=texture2D(map,vMapUv); gO=texture2D(tO,vMapUv).rgb; float tv=fract(vI.y*7.13); diffuseColor*=sdc; diffuseColor.rgb*=gO.r*(${e.metal ? '.9+.2*tv' : '.72+.5*tv'}); ${e.near ? 'if(vI.y>.94) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.53,.52)*(.35+3.*dot(diffuseColor.rgb,vec3(.33))),.86);' : ''} ${e.metal ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.86,1.12),step(.72,tv));'} ${e.tint || ''} diffuseColor.rgb*=1.-.35*uWet;`,
     rough: 'float roughnessFactor=clamp(.42+.58*gO.g-uWet*.22+min(.4,length(fwidth(vNormal))*.55),.24,1.);',
     emissive: 'totalEmissiveRadiance+=sdc.rgb*gO.b*uGlow; totalEmissiveRadiance+=vec3(1.,.42,.22)*vI.x*(.10+.9*sdc.r);',
     out:
