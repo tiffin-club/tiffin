@@ -100,7 +100,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://staging.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", LOUNGE_SINCE = "1797744000000", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
+vars = { APP_ORIGIN = "https://staging.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", LOUNGE_SINCE = "1797744000000", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "86400", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
 triggers = { crons = ["*/30 * * * *"] }
 
 [[env.staging.ratelimits]]
@@ -157,7 +157,7 @@ account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://hermes.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
+vars = { APP_ORIGIN = "https://hermes.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "86400", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
 # No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
 triggers = { crons = [] }
 
