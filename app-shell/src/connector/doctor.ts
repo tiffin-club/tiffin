@@ -54,7 +54,8 @@ export function diagnose(l: Seen): { state: State; reached: number } {
 }
 
 /** `back`: the callback that says whose app it is (src/connector/consent.ts): one that is not a known product's, when it registered any. */
-interface Link extends Seen { id: string; name: string; host: string; back: string; made: number; scopes: string }
+/** `app`: what it is called; one that came by a pairing line (src/connector/pair.ts) has no callback, and is called as its person's own agent named itself. */
+interface Link extends Seen { id: string; name: string; app: string; paired: boolean; host: string; back: string; made: number; scopes: string }
 const ENDED_KEPT = 30 * 86_400_000;
 
 /** Every connection of this person's at this origin, one per registration, newest first. */
@@ -65,8 +66,8 @@ async function linksOf(db: D1Database, person: string, origin: string, now = Dat
     FROM apps a WHERE a.id IN (SELECT app_id FROM app_tokens WHERE person_id = ?1 AND (audience IS NULL OR audience = ?2) UNION SELECT app_id FROM app_steps WHERE person_id = ?1 AND origin = ?2)
     ORDER BY a.made_at DESC`).bind(person, origin, now).all<{ id: string; name: string; redirects: string; made_at: number; off: number; scope: string | null }>()).results;
   const steps = (await db.prepare('SELECT app_id, step, at, n, note FROM app_steps WHERE person_id = ? AND origin = ?').bind(person, origin).all<Kept & { app_id: string; step: Step }>()).results;
-  return rows.map((r) => { const backs = JSON.parse(r.redirects) as string[], back = backs.find((x) => !knownApp(x)) ?? backs[0] ?? origin; return {
-    id: r.id, name: r.name, host: new URL(back).host, back, made: r.made_at, scopes: r.scope ?? '', live: r.scope !== null, on: !r.off,
+  return rows.map((r) => { const backs = JSON.parse(r.redirects) as string[], back = backs.find((x) => !knownApp(x)) ?? backs[0] ?? origin, paired = !backs.length; return {
+    id: r.id, name: r.name, app: paired ? r.name : appName(back), paired, host: paired ? 'paired' : new URL(back).host, back, made: r.made_at, scopes: r.scope ?? '', live: r.scope !== null, on: !r.off,
     steps: Object.fromEntries(steps.filter((s) => s.app_id === r.id).map(({ step, at, n, note }) => [step, { at, n, note }])) as Seen['steps'],
   }; }).filter((l) => l.live || Math.max(l.made, ...Object.values(l.steps).map((s) => s.at)) > now - ENDED_KEPT);
 }
@@ -76,16 +77,16 @@ const MAY: Record<string, string> = { 'pages:create': 'add pages', 'pages:edit':
 
 /** What is so, and the one thing to do about it. */
 function said(l: Link, state: State): [string, string] {
-  const app = appName(l.back), again = `In ${app}, disconnect tiffin and connect it again.`;
+  const app = l.app, again = l.paired ? `Make a new pairing line in tiffin and paste it to ${app}.` : `In ${app}, disconnect tiffin and connect it again.`;
   // OpenAI's help, "Connecting custom MCP servers in ChatGPT" (read 2026-12-23): a new conversation, @, and per message.
-  const chat = verifiedMark(l.back) === 'openai' ? 'On ChatGPT’s website, start a new chat, type @ and pick tiffin. Pick it again for each request.' : `Start a new chat in ${app} and turn tiffin on in it.`;
+  const chat = l.paired ? again : verifiedMark(l.back) === 'openai' ? 'On ChatGPT’s website, start a new chat, type @ and pick tiffin. Pick it again for each request.' : `Start a new chat in ${app} and turn tiffin on in it.`;
   switch (state) {
     // Never "working": a call that once came through says nothing of the chat in front of them.
     case 'well': return ['Last used', `No tiffin tools in a chat? ${chat}`];
     case 'off': return ['Switched off', ''];
     case 'ended': return ['This connection has ended', again];
     case 'away': return ['Its access ran out and it did not renew', again];
-    case 'unasked': return ['It has not asked for its tools', `${again} ${chat}`];
+    case 'unasked': return ['It has not asked for its tools', l.paired ? again : `${again} ${chat}`];
     case 'unused': return ['It was given its tools and has used none', chat];
     case 'short': return [`It may not ${lacking(l).map((x) => MAY[x]).join(' or ')}`, ''];
     // What it was refused has been allowed since, on this page or as it connected again: nothing to reconnect (12-24).
@@ -122,7 +123,7 @@ function row(l: Link, csrf: string): string {
   const stop = ok || state === 'unknown' || state === 'granted' ? 4 : ['off', 'ended', 'away', 'short', 'erring'].includes(state) ? Math.min(reached, 3) : reached;
   const act = (a: string, cls: string, word: string, scope = ''): string => `<form method="post" action="/mcp/doctor"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}">${scope && `<input type="hidden" name="scope" value="${esc(scope)}">`}<button class="${cls}" name="act" value="${a}">${word}</button></form>`;
   const way = NAMES.map((_, i) => `${i ? `<span${i > Math.min(reached - 1, stop) ? ' class="cut"' : ''}></span>` : ''}<i${i === stop ? ' class="no"' : i >= reached ? ' class="far"' : ''}></i>`).join('');
-  return `<li data-state="${state}"><div class="app">${appMark(l.name, l.back)}<div><h2>${esc(appName(l.back))}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
+  return `<li data-state="${state}"><div class="app">${appMark(l.name, l.back)}<div><h2>${esc(l.app)}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
 <div class="way" role="img" aria-label="${NAMES.map((n, i) => `${n}: ${i < reached && i !== stop ? 'yes' : 'no'}`).join(', ')}">${way}</div>
 <div class="say"><h2>${esc(what)}${ok ? ` <time datetime="${new Date(l.steps.done!.at).toISOString()}"></time>` : ''}</h2>${todo ? `<p>${esc(todo)}</p>` : ''}</div>
 ${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('allow', 'go', `Let it ${more.map((x) => MAY[x]).join(' and ')}`, more.join(' ')) : ''}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;

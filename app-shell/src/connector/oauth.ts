@@ -65,11 +65,14 @@ export function metadata(env: ConnectorEnv): { resource: Record<string, unknown>
   };
 }
 
+/** The name an app gives itself, as it is kept. */
+export const nameOf = (v: unknown): string => (typeof v === 'string' ? v.replace(/[<>"'&]/g, '').trim().slice(0, 60) : '') || 'An AI app';
+
 export async function register(request: Request, db: D1Database): Promise<Response> {
   const body = await request.json().catch(() => null) as { redirect_uris?: unknown; client_name?: unknown } | null;
   const redirects = Array.isArray(body?.redirect_uris) ? body.redirect_uris : [];
   if (!redirects.length || redirects.length > 10 || !redirects.every(goodRedirect)) return fail('invalid_redirect_uri');
-  const name = (typeof body?.client_name === 'string' ? body.client_name.replace(/[<>"'&]/g, '').trim().slice(0, 60) : '') || 'An AI app';
+  const name = nameOf(body?.client_name);
   const id = 'c_' + randomId(16);
   await db.prepare('INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, ?, ?)').bind(id, name, JSON.stringify(redirects), Date.now()).run();
   return json({ client_id: id, client_name: name, redirect_uris: redirects, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }, 201);
@@ -146,7 +149,9 @@ async function consent(db: D1Database, askId: string, ask: Ask, person: { id: st
   return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
 }
 
-async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null, step: 'allowed' | 'renewed' = 'renewed'): Promise<Response> {
+export interface Keys { access_token: string; token_type: 'Bearer'; expires_in: number; refresh_token: string; scope: string }
+/** A new pair of keys for an app, kept as hashes. */
+export async function grant(db: D1Database, app: string, person: string, family: string, now: number, audience: string | null, scope: string | null, step: 'allowed' | 'renewed'): Promise<Keys> {
   const access = randomId(32), refresh = randomId(32);
   await db.batch([
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
@@ -154,7 +159,7 @@ async function issue(db: D1Database, app: string, person: string, family: string
     db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience, scope),
   ]);
   await keepStep(db, { person, app }, audience ?? '', step, '', now);
-  return json({ access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: scope ?? SCOPE });
+  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: scope ?? SCOPE };
 }
 
 /*
@@ -169,7 +174,7 @@ async function rotate(db: D1Database, presented: string, client: string, now: nu
   const hash = await sha(presented);
   // A token of before this has no family: it is given one now, with the pair that replaces it.
   const r = await db.prepare(`UPDATE app_tokens SET used_at = ?, expires_at = MIN(expires_at, ?), family = COALESCE(family, ?) WHERE hash = ? AND kind = 'refresh' AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) AND ${AWAKE} RETURNING person_id, app_id, family, scope`).bind(now, now + USED_KEPT_MS, 'f_' + randomId(16), hash, now, audience, audience).first<{ person_id: string; app_id: string; family: string; scope: string | null }>();
-  if (r) return r.app_id === client ? issue(db, r.app_id, r.person_id, r.family, now, audience, r.scope) : fail('invalid_grant');
+  if (r) return r.app_id === client ? json(await grant(db, r.app_id, r.person_id, r.family, now, audience, r.scope, 'renewed')) : fail('invalid_grant');
   if (await db.prepare(`SELECT 1 FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND app_id = ? AND used_at IS NULL AND expires_at > ? AND (audience IS NULL OR ? IS NULL OR audience = ?) AND NOT ${AWAKE}`).bind(hash, client, now, audience, audience).first()) return fail('access_denied', 403);
   const used = await db.prepare("SELECT person_id, app_id, family, used_at FROM app_tokens WHERE hash = ? AND kind = 'refresh' AND used_at IS NOT NULL AND (audience IS NULL OR ? IS NULL OR audience = ?)").bind(hash, audience, audience).first<{ person_id: string; app_id: string; family: string; used_at: number }>();
   if (used && now - used.used_at > GRACE_MS) {
@@ -187,7 +192,7 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return issue(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '), 'allowed');
+    return json(await grant(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '), 'allowed'));
   }
   if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
