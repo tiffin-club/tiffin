@@ -63,7 +63,7 @@ describe('a page with no picture is never an empty frame', () => {
   it('on the stage and in the Lounge, where its name already stands at the foot, the umbrella turns on it until the page stands', () => {
     expect(src('src/Pages.tsx')).toMatch(/className="wait"[^\n]*\{!current\.cover && !\(swap\?\.id === current\.id \|\| up\) && <Brolly \/>\}/);
     expect(src('src/Strip.tsx')).toMatch(/\{hero && !p\.cover && <Brolly \/>\}/);
-    expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.card > \.brolly \{ display: none; \}/);
+    expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.card > \.brolly, \.mlead-page:has\(> \.card-live\[data-drawn\]\) > \.brolly \{ display: none; \}/);
   });
 });
 
@@ -73,9 +73,17 @@ describe('on a wide screen a phone\'s shot never stands for a wide page', () => 
     return (await sharedShell(src('index.html'), { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database, id, 'https://staging.tiffin.club', '', async () => true))!; };
   it('in the app: the page\'s colour and the umbrella at once, in the middle, and nothing of a phone\'s shape', () => {
     const css = src('src/styles.css');
-    expect(css).toMatch(/\.slot\[data-hero\]\[data-shot\] > \.card, \.pages \.wait\[data-shot\] \{ background-image: none !important; \}/);
-    expect(css).toMatch(/\.still-on \{ right: auto; bottom: auto; left: 50%; top: 46%;[^}]*animation-delay: 300ms; \}/);
+    expect(css).toMatch(/@media \(min-width: 720px\) \{\n  \.pages \.wait\[data-shot\] \{ background-image: none !important; \}/);
+    expect(css).toMatch(/\.still-on \{ right: auto; bottom: auto; left: 50%; top: 46%;[^}]*animation-delay: 300ms; filter: none; \}/);
     expect(css).not.toMatch(/aspect-ratio: 390 \/ 844; translate: -50%/);
+  });
+  // 12-24: Mine's top work had the shot blown up to the window's width.
+  it('in the Lounge and at the top of Mine the same, but only where the work itself comes up', () => {
+    const css = src('src/styles.css'), lead = src('src/MineLead.tsx');
+    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-hero\]\[data-shot\] > \.card, \.mlead-page\[data-shot\] \{ background-image: none !important; \}/);
+    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: reduce\) \{ \.mlead > \.mlead-page \{ background-size: contain;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ :is\(\.slot, \.mlead-page\) > \.still-on, \.mlead-page > \.brolly \{ display: none; \} \}/);
+    expect(lead).toMatch(/\{page\.cover \? null : <Brolly \/>\}/); expect(lead).toMatch(/className="still-on" data-shot=\{isShot\(page\.cover\)/);
   });
   it('by its link: the same, and it fades, for a lid lifts only where the picture is the page\'s own shape', async () => {
     const shot = await by('tiffin-front.jpg'), art = await by('cover.jpg');
@@ -100,7 +108,7 @@ describe('a page that says it is still loading keeps its picture', () => {
   it('over a picture the umbrella is small, at the foot, only once the wait is long, and gone with it', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s both;/);
-    expect(css).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on \{ display: none; \}/);
+    expect(css).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on, \.mlead-page:has\(> \.card-live\[data-drawn\]\) > \.still-on \{ display: none; \}/);
     expect(src('src/Pages.tsx')).toMatch(/\{current\?\.cover && !\(swap\?\.id === current\.id \|\| up\) && <span className="still-on"/);
   });
   it('tiffin\'s own shot of the page stands still, a picture its maker chose comes nearer', () => {
