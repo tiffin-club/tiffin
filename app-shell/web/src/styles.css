@@ -1337,9 +1337,14 @@ body[data-player-full] { overflow: hidden; }
   .leaf-back { background-size: cover; }
   .slot[data-hero] > .card, .pages .wait { background-size: 0 0; overflow: hidden; }
   :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
-  /* The wait lasts until the work itself stands, so the picture is read too, not only its light: upright in the middle, its sides melting
-     into that light, so there is still no phone's shape to change (12-24). */
-  :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 390 / 844; translate: -50%; background: inherit; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); }
+}
+/* tiffin's own shot of a page is a phone's screen, and what comes up here is a wide one: a phone's words in the middle, soft or sharp, are not
+   the work (owner 12-24: "구리구리야"). The page's colour alone, and tiffin's umbrella turning on it at once. */
+@media (min-width: 720px) {
+  .slot[data-hero][data-shot] > .card, .pages .wait[data-shot] { background-image: none !important; }
+  :is(.slot[data-hero][data-shot] > .card, .pages .wait[data-shot])::before { content: none; }
+  .still-on { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; scale: 3.64; animation-delay: 300ms; }
+  .still-on[data-shot] { --say: var(--on-say); --say-ink: var(--on-ink); filter: none; }
 }
 .strip[data-pager] .shelf { display: contents; }
 .strip[data-pager] .shelf-name { display: none; }

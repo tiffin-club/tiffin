@@ -5,6 +5,7 @@
  * Owner 12-11: a link sent from the app showed nothing where it landed.
  */
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
+import { COVER_NAME } from './covers.js';
 
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
@@ -41,10 +42,15 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
     lines.push(`<link rel="preload" as="image" href="${front}">`);
-    // The front is a phone's shot: on a wide screen its light lies over all of it and it stands in the middle, its sides melting into that light, as in the app (styles.css), never a phone's shape that
-    // then turns into a wide page; with less motion it stands at its own shape in the middle, on the page's colour.
-    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening { background-size: 0 0; overflow: hidden; } html[data-arrive='page'] #opening::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); } html[data-arrive='page'] #opening::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 390 / 844; translate: -50%; background: url("${front}") center / cover no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); } } html[data-arrive='page'] #opening img { display: none; } @media (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } html[data-arrive='page'] #opening { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }</style>`);
+    // On a wide screen, as in the app (styles.css): a picture the maker chose lies out of focus over all of it, tiffin's own shot of a phone's
+    // screen is left out, and tiffin's umbrella turns there; with less motion the maker's picture stands at its own shape in the middle.
+    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', shot = r.cover === COVER_NAME, on = "html[data-arrive='page'] #opening";
+    const say = shot && ground.length === 7 ? `--say: ${ground}; --say-ink: ${inkOn(ground)};` : '--say: #8e8e93; --say-ink: #fff;';
+    lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; ${say} } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .brolly { display: none; } }`
+      + (shot ? ` @media (min-width: 720px) { ${on} { background-image: none; } }`
+        : ` @media (min-width: 720px) { ${on} { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { ${on} { background-size: 0 0; overflow: hidden; } ${on}::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); }`
+          + ` } @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } ${on} { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }`) + '</style>');
+    html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);
   }
   // With no front, tiffin's umbrella on its colour, as the app shows it while it waits (web/src/Brolly.ts, styles.css): never a black screen, never its name alone.
   else {

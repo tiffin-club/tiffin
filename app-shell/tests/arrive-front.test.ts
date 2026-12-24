@@ -23,10 +23,10 @@ describe('a link to a page holds its front until the page has drawn', () => {
 
   it('on a wide screen the front stands at its own shape in the middle, on the page\'s colour, not blown up to the width', async () => {
     const html = (await sharedShell(SHELL, db(row('front.jpg')), 'pg_1f655k1g006y3h4v6e', ORIGIN, '', seen))!;
-    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #050403 url\("[^"]+"\) center \/ cover no-repeat; \}/);
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #050403 url\("[^"]+"\) center \/ cover no-repeat; --say: #8e8e93; --say-ink: #fff; \}/);
     expect(html).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-size: contain; \} \}/);
     // Until the page has drawn it lies out of focus over the whole screen (owner 12-23); with less motion it stands whole.
-    expect(html).toMatch(/\(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening \{ background-size: 0 0; overflow: hidden; \} html\[data-arrive='page'\] #opening::before \{[^}]*url\("[^"]+"\) center \/ cover no-repeat; filter: blur\(48px\); \} html\[data-arrive='page'\] #opening::after \{[^}]*\} \}/);
+    expect(html).toMatch(/\(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening \{ background-size: 0 0; overflow: hidden; \} html\[data-arrive='page'\] #opening::before \{[^}]*url\("[^"]+"\) center \/ cover no-repeat; filter: blur\(48px\); \} \}/);
   });
 
   it('a colour that is not a plain hex is not written into the style', async () => {

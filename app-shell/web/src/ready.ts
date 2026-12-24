@@ -27,6 +27,9 @@ export function drawn(said: ReadonlyMap<string, unknown>, id: string, win: unkno
 /** The umbrella's two colours (styles.css .brolly) on a ground of `color`. */
 export const inked = (color: string): Record<string, string> => ({ '--say': color, '--say-ink': inkOn(color) });
 
+/** The same two for the umbrella over a picture tiffin shot: on a wide screen it turns on the page's colour alone (styles.css .still-on[data-shot]). */
+export const onShot = (color: string): Record<string, string> => ({ '--on-say': color, '--on-ink': inkOn(color) });
+
 /** The page's own colour and its picture, where it has one, else the ink tiffin's umbrella turns in on it: no black box and no words. */
 export function waitStyle(p: { color?: string; cover?: string }): { backgroundColor?: string; backgroundImage?: string } {
   return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(p.cover)})` } : p.color ? inked(p.color) : {}) };
