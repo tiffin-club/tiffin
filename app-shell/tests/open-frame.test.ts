@@ -41,6 +41,6 @@ describe('the frame, readable with no tool and no sign-in', () => {
   it('names the place it stands for, and holds nothing of ours: no address, no person, no pull request, no key', () => {
     expect(openText(at)).toMatch(/staging twin: a place to test/);
     expect(openText('https://app.tiffin.club')).not.toMatch(/staging|hermes/);
-    expect(openText(at)).not.toMatch(/@|\bowner\b|#\d|C-Side|Cloudflare|TEST_KEY|undefined|\[object/i);
+    expect(openText(at)).not.toMatch(/@(?!font-face)|\bowner\b|#\d|C-Side|Cloudflare|TEST_KEY|undefined|\[object/i);
   });
 });

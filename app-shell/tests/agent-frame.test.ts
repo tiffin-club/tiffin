@@ -48,6 +48,11 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text.split(line)).toHaveLength(2);
       expect(text.indexOf(line) + line.length).toBeLessThan(CUT);
     }
+    // 12-24: it had grown to 10,895 characters, most of them past the cut. The rest is one call away, and it says so.
+    expect(text.length).toBeLessThan(CUT);
+    expect(text).toMatch(/find_capabilities with kind frame/);
+    const up = JSON.stringify(FRAME.going_up);
+    for (const c of ['zip -qr', 'curl -T', 'tiffin-keep', 'append_page_chunk', 'Pretendard', 'Google Fonts', 'take_of']) expect(up).toContain(c);
   });
   it('names no technique, tool or library: those are find_capabilities\' facts, for the agent to choose from', () => {
     expect(BEST).toMatch(/best work you are capable of today/);
