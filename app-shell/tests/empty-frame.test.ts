@@ -67,19 +67,23 @@ describe('a page with no picture is never an empty frame', () => {
   });
 });
 
-/* Unfolded (12-24): the wait now lasts until the work stands, and a wide screen showed only the picture's blurred light under the work's name. */
-describe('on a wide screen the picture is read while a page loads, not only its light', () => {
-  const upright = /::after \{ content: ''; [^}]*aspect-ratio: 390 \/ 844;[^}]*background-size: cover;[^}]*mask-image: linear-gradient\(90deg, transparent, #000/;
-  it('in the app, on the card and on the wait', () => {
-    const rule = src('src/styles.css').split('\n').find((l) => l.includes("::after { content: ''; position: absolute; top: 0;") && l.includes('.pages .wait:not([data-bare])'));
-    expect(rule).toMatch(upright);
-    expect(rule).toContain('.slot[data-hero]:not([data-bare]) > .card');
+/* Owner 12-24, on a Mac, "구리구리야": a phone's shot of a wide page stood in the middle of the screen, its sides faded, then lifted off a page that looked nothing like it. */
+describe('on a wide screen a phone\'s shot never stands for a wide page', () => {
+  const by = async (cover: string): Promise<string> => { const id = 'pg_1f655k1g006y3h4v6e', row = { id, title: 'A', cover, color: '#102030', made_by: 'p', link_gen: 1, lounge_at: 1, updated_at: 1 };
+    return (await sharedShell(src('index.html'), { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database, id, 'https://staging.tiffin.club', '', async () => true))!; };
+  it('in the app: the page\'s colour and the umbrella at once, in the middle, and nothing of a phone\'s shape', () => {
+    const css = src('src/styles.css');
+    expect(css).toMatch(/\.slot\[data-hero\]\[data-shot\] > \.card, \.pages \.wait\[data-shot\] \{ background-image: none !important; \}/);
+    expect(css).toMatch(/\.still-on \{ right: auto; bottom: auto; left: 50%; top: 46%;[^}]*animation-delay: 300ms; \}/);
+    expect(css).not.toMatch(/aspect-ratio: 390 \/ 844; translate: -50%/);
   });
-  it('and by its link', async () => {
-    const id = 'pg_1f655k1g006y3h4v6e', row = { id, title: 'A', cover: 'cover.jpg', color: '#102030', made_by: 'p', link_gen: 1, lounge_at: 1, updated_at: 1 };
-    const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database;
-    const html = await sharedShell(src('index.html'), db, id, 'https://staging.tiffin.club', '', async () => true);
-    expect(html).toMatch(/#opening::after \{[^}]*aspect-ratio: 390 \/ 844;[^}]*mask-image/);
+  it('by its link: the same, and it fades, for a lid lifts only where the picture is the page\'s own shape', async () => {
+    const shot = await by('tiffin-front.jpg'), art = await by('cover.jpg');
+    expect(shot).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-image: none; \} \}/);
+    expect(shot).toContain('--say: #102030; --say-ink: #fff;'); expect(shot).not.toContain('blur(48px)'); expect(shot).not.toContain('nearer 12s');
+    expect(art).toContain('blur(48px)');
+    for (const h of [shot, art]) { expect(h).toContain(`<div id="opening">${renderToStaticMarkup(createElement(Brolly))}`); expect(h).not.toContain('#opening::after'); }
+    expect(src('index.html')).toMatch(/@media \(max-width: 719\.98px\) and \(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening\.lid\.gone/);
   });
 });
 

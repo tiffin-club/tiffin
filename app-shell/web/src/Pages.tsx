@@ -17,7 +17,7 @@ import { heardFromPage, setMood } from './sound/air.js';
 import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { Brolly } from './Brolly.js';
-import { NUDGE_MS, drawn, isShot, standsBy, waitStyle } from './ready.js';
+import { NUDGE_MS, drawn, isShot, onShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 
@@ -740,7 +740,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)}>{!current.cover && !(swap?.id === current.id || up) && <Brolly />}</div>}
-    {current?.cover && !(swap?.id === current.id || up) && <span className="still-on" aria-hidden="true"><Brolly /></span>}
+    {current?.cover && !(swap?.id === current.id || up) && <span className="still-on" data-shot={isShot(current.cover) ? '' : undefined} style={current.color ? onShot(current.color) as CSSProperties : undefined} aria-hidden="true"><Brolly /></span>}
     <div className="line" ref={line} />
   </div>;
 }

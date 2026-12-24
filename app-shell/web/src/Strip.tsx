@@ -3,7 +3,7 @@ import { madeWith } from './modelname.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Brolly } from './Brolly.js';
-import { inked, isShot } from './ready.js';
+import { inked, isShot, onShot } from './ready.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
@@ -187,7 +187,7 @@ export const Strip = forwardRef<HTMLDivElement, {
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }}>{hero && !p.cover && <Brolly />}</button>
       {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : staged === 1 ? AFTER : BEHIND)} onStage={onStage} />}
       {hero && <i className="card-shade" />}
-      {pager && hero && p.cover && <span className="still-on" aria-hidden="true"><Brolly /></span>}
+      {pager && hero && p.cover && <span className="still-on" data-shot={isShot(p.cover) ? '' : undefined} style={onShot(p.color) as CSSProperties} aria-hidden="true"><Brolly /></span>}
       <span className="card-name">{hero && (categoryName(p.feat?.cat) || p.made) && <small className="card-cat">{[categoryName(p.feat?.cat), p.made ? dayName(p.made) : ''].filter(Boolean).join(' · ')}</small>}{hero && p.madeWith && <small className="card-made">{madeWith(p.madeWith.models, p.madeWith.thinking).join(' + ')}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
