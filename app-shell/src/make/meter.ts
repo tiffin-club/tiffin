@@ -4,7 +4,7 @@ import type { CSideEnv } from './capture.js';
  * C-Side's box time, counted and capped (issue #546: the boxes ran 200 hours on 12-14, nearly all of that month's bill).
  * Every call to the box goes through here. Before it reaches the box, a call holds the longest it may run (the box's
  * LOAD_MS, cside/src/pool.ts) and the box's 10 s sleep after it (cside/src/index.ts), on two of the day's `spend` rows:
- * its use's (`cside:make`, `cside:keep`, `cside:covers`, `cside:eyes`, `cside:preview`) and the house's (`cside:all`). A hold that would
+ * its use's (`cside:make`, `cside:keep`, `cside:covers`, `cside:loops`, `cside:eyes`, `cside:preview`) and the house's (`cside:all`). A hold that would
  * take either past its cap is refused, and the call throws without reaching the box; every caller already makes do
  * without the box (no pictures, no look, no cover this tick). When the call ends, what it did not use is given back.
  * A call to the same box (x-box) while it is still awake from the call before is not charged a second sleep, only the gap.
@@ -22,23 +22,25 @@ export const SLEEP_S = 10;
 /** The longest the box lets one request run (cside/src/pool.ts LOAD_MS), and its sleep: what a call holds before it starts. */
 export const BOX_HOLD_S = 130 + SLEEP_S;
 
-export type Use = 'make' | 'keep' | 'covers' | 'eyes' | 'preview';
+export type Use = 'make' | 'keep' | 'covers' | 'loops' | 'eyes' | 'preview';
 /**
  * Each use's most of the day. Making a page (its pictures, references and looks) may take the whole day; the others
  * together leave it at least an eighth. Since the upload pivot an upload's look (eyes) is most of the work: on an
  * 18000 s day it has 10800 s, about a hundred looks (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서"). The covers' clock
  * has 3600 s, room to shoot every page in Mine with no picture in a day (owner 12-21, "예산 늘려가지고 바로 하라고");
  * on 1080 s the shots that timed out spent it by early morning and a person's own pages went a week with none.
+ * Moving covers (src/page/loop.ts) have 900 s, about thirty pages, out of the keeping's share, which nothing has spent
+ * since upkeep went on hold: beside the covers' clock, not after it, and never out of the looks uploads wait on.
  * A preview an agent asks for before it publishes (src/page/preview.ts) has a share of its own, so agents looking again
  * and again never spend the looks that uploads wait on: 2160 s, the part of the day the three above leave, which it and
  * the making draw on together. An agent with a browser of its own plays its page there (owner 12-22), and spends none.
  */
-export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.08, covers: 0.2, eyes: 0.6, preview: 0.12 };
+export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.03, covers: 0.2, loops: 0.05, eyes: 0.6, preview: 0.12 };
 const USES = Object.keys(SHARES) as Use[];
 
 /** The use a call is for, read from the box it names (x-box): the clock's covers, a keeping, an app's or Hermes's eyes, or a make. */
 export function useOf(box: string): Use {
-  if (box === 'covers') return 'covers';
+  if (box === 'covers' || box === 'loops') return box;
   if (box.startsWith('make-')) return 'keep';
   if (box.startsWith('preview-')) return 'preview';
   if (/^(mcp|hermes|pub|publish)-/.test(box)) return 'eyes';

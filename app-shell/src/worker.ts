@@ -203,11 +203,9 @@ export default {
     // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
     if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-    // Then, once no cover is waiting, Lounge pages that move are given their moving covers, a few a tick (src/page/loop.ts).
-    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { c, l: c.left || c.down ? null : await loopsMissing(env, loungeSince(env)) }; }).then((r) => {
-      if (r && (r.c.shot.length || r.c.failed.length || r.c.down)) console.log(JSON.stringify({ event: 'covers', shot: r.c.shot.length, failed: r.c.failed, left: r.c.left, ...(r.c.down ? { down: r.c.down } : {}) }));
-      if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
-    }));
+    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', () => coverMissing(env)).then((c) => { if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) })); }));
+    // Lounge pages that move are given their moving covers, a few a tick, whatever covers are waiting (src/page/loop.ts).
+    if (db && env.CSIDE) ctx.waitUntil(once(db, 'loops', () => loopsMissing(env, loungeSince(env))).then((l) => { if (l && (l.made.length || l.still.length || l.failed.length || l.down)) console.log(JSON.stringify({ event: 'loops', ...l })); }));
     // Uploads whose look was put off by the day's C-Side budget are played once the day has room, oldest first (src/page/due.ts).
     if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).

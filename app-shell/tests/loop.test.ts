@@ -5,6 +5,7 @@ import { d1 } from './d1.js';
 import { pages } from '../src/page/bundle.js';
 import { CLOCK, LOOP_FADE, LOOP_FILE, LOOP_FRAMES, LOOP_H, LOOP_W, loopsMissing, LOOPS_PER_TICK, withClock } from '../src/page/loop.js';
 import { COVER_NAME, SETTLED_MS } from '../src/page/covers.js';
+import { SHARES } from '../src/make/meter.js';
 import { makerOf } from '../src/page/maker.js';
 import { animated } from '../src/page/webp.js';
 
@@ -25,8 +26,9 @@ function bucket() {
 type Load = { html: string; steps: { eval?: string; shot?: unknown }[]; maxMs?: number };
 /** C-Side: a page's shots, then its frames drawn; by page id, one that stands still, one whose steps were cut short, one that is never answered. */
 function box(is: Record<string, 'still' | 'cut' | 'timeout' | 'down'> = {}) {
-  const loads: Load[] = []; let now = '';
-  const CSIDE = { fetch: async (_u: string, init: { body: string }) => {
+  const loads: Load[] = [], boxes: string[] = []; let now = '';
+  const CSIDE = { fetch: async (_u: string, init: { body: string; headers: Record<string, string> }) => {
+    boxes.push(init.headers['x-box']!);
     const l = (JSON.parse(init.body) as { loads: Load[] }).loads[0]!; loads.push(l);
     const page = /pg_\w+/.exec(l.html)?.[0]; if (page) now = page;
     if (is[now] === 'timeout') throw new Error('The operation was aborted due to timeout');
@@ -34,7 +36,7 @@ function box(is: Record<string, 'still' | 'cut' | 'timeout' | 'down'> = {}) {
     if (!page) return Response.json({ outs: [{ ok: true, outputs: [{ frames: FRAMES, moved: is[now] === 'still' ? 0.001 : 0.3 }] }] });
     return Response.json({ outs: [{ ok: true, outputs: l.steps.map((s, i) => (is[now] === 'cut' && i > 9 ? null : s.shot ? SHOT : true)) }] });
   } } as unknown as Fetcher;
-  return { CSIDE, loads };
+  return { CSIDE, loads, boxes };
 }
 function world(is?: Parameters<typeof box>[0]) {
   const { db, raw } = d1(), r2 = bucket(), c = box(is);
@@ -47,7 +49,7 @@ function world(is?: Parameters<typeof box>[0]) {
     void r2.put(`pages/${id}/index.html`, `<!doctype html><html><head></head><body>${id}</body></html>`);
   };
   const loop = (id: string) => (raw.prepare('SELECT loop FROM pages WHERE id = ?').get(id) as { loop: string | null }).loop;
-  return { db, raw, r2, page, loop, loads: c.loads, env: { DB: db, R2: r2, CSIDE: c.CSIDE } };
+  return { db, raw, r2, page, loop, loads: c.loads, boxes: c.boxes, env: { DB: db, R2: r2, CSIDE: c.CSIDE } };
 }
 
 describe('the moving cover', () => {
@@ -78,13 +80,18 @@ describe('the moving cover', () => {
     expect(await loopsMissing(slow.env, 0, undefined, T)).toMatchObject({ failed: ['pg_a'], left: 1 });
     expect(await loopsMissing(slow.env, 0, undefined, T + 1)).toMatchObject({ made: ['pg_b'], left: 0 });
   });
-  it('spends half of the covers\' day at most, so covers always have theirs', async () => {
+  it('has a share of the day of its own: the covers\' spent does not stop it, and its own does', async () => {
     const w = world(); w.page('pg_a');
-    const spent = (n: number): void => { w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('cside:covers', ?, ?) ON CONFLICT(key, day) DO UPDATE SET n = excluded.n").run(new Date(T).toISOString().slice(0, 10), n); };
-    spent(1800);
-    expect(await loopsMissing({ ...w.env, CSIDE_DAY_SECONDS: '18000' }, 0, undefined, T)).toEqual({ made: [], still: [], failed: [], left: 1 });
-    spent(1799);
-    expect(await loopsMissing({ ...w.env, CSIDE_DAY_SECONDS: '18000' }, 0, undefined, T)).toMatchObject({ made: ['pg_a'] });
+    const spent = (use: string, n: number): void => { w.raw.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, ?)').run('cside:' + use, new Date(T).toISOString().slice(0, 10), n); };
+    const env = { ...w.env, CSIDE_DAY_SECONDS: '18000' };
+    spent('loops', 18000 * SHARES.loops);
+    expect(await loopsMissing(env, 0, undefined, T)).toEqual({ made: [], still: [], failed: [], left: 1 });
+    w.raw.exec('DELETE FROM spend'); spent('covers', 18000 * SHARES.covers);
+    expect(await loopsMissing(env, 0, undefined, T)).toMatchObject({ made: ['pg_a'] });
+    expect(new Set(w.boxes)).toEqual(new Set(['loops']));
+  });
+  it('has a turn of its own on every tick, however many covers are waiting (205 on staging, 2026-12-23: no loop was ever made)', () => {
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/ctx\.waitUntil\(once\(db, 'loops', \(\) => loopsMissing\(env, loungeSince\(env\)\)\)/);
   });
   it('is not kept for a page that changed while it was shot', async () => {
     const w = world(); w.page('pg_a');
