@@ -1189,12 +1189,16 @@ body[data-player-full] { overflow: hidden; }
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
 /* The picture is a phone's shot of the page: on a wide stage it stands at its own shape in the middle, on the page's colour, never blown up and cropped to the width. */
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
-/* A page with no picture: a light that breathes on its colour while it loads. Its name stands at the foot already (the card's, or
-   Place's); arriving by its link, where nothing stands yet, it is in the middle (src/page/share.ts). */
-#opening b { max-width: 14em; font-size: clamp(30px, 9vw, 52px); line-height: 1.12; font-weight: 700; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere; }
-.slot[data-bare] > .card::before, .pages .wait[data-bare]::before { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 42%, rgba(255, 255, 255, .16), transparent 70%); opacity: .3; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { .slot[data-bare]:not(:has(> .card-live[data-drawn])) > .card::before, .pages .wait[data-bare]:not([data-gone])::before { animation: bare-breath 2.4s ease-in-out infinite alternate; } }
-@keyframes bare-breath { to { opacity: 1; } }
+/* While a page loads its picture is not a still: it comes slowly nearer, and rests where it is once the page stands over it. A page with
+   no picture has tiffin's umbrella turning on its colour (Brolly.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
+   텍스트인것은 말이 안됨"). */
+@keyframes nearer { to { scale: 1.08; } }
+:is(.pages .wait, .slot > .card, #opening) > .brolly { position: absolute; left: 50%; top: 46%; margin: -26px 0 0 -24px; scale: 2; animation: card-late 300ms var(--ease) 300ms both; }
+.slot:has(> .card-live[data-drawn]) > .card > .brolly { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .leaf[data-rel="0"] .slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
+  .slot[data-hero]:has(> .card-live[data-drawn]) > .card, .pages .wait[data-gone] { animation-play-state: paused; }
+}
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
 
 /* A link that names a page that does not open (Shut.tsx): the page's place, face down or empty, and the one way on. */
@@ -1356,11 +1360,10 @@ body[data-player-full] { overflow: hidden; }
 .card-live { position: absolute; inset: 0; width: 100%; height: 100dvh; border: 0; pointer-events: none; opacity: 0; transition: opacity 360ms var(--ease); background: transparent; }
 .card-live[data-drawn] { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .card-live { transition: none; } }
-/* The app has just opened (opened.ts, owner 12-22): the work on screen comes up from its own colour, already moving. Its picture
-   comes only where the page has not drawn in 1 s (4 s until 12-23: a heavy work stood as one flat colour all that while); where
-   nothing moves by choice, the picture is there at once. */
+/* The app has just opened (opened.ts, owner 12-22): the work on screen comes up from its own colour, already moving: its picture at once,
+   coming nearer, never the colour with the work's name alone on it (1 s of that until 12-24). */
 .strip[data-opening] .slot[data-hero] { background: var(--tint); }
-@media (prefers-reduced-motion: no-preference) { .strip[data-opening] .leaf[data-rel="0"] .leaf[data-rel="0"] .slot[data-hero] > .card { animation: card-late 360ms var(--ease) 1s both; } }
+@media (prefers-reduced-motion: no-preference) { .strip[data-opening] .leaf[data-rel="0"] .slot[data-hero]:not([data-bare]) > .card { animation: card-late 360ms var(--ease) both, nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }
 @keyframes card-late { from { opacity: 0; } }
 /* The page in place gives with the card (owner 12-21: since #873 the tap and the press were not seen over it): the press's sink
    (--p, written on the slot by Strip.tsx) and the tap's thud move the page and membrane.ts's canvas over it, as they move the card. */
@@ -1380,7 +1383,9 @@ body[data-player-full] { overflow: hidden; }
    Focus's stage is clear over the Lounge's own frame, which takes the touches; what lies over it in the Lounge steps aside. */
 .app[data-taken] .player-stage { background: transparent; animation: none; pointer-events: none; }
 .app[data-taken] .player-stage .edge { pointer-events: auto; }
-.card-live[data-focus] { pointer-events: auto; opacity: 1; transition: none; }
+.card-live[data-focus] { pointer-events: auto; transition: none; }
+/* Opened before it stands, it comes in over its picture there too. */
+.card-live[data-focus]:not([data-drawn]) { opacity: 0; }
 .slot:has(> .card-live[data-focus]) > :not(.card):not(.card-live) { visibility: hidden; }
 /* The card stays above its frame for the Lounge's press; in Focus every touch is the page's (a link in it, a game's tap). */
 .slot:has(> .card-live[data-focus]) > .card, .slot:has(> .card-live[data-focus]) > .card * { pointer-events: none; }

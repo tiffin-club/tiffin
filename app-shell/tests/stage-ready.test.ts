@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { readFileSync } from 'node:fs';
-import { NUDGE_MS, drawn, waitStyle } from '../web/src/ready.js';
+import { NUDGE_MS, STAND_MAX_MS, drawn, waitStyle } from '../web/src/ready.js';
 
 /*
  * #513 (QA #7): a page just made, opened from its card, stood as an empty black stage for about 48 s until it was
@@ -48,7 +48,7 @@ describe('what stands on the stage until the page has drawn', () => {
   });
   it('is the page\'s own colour and its picture, never a black box or words', () => {
     expect(waitStyle({ color: '#24343A', cover: 'https://staging.tiffin.club/play/pg_a/assets/web-1.jpg' })).toEqual({ backgroundColor: '#24343A', backgroundImage: 'url("https://staging.tiffin.club/play/pg_a/assets/web-1.jpg")' });
-    expect(waitStyle({ color: '#24343A' })).toEqual({ backgroundColor: '#24343A' });
+    expect(waitStyle({ color: '#24343A' })).toEqual({ backgroundColor: '#24343A', '--say': '#24343A', '--say-ink': '#fff' });
     expect(waitStyle({ color: '' })).toEqual({});
   });
   it('on a wide stage stands the picture at its own shape in the middle, on the page\'s colour, never blown up to the width', () => {
@@ -61,7 +61,14 @@ describe('what stands on the stage until the page has drawn', () => {
   it('keeps the colour until the page itself is there: no clock lifts it before the frame has its document (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(pages).not.toMatch(/WAIT_MAX_MS/);
-    expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\)/);
+    expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\); window\.setTimeout\(\(\) => stoodIn\(p\.id, el\), STAND_MAX_MS\)/);
+  });
+  it('takes its picture off only once the page stands, not on its first frame: a page draws its own loader first (owner 12-24)', () => {
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8'), card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+    expect(pages).toMatch(/className="wait"[^\n]*drawn\(stood, current\.id/);
+    expect(pages).toMatch(/const up = Boolean\(current && drawn\(stood,/);
+    expect(card).toMatch(/data-drawn=\{stood &&/);
+    expect(STAND_MAX_MS).toBeGreaterThan(10_000);
   });
   it('knows a drawn page by its frame element, never by the frame\'s window, which WebKit hands out anew (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');

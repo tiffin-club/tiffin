@@ -16,7 +16,8 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
-import { NUDGE_MS, drawn, waitStyle } from './ready.js';
+import { Brolly } from './Brolly.js';
+import { NUDGE_MS, STAND_MAX_MS, drawn, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 
@@ -168,7 +169,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     const kept = new Set([pages[at]?.id, pair]);
     for (const id of settling.current.keys()) if (!kept.has(id)) settling.current.delete(id);
     setLeaf((l) => (Object.keys(l).every((id) => kept.has(id)) ? l : Object.fromEntries(Object.entries(l).filter(([id]) => kept.has(id)))));
-    setDrew((d) => ([...d.keys()].every((id) => kept.has(id)) ? d : new Map([...d].filter(([id]) => kept.has(id)))));
+    for (const set of [setDrew, setStood]) set((d) => ([...d.keys()].every((id) => kept.has(id)) ? d : new Map([...d].filter(([id]) => kept.has(id)))));
   }, [at, pair, ids]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   /** Mine turns a leaf over: on to the next page (1), back to the one behind (-1), or the leaf let go where it was (0). */
@@ -227,8 +228,8 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     const was = on ? on.was : card ? null : { n, src: srcOf(current) };
     turns.current[id] = n + 1;
     srcs.current[id] = playSrc(id, current.key, now, v);
-    // The old frame drew; the new one has not, and is not shown until it says so.
-    setDrew((d) => new Map([...d].filter(([k]) => k !== id)));
+    // The old frame stood; the new one does not yet, and is not shown until it says so.
+    for (const set of [setDrew, setStood]) set((d) => new Map([...d].filter(([k]) => k !== id)));
     setSwap({ id, n: n + 1, was, card: on ? on.card : card, ...(done ? { done } : {}) });
   };
   const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
@@ -240,6 +241,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   const [drew, setDrew] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
   const drewRef = useRef(drew); drewRef.current = drew;
   const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
+  /** The frame each page stands in whole, its files in and no loader of its own up (the bridge's 'settled'): until then its picture stays over it. */
+  const [stood, setStood] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
+  const stoodIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setStood((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
@@ -369,7 +373,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     const id = current?.id;
     if (!focus || !id || takenNow() === id || frames.current[id]) return;
     const el = offeredFor(id); if (!el) return;
-    frames.current[id] = el; take(id, el); drewIn(id, el);
+    frames.current[id] = el; take(id, el); drewIn(id, el); if (el.hasAttribute('data-drawn')) stoodIn(id, el);
     const w = el.contentWindow;
     // Let go before it is told it is inside: a page the card held resumes only while it is not inside (the bridge's hold).
     tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
@@ -400,9 +404,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
   useEffect(() => giveBack, []);
   // The new version has drawn: it is shown over the old one, which goes once it is covered.
-  const up = Boolean(current && drawn(drew, current.id, frames.current[current.id]));
+  const up = Boolean(current && drawn(stood, current.id, frames.current[current.id]));
   useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.title).name }, '*'); }, [up, current?.id, focus]);
-  const came = Boolean(swap && drawn(drew, swap.id, frames.current[swap.id]));
+  const came = Boolean(swap && drawn(stood, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
   // As Focus begins, on each page it turns to, once it has drawn, and when what covered it is gone.
   useEffect(() => { giveKeys(); }, [focus, current?.id, up, covered, paused]);
@@ -583,6 +587,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (m.tiffin === 'settled') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         // Told it is in Focus as it draws, not only once loaded: a game still fetching heard its first presses as taps for the app's marks (12-23).
@@ -717,7 +722,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
         {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); window.setTimeout(() => stoodIn(p.id, el), STAND_MAX_MS); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={look} />}
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
@@ -731,7 +736,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     })}
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
-    {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-gone={swap?.id === current.id || drawn(drew, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
+    {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)}>{!current.cover && !(swap?.id === current.id || up) && <Brolly />}</div>}
     <div className="line" ref={line} />
   </div>;
 }

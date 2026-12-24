@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Brolly } from '../web/src/Brolly.js';
 import { sharedShell } from '../src/page/share.js';
 import { PICTURE_MS, SPLASH_MS, pictured, splash } from '../web/src/splash.js';
 
@@ -45,19 +48,20 @@ describe('a page with no picture is never an empty frame', () => {
   const row = (title: string, color: string | null) => ({ id: 'pg_1f655k1g006y3h4v6e', made_by: 'p', link_gen: 1, lounge_at: 1, title, subtitle: null, cover: null, color });
   const db = (r: object) => ({ prepare: () => ({ bind: () => ({ first: async () => r }) }) }) as unknown as D1Database;
   const shell = (title: string, color: string | null) => sharedShell(src('index.html'), db(row(title, color)), 'pg_1f655k1g006y3h4v6e', 'https://staging.tiffin.club', '', async () => true);
-  it('by its link, from the shell itself', async () => {
+  it('by its link, from the shell itself: tiffin\'s umbrella on its colour, never its name (owner 12-24)', async () => {
     const html = (await shell('Lit Room', '#e9e4da'))!;
-    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #e9e4da; color: #1c1c1e; \}/);
-    expect(html).toContain('<b>Lit Room</b>');
+    expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #e9e4da; --say: #e9e4da; --say-ink: #1c1c1e; \}/);
+    expect(html).toContain(`<div id="opening">${renderToStaticMarkup(createElement(Brolly))}`);
+    expect(html.slice(html.indexOf('<body'))).not.toContain('Lit Room');
   });
   it('its name is words, never markup', async () => {
     const html = (await shell('</div><script>alert(1)</script>', '#101010'))!;
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;script&gt;alert(1)');
   });
-  it('on the stage and in the Lounge, where its name already stands at the foot, a light breathes on it', () => {
-    expect(src('src/Pages.tsx')).toMatch(/className="wait"[^\n]*data-bare=\{current\.cover \? undefined : ''\}/);
-    expect(src('src/Strip.tsx')).toMatch(/data-bare=\{hero && !p\.cover \? '' : undefined\}/);
-    expect(src('src/styles.css')).toMatch(/prefers-reduced-motion: no-preference\) \{ \.slot\[data-bare\]/);
+  it('on the stage and in the Lounge, where its name already stands at the foot, the umbrella turns on it until the page stands', () => {
+    expect(src('src/Pages.tsx')).toMatch(/className="wait"[^\n]*\{!current\.cover && !\(swap\?\.id === current\.id \|\| up\) && <Brolly \/>\}/);
+    expect(src('src/Strip.tsx')).toMatch(/\{hero && !p\.cover && <Brolly \/>\}/);
+    expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.card > \.brolly \{ display: none; \}/);
   });
 });

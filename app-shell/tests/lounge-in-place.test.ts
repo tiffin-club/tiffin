@@ -71,8 +71,8 @@ describe('a card covered by a sheet', () => {
   const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
     expect(src).toMatch(/const stands = run === 'held' && \(quiet \|\| shown \|\| warm\);[\s\S]*postMessage\(\{ tiffin: 'pause', on: stands \}, '\*'\)/);
-    expect(src).toMatch(/data-drawn=\{drawn && \(run === 'live' \|\| shown \|\| warm\) \? '' : undefined\}/);
-    expect(src).toMatch(/else if \(drawn && run === 'live'\) setShown\(true\);/);
+    expect(src).toMatch(/data-drawn=\{stood && \(run === 'live' \|\| shown \|\| warm \|\| mine\) \? '' : undefined\}/);
+    expect(src).toMatch(/else if \(stood && run === 'live'\) setShown\(true\);/);
   });
 });
 
@@ -81,9 +81,9 @@ describe('a neighbour of the work on screen', () => {
   // Owner 12-23: "꼭 모바일 화면이 먼저 보인 다음에 전환이 되고". It was loaded, and stood as its phone picture until it had arrived.
   it('runs unseen until it has really drawn, then waits as its own page, so it comes in as it stands', () => {
     expect(WARM_MS).toBeGreaterThanOrEqual(1000);
-    expect(src).toMatch(/if \(!run \|\| !drawn \|\| warm \|\| quiet\) return; const t = window\.setTimeout\(\(\) => setWarm\(true\), WARM_MS\)/);
+    expect(src).toMatch(/if \(!run \|\| !stood \|\| warm \|\| quiet\) return; const t = window\.setTimeout\(\(\) => setWarm\(true\), WARM_MS\)/);
   });
   it('is offered to Focus only once it has played, as before', () => {
-    expect(src).toMatch(/const f = run && shown \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\)/);
+    expect(src).toMatch(/const f = run && \(shown \|\| \(drawn && run === 'live'\) \|\| mine\) \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\)/);
   });
 });
