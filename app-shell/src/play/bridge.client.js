@@ -291,8 +291,10 @@
   });
   // The work itself stands ({tiffin:'settled'}), not only its first frame: its document and the files it asks for are in, and
   // no loader of its own is up. Until then the app keeps the work's picture over it, so a wait is
-  // never a page's name on a flat colour. A press in the page, or 10 s of it running, ends the wait whatever it says.
-  var stoodUp = false, onWay = new Map(), stirredAt = NOW(), ranFor = 0, tickAt = NOW(), LOADER = /(^|[-_\s])(ld|load|loader|loading|preload|preloader|boot|splash)([-_\s]|$)/i;
+  // never a page's name on a flat colour. A press in the page ends the wait whatever it says, and so does 10 s of it running,
+  // unless its loader is up and still at work (its files coming, its bar moving, its thread busy: a game of 26 MB, 12-24): that waits
+  // up to a minute, and says so ('waiting').
+  var stoodUp = false, saidWaits = false, bar = "", busyAt = NOW(), onWay = new Map(), stirredAt = NOW(), ranFor = 0, tickAt = NOW(), LOADER = /(^|[-_\s])(ld|load|loader|loading|preload|preloader|boot|splash)([-_\s]|$)/i;
   function fileAsked(u) { try { u = new URL(u, document.baseURI).href; } catch (_) { return; } if (/^http/.test(u)) { onWay.set(u, (onWay.get(u) || 0) + 1); stirredAt = NOW(); } return u; }
   function fileCame(u) { var n = onWay.get(u); if (n > 1) onWay.set(u, n - 1); else onWay.delete(u); stirredAt = NOW(); }
   if (window.fetch) {
@@ -321,7 +323,7 @@
   }
   // The page's own loader: what says it is one (a progress bar), or is named one and covers the screen with nothing on it to press.
   function loaderUp() {
-    return [].some.call(document.querySelectorAll("progress,[role=progressbar],[aria-busy=true],[id],[class]"), function(e) {
+    return [].find.call(document.querySelectorAll("progress,[role=progressbar],[aria-busy=true],[id],[class]"), function(e) {
       if (e.matches("progress:not([value]),[role=progressbar][aria-label*=oad i],[aria-busy=true]")) return shownArea(e) > 0;
       return LOADER.test(e.id + " " + (e.getAttribute("class") || "")) && !e.querySelector("button,a[href],input,select,textarea,[role=button]") && shownArea(e) > .5;
     });
@@ -333,7 +335,12 @@
     tickAt = now;
     // Held (a neighbour, or covered), its loader cannot finish either: that time is not counted.
     if (drewOnce && !gate()) ranFor += gap;
-    if (ranFor > 10000 || (drewOnce && document.readyState === "complete" && (!onWay.size || now - stirredAt > 4000) && now - stirredAt > 400 && !loaderUp())) return standUp();
+    var ld = ranFor > 3000 && loaderUp(), at = ld ? ld.outerHTML : "";
+    if (at !== bar || gap > 700 || onWay.size) busyAt = now;
+    bar = at;
+    var waits = ld && now - busyAt < 5000;
+    if (waits && !saidWaits) { saidWaits = true; say({ tiffin: "waiting" }); }
+    if (ranFor > (waits ? 60000 : 10000) || (drewOnce && document.readyState === "complete" && (!onWay.size || now - stirredAt > 4000) && now - stirredAt > 400 && !loaderUp())) return standUp();
     setTimeout(lookAgain, 120);
   })();
   ["pointerdown", "keydown"].forEach(function(k) { addEventListener(k, function(e) { if (e.isTrusted) standUp(); }, true); });
