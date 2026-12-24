@@ -198,6 +198,18 @@ export async function bearer(request: Request, db: D1Database, audience: string 
   return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
 }
 
+/**
+ * Whether an app may still act for a person with no key in hand, as an upload's put_url does (src/connector/uploads.ts).
+ * 'may': it holds a key of theirs that is neither spent nor past its time, it is not switched off, and a key lets it do one
+ * of `need` (none: anything it is connected for). 'gone': it holds no such key at all, as once the person disconnected it
+ * or left tiffin. 'off': it is switched off, or allowed less than `need`; both the person can undo.
+ */
+export async function appMay(db: D1Database, person: string, app: string, need: readonly Scope[], now = Date.now()): Promise<'may' | 'off' | 'gone'> {
+  const rows = (await db.prepare('SELECT t.scope AS scope, EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id) AS off FROM app_tokens t WHERE t.person_id = ? AND t.app_id = ? AND t.used_at IS NULL AND t.expires_at > ?').bind(person, app, now).all<{ scope: string | null; off: number }>()).results ?? [];
+  if (!rows.length) return 'gone';
+  return rows.some((r) => !r.off && (r.scope === null || !need.length || need.some((x) => r.scope!.split(' ').includes(x)))) ? 'may' : 'off';
+}
+
 /** The apps a person has connected, each name once (an app that registers again is the same app), whether it can still renew its access and is switched on, and what they allowed it (`may`; it always reads their tiffins). */
 export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean; may: Scope[] }[]> {
   const now = Date.now();

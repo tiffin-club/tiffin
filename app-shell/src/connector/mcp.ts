@@ -9,7 +9,7 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { keepAway, keepStep, type Step } from './doctor.js';
-import { bearer, sha, type Scope } from './oauth.js';
+import { appMay, bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
@@ -57,7 +57,7 @@ import { mostOf, type SquirrelEnv } from '../squirrel/routes.js';
 import { eventsAfter } from '../squirrel/events.js';
 import { showNewest } from '../squirrel/page.js';
 import { HANDOVER, SLOW } from './handover.js';
-import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish } from './uploads.js';
+import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { BEST, FLOOR } from './frame.js';
@@ -756,6 +756,12 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
   if (said.startsWith(SENT_BACK)) return { ok: false, said: `${said}${r.content?.some((c) => c.type === 'image') ? ' Those pictures are not in this answer: preview_page with the same upload_id shows the page.' : ''}` };
   return { ok: !r.isError, said, ...(!r.isError && typeof link === 'string' ? { link } : {}) };
 };
+
+/**
+ * Whether the app that started an upload may still make its call (src/connector/uploads.ts): asked each time its put_url
+ * is opened or given a file, for a put_url is the app's hand with no key in it, and ends when the person ends the app.
+ */
+export const mayStill = (env: McpEnv): May => async (person, app, tool) => appMay(env.DB!, person, app, Object.hasOwn(NEED, tool) ? NEED[tool]! : []);
 
 /** The exemplar a tiffin address plays, where it is one of this host's; undefined for any other page. */
 const exemplarAt = (origin: string, url: unknown): ReturnType<typeof isExemplar> => {

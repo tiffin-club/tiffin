@@ -34,7 +34,7 @@ import { backfillPrints } from './page/origin.js';
 import { coverMissing } from './page/covers.js';
 import { loopsMissing } from './page/loop.js';
 import { connector } from './connector/routes.js';
-import { finishWith } from './connector/mcp.js';
+import { finishWith, mayStill } from './connector/mcp.js';
 import { runDrop } from './connector/uploads.js';
 import { isDrop, type DropMsg } from './connector/drop.js';
 import { youtube } from './out/youtube.js';
@@ -231,7 +231,7 @@ export default {
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
-      if (isDrop(m.body)) { if (env.R2) await runDrop(env.R2, m.body, finishWith(env)); m.ack(); continue; }
+      if (isDrop(m.body)) { if (env.R2) await runDrop(env.R2, m.body, finishWith(env), Date.now(), env.DB ? mayStill(env) : undefined); m.ack(); continue; }
       const msg = m.body, db = env.DB;
       await settle(m as Message<RunMsg>, { run: msg.run }, async () => {
         // Back after a throw: a run that had begun is closed, not made a second time.
