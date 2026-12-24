@@ -4,6 +4,7 @@ import { doctor } from './doctor.js';
 import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
 import { openFrame } from './open.js';
 import { putUpload, type DropQueue, type Limit } from './uploads.js';
+import { SKILL_PATH } from './skill.js';
 import { makePair, takePair } from './pair.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
@@ -45,7 +46,7 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
   if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined, env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined) : new Response('Not found', { status: 404 });
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
-  const ours = path === '/mcp' || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
+  const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
   if (!env.DB) return new Response('Not found', { status: 404 });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
