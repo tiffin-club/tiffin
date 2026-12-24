@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { asked, SCOPES } from '../src/connector/oauth.js';
+import { connector } from '../src/connector/routes.js';
+import { challengeOf } from '../src/account/google.js';
 import { consentPage } from '../src/connector/consent.js';
 import { d1 } from './d1.js';
 
@@ -36,10 +37,56 @@ describe('what an app asks for and what the person ticks', () => {
     expect([...html.matchAll(/type="checkbox" name="scope" value="([^"]+)" checked/g)].map((m) => m[1])).toEqual(['pages:create', 'journal']);
     expect(html).toContain('It always sees your tiffins and the pages in them');
   });
-  it('gives the token only what was asked and left ticked', () => {
-    const src = readFileSync(new URL('../src/connector/oauth.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/const scopes = \(a\.scopes \?\? \[\.\.\.SCOPES\]\)\.filter\(\(x\) => given\.includes\(x\)\)/);
-    expect(src).toMatch(/issue\(db, r\.app_id, r\.person_id, r\.family, now, audience, r\.scope\)/);
+});
+
+/** An app connecting as Muse does (2026-12-24): the consent form as the server draws it, sent as a browser sends it. */
+async function connecting(scope = 'pages:create pages:edit datasets') {
+  const { db, raw } = d1(), BACK = 'https://agent.example/cb', V = 'v'.repeat(64);
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('pA', 'a@x', 'A', '', 0)").run();
+  raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha('s'.repeat(32)), 'pA', Date.now() + 1e9);
+  const env = { DB: db, APP_ORIGIN: ORIGIN } as never;
+  const hit = async (path: string, form?: string[][]): Promise<Response> => (await connector(new Request(ORIGIN + path, { headers: { cookie: 'tf_sess=' + 's'.repeat(32) }, ...(form ? { method: 'POST', body: new URLSearchParams(form) } : {}) }), env))!;
+  const reg = await (await connector(new Request(ORIGIN + '/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: 'Muse', redirect_uris: [BACK] }) }), env))!.json() as { client_id: string };
+  const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(V), code_challenge_method: 'S256', state: 's', scope, resource: ORIGIN + '/mcp' });
+  const tokens = async (form: string[][]): Promise<{ access_token: string; refresh_token: string; scope: string }> => (await hit('/oauth/token', [['client_id', reg.client_id], ...form])).json() as never;
+  return {
+    screen: async () => (await hit('/oauth/authorize?' + q)).text(),
+    /** Taps a button of the form, with these boxes ticked: every one drawn ticked, unless told otherwise. */
+    tap: (html: string, button: string, boxes = [...html.matchAll(/name="scope" value="([^"]+)" checked/g)].map((m) => m[1]!)) => {
+      expect(html).toContain(`name="decision" value="${button}"`);
+      return hit('/oauth/authorize', [['csrf', html.match(/name="csrf" value="([^"]+)"/)![1]!], ...boxes.map((b) => ['scope', b]), ['decision', button]]);
+    },
+    token: (r: Response) => tokens([['grant_type', 'authorization_code'], ['code', new URL(r.headers.get('location')!).searchParams.get('code')!], ['redirect_uri', BACK], ['code_verifier', V]]),
+    refresh: (t: string) => tokens([['grant_type', 'refresh_token'], ['refresh_token', t]]),
+    call: async (token: string, name: string) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }) }), env)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text,
+  };
+}
+const NO = /did not let this app/;
+
+describe('from the consent form to the token', () => {
+  it('carries every box left ticked to the token, through its first use and a refresh', async () => {
+    const w = await connecting();
+    const t = await w.token(await w.tap(await w.screen(), 'allow'));
+    expect(t.scope).toBe('pages:create pages:edit datasets');
+    expect(await w.call(t.access_token, 'publish_page')).not.toMatch(NO);
+    const again = await w.refresh(t.refresh_token);
+    expect(again.scope).toBe(t.scope);
+    expect(await w.call(again.access_token, 'update_page')).not.toMatch(NO);
+    expect(await w.call(again.access_token, 'delete_page')).toMatch(NO);
+  });
+  it('gives only what was left ticked, and nothing the app did not ask for', async () => {
+    const w = await connecting();
+    expect((await w.token(await w.tap(await w.screen(), 'allow', ['pages:edit', 'journal']))).scope).toBe('pages:edit');
+  });
+  it('asks once more when no box comes through, and gives what is then tapped', async () => {
+    for (const [button, scope] of [['all', 'pages:create pages:edit datasets'], ['look', '']] as const) {
+      const w = await connecting();
+      const r = await w.tap(await w.screen(), 'allow', []);
+      expect([r.status, r.headers.get('location')]).toEqual([200, null]);
+      const html = await r.text();
+      expect(html).not.toContain('type="checkbox"');
+      expect((await w.token(await w.tap(html, button))).scope).toBe(scope);
+    }
   });
 });
 

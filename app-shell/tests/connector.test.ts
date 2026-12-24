@@ -211,7 +211,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     await browser('/api/join', { method: 'POST', json: {} });
     const consent = await (await browser('/oauth/authorize?' + q)).text();
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;
-    const back = new URL((await browser('/oauth/authorize', { method: 'POST', form: { csrf, decision: 'allow' } })).headers.get('location')!);
+    const back = new URL((await browser('/oauth/authorize', { method: 'POST', form: [['csrf', csrf], ['decision', 'allow'], ...ticked(consent)] })).headers.get('location')!);
     expect(back.searchParams.get('state')).toBe(state);
   });
 
