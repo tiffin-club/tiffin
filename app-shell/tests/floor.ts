@@ -8,7 +8,7 @@ export const FLOOR_FACES = '<section class="face front"><h1>Front</h1><h2>Two</h
 export const floorPage = (body = '', head = ''): string => `<!doctype html><html><head><title>Page</title>${head}${FLOOR_HEAD}</head><body>${FLOOR_FACES}${body}</body></html>`;
 
 /** What every connected app's upload states (owner 2026-12-24), for a test that is about something else. */
-export const SAID = { model: 'unknown', thinking: 'unknown' } as const;
+export const SAID = { model: 'claude-opus-5-6', thinking: 'high' } as const;
 /** A tool call's arguments as an app sends them, stating SAID where the call is an upload that did not say. */
 export function stated(name: unknown, args: unknown): unknown {
   const a = args as { then?: { tool?: unknown; arguments?: object } } | undefined;

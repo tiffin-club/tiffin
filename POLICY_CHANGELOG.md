@@ -4,6 +4,16 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: "unknown" is no longer taken for a model or a thinking level
+
+**Why.** A work went up reading "Unknown model": the upload was taken without an answer.
+
+**What changes.** An upload or update from a connected app that says "unknown" (or its like, or the app's own name as
+the model) is refused. The refusal asks the agent for its own two, from its settings, or else from the person.
+
+**Effect.** Uploads and updates from connected apps. Works already up are unchanged; one that reads "Unknown model" shows
+its model once an update names it.
+
 ## 2026-12-24: an app's upload says its model and thinking level
 
 **Why.** People want to know which model made a work, and how hard it thought.

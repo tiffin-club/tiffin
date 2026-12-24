@@ -34,6 +34,8 @@ const LEVEL = /^[\w .+-]{1,24}$/;
 const saidLevel = (v: unknown): string | undefined => { const s = typeof v === 'number' ? String(v) : v; return typeof s === 'string' && LEVEL.test(s.trim()) ? s.trim() : undefined; };
 /** What an app is called is not the model it runs. */
 const APP_NAME = /^(claude|chatgpt|gpt|gemini|grok|none)$/i;
+/** What says nothing: an upload states its own model and level (owner 2026-12-24). "none" is a level, reasoning switched off. */
+const UNSAID = /\bunknown\b|^(n\/?a|null|undefined|unspecified|not[ _-]?(sure|known|specified)|unsure|default|-|model|ai|llm|assistant|agent)$/i;
 /** The same two said in the page's head, for an app whose tool list is from before `thinking` (as tiffin-keep is). */
 export const MADE_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-made-with["']\s*>([\s\S]*?)<\/script>\s*/i;
 function madeInHtml(html: unknown): { model?: unknown; thinking?: unknown } {
@@ -43,12 +45,13 @@ function madeInHtml(html: unknown): { model?: unknown; thinking?: unknown } {
 }
 /**
  * The model and thinking level a connected app's upload states (owner 2026-12-24: both required), by its arguments, else
- * the page's head. "unknown" states either; an app's name states no model. What is not stated is named in `lacks`.
+ * the page's head. "unknown" and its like state neither, and an app's name (a known one, or `app`, the one uploading)
+ * states no model. What is not stated is named in `lacks`.
  */
-export function madeSaid(args: Record<string, unknown>): { model: string; thinking: string } | { lacks: ('model' | 'thinking')[] } {
+export function madeSaid(args: Record<string, unknown>, app = ''): { model: string; thinking: string } | { lacks: ('model' | 'thinking')[] } {
   const head = madeInHtml(args.html), meta = (args.meta && typeof args.meta === 'object' ? args.meta : {}) as { model?: unknown };
-  const model = [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m));
-  const thinking = saidLevel(args.thinking) ?? saidLevel(head.thinking);
+  const model = [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m) && !UNSAID.test(m) && m.toLowerCase() !== app.toLowerCase());
+  const thinking = [args.thinking, head.thinking].map(saidLevel).find((t) => t !== undefined && !UNSAID.test(t));
   if (model && thinking) return { model, thinking };
   return { lacks: [...(model ? [] : ['model' as const]), ...(thinking ? [] : ['thinking' as const])] };
 }
@@ -121,7 +124,10 @@ export async function recordChanger(db: D1Database, page: string, r: Reported | 
   if (!r?.model) return;
   const row = await db.prepare('SELECT models, thinking FROM page_meta WHERE page_id = ? AND reported = 1').bind(page).first<{ models: string; thinking: string | null }>();
   if (!row) return;
-  const models = JSON.parse(row.models) as string[], thinking = levelsOf(row.thinking, models.length);
+  const was = JSON.parse(row.models) as string[], levels = levelsOf(row.thinking, was.length);
+  // "unknown", taken for part of 12-24, gives way to a model that says its name.
+  const named = was.map((m) => !UNSAID.test(m));
+  const models = was.filter((_, k) => named[k]), thinking = levels.filter((_, k) => named[k]);
   let i = models.indexOf(r.model);
   if (i < 0) { if (models.length >= MODELS_MOST) return; i = models.push(r.model) - 1; thinking.push(null); }
   if (r.thinking) thinking[i] = r.thinking;

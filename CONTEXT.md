@@ -117,7 +117,8 @@ _Avoid_: stats, analytics, insights
 **Made with**:
 The model that made a page and its thinking level ("Claude Opus 5.6 · Thinking High"), shown on the work (its Lounge card,
 the foot of Focus and of a shared link), in Details and in its owner's menu. A connected app's upload states both
-(owner 2026-12-24); "unknown" states either and reads as unknown, never a guess. It is the uploading agent's own word:
+(owner 2026-12-24), and "unknown" or an app's name states neither: an agent that cannot read its own asks the person,
+never guesses. It is the uploading agent's own word:
 tiffin never guesses it from the app or the page. A name reads as its provider gives it, never as an id, a date or a
 setting; a name tiffin does not know reads as the agent wrote it (app-shell/web/src/modelname.ts). A model that changed
 the page later stands after the one that made it, each once. Pages put up before have what they had. tiffin's own agent
