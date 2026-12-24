@@ -99,7 +99,7 @@ export async function shelter(gfx, noise) {
   const strips = [];
   for (const x of [-9, -3, 3, 9]) for (const z of [11, 19]) strips.push(box(x, T - 0.5, z, 0.1, 0.06, 2.2));
   e.tubes = glow(e, strips, [2.6, 1.75, 0.95]);
-  e.lamps = [point(e, [1, 0.72, 0.42], 80, 19, -7, 4.2, 13.5), point(e, [1, 0.72, 0.42], 80, 19, 7, 4.2, 13.5), point(e, [1, 0.66, 0.36], 64, 17, 0, 4.2, 20.5)];
+  e.lamps = [point(e, [1, 0.80, 0.58], 80, 21, -7, 4.2, 13.5), point(e, [1, 0.80, 0.58], 80, 21, 7, 4.2, 13.5), point(e, [1, 0.74, 0.48], 64, 19, 0, 4.2, 20.5)];
   sign(e, ['새벽항 여객터미널', 'DAWN HARBOUR'], -4.4, T - 0.5, Z - 1.6, 9, 1.05, PI);
   for (const z of [10.6, 13.6, 19, 22]) cot(e, -10.9, z, PI / 2);
   for (const z of [11, 14, 17, 20]) cot(e, 10.9, z, -PI / 2);
@@ -124,8 +124,8 @@ export async function shelter(gfx, noise) {
   e.update = () => {
     // the lamps hold as long as the harbour's own current does
     const t = U.uTime.value, k = e.power * (0.93 + 0.07 * sin(t * 13)) * (H.shell > 0 && sin(t * 37) > 0.2 ? 0.35 : 1);
-    e.lamps[0].intensity = e.lamps[1].intensity = 80 * k;
-    e.lamps[2].intensity = 64 * k;
+    e.lamps[0].intensity = e.lamps[1].intensity = 170 * k;
+    e.lamps[2].intensity = 130 * k;
     e.tubes.material.color.setRGB(2.6 * k, 1.75 * k, 0.95 * k);
   };
   return e;
@@ -190,7 +190,7 @@ export async function deep(gfx, noise) {
   glow(e, reds, [3.4, 0.5, 0.16]);
   e.lamps = [point(e, [1, 0.24, 0.1], 26, 13, 0, 2.3, -20), point(e, [1, 0.24, 0.1], 26, 13, 0, 2.3, -62)];
   const spots = [-20, -44, -62, -88];
-  const s = (e.sun = new SpotLight(new Color(1, 0.95, 0.86), 150, 46, 0.62, 0.75, 1.35));
+  const s = (e.sun = new SpotLight(new Color(1, 0.95, 0.86), 52, 60, 0.66, 0.8, 0.85));
   s.castShadow = true;
   s.shadow.mapSize.set(quality.shadow / 2, quality.shadow / 2);
   s.shadow.camera.near = 0.3;

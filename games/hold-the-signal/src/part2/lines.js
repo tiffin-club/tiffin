@@ -20,6 +20,10 @@ export const LINES = {
   a17: ['haru', '바닥 밑에서 누가 불러요', "Someone's calling from under the floor"],
   a18: ['doha', '하루, 거기서 떨어져. 하루!', 'Haru, get away from there. Haru!'],
   a19: ['rin', '도하!', 'Doha!'],
+  a20: ['rin', '몇 마리 넘어갔어. 안으로 간다!', "Some got past us. They're going inside!"],
+  a21: ['sera', '전기 나갔어. 천장에 뭐가 붙어 있어', "Power's out. Something is on the ceiling"],
+  a22: ['doha', '다들 조용히. 제가 들을게요', 'Everyone hush. Let me listen'],
+  a23: ['bongim', '불 켜졌네. 안 켜지는 게 나았어', 'Lights are back. I liked it better without'],
   // 2. under the water
   b1: ['haru', '여기요. 다리가 안 빠져요', "I'm here. My leg is stuck"],
   b2: ['doha', '소리 안 질러도 돼. 네 심장이 들려', "You don't have to shout. I can hear your heart"],
@@ -73,7 +77,8 @@ export const LINES = {
   sv3: ['doha', '눈 떠. 그렇지', 'Open your eyes. There you go'],
   em: ['doha', '거품이 떨어졌어', "I'm out of foam"],
 };
-export const NEAR = 'doha', TWO = {};
+/** who is heard in the room and not on the radio */
+export const NEAR = ['doha', 'haru', 'bongim', 'ina'], TWO = {};
 export const NAMES = {
   doha: ['도하', 'Doha'],
   rin: ['린', 'Rin'],

@@ -7,6 +7,18 @@ A 3D first person game kept on tiffin as one page. This folder is its source, ap
 - `window.__g` is the test hook: `load(chapter)`, `enter(beat)`, `sim(seconds)`, `draw()`, `s` (state).
 - The first source was lost; `src/` was restored from the published bundle on 2026-12-23 and checked against it (same seeded run, same numbers).
 
+## The parts
+
+The story is seven parts, each a page of its own in the same tiffin and each played as someone else. A page keeps its own records, so nothing carries over; who lives is asked at the start of part 7.
+
+1. The drop: Rin, rifle. `src/` as it stands, `dist/`.
+2. **Foam**: Doha, medic, no gun. `src/part2/` over `src/`, `assets2/` beside `assets/`, `dist2/`: `node tools/build.mjs --part 2`.
+3. Fire: Ban, flame. 4. Eyes: Sera, spotter. 5. Iron legs: the mechanics. 6. The heron: Marta, pilot. 7. The queen: all of them.
+
+A module of `src/` that also stands in `src/partN/` is taken from there. Who is played is `hero.js`: `game.js` asks it at the seams named in `src/hero.js`; part 1's is `null` and the game is Rin's. Files of `assets/` a part does not need are listed in its `assets.json`.
+
+Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's hands do (foam, quill, heart, strap, listening), `foam.js` the foam, `worlds.js` the ferry hall, the drains, the quay, `chapters.js` the beats. In tests `window.__byhand = 1` leaves the inputs to the test.
+
 ## Where things are
 
 - `src/chapters.js` the three chapters, beat by beat; `src/story.js` what a run remembers; `src/lines.js` every spoken line (Korean and English); `src/cine.js` the short shots.
@@ -16,8 +28,8 @@ A 3D first person game kept on tiffin as one page. This folder is its source, ap
 
 ## Remaking the files
 
-- Models: Blender 5.2 as a Python module, `python tools/blender/<name>.py` (heron, rifle, trooper, vesk, living, creep, gear, nera), Cycles on the CPU. Geometry is packed as gzip `.bin`, textures as `_c` colour, `_n` normal, `_o` (occlusion, roughness, light).
-- Voices: `node tools/voice/lines.mjs > lines.json`, `python tools/voice/speak.py` (Qwen3-TTS), `python tools/voice/check.py` (reads each line back and speaks the wrong ones again), then `python tools/voice/pack.py <folder> .` writes `assets/say_*.mp3` and `src/voices.js`. Delete a line's wav to speak it again.
+- Models: Blender 5.2 as a Python module, `python tools/blender/<name>.py` (heron, rifle, trooper, vesk, living, creep, gear, nera; for part 2 sprayer, folk, shelter), Cycles on the CPU. Geometry is packed as gzip `.bin`, textures as `_c` colour, `_n` normal, `_o` (occlusion, roughness, light).
+- Voices: `node tools/voice/lines.mjs [part] > lines.json`, `python tools/voice/speak.py` (Qwen3-TTS), `python tools/voice/check.py` (reads each line back and speaks the wrong ones again), then `python tools/voice/pack.py <folder> . [part]` writes `assets/say_*.mp3` and `src/voices.js` (or the part's own). Delete a line's wav to speak it again.
 - Recorded sound: `python tools/sound/pack.py <masters folder> .` cuts and levels the owner's Suno Pro files into `assets/sfx.mp3`, `assets/music_<chapter>.mp3` and `src/sounds.js` (where each cut begins is in its table). Neither the masters nor the cut files are in git, by the owner's word: the published page has them, and an `update_page` without them leaves them there. Every one lies over a synthesized sound that plays alone when the file is missing (`src/samples.js`).
 - Size: tiffin takes 30,000,000 bytes, counted unpacked. `python tools/squeeze.py` after a build packs the models tighter without loss and says how much is left.
 - After a bake: `python tools/mend_uv.py <name>...` lays triangles smaller than a texel onto their neighbour's texture (they show as black chips otherwise).

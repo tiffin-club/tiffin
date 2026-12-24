@@ -90,9 +90,10 @@ var rndS = Math.random,
       this.quiet = on;
       if (this.on) this.last.gain.setTargetAtTime(on ? 0 : 1, this.c.currentTime, 0.02);
     }
-    amb(t) {
+    /** the place (1 open, 2 rain, 3 under a roof of her making), the chapter whose lines are said, its music */
+    amb(t, ch = t, tune = t) {
       if (!this.on) return;
-      this.v.load(t);
+      this.v.load(ch);
       let e = this.c.currentTime,
         n = (s, r) => s.gain.setTargetAtTime(r, e, 0.8);
       n(this.wind, t === 1 ? 0.1 : 0.03);
@@ -101,7 +102,7 @@ var rndS = Math.random,
       // on the way to her hall her music is still far off, behind the drone
       this.tape.hold('drone', t === 3 ? 0.4 : 0);
       this.tape.far = t === 3 ? 0.55 : 1;
-      this.tape.music(t);
+      this.tape.music(tune);
     }
     n(t) {
       if (!this.on) return;

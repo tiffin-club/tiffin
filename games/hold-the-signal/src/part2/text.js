@@ -21,6 +21,8 @@ const KO = (navigator.language || '').toLowerCase().startsWith('ko') || window._
     p14: ['통은 하나', 'One canister'],
     p15: ['심장이 돌아올 때까지', 'Until the heart comes back'],
     p16: ['배로 돌아간다', 'Back to the ship'],
+    p17: ['천장의 맥박을 찾는다', 'Find the hearts on the ceiling'],
+    p18: ['선을 지킨다', 'Hold the line'],
     ship: ['선체', 'The hull'],
     signal: ['', ''],
     boss: ['', ''],

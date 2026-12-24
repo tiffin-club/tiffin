@@ -1,8 +1,9 @@
 """Cuts, levels and joins the spoken lines: one mp3 per chapter and tongue, and src/voices.js that says where each line is.
-python pack.py <folder with lines.json and w/*.wav> <game folder>"""
+python pack.py <folder with lines.json and w/*.wav> <game folder> [part]"""
 import json, os, subprocess, sys
 import numpy as np, soundfile as sf
 src, game = sys.argv[1:3]
+part = sys.argv[3] if len(sys.argv) > 3 else ''; art = f'{game}/assets{part}'; code = f'{game}/src/part{part}' if part else f'{game}/src'
 L = json.load(open(f'{src}/lines.json')); SR = 24000; GAP = .16
 def cut(x):
     e = np.sqrt(np.convolve(x * x, np.ones(480) / 480, 'same')); on = np.where(e > max(.006, e.max() * .03))[0]
@@ -21,11 +22,14 @@ for lang in ('ko', 'en'):
             f = f"{src}/w/{l['id']}.wav"
             if not os.path.exists(f): missing.append(l['id']); continue
             x, sr = sf.read(f); assert sr == SR
+            if l.get('tone'):
+                # the same voice, a few steps up or down, and no slower for it
+                k = 2 ** (l['tone'] / 12); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f, '-af', f'asetrate={int(SR * k)},aresample={SR},atempo={1 / k:.4f}', '/tmp/tone.wav'], check=True); x, sr = sf.read('/tmp/tone.wav')
             x = cut(x.astype(np.float32)); at[l['id'][3:]] = [n, round(t, 3), round(len(x) / SR, 3)]
             parts += [x, np.zeros(int(SR * GAP))]; t += (len(x) + int(SR * GAP)) / SR
         sf.write('/tmp/say.wav', np.concatenate(parts), SR)
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', '/tmp/say.wav', '-ac', '1', '-ar', '24000', '-b:a', '40k', f'{game}/assets/{files[n]}'], check=True)
-        print(files[n], round(t, 1), 's', os.path.getsize(f'{game}/assets/{files[n]}') // 1024, 'KB')
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', '/tmp/say.wav', '-ac', '1', '-ar', '24000', '-b:a', '40k', f'{art}/{files[n]}'], check=True)
+        print(files[n], round(t, 1), 's', os.path.getsize(f'{art}/{files[n]}') // 1024, 'KB')
     out[lang] = dict(files=files, at=at)
-open(f'{game}/src/voices.js', 'w').write('// made by tools/voice/pack.py: which file, where in it, how long\nexport const VOICES = ' + json.dumps(out, separators=(',', ':')) + ';\n')
+open(f'{code}/voices.js', 'w').write('// made by tools/voice/pack.py: which file, where in it, how long\nexport const VOICES = ' + json.dumps(out, separators=(',', ':')) + ';\n')
 print('missing', missing)

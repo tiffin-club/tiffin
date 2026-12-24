@@ -25,12 +25,29 @@ const mark = (e, up = 0.6) => { const c = chest(e, up); return v3(...c); };
 const inLine = () => { for (const s of squad) { s.x = s.ox * 1.35; s.z = world.hold + abs(s.oz) * 0.8; } };
 /** one of the line goes down where they stand, hurt in the way that is asked */
 function fell(k, side) {
-  const e = squad.filter((s) => s.hp > 0 && !s.w && !s.id).sort((a, b) => (a.x - b.x) * side)[0] || squad.find((s) => s.hp > 0 && !s.w);
+  const e = squad.filter((s) => s.hp > 0 && !s.w && !s.id && abs(s.x) < 13).sort((a, b) => (a.x - b.x) * side)[0] || squad.find((s) => s.hp > 0 && !s.w);
   if (!e) return null;
-  (H.next = H.next || []).push(k);
+  H.next.push(k);
   e.hp = 1;
   hurtMate(e, 99);
   return e;
+}
+/** some get past the line, or come through the roof, and for a while only Doha has seen them */
+function raid(n, roof) {
+  snd.howl(0.5, range(-0.6, 0.6));
+  for (let i = 0; i < n; i++) later(i * 0.3, () => {
+    const s = rand() < 0.5 ? -1 : 1, x = roof ? range(-9, 9) : s * range(13, 16), z = roof ? range(10, 21) : range(-9, -5), e = spawn('skitter', x, z);
+    if (!e) return;
+    e.raid = 12;
+    if (roof) fallFrom(e, 4.6);
+  });
+}
+function fallFrom(e, y) { Object.assign(e, { st: 'leap', y, vy: 0, air: 0.001 }); setClip(e, 'leap'); fx.dust(e.x, y, e.z, 1.2); }
+/** while it goes on somebody falls every so often, never more at once than can be chosen between */
+function toll(b, dt, every, most = 2) {
+  if ((b.toll = (b.toll ?? every * 0.7) - dt) > 0) return;
+  b.toll = every / player.assist;
+  if (patients().filter((e) => !e.w.cot && !e.w.wait).length < most) fell(rand() < 0.62 ? 'cut' : 'grave', rand() < 0.5 ? -1 : 1);
 }
 const lampOn = (x, y, z, k) => { U.uFillC.value.setRGB(1, 0.72, 0.5); U.uFill.value.set(x, y, z, k); };
 
@@ -150,13 +167,14 @@ function gush(s, dt) {
 export const SET = { 1() {}, 2() {}, 3() {} };
 
 /* ---- 1. the shelter ---- */
-const clear = (n, key) => () => { objective(key, max(0, ceil(K(n)) - beatKills)); return (beatKills >= K(n) * 0.92 || !foesLeft()) && !busyHands(); };
+/** who is still to be seen to; with nobody down, how many are still coming */
+const todo = (n) => { const l = patients().filter((e) => !e.w.wait && (!e.w.cot || bleeding(e.w))); objective(l.length ? (l.every((e) => e.w.k === 'grave' && e.w.foam >= 1) ? 'p3' : 'p2') : 'p18', l.length || max(0, ceil(K(n)) - beatKills)); return l.length; };
+const clear = (n) => () => { todo(n); return (beatKills >= K(n) * 0.92 || !foesLeft()) && !busyHands(); };
 const CH1 = () => [
   {
     in() {
       const s = find('sori');
       objective('p1');
-      if (s) setGoal(mark(s));
       radio.say('a1', { wait: 0.4 });
       radio.say('a2', { wait: 4.4 });
       shoot([
@@ -171,23 +189,21 @@ const CH1 = () => [
       if (!s || !s.w) { if (!this.d) { this.d = 1; setGoal(null); resetBeatT(); radio.say('a4', { urgent: 1 }); radio.say('a5', { wait: 2 }); radio.say('a6', { wait: 4 }); } return beatT > 5.5; }
       const pulling = H.mode && H.mode.k === 'quill';
       if (pulling && !this.p) { this.p = 1; radio.say('a3', { urgent: 1 }); }
-      setGoal(pulling || (s.w.pull >= 1 && s.w.foam > 0) ? null : mark(s));
       return false;
     },
   },
   {
     in() {
-      objective('p2');
+      objective('p18');
       radio.say('a7');
       radio.say('a8', { wait: 2.6 });
-      wave(46, { over: 20, pow: 0.85, sp: 0.04, at: street(-86, -62) });
+      wave(66, { over: 24, pow: 0.85, sp: 0.04, at: street(-86, -62) });
     },
-    up() {
+    up(dt) {
       if (beatT > 7 && !this.f) { this.f = 1; const e = fell('cut', 1); if (e) this.e = e; }
-      if (this.e && this.e.w && !this.g) setGoal(mark(this.e)), (this.g = 1);
-      if (this.g && (!this.e.w || this.e.lost)) setGoal(null);
       if (beatT > 13 && !this.b) { this.b = 1; radio.say('a9'); }
-      return beatT > 12 && clear(40, 'p2')();
+      if (beatT > 13 && beatT < 30) toll(this, dt, 9);
+      return beatT > 16 && clear(58)();
     },
   },
   {
@@ -195,18 +211,20 @@ const CH1 = () => [
       setGoal(null);
       radio.say('a10', { urgent: 1, wait: 1.2 });
       radio.say('a11', { wait: 3.4 });
-      wave(76, { over: 26, pow: 0.9, sp: 0.07, at: street(-90, -62) });
+      wave(112, { over: 34, pow: 0.9, sp: 0.07, at: street(-90, -62) });
       wave(5, { over: 14, type: 'sac', at: street(-86, -74) });
       later(1, () => { this.a = fell('grave', -1); this.b = fell('cut', 1); });
     },
-    up() {
+    up(dt) {
       if (beatT < 2) return false;
-      const n = patients().filter((e) => !e.w.cot || bleeding(e.w)).length;
-      objective(n ? 'p3' : 'p2', n || max(0, ceil(K(66)) - beatKills));
+      if (beatT > 13 && !this.r) { this.r = 1; raid(3); radio.say('a20', { urgent: 1 }); }
+      if (beatT > 24 && this.r === 1) { this.r = 2; raid(4); }
+      if (beatT > 10 && beatT < 36) toll(this, dt, 8, 3);
+      const n = todo(98);
       if (H.carry && !this.t) { this.t = 1; const c = freeCot(player.p.x, player.p.z); if (c) setGoal(v3(c.x, 1, c.z)); }
       if (!H.carry && this.t) { this.t = 0; setGoal(null); }
       if (beatT > 11) tip('#bg');
-      return beatT > 16 && (beatKills >= K(66) || !foesLeft()) && !n;
+      return beatT > 26 && (beatKills >= K(98) || !foesLeft()) && !n;
     },
   },
   {
@@ -215,7 +233,7 @@ const CH1 = () => [
       setGoal(v3(-12.6, 1.8, 14.9));
       radio.say('a12', { urgent: 1 });
       radio.say('a13', { wait: 1.8 });
-      wave(34, { over: 22, sp: 0.06, at: street(-90, -66) });
+      wave(52, { over: 26, sp: 0.06, at: street(-90, -66) });
       H.fill = 1;
     },
     up(dt) {
@@ -234,6 +252,7 @@ const CH1 = () => [
         for (const s of H.spots) s.done = () => { snd.ui(1); const g = world.gap[H.spots.indexOf(s)]; if (!world.circles.includes(g)) world.circles.push(g); };
         H.want = () => { const s = H.spots.find((q) => q.v < q.need); return s && { x: s.x + 3.4, y: s.y, z: s.z, r: 1.6, fire: 1, lookx: s.x }; };
       }
+      toll(this, dt, 12, 1);
       const open = H.spots.filter((s) => s.v < s.need);
       objective('p4', open.length);
       if ((this.c = (this.c || 0) - dt) < 0 && open.length && foesLeft() < K(60)) { this.c = 0.95; const s = open[(rand() * open.length) | 0]; const e = spawn(rand() < 0.1 ? 'sac' : 'skitter', -17.5 - range(0, 2), s.z + range(-0.5, 0.5)); if (e) { e.vx = 5; } }
@@ -244,12 +263,47 @@ const CH1 = () => [
     },
   },
   {
+    // the current goes, and what has been waiting up there is heard before it is seen
+    in() {
+      setGoal(null);
+      objective('p17');
+      snd.t({ f: 190, f2: 30, d: 1.3, g: 0.4, body: 1 });
+      snd.boom(0.4, 0.5);
+      radio.say('a21', { urgent: 1, wait: 0.8 });
+      radio.say('a22', { wait: 3.4 });
+      wave(40, { over: 34, sp: 0.05, at: street(-92, -70) });
+      const at = [[-2.5, 18.5], [3.4, 12.2], [-7.5, 14], [7.8, 17.6], [0.4, 21.6], [-4.4, 11.4], [9.4, 21], [-9, 20], [5, 20.4]];
+      H.roost = at.map(([x, z], i) => ({ x, y: 4.62, z, yaw: rand() * 6, sd: rand(), t: 9 + i * 4.2, r: 0.8, need: 0.8, v: 0, nx: 0, i }));
+      for (const r of H.roost) r.done = () => { H.roost = H.roost.filter((q) => q !== r); const e = spawn('skitter', r.x, r.z); if (e) { e.y = r.y - 0.4; e.goo = 1; e.ice = 9; e.fell = 1; setClip(e, 'idle'); } };
+      H.want = () => { const r = H.roost[0]; return r && { x: r.x + 1.2, z: r.z + 1.2, r: 2.2, y: r.y, fire: beatT > 5, lookx: r.x, lookz: r.z, ear: beatT > 2 && beatT < 5 }; };
+    },
+    up(dt) {
+      const k = clamp(beatT * 1.6);
+      if (H.roost.length) world.power = beatT < 0.7 ? (sin(beatT * 60) > 0 ? 1 : 0.2) : 0;
+      if (beatT > 2) listenTip();
+      if (!H.mode) lampOn(player.p.x, 1.5, player.p.z, 0.5 * k);
+      H.spots = H.roost;
+      for (const r of H.roost.slice()) {
+        r.t -= dt;
+        if (r.t < 1.2 && !r.w) { r.w = 1; snd.howl(0.35, clamp((r.x - player.p.x) / 9, -1, 1)); }
+        if (r.t > 0) continue;
+        H.roost = H.roost.filter((q) => q !== r);
+        const e = spawn('skitter', r.x, r.z);
+        if (e) { e.raid = 14; fallFrom(e, r.y - 0.3); }
+      }
+      objective('p17', H.roost.length || undefined);
+      if (H.roost.length || foes.some((e) => !e.dead && world.inside(e))) { this.e = 0; return false; }
+      if (!this.on) { this.on = 1; H.want = null; H.spots = []; world.power = 1; lampOn(0, 0, 0, 0); snd.click(1500); snd.t({ f: 60, f2: 120, d: 0.8, g: 0.2, body: 1 }); radio.say('a23', { wait: 0.8 }); objective('p18'); }
+      return (this.e += dt) > 2.6 && !busyHands();
+    },
+  },
+  {
     in() {
       const e = find('deoksu');
       setGoal(null);
       H.shell = 9;
       radio.say('a16', { urgent: 1 });
-      wave(56, { over: 24, sp: 0.08, at: street(-92, -66) });
+      wave(86, { over: 30, sp: 0.08, at: street(-92, -66) });
       later(3.2, () => { snd.boom(1, 0.4); U.uFlash.value = 1; player.shake = 1; for (let i = 0; i < 5; i++) later(i * 0.6, () => { snd.boom(0.7, range(-0.8, 0.8)); player.shake = 0.6; fx.dust(range(-9, 9), 4.6, range(9, 23), 2.4); }); });
       later(4.4, () => {
         if (!e || e.lost) return;
@@ -259,29 +313,31 @@ const CH1 = () => [
         radio.say('a14', { urgent: 1 });
         radio.say('a15', { wait: 2 });
         objective('p5');
-        setGoal(mark(e));
       });
     },
-    up() {
+    up(dt) {
       const e = find('deoksu');
+      if (beatT > 15 && !this.r) { this.r = 1; raid(4, 1); }
+      if (beatT > 12 && beatT < 32) toll(this, dt, 9);
       if (beatT < 6) return false;
       if (H.mode || !e || !e.w) setGoal(null);
       if (e && e.w && !e.lost) return false;
-      objective('p2', max(0, ceil(K(48)) - beatKills));
-      return beatT > 12 && (beatKills >= K(48) || !foesLeft()) && !busyHands();
+      todo(74);
+      return beatT > 20 && (beatKills >= K(74) || !foesLeft()) && !busyHands();
     },
   },
   {
     in() {
-      objective('p2');
+      objective('p18');
       snd.roar(1);
       wave(1, { over: 0.4, type: 'brute', at: () => [2, -70] });
-      wave(80, { over: 24, sp: 0.07, at: street(-94, -64) });
+      wave(118, { over: 32, sp: 0.07, at: street(-94, -64) });
       later(3, () => tip('#bs'));
       later(9, () => fell('grave', -1));
       later(11, () => fell('cut', 1));
+      later(16, () => raid(4));
     },
-    up() { const big = foes.some((e) => !e.dead && e.type === 'brute'); objective('p2', max(0, ceil(K(72)) - beatKills)); return beatT > 14 && !big && (beatKills >= K(72) || !foesLeft()) && !busyHands(); },
+    up(dt) { if (beatT > 15 && beatT < 50) toll(this, dt, 8, 3); const big = foes.some((e) => !e.dead && e.type === 'brute'); todo(104); return beatT > 22 && !big && (beatKills >= K(104) || !foesLeft()) && !busyHands(); },
   },
   {
     // the floor
@@ -338,7 +394,7 @@ const CH2 = () => [
       later(1.4, () => { world.lampK = 1; snd.click(1500); });
       shoot([{ d: 2.8, f: (k) => [[x + 0.5, mix(0.75, 1.5, smooth(0.3, 1, k)), 2.4], [x, mix(1.6, 1.3, k), -9], 58, mix(0.35, 0, smooth(0.2, 1, k))] }]);
       H.want = () => { const e = find('haru'); return { x: e.x + 1.4, z: e.z + 1.8, r: 2, ear: beatT > 3 && beatT < 6 }; };
-      wave(3, { over: 12, at: () => [world.cx(-34), -34] });
+      wave(8, { over: 16, at: () => [world.cx(-34), -34] });
     },
     up() {
       const e = find('haru');
@@ -376,7 +432,7 @@ const CH2 = () => [
       const k = smooth(0, 1, world.under.v / world.under.need);
       world.slab.rotation.z = mix(0.06, 0.5, k);
       world.slab.position.y = mix(0.22, 0.75, k);
-      if (!this.d && beatT > 4 && !this.w) { this.w = 1; wave(7, { over: 8, at: () => { const z = rand() < 0.5 ? -34 : -4; return [world.cx(z) + range(-1, 1), z]; } }); radio.say('b15', { urgent: 1 }); }
+      if (!this.d && beatT > 4 && !this.w) { this.w = 1; wave(18, { over: 13, at: () => { const z = rand() < 0.5 ? -34 : -4; return [world.cx(z) + range(-1, 1), z]; } }); radio.say('b15', { urgent: 1 }); }
       return this.d && beatT > 2.4 && (beatT > 16 || !foes.some((e) => !e.dead && !e.ice && near(e, 9)));
     },
   },
@@ -387,7 +443,7 @@ const CH2 = () => [
       radio.say('b6', { wait: 3.4 });
       H.spots = [[-34, 1], [-40.5, -1], [-46, 1]].map(([z, s]) => ({ x: world.cx(z) + s * (world.half(z) - 0.35), y: 1.25, z, r: 0.5, need: 1.7, v: 0, nx: -s, lump: blob }));
       H.want = () => { const s = H.spots.find((q) => q.v < q.need); return s ? { x: s.x + s.nx * 2.4, y: s.y, z: s.z + 0.8, r: 1.5, fire: 1, lookx: s.x } : { x: world.cx(-57), z: -57, r: 2 }; };
-      wave(10, { over: 26, at: () => { const z = min(-30, player.p.z - range(12, 20)); return [world.cx(z) + range(-1, 1), z]; } });
+      wave(22, { over: 34, at: () => { const z = min(-30, player.p.z - range(12, 20)); return [world.cx(z) + range(-1, 1), z]; } });
       // one that lies under the water: it has a heart, of a sort
       later(0.5, () => { spawn('lurk', world.cx(-43), -43); spawn('lurk', world.cx(-52), -52); });
       this.r = 0;
@@ -464,7 +520,7 @@ const CH2 = () => [
       objective('p12', ceil(max(0, this.t)));
       // what is left of the door on their side
       if (rand() < dt * 22) fx.p({ x: world.cx(-91) + range(-0.1, 0.1) + mix(-1, 1, 1 - this.t / 38), y: range(1.6, 1.8), z: -90.6, vx: range(-2, 2), vy: range(0, 3), vz: range(1, 4), size: 0.03, life: 0.5, cell: 15, col: [5, 2.2, 0.5], add: 1, a: 1, g: 9, stretch: 1 });
-      if ((this.c -= dt) < 0 && this.t > 2 && foesLeft() < K(34)) { this.c = 0.8; const z = -60 + range(-3, 5); spawn(rand() < 0.1 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', world.cx(z) + range(-2.4, 2.4), z); }
+      if ((this.c -= dt) < 0 && this.t > 2 && foesLeft() < K(40)) { this.c = 0.6; const z = -60 + range(-3, 5); spawn(rand() < 0.1 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', world.cx(z) + range(-2.4, 2.4), z); }
       if (this.t < 24 && !this.l) { this.l = 1; spawn('lurk', world.cx(-80) + 1, -80); }
       if (this.t > 0) return false;
       if (!this.o) {
@@ -496,15 +552,16 @@ const CH3 = () => [
         { d: 4.4, f: (k) => [[mix(-12, -8, k), mix(8, 5.4, k), mix(33, 29, k)], [0, 3.2, 4], 50] },
         { d: 2.8, f: (k) => [[mix(3.4, 2.4, k), 1.7, 12.4], [-0.5, 1.5, 2], 48] },
       ]);
-      wave(56, { over: 34, sp: 0.07, at: street(-96, -70) });
+      wave(84, { over: 36, sp: 0.07, at: street(-96, -70) });
       this.c = 6;
     },
     up(dt) {
       const out = folk.filter((e) => e.out && e.w);
       objective('p13', out.length);
       setGoal(H.carry ? v3(0, 1.6, 11) : null);
-      if ((this.c -= dt) < 0 && !cine.on && foesLeft() < K(40)) { this.c = 1.5; for (let i = 0; i < 3; i++) spawn(rand() < 0.08 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', range(-15, 15), range(-88, -66)); }
+      if ((this.c -= dt) < 0 && !cine.on && foesLeft() < K(56)) { this.c = 1.5; for (let i = 0; i < 4; i++) spawn(rand() < 0.08 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', range(-15, 15), range(-88, -66)); }
       if (beatT > 24 && !this.f) { this.f = 1; wave(8, { over: 6, type: 'flyer', at: () => [range(-24, 24), -60] }); }
+      if (beatT > 20) toll(this, dt, 16, 4);
       sunrise(beatT / 420);
       return beatT > 10 && !out.length && !busyHands();
     },
@@ -516,11 +573,13 @@ const CH3 = () => [
       objective('p16');
       snd.roar(1);
       wave(2, { over: 5, type: 'brute', at: () => [range(-6, 6), -72] });
-      wave(70, { over: 22, sp: 0.06, at: street(-96, -70) });
+      wave(104, { over: 30, sp: 0.06, at: street(-96, -70) });
       later(4, () => tip('#bs'));
       later(8, () => fell('cut', 1));
+      later(14, () => raid(4));
+      later(24, () => raid(4));
     },
-    up() { const big = foes.some((e) => !e.dead && e.type === 'brute'); objective('p16', max(0, ceil(K(62)) - beatKills)); return beatT > 12 && !big && (beatKills >= K(62) || !foesLeft()) && !busyHands(); },
+    up(dt) { if (beatT > 13 && beatT < 44) toll(this, dt, 9, 3); const big = foes.some((e) => !e.dead && e.type === 'brute'); todo(92); return beatT > 18 && !big && (beatKills >= K(92) || !foesLeft()) && !busyHands(); },
   },
   {
     // one canister, two hands
@@ -590,7 +649,6 @@ const CH3 = () => [
       if (s && s.w && !s.lost) {
         objective('p15');
         if (!this.c) { this.c = 1; resetBeatT(); radio.say('c15', { urgent: 1 }); }
-        setGoal(H.mode ? null : mark(s));
         sunrise(0.2 + beatT / 60);
         return false;
       }

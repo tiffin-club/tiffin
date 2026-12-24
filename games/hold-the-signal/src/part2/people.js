@@ -9,7 +9,7 @@ const { abs, atan2, cos, hypot, max, min, PI, random: rand, sin } = Math;
 const range = (a, b) => a + (b - a) * rand(), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 
 /** what Doha's two hands are doing */
-export const H = { tank: 1, carry: null, mode: null, ear: 0, call: 0, shove: 0, kneel: 0, spray: 0, count: 0, cots: [], racks: [], spots: [], cans: [], cot: 14, exit: null, line: 0 };
+export const H = { tank: 1, carry: null, mode: null, ear: 0, call: 0, shove: 0, kneel: 0, spray: 0, count: 0, cots: [], racks: [], spots: [], cans: [], next: [], roost: [], cot: 14, exit: null, line: 0 };
 export let folk = [];
 const CALLED = [['서진', 'Seojin'], ['다온', 'Daon'], ['무영', 'Muyeong'], ['연두', 'Yeondu'], ['태오', 'Taeo'], ['수아', 'Sua'], ['경호', 'Gyeongho'], ['미루', 'Miru'], ['정임', 'Jeongim'], ['상우', 'Sangu'], ['나래', 'Narae'], ['도윤', 'Doyun'], ['은재', 'Eunjae'], ['필두', 'Pildu'], ['가온', 'Gaon'], ['선희', 'Seonhui'], ['우진', 'Ujin'], ['해랑', 'Haerang'], ['만식', 'Mansik'], ['채린', 'Chaerin'], ['주호', 'Juho'], ['보라', 'Bora'], ['영석', 'Yeongseok'], ['지안', 'Jian']];
 let nth = 0;

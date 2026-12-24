@@ -4,4 +4,5 @@ dist/
 assets/sfx.mp3
 assets/music_*.mp3
 dist2/
-assets2/*.mp3
+assets2/sfx.mp3
+assets2/music_*.mp3

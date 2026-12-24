@@ -1,0 +1,7 @@
+three.js r170 - MIT License, (c) three.js authors
+Poly Haven (surface, barrier and car scans) - CC0
+Smithsonian Open Access 3D scans (Psalidognathus, Leptomithrax, Corydalus, Chonecetus) - CC0
+Blender Studio Human Base Meshes v1.4.1 (the bodies under the soldiers' suits and the people's clothes) - CC0
+Qwen3-TTS-12Hz-0.6B-CustomVoice (voices, generated for this page) - Apache-2.0, (c) Alibaba Cloud Qwen team
+Music (The Drop, City in the Rain, Nerah) and recorded effects (needle and slow, roar, drone, wing stab, dropship thrust, artillery, charge) - Suno Pro, official download
+Creatures, soldiers' kit, foam sprayer, people, ferry hall, drains, dropship, animation, effects and synthesized sound: original work for this page, modelled and baked in Blender

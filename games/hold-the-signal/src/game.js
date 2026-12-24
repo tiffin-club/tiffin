@@ -410,7 +410,7 @@ function tip(id) {
   tipT = 7;
   let from = qsel(id).cloneNode(true);
   from.removeAttribute('id');
-  from.className = 'ab rdy';
+  from.className = `ab rdy ${id.slice(1)}`;
   hud.tip.replaceChildren(from);
   if (TOUCH) qsel(id).classList.add('tip');
 }
@@ -1966,7 +1966,7 @@ function updateSquad(i) {
     if ((e.scan = (e.scan || 0) - i) < 0) {
       e.scan = 0.25 + rand() * 0.2;
       for (let T of foes)
-        if (!T.dead && !T.wait && T.st !== 'bur') {
+        if (!T.dead && !T.wait && !T.raid && T.st !== 'bur') {
           let S = hypot(T.x - e.x, T.z - e.z);
           if (S < r) {
             r = S;
@@ -2805,8 +2805,8 @@ async function loadChapter(i, part = 0) {
   SET[i]();
   beats = CHAPTERS[i](part);
   enterBeat(0);
-  snd.amb(hero ? hero.amb(i) : i);
-  snd.bpm = i === 3 ? 103 : 162;
+  ambience(i);
+  snd.bpm = tune(i) === 3 ? 103 : 162;
   hud.card.innerHTML = `<b>${i}</b><span>${text('c' + i)}</span>`;
   hud.card.className = attract || part ? '' : 'on';
   setTimeout(() => hud.card.className === 'on' && (hud.card.className = ''), 2600);
@@ -3194,13 +3194,15 @@ addEventListener('mousemove', (i) => {
 });
 /** the chapter tapped while the game was still loading: it starts as soon as it can */
 var asked = 0;
+// which piece of music a chapter has, and what its air sounds like
+const tune = (i) => (hero ? hero.tune[i] : i), ambience = (i) => (hero ? snd.amb(hero.amb(i), i, tune(i)) : snd.amb(i));
 function begin(i) {
   if (attract && busy) {
     asked = i || 1;
     snd.still = true;
     snd.start();
     qsel('#mu').setAttribute('aria-pressed', snd.quiet);
-    snd.tape.music(asked);
+    snd.tape.music(tune(asked));
     document.querySelectorAll('#chs button').forEach((b, k) => b.classList.toggle('on', k + 1 === asked));
     return;
   }
@@ -3209,7 +3211,7 @@ function begin(i) {
     snd.still = false;
     snd.start();
     qsel('#mu').setAttribute('aria-pressed', snd.quiet);
-    snd.amb(chapter);
+    ambience(chapter);
     snd.ui(1);
     hud.ttl.className = 'off';
     hud.hud.className = TOUCH ? 'touch' : '';
@@ -3373,7 +3375,7 @@ function setQuiet(on) {
   if (!on && attract && !snd.on) {
     snd.still = true;
     snd.start();
-    snd.tape.music(1);
+    snd.tape.music(tune(1));
   }
   snd.mute(on);
   qsel('#mu').setAttribute('aria-pressed', on);

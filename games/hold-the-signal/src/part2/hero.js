@@ -144,7 +144,7 @@ function kneelAt(dt) {
   player.yaw += wrap(atan2(-dx, -dz) - player.yaw) * min(1, dt * 9);
   player.pitch += (-0.7 - player.pitch) * min(1, dt * 9);
   // down beside them, on whichever side is nearer, never at the head
-  const sx = cos(e.yaw), sz = -sin(e.yaw), side = m.side || (m.side = -(dx * sx + dz * sz) >= 0 ? 1 : -1), gx = c[0] + sx * side * 0.6 - sin(e.yaw) * 0.04, gz = c[2] + sz * side * 0.6 - cos(e.yaw) * 0.04, gd = hypot(gx - player.p.x, gz - player.p.z);
+  const sx = cos(e.yaw), sz = -sin(e.yaw), side = m.side || (m.side = -(dx * sx + dz * sz) >= 0 ? 1 : -1), gx = c[0] + sx * side * 0.72 - sin(e.yaw) * 0.04, gz = c[2] + sz * side * 0.72 - cos(e.yaw) * 0.04, gd = hypot(gx - player.p.x, gz - player.p.z);
   if (gd > 0.02) { const k = min(1, (dt * 3.4) / gd); player.p.x += (gx - player.p.x) * k; player.p.z += (gz - player.p.z) * k; }
   const dy = I.ly, press = I.stim || I.jump || (I.fire && !m.held);
   m.held = I.fire;
@@ -269,7 +269,14 @@ async function boot(t) {
   strapHand.add(new Mesh(boneGeo(u, k, [3]), skin));
   strapHand.visible = false;
   gunScene.add(strapHand);
-  press = new Mesh(boneGeo(u, k, [4]), skin);
+  const pg = boneGeo(u, k, [4]), pp = pg.attributes.position;
+  // the sleeves go on up past the edge of the glass
+  for (let i = 0; i < pp.count; i++) {
+    A.fromBufferAttribute(pp, i);
+    const side = A.x < 0 ? -1 : 1, t = A.x * side * 0.36 + A.y * 0.46 + A.z * 0.81 - 0.3;
+    if (t > 0) pp.setXYZ(i, A.x + side * 0.36 * t * 2.2, A.y + 0.46 * t * 2.2, A.z + 0.81 * t * 2.2);
+  }
+  press = new Mesh(pg, skin);
   press.visible = false;
   scene.add(press);
   strap = new Mesh(new CylinderGeometry(0.018, 0.018, 1, 6).translate(0, 0.5, 0), new MeshStandardMaterial({ color: 0x3a3424, roughness: 0.9 }));
@@ -290,14 +297,25 @@ async function boot(t) {
   hearts.g = g;
   hearts.m = new Mesh(g, new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending, uniforms: { k: { value: 0 } },
-    vertexShader: 'attribute vec4 i0,i1; varying vec2 u; varying vec4 c; void main(){ u=position.xy*2.; c=i1; vec4 p=viewMatrix*vec4(i0.xyz,1.); float s=i0.w*(1.+.05*max(0.,-p.z-6.)); p.xy+=position.xy*s; gl_Position=projectionMatrix*p; }',
+    vertexShader: 'attribute vec4 i0,i1; varying vec2 u; varying vec4 c; void main(){ u=position.xy*2.; c=i1; vec4 p=viewMatrix*vec4(i0.xyz,1.); float s=i0.w*(1.+.085*max(0.,-p.z-4.)); p.xy+=position.xy*s; gl_Position=projectionMatrix*p; }',
     fragmentShader: 'varying vec2 u; varying vec4 c; uniform float k; void main(){ float r=length(u),f=c.w; float ring=smoothstep(.05,.0,abs(r-(.18+.78*f)))*(1.-f); float core=smoothstep(.17,.11,r)*(.35+.9*exp(-f*7.)); gl_FragColor=vec4(c.rgb*(ring*1.3+core)*k,1.); }',
   }));
   hearts.m.frustumCulled = false;
   hearts.m.renderOrder = 60;
   scene.add(hearts.m);
 }
+/** behind the title: the hall from the street, lit, in the rain */
+function outside() {
+  const t = now2() * 0.05, tall = cam.aspect < 1;
+  cam.position.set(tall ? 1.5 + sin(t) * 0.9 : -6.4 + sin(t) * 1.6, tall ? 2.1 : 2.5, tall ? -13.5 : -14.5);
+  cam.lookAt(tall ? -1.2 : -1.6, tall ? 1.1 : 1.9, 9);
+  cam.fov = tall ? 62 : 44;
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  rig.visible = foreHand.visible = strapHand.visible = strap.visible = press.visible = gunHand.visible = false;
+}
 function pose(dt) {
+  if (attract && chapter === 1) return outside();
   const L = H.carry ? 1 : 0, m = H.mode;
   H.low = (H.low || 0) + ((m ? 1 : 0) - (H.low || 0)) * min(1, dt * 9);
   H.hold = (H.hold || 0) + (L - (H.hold || 0)) * min(1, dt * 9);
@@ -341,13 +359,22 @@ function drawHearts() {
     if (e.lost || e.hollow || e.hidden) continue;
     const c = e.w ? chest(e, 0.35) : [e.x, e.y + 1.35 * (e.s || 1), e.z], b = pulse(e), near = e.w && e.w.t / e.w.max < 0.4;
     if (!b) { put(...c, 0.5, [0.5, 0.05, 0.03], 0.99); continue; }
-    put(...c, e.w ? 1.1 : 0.72, e.w && !e.w.cot ? (near ? [2.2, 0.28, 0.12] : [2, 0.8, 0.3]) : [0.55, 1.5, 1.15], (e.hb || 0) % 1);
-    if (e.two) put(c[0] - sin(e.yaw) * 0.2, c[1] - 0.36, c[2] - cos(e.yaw) * 0.2, 0.42, [0.55, 1.5, 1.15], ((e.hb || 0) * 1.75) % 1);
+    put(...c, e.w ? 1.1 : 0.72, e.w && !e.w.cot ? (near ? [3, 0.22, 0.05] : [2.6, 0.85, 0.1]) : [0.12, 1.5, 0.95], (e.hb || 0) % 1);
+    if (e.two) put(c[0] - sin(e.yaw) * 0.2, c[1] - 0.36, c[2] - cos(e.yaw) * 0.2, 0.42, [0.12, 1.5, 0.95], ((e.hb || 0) * 1.75) % 1);
   }
-  for (const e of foes) if (!e.dead && e.st === 'bur') put(e.x, world.ground(e.x, e.z) - 0.6, e.z, 2.6, [1.4, 0.45, 0.1], (now2() * 0.5 + e.sd) % 1);
+  for (const e of foes) if (!e.dead && e.st === 'bur') put(e.x, world.ground(e.x, e.z) - 0.6, e.z, 2.6, [2, 0.4, 0.05], (now2() * 0.5 + e.sd) % 1);
+  for (const r of H.roost) put(r.x, r.y - 0.2, r.z, 1.5, [2.4, 0.3, 0.04], (now2() * 2.1 + r.sd) % 1);
   list.forEach((p, i) => { hearts.a.setXYZW(i, p[0], p[1], p[2], p[3]); hearts.b.setXYZW(i, p[4], p[5], p[6], p[7]); });
   hearts.g.instanceCount = list.length;
   hearts.a.needsUpdate = hearts.b.needsUpdate = true;
+}
+let eye = 1;
+/** the eye closes on what is near and lit, and opens again into the dark */
+function adapt(dt) {
+  const p = player.p, x0 = -sin(player.yaw), z0 = -cos(player.yaw);
+  let d = 12;
+  for (const l of [walls(), foes]) for (const c of l) { if (c.dead || c.hidden) continue; const x = c.x - p.x, z = c.z - p.z, r = hypot(x, z); if (r < d && (x * x0 + z * z0) / (r + 0.01) > 0.8) d = r; }
+  eye += (clamp((d - 0.4) / 7, 0.14, 1) - eye) * min(1, dt * 7);
 }
 function draw() {
   if (world.dark) {
@@ -358,13 +385,13 @@ function draw() {
     D.set(-0.02, -0.03, -1).applyQuaternion(q.quaternion);
     s.target.position.copy(q.position).addScaledVector(D, 9);
     s.target.updateMatrixWorld();
-    s.intensity = 150 * (cine.on ? 0.8 : 1) * (1 - H.ear * 0.75) * (world.lampK ?? 1);
+    s.intensity = 74 * eye * (1 - H.ear * 0.5) * (world.lampK ?? 1);
   }
   if (H.low > 0.03 && !cine.on && H.mode) {
     // their own lamp, on what the hands are doing
     const c = chest(H.mode.e, 0.3);
     U.uFillC.value.setRGB(1, 0.92, 0.8);
-    U.uFill.value.set(c[0] + sin(player.yaw) * 0.5, c[1] + 0.8, c[2] + cos(player.yaw) * 0.5, 1.5 * H.low);
+    U.uFill.value.set(c[0] + sin(player.yaw) * 0.5, c[1] + 0.8, c[2] + cos(player.yaw) * 0.5, (H.mode.e.role ? 3 : 1.7) * H.low);
   }
   beginFoam();
   for (const e of foes)
@@ -385,6 +412,8 @@ function draw() {
     }
   }
   for (const s of H.spots) if (s.v > 0.02 && s.lump) s.lump(s, clamp(s.v / s.need), lump);
+  // on the ceiling, head down, until they let go
+  for (const r of H.roost) { const c = crowds.skitter, a = r.t < 1.2 ? sin(now2() * 30) * 0.06 : 0; c.add(r.x + a, r.y + 0.22, r.z, r.yaw, PI, 0, 1, c.row('idle', (now2() * 0.4 + r.sd) % 1), 0, 0, 0, 0, -1, clamp(r.v / r.need) * 0.9, r.sd); }
   endFoam();
   drawFolk();
   drawHearts();
@@ -420,7 +449,7 @@ function hud() {
   $('#am span').className = H.tank < 0.14 ? 'over' : '';
   $('#hud').classList.toggle('kneel', !!m);
   const o = offer() || 'idle';
-  if (o !== handAs) { handAs = o; $('#bo path').setAttribute('d', HAND[o]); }
+  if (o !== handAs) { handAs = o; document.querySelectorAll('#bo path,#tip .bo path').forEach((x) => x.setAttribute('d', HAND[o])); }
   $('#bo').className = 'ab' + (o === 'idle' ? ' low' : o === 'drop' ? ' foam' : ' rdy');
   $('#bo circle').style.strokeDashoffset = 0;
   $('#bs').className = 'ab' + (H.squadless ? ' none' : H.call > 0 ? '' : ' rdy');
@@ -492,7 +521,7 @@ const look = (x, y, z, dt, k = 9) => {
 function auto(dt) {
   const I = input;
   Object.assign(I, { mx: 0, mz: 0, fire: 0, ads: 0, stim: 0, gren: 0, strike: 0, dash: 0, jump: 0, sprint: 0 });
-  if (cine.on) return;
+  if (cine.on || attract) return;
   bot.t += dt;
   // stuck behind something: go round it
   if ((bot.n -= dt) < 0) { bot.n = 0.7; if (bot.go && hypot(player.p.x - bot.x, player.p.z - bot.z) < 0.5) { bot.jam = 0.7; bot.side *= -1; if (!H.carry) I.dash = 1; } bot.x = player.p.x; bot.z = player.p.z; }
@@ -548,10 +577,12 @@ export const hero = {
   boot,
   world: async (i, g, n) => (await (i === 1 ? shelter : i === 2 ? deep : quay)(g, n)),
   amb: (i) => (i === 2 ? 3 : 2),
+  // rain on the city, then her own from far off, then the drop turned round: a ship going up
+  tune: { 1: 2, 2: 3, 3: 1 },
   ship: (i, make) => shipAt(i, make),
   load(i) {
     H.tank = 1;
-    foamGlow(i === 2 ? 0.55 : 0.05);
+    i === 2 ? foamGlow(0.35, 0.62) : foamGlow(0.05);
     H.noWall = 0;
     H.squadless = i === 2;
     people(i, 0);
@@ -566,6 +597,8 @@ export const hero = {
     clearFolk();
     clearFoam();
     H.asked = null;
+    H.next = [];
+    H.roost = [];
     if (world) world.lampK = 1;
     if (gone) H.kept = null;
     pips = '-';
@@ -618,12 +651,13 @@ export const hero = {
   foe(e, dt) {
     if (world.dark && e.type !== 'flyer') world.clamp(e);
     if (e.goo > 0 && !e.ice) e.goo = max(0, e.goo - dt * 0.09);
+    if (e.raid) e.raid = max(0, e.raid - dt);
     if (!(e.ice > 0)) return false;
     e.ice -= dt;
     e.vx *= exp(-dt * 8);
     e.vz *= exp(-dt * 8);
     const g = world.ground(e.x, e.z);
-    if (e.y > g) { e.y = max(g, e.y - (e.fallV = (e.fallV || 0) + 14 * dt) * dt); if (e.y <= g && e.type === 'flyer') shatter(e, 0, 0); }
+    if (e.y > g) { e.y = max(g, e.y - (e.fallV = (e.fallV || 0) + 14 * dt) * dt); if (e.y <= g && (e.type === 'flyer' || e.fell)) shatter(e, 0, 0); }
     if (e.ice <= 0) { e.ice = 0; e.goo = 0.4; flecks(e.x, e.y + 0.6, e.z, 6); }
     return !e.dead;
   },
@@ -652,8 +686,9 @@ export const hero = {
       e.hb = was + (dt * b) / 60;
       if (H.ear > 0.45 && Math.floor(e.hb) !== Math.floor(was)) { const p = panOf(e.x, e.z), d = hypot(e.x - player.p.x, e.z - player.p.z), k = clamp(1.15 - d / 24) * (e.w ? 1 : 0.5); if (k > 0.05) { snd.t({ f: 66, f2: 38, d: 0.12, g: 0.55 * k * H.ear, p: p.p, body: 1 }); snd.t({ f: 56, f2: 34, d: 0.14, g: 0.36 * k * H.ear, p: p.p, body: 1, at: 0.15 }); } }
     }
+    if (world.dark) adapt(dt);
     const u = gfx.u, k = smooth(0, 1, H.ear), g = world.grade;
-    u.sat.value = g.sat * (1 - 0.82 * k);
+    u.sat.value = g.sat * (1 - 0.5 * k);
     u.exp_.value = g.exp * (1 - 0.42 * k);
     u.vig.value = g.vig + 0.5 * k;
     if (snd.on && snd.ear && abs(k - (H.earWas ?? 0)) > 0.02) { H.earWas = k; snd.ear.frequency.setTargetAtTime(20000 * (1 - k) ** 3 + 380, snd.c.currentTime, 0.05); }

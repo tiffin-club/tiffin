@@ -8,7 +8,7 @@ const { abs, cos, exp, floor, hypot, max, min, PI, random: rand, sin, sqrt } = M
 const range = (a, b) => a + (b - a) * rand(), clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 export const CELL = 1.05;
 const MOST = 90, LAST = 46;
-let cells = new Map(), mesh, uSelf = { value: 0.04 };
+let cells = new Map(), mesh, uSelf = { value: 0.04 }, uPale = { value: 1 };
 export const walls = () => list;
 let list = [];
 const key = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL);
@@ -60,11 +60,11 @@ function heap() {
 export const foamMat = (o = {}) =>
   stdMat({ roughness: 1, ...o }, {
     key: 'foam',
-    uniforms: { tB: { value: foamMat.t || (foamMat.t = bubbles()) }, uSelf },
+    uniforms: { tB: { value: foamMat.t || (foamMat.t = bubbles()) }, uSelf, uPale },
     vPars: 'varying vec3 vWN;',
     vEnd: 'vec3 wn=normal;\n#ifdef USE_INSTANCING\n wn=mat3(instanceMatrix)*wn;\n#endif\n vWN=normalize(mat3(modelMatrix)*wn);',
-    fPars: 'varying vec3 vWN; uniform sampler2D tB; uniform float uSelf; vec3 gN; float gH; vec4 tri(vec3 p,vec3 w,out vec3 n){ vec4 x=texture2D(tB,p.zy),y=texture2D(tB,p.xz),z=texture2D(tB,p.xy); n=vec3(0.,(x.y*2.-1.),(x.x*2.-1.))*w.x+vec3((y.x*2.-1.),0.,(y.y*2.-1.))*w.y+vec3((z.x*2.-1.),(z.y*2.-1.),0.)*w.z; return x*w.x+y*w.y+z*w.z; }',
-    map: '{ vec3 N=normalize(vWN),w=pow(abs(N),vec3(5.)); w/=w.x+w.y+w.z; vec3 n1,n2; vec4 a=tri(vWP*.62,w,n1),b=tri(vWP*1.9+.37,w,n2); float far=smoothstep(4.,16.,distance(vWP,cameraPosition)); gH=mix(a.b*.6+b.b*.4,.72,far*.7); gN=normalize(N+(n1*.75+n2*.55)*(1.-far*.6)); diffuseColor.rgb=vec3(.70,.80,.765)*mix(.42,1.08,gH)*(.93+.14*a.a); diffuseColor.rgb*=mix(.55,1.,smoothstep(-.05,.45,N.y*.5+.5)); }\n#ifdef USE_INSTANCING_COLOR\n diffuseColor.rgb*=vColor;\n#endif\n',
+    fPars: 'varying vec3 vWN; uniform sampler2D tB; uniform float uSelf,uPale; vec3 gN; float gH; vec4 tri(vec3 p,vec3 w,out vec3 n){ vec4 x=texture2D(tB,p.zy),y=texture2D(tB,p.xz),z=texture2D(tB,p.xy); n=vec3(0.,(x.y*2.-1.),(x.x*2.-1.))*w.x+vec3((y.x*2.-1.),0.,(y.y*2.-1.))*w.y+vec3((z.x*2.-1.),(z.y*2.-1.),0.)*w.z; return x*w.x+y*w.y+z*w.z; }',
+    map: '{ vec3 N=normalize(vWN),w=pow(abs(N),vec3(5.)); w/=w.x+w.y+w.z; vec3 n1,n2; vec4 a=tri(vWP*.62,w,n1),b=tri(vWP*1.9+.37,w,n2); float far=smoothstep(4.,16.,distance(vWP,cameraPosition)); gH=mix(a.b*.6+b.b*.4,.72,far*.7); gN=normalize(N+(n1*.75+n2*.55)*(1.-far*.6)); diffuseColor.rgb=vec3(.70,.80,.765)*uPale*mix(.42,1.08,gH)*(.93+.14*a.a); diffuseColor.rgb*=mix(.55,1.,smoothstep(-.05,.45,N.y*.5+.5)); }\n#ifdef USE_INSTANCING_COLOR\n diffuseColor.rgb*=vColor;\n#endif\n',
     normal: 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);',
     rough: 'float roughnessFactor=mix(.78,.34,gH);',
     // light goes into it and comes out again a little further on
@@ -82,7 +82,8 @@ export function bootFoam() {
   mesh.count = 0;
   scene.add(mesh);
 }
-export const foamGlow = (k) => (uSelf.value = k);
+/** how much it shines by itself, and how white it is (under one's own lamp it would burn out) */
+export const foamGlow = (k, pale = 1) => ((uSelf.value = k), (uPale.value = pale));
 export function clearFoam() {
   for (const c of list) drop(c);
   cells.clear();
