@@ -4,6 +4,20 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a report holds or stops a page only when a signed-in person sent it
+
+**Why.** A report by nobody signed in costs nothing to send: its daily limit is kept in a cookie the sender can leave out.
+One such request, about a child, stopped any Lounge page for everyone and its owner too, and three of any reason held a
+page out of the Lounge (attack test 2026-12-24, on a local copy).
+
+**What changes.** A page is held out of the Lounge by three signed-in people's open reports, and stopped at once by one
+signed-in person's report that a child is endangered (`app-shell/src/page/report.ts` `COUNTED`, `HELD`, `childHeld`;
+`app-shell/tests/report-anon.test.ts`). A report by nobody signed in is still taken and still read by the people who
+review, a child's safety first in their queue; until one of them decides, it changes nothing a visitor sees.
+
+**Effect.** From now on, for every page whenever it was uploaded: a page held or stopped only by such reports plays again
+and returns to the Lounge, and its reports stay in the queue. What the gate refuses is unchanged.
+
 ## 2026-12-24: a near copy of someone else's work is caught, and a work says who first put it up
 
 **Why.** Proof of origin: the person who made a work should be the one it is known by.

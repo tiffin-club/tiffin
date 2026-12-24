@@ -61,11 +61,12 @@ describe('a report, with a reason, by whoever the page plays for', () => {
 });
 
 describe('the review queue', () => {
-  it('a child\'s safety first, then the most reported; three open reports or one about a child hold a page out of the Lounge', async () => {
+  it('a child\'s safety first, then the most reported; three people\'s open reports or one person\'s about a child hold a page out of the Lounge', async () => {
     const { db } = world();
-    for (const v of ['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa3']) await send(db, { page: 'pg_aaaaaaaaaaaa2', reason: 'phishing' }, `tf_v=${v}`, v);
+    // Signed-in people: a report by nobody signed in waits in the queue and holds nothing (tests/report-anon.test.ts).
+    for (const ip of ['a', 'b', 'c']) await send(db, { page: 'pg_aaaaaaaaaaaa2', reason: 'phishing' }, (await signedIn(db)).cookie, ip);
     expect((await loungePages(db)).map((p) => p.id)).toEqual(['pg_aaaaaaaaaaaa1']);
-    await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, 'tf_v=bbbbbbbbbbbbbbb1', 'x');
+    await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, (await signedIn(db)).cookie, 'x');
     expect(await loungePages(db)).toEqual([]);
     const q = await queueOf(db);
     expect(q.map((x) => [x.page, x.reports, x.held])).toEqual([['pg_aaaaaaaaaaaa1', 1, true], ['pg_aaaaaaaaaaaa2', 3, true]]);
