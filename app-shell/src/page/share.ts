@@ -17,8 +17,8 @@ const inkOn = (hex: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
 };
-/** The umbrella as the app draws it (web/src/Brolly.ts), in the shell before the app is there. */
-export const BROLLY = `<span class="brolly" aria-hidden="true"><span class="turn"><span class="shaft"></span><span class="hook"></span>${[0, 1, 2, 3, 4, 5].map((k) => `<b style="--k:${k}"><i></i></b>`).join('')}</span></span>`;
+/** tiffin on his way as the app draws him (web/src/Walker.ts), in the shell before the app is there; `on` is the plain colour he walks on. */
+export const walker = (on?: string): string => `<span class="walker"${!on || inkOn(on) === '#fff' ? ' data-night=""' : ''} aria-hidden="true"></span>`;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -46,20 +46,19 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     const dark = r.cover === COVER_NAME ? front.replace(COVER_NAME, DARK_NAME) : null, phone = '(max-width: 719.98px) and (prefers-color-scheme:';
     lines.push(dark ? `<link rel="preload" as="image" href="${front}" media="${phone} light)"><link rel="preload" as="image" href="${dark}" media="${phone} dark)">` : `<link rel="preload" as="image" href="${front}">`);
     // On a wide screen, as in the app (styles.css): a picture the maker chose lies out of focus over all of it, tiffin's own shot of a phone's
-    // screen is left out, and tiffin's umbrella turns there; with less motion the maker's picture stands at its own shape in the middle.
+    // screen is left out, and tiffin walks there; with less motion the maker's picture stands at its own shape in the middle.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', on = "html[data-arrive='page'] #opening";
-    const say = dark && ground.length === 7 ? `--say: ${ground}; --say-ink: ${inkOn(ground)};` : '--say: #8e8e93; --say-ink: #fff;';
-    lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; ${say} } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .brolly { display: none; } }`
+    lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .walker { display: none; } }`
       + (dark ? ` @media ${phone} dark) { ${on} { background-image: url("${dark}"); } } @media (min-width: 720px) { ${on} { background-image: none; } }`
         : ` @media (min-width: 720px) { ${on} { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { ${on} { background-size: 0 0; overflow: hidden; } ${on}::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); }`
           + ` } @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } ${on} { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }`) + '</style>');
-    html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);
+    html = html.replace('<div id="opening">', () => `<div id="opening" data-walks>${walker(dark && ground.length === 7 ? ground : undefined)}`);
   }
-  // With no front, tiffin's umbrella on its colour, as the app shows it while it waits (web/src/Brolly.ts, styles.css): never a black screen, never its name alone.
+  // With no front, tiffin walks on its colour, as in the app while it waits (web/src/Walker.ts, styles.css): never a black screen, never its name alone.
   else {
     const ground = r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#101010';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; --say: ${ground}; --say-ink: ${inkOn(ground)}; } html[data-arrive='page'] #opening img { display: none; }</style>`);
-    html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    html = html.replace('<div id="opening">', () => `<div id="opening" data-bare>${walker(ground)}`);
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
   html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);

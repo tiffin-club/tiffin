@@ -1200,16 +1200,33 @@ body[data-player-full] { overflow: hidden; }
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
 /* While a page loads a picture its maker chose comes slowly nearer, and rests where it is once the page stands over it; tiffin's own shot
    of the page stands still, for the page comes up in its very place. A page with
-   no picture has tiffin's umbrella turning on its colour (Brolly.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
+   no picture has tiffin walking on its colour (Walker.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
    텍스트인것은 말이 안됨"). */
 @keyframes nearer { to { scale: 1.08; } }
-:is(.pages .wait, .slot > .card, .mlead-page, #opening) > .brolly { --u: 4px; position: absolute; left: 50%; top: 46%; margin: calc(-26 * var(--u)) 0 0 calc(-24 * var(--u)); scale: .5; animation: card-late 300ms var(--ease) 300ms both; }
-.slot:has(> .card-live[data-drawn]) > .card > .brolly, .mlead-page:has(> .card-live[data-drawn]) > .brolly { display: none; }
-/* Over a picture the umbrella comes only when the wait is long, small and out of the picture's way, at the foot on the right: the one sign that it goes on. */
-.still-on { --say: #8e8e93; --say-ink: #fff; position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; animation: card-late 300ms var(--ease) 4s both; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
-.leaf:not([data-rel="0"]) .still-on, .slot:has(> .card-live[data-drawn]) > .still-on, .mlead-page:has(> .card-live[data-drawn]) > .still-on { display: none; }
-/* With less motion a work stands still in the Lounge and in Mine as its picture (InPlace.tsx): nothing is on its way, so nothing says so. */
-@media (prefers-reduced-motion: reduce) { :is(.slot, .mlead-page) > .still-on, .mlead-page > .brolly { display: none; } }
+/* tiffin on his way (Walker.ts): his walk in the film, thirteen drawings on twos, one step after the other on the spot. The shadow keeps him on the ground. */
+.walker { --h: 208px; position: relative; isolation: isolate; display: block; height: var(--h); aspect-ratio: 337 / 600; pointer-events: none; }
+.walker::before { content: ''; position: absolute; z-index: -1; left: 14%; right: 10%; bottom: 1%; height: 6%; border-radius: 50%; background: rgba(0, 0, 0, .16); }
+.walker[data-night]::before { background: rgba(255, 255, 255, .1); }
+.walker::after { content: ''; position: absolute; inset: 0; background: url(./walk.webp) 0 0 / 1300% 100% no-repeat; animation: walk 1125ms steps(13) infinite; }
+.walker[data-night]::after { background-image: url(./walk-night.webp); }
+@keyframes walk { to { background-position-x: 108.3333%; } }
+#opening > .walker { position: absolute; left: 50%; top: 46%; translate: -50% -50%; animation: card-late 300ms var(--ease) 300ms both; }
+/* On a plain colour he walks in the middle; over a picture he comes only when the wait is long, small and out of its way, at the foot on the right: the one sign that it goes on. */
+.still-on { position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; animation: card-late 300ms var(--ease) 4s both; }
+.still-on > .walker { --h: 72px; }
+.still-on[data-bare] { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
+.still-on[data-bare] > .walker { --h: 208px; }
+.leaf:not([data-rel="0"]) .still-on { display: none; }
+/* The work is there: he strides on toward whoever is looking and past their shoulder, as at the end of every scene of the film, and it stands behind him. */
+:is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 1; transition: visibility 0s .5s; }
+  :is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on, #opening.gone) > .walker { animation: none; transform: translate(calc(50vw + 460px), 36vh) scale(7); transition: transform .5s cubic-bezier(.55, 0, .9, .4); }
+}
+/* A link's front has him already (src/page/share.ts): the app's own waits behind it. */
+:root:has(#opening > .walker) .pages > .still-on { display: none; }
+/* With less motion he stands, both feet down; in the Lounge and in Mine the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
+@media (prefers-reduced-motion: reduce) { .walker::after { animation: none; background-position-x: 33.3333%; } :is(.slot, .mlead-page) > .still-on { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .leaf[data-rel="0"] .slot[data-hero]:not([data-bare], [data-shot]) > .card, .pages .wait:not([data-bare], [data-shot]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
   .slot[data-hero]:has(> .card-live[data-drawn]) > .card, .pages .wait[data-gone] { animation-play-state: paused; }
@@ -1347,14 +1364,15 @@ body[data-player-full] { overflow: hidden; }
   :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
 }
 /* tiffin's own shot of a page is a phone's screen, and what comes up here is a wide one: a phone's words in the middle, soft or sharp, are not
-   the work (owner 12-24: "구리구리야"). The page's colour alone, and tiffin's umbrella turning on it at once. */
+   the work (owner 12-24: "구리구리야"). The page's colour alone, and tiffin walking on it at once. */
 @media (min-width: 720px) {
   .pages .wait[data-shot] { background-image: none !important; }
   :is(.slot[data-hero][data-shot] > .card, .pages .wait[data-shot])::before { content: none; }
-  .still-on { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; filter: none; }
-  .still-on > .brolly { --u: 4px; margin: 0; scale: .5; }
-  .still-on[data-shot] { --say: var(--on-say); --say-ink: var(--on-ink); }
+  .still-on { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
+  .still-on > .walker { --h: 208px; }
 }
+/* On a phone tiffin's own shot stands there, a picture as any: the line of light goes round him whatever the page's colour. */
+@media (max-width: 719.98px) { .still-on[data-shot] > .walker::after { background-image: url(./walk-night.webp); } }
 /* In the Lounge and at the top of Mine only where the work itself comes up: with less motion the picture is all there is, whole in the middle. */
 @media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
   .slot[data-hero][data-shot] > .card, .mlead-page[data-shot] { background-image: none !important; }

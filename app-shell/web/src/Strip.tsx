@@ -2,8 +2,8 @@ import { forwardRef, useEffect, useRef, useState, type CSSProperties, type JSX, 
 import { madeWith } from './modelname.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
-import { Brolly } from './Brolly.js';
-import { inked, isShot, onShot } from './ready.js';
+import { Walker } from './Walker.js';
+import { groundUnder, isShot } from './ready.js';
 import { Eye, Fork } from './icons.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
@@ -177,17 +177,17 @@ export const Strip = forwardRef<HTMLDivElement, {
     const lit = news(p);
     const breath = since !== undefined && (p.changed ?? 0) > since;
     return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-picked={picked === p.id ? '' : undefined} data-leaving={picked === p.id && leaving ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={hero && !p.cover ? '' : undefined} data-shot={hero && isShot(p.cover) ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
-      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={hero && !p.cover ? { ...cardLook(p), ...inked(p.color) } : cardLook(p)}
+      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
         // A finger's press ends by its move or its lift, never by a leave, and only the pressing pointer's own leave counts: when
         // the page playing over the card (InPlace.tsx) changes what lies under the point, the browser moves another pointer's
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
-        onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }}>{hero && !p.cover && <Brolly />}</button>
+        onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }}></button>
       {pager && hero && <InPlace p={p} quiet={quiet} upTo={upTo} onDrawn={(staged) => came(staged === 0 ? 1 : staged === 1 ? AFTER : BEHIND)} onStage={onStage} />}
       {hero && <i className="card-shade" />}
-      {pager && hero && p.cover && <span className="still-on" data-shot={isShot(p.cover) ? '' : undefined} style={onShot(p.color) as CSSProperties} aria-hidden="true"><Brolly /></span>}
+      {pager && hero && <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} aria-hidden="true"><Walker on={groundUnder(p)} /></span>}
       <span className="card-name">{hero && (categoryName(p.feat?.cat) || p.made) && <small className="card-cat">{[categoryName(p.feat?.cat), p.made ? dayName(p.made) : ''].filter(Boolean).join(' · ')}</small>}{hero && p.madeWith && <small className="card-made">{madeWith(p.madeWith.models, p.madeWith.thinking).join(' + ')}</small>}{p.title}{hero && picked === p.id && p.subtitle && <small className="card-says" ref={lifts}>{p.subtitle}</small>}</span>
       {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
       {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
