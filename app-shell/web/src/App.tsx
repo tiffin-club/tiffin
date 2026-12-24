@@ -487,7 +487,7 @@ export function App(): JSX.Element {
       const mark = document.getElementById('opening');
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
-      window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 400);
+      window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
     }, fronted() ? FRONT_MS : SPLASH_MS);
     // The kept Lounge is drawn already: nothing to wait for.
     if (lounge.length) lift.current.now();

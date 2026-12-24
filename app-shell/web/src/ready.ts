@@ -2,7 +2,7 @@
  * What stands on the stage until a page has drawn (#513: a page just made stood as a black stage for about 48 s until a
  * tap). The bridge says 'ready' once the page has drawn its first frame, and again when the app says it is 'shown'.
  */
-import { inkOn, shotFor } from './badge.js';
+import { shotFor } from './badge.js';
 
 /** How long the page on stage has to say it drew before the app nudges its frame to paint. */
 export const NUDGE_MS = 700;
@@ -24,13 +24,10 @@ export function drawn(said: ReadonlyMap<string, unknown>, id: string, win: unkno
   return win != null && said.get(id) === win;
 }
 
-/** The umbrella's two colours (styles.css .brolly) on a ground of `color`. */
-export const inked = (color: string): Record<string, string> => ({ '--say': color, '--say-ink': inkOn(color) });
+/** What tiffin walks on while a work is on its way (Walker.ts): its colour, or nothing said where he walks over a picture its maker chose. */
+export const groundUnder = (p: { color?: string; cover?: string }): string | undefined => (p.cover && !isShot(p.cover) ? undefined : p.color);
 
-/** The same two for the umbrella over a picture tiffin shot: on a wide screen it turns on the page's colour alone (styles.css .still-on[data-shot]). */
-export const onShot = (color: string): Record<string, string> => ({ '--on-say': color, '--on-ink': inkOn(color) });
-
-/** The page's own colour and its picture, where it has one, else the ink tiffin's umbrella turns in on it: no black box and no words. */
+/** The page's own colour and its picture, where it has one: no black box and no words. */
 export function waitStyle(p: { color?: string; cover?: string }): { backgroundColor?: string; backgroundImage?: string } {
-  return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(shotFor(p.cover))})` } : p.color ? inked(p.color) : {}) };
+  return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(shotFor(p.cover))})` } : {}) };
 }
