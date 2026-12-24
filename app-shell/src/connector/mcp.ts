@@ -152,6 +152,8 @@ const PUBLISH_PROPS = {
   datasets: { type: 'array', maxItems: PAGE_DATASETS, items: { type: 'string' }, description: `The person's datasets this page reads, by name (list_datasets): the page gets them read-only in window.__TIFFIN_DATASETS__ from its first frame, as {name: {row key: value}}, kept up as the rows change with no new version of the page. A name the viewer may not have (a private dataset, played by someone other than the person), that does not exist, or past ${PLAY_CHARS / 1024} KB together with the ones before it, arrives as null. On update_page, [] stops reading them; left out, it reads what it did` },
 };
 
+/** How many lines my_tiffins gives at once: a library of over a hundred was read whole at every call (owner 2026-12-24). */
+const LISTED = 40;
 const TOOLS = [
   {
     name: 'keep_track',
@@ -181,8 +183,11 @@ const TOOLS = [
   },
   {
     name: 'my_tiffins',
-    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased. ' + `${LISTED} at a time, with how many there are in all: about narrows them to a subject, and offset goes on from there.`,
+    inputSchema: { type: 'object', properties: {
+      about: { type: 'string', maxLength: 200, description: 'Optional: words of the subject, or an id; only what holds every one of them is listed' },
+      offset: { type: 'integer', minimum: 0, description: 'Optional: where to go on from, as the last answer said' },
+    }, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -878,9 +883,17 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
           const kept = (await tiffinsOf(env.DB!, who.person, placeOf(env))).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
-          const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).slice(0, 50).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
+          const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
-          return ok(m.id, text(all.length ? all.join('\n') + BY_PAGE : 'No tiffins yet. publish_page with a subject starts one.'));
+          if (!all.length) return ok(m.id, text('No tiffins yet. publish_page with a subject starts one.'));
+          const words = typeof args.about === 'string' ? args.about.toLowerCase().split(/\s+/).filter(Boolean) : [];
+          const found = all.filter((l) => words.every((x) => l.toLowerCase().includes(x)));
+          if (!found.length) return ok(m.id, text(`None of the ${all.length} here holds all of those words. Fewer words may find it; with no about, the newest come.`));
+          const from = Math.max(0, Math.trunc(Number(args.offset)) || 0), to = Math.min(from + LISTED, found.length);
+          if (from >= found.length) return ok(m.id, text(`That is past the end: there are ${found.length}.`, true));
+          // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
+          const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
+          return ok(m.id, text(found.slice(from, to).join('\n') + rest + BY_PAGE));
         }
         if (name === 'make_tiffin') {
           const at = storeUrl(args.url);
