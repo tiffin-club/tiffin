@@ -559,9 +559,10 @@ const CH3 = () => [
       const out = folk.filter((e) => e.out && e.w);
       objective('p13', out.length);
       setGoal(H.carry ? v3(0, 1.6, 11) : null);
-      if ((this.c -= dt) < 0 && !cine.on && foesLeft() < K(56)) { this.c = 1.5; for (let i = 0; i < 4; i++) spawn(rand() < 0.08 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', range(-15, 15), range(-88, -66)); }
+      if ((this.c -= dt) < 0 && !cine.on && beatT < 110 && foesLeft() < K(56)) { this.c = 1.5; for (let i = 0; i < 4; i++) spawn(rand() < 0.08 ? 'spitter' : rand() < 0.08 ? 'sac' : 'skitter', range(-15, 15), range(-88, -66)); }
       if (beatT > 24 && !this.f) { this.f = 1; wave(8, { over: 6, type: 'flyer', at: () => [range(-24, 24), -60] }); }
-      if (beatT > 20) toll(this, dt, 16, 4);
+      // the line stops falling, so that nobody is kept from going out for them
+      if (beatT > 20 && beatT < 70) toll(this, dt, 16, 3);
       sunrise(beatT / 420);
       return beatT > 10 && !out.length && !busyHands();
     },

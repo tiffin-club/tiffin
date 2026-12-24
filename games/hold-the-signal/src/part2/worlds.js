@@ -70,6 +70,7 @@ export async function shelter(gfx, noise) {
   reset();
   const X = 13, Z = 7, B = 25, T = 5.2;
   const e = await worldCity(gfx, noise, 0, {
+    matte: '.24',
     cars: [[-13, -24, 0.5], [12, -31, -0.7], [-9, -52, 1.2], [6, -66, 0.9], [18.5, 4, 1.4]],
     dry: { min: new Vector3(-X - 0.2, -1, Z - 0.6), max: new Vector3(X + 0.2, T + 0.2, B + 0.6) },
   });
@@ -223,6 +224,7 @@ export async function deep(gfx, noise) {
 export async function quay(gfx, noise) {
   reset();
   const e = await worldCity(gfx, noise, 0, {
+    matte: '.24',
     cars: [[-13, -24, 0.5], [12, -31, -0.7], [-9, -52, 1.2], [15, 12, 2], [-15, 16, 0.2], [6, -66, 0.9]],
     light(w, g, n, q) {
       addSun(w, new Vector3(...(w.sunDir = [-0.55, 0.30, -0.78])), [1, 0.70, 0.46], 3.1, [0.40, 0.44, 0.56], [0.20, 0.15, 0.13], 1.35, q);
