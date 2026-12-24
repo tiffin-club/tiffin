@@ -10,7 +10,8 @@ import { grant, nameOf, sha, type Scope } from './oauth.js';
  * the person allows on the doctor's page.
  */
 const LIVES_MS = 5 * 60_000;
-const MAY: readonly Scope[] = ['pages:create', 'pages:edit', 'comments'];
+/** What a paired agent may do; Profile > AI apps says it beside the line (web/src/Linkup.tsx PAIRS). */
+export const PAIRED: readonly Scope[] = ['pages:create', 'pages:edit', 'comments'];
 const CODE = /^tf_pair_[A-Za-z0-9_-]{40,64}$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -27,6 +28,11 @@ export async function makePair(request: Request, db: D1Database, person: string,
     db.prepare('INSERT INTO app_pairs (hash, person_id, expires_at) VALUES (?, ?, ?)').bind(await sha(code), person, expires_at),
   ]);
   return json({ code, expires_at, prompt: lineOf(origin, code, /^ko\b/i.test(request.headers.get('accept-language') ?? '')) });
+}
+
+/** Whether a code of theirs still waits for its agent: the screen that shows it lets go once it is taken (web/src/Linkup.tsx). */
+export async function waits(db: D1Database, person: string, now = Date.now()): Promise<Response> {
+  return json({ waits: Boolean(await db.prepare('SELECT 1 FROM app_pairs WHERE person_id = ? AND used_at IS NULL AND expires_at > ?').bind(person, now).first()) });
 }
 
 /** A code handed in: { code, client_name } for the agent's own keys. It works once, whoever comes first. */
@@ -46,7 +52,7 @@ export async function takePair(request: Request, db: D1Database, audience: strin
   const had = await db.prepare("SELECT a.id FROM apps a JOIN app_tokens t ON t.app_id = a.id WHERE t.person_id = ? AND a.redirects = '[]' AND a.name = ? COLLATE NOCASE LIMIT 1").bind(mine.person_id, name).first<{ id: string }>();
   const id = had?.id ?? 'c_' + randomId(16);
   if (!had) await db.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, '[]', ?)").bind(id, name, now).run();
-  const keys = await grant(db, id, mine.person_id, 'f_' + randomId(16), now, audience, MAY.join(' '), 'allowed');
-  await audit(db, { actor: mine.person_id, action: 'oauth.paired', target: id, after: { name, scopes: MAY } }, now);
+  const keys = await grant(db, id, mine.person_id, 'f_' + randomId(16), now, audience, PAIRED.join(' '), 'allowed');
+  await audit(db, { actor: mine.person_id, action: 'oauth.paired', target: id, after: { name, scopes: PAIRED } }, now);
   return json({ client_id: id, ...keys, mcp_url: origin + '/mcp' });
 }

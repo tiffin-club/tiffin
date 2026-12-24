@@ -5,7 +5,7 @@ import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
 import { openFrame } from './open.js';
 import { putUpload, type DropQueue, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
-import { makePair, takePair } from './pair.js';
+import { makePair, takePair, waits } from './pair.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -37,6 +37,10 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     return Response.json({ apps: await connected(env.DB!, p.id) }, { headers: { 'cache-control': 'no-store' } });
   }
   // A one-time code for an agent that has no sign-in page to open (src/connector/pair.ts).
+  if (path === '/api/connectors/pair' && request.method === 'GET') {
+    const p = env.DB ? await personOf(request, env.DB) : null;
+    return p ? waits(env.DB!, p.id) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
+  }
   if (path === '/api/connectors/pair' && request.method === 'POST') {
     if (request.headers.get('x-tiffin') !== '1') return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
     const p = env.DB ? await personOf(request, env.DB) : null;

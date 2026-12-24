@@ -27,7 +27,7 @@ export const face = (name: string): JSX.Element => {
  */
 /** What an app may do, a word each, in the order the consent screen asks (src/connector/consent.ts). */
 const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal'], ['comments', 'Comment']];
-const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
+export const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
 
 export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
   return <li data-on={app.on} data-asking={asking || undefined}>
@@ -41,21 +41,19 @@ export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp
   </li>;
 }
 
-/** `skip`: the app already offered big above (Linkup.tsx), not listed again (staging 12-11). `onApps`: the AI apps as they now stand, so the chips above follow a switch or a disconnect at once. */
-export function Connections({ skip, onApps }: { skip?: string; onApps?: (apps: AiApp[]) => void } = {}): JSX.Element | null {
+/** `came`: one more each time an agent has come in (Linkup.tsx), for the list to be read again. */
+export function Connections({ came = 0 }: { came?: number } = {}): JSX.Element | null {
   const [list, setList] = useState<Connection[]>([]);
   const [apps, setApps] = useState<AiApp[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
-  const [told, setTold] = useState(false);
-  useEffect(() => { if (told) onApps?.(apps); }, [apps, told]);
   // A question left unanswered goes back to the switch, as a swiped row closes again.
   useEffect(() => { if (!asking) return; const t = window.setTimeout(() => setAsking(null), 4000); return () => clearTimeout(t); }, [asking]);
   useEffect(() => {
-    const read = (): void => { if (document.visibilityState === 'visible') { void api.connections().then(setList); void api.apps().then((a) => { setApps(a); setTold(true); }); } };
+    const read = (): void => { if (document.visibilityState === 'visible') { void api.connections().then(setList); void api.apps().then(setApps); } };
     read();
     document.addEventListener('visibilitychange', read);
     return () => document.removeEventListener('visibilitychange', read);
-  }, []);
+  }, [came]);
   const flip = (c: Connection): void => {
     setList((l) => l.map((x) => (x.id === c.id ? { ...x, on: !c.on } : x)));
     void api.switchConnection(c.id, !c.on).then((r) => setList(r.connections), () => setList((l) => l.map((x) => (x.id === c.id ? c : x))));
@@ -69,10 +67,9 @@ export function Connections({ skip, onApps }: { skip?: string; onApps?: (apps: A
     setApps((l) => l.filter((x) => x.name !== a.name));
     void api.dropApp(a.name).then((r) => setApps(r.apps), () => void api.apps().then(setApps));
   };
-  const shown = list.filter((c) => c.name !== skip);
   const linked = apps.filter((a) => a.linked);
-  if (!shown.length && !linked.length) return null;
-  return <ul className="conns" aria-label="Connected">{linked.map((a) => <AppRow key={'app:' + a.name} app={a} asking={asking === a.name} onFlip={() => flipApp(a)} onAsk={() => setAsking(a.name)} onDrop={() => drop(a)} />)}{shown.map((c) => <li key={c.id} data-on={c.on}>
+  if (!list.length && !linked.length) return null;
+  return <ul className="conns" aria-label="Connected">{linked.map((a) => <AppRow key={'app:' + a.name} app={a} asking={asking === a.name} onFlip={() => flipApp(a)} onAsk={() => setAsking(a.name)} onDrop={() => drop(a)} />)}{list.map((c) => <li key={c.id} data-on={c.on}>
     <span className="conn-face">{face(c.name)}</span>
     <span className="conn-name">{c.name}</span>
     {c.fix
