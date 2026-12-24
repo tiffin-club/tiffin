@@ -1,5 +1,5 @@
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
-import { madeSaid } from '../page/meta.js';
+import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { findInLounge } from '../page/find.js';
@@ -145,8 +145,8 @@ const REMIX = { type: 'boolean', description: 'true lets other people copy this 
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
   // Owner 2026-12-24: both required, and shown on the work.
-  model: { type: 'string', maxLength: 80, description: 'Required. The model you are, by the name or id its provider gives it, version and all; not the app\'s name. Shown on the work. "unknown" if you do not know it: never guess' },
-  thinking: { type: 'string', maxLength: 24, description: 'Required. Your thinking (reasoning) level as you were set, such as low, medium, high, max or a number. Shown beside the model. "unknown" if you do not know it: never guess' },
+  model: { type: 'string', maxLength: 80, description: 'Required. The model you are, by the name or id its provider gives it, version and all; not the app\'s name. Shown on the work. "unknown" is not taken: read it from your own settings, and only where you cannot, ask the person; never guess' },
+  thinking: { type: 'string', maxLength: 24, description: 'Required. Your thinking (reasoning) level as you were set, such as low, medium, high, max or a number. Shown beside the model. "unknown" is not taken: read it from your own settings, and only where you cannot, ask the person; never guess' },
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm and Gaussian splats ply spz splat, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
@@ -655,14 +655,14 @@ function lacksOf(then: unknown): string[] {
   const { tool, arguments: a } = (then ?? {}) as { tool?: unknown; arguments?: unknown };
   if (!a || typeof a !== 'object') return [];
   const has = (k: string): boolean => { const v = (a as Record<string, unknown>)[k]; return typeof v === 'string' && v.trim() !== ''; };
-  const made = madeSaid(a as Record<string, unknown>), unsaid = 'lacks' in made ? made.lacks.map((k) => `${k} ("unknown" if you do not know it)`) : [];
+  const made = madeSaid(a as Record<string, unknown>), unsaid = 'lacks' in made ? made.lacks.map((k) => `${k} (your own; "unknown" is not taken)`) : [];
   if (tool === 'update_page') return [...['id', 'change_description'].filter((k) => !has(k)), ...unsaid];
   if (tool === 'publish_page') return [...(has('title') ? [] : ['title']), ...(has('subject') || has('tiffin') || has('take_of') ? [] : ['subject (or tiffin, by its id)']), ...unsaid];
   return [];
 }
 
 /** Said back to an upload that states no model or thinking level (owner 2026-12-24). */
-const unstated = (lacks: readonly string[]): string => `Not kept: tiffin shows the model and thinking level a work was made with, and this upload does not say its ${lacks.join(' or ')}. Send it again with model (your provider's name or id for you, with its version; not the app's name) and thinking (your reasoning level, such as low, medium, high or a number). Where you do not know one, send "unknown", never a guess.`
+const unstated = (lacks: readonly string[]): string => `Not kept: tiffin shows the model and thinking level a work was made with, and this upload does not say its ${lacks.join(' or ')}. Send it again with model (your provider's name or id for you, with its version; not the app's name) and thinking (your reasoning level, such as low, medium, high or a number). Both are yours to state: read them from your own settings or system prompt. "unknown" is not taken. Only where you truly cannot read one, ask the person which model and level they set, and send what they answer; never guess.`
   + ` If your tool list has no thinking argument, it was read before tiffin asked for it: put <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script> in the html's head, with your own two, and send it again, or ask the person to refresh tiffin in your app's connector settings. An upload already sent is kept for a day.`;
 
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
@@ -718,7 +718,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const at = { ...env, DB: env.DB!, R2: env.R2 };
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
-    const made = madeSaid(up.args);
+    const made = madeSaid(up.args, sourceOf(by));
     if ('lacks' in made) return text(unstated(made.lacks), true);
     // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
@@ -738,7 +738,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
-    const made = name === 'publish_page' ? madeSaid(up.args) : null;
+    const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
     if (made && 'lacks' in made) return text(unstated(made.lacks), true);
     const given: Record<string, unknown> = { ...up.args, ...made };
     // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).

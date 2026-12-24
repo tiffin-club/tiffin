@@ -129,7 +129,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(own).toMatchObject({ reported: true, models: ['claude-opus-5-5'], turns: 4, tokens: { in: 12000, out: 3000, cacheRead: 0, cacheWrite: 0 }, ms: 41000, enriched: false, costUsd: null });
     expect(own.listUsd).toBeCloseTo((12000 * 4 + 3000 * 20) / 1e6, 6);
     // A page whose app said nothing of its work has a row that says so, never numbers made up.
-    expect(await (await browser(`/api/pages/${pg}/meta`)).json()).toMatchObject({ reported: true, models: ['unknown'], turns: null, tokens: null, listUsd: null });
+    expect(await (await browser(`/api/pages/${pg}/meta`)).json()).toMatchObject({ reported: true, models: ['claude-opus-5-6'], turns: null, tokens: null, listUsd: null });
     expect((await call(rpc('tools/call', { name: 'tiffin_pages', arguments: { tiffin: 'Banff trip' } }))).result.content![0]!.text).toContain(`\n  made: ${own.source} reported, claude-opus-5-5 (thinking high), 4 turns, 12000+3000 tokens, $0.108 at list price, 41000 ms, first page stayed`.replace('first page stayed', 'first page stayed'));
     expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Banff trip', title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
     // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
