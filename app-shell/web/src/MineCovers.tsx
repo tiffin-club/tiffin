@@ -1,6 +1,7 @@
 import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo } from './api.js';
-import { shelvesOf } from './shelves.js';
+import { LEAD_SHOWN, leadOf, newestOf, PASSED, passedOf, passOver, shelvesOf } from './shelves.js';
+import { MineLead } from './MineLead.js';
 import { dayName } from './dates.js';
 import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
@@ -21,11 +22,12 @@ import { Find } from './icons.js';
  * A shelf shows twelve (P1-8, audit 12-21: All was one row 11,571 px wide, its end out of a mouse's reach); a shelf with
  * more opens, by its name, as a grid of pages in Mine's place, turned by a button a page or the arrow keys. A tiffin's
  * chapters are laid out in the same grid (CoverGrid.tsx).
+ * Over the shelves, on a floor of its own, the page that just came for them, playing (MineLead.tsx, owner 12-24); with none, the shelves alone.
  * The glass at the shelves' top looks through every work in hand, the Lounge's too (find.ts, review 12-23), in that grid again.
  */
 const SHELF = 12;
 
-export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, onCover, onOpen, empty }: {
+export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onLead, onCover, onOpen, empty }: {
   covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -36,13 +38,39 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   playing?: PageInfo; shows: boolean; onShown: (done: boolean) => void;
   /** Mine is the face shown (`here`), and nothing plays over it (`awake`): only then are the keys Mine's. */
   awake: boolean; here: boolean;
+  /** Nothing of the app's lies over it (the curtain, a sheet, the profile): the lead plays. */
+  clear: boolean;
+  /** The lead is the floor shown, or not. */
+  onLead: (on: boolean) => void;
   /** Goes on with a tiffin where it was left. */
   onCover: (cover: Cover) => void;
   /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   empty?: ReactNode;
 }): JSX.Element {
-  const shelves = useMemo(() => shelvesOf(covers), [covers]);
+  // Taken as the covers come: those in hand first, then those just asked for, in which it may have come. Settled after two seconds or once a page is
+  // opened, it is kept to the visit's end: nothing changes place under a finger, and the way out of Focus leads back to it.
+  const [led, setLed] = useState<string | null | undefined>(undefined);
+  const settled = useRef(false);
+  useEffect(() => {
+    settled.current = false; if (!here) { setLed(undefined); return; }
+    const t = window.setTimeout(() => { settled.current = true; }, LEAD_SHOWN);
+    return () => clearTimeout(t);
+  }, [here]);
+  useEffect(() => { if (playing) settled.current = true; }, [playing]);
+  useEffect(() => {
+    if (here && (led === undefined || !settled.current) && covers.length) { const c = leadOf(covers, passedOf(localStorage.getItem(PASSED)), Date.now()); setLed(c && newestOf(c)); }
+  }, [here, covers]);
+  const lead = led ? covers.find((c) => c.line?.some((p) => p.id === led) || c.id === led) : undefined;
+  const leadLine = lead && (lineOfCover(lead) ?? [pageOfCover(lead)]) as PageInfo[], leadPage = leadLine?.find((p) => p.id === led);
+  const [stood, setStood] = useState(false), counted = useRef<string | null>(null);
+  useEffect(() => { if (!led) counted.current = null; }, [led]);
+  useEffect(() => {
+    if (!led || !stood || counted.current === led) return;
+    const t = window.setTimeout(() => { counted.current = led; localStorage.setItem(PASSED, JSON.stringify(passOver(passedOf(localStorage.getItem(PASSED)), led, covers.map(newestOf)))); }, LEAD_SHOWN);
+    return () => clearTimeout(t);
+  }, [led, stood]);
+  const shelves = useMemo(() => shelvesOf(covers, lead?.tr), [covers, lead?.tr]);
   const [open, setOpen] = useState<string | null>(null);
   const [laid, setLaid] = useState<string | null>(null);
   /** What is looked for; null while nothing is. */
@@ -82,7 +110,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
     if (!(covers.length || received.length)) return;
     const to = laidOn(played.current, covers, received.map((p) => p.id), rows.map(([name, list]) => [name, list.map((c) => c.key)] as const), SHELF);
     if (!to) return;
-    const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
+    const el = box.current?.querySelector<HTMLElement>(`.mscroll [data-key="${CSS.escape(to.cover)}"]`);
     el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
     if (to.laid) { setMark(played.current.id); setLaid(to.cover); } else if (to.open) { setMark(to.cover); setOpen(to.open); }
   }, [shows, awake, covers, received.length]);
@@ -91,9 +119,14 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const grid = rows.find(([name, list]) => name === open && list.length > SHELF);
   const cover = laid ? covers.find((c) => c.tr === laid) : undefined;
   const sent = laid === RECEIVED && received.length > 0;
+  const over = Boolean(grid || cover || sent || asked !== null);
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
+  const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
-    {covers.length || given.length ? <div className="mshelves" inert={Boolean(grid || cover || sent || asked !== null)}>
+    {covers.length || given.length ? <div className="mscroll" data-lead={leadPage ? '' : undefined} inert={over}>
+      {lead && leadPage && <MineLead key={led} page={leadPage} tr={lead.tr} awake={awake && clear && !over} over={over} onOpen={() => onOpen(leadLine!, leadPage.id, true)} onStood={setStood} onNear={onLead} />}
+      <div className="mshelves">
+      {find}
       {rows.map(([name, list]) => <section key={name} className="mshelf" aria-label={name}>
         <h2 className="mshelf-name">{list.length > SHELF
           ? <button className="mshelf-more tap" type="button" aria-label={`${name}, every one`} onClick={() => setOpen(name)}>{name}<Chevron /></button>
@@ -102,8 +135,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
           {list.slice(0, SHELF).map((c) => <Face key={c.key} c={c} />)}
         </div>
       </section>)}
-    </div> : asked === null && empty}
-    {works.length > 0 && !grid && !cover && !sent && asked === null && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>}
+      </div>
+    </div> : <>{asked === null && empty}{find}</>}
     {grid && <Grid name={grid[0]} {...marked(grid[1])} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} />}
     {sent && <Grid works name="Received" {...marked(received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) })))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}

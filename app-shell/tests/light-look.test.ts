@@ -7,8 +7,8 @@ const app = read('App.tsx'), css = read('styles.css');
 
 describe('the light look', () => {
   it('takes the header for the app\'s own ground only where no work is behind it', () => {
-    expect(app).toMatch(/toggleAttribute\('data-floor', !showing && !\(tab === 'lounge' && stand\)\)/);
-    expect(app).toMatch(/\}, \[showing, page\?\.id, tab, stand\]\);/);
+    expect(app).toContain("toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand) && !(tab === 'mine' && leads))");
+    expect(app).toMatch(/\}, \[showing, page\?\.id, tab, stand, leads\]\);/);
   });
   it('gives the tabs clear glass and dark words on that ground, as over a light page', () => {
     expect(css).toMatch(/:root\[data-floor\]\[data-look='light'\], :root\[data-light-page\] \{\n {2}--glass-fill/);
