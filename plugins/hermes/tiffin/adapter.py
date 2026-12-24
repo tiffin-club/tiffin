@@ -17,6 +17,7 @@ Env: TIFFIN_TOKEN, TIFFIN_URL, TIFFIN_HOME_CHANNEL, TIFFIN_ALLOWED_USERS, TIFFIN
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -109,7 +110,7 @@ def _token(extra: dict) -> str:
 
 
 def _headers(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", "User-Agent": "tiffin-hermes/0.2.0"}
+    return {"Authorization": f"Bearer {token}", "User-Agent": "tiffin-hermes/0.3.0"}
 
 
 def page_of(content: str) -> Optional[str]:
@@ -155,6 +156,85 @@ def _aimed(page: bytes) -> tuple[bytes, dict[str, str]]:
     """The page a sent page takes the place of (X-Page-Id), where its head names one. The name goes no further than here, so a copy made from it is a new page."""
     named = _AIM.search(page)
     return (_AIM.sub(b"", page), {"X-Page-Id": named.group(1).decode()}) if named else (page, {})
+
+
+# -- What made a page -------------------------------------------------------
+# tiffin shows the model and thinking level behind every page. Hermes knows what it ran: the request it sends sets the
+# level and the answer names the model. Both are kept against the pages that answer names, so a send says only what made
+# that page. Nothing is kept beyond this process, and nothing is guessed: a page with no record says it in its own head.
+_LEVELS: dict[str, str] = {}  # api_request_id -> the level its request set
+_MADE: dict[str, tuple[str, str]] = {}  # a page (its path, or the sha256 of its bytes) -> (model, level)
+_MEDIA = re.compile(r"MEDIA:\s*([^\s\"'`\\]+\.html?)", re.IGNORECASE)
+_KEPT = 64
+
+
+def level_of(request: dict) -> str:
+    """The thinking level a provider request sets; ``auto`` where it sets none."""
+    def part(holder: dict, key: str) -> dict:
+        value = holder.get(key)
+        return value if isinstance(value, dict) else {}
+
+    extra = part(request, "extra_body")
+    reasoning = part(request, "reasoning") or part(extra, "reasoning")
+    if reasoning.get("enabled") is False:
+        return "none"
+    for found in (part(request, "output_config").get("effort"), reasoning.get("effort"), request.get("reasoning_effort")):
+        if isinstance(found, str) and found:
+            return found
+    thinking = part(request, "thinking") or part(extra, "thinking")
+    if thinking.get("type") == "disabled":
+        return "none"
+    budget = thinking.get("budget_tokens")
+    return str(budget) if isinstance(budget, int) else "auto"
+
+
+def _keep(kept: dict, key: str, value) -> None:
+    kept.pop(key, None)
+    kept[key] = value
+    while len(kept) > _KEPT:
+        kept.pop(next(iter(kept)))
+
+
+def _print_of(page: bytes) -> str:
+    return hashlib.sha256(page.strip()).hexdigest()
+
+
+def note_request(request=None, api_request_id: str = "", **_kw) -> None:
+    """``llm_request`` middleware: reads the level and changes nothing."""
+    if api_request_id and isinstance(request, dict):
+        _keep(_LEVELS, api_request_id, level_of(request))
+
+
+def note_response(api_request_id: str = "", model: str = "", response_model=None, assistant_message=None, **_kw) -> None:
+    """``post_api_request``: the pages this answer names, or is, were made by the model that answered."""
+    level = _LEVELS.pop(api_request_id, "")
+    said = response_model if isinstance(response_model, str) and response_model else model
+    if not said:
+        return
+    content = str(getattr(assistant_message, "content", None) or "")
+    calls = getattr(assistant_message, "tool_calls", None) or []
+    text = " ".join([content, *(str(getattr(getattr(c, "function", None), "arguments", "") or "") for c in calls)])
+    made = (str(said), level)
+    for named in _MEDIA.findall(text):
+        path = os.path.realpath(os.path.expanduser(named))
+        _keep(_MADE, path, made)
+        try:
+            with open(path, "rb") as f:
+                _keep(_MADE, _print_of(f.read(MAX_PAGE_BYTES + 1)), made)
+        except OSError:
+            pass
+    page = page_of(content)
+    if page is not None:
+        _keep(_MADE, _print_of(page.encode("utf-8")), made)
+
+
+def made_headers(page: bytes, path: str = "") -> dict[str, str]:
+    """X-Model and X-Thinking for a page Hermes is sending, where this process saw it made."""
+    made = _MADE.get(_print_of(page)) or (_MADE.get(os.path.realpath(os.path.expanduser(path))) if path else None)
+    if not made:
+        return {}
+    model, level = (v.encode("ascii", "ignore").decode().replace("\r", "").replace("\n", "").strip() for v in made)
+    return {**({"X-Model": model} if model else {}), **({"X-Thinking": level} if level else {})}
 
 
 def check_requirements() -> bool:
@@ -339,8 +419,9 @@ class TiffinAdapter(BasePlatformAdapter):
         try:
             page = page_of(content)
             if page is not None:
+                made = made_headers(page.encode("utf-8"))
                 body, aim = _aimed(page.encode("utf-8"))
-                return self._result(await self._post(content=body, headers={"Content-Type": "text/html; charset=utf-8", **_room(chat_id), **aim}))
+                return self._result(await self._post(content=body, headers={"Content-Type": "text/html; charset=utf-8", **_room(chat_id), **aim, **made}))
             return self._result(await self._post(json={"text": content[:MAX_MESSAGE_LENGTH]}, headers=_room(chat_id)))
         except Exception as e:
             return SendResult(success=False, error=str(e), retryable=True)
@@ -357,9 +438,11 @@ class TiffinAdapter(BasePlatformAdapter):
             if os.path.getsize(path) > MAX_PAGE_BYTES:
                 return SendResult(success=False, error="The page is over 16 MB")
             with open(path, "rb") as f:
-                body, aim = _aimed(f.read())
+                raw = f.read()
+            made = made_headers(raw, path)
+            body, aim = _aimed(raw)
             title = (caption or "").strip().splitlines()[0][:80] if caption else ""
-            headers = {"Content-Type": "text/html; charset=utf-8", **_room(chat_id), **aim, **({"X-Title": title.encode("ascii", "ignore").decode()} if title and not aim else {})}
+            headers = {"Content-Type": "text/html; charset=utf-8", **_room(chat_id), **aim, **({"X-Title": title.encode("ascii", "ignore").decode()} if title and not aim else {}), **made}
             return self._result(await self._post(content=body, headers=headers))
         except Exception as e:
             return SendResult(success=False, error=str(e), retryable=True)
@@ -418,14 +501,15 @@ async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Op
                 if os.path.getsize(f) > MAX_PAGE_BYTES:
                     return send_error("tiffin standalone send: the page is over 16 MB")
                 with open(f, "rb") as fh:
-                    r = await client.post(f"{base}/api/channel", content=fh.read(),
-                                          headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room})
+                    raw = fh.read()
+                r = await client.post(f"{base}/api/channel", content=raw,
+                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room, **made_headers(raw, str(f))})
                 if r.status_code >= 300:
                     return send_error(_fixes(r) or f"tiffin HTTP {r.status_code}: {r.text[:200]}")
                 data = r.json()
             if page is not None:
                 r = await client.post(f"{base}/api/channel", content=page.encode("utf-8"),
-                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room})
+                                      headers={**_headers(token), "Content-Type": "text/html; charset=utf-8", **room, **made_headers(page.encode("utf-8"))})
             elif (message or "").strip():
                 r = await client.post(f"{base}/api/channel", json={"text": message[:MAX_MESSAGE_LENGTH]}, headers={**_headers(token), **room})
             elif not files:
@@ -634,6 +718,16 @@ def register(ctx) -> None:
     except Exception:  # a core that has no registry to ask is an older one
         fields = {k: v for k, v in fields.items() if k in older}
     ctx.register_platform(**fields)
+    # What made each page, read from Hermes's own requests and answers (above). A core without these keeps the platform,
+    # and its pages say the model in their own head.
+    for how, kind, callback in (("register_middleware", "llm_request", note_request), ("register_hook", "post_api_request", note_response)):
+        add = getattr(ctx, how, None)
+        if add is None:
+            continue
+        try:
+            add(kind, callback)
+        except Exception as e:
+            logger.warning("[tiffin] %s not registered: %s", kind, e)
     # Three tools, only where tiffin is the platform: the guide, so pages follow tiffin's rules as they change, the look, the
     # browser that gives a page its pictures, and the page, one of theirs read back to be changed. Offered what this core's register_tool takes (v0.23.1 has no default_platforms),
     # and never worth the platform: a tool that cannot be registered is said in the log and the gateway still comes up.
