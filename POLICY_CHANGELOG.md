@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a page Hermes sends says its model and thinking level too
+
+**Why.** The same want: every work says what made it.
+
+**What changes.** A page sent to the Hermes gateway without both is kept back with the fix (MADE_UNSAID). The tiffin
+plugin (0.3.0) sends what Hermes ran by itself: the model that answered and the level its request set, "auto" where it
+set none. An older plugin's page says them in its head (`tiffin-made-with`), which the guide asks of every page.
+
+**Effect.** Hermes's new pages and changes. An older plugin's scheduled run whose page leaves them out is kept back and
+may not arrive: run the install line again. Works already up are unchanged.
+
 ## 2026-12-24: "unknown" is no longer taken for a model or a thinking level
 
 **Why.** A work went up reading "Unknown model": the upload was taken without an answer.
