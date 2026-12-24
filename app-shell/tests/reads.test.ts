@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, type Seen } from '../src/make/reads.js';
+import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, uploadQualityOf, uploadSaid, uploadSeen, type Seen } from '../src/make/reads.js';
 import { previewLoad, previewOf } from '../src/page/preview.js';
 import { previewSaid } from '../src/connector/mcp.js';
 
@@ -62,5 +62,24 @@ describe('in preview_page', () => {
     const said = previewSaid(v);
     expect(said.structuredContent).toMatchObject({ kept: true, quality: { score: v.quality.score } });
     expect((said.content[0] as { text: string }).text).toContain('Quality, for you alone');
+  });
+});
+
+describe('in an upload\'s answer', () => {
+  const names = (q: ReturnType<typeof uploadQualityOf>, ok: boolean): string[] => q.checks.filter((c) => c.ok === ok).map((c) => c.name);
+  const compared = { layout: true, still: false, answers: true };
+  it('counts what the upload\'s own look measured, and names each fault', () => {
+    const q = uploadQualityOf(good, [], null, uploadSeen({ compared, defects: [] }));
+    expect([q.score, names(q, true)]).toEqual([{ passed: 7, of: 7 }, ['text', 'motion', 'touch', 'media', 'leads_on', 'type', 'unspoken_choice']]);
+    const bad = uploadQualityOf(good, [], null, uploadSeen({ compared: { layout: true, still: true, answers: false }, defects: [{ kind: 'TEXT_WALL', selector: 'body', px: '612 characters on one screen', css: '', at: 'iPhone 16 front' }] }));
+    expect(names(bad, false)).toEqual(['text', 'motion', 'touch']);
+    expect(uploadSaid(bad)).toMatch(/4 of 7 measured checks passed[\s\S]*- text: one screen holds 612 characters /);
+    expect(uploadSaid(bad)).not.toMatch(/frames below|fullest screen/);
+  });
+  it('never counts as passed what was not measured: no look, the smoke, or nothing to drag', () => {
+    const blind = ['media', 'leads_on', 'type', 'unspoken_choice'];
+    for (const seen of [undefined, uploadSeen({ smoke: true, compared, defects: [] }), uploadSeen({ compared: { layout: false, still: null, answers: null } })])
+      expect(uploadQualityOf(good, [], null, seen).checks.map((c) => c.name)).toEqual(blind);
+    expect(uploadQualityOf(good, [], null, uploadSeen({ compared: { ...compared, answers: null } })).checks.map((c) => c.name)).not.toContain('touch');
   });
 });

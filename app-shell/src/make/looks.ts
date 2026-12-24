@@ -1,6 +1,7 @@
 import type { Fault } from '../track/character.js';
 import type { Gates } from './verdict.js';
 import type { Devices } from './devices.js';
+import type { UploadSeen } from './reads.js';
 
 /*
  * Never the same look twice (docs/UPLOAD_CHECK.md, least cost): what a look found is kept against a hash of the html,
@@ -13,7 +14,7 @@ import type { Devices } from './devices.js';
 export const LOOK_VERSION = 'look-2026-12-23c-round';
 export const KEPT_MS = 30 * 24 * 3600_000, REFUSED_MS = 24 * 3600_000;
 
-export interface Looked { faults: Fault[]; looked: boolean; gates: Gates; devices?: Devices }
+export interface Looked { faults: Fault[]; looked: boolean; gates: Gates; devices?: Devices; seen?: UploadSeen }
 
 const hex = (b: ArrayBuffer): string => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 
