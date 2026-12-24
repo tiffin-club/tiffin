@@ -4,6 +4,7 @@ import { doctor } from './doctor.js';
 import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
 import { openFrame } from './open.js';
 import { putUpload, type DropQueue, type Limit } from './uploads.js';
+import { makePair, takePair } from './pair.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -15,7 +16,8 @@ const withCors = (r: Response): Response => { const h = new Headers(r.headers); 
 
 export async function connector(request: Request, env: McpEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  const open = openFrame(request, env.APP_ORIGIN ?? new URL(request.url).origin);
+  const at = env.APP_ORIGIN ?? new URL(request.url).origin;
+  const open = openFrame(request, at);
   if (open) return open;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
@@ -33,6 +35,12 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     if (!done) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
     return Response.json({ apps: await connected(env.DB!, p.id) }, { headers: { 'cache-control': 'no-store' } });
   }
+  // A one-time code for an agent that has no sign-in page to open (src/connector/pair.ts).
+  if (path === '/api/connectors/pair' && request.method === 'POST') {
+    if (request.headers.get('x-tiffin') !== '1') return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
+    const p = env.DB ? await personOf(request, env.DB) : null;
+    return p ? makePair(request, env.DB!, p.id, at) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
+  }
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
   if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined, env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined) : new Response('Not found', { status: 404 });
@@ -44,10 +52,10 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   const meta = metadata(env);
   if (path.startsWith('/.well-known/oauth-protected-resource')) return withCors(Response.json(meta.resource));
   if (path.startsWith('/.well-known/oauth-authorization-server')) return withCors(Response.json(meta.server));
-  if (path === '/oauth/register' && request.method === 'POST') {
-    // Open to anyone, and each one is a row kept: held by address.
+  if ((path === '/oauth/register' || path === '/oauth/pair') && request.method === 'POST') {
+    // Open to anyone, and each one is a row kept or a code tried: held by address.
     if (env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return withCors(Response.json({ error: 'temporarily_unavailable' }, { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } }));
-    return withCors(await register(request, env.DB));
+    return withCors(await (path === '/oauth/pair' ? takePair(request, env.DB, env.APP_ORIGIN ?? null, at) : register(request, env.DB)));
   }
   if (path === '/oauth/authorize' && (request.method === 'GET' || request.method === 'POST')) return authorize(request, env);
   if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB, Date.now(), env.APP_ORIGIN ?? null));

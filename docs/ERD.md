@@ -79,6 +79,7 @@ erDiagram
   forks ||--o{ handoffs : "the tap came through"
   apps ||--o{ app_tokens : holds
   people ||--o{ app_tokens : allowed
+  people ||--o{ app_pairs : "a code for their agent"
   people ||--o{ app_paused : "switched an app off"
   apps ||--o{ app_paused : paused
   people ||--o{ app_steps : "whose app took it"
@@ -150,6 +151,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
 | `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at`, `family`, `used_at`, `audience`, `scope` | a token a person let an app hold; `family`: every token from one consent, ended together when a used refresh token comes back; `used_at`: when a refresh token was used, kept a week to see it reused; `audience`: the origin that gave it out, the only one that takes it; `scope`: what the person let the app do, none for a token of before (all) |
+| `app_pairs` | `hash`, `person_id`, `expires_at`, `used_at` | a one-time pairing code a person hands to an agent that cannot open a sign-in page, as its SHA-256: five minutes, once, the newest unused one alone (src/connector/pair.ts) |
 | `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
 | `app_steps` | `person_id`, `app_id`, `origin`, `step`, `at`, `n`, `note` | how far a connected AI app has come, a row per step (allowed, renewed, hello, list, done, bad, away): when last, how often, a word; never what was sent. Read by the doctor (src/connector/doctor.ts); gone with the connection or the account |
 | `google_grants` | `person_id`, `email`, `scopes`, `access_enc`, `refresh_enc`, `expires_at`, `status`, `use`, `connected_at` | a person's Google Workspace connection: which of Calendar, Drive and Gmail Google granted, tokens sealed, whether it works and whether the agent may read |

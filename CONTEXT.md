@@ -46,6 +46,13 @@ opened in a browser is one place for the file, and it goes up from there by itse
 tiffin is all a person ever sets up; no setting of their AI app is asked of them.
 _Avoid_: manual upload, import
 
+**Pairing line**:
+A line a person pastes to an agent that can fetch an address and cannot open a sign-in page or hold an MCP setting (Pickle,
+Hermes, a plain chat): where to read tiffin, and a one-time code that lives five minutes. The code buys the agent the keys
+the consent screen gives, for making and changing pages alone; the switch in AI apps stops it as any app
+(src/connector/pair.ts).
+_Avoid_: API key, access key, setup token
+
 **Doctor**:
 What says how far a person's AI app has come with tiffin (allowed, reached tiffin, given its tools, used one), names the
 first step missing and the one thing to do about it: their own page, `/mcp/doctor` (src/connector/doctor.ts). An app with
