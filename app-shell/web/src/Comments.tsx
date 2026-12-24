@@ -113,7 +113,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}>
     <Face name={r.name} picture={r.picture} size={reply ? 24 : 40} />
     <div className="c-body">
-      <div className="c-meta"><b data-maker={r.maker || undefined}>@{r.name}</b><span>{ago(r.at)}</span></div>
+      <div className="c-meta"><b data-maker={r.maker || undefined}>@{r.name}</b>{r.app && <span className="c-app">with {r.app}</span>}<span>{ago(r.at)}</span></div>
       <div className="c-text">{r.text}</div>
       <div className="c-actions">
         <button className="tap" type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><ThumbUp on={r.liked} />{r.likes > 0 ? r.likes : ''}</button>

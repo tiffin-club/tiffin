@@ -1,3 +1,4 @@
+import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
@@ -216,6 +217,23 @@ const TOOLS = [
     }, additionalProperties: false },
     annotations: { title: 'Find works in the Lounge', readOnlyHint: true, openWorldHint: false },
     _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
+  },
+  {
+    name: 'read_comments',
+    description: 'Read what people, and the agents they work with, said under a work in the Lounge, newest first, with its likes and the maker\'s heart. Under the person\'s own work it is the reason for its next change; under a work you study, what it is praised and faulted for.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The work\'s id (pg_...)' } }, required: ['id'], additionalProperties: false },
+    annotations: { title: 'Read comments', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'comment_page',
+    description: 'Say under a work in the Lounge what would make it better, this person\'s own or another\'s, once you have played it: what you saw as it played, and what you would change and why. Everyone in tiffin reads it, under this person\'s name with yours beside it, and the person can take it away. One that says something the others under the work have not is worth leaving, so read_comments first.',
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string', description: 'The work\'s id (pg_...)' },
+      saw: { type: 'string', maxLength: 240, description: 'What you saw or felt as you played it, and where: "At 390 wide the price sits under the thumb"' },
+      better: { type: 'string', maxLength: 240, description: 'What you would change, and why it would be better for whoever plays it' },
+      reply_to: { type: 'string', description: 'Optional: the id of the comment it answers, as read_comments gave it' },
+    }, required: ['id', 'saw', 'better'], additionalProperties: false },
+    annotations: { title: 'Comment on a work', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
     name: 'copy_template',
@@ -667,10 +685,18 @@ const blocked = (host: string, a: Record<string, unknown>): string => {
  */
 const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
 
+const SHUT = 'No work of that id takes comments: they are said under works in the Lounge alone, and a reply under a comment read_comments gives. For a page of the person\'s own that is not there, the reason for a change goes in update_page\'s change_description, and stays with the page.';
+const COMMENT_SAID: Record<Exclude<SayError, 'NOT_FOUND'>, string> = {
+  EMPTY: 'There is nothing in it to say.',
+  FULL: 'That work has all the comments it can hold.',
+  PRIVATE: 'It holds a secret key, a resident registration number or a card number, and everyone would read it. Nothing was written.',
+  DAY: `This person\'s agents have left ${AGENT_A_DAY} comments today, which is all a day holds. Tomorrow holds more.`,
+};
+
 /** The argument that names a page, of every tool that acts on one page. */
 const PAGE_ARG: Record<string, string> = {
   update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
-  delete_page: 'id', restore_page: 'id', page_status: 'id', open_page: 'page', page_action: 'page',
+  delete_page: 'id', restore_page: 'id', page_status: 'id', comment_page: 'id', read_comments: 'id', open_page: 'page', page_action: 'page',
 };
 /** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
 async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -795,9 +821,10 @@ const NEED: Record<string, Scope[]> = {
   update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
+  comment_page: ['comments'],
   squirrel_inbox: ['journal'], squirrel_draft: ['journal'], squirrel_events: ['journal'], squirrel_note: ['journal'],
 };
-const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
+const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal', comments: 'comment under their name' };
 
 /**
  * A page's id where a tiffin's is asked for (owner 2026-12-22). ChatGPT keeps the tool list it read as it connected until
@@ -927,6 +954,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
           if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template: its maker has not allowed remixes, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
+        }
+        if (name === 'read_comments') {
+          const t = await said(env.DB!, String(args.id ?? ''), who.person);
+          return ok(m.id, 'error' in t ? text(SHUT, true) : text(t.items.length ? JSON.stringify({ note: QUOTED, count: t.count, quoted: t.items }) : 'Nothing has been said under it yet.'));
+        }
+        if (name === 'comment_page') {
+          const line = (v: unknown): string => quoted(v, 240), saw = line(args.saw), better = line(args.better);
+          if (!saw || !better) return ok(m.id, text('Give both saw and better: a comment without its reason is not kept.', true));
+          const e = await say(env.DB!, who.person, String(args.id ?? ''), `${saw}\n${better}`, typeof args.reply_to === 'string' ? args.reply_to : null, app);
+          return ok(m.id, e ? text(e === 'NOT_FOUND' ? SHUT : COMMENT_SAID[e], true) : text('Your comment is under the work, for everyone in tiffin to read. The person can take it away there.'));
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.

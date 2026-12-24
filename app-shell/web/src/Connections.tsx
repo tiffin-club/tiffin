@@ -26,7 +26,7 @@ export const face = (name: string): JSX.Element => {
  * word, the second disconnects. The state is the button's shape and colour.
  */
 /** What an app may do, a word each, in the order the consent screen asks (src/connector/consent.ts). */
-const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal']];
+const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal'], ['comments', 'Comment']];
 const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
 
 export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {

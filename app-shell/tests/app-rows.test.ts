@@ -24,7 +24,7 @@ describe('a connected AI app\'s row', () => {
   it('says under its name what it was allowed, a word each; nothing where the server has not said', () => {
     const may = (m?: string[]): string => renderToStaticMarkup(createElement(AppRow, { app: { name: 'Claude', on: true, may: m }, asking: false, onFlip: noop, onAsk: noop, onDrop: noop }));
     expect(may(['journal', 'pages:create'])).toContain('<small>Add · Journal</small>');
-    expect(may(['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'])).toContain('<small>Full access</small>');
+    expect(may(['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal', 'comments'])).toContain('<small>Full access</small>');
     expect(may([])).toContain('<small>View only</small>');
     expect(may()).not.toContain('<small>');
   });

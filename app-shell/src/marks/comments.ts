@@ -2,6 +2,8 @@ import { personOf } from '../account/auth.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { HELD } from '../page/report.js';
 import { idsOf, originalOf } from '../page/copy.js';
+import { quoted } from '../safety/outside.js';
+import { privateFaults } from '../make/private.js';
 
 /*
  * What people say under a page in the Lounge (migrations/0021_comments.sql). Owner 12-11: Campsite's grammar, a comment,
@@ -17,7 +19,10 @@ const PAGE = /^(?:weather|pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)$/
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const idOf = (): string => [...crypto.getRandomValues(new Uint8Array(9))].map((b) => (b % 36).toString(36)).join('');
 
-interface Row { id: string; parent_id: string | null; text: string; at: number; person_id: string; name: string; picture: string; likes: number; vote: 'up' | 'down' | null; hearted: number; reported: number }
+/** What a person's agents may say in a day, in all: a loop of theirs, or a text that steers one, fills no page. */
+export const AGENT_A_DAY = 20;
+
+interface Row { app: string | null; id: string; parent_id: string | null; text: string; at: number; person_id: string; name: string; picture: string; likes: number; vote: 'up' | 'down' | null; hearted: number; reported: number }
 /** Whose a page is: an uploaded work's maker, a store tiffin's maker; the house's weather has none. */
 async function makerOf(db: D1Database, page: string): Promise<string | null> {
   if (page.startsWith('pg_')) return (await db.prepare('SELECT made_by FROM pages WHERE id = ?').bind(page).first<{ made_by: string }>())?.made_by ?? null;
@@ -31,17 +36,46 @@ async function open(db: D1Database, page: string): Promise<boolean> {
   return Boolean(await db.prepare(`SELECT 1 FROM pages p WHERE p.id IN (?, ?) AND COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL
     AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.id NOT IN (${HELD})`).bind(...await idsOf(db, page)).first());
 }
-async function list(db: D1Database, page: string, asker: string | null): Promise<Response> {
+async function talk(db: D1Database, page: string, asker: string | null) {
   const maker = await makerOf(db, page);
-  const rows = (await db.prepare(`SELECT c.id, c.parent_id, c.text, c.at, c.person_id, ${shownName('p')} AS name, ${shownPicture('p')} AS picture,
+  const rows = (await db.prepare(`SELECT c.id, c.parent_id, c.app, c.text, c.at, c.person_id, ${shownName('p')} AS name, ${shownPicture('p')} AS picture,
       (SELECT COUNT(*) FROM comment_votes v WHERE v.comment_id = c.id AND v.vote = 'up') AS likes,
       (SELECT vote FROM comment_votes v WHERE v.comment_id = c.id AND v.person_id = ?) AS vote, c.hearted,
       (SELECT COUNT(*) FROM comment_reports x WHERE x.comment_id = c.id AND x.person_id = ?) AS reported
     FROM comments c JOIN people p ON p.id = c.person_id WHERE c.page_id IN (?, ?) ORDER BY c.at, c.id LIMIT ?`)
     .bind(asker ?? '', asker ?? '', ...await idsOf(db, page), MAX_PER_PAGE * 4).all<Row>()).results;
-  const view = (r: Row) => ({ id: r.id, name: r.name.trim().split(/\s+/)[0] ?? '', picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker, likes: r.likes, liked: r.vote === 'up', disliked: r.vote === 'down', maker: r.person_id === maker, hearted: r.hearted === 1 && !r.parent_id, reported: r.reported > 0 });
+  const view = (r: Row) => ({ id: r.id, name: r.name.trim().split(/\s+/)[0] ?? '', picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker, likes: r.likes, liked: r.vote === 'up', disliked: r.vote === 'down', maker: r.person_id === maker, hearted: r.hearted === 1 && !r.parent_id, reported: r.reported > 0, ...(r.app ? { app: r.app } : {}) });
   const items = rows.filter((r) => !r.parent_id).map((r) => ({ ...view(r), replies: rows.filter((x) => x.parent_id === r.id).map(view) }));
-  return json({ count: rows.length, owner: asker !== null && asker === maker, items });
+  return { count: rows.length, owner: asker !== null && asker === maker, items };
+}
+const list = async (db: D1Database, page: string, asker: string | null): Promise<Response> => json(await talk(db, page, asker));
+
+/** The talk under a page, as an agent reads it (src/connector/mcp.ts read_comments): newest first, and other people's words. */
+export async function said(db: D1Database, page: string, asker: string) {
+  if (!PAGE.test(page) || !(await open(db, page))) return { error: 'NOT_FOUND' as const };
+  const t = await talk(db, page, asker);
+  const view = ({ id, name, app, text, at, likes, maker, hearted, mine }: (typeof t.items)[number]['replies'][number]) => ({ id, by: quoted(name, 60), ...(app ? { with: quoted(app, 60) } : {}), says: quoted(text, MAX_TEXT), on: new Date(at).toISOString().slice(0, 10), likes, ...(maker ? { is_maker: true } : {}), ...(hearted ? { hearted_by_maker: true } : {}), ...(mine ? { this_person: true } : {}) });
+  return { count: t.count, items: t.items.slice(-READ).reverse().map((c) => ({ ...view(c), ...(c.replies.length ? { replies: c.replies.slice(-REPLIES).map(view) } : {}) })) };
+}
+const READ = 40, REPLIES = 10;
+
+export type SayError = 'NOT_FOUND' | 'EMPTY' | 'FULL' | 'PRIVATE' | 'DAY';
+/** One comment written, or why not. `app`: the agent that wrote it for them, by the name it connected under. */
+export async function say(db: D1Database, person: string, page: string, words: string, parent: string | null, app: string | null, now = Date.now()): Promise<SayError | null> {
+  if (!PAGE.test(page) || !(await open(db, page))) return 'NOT_FOUND';
+  const text = words.trim().slice(0, MAX_TEXT);
+  if (!text) return 'EMPTY';
+  if (app && privateFaults(text).length) return 'PRIVATE';
+  const ids = await idsOf(db, page);
+  if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id IN (?, ?) AND parent_id IS NULL').bind(parent, ...ids).first())) return 'NOT_FOUND';
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)').bind(...ids).first<{ n: number }>();
+  if ((n?.n ?? 0) >= MAX_PER_PAGE * 4) return 'FULL';
+  if (app) {
+    const day = await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('comment:' + person, new Date(now).toISOString().slice(0, 10)).first<{ n: number }>();
+    if ((day?.n ?? 0) > AGENT_A_DAY) return 'DAY';
+  }
+  await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at, app) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idOf(), ids[0], person, parent, text, now, app).run();
+  return null;
 }
 
 export async function comments(request: Request, env: CommentsEnv): Promise<Response | null> {
@@ -91,15 +125,8 @@ export async function comments(request: Request, env: CommentsEnv): Promise<Resp
     const b = (await request.json().catch(() => ({}))) as { page?: unknown; text?: unknown; replyTo?: unknown };
     const page = String(b.page ?? '');
     if (!PAGE.test(page)) return json({ error: 'BAD_PAGE' }, 400);
-    if (!(await open(db, page))) return json({ error: 'NOT_FOUND' }, 404);
-    const text = typeof b.text === 'string' ? b.text.trim().slice(0, MAX_TEXT) : '';
-    if (!text) return json({ error: 'EMPTY' }, 400);
-    const parent = typeof b.replyTo === 'string' ? b.replyTo : null;
-    const ids = await idsOf(db, page);
-    if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id IN (?, ?) AND parent_id IS NULL').bind(parent, ...ids).first())) return json({ error: 'NOT_FOUND' }, 404);
-    const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)').bind(...ids).first<{ n: number }>();
-    if ((n?.n ?? 0) >= MAX_PER_PAGE * 4) return json({ error: 'FULL' }, 409);
-    await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(idOf(), ids[0], p.id, parent, text, Date.now()).run();
+    const e = await say(db, p.id, page, typeof b.text === 'string' ? b.text : '', typeof b.replyTo === 'string' ? b.replyTo : null, null);
+    if (e) return json({ error: e }, e === 'NOT_FOUND' ? 404 : e === 'FULL' ? 409 : 400);
     return list(db, page, p.id);
   }
   if (request.method === 'DELETE') {

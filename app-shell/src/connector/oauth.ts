@@ -19,10 +19,14 @@ export const SCOPE = 'tiffins';
 /**
  * What an app may do (security review 12-21, A2), each allowed or not on the consent screen. Reading the person's tiffins
  * and pages needs none of them. `tiffins`, the one scope there was, is all five: an app that asks for it, or for nothing,
- * is offered all five, and a token of before holds all five.
+ * is offered every one there is, and a token of before holds the five there were (`BEFORE`): `comments` speaks in public under
+ * the person's name, so it is held only where they allowed it (2026-12-24).
  */
-export const SCOPES = ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'] as const;
+export const SCOPES = ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal', 'comments'] as const;
 export type Scope = (typeof SCOPES)[number];
+const BEFORE: readonly Scope[] = SCOPES.filter((x) => x !== 'comments');
+/** Whether a key's scopes, as kept, hold this one. */
+export const holds = (kept: readonly string[], x: Scope): boolean => kept.includes(x) || (kept.includes(SCOPE) && BEFORE.includes(x));
 /** The scopes an app asked for, by the `scope` it sent. */
 export function asked(scope: string | null): Scope[] {
   const said = (scope ?? '').split(/\s+/).filter(Boolean);
@@ -192,7 +196,7 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
   if (get('grant_type') === 'authorization_code') {
     const c = await take<Code>(db, 'ocode:' + get('code'));
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
-    return json(await grant(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? [...SCOPES]).join(' '), 'allowed'));
+    return json(await grant(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? BEFORE).join(' '), 'allowed'));
   }
   if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
@@ -203,7 +207,7 @@ export async function bearer(request: Request, db: D1Database, audience: string 
   const t = (request.headers.get('authorization') ?? '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
   if (!t) return null;
   const r = await db.prepare("SELECT t.person_id, t.app_id, t.scope FROM app_tokens t WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ? AND (t.audience IS NULL OR ? IS NULL OR t.audience = ?) AND NOT EXISTS (SELECT 1 FROM app_paused p WHERE p.person_id = t.person_id AND p.app_id = t.app_id)").bind(await sha(t), Date.now(), audience, audience).first<{ person_id: string; app_id: string; scope: string | null }>();
-  return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...SCOPES] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
+  return r && { person: r.person_id, app: r.app_id, scopes: r.scope === null ? [...BEFORE] : SCOPES.filter((x) => r.scope!.split(' ').includes(x)) };
 }
 
 /**
@@ -224,7 +228,7 @@ export async function connected(db: D1Database, person: string): Promise<{ name:
   const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.used_at IS NULL AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake, GROUP_CONCAT(CASE WHEN t.used_at IS NULL AND t.expires_at > ? THEN COALESCE(t.scope, 'tiffins') END, ' ') AS scope FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(now, now, person).all<{ name: string; live: number; awake: number; scope: string | null }>()).results;
   // Switched off, an app is no longer connected as far as the apps' dial is concerned; it is still `linked`, so its row in
   // AI apps stays, with its switch off, until the person disconnects it (Connections.tsx AppRow).
-  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1, may: SCOPES.filter((x) => [SCOPE, x].some((s) => r.scope?.split(' ').includes(s))) }));
+  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1, may: SCOPES.filter((x) => holds(r.scope?.split(' ') ?? [], x)) }));
 }
 
 /**
@@ -248,10 +252,12 @@ export async function switchOne(db: D1Database, person: string, id: string, act:
 
 /**
  * What a connected app was refused, allowed after the fact by the person (doctor.ts): added to the keys it holds here, so
- * its next call goes through with nothing to reconnect. A key of before the scopes holds them all already and is left alone.
+ * its next call goes through with nothing to reconnect. A key of before the scopes holds what there was already: it is written
+ * out only to add what came after.
  */
 export async function allowMore(db: D1Database, person: string, app: string, scopes: Scope[], audience: string): Promise<void> {
   if (!scopes.length) return;
+  if (scopes.some((x) => !BEFORE.includes(x))) await db.prepare('UPDATE app_tokens SET scope = ? WHERE person_id = ? AND app_id = ? AND scope IS NULL AND used_at IS NULL AND (audience IS NULL OR audience = ?)').bind(BEFORE.join(' '), person, app, audience).run();
   await db.batch(scopes.map((x) => db.prepare("UPDATE app_tokens SET scope = TRIM(scope || ' ' || ?1) WHERE person_id = ?2 AND app_id = ?3 AND scope IS NOT NULL AND used_at IS NULL AND (audience IS NULL OR audience = ?4) AND ' ' || scope || ' ' NOT LIKE '% ' || ?1 || ' %'").bind(x, person, app, audience)));
   await audit(db, { actor: person, action: 'oauth.scope_added', target: app, after: { scopes } });
 }

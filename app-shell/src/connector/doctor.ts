@@ -2,7 +2,7 @@ import { deviceCookie, personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
 import { appMark, appName, knownApp, signInPage, verifiedMark } from './consent.js';
-import { allowMore, SCOPE, SCOPES, sha, switchOne, type Scope } from './oauth.js';
+import { allowMore, holds, SCOPE, SCOPES, sha, switchOne, type Scope } from './oauth.js';
 
 /*
  * The doctor (CONTEXT.md; owner 2026-12-23): a person's AI app says tiffin is connected and has no tool to call. An app
@@ -37,7 +37,7 @@ export async function keepAway(db: D1Database, request: Request, origin: string,
 /** What its last refused call needed, any one of them, while its key still holds none of them; [] once it does. */
 const lacking = ({ steps: s, scopes = '' }: Seen): Scope[] => {
   const need = s.bad?.note.startsWith('scope:') ? SCOPES.filter((x) => s.bad!.note.slice(6).split(' ').includes(x)) : [], held = scopes.split(' ');
-  return held.includes(SCOPE) || need.some((x) => held.includes(x)) ? [] : need;
+  return need.some((x) => holds(held, x)) ? [] : need;
 };
 
 /** The first step missing. `reached`: how many of the page's four marks it has (allowed, hello, list, call). */
@@ -73,7 +73,7 @@ async function linksOf(db: D1Database, person: string, origin: string, now = Dat
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const MAY: Record<string, string> = { 'pages:create': 'add pages', 'pages:edit': 'change pages', 'pages:trash': 'use the Trash', datasets: 'keep data', journal: 'open your journal' };
+const MAY: Record<string, string> = { 'pages:create': 'add pages', 'pages:edit': 'change pages', 'pages:trash': 'use the Trash', datasets: 'keep data', journal: 'open your journal', comments: 'comment under your name' };
 
 /** What is so, and the one thing to do about it. */
 function said(l: Link, state: State): [string, string] {

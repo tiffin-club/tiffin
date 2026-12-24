@@ -6,11 +6,11 @@ import { grant, nameOf, sha, type Scope } from './oauth.js';
  * One-tap pairing (owner 2026-12-24): for an agent that can fetch an address and cannot open a sign-in page or hold an MCP
  * setting (Pickle, Hermes, a plain chat). Its person makes a code here, signed in, and pastes the line that carries it; the
  * agent hands the code in and is given the same keys the consent screen gives, renewed and switched off the same way
- * (oauth.ts). No consent screen is shown, so it holds no more than making and changing pages: what it is refused past that,
+ * (oauth.ts). No consent screen is shown, so it holds no more than making and changing pages and commenting in the Lounge: what it is refused past that,
  * the person allows on the doctor's page.
  */
 const LIVES_MS = 5 * 60_000;
-const MAY: readonly Scope[] = ['pages:create', 'pages:edit'];
+const MAY: readonly Scope[] = ['pages:create', 'pages:edit', 'comments'];
 const CODE = /^tf_pair_[A-Za-z0-9_-]{40,64}$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
