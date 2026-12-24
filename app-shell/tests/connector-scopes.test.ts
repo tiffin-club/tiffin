@@ -33,7 +33,7 @@ describe('what an app asks for and what the person ticks', () => {
     expect(asked('journal pages:create nonsense')).toEqual(['pages:create', 'journal']);
   });
   it('shows a box per scope asked, ticked, that the person can untick', async () => {
-    const html = await consentPage({ app: 'Claude', host: 'claude.ai', who: 'a@b.c', csrf: 'x', scopes: ['pages:create', 'journal'] }).text();
+    const html = await consentPage({ app: 'Claude', back: 'https://claude.ai/api/mcp/auth_callback', who: 'a@b.c', csrf: 'x', scopes: ['pages:create', 'journal'] }).text();
     expect([...html.matchAll(/type="checkbox" name="scope" value="([^"]+)" checked/g)].map((m) => m[1])).toEqual(['pages:create', 'journal']);
     expect(html).toContain('It always sees your tiffins and the pages in them');
   });

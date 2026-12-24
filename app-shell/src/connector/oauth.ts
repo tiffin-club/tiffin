@@ -112,7 +112,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
     back.searchParams.set('code', code);
     // A browser's own page is shown that it went through; anything else (a script, an older browser) is sent on at once.
-    return request.headers.get('sec-fetch-dest') === 'document' ? connectedPage(a.name, back) : to(back.toString());
+    return request.headers.get('sec-fetch-dest') === 'document' ? connectedPage(a.name, back, a.redirect) : to(back.toString());
   }
 
   let askId = q.get('ask') ?? '';
@@ -143,7 +143,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
 async function consent(db: D1Database, askId: string, ask: Ask, person: { id: string; email: string }, none = false): Promise<Response> {
   const csrf = randomId(24);
   await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
-  return consentPage({ app: ask.name, host: new URL(ask.redirect).host, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
+  return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
 }
 
 async function issue(db: D1Database, app: string, person: string, family: string, now = Date.now(), audience: string | null = null, scope: string | null = null, step: 'allowed' | 'renewed' = 'renewed'): Promise<Response> {

@@ -184,3 +184,34 @@ describe('the doctor from outside (tools/mcp-doctor)', () => {
     expect(out.steps[0]!.note).toMatch(/APP_ORIGIN.*Look at/);
   });
 });
+
+/*
+ * Attack test 12-24: the doctor named an app as the consent screen did, by its callback's host alone, so one registered
+ * on a host many builders share wore a known mark under a name of its own. It is called as the consent screen calls it.
+ */
+describe('the doctor calls an app as the consent screen does', () => {
+  const MARK = /<svg viewBox="0 0 24 24"/;
+  const one = async (name: string, redirects: string[]): Promise<string> => {
+    const w = await world();
+    w.raw.prepare('INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, ?, ?)').run('c_x', name, JSON.stringify(redirects), Date.now());
+    await w.app('c_x', 'pA', { scope: 'pages:create' });
+    return (await w.see('pA')).text();
+  };
+  it('a product\'s own callback: its mark and its product\'s name, whatever it called itself', async () => {
+    const html = await one('tiffin Sync', ['https://chatgpt.com/connector/oauth/a']);
+    expect(html).toMatch(MARK);
+    expect(html).toContain('<h2>ChatGPT</h2>');
+    // Its own name stays only in the report the person copies for whoever helps them, beside the host.
+    expect(html).not.toContain('<h2>tiffin Sync');
+  });
+  it('a builder\'s path on a shared host: no mark, and the host for a name', async () => {
+    const html = await one('ChatGPT', ['https://chatgpt.com/aip/g-attacker/oauth/callback']);
+    expect(html).not.toMatch(MARK);
+    expect(html).toContain('<h2>chatgpt.com</h2>');
+  });
+  it('a known callback registered beside one that is not: the one that is not says whose it is', async () => {
+    const html = await one('Claude', ['https://claude.ai/api/mcp/auth_callback', 'https://evil.example/cb']);
+    expect(html).not.toMatch(MARK);
+    expect(html).toContain('<h2>evil.example</h2>');
+  });
+});
