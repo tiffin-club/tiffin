@@ -78,3 +78,9 @@ export const takenNow = (): string | null => taken?.id ?? null;
 export const takenFrame = (): unknown => taken?.frame ?? null;
 /** Hears each take and give back (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
+
+/**
+ * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
+ * a signed-in holder of the link does on it is kept as its owner's is (load, action and seen ask playsFor / canSee, src/page/link.ts).
+ */
+export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen') ? '?k=' + encodeURIComponent(key) : ''}`;

@@ -9,7 +9,7 @@ import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
-import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
+import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
@@ -1446,6 +1446,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   // Delete puts the page in the Trash for 30 days, its link and Lounge copy dark until it is brought back.
   if (!what && method === 'DELETE') { const [out, status] = await trashPage(store, p.id, id, 'person'); return json(out, status); }
+  // What a person does on a page is kept only where it plays for them (src/page/link.ts playsFor); else it is not there.
+  if ((what === 'seen' || what === 'action') && method === 'POST' && !(await playsFor({ ...env, DB: env.DB }, row, p.id, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
   if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); await seenNow(env.DB, p.id, id); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const out = await keepMine(env.DB, id, p.id, plainObject(body) ? body.set : undefined);
