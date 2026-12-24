@@ -42,7 +42,7 @@ describe('the mark gives way to the first work\'s picture, not to an empty card'
       expect(lift).toHaveBeenCalledTimes(1);
     }
   });
-  it('is what the app waits for', () => { expect(src('src/App.tsx')).toMatch(/lift\.current\?\.after\(pictured\(featured\?\.cover\)\)/); });
+  it('is what the app waits for', () => { expect(src('src/App.tsx')).toMatch(/lift\.current\?\.after\(pictured\(featured\?\.cover && shotFor\(featured\.cover\)\)\)/); });
 });
 
 describe('a page with no picture is never an empty frame', () => {

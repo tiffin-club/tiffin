@@ -2,7 +2,7 @@
  * What stands on the stage until a page has drawn (#513: a page just made stood as a black stage for about 48 s until a
  * tap). The bridge says 'ready' once the page has drawn its first frame, and again when the app says it is 'shown'.
  */
-import { inkOn } from './badge.js';
+import { inkOn, shotFor } from './badge.js';
 
 /** How long the page on stage has to say it drew before the app nudges its frame to paint. */
 export const NUDGE_MS = 700;
@@ -16,7 +16,7 @@ export function standsBy(waits: () => boolean, off: () => void): void {
   setTimeout(() => { if (waits()) setTimeout(off, WAITING_MS); else off(); }, STAND_MAX_MS);
 }
 /** A picture tiffin shot of the page's own first screen (src/page/covers.ts COVER_NAME): the page comes up in its very place, so it stands still. */
-export const isShot = (cover: string | undefined): boolean => /\/tiffin-front\.jpg(\?|$)/.test(cover ?? '');
+export const isShot = (cover: string | undefined): boolean => /\/tiffin-front(-dark)?\.jpg(\?|$)/.test(cover ?? '');
 
 
 /** Whether a page has drawn in the frame now holding it (its element): the same page in a frame made again has not. */
@@ -32,5 +32,5 @@ export const onShot = (color: string): Record<string, string> => ({ '--on-say': 
 
 /** The page's own colour and its picture, where it has one, else the ink tiffin's umbrella turns in on it: no black box and no words. */
 export function waitStyle(p: { color?: string; cover?: string }): { backgroundColor?: string; backgroundImage?: string } {
-  return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(p.cover)})` } : p.color ? inked(p.color) : {}) };
+  return { ...(p.color ? { backgroundColor: p.color } : {}), ...(p.cover ? { backgroundImage: `url(${JSON.stringify(shotFor(p.cover))})` } : p.color ? inked(p.color) : {}) };
 }
