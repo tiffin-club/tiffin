@@ -3,12 +3,15 @@
  * the work in tiffin; its + picks it, which tells the agent in the chat which one the person means. What happens next
  * (a template copied, a page of their own made) is the agent's next call, asked for as any other is.
  *
- * One view for both front doors (card.ts says why there are two): ChatGPT's window.openai, and the MCP Apps handshake
- * elsewhere. Titles are other people's words: they are written as text, and a pick names its page by number and id only,
+ * One view for both front doors (card.ts says why there are two): ChatGPT's window.openai, and the MCP Apps handshake.
+ * The handshake is made always: ChatGPT shows the MCP Apps view (ui.resourceUri) with window.openai there too, and a
+ * view that never says ui/initialize is left to time out ("tiffin took too long to respond", 2026-12-24). Titles are other people's words: they are written as text, and a pick names its page by number and id only,
  * since what it sends reads as the person's own message.
  */
 export const PICK_CARD_URI = 'ui://tiffin/pick-v1.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v1.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v2.html';
+/** The address before it, still read: an app keeps the tool list that names it until it asks again. */
+const PICK_APP_WAS = 'ui://tiffin/pick-app-v1.html';
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -48,8 +51,8 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   function theme(t) { if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
   function fit() {
     var h = Math.ceil(row.getBoundingClientRect().height);
-    if (ai()) { if (ai().notifyIntrinsicHeight) ai().notifyIntrinsicHeight(h); }
-    else if (ready) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: Math.max(1, Math.round(innerWidth || 390)), height: h } });
+    if (ai() && ai().notifyIntrinsicHeight) ai().notifyIntrinsicHeight(h);
+    if (ready) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: Math.max(1, Math.round(innerWidth || 390)), height: h } });
   }
   function play(url) { if (ai()) ai().openExternal({ href: url }); else call('ui/open-link', { url: url }).catch(function () {}); }
   function say(line) { return ai() ? Promise.resolve(ai().sendFollowUpMessage({ prompt: line })) : call('ui/message', { role: 'user', content: [{ type: 'text', text: line }] }); }
@@ -82,16 +85,13 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
     li.append(open, pick); return li;
   }
   function show(o) {
-    if (!o || !Array.isArray(o.works) || o === shown) return;
-    shown = o;
+    if (!o || !Array.isArray(o.works)) return;
+    var all = JSON.stringify(o.works);
+    if (all === shown) return;
+    shown = all;
     row.removeAttribute('data-picked');
     row.replaceChildren.apply(row, o.works.map(card));
     fit();
-  }
-  if (ai()) {
-    var read = function () { theme(ai().theme); show(ai().toolOutput); };
-    addEventListener('openai:set_globals', read); read();
-    return;
   }
   addEventListener('message', function (e) {
     var m = e.data;
@@ -107,6 +107,10 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     fit();
   }, function () {});
+  if (ai()) {
+    var read = function () { theme(ai().theme); show(ai().toolOutput); };
+    addEventListener('openai:set_globals', read); read();
+  }
 })();
 </script></body></html>`;
 
@@ -116,5 +120,6 @@ export function pickers(origin: string): { uri: string; mimeType: string; text: 
   return [
     { uri: PICK_CARD_URI, mimeType: 'text/html+skybridge', text: PICKER, _meta: { 'openai/widgetDescription': 'Works from the Lounge, for the person to play or pick.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [], resource_domains: [origin], redirect_domains: [origin] }, ui } },
     { uri: PICK_APP_URI, mimeType: 'text/html;profile=mcp-app', text: PICKER, _meta: { ui } },
+    { uri: PICK_APP_WAS, mimeType: 'text/html;profile=mcp-app', text: PICKER, _meta: { ui } },
   ];
 }
