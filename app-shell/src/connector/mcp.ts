@@ -842,8 +842,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
         const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
-        if (short) lacks.set(m, short[0]!);
-        if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. To do it, they disconnect it in tiffin's AI apps and connect it again with that ticked.`, true));
+        if (short) lacks.set(m, short.join(' '));
+        if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. They can allow it now at ${origin}/mcp/doctor, with nothing to reconnect: give them that link, and make the same call again once they have.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
         if (name === 'keep_track') {
           const [out] = await keepTrack(env.DB!, who.person, args, placeOf(env), env);

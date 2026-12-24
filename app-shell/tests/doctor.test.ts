@@ -42,6 +42,8 @@ describe('the first step missing', () => {
     ['away', seen({ steps: { allowed: at(1), list: at(2), away: at(3, 'expired') } })],
     ['well', seen({ steps: { allowed: at(1), list: at(2), away: at(3, 'expired'), renewed: at(4), done: at(5) } })],
     ['short', seen({ steps: { allowed: at(1), list: at(2), done: at(3), bad: at(4, 'scope:pages:edit') } })],
+    // Allowed since: no longer short, and not called broken.
+    ['unused', seen({ scopes: 'pages:edit', steps: { allowed: at(1), list: at(2), bad: at(4, 'scope:pages:edit') } })],
     ['erring', seen({ steps: { allowed: at(1), list: at(2), bad: at(4, 'publish_page') } })],
     ['unasked', seen({ steps: { allowed: at(1) } })],
     ['unasked', seen({ steps: { allowed: at(1), hello: at(2) } })],
@@ -117,6 +119,24 @@ describe('the page a person opens', () => {
     expect(html).toMatch(/Last used <time/);
     expect(html).toContain('type @ and pick tiffin');
     expect(html).not.toMatch(/working/i);
+  });
+  // Owner 2026-12-24: leaving out one box meant disconnecting and connecting again. Now it is one tap, and the same key goes on.
+  it('what an app was refused is allowed there, that and no more, for the keys it already holds', async () => {
+    const w = await world(), t = await w.app('c_1', 'pA', { scope: '' }); await w.app('c_1', 'pB', { scope: '' });
+    const call = async (name: string): Promise<string> => ((await (await w.rpc(t, 'tools/call', { name, arguments: {} })).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    expect(await call('preview_page')).toMatch(/did not let this app put up pages or change pages.*https:\/\/staging\.tiffin\.club\/mcp\/doctor/);
+    expect(await w.states('pA')).toEqual(['short']);
+    await call('my_tiffins'); // reads on meanwhile, and the way to allow it is still there
+    const html = await (await w.see('pA')).text();
+    expect(html).toContain('Let it add pages and change pages');
+    const form = { csrf: html.match(/name="csrf" value="([^"]+)"/)![1]!, app: 'c_1', act: 'allow', scope: html.match(/name="scope" value="([^"]+)"/)![1]! };
+    expect((await w.see('pB', form)).status).toBe(403);
+    expect(await call('update_page')).toMatch(/did not let this app/);
+    const again = (await (await w.see('pA')).text()).match(/name="csrf" value="([^"]+)"/)![1]!;
+    await w.see('pA', { ...form, csrf: again });
+    expect(await call('update_page')).not.toMatch(/did not let this app/);
+    expect(await call('delete_page')).toMatch(/did not let this app/);
+    expect(w.raw.prepare('SELECT person_id AS p, kind, scope FROM app_tokens ORDER BY p, kind').all().map((r) => Object.values(r).join('|'))).toEqual(['pA|access|pages:create pages:edit', 'pA|refresh|pages:create pages:edit', 'pB|access|', 'pB|refresh|']);
   });
   it('switched off is switched on there', async () => {
     const w = await world(), t = await w.app('c_1', 'pA');
