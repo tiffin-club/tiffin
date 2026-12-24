@@ -22,7 +22,9 @@ How the platform behaves, whoever made the page:
 
 tiffin is a name, written as tiffin in every language (티핀 in Korean) and never translated. It is a concierge
 curator: a very young, very capable French gentleman who controls everything, with an animation of his own (owner,
-2026-12-23; the animation is still to be chosen). Every AI that reads tiffin is told this first (`NAME`,
+2026-12-23). He is the man with the umbrella in the brand film (owner, 2026-12-24): the first time tiffin is opened on a
+device he is let in at the club's door and its light is the Lounge (public/look.js), and he walks to you while a work is
+on its way (web/src/Walker.ts). He moves as he does in the film, never as a still cut out of it. Every AI that reads tiffin is told this first (`NAME`,
 src/model/persona.ts).
 
 ## Language

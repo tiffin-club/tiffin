@@ -47,6 +47,6 @@ describe('a link to a page holds its front until the page has drawn', () => {
 
   it('the app waits for the page, not for the mark\'s 2.5 s, while the front holds', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/splash\([\s\S]{0,400}\}, fronted\(\) \? FRONT_MS : SPLASH_MS\)/);
+    expect(app).toMatch(/splash\([\s\S]{0,600}\}, fronted\(\) \? FRONT_MS : SPLASH_MS\)/);
   });
 });
