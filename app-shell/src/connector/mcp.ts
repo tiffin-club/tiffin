@@ -651,6 +651,12 @@ const blocked = (host: string, a: Record<string, unknown>): string => {
     + `give the person the file to download and the put_url as a link to tap. It opens a page with one place to put the file${tool ? ', and from there it goes up by itself and opens' : ''}. When they say it is sent, ${tool === 'update_page' ? 'look with list_page_versions' : tool ? 'look with tiffin_pages' : 'call publish_page with this upload_id'}${tool ? `; if it came back, call ${String(tool)} with this upload_id and you are told why` : ''}.`;
 };
 
+/**
+ * A table's entry for a name that came from outside (a call's tool name): its own entry only. A plain object also answers
+ * to constructor, toString, __proto__ and the rest, and that inherited function was read as the entry (a 500, 12-24).
+ */
+const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
+
 /** The argument that names a page, of every tool that acts on one page. */
 const PAGE_ARG: Record<string, string> = {
   update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
@@ -658,7 +664,7 @@ const PAGE_ARG: Record<string, string> = {
 };
 /** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
 async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const arg = PAGE_ARG[name];
+  const arg = own(PAGE_ARG, name);
   return arg && await elsewhere(env.DB!, args[arg], placeOf(env)) ? { ...args, [arg]: '' } : args;
 }
 
@@ -865,7 +871,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         args = await inPlace(env, String(name), args);
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
-        const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        const short = [String(name), ...(then ? [then] : [])].map((t) => own(NEED, t)).find((need) => need && !need.some((x) => who.scopes.includes(x)));
         if (short) lacks.set(m, short.join(' '));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. They can allow it now at ${origin}/mcp/doctor, with nothing to reconnect: give them that link, and make the same call again once they have.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
