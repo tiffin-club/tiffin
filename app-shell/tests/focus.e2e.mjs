@@ -179,11 +179,11 @@ try {
   const covers = await covering();
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4).map((c) => c.at)}`);
   const safe = await safeBox();
-  // In focus the box holds the close, at the foot on the left (owner 12-20), and the rail on the right, with the device's own insets:
-  // the close pushes in the foot only, so the page keeps its left.
-  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'), r = document.querySelector('.rail'); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight, rail: innerWidth - r.getBoundingClientRect().left }; });
+  // In focus the box holds the close, at the foot on the left (owner 12-20), with the device's own insets: it pushes in the foot only.
+  // The rail comes over the page and goes, so it takes no width (owner 12-25): the page has the screen from side to side.
+  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
   const [, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  if (fb < ex.h - ex.top || fl !== 0 || fr < Math.floor(ex.rail)) fail(`in focus the page is told ${safe}; the button back stands ${ex.h - ex.top} from the foot, the rail ${ex.rail} from the right`);
+  if (fb < ex.h - ex.top || fl !== 0 || fr !== 0) fail(`in focus the page is told ${safe}; the button back stands ${ex.h - ex.top} from the foot, and the page has the whole width`);
   if (ex.top < ex.h - 120 || ex.left > 40) fail(`the close stands at ${ex.left},${ex.top}, not at the bottom left`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f2-focus.png` });
 

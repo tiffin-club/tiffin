@@ -29,7 +29,7 @@ import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { backfillPrints, movePrints } from './page/origin.js';
 import { wrote } from './page/near.js';
 import { weighDue } from './page/weight.js';
-import { coverMissing, firstMissing } from './page/covers.js';
+import { coverMissing, firstMissing, widen } from './page/covers.js';
 import { SHARE_TARGET } from './connector/filein.js';
 import { connector } from './connector/routes.js';
 import type { MoreTools } from './connector/more.js';
@@ -165,7 +165,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       // Each job below takes a lease first (src/run/lease.ts): one still running from the last tick is not started beside itself.
       const db = env.DB;
       // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-      if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { covers: c, ...(!c.left && !c.down ? { firsts: await firstMissing(env) } : {}) }; }).then((done) => {
+      if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { covers: c, ...(!c.left && !c.down ? { wide: await widen(env), firsts: await firstMissing(env) } : {}) }; }).then((done) => {
         for (const [event, c] of Object.entries(done ?? {})) if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event, shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
       }));
       // Pages that wait for a look are played, oldest first (src/page/checks.ts).

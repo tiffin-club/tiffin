@@ -136,9 +136,9 @@ try {
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
   const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
-  // In Focus the page runs under the whole screen and is told what of the app lies over it: the rail on the right, ✕ at the foot.
+  // In Focus the page runs under the whole screen and is told what of the app lies over it: ✕ at the foot. The rail takes no width.
   const told = (await safeBox()).split(' ').map(parseFloat);
-  if (!(told[1] >= 44 && told[2] >= 44 && told.every((n) => n >= 0))) fail('the page was not told its safe box: ' + (await safeBox()));
+  if (!(told[1] === 0 && told[2] >= 44 && told.every((n) => n >= 0))) fail('the page was not told its safe box: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
   await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);

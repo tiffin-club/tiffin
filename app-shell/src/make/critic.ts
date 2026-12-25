@@ -429,7 +429,8 @@ export async function playFor(env: CSideEnv, box: string, play: ({ html: string;
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; error?: string }[] }).outs?.[0];
+    if (!o?.ok) console.log(JSON.stringify({ event: 'cside_not_played', box, error: String(o?.error ?? 'no answer').slice(0, 200) }));
     return o?.ok && Array.isArray(o.outputs) ? o.outputs : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }

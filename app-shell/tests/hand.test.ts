@@ -58,6 +58,12 @@ describe.skipIf(!runnable)('in the box', () => {
     expect(o.seen![0]).toMatchObject({ flat: true });
   }, 30_000);
 
+  it('waits for a slow page\'s shot up to maxMs, not Playwright\'s 30 s', async () => {
+    const o = await load({ html: PAGE, maxMs: 50_000, steps: [{ eval: 'setTimeout(function(){var e=Date.now()+32000;while(Date.now()<e);},0),1' }, SHOT] });
+    expect(o.error).toBeUndefined();
+    expect(typeof o.outputs![1]).toBe('string');
+  }, 70_000);
+
   it('css gives a shot at the page\'s own pixels while it plays at the phone\'s', async () => {
     const width = (b64: unknown): number => { const b = Buffer.from(String(b64), 'base64'); let i = 2; while (!(b[i + 1]! >= 0xc0 && b[i + 1]! <= 0xc2)) i += 2 + b.readUInt16BE(i + 2); return b.readUInt16BE(i + 7); };
     const o = await load({ html: PAGE, viewport: { ...PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, steps: [{ eval: 'devicePixelRatio' }, { shot: { ...SHOT.shot, css: true } }, SHOT] });

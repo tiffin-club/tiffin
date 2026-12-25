@@ -171,7 +171,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 
 - **Safe area**: the app's own marks honour `env(safe-area-inset-*)`. A page is not told to keep out of a box (owner 12-19):
   out of Focus it is a card below the header, looked at; in Focus it has the whole screen. `--tf-safe-*` is still told, for
-  pages made before.
+  pages that read it: in Focus the device's insets and the foot `✕` stands on. The rail comes over the page and goes, so it takes
+  no width, there or away, and the page never moves for it (owner 12-25).
 - **No stray scrollbars**: containers `overflow-x: hidden`, flex children `min-width: 0`, empty strings and lists draw.
 - **Semantics**: actions are `<button>`, places are `<a>`, icon-only buttons have `aria-label`, focus shows with
   `:focus-visible` (never `outline: none` without a replacement), async changes speak through `aria-live="polite"`

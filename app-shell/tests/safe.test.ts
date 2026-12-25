@@ -5,7 +5,7 @@ import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
-import { HEAD, boxOf, safeQuery } from '../web/src/safe.js';
+import { HEAD, boxOf, pauseAt, safeQuery } from '../web/src/safe.js';
 
 /*
  * The safe box: games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
@@ -34,9 +34,10 @@ describe('the box the app tells a page', () => {
   it('keeps a corner mark clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
-  it('measures what the app draws in the mode it is in: all its marks, in focus the button back and the rail', () => {
+  // Owner 12-25: a game in Focus kept an empty strip at its right for a rail that was away. The rail comes over the page and goes, so it takes no width.
+  it('measures what the app draws in the mode it is in: all its marks, in focus the button back alone, never the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\); add\(app\.querySelector\('\.rail'\)\); \}/);
+    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);\n/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
@@ -55,6 +56,21 @@ describe('the box the app tells a page', () => {
     expect(pages).toMatch(/\{safe && pages\.map\(/);
     expect(pages).toMatch(/tellSafe\(e\.currentTarget\.contentWindow\)/);
     expect(pages).toMatch(/useEffect\(\(\) => \{ for \(const f of Object\.values\(frames\.current\)\) tellSafe\(f\?\.contentWindow\); \}, \[now\]\)/);
+  });
+});
+
+// The page has the whole width in Focus (owner 12-25), so its own words may stand in the corner the pause button keeps.
+describe('the pause button stands clear of the page\'s words', () => {
+  const pause = { x: 332, y: 12, w: 44, h: 44 };
+  it('keeps its corner while nothing is there', () => {
+    expect(pauseAt(pause, [{ x: 20, y: 18, w: 120, h: 14 }])).toEqual({ down: 0, over: false });
+  });
+  it('sits under a score in that corner, with room between, and past what follows it', () => {
+    expect(pauseAt(pause, [{ x: 300, y: 18, w: 70, h: 14 }])).toEqual({ down: 28, over: false });
+    expect(pauseAt(pause, [{ x: 300, y: 18, w: 70, h: 14 }, { x: 300, y: 50, w: 70, h: 20 }])).toEqual({ down: 66, over: false });
+  });
+  it('waits for the tap that calls it where the page is words all the way down', () => {
+    expect(pauseAt(pause, Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 10 + i * 20, w: 350, h: 18 })))).toEqual({ down: 0, over: true });
   });
 });
 
