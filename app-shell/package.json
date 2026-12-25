@@ -19,6 +19,7 @@
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:escape": "vite build && node tests/escape.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
+    "e2e:paste": "vite build && node tests/paste-agent.e2e.mjs",
     "e2e:profile": "vite build && node tests/profile.e2e.mjs",
     "e2e:remix": "vite build && node tests/remix-ask.e2e.mjs",
     "e2e:lounge": "vite build && node tests/lounge-feed.e2e.mjs && node tests/lounge-heavy.e2e.mjs",
