@@ -6,6 +6,7 @@
  * fails is left for a week, not tried every tick, and a page whose shot failed twice is not tried by the clock again
  * (issue #546: retries kept the box up). Dropping its held rows (`cover:` and `cover-fails:` + its id) tries it again.
  */
+import { nextAsset } from './next.js';
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
@@ -51,22 +52,25 @@ export function inFocusBox(html: string): string {
 export const COVER_MS = 90_000;
 
 /** The page's own files as the look takes them, each read from R2 only as it is sent; pictures the look made are not the page's. */
-export async function filesOf(r2: R2Bucket, id: string): Promise<(LookFile & { read: () => Promise<Uint8Array> })[]> {
-  const under = `pages/${id}/assets/`, out: (LookFile & { read: () => Promise<Uint8Array> })[] = [];
+export async function filesOf(r2: R2Bucket, id: string, /** With a change's own files over the page's (src/page/next.ts). */ next: string | null = null): Promise<(LookFile & { read: () => Promise<Uint8Array> })[]> {
+  const out: (LookFile & { read: () => Promise<Uint8Array> })[] = [], had = new Set<string>();
   let bytes = 0;
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await r2.list({ prefix: under, include: ['httpMetadata'], ...(cursor ? { cursor } : {}) });
-    for (const o of l.objects) {
-      if (/^(?:look-|tiffin-front)/.test(o.key.split('/').pop()!)) continue;
-      if ((bytes += o.size) > FILES_BYTES) return out;
-      const type = o.httpMetadata?.contentType;
-      out.push({ name: o.key.slice(under.length), size: o.size, ...(type ? { type } : {}), read: async () => {
-        const got = await r2.get(o.key);
-        if (!got) throw new Error(`${o.key} is gone`);
-        return new Uint8Array(await got.arrayBuffer());
-      } });
+  for (const under of [...(next ? [nextAsset(id, next, '')] : []), `pages/${id}/assets/`]) {
+    for (let cursor: string | undefined, more = true; more;) {
+      const l = await r2.list({ prefix: under, include: ['httpMetadata'], ...(cursor ? { cursor } : {}) });
+      for (const o of l.objects) {
+        if (/^(?:look-|tiffin-front)/.test(o.key.split('/').pop()!) || had.has(o.key.slice(under.length))) continue;
+        had.add(o.key.slice(under.length));
+        if ((bytes += o.size) > FILES_BYTES) return out;
+        const type = o.httpMetadata?.contentType;
+        out.push({ name: o.key.slice(under.length), size: o.size, ...(type ? { type } : {}), read: async () => {
+          const got = await r2.get(o.key);
+          if (!got) throw new Error(`${o.key} is gone`);
+          return new Uint8Array(await got.arrayBuffer());
+        } });
+      }
+      more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
     }
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
   return out;
 }
