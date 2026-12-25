@@ -208,6 +208,6 @@ describe('the comment field, signed out and over the keys', () => {
   });
   it('over the keys the field keeps no room for the home bar', () => {
     expect(src).toMatch(/dataset\.keys/);
-    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.comments\[data-keys\] \.c-compose \{ padding-bottom: 10px; \}/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.comments\[data-keys\] \.c-compose \{ padding-bottom: 12px; \}/);
   });
 });
