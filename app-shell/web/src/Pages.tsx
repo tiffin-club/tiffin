@@ -20,6 +20,7 @@ import { Walker } from './Walker.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
+import { sensorRelay } from './sensors.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -39,7 +40,7 @@ export const keepsHolding = (now: number, moved: number): boolean => now - moved
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
+export type Said = { tiffin: string; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -253,6 +254,12 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object): void => { win()?.postMessage(m, '*'); };
+  const tellRef = useRef(tell); tellRef.current = tell;
+  /** The phone's tilt and motion, for the page played in Focus while nothing is over it (sensors.ts). */
+  const [sensors] = useState(() => sensorRelay(window, (m) => tellRef.current(m)));
+  useLayoutEffect(() => { sensors.hold(covered || paused); }, [covered, paused]);
+  useLayoutEffect(() => { sensors.play(focus && current ? current.id : null); }, [focus, current?.id]);
+  useEffect(() => () => sensors.play(null), []);
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
   // Every ask for a turn goes through the one queue (turn.ts `inTurn`); a page change drops what waits.
   const turnNow = useRef<() => Promise<void>>(async () => undefined);
@@ -657,6 +664,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       if (e.source !== win()) return;
       if (m.tiffin === 'touch') { lives.current?.touch(); giveRef.current(true); if (m.claimed === true && !focusRef.current) setHard(true); return; }
       if (m.tiffin === 'mouse') { lives.current?.touch(); if (focusRef.current && e.source === win() && m.quiet !== true) tapRef.current?.(false); }
+      if (m.tiffin === 'sensors') { sensors.heard(m); return; }
       // The game on stage is being played: the app's marks go at once.
       if (m.tiffin === 'away') { if (focusRef.current && e.source === win()) awayRef.current?.(); return; }
       if (m.tiffin === 'tap') { if (focusRef.current && e.source === win()) tapRef.current?.(m.touch === true); return; }

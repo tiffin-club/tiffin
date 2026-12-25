@@ -39,6 +39,11 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      and 'tiffindata' {data, set, at}.
  *   'credential'       someone typed into a field for a password, a one-time code or a card. The bridge let none of it in and the
  *                      page heard none of it (bridge.client.js, Credentials; tests/bridge-credential.test.ts); said once, never what was typed.
+ *   'sensors', want, ask
+ *                      in Focus, which motion sensors the page listens for ('orientation', 'motion'), and whether to ask the person
+ *                      for them now: said in a tap, where the browser asks (an iPhone). The app hears the sensors, as a frame with
+ *                      no origin is given none, and sends {tiffin:'sensor', kind, v}, at most 60 a second, to the page played in
+ *                      Focus alone; {tiffin:'sensors', state} is the person's answer. The page hears the standard events (web/src/sensors.ts).
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.

@@ -42,6 +42,7 @@ const IN_THE_PAGE = {
   clock: 'A page that keeps time of its own (a timeline that plays by itself) can say so: window.tiffinTime(t, d), called as it plays, says it is at second t of d. The app\'s pause sends the window event tiffinhold, going on sends tiffinresume, and tiffinseek carries the second to show in event.detail.t. The preview and the check seek the same way, so a page that listens is seen at any second at once.',
   kept: 'tiffin.action({key: value}) keeps what the person did, and tiffin.load() gives it back as {data, mine} on their next visit.',
   played: PLAY,
+  tilt: 'A page can be steered by tilting the phone, with the standard events and nothing of tiffin\'s: deviceorientation (alpha, beta, gamma, absolute) and devicemotion (acceleration, accelerationIncludingGravity, rotationRate, interval), at most 60 a second, while the person plays it in full screen; as a card, or under a menu, it hears none. An iPhone asks the person once: call DeviceOrientationEvent.requestPermission() in a tap where it exists, or only listen, and tiffin asks on their first tap. They may say no and a computer has no sensors, so the page also plays by touch. The generic sensor classes (Gyroscope, Accelerometer) are not there.',
   sound: SOUND_NOTE,
 } as const;
 

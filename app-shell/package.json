@@ -12,6 +12,7 @@
     "gate:fixtures": "node ../tools/smoke/gate.mjs --fixtures",
     "e2e": "vite build && node tests/play.e2e.mjs",
     "e2e:focus": "vite build && node tests/focus.e2e.mjs",
+    "e2e:sensors": "vite build && node tests/sensors.e2e.mjs",
     "e2e:leave": "vite build && node tests/leave.e2e.mjs",
     "e2e:boards": "vite build && node tests/mine-boards.e2e.mjs",
     "e2e:camera": "node tests/camera.e2e.mjs",
