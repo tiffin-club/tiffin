@@ -3,12 +3,11 @@ import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
 
 /*
- * Hearing the person in the talk (the owner 12-13): speech becomes words on ElevenLabs' servers (Scribe, realtime), never in
+ * Hearing the person in the talk: speech becomes words on ElevenLabs' servers (Scribe, realtime), never in
  * the browser. The app holds the microphone button; this worker gives it a single-use token, and the app streams the
  * audio to Scribe itself with it, so the API key never leaves the server.
  *
- * Hearing costs money, so a person has seconds a day (HEAR_DAY_SECONDS, the owner: 100 minutes) and a hold has a most
- * (HEAR_HOLD_SECONDS, the owner: one minute). The worker never hears the audio, so a token keeps its whole hold against the
+ * A person has seconds a day (HEAR_DAY_SECONDS) and a hold has a most (HEAR_HOLD_SECONDS). The worker never hears the audio, so a token keeps its whole hold against the
  * day when it is given, ElevenLabs closes the session at that hold (max_session_duration_seconds), and the app says
  * afterwards how long it really held: what it did not use is given back, once. With no key or no day set, there is no
  * hearing, and the app shows no microphone.

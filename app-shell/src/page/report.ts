@@ -5,13 +5,13 @@ import { audit } from '../admin/audit.js';
 
 /*
  * Reporting a page, the review queue and the appeal (docs/UPLOAD_CHECK.md, Reports, review, appeal). Anyone a page plays
- * for reports it with a reason, signed in or not, once a page, a few a day. Reports land in one queue in /admin, worked
+ * for reports it with a reason, signed in or not, once a page, a few a day. Reports land in one queue, worked
  * by people: keep the page, or take it down (pages.disabled_at) with a reason. Until someone decides, a page with three
  * open reports by signed-in people is held out of the Lounge and plays by its link alone; one a signed-in person reported
  * as endangering a child plays nowhere (childHeld). A report by nobody signed in is read by the same people and by itself
  * holds and stops nothing (COUNTED). Its
- * owner reads the decision and appeals once, through their agent (page_status); another person reads the appeal where
- * /admin has one. A change to what is refused or taken down is written in POLICY_CHANGELOG.md.
+ * owner reads the decision and appeals once, through their agent (page_status); another person reads the appeal
+ * where there is one. A change to what is refused or taken down is written in POLICY_CHANGELOG.md.
  */
 export const REASONS = ['phishing', 'harm', 'illegal', 'hate', 'sexual', 'child', 'copyright', 'other'] as const;
 export type Reason = (typeof REASONS)[number];
@@ -162,7 +162,7 @@ export async function appealsOf(db: D1Database): Promise<{ page: string; title: 
 
 /**
  * A person's answer to an appeal: restore the page, or uphold the take-down, which is final. Read by someone other than
- * who took it down whenever /admin has more than one person (`admins`); with one, that person reads it and it is recorded.
+ * who took it down whenever more than one person reviews (`admins`); with one, that person reads it and it is recorded.
  */
 export async function answerAppeal(db: D1Database, page: unknown, outcome: unknown, by: string, admins: number, now = Date.now()): Promise<{ ok: true } | { error: string }> {
   const id = String(page ?? '');

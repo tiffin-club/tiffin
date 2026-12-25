@@ -100,15 +100,13 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately (src/beat/beat.ts).
-  // It answers anyone, so how it beat and the C-Side day are the admin's, on admin.tiffin.club (admin-worker/).
+  // It answers anyone, so it never says how it beat, nor the C-Side day.
   if (url.pathname === '/api/health') {
     // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
     const beat = env.DB ? await beatOf(env.DB) : null, missing = await secretMissing(env);
     return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
-  // The owner's admin is admin.tiffin.club now (admin-worker/, behind Cloudflare Access). The app origin keeps no /admin,
-  // /admin/app.js or /api/admin: they answer 404 to everyone, signed in or not, so the user-facing Worker carries no
-  // admin surface at all.
+  // The app origin keeps no /admin, /admin/app.js or /api/admin: they answer 404 to everyone, signed in or not.
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
     return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   }

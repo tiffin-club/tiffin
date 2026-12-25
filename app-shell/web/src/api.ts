@@ -36,7 +36,7 @@ export interface Me {
   age: 'ok' | 'no' | null;
   google: boolean;
   test: boolean;
-  /** The page turn for someone who never chose one, set on /admin. */
+  /** The page turn for someone who never chose one (the `turn_default` setting). */
   houseTurn?: string;
   /** hermes.tiffin.club, the agent version: Hermes and what only agents use are shown. */
   agents?: boolean;

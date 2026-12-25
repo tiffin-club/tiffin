@@ -74,7 +74,7 @@ export function houseRail(env: HouseEnv, person: string): Rail | undefined {
             ...(q.search ? { tools: [{ type: 'web_search_20260318' as const, name: 'web_search' as const, max_uses: 4 }] } : {}),
             ...(container ? { container } : {}),
             // The search loop reads its whole turn again at each step, and a paused turn is sent again: what was read
-            // already comes from the prompt cache (one page cost $9.90 without it).
+            // already comes from the prompt cache.
             cache_control: { type: 'ephemeral' as const },
             // A refusal on a safety classifier is re-run on the fallback the API picks for its category.
             betas: ['server-side-fallback-2026-07-01'],

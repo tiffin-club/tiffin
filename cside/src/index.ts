@@ -6,7 +6,7 @@ import { BOX_DAY_S, boxFor, dayOf, Guard, POOL, ranToday, verdict } from './pool
  * Campsite next/worker/csideObject.ts and next/services/cside @ 0cf5056). Cloudflare Containers, standard-1, at most
  * three (src/pool.ts): the app names a box by its make, and the name lands on one of the three, so every page one make
  * reads goes to the same box, or to the next one once that box has run its seconds for the day. A box is killed 10 s after its last load, and at once when a load fails or hangs with
- * nothing else on it (issue #546). It is reached only through the app's service binding: no route, no workers.dev address.
+ * nothing else on it. It is reached only through the app's service binding: no route, no workers.dev address.
  *
  * It reads what a site shows once drawn, for making (acquisition). Keeping never browses (app-shell/src/track/sources.ts).
  * No secrets and no bindings go into the box: it runs tiffin's own page code on public pages, and nothing it answers is
@@ -15,10 +15,8 @@ import { BOX_DAY_S, boxFor, dayOf, Guard, POOL, ranToday, verdict } from './pool
 export class CSide extends Container {
   override defaultPort = 8080;
   /**
-   * 10 s, not 20 (2026-12-19, "대기 줄이기"): a single look is about 35 s of work, so 20 s of waiting was a third of what a
-   * look kept the box up and paid for. The loads that come back to back (a look and its smoke, the covers' loop, a make's
-   * second batch of pictures, an agent's next look a few seconds on) still find the box warm; a make's next look after the
-   * model rewrites its page comes well past 20 s anyway, so it started cold before too.
+   * Loads that come back to back (a look and its smoke, the covers' loop, a make's second batch of pictures, an agent's
+   * next look a few seconds on) find the box warm; a make's next look, after the model rewrites its page, starts it anew.
    */
   override sleepAfter = '10s';
   override enableInternet = true;
@@ -37,7 +35,7 @@ export class CSide extends Container {
     finally { await this.ctx.storage.put('activeAt', Date.now()); }
   }
 
-  /** When the box started, so the seconds it runs are counted from there (the bill counts a box from its start). */
+  /** When the box started, so the seconds it runs are counted from there (a box runs from its start). */
   override async onStart(): Promise<void> { await this.ctx.storage.put({ startedAt: Date.now(), activeAt: Date.now() }); }
 
   /** The run that ended is added to today's seconds; a run over midnight counts from midnight. */

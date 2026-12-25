@@ -1271,7 +1271,7 @@ describe('a work order shows a picture tiffin captured for its subject', () => {
 /*
  * The builder sees its own page (2026-12-19): the pages a person's own Hermes Agent made were far better than tiffin's on
  * the same asks, and Hermes played its page and looked at it before it sent it; tiffin's builder never saw a pixel of
- * what it built. Where the owner turns `sight` on (/admin), the page kept by the look is shot on a phone (the front at
+ * what it built. Where `sight` is on, the page kept by the look is shot on a phone (the front at
  * 1.5 s and 6 s, the back) and the builder is shown those pictures beside the person's words and its work order, and
  * mends what they show by edits. A mend that throws or blanks the page is not kept. Plumbing only: a fake model and box.
  */

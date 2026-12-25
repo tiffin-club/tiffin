@@ -1,7 +1,7 @@
 import type { CSideEnv } from './capture.js';
 
 /*
- * C-Side's box time, counted and capped (issue #546: the boxes ran 200 hours on 12-14, nearly all of that month's bill).
+ * C-Side's box time, counted and capped.
  * Every call to the box goes through here. Before it reaches the box, a call holds the longest it may run (the box's
  * LOAD_MS, cside/src/pool.ts) and the box's 10 s sleep after it (cside/src/index.ts), on two of the day's `spend` rows:
  * its use's (`cside:make`, `cside:keep`, `cside:covers`, `cside:eyes`, `cside:preview`) and the house's (`cside:all`). A hold that would
@@ -9,15 +9,15 @@ import type { CSideEnv } from './capture.js';
  * without the box (no pictures, no look, no cover this tick). When the call ends, what it did not use is given back.
  * A call to the same box (x-box) while it is still awake from the call before is not charged a second sleep, only the gap.
  *
- * The safety net (owner 12-15, "C side 안전망"): a count that cannot be written stops the call (no box on credit); calls
+ * The safety net: a count that cannot be written stops the call (no box on credit); calls
  * at once cannot all read the same seconds left, since each hold is one write that checks the cap; and each use has its
  * share of the day, so the covers' clock cannot spend the day the making needs. One count for the house, not per person:
- * the clock's covers have no person, and it is the house that pays.
+ * the clock's covers have no person.
  */
 export interface MeterEnv extends CSideEnv { DB?: D1Database; CSIDE_DAY_SECONDS?: string }
 
 export const METER_KEY = 'cside:all';
-/** The box stays up this long after its last load (cside/src/index.ts sleepAfter), and that is paid for too. */
+/** The box stays up this long after its last load (cside/src/index.ts sleepAfter), and that is counted too. */
 export const SLEEP_S = 10;
 /** The longest the box lets one request run (cside/src/pool.ts LOAD_MS), and its sleep: what a call holds before it starts. */
 export const BOX_HOLD_S = 130 + SLEEP_S;
@@ -25,13 +25,12 @@ export const BOX_HOLD_S = 130 + SLEEP_S;
 export type Use = 'make' | 'keep' | 'covers' | 'eyes' | 'preview';
 /**
  * Each use's most of the day. Making a page (its pictures, references and looks) may take the whole day; the others
- * together leave it at least an eighth. The day is 86400 s, what the pool's three boxes can run (owner 12-24). Since the
- * upload pivot an upload's look (eyes) is most of the work: it has 51840 s (owner 12-21, "화면 점검은 리밋을 지금 좀 뚫어서").
- * The covers' clock has 17280 s, room to shoot every page in Mine with no picture in a day (owner 12-21,
- * "예산 늘려가지고 바로 하라고").
+ * together leave it at least an eighth. The day is 86400 s, what the pool's three boxes can run. Since the
+ * upload pivot an upload's look (eyes) is most of the work: it has 51840 s.
+ * The covers' clock has 17280 s, room to shoot every page in Mine with no picture in a day.
  * A preview an agent asks for before it publishes (src/page/preview.ts) has a share of its own, so agents looking again
  * and again never spend the looks that uploads wait on: 10368 s, the part of the day the three above leave, which it and
- * the making draw on together. An agent with a browser of its own plays its page there (owner 12-22), and spends none.
+ * the making draw on together. An agent with a browser of its own plays its page there, and spends none.
  */
 export const SHARES: Readonly<Record<Use, number>> = { make: 1, keep: 0.08, covers: 0.2, eyes: 0.6, preview: 0.12 };
 const USES = Object.keys(SHARES) as Use[];
@@ -106,7 +105,7 @@ export function metered<E extends MeterEnv>(env: E, now: () => number = Date.now
 
 export interface MeterDay { day: string; perDay: number; used: number; by: Record<Use, number>; limited: string[] }
 
-/** The day's C-Side as /admin shows it: seconds used, by use, and which counts would refuse the next call. */
+/** The day's C-Side: seconds used, by use, and which counts would refuse the next call. */
 export async function meterOf(db: D1Database, perDay: number, t = Date.now()): Promise<MeterDay> {
   const d = day(t);
   const at = await counts(db, d, [METER_KEY, ...USES.map((u) => `cside:${u}`)]);

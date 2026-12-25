@@ -1,7 +1,7 @@
 /*
- * The audit log (security review 12-21, A3): what an operator did on /admin, a refresh token used twice (S2) and an
- * account deleted, each with who, in which role, on what, before and after, and in which place (staging or hermes, one
- * D1). Written only: nothing here or anywhere deletes or changes a row. Never a token, a key or a page's content.
+ * The audit log: what an operator did, a refresh token used twice and an account deleted, each with who, in which role,
+ * on what, before and after, and in which place (staging or hermes, one D1). Written only: nothing here or anywhere
+ * deletes or changes a row. Never a token, a key or a page's content.
  */
 export interface AuditEntry { actor: string; role?: string | null; action: string; target?: string | null; before?: unknown; after?: unknown; place?: string }
 

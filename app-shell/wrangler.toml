@@ -25,7 +25,7 @@ custom_domain = true
 [vars]
 APP_ORIGIN = "https://app.tiffin.club"
 # Hearing in the talk (src/hear/hear.ts): without a day set here /api/hear answers 404 and the microphone is never on,
-# whatever the key. The owner's own numbers, the same as staging's: one hundred minutes a day, one minute a hold (12-13).
+# whatever the key. The same as staging's.
 HEAR_DAY_SECONDS = "6000"
 HEAR_HOLD_SECONDS = "60"
 # No MAKES_PER_DAY, PAGES_PER_DAY, UPLOADS_PER_DAY or TIFFINS_PER_DAY here, ever: production's day is the code's own 12 makes, 40 pages
@@ -68,8 +68,8 @@ migrations_dir = "migrations"
 binding = "R2"
 bucket_name = "tiffin"
 
-# Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. 5,000 a month are free;
-# past them, or without it, a link carries its cover as it is.
+# Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. Without it a
+# link carries its cover as it is.
 [images]
 binding = "IMAGES"
 
@@ -87,13 +87,12 @@ max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-dlq"
 
-# staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
-# (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
-# GOOGLE_CLIENT_SECRET (sign-in), GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET (Workspace, docs/GOOGLE-OAUTH.md), ELEVENLABS_API_KEY (speech in the talk, src/hear/hear.ts; HEAR_DAY_SECONDS and HEAR_HOLD_SECONDS are the owner's 100 minutes a day and one minute a hold), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
-# and VAULT_SECRET (32+ random bytes, base64: openssl rand -base64 32). Deploy: wrangler deploy --env staging
-# TWIN_PEOPLE (a Worker secret set by hand, never here) names the addresses a twin always lets sign in with Google (others ask, and are approved on admin.tiffin.club); empty,
-# a twin lets any Google account in while HOUSE_UNLIMITED lifts the house share for everyone there (src/account/auth.ts
-# twinLets). Whether a twin is closed to a named list is the owner's call.
+# staging.tiffin.club runs this same app as the staging twin, on its own data. What each secret is for: STAGING_PASS marks a
+# twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts); GOOGLE_CLIENT_ID and
+# GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
+# ELEVENLABS_API_KEY, speech in the talk (src/hear/hear.ts); OPENAI_SIWC_CLIENT_ID (and _SECRET), a person's own ChatGPT plan;
+# VAULT_SECRET, the vault and the links of private pages (src/page/link.ts); TWIN_PEOPLE, who may sign in to a twin
+# (src/account/auth.ts twinLets). None is ever written here.
 [env.staging]
 name = "tiffin-staging"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
@@ -145,12 +144,9 @@ max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-staging-dlq"
 
-# hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
-# commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
-# queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
-# open, as staging is: no Cloudflare Access stands before it, and the Worker checks no Access JWT. A Hermes machine, Claude Code
-# and the connector reach it with no browser to sign in to Access with. Who may sign in with Google is TWIN_PEOPLE's alone. Secrets as staging's, TWIN_PEOPLE the same.
-# Deploy: wrangler deploy --env hermes
+# hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same commit and on staging's
+# data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs queue makes the runs asked for
+# here; the keeper's tick stays with staging, which keeps the same tiffins. Secrets as staging's.
 [env.hermes]
 name = "tiffin-hermes"
 account_id = "694f1b84cf94081d209cff8c612d51fc"

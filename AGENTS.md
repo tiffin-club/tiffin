@@ -9,7 +9,7 @@ Primary rules: `CLAUDE.md`.
 | | |
 |---|---|
 | Claude Code root | `~/projects/tiffin` |
-| GitHub app-dev repo | **private** `https://github.com/tiffin-club/tiffin` |
+| GitHub app-dev repo | **public** `https://github.com/tiffin-club/tiffin` (app code only, `CLAUDE.md` "GitHub") |
 | Org | `https://github.com/tiffin-club` (display tiffin.club) |
 
 No separate `tiffin-app` repo — use this monorepo.

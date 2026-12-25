@@ -28,7 +28,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 | | |
 |---|---|
 | Org | [`tiffin-club`](https://github.com/tiffin-club) (display **tiffin.club**, Free) |
-| **App development repo** | **[`tiffin-club/tiffin`](https://github.com/tiffin-club/tiffin)** — **private** |
+| **App development repo** | **[`tiffin-club/tiffin`](https://github.com/tiffin-club/tiffin)** — **public** ([Elastic License 2.0](LICENSE)) |
 | Org profile | [`tiffin-club/.github`](https://github.com/tiffin-club/.github) — public |
 | Default branch | `main` |
 | Local checkout | `~/projects/tiffin` → `origin https://github.com/tiffin-club/tiffin.git` |
@@ -39,6 +39,12 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 Do not open parallel personal forks under `ReliOptic/` for Tiffin product work unless the owner asks. Prefer PRs on `tiffin-club/tiffin`.
 
 Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` until a deliberate transfer.
+
+**This repository is public: it holds the app's code and nothing about running the service** (owner, 2026-12-25). Accounts
+and access settings, people's addresses, costs, the reasons behind limits, incidents, runbooks and internal screens go to
+the owner's private repository, never here: not in a file or a comment, a branch name, a commit message, an issue, a PR or
+its pictures. A comment says what the code does, not what went wrong or what it cost. If a task needs such a note, say so
+to the owner instead of writing it here.
 
 ## Host topology (locked)
 
@@ -116,7 +122,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 
 - Subject: `type(scope): why`
 - **One task, one PR**. However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
-- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. GitHub cannot require checks on this private repo, so never merge around it. Then the next task.
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. Never merge around it. Then the next task.
 - CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
@@ -133,7 +139,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `tools/mcp-doctor/` — the connector asked step by step by the official MCP client: `node tools/mcp-doctor/run.mjs --base <origin>`. Run it first when someone's AI app has no tiffin tools; their own app's side is `/mcp/doctor`
 - `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
 - `plugins/tiffin/` — source of the Claude plugin (tiffin MCP, make-page, see-it-play). People install it from the public `tiffin-club/tiffin-plugin`, which copies each release by itself; never edit it there. How: `plugins/tiffin/README.md`
-- `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
+- `docs/HOST-TOPOLOGY.md`
 
 ## Relationship to Campsite
 
@@ -150,6 +156,4 @@ Do not run Tiffin product work in the **Campsite** cloud environment.
 
 ## Google OAuth / SSO
 
-Parallel to Campsite GCP OAuth. Project **Tiffin** `<GCP_PROJECT_ID>`.  
-Public branding pages on tiffin.club; callbacks on app/staging.  
-Full checklist: `docs/GOOGLE-OAUTH.md`. Do not reuse Campsite client IDs on Tiffin hosts.
+Callbacks are on each host's own origin (`/auth/google/callback`, `/auth/google/workspace/callback`). Do not reuse Campsite client IDs on Tiffin hosts.

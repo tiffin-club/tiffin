@@ -228,7 +228,7 @@ export function App(): JSX.Element {
   const [likeFor, setLikeFor] = useState<string | null>(null);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
-    // The house's default (/admin) is shown where neither the account nor this device chose one, and never kept as a choice.
+    // The house's default is shown where neither the account nor this device chose one, and never kept as a choice.
     const t = keptTurning(me?.person?.turn, localStorage.getItem(TURNING_KEY), me?.houseTurn);
     if (me?.person?.turn || localStorage.getItem(TURNING_KEY)) localStorage.setItem(TURNING_KEY, t);
     setPageTurn(t);

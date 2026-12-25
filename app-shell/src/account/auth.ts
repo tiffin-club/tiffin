@@ -261,14 +261,14 @@ export function twinLets(env: AccountEnv, email: string): boolean {
   return !who.length || who.includes(email.trim().toLowerCase());
 }
 
-/** Whether this address may sign in: TWIN_PEOPLE's, always; else one the owner approved on admin.tiffin.club. */
+/** Whether this address may sign in: TWIN_PEOPLE's, always; else one who asked and was let in (`invites`). */
 export async function letsIn(db: D1Database, env: AccountEnv, email: string): Promise<boolean> {
   return twinLets(env, email) || Boolean(await db.prepare("SELECT 1 FROM invites WHERE email = ? AND state = 'approved'").bind(email.trim().toLowerCase()).first());
 }
 
 /** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
 async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
-  // A twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED), so who signs in there is the owner's list (C1).
+  // Who signs in to a twin is the owner's list, or asked and was let in.
   if (!(await letsIn(db, env, claims.email))) {
     // Where they were going stays held (then:), so once approved the same way in lands there.
     await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, ASK_S);
