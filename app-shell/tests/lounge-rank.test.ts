@@ -29,7 +29,7 @@ describe('features, read once at upload', () => {
     const b = read('../src/page/bundle.ts');
     expect(b).toMatch(/place, feat(, datasets)?(, link_gen)?\) VALUES[\s\S]*?JSON\.stringify\(featOf\(html, color, about\)\)/);
     expect(b).toMatch(/featRead\(r\.feat\) \? \{ feat: featRead\(r\.feat\)! \}/);
-    expect(read('../src/store/routes.ts')).toMatch(/if \(!mine\) await fillFeats\(/);
+    expect(read('../src/page/feed.ts')).toMatch(/if \(!mine\) await fillFeats\(/);
   });
 });
 
