@@ -72,10 +72,10 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const consent = await (await browser(then)).text();
     // P0-4 (2026-12-21): the screen names what the app's listed tools do, and nothing on hold (tracks, a store's tiffin).
     expect(consent).toContain('Claude wants to upload to your tiffin');
-    expect(consent).toContain('Put web apps it makes into your Mine, seen by no one else until you share a link');
-    expect(consent).toContain('Change pages of yours and the data they show, under the same link');
+    expect(consent).toContain('Add private pages to your Mine');
+    expect(consent).toContain('Change your pages, shared ones too');
     expect(consent).toContain('Read and draft your journal');
-    expect(consent).toContain('Switch it off or disconnect it at any time in <a href="/mcp/doctor"');
+    expect(consent).toContain('Stop it any time in <a href="/mcp/doctor"');
     expect(consent).not.toMatch(/Keep what you track|store’s address|can’t buy, share or delete/);
     expect(consent).toContain('claude.ai');
     const csrf = consent.match(/name="csrf" value="([^"]+)"/)![1]!;

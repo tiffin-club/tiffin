@@ -93,7 +93,7 @@ describe('from the consent form to the token', () => {
     const w = await connecting(), r = await w.tap(await w.screen(), 'allow', undefined, { 'sec-fetch-dest': 'document' }), html = await r.text();
     expect(html).toContain('<h1>Connected</h1>');
     const [, on] = r.headers.get('refresh')!.match(/^1;url=(https:\/\/agent\.example\/cb\?state=s&code=[\w-]+)$/)!;
-    expect(html).toContain(`href="${on!.replace('&', '&amp;')}">Return to agent.example<`);
+    expect(html).toContain(`href="${on!.replace('&', '&amp;')}">Return to the app<`);
     expect((await w.token(new Response(null, { headers: { location: on! } }))).scope).toBe('pages:create pages:edit datasets');
   });
   it('asks once more when no box comes through, and gives what is then tapped', async () => {
