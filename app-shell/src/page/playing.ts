@@ -23,7 +23,9 @@ export interface PageNow {
 /** And of the person asking. */
 export interface PlayNow extends PageNow { viewer: string | null; /** They saved it by its live link. */ kept: boolean; /** The items they saw of it (fresh.ts). */ seen: string[] | null }
 
-const SQL = `SELECT p.id, p.place, p.made_by, p.cover, p.link_gen, p.datasets, t.kit,
+/** Put together when it is first asked: report.ts may be read after this file. */
+let asked: string | null = null;
+const sql = (): string => asked ??= `SELECT p.id, p.place, p.made_by, p.cover, p.link_gen, p.datasets, t.kit,
     COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) AS lounge_at,
     p.disabled_at IS NOT NULL OR p.deleted_at IS NOT NULL AS gone, EXISTS (${REPORTED_CHILD('p.id')}) AS held,
     (SELECT v.files FROM page_versions v WHERE v.page_id = p.id ORDER BY v.version DESC LIMIT 1) AS files,
@@ -38,7 +40,7 @@ const read = new WeakMap<D1Database, Map<string, PageNow>>();
 /** The page as it is now, and what is this person's of it; null for no such page. */
 export async function playNow(db: D1Database, request: Request, id: string, now = Date.now()): Promise<PlayNow | null> {
   const token = cookieOf(request, SESS);
-  const r = await db.prepare(SQL).bind(id, token ? await sessionHash(token) : null, now).first<Omit<PlayNow, 'gone' | 'held' | 'kept' | 'seen' | 'stamp' | 'at'> & { gone: number; held: number; kept: number; seen: string | null; files: string | null }>();
+  const r = await db.prepare(sql()).bind(id, token ? await sessionHash(token) : null, now).first<Omit<PlayNow, 'gone' | 'held' | 'kept' | 'seen' | 'stamp' | 'at'> & { gone: number; held: number; kept: number; seen: string | null; files: string | null }>();
   const pages = read.get(db) ?? new Map<string, PageNow>();
   read.set(db, pages);
   if (!r) { pages.delete(id); return null; }
