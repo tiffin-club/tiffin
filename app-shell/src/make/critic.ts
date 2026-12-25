@@ -230,6 +230,14 @@ const KEPT_LINK = new RegExp(`<link\\b[^>]*\\bhref\\s*=\\s*["']?${DIR}[^>]*>`, '
 const KEPT_IMPORT = new RegExp(`@import\\s+url\\(\\s*["']?${DIR}[^)]*\\)\\s*;?`, 'gi');
 export const withoutKeptFonts = (html: string): string => html.replace(KEPT_LINK, '').replace(KEPT_IMPORT, '');
 
+/**
+ * window.tiffin as the look has it (the bridge gives it to a played page, src/play/bridge.client.js): every name of it, on a
+ * phone with nothing to give and an app that has not answered yet. So a page that asks from its first line is not heard
+ * throwing here alone, and what is seen is the way it plays without.
+ */
+export const ALONE = `<script>window.tiffin=(function(){var no=function(){},wait=function(){return new Promise(no)};
+return{live:no,sound:no,ambience:no,listen:no,supports:function(){return false},hear:function(f){if(typeof f==='function')setTimeout(function(){f(null)});return no},load:wait,action:wait,feedback:wait,command:wait}})()</script>`;
+
 export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
@@ -238,7 +246,7 @@ export function forLook(html: string): string {
   // And the HTML-in-Canvas polyfill where the page names the API, where /play puts it (src/play/canvas.ts withCanvas): the
   // look plays as an iPhone in a box with none of it, so without it a page an iPhone plays was refused for a blank canvas.
   const h = withWorkers(withStore(withCanvas(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED)))));
-  const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
+  const first = `<base href="${LOOK_BASE}">` + METER + ALONE, head = h.match(/<head[^>]*>/i);
   return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
 

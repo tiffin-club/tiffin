@@ -4,6 +4,16 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a page that calls `tiffin` is not refused for it
+
+**Why.** A page played in tiffin has `window.tiffin` from its first line (`tiffin.supports`, `tiffin.hear`, `tiffin.live`), and
+the look that plays a page before it goes up had none: a page that asked at once was refused as throwing.
+
+**What changes.** The look has every name of it, answering as a phone that has none of what a page may ask for
+(`app-shell/src/make/critic.ts` `ALONE`). So what is seen is the way the page plays without.
+
+**Effect.** For what is uploaded from now on. Nothing is refused that was not. Held by `app-shell/tests/look-tiffin.test.ts`.
+
 ## 2026-12-25: a phone page that keeps an empty strip for the app's rail is sent back to its agent once
 
 **Why.** Agents left room at the right for tiffin's rail, so a page stood to the left of the screen. The rail comes over a
