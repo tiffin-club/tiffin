@@ -186,8 +186,9 @@ async function one(b, l, page0, files = new Map()) {
       if (typeof s.eval === 'string') outputs.push(await page.evaluate(s.eval));
       else if (typeof s.seek === 'number') { await page.evaluate(`dispatchEvent(new CustomEvent('campsiteseek',{detail:{t:${+s.seek}}}))`); await frames(page); await new Promise((r) => setTimeout(r, 150)); await frames(page); outputs.push(true); }
       else if (s.shot) {
+        // With maxMs that is the shot's limit too, not Playwright's 30 s: a heavy page without a GPU can take longer over one.
         let got = null;
-        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
+        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}), ...(end < Infinity ? { timeout: 0 } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
       } else if (s.frames) {
         outputs.push(await stills(page, s.frames));
