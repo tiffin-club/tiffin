@@ -31,7 +31,7 @@ import { forgetOld } from './model/lines.js';
 import { stores } from './store/routes.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
-import { backfillPrints } from './page/origin.js';
+import { backfillPrints, movePrints } from './page/origin.js';
 import { coverMissing, firstMissing } from './page/covers.js';
 import { darkMissing } from './page/dark.js';
 import { loopsMissing } from './page/loop.js';
@@ -218,6 +218,7 @@ export default {
     // A page 30 days in the Trash is erased (src/page/trash.ts).
     // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
+    if (db && env.R2) ctx.waitUntil(once(db, 'prints-move', () => movePrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_moved', prints: n })); }));
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     // Uploads that did not go up are kept 30 days, and one never finished is kept as that (src/connector/misses.ts).
     if (db) ctx.waitUntil(once(db, 'misses', () => missesTick({ DB: db, R2: env.R2 })));
