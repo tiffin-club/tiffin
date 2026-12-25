@@ -94,7 +94,7 @@ describe('what stands over the app closes by Escape and by back', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
   it('the Profile, a page of it first; a maker; and a sheet before the work under it', () => {
     expect(read('Profile.tsx')).toMatch(/useEffect\(\(\) => backCloses\(p\.onBack\), \[\]\);/);
-    expect(read('Profile.tsx')).toMatch(/page === 'main' \? undefined : backCloses\(\(\) => setPage\('main'\)\)/);
+    expect(read('Profile.tsx')).toMatch(/page === 'main' \? undefined : backCloses\(\(\) => setPage\(up\)\)/);
     expect(read('Profile.tsx')).toMatch(/e\.key === 'Escape' && !e\.defaultPrevented\) backNow\.current\(\)/);
     expect(read('Maker.tsx')).toMatch(/backCloses\(onClose\)/);
     expect(read('App.tsx')).toMatch(/more \|\| said \|\| sheetOf \? backCloses/);

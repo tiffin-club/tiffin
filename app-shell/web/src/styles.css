@@ -899,14 +899,24 @@ body[data-player-full] { overflow: hidden; }
 .pf-group { border-radius: var(--r-m); background: var(--card); overflow: hidden; transition: background-color 320ms var(--ease); }
 .pf-group > * + * { box-shadow: inset 0 1px 0 var(--line); }
 .pf-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; color: var(--t1); font-size: var(--fs-4); text-align: left; text-decoration: none; }
-.pf-row[data-empty] { color: var(--t3); }
-.pf-row[data-empty] .pf-val { opacity: .42; }
 .pf-row[data-red] { color: var(--red); }
 .pf-row > svg { flex: none; }
 .pf-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-label small { display: block; font-size: var(--fs-1); color: var(--t3); overflow: hidden; text-overflow: ellipsis; }
 .pf-val { flex: 0 1 auto; min-width: 0; max-width: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--t2); font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
 .pf-chev { flex: none; color: var(--t3); }
+.pf-set { margin-left: auto; color: var(--t2); }
+/* The person's works, on the width the screen has: three across on a phone, six from 720 px, where the page is a tablet's or a computer's. */
+.pf-body[data-works] { gap: 24px; --col: 1200px; }
+.pf-shelf { display: flex; flex-direction: column; }
+.pf-shelf h2 { margin: 0; display: flex; align-items: center; min-height: 44px; font-size: var(--fs-4); font-weight: 600; }
+.pf-shelf h2 button { display: flex; align-items: center; min-height: 44px; margin-right: auto; font: inherit; color: inherit; }
+.pf-shelf .cover-n { margin: 0 4px 0 8px; }
+.pf-works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
+.pf-works .cover-face { flex: none; aspect-ratio: 2 / 3; }
+.pf-works .cover-tag { min-height: 18px; }
+.pf-none .cover-face { display: grid; place-items: center; box-shadow: none; border: 1px dashed var(--track); background: none; font-size: var(--fs-3); font-style: normal; font-weight: 600; }
+@media (min-width: 720px) { .pf-works { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 16px; } }
 .pf-sec { display: flex; flex-direction: column; gap: 8px; }
 .pf-sec h2 { margin: 0; padding: 0 16px; font-size: var(--fs-2); font-weight: 400; color: var(--t3); }
 .pf-disc { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); font-size: var(--fs-2); font-weight: 600; }
