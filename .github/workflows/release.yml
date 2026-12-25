@@ -92,10 +92,10 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/play.e2e.mjs
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
-      - name: The runs queue exists
+      - name: The runs and looks queues exist
         run: |
-          Q=${{ env.TARGET == 'staging' && 'tiffin-runs-staging' || 'tiffin-runs' }}
-          for q in "$Q" "$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+          Q=${{ env.TARGET == 'staging' && '-staging' || '' }}
+          for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
       # A migration only adds (app-shell/tests/gradual.test.ts): the old version still runs during the canary and after a rollback.
       # The bookmark from just before it is where D1 Time Travel restores to if a migration itself goes wrong.
       - name: D1 bookmark before migrating
@@ -159,7 +159,7 @@ jobs:
           GOOGLE_AGENT_CLIENT_SECRET: ${{ secrets.GOOGLE_AGENT_CLIENT_SECRET }}
           VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
         run: |
-          for q in tiffin-runs-hermes tiffin-runs-hermes-dlq; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+          for q in tiffin-runs-hermes tiffin-runs-hermes-dlq tiffin-looks-hermes tiffin-looks-hermes-dlq; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
           if [ "$(cat "$RUNNER_TEMP/h.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/h.json" --env hermes; fi
           rm -f "$RUNNER_TEMP/h.json"
@@ -177,10 +177,10 @@ jobs:
         if: env.TARGET == 'production'
         working-directory: holding
         run: npx wrangler@4 deploy
-      # The runs queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
-      - name: Runs queues retry and keep what fails
+      # The queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
+      - name: Queues retry and keep what fails
         continue-on-error: true
-        run: node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes' || 'tiffin-runs' }}
+        run: node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes tiffin-looks-staging tiffin-looks-hermes' || 'tiffin-runs tiffin-looks' }}
       # The backup drill (docs/ERD.md): Time Travel has a bookmark, and every page's files are in R2. Reads only.
       - name: Backup drill
         continue-on-error: true

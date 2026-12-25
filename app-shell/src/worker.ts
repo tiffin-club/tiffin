@@ -3,7 +3,7 @@ import { preflight, twinCors } from './page/twin-cors.js';
 import { maintainDue, maintainers } from './page/maintainer.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
-import { lookDue } from './page/due.js';
+import { checkPage, checksDue, isLook, type LookMsg } from './page/checks.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
@@ -209,8 +209,8 @@ export default {
       if (r?.d && (r.d.shot.length || r.d.failed.length || r.d.down)) console.log(JSON.stringify({ event: 'dark_fronts', ...r.d }));
       if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
     }));
-    // Pages that wait for a look are played, oldest first (src/page/due.ts).
-    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
+    // Pages that wait for a look are played, oldest first (src/page/checks.ts).
+    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
     // A page 30 days in the Trash is erased (src/page/trash.ts).
@@ -227,12 +227,24 @@ export default {
    * times (src/run/retry.ts); on its last try its row is closed as failed and the message goes to the dead-letter queue.
    * A beat that fails is not retried: the next tick beats again, and health says the beat is late.
    */
-  async queue(batch: MessageBatch<RunMsg | BeatMsg | DropMsg>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<RunMsg | BeatMsg | DropMsg | LookMsg>, env: Env): Promise<void> {
     env = metered(await tuned(env));
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
       if (isDrop(m.body)) { if (env.R2) await runDrop(env.R2, m.body, finishWith(env), Date.now(), env.DB ? mayStill(env) : undefined); m.ack(); continue; }
+      // A page that waits for its look (src/page/checks.ts): its row says when it is tried again, and the clock reads the row
+      // too, so a message lost here is only later.
+      if (isLook(m.body)) {
+        const page = m.body.look;
+        let again: number | null = null;
+        await settle({ body: m.body, attempts: m.attempts, ack: () => (again === null ? m.ack() : m.retry({ delaySeconds: again })), retry: (o) => m.retry(o) }, { look: page }, async () => {
+          const went = await checkPage(env, page);
+          // The box did not answer: back when the row says. A wait for the next day is the clock's.
+          if (went.state === 'waiting' && went.next - Date.now() < 3600_000) again = Math.max(1, Math.ceil((went.next - Date.now()) / 1000));
+        });
+        continue;
+      }
       const msg = m.body, db = env.DB;
       await settle(m as Message<RunMsg>, { run: msg.run }, async () => {
         // Back after a throw: a run that had begun is closed, not made a second time.
@@ -241,4 +253,4 @@ export default {
       }, async () => { if (db) await closeDead(db, msg.run); });
     }
   },
-} satisfies ExportedHandler<Env, RunMsg | BeatMsg | DropMsg>;
+} satisfies ExportedHandler<Env, RunMsg | BeatMsg | DropMsg | LookMsg>;

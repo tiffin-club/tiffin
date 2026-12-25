@@ -5,7 +5,6 @@ import { PHONE } from '../src/make/critic.js';
 import { hygiene } from '../src/make/hygiene.js';
 import { cachedLook, keepLook, KEPT_MS, REFUSED_MS } from '../src/make/looks.js';
 import { verdictOf } from '../src/make/verdict.js';
-import { DUE_TICK_MS, lookDue } from '../src/page/due.js';
 import { d1 } from './d1.js';
 
 /*
@@ -127,34 +126,6 @@ describe('a page kept without being played says why, first, so "unchecked" is re
   it('and says nothing of it where the page was played', async () => {
     const w = world(), [m] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: box().CSIDE } as never, 'g_1', up(GOOD), fetch, 'person');
     expect(((m as { advice?: string[] }).advice ?? []).join()).not.toContain('without being played');
-  });
-});
-
-describe('the looks pages wait for', () => {
-  afterEach(() => { vi.restoreAllMocks(); });
-  const waiting = async (n: number) => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock), ids: string[] = [];
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    for (let i = 0; i < n; i++) {
-      const [m] = await publishPage({ DB: w.db, R2: w.R2 } as never, 'g_1', up(GOOD.replace('Front', `Front ${i}`)), fetch, 'person');
-      ids.push((m as { id: string }).id);
-      w.raw.prepare('UPDATE page_meta SET look_due = ? WHERE page_id = ?').run(clock.t += 1000, ids[i]!);
-    }
-    return { w, clock, b, ids };
-  };
-  it('are played by the clock, and their gates kept', async () => {
-    const { w, clock, b, ids } = await waiting(1);
-    expect(await lookDue({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE } as never, 4, clock.t)).toEqual({ looked: ids, left: 0 });
-    expect(b.n.loads).toEqual([1, 5]);
-    const row = w.raw.prepare('SELECT unchecked, look_due, gate FROM page_meta WHERE page_id = ?').get(ids[0]!) as { gate: string };
-    expect(row).toMatchObject({ unchecked: null, look_due: null });
-    expect(JSON.parse(row.gate)).toMatchObject({ g2: 'pass', g3: 'pass' });
-  });
-  it('start none past the tick\'s time, so the next tick never plays the same pages beside it', async () => {
-    const { w, clock, b, ids } = await waiting(3);
-    const slow = { fetch: async (u: string, i: never) => { clock.t += DUE_TICK_MS / 2 + 1; return b.CSIDE.fetch(u, i); } } as unknown as Fetcher;
-    expect(await lookDue({ DB: w.db, R2: w.R2, CSIDE: slow } as never, 12, clock.t)).toEqual({ looked: [ids[0]], left: 2 });
-    expect(w.raw.prepare('SELECT count(*) AS n FROM page_meta WHERE look_due IS NOT NULL').get()).toEqual({ n: 2 });
   });
 });
 
