@@ -10,6 +10,7 @@ import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { CHANGE, CHANGE_LINE } from './change.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
+import { CRAFT_LINE, craftFor } from './craft.js';
 import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
 import { SPEC, SPEC_LINE } from '../make/blocks.js';
@@ -35,8 +36,9 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  *   and those a change in data can (src/connector/change.ts).
  * - design: the names of looks and effects a person may ask by, and the kinds of place a design is looked for
  *   (src/connector/design.ts). Kind motion carries it too.
+ * - craft: recipes with their code, by stage of the making (src/connector/craft.ts).
  */
-export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design'] as const;
+export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -235,6 +237,7 @@ export interface Capabilities {
   pictures?: { how: string; tools?: Record<string, string>; apis: { id: string; name: string; license: License; commercial_safe: boolean; license_filter?: string; sample: string }[] };
   sound?: typeof SOUNDS | string;
   design?: typeof DESIGN | string;
+  craft?: ReturnType<typeof craftFor> | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
@@ -299,6 +302,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
     };
   }
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
+  if (!kind || kind === 'craft') out.craft = kind ? craftFor(s) : CRAFT_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;

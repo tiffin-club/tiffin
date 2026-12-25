@@ -5,6 +5,7 @@
   "scripts": {
     "bridge": "node scripts/build-bridge.mjs",
     "kit": "node scripts/build-kit.mjs",
+    "craft": "node scripts/build-craft.mjs",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
     "eval": "vitest run --config vitest.eval.config.ts",
@@ -17,6 +18,7 @@
     "e2e:leave": "vite build && node tests/leave.e2e.mjs",
     "e2e:boards": "vite build && node tests/mine-boards.e2e.mjs",
     "e2e:upload": "vite build && node tests/upload.e2e.mjs",
+    "e2e:craft": "node tests/craft-recipes.e2e.mjs",
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:escape": "vite build && node tests/escape.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
