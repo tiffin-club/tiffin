@@ -4,12 +4,12 @@
  */
 
 /** At most this many boxes run at once (wrangler.toml max_instances): whatever the app names its box, it lands on one of these. */
-export const POOL = 24;
+export const POOL = 60;
 /**
  * One caller's loads take this many boxes. Past that they take a free box only while more than SPARE are free, and
  * otherwise share the caller's own, so one caller that sends without end never takes the boxes the others need.
  */
-export const EACH = 6, SPARE = 8;
+export const EACH = 6, SPARE = 20;
 /** A box is warm this long after its last load (index.ts sleepAfter). */
 export const WARM_MS = 10_000;
 /** A box up this long is given no new load while another is free, so it sleeps and starts afresh before MAX_LIFE_MS. */
