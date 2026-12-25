@@ -8,6 +8,8 @@ const plugins = new URL('../../plugins/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, plugins), 'utf8');
 const json = (o) => JSON.stringify(o, null, 2) + '\n';
 const skills = (d) => readdirSync(new URL(d, plugins)).sort().flatMap((n) => (statSync(new URL(d + n, plugins)).isDirectory() ? skills(d + n + '/') : [d + n]));
+/** The craft recipes' list and notices travel with the skill that names them, from the one place they are kept (app-shell/craft). */
+const CRAFT = 'skills/tiffin-craft-catalog/references/', craft = (n) => readFileSync(new URL('../craft/' + n, import.meta.url), 'utf8');
 const { version, ...plugin } = JSON.parse(read('tiffin/.claude-plugin/plugin.json'));
 
 /** One plugin for each host: the same files, each told where it connects. */
@@ -32,6 +34,7 @@ const TREE = {
       // The version goes in a header instead: an install left behind is told (serve.ts pluginNotice).
       [`${at}.mcp.json`, json({ mcpServers: { tiffin: { type: 'http', url: h.origin + '/mcp', headers: { 'X-Tiffin-Plugin': version } } } })],
       ...skills('tiffin/skills/').map((f) => [at + f.slice('tiffin/'.length), read(f)]),
+      ...['NOTICE.md', 'catalog.json'].map((n) => [at + CRAFT + n, craft(n)]),
     ];
   })),
 };

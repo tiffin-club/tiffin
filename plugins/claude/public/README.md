@@ -24,6 +24,9 @@ The first tiffin tool call opens the sign-in in your browser. Then ask Claude to
 - **The tiffin MCP server**: publish a page, change it, feed it new data, see it play.
 - **make-page**: the way from an idea to a page on tiffin.
 - **see-it-play**: plays a page on a phone screen in your own session, so Claude looks at it before it goes up.
+- **The craft skills** (tiffin-craft-catalog, tiffin-sound-gemjam, tiffin-vfx-motion, tiffin-design-refs): the way to recipes
+  with working code, for sound, effects, movement and references. Whose work each comes from, and its licence, is in
+  `skills/tiffin-craft-catalog/references/`.
 
 | Plugin | Connects to |
 |---|---|

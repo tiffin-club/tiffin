@@ -11,7 +11,7 @@
         "url": "https://github.com/tiffin-club/tiffin-plugin.git",
         "path": "plugins/tiffin"
       },
-      "description": "Upload the web apps you make with Claude to tiffin, where one link plays them for anyone: the tiffin MCP server and its make-page and see-it-play skills."
+      "description": "Upload the web apps you make with Claude to tiffin, where one link plays them for anyone: the tiffin MCP server and its make-page and see-it-play skills, and craft skills for sound, effects, movement and references."
     }
   ]
 }
