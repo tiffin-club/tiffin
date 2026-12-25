@@ -164,8 +164,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       // Each job below takes a lease first (src/run/lease.ts): one still running from the last tick is not started beside itself.
       const db = env.DB;
       // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
-      if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); if (!c.left && !c.down) await firstMissing(env); return c; }).then((c) => {
-        if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
+      if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { covers: c, ...(!c.left && !c.down ? { firsts: await firstMissing(env) } : {}) }; }).then((done) => {
+        for (const [event, c] of Object.entries(done ?? {})) if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event, shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
       }));
       // Pages that wait for a look are played, oldest first (src/page/checks.ts).
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
