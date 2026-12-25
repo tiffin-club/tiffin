@@ -5,7 +5,7 @@ run-name: The hosts say they are ok
 # fails is told by GitHub, as any failed scheduled run is. Reads only.
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 permissions: {}
 jobs:
