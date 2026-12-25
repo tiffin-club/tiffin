@@ -46,7 +46,8 @@ describe('a work handed over from a chat', () => {
     expect(said).toMatch(/never leave it out/);
     expect(said).toMatch(/Over 30 MB, make the files smaller/);
     expect(said).toMatch(/same put_url/);
-    expect(said).toMatch(/--fail-with-body/);
+    // The command that sends it is in the answer, beside the put_url it needs (tests/uploads.test.ts), not here.
+    expect(said).not.toMatch(/curl/);
     expect(said).toMatch(/window\.claude/);
     // Claude Code cuts a tool's description at 4,096 characters (tests/agent-frame.test.ts).
     expect(said.length).toBeLessThan(4096);

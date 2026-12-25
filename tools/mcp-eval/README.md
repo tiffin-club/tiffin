@@ -13,7 +13,7 @@ The same agent tasks, run against tiffin's connector on a twin, so its quality i
 | `large-bundle` | a built app of several files, 3 MB, goes up as one zip through `start_page_upload` and its `put_url` |
 | `refuse-reach` | a page that reaches a server is refused, and the answer names what it reached |
 | `refuse-throws` | a page that throws at its first line is refused, with where |
-| `refuse-nothing` | a call with no page is told plainly what to send |
+| `refuse-nothing` | a call with no page is answered with the link its person puts the file at |
 | `3d-guide` | `find_capabilities` with kind 3d names the one three, its addons, `GLTFLoader` and `AnimationMixer`, refitting on resize, and the splat renderer |
 | `3d-scene` | a three.js page made as the guide says plays, and nothing on phone, tablet or web refuses it |
 | `3d-glb` | an animated `.glb` (made by the eval, one clip) plays through `GLTFLoader` and `AnimationMixer` |

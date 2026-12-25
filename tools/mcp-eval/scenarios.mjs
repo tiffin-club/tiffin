@@ -164,10 +164,10 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'refuse-nothing', what: 'a call with no page at all is told plainly what to send',
+    id: 'refuse-nothing', what: 'a call with no page at all is answered with the link its person puts the file at',
     async run({ call, run }) {
       const a = await call('publish_page', { ...base, title: `Empty ${run}` });
-      return { pass: a.error && a.text.length > 20, metrics: { refused: a.error }, note: a.text.split('\n')[0].slice(0, 200) };
+      return { pass: !a.error && !a.id && /\/mcp\/upload\/up_\w+\?k=\w+/.test(a.text), metrics: { refused: a.error }, note: a.text.split('\n')[0].slice(0, 200) };
     },
   },
   {
