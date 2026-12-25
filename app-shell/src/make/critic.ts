@@ -28,6 +28,8 @@ export const CRITIC_ROUNDS = 2;
 export const CSIDE_MS = 120_000;
 /** What a box asleep may take to wake, left out of the time a page is given. */
 export const WAKES_MS = 40_000;
+/** How long a page still one colour is left to draw before its last shot (frontOf). */
+export const LATE_MS = 30_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. Two looks and a fix. */
 export const LOOK_BUDGET_MS = 300_000;
 /** What a fix may run past the budget it started inside. */
@@ -407,10 +409,15 @@ export const coverOf = (...shots: unknown[]): string | null =>
  * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
  * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
  * The page is given all but the box's waking of `ms`: a heavy one that only got as far as its first screen gives that one.
+ * With `late`, a page that played and was one colour both times is loaded once more and left LATE_MS to draw: a room of 3D
+ * may take half a minute over its first frame without a GPU.
  */
-export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS): Promise<string | null> {
+export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS, late = false): Promise<string | null> {
   const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT], maxMs: ms - WAKES_MS }, ms);
-  return o ? coverOf(o[1], o[3]) : null;
+  const front = o ? coverOf(o[1], o[3]) : null;
+  if (front || !late || typeof o?.[3] !== 'string') return front;
+  const l = await playFor(env, box, { html, files, steps: [{ eval: `new Promise(function(r){setTimeout(r,${LATE_MS})})` }, SHOOT], maxMs: ms - WAKES_MS }, ms);
+  return l ? coverOf(l[1]) : null;
 }
 
 /**
