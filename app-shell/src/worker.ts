@@ -39,6 +39,8 @@ import { loopsMissing } from './page/loop.js';
 import { SHARE_TARGET } from './connector/filein.js';
 import { connector } from './connector/routes.js';
 import { finishWith, mayStill } from './connector/mcp.js';
+import { journalTools } from './squirrel/tools.js';
+import { storeTools } from './store/tools.js';
 import { runDrop } from './connector/uploads.js';
 import { isDrop, type DropMsg } from './connector/drop.js';
 import { youtube } from './out/youtube.js';
@@ -62,6 +64,8 @@ import { tuned } from './admin/settings.js';
  */
 /** The weather tiffin is named for what it is about, like every tiffin (subjectOf), not for tiffin. */
 const HOUSE = 'Weather';
+/** The tools this entry adds to the connector's own (src/connector/more.ts). */
+export const MORE = [journalTools, storeTools] as const;
 const WEATHER_COLOR = '#59677A';
 
 const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en', share_target: SHARE_TARGET,
@@ -115,7 +119,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   }
   if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
-  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
+  const answered = (await account(request, env)) ?? (await rails(request, env)) ?? (await connector(request, { ...env, MORE })) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await making(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await squirrel(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env)) ?? (await youtube(request));
   if (answered) {
     for (const [k, v] of Object.entries(PUBLIC)) answered.headers.set(k, v);
     return answered;
@@ -246,7 +250,7 @@ export default {
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
       // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
-      if (isDrop(m.body)) { if (env.R2) await runDrop(env.R2, m.body, finishWith(env), Date.now(), env.DB ? mayStill(env) : undefined); m.ack(); continue; }
+      if (isDrop(m.body)) { if (env.R2) { const at = { ...env, MORE }; await runDrop(env.R2, m.body, finishWith(at), Date.now(), env.DB ? mayStill(at) : undefined); }; m.ack(); continue; }
       // A page that waits for its look (src/page/checks.ts): its row says when it is tried again, and the clock reads the row
       // too, so a message lost here is only later.
       if (isLook(m.body)) {

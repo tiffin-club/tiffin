@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
@@ -122,7 +123,7 @@ describe('an agent keeps the journal through its connector', () => {
     w.raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_test', 'Claude', '[]', 0)").run();
     w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_test', ?)").run(createHash('sha256').update(access).digest('hex'), w.person, Date.now() + 36e5);
     const call = async (name: string, args: Record<string, unknown>) => {
-      const r = await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), w.env as never);
+      const r = await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), { ...w.env, MORE } as never);
       return ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
     };
     const day = seoulAt(0, 0).slice(0, 10);
@@ -138,7 +139,7 @@ describe('an agent keeps the journal through its connector', () => {
     expect(bad.isError).toBe(true); expect(bad.content[0]!.text).toContain('MISSING_DECISION');
     const good = await call('squirrel_draft', { day, ...draftOf(list) });
     expect(good.content[0]!.text).toMatch(/^Drafted sqi_[a-z0-9]{16}, revision 2: waiting for the person to approve it in tiffin\.$/);
-    const listed = await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + access }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) }), w.env as never);
+    const listed = await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + access }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) }), { ...w.env, MORE } as never);
     expect(((await listed.json()) as { result: { tools: { name: string }[] } }).result.tools.map((x) => x.name)).toEqual(expect.arrayContaining(['squirrel_inbox', 'squirrel_draft', 'squirrel_note']));
   });
 });

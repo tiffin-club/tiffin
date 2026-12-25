@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
@@ -17,7 +18,7 @@ async function listed(cside: boolean, datasets = true): Promise<{ name: string; 
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p', 'p@x', 'p', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p', 'c_1', ?)").run(await sha(TOKEN), Date.now() + 60_000);
-  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}), ...(datasets ? { DATASETS: 'on' } : {}) };
+  const env = { MORE, DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}), ...(datasets ? { DATASETS: 'on' } : {}) };
   const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never);
   return ((await r.json()) as { result: { tools: { name: string; annotations: Record<string, unknown>; inputSchema: { properties: Record<string, unknown> } }[] } }).result.tools;
 }
