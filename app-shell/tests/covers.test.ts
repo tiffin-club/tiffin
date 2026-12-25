@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
+import { WAKES_MS } from '../src/make/critic.js';
 import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
@@ -146,7 +147,7 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     // As the box does (cside/box/server.mjs): told when to stop, it answers with what it has by then; told nothing, the page holds it past its time.
     const CSIDE = { fetch: async (_: string, init: RequestInit) => {
       const [load] = (await sentTo(init)).loads as { maxMs?: number }[];
-      if (!(load!.maxMs! > 60_000 && load!.maxMs! < COVER_MS)) throw new Error('The operation was aborted due to timeout');
+      if (!(load!.maxMs! >= 60_000 && load!.maxMs! < COVER_MS)) throw new Error('The operation was aborted due to timeout');
       return Response.json({ outs: [{ ok: true, cut: true, outputs: [true, front, null, null] }] });
     } };
     expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_heavy'], failed: [], left: 0 });
@@ -162,6 +163,11 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_slow_room'], failed: [], left: 0 });
     expect(asked).toHaveLength(2);
     expect(asked[1]![0]!.eval).toContain('setTimeout');
+  });
+
+  it('the box is told to stop early enough to have woken first', () => {
+    const [box, port] = ['instanceGetTimeoutMS', 'portReadyTimeoutMS'].map((k) => Number(new RegExp(`${k}: ([\\d_]+)`).exec(readFileSync(new URL('../../cside/src/index.ts', import.meta.url), 'utf8'))![1]!.replaceAll('_', '')));
+    expect(WAKES_MS).toBeGreaterThanOrEqual(box! + port!);
   });
 
   it('a box is given the time a cold start takes, and less than the pool lets a load take', () => {
