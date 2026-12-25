@@ -9,6 +9,7 @@ import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
 import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
+import { usePlaying } from './Preview.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
@@ -22,6 +23,7 @@ import { Find } from './icons.js';
  * the rest out. What others sent by a link stands as one cover of its own, Received, after those begun.
  * With more than the wall holds, All opens every one as a grid of pages in Mine's place, turned by a button a page or the
  * arrow keys (P1-8, audit 12-21). A tiffin's chapters are laid out in the same grid (CoverGrid.tsx).
+ * The large card plays its page by itself, and any other while a mouse rests on it, one at a time (Preview.tsx).
  * Over the wall, on a floor of its own, the page that just came for them, playing (MineLead.tsx, owner 12-24); with none, the wall alone.
  * The glass at the wall's top looks through every work in hand, the Lounge's too (find.ts, review 12-23), in that grid again.
  */
@@ -80,8 +82,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: dayName(c.latest), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
-    : { label: c.subject, faces: [faceOf(c, c.subject)], go: () => onCover(c) }) });
-  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), faces: [faceOf(c, c.title)], go: () => onCover(c), all: () => setLaid(c.tr) });
+    : { label: c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c) }) });
+  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
     ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
   const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0 });
@@ -131,6 +133,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const cover = laid ? covers.find((c) => c.tr === laid) : undefined;
   const grid = open && more, sent = laid === RECEIVED && received.length > 0;
   const over = Boolean(grid || cover || sent || asked !== null);
+  // The large card plays by itself, and any other while a mouse rests on it; where the lead plays, only that.
+  const plays = usePlaying(wall?.big && list[0]?.page ? list[0].key : null, awake && !over, clear);
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
@@ -140,7 +144,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
         {find}
         {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen(true)}>All<Chevron /></button>}
         {wall && <section className="mshelf" aria-label="Mine" data-big={wall.big ? '' : undefined} style={{ gridTemplateColumns: `repeat(${wall.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${wall.rows}, minmax(0, ${cardOf(room.w - 24, wall.cols, WALL_UNDER)}px))` }}>
-          {list.slice(0, holds).map((c) => <Face key={c.key} c={c} />)}
+          {list.slice(0, holds).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
         </section>}
       </div>
     </div> : <>{asked === null && empty}{find}</>}

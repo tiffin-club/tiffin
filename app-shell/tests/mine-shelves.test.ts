@@ -145,10 +145,10 @@ describe('a tiffin laid out with room to spare', () => {
 describe('what a card in Mine does is what it shows', () => {
   const tsx = both();
   it('one picture plays it; several are a tiffin of several, laid out by a tap', () => {
-    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], go: \(\) => onCover\(c\) \}/);
+    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\) \}/);
   });
   it('A tiffin begun shows the one chapter left off and plays it; its name lays the tiffin out, 44 px tall', () => {
-    expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);
+    expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);
     expect(read('styles.css')).toMatch(/\.cover-all::after \{ content: ''; position: absolute; inset: -18px 0 -8px; \}/);
   });
   it('leaves the keys to Focus while it plays over a grid, and closes a grid on the system back', () => {

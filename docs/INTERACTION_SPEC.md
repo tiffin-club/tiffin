@@ -35,6 +35,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    other. With none, Mine is its shelves alone, and nothing scrolls down.
    The shelves are one wall that fills the screen, on a phone too, its first card two wide and two tall; nothing on it scrolls, down or
    sideways (12-25). With more than it holds, All, a button at its top left, opens every one, a page at a time.
+   The large card plays by itself, and any other while a mouse rests on it 0.3 s, one at a time; never under a finger, nor with reduced
+   motion or data saving. A press does what it did: it is an extra, and a key loses nothing by it.
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place; from 600 px wide, with Mine's other tiffins around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.

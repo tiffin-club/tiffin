@@ -377,6 +377,8 @@ looked at last, never the newest one made) and plays it, with a line under its p
 They stand on one wall that fills the screen and never scrolls, on a phone as on a computer: the first two cards wide and tall, the
 rest of one size, each with its day under its name and no name of a shelf over any (`web/src/shelves.ts` `wallOf`, `inOrder`): the latest
 upload day's, those begun, Received, every other one. With more than the wall holds, **All** opens every one, a page at a time.
+The large card plays its page over its own picture, small, silent and out of reach of a press, and with a mouse any card does once it
+rests there, one at a time (`web/src/plays.ts`); none for a person who asked for less motion or less data.
 With room to spare (a tablet, a computer) a tiffin laid out fills the screen with the rest of Mine: its chapters twice as wide and
 tall, or in rows of their own over a line, and the other tiffins in every place left (`web/src/shelves.ts` `aroundOf`).
 Over the wall stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,

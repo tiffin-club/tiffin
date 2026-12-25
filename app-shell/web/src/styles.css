@@ -1606,6 +1606,13 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* P0-2: a face with no picture carries its title, large, in the ink its colour reads in (badge.ts faceOf). */
 .cover-face, .chapter-face { container-type: inline-size; }
 .face-title { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; margin: clamp(10px, 9cqi, 20px); font-size: clamp(14px, 14cqi, 28px); line-height: 1.15; font-weight: 700; font-style: normal; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
+/* A card's page playing over its picture (Preview.tsx), a phone's screen made small, from its top as the picture is. */
+.cover-face:has(> .cover-live) { position: relative; }
+.cover-live { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 240ms var(--ease); }
+.cover-live[data-stood] { opacity: 1; }
+.cover-live > iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; }
+.cover-live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
+@media (prefers-reduced-motion: reduce) { .cover-live { transition: none; } }
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cover-day { flex: none; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--t2); }
