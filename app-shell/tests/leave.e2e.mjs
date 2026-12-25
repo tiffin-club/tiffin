@@ -4,6 +4,7 @@
 import { execSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { passes } from './passes.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8797, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
@@ -54,6 +55,7 @@ try {
   for (let i = 1; i <= 8; i++) await a.make(`Work ${i}`);
   const k1 = await a.make('Kyoto one', 'Kyoto'), k2 = await a.make('Kyoto two', 'Kyoto');
   const works = []; for (let i = 0; i < 5; i++) { const id = await b.make(`Lounge ${i}`); await b.j(`/api/pages/${id}/lounge`, { on: true }); works.push(id); }
+  passes(CWD, works);
   // A day starts ten tiffins of one's own: the rest of a long shelf is what they saved.
   const kept = await a.get('/api/feed?tab=lounge'); for (const id of works) await a.j(`/api/tiffins/${kept.pages.find((p) => p.id === id).tr}/save`, {});
 
