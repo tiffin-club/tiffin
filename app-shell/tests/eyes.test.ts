@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
+import { hold, looksADay, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
 
@@ -32,7 +32,7 @@ const cside = (seen: { path: string }[] = []): Fetcher => ({ fetch: async (u: st
   return Response.json({ outs: [{ ok: true, outputs: [step.frames ? step.frames.at.map((t: number) => ({ t, type: 'image/jpeg', b64: JPEG })) : [{ src: 'https://f1.example/a.jpg', alt: 'Kimi Antonelli', w: 1600, h: 900, type: 'image/jpeg', b64: JPEG }]] }] });
 } }) as unknown as Fetcher;
 
-async function world(over: { CSIDE?: Fetcher } = {}) {
+async function world(over: { CSIDE?: Fetcher; LOOKS_PER_DAY?: string } = {}) {
   const { db, raw } = d1(), { r2, kept } = bucket();
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p2', 'b@x', 'B', '', 0)").run();
@@ -109,6 +109,13 @@ describe('the eyes tiffin lends a connected agent', () => {
     const r = (await w.tool('look_at_page', { url: 'https://f1.example/' })).result;
     expect(r.isError).toBe(true);
     expect(r.content![0]!.text).toContain('Enough pages and clips');
+  });
+
+  it('takes the day\'s number from the env where it says one, else the code\'s', async () => {
+    expect([looksADay({}), looksADay({ LOOKS_PER_DAY: '7' }), looksADay({ LOOKS_PER_DAY: '0' }), looksADay({ LOOKS_PER_DAY: 'many' })]).toEqual([LOOKS_PER_DAY, 7, LOOKS_PER_DAY, LOOKS_PER_DAY]);
+    const w = await world({ CSIDE: cside(), LOOKS_PER_DAY: '2' });
+    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('look:p1', ?, 2)").run(new Date().toISOString().slice(0, 10));
+    expect((await w.tool('look_at_page', { url: 'https://f1.example/' })).result.isError).toBe(true);
   });
 
   it('says the day\'s browser time is spent, not that a page has no pictures, and counts no look for it', async () => {

@@ -34,6 +34,8 @@ export async function take(r2: R2Bucket, person: string, id: unknown, now = Date
  * row `spend` keeps for `look:<person>` on each UTC day.
  */
 export const LOOKS_PER_DAY = 400;
+/** The day's captures as the env says them (the `looks_per_day` setting, src/admin/settings.ts), else the code's. */
+export const looksADay = (env: { LOOKS_PER_DAY?: string }): number => (/^[1-9]\d*$/.test(env.LOOKS_PER_DAY ?? '') ? Number(env.LOOKS_PER_DAY) : LOOKS_PER_DAY);
 
 /** Counts one capture against the person's day; false once the day's are spent. */
 export async function spendLook(db: D1Database, person: string, perDay = LOOKS_PER_DAY): Promise<boolean> {

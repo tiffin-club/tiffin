@@ -15,7 +15,7 @@ import { BOUNDARY } from '../make/boundary.js';
 import { SCENE } from '../make/scene.js';
 import { FRAME, SCRIM } from '../make/frame.js';
 import { capture, openable, type CSideEnv } from '../make/capture.js';
-import { hold as keepPicture, spendLook } from '../make/held.js';
+import { hold as keepPicture, looksADay, spendLook } from '../make/held.js';
 import { quoted } from '../safety/outside.js';
 import { HERMES_FILES } from './files.js';
 import { roomOf, winOf } from '../model/lines.js';
@@ -291,7 +291,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       const want = { kind: ask.kind === 'logo' || ask.kind === 'portrait' ? ask.kind : undefined, about: typeof ask.about === 'string' ? ask.about.replace(/\s+/g, ' ').trim().slice(0, 120) : undefined } as const;
       if (!url) return json({ pictures: [], text: 'Give a public https address of a page: nothing else is opened.' }, 200, CORS);
       if (!env.CSIDE || !env.R2) return json({ pictures: [], text: NO_EYES }, 200, CORS);
-      if (!(await spendLook(db, person))) return json({ error: 'TOO_MANY' }, 429, CORS);
+      if (!(await spendLook(db, person, looksADay(env)))) return json({ error: 'TOO_MANY' }, 429, CORS);
       await stepIs(db, person, 'look');
       const pics = await capture(env, 'hermes-' + person, [url.href], want);
       await stepIs(db, person, 'write');

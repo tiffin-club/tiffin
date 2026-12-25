@@ -1,5 +1,5 @@
 import { lookAt, smokeAt, type Look } from '../make/critic.js';
-import { spendLook } from '../make/held.js';
+import { looksADay, spendLook } from '../make/held.js';
 import { verdictOf, type Gates } from '../make/verdict.js';
 import { recordGate } from './meta.js';
 import { kindOf } from './bundle.js';
@@ -15,7 +15,7 @@ export async function audit(env: CSideEnv & { DB: D1Database; R2: R2Bucket }, pe
   const t0 = Date.now();
   const html = await (await env.R2.get(`pages/${id}/index.html`))?.text();
   if (!html) return { error: 'NOT_FOUND' };
-  if (!env.CSIDE || !(await spendLook(env.DB, person))) return { error: 'LOOK_LIMIT' };
+  if (!env.CSIDE || !(await spendLook(env.DB, person, looksADay(env)))) return { error: 'LOOK_LIMIT' };
   // Every file it has, at its path, as the publish look sends them.
   const listed = (await env.R2.list({ prefix: `pages/${id}/assets/` })).objects;
   const files = (await Promise.all(listed.map(async (o) => {

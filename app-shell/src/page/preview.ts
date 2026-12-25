@@ -12,7 +12,7 @@ import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import { roomFor, type MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
-import { spendLook } from '../make/held.js';
+import { looksADay, spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
 
 /*
@@ -164,7 +164,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
   if (!(await roomFor(env, box))) return { error: 'EYES_SPENT' };
-  if (!(await spendLook(env.DB, person))) return { error: 'LOOK_LIMIT' };
+  if (!(await spendLook(env.DB, person, looksADay(env)))) return { error: 'LOOK_LIMIT' };
   const { names, load } = previewLoad(ask), t0 = Date.now();
   let why = '';
   try {
