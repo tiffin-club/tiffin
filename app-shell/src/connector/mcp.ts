@@ -785,7 +785,8 @@ export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (pe
   const said = r.content?.map((c) => c.text ?? '').filter(Boolean).join('\n') ?? '';
   // Sent back by the quiet return, the page is not up: curl hears that, and where to see the pictures it cannot carry.
   if (said.startsWith(SENT_BACK)) return { ok: false, said: `${said}${r.content?.some((c) => c.type === 'image') ? ' Those pictures are not in this answer: preview_page with the same upload_id shows the page.' : ''}` };
-  return { ok: !r.isError, said, ...(!r.isError && typeof link === 'string' ? { link } : {}) };
+  const today = r.isError && [SAID.TIFFIN_LIMIT, SAID.PAGE_LIMIT].includes(said);
+  return { ok: !r.isError, said, ...(today ? { today } : {}), ...(!r.isError && typeof link === 'string' ? { link } : {}) };
 };
 
 /**
