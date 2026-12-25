@@ -75,6 +75,11 @@ describe('a call that puts nothing up', () => {
     await w.mine('get_page_source', { id: 'pg_none' });
     expect(w.rows()).toEqual([]);
   });
+  it('keeps nothing for a call without its page: it is answered a link, not refused', async () => {
+    const w = await world();
+    expect(await w.mine('publish_page', { subject: 'S', title: 'T' })).toMatch(/\/mcp\/upload\/up_/);
+    expect(w.rows()).toEqual([]);
+  });
   it('is answered though its row cannot be kept', async () => {
     const w = await world();
     w.raw.exec('DROP TABLE upload_misses');
