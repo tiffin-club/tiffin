@@ -1,7 +1,7 @@
 // What of the phone a page may have, in a real browser: build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
 //   node tests/phone.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 // A frame with no origin is given none of it, so the app holds it for the page played in Focus (web/src/phone.ts). The screen
-// lock and the clipboard are Chromium's own. How a real iPhone behaves is not seen here.
+// lock and the clipboard are Chromium's own; what a pulse feels like is not seen here. How a real iPhone behaves is not seen here.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,8 @@ async function phone(sheet = 'sent') {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write'] });
   // This browser has no share sheet: a stand-in for it, which wants a tap and a picture as the real one does, and answers `sheet`.
   await ctx.addInitScript((sheet) => {
-    window.__shared = [];
+    window.__shared = []; window.__felt = [];
+    Navigator.prototype.vibrate = (p) => { window.__felt.push(p); return true; };
     navigator.canShare = () => window === top;
     navigator.share = async (w) => {
       if (window !== top || !navigator.userActivation.isActive) throw new DOMException('no tap', 'NotAllowedError');
@@ -88,7 +89,16 @@ try {
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
-  // 6. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
+  // 6. A buzz is the app's to play, held short, and it stops as the menu opens; the frame's own never sounds.
+  {
+    const p = await phone(), f = await p.link('pg_dev'); await p.app.evaluate(() => { window.__felt.length = 0; });
+    if (await f.evaluate(() => navigator.vibrate([900, 900, 50])) !== true) fail('the page was told it could not vibrate');
+    await p.app.waitForTimeout(100); await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await f.evaluate(() => navigator.vibrate(50)); await p.app.waitForTimeout(100);
+    const felt = JSON.stringify([await p.app.evaluate(() => window.__felt), await f.evaluate(() => window.__felt)]);
+    if (felt !== '[[[200,900,50],[0]],[]]') fail(`the hand felt ${felt}`);
+    await p.ctx.close();
+  }
+  // 7. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
   for (const [sheet, answer] of [['sent', 'share done'], ['closed', 'share AbortError']]) {
     const p = await phone(sheet), f = await p.link('pg_dev');
     const press = async (id) => { const b = await (await f.locator(id).elementHandle()).boundingBox(); await p.tap(b.x + b.width / 2, b.y + b.height / 2); await p.app.waitForTimeout(500); return f.evaluate(() => window.__said); };

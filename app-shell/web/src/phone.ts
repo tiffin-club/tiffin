@@ -6,6 +6,7 @@
  * What is done once, sharing and copying, is done in the person's tap or not at all: a tap in the page's frame is the app's too.
  * The motion sensors are heard and not held, and have their own relay (sensors.ts).
  */
+import { buzzer } from './buzz.js';
 import { copiedOf, sharedOf, type Shared } from './share.js';
 
 type Heard = { addEventListener(type: string, f: () => void): void; removeEventListener(type: string, f: () => void): void };
@@ -18,7 +19,10 @@ export interface Phone {
     share?(what: Shared): Promise<void>;
     canShare?(what: Shared): boolean;
     clipboard?: { writeText(text: string): Promise<void> };
+    vibrate?(pattern: number[]): boolean;
   };
+  performance: { now(): number };
+  matchMedia(query: string): { matches: boolean };
 }
 
 /** Turns one thing on and gives the way to turn it off. `lost`: the phone let it go by itself. It throws where the phone would not. */
@@ -49,7 +53,7 @@ const isAct = (x: unknown): x is keyof typeof ACTS => typeof x === 'string' && O
 /** The browser's own names for why not, which a page may tell apart: AbortError is a sheet the person closed. */
 const NAMES = ['AbortError', 'NotAllowedError', 'InvalidStateError', 'DataError', 'TypeError'];
 
-type Said = { doc?: unknown; of?: unknown; on?: unknown; n?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown };
+type Said = { doc?: unknown; of?: unknown; on?: unknown; n?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; pattern?: unknown };
 
 export interface PhoneRelay {
   /** The page played in Focus, or none. What the page before it wanted is off and forgotten. */
@@ -68,8 +72,11 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, link: () => 
   /** What the page wants; its run is what is on for it now, or on its way. A run that has ended turns itself off however late it comes. */
   const wants = new Map<Of, { run: { ended: boolean; off?: () => void } | null }>();
   const end = (w: { run: { ended: boolean; off?: () => void } | null }): void => { const run = w.run; w.run = null; if (run) { run.ended = true; run.off?.(); } };
+  const buzz = buzzer((p) => phone.navigator.vibrate?.(p), () => phone.performance.now());
+  const sees = (): boolean => page !== null && !held && !phone.document.hidden;
   const set = (): void => {
-    const live = page !== null && !held && !phone.document.hidden;
+    const live = sees();
+    if (!live) buzz.stop();
     for (const [of, w] of wants) {
       if (!live) { end(w); continue; }
       if (w.run) continue;
@@ -87,12 +94,12 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, link: () => 
   const once = (of: keyof typeof ACTS, m: Said): void => {
     const from = doc, was = page;
     const tell = (said: object): void => { if (doc === from && page === was) post({ tiffin: 'device', n: m.n, ...said }); };
-    const may = !held && !phone.document.hidden && phone.navigator.userActivation?.isActive !== false;
+    const may = sees() && phone.navigator.userActivation?.isActive !== false;
     // Begun in this same breath: a tap is spent by waiting.
     void (may ? ACTS[of](phone, m, link()) : Promise.reject(new Error('no tap')))
       .then(() => tell({ ok: true }), (e: { name?: string }) => tell({ ok: false, error: NAMES.includes(e?.name ?? '') ? e.name : 'NotAllowedError' }));
   };
-  const forget = (): void => { wants.forEach(end); wants.clear(); doc = null; };
+  const forget = (): void => { wants.forEach(end); wants.clear(); buzz.stop(); doc = null; };
   return {
     play(id) {
       if (id === page) return;
@@ -106,6 +113,8 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, link: () => 
       if (page === null) return;
       if (m.doc !== doc) { forget(); doc = m.doc; }
       if (isAct(m.of) && typeof m.n === 'number') { once(m.of, m); return; }
+      // Nothing where the person asked for less motion, as with the app's own feels.
+      if (m.of === 'buzz') { if (sees() && !phone.matchMedia('(prefers-reduced-motion: reduce)').matches) buzz.play(m.pattern); return; }
       if (!isOf(m.of)) return;
       const w = wants.get(m.of);
       if (m.on === true && !w) wants.set(m.of, { run: null });

@@ -52,6 +52,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'device', doc, n, of: 'share' | 'copy', ...
  *                      in Focus and in a tap, what the page shares (title, text, url, files as {name, bytes}) or copies (text): the app
  *                      reads it (web/src/share.ts), does it and answers {tiffin:'device', n, ok, error}, the error by the browser's own name.
+ *   'device', doc, of: 'buzz', pattern
+ *                      in Focus, navigator.vibrate: the app plays it, held to a short feel (web/src/buzz.ts), and stops it when the page is covered.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
