@@ -152,10 +152,22 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_heavy'], failed: [], left: 0 });
   });
 
+  it('a page still one colour at 6 s is left to draw and shot once more', async () => {
+    const w = world(), front = '/9j/' + 'A'.repeat(8000), flat = '/9j/' + 'A'.repeat(2000), asked: { eval?: string }[][] = [];
+    w.page('pg_slow_room', null);
+    const CSIDE = { fetch: async (_: string, init: RequestInit) => {
+      asked.push((await sentTo(init)).loads[0]!.steps as { eval?: string }[]);
+      return Response.json({ outs: [{ ok: true, outputs: asked.length === 1 ? [true, flat, true, flat] : [true, front] }] });
+    } };
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_slow_room'], failed: [], left: 0 });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]![0]!.eval).toContain('setTimeout');
+  });
+
   it('a box is given the time a cold start takes, and less than the pool lets a load take', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
     expect(COVER_MS).toBeLessThan(Number(/LOAD_MS = ([\d_]+)/.exec(readFileSync(new URL('../../cside/src/pool.ts', import.meta.url), 'utf8'))![1]!.replaceAll('_', '')));
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS\)/);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS, true\)/);
   });
 
   it('a page whose shot fails is skipped and counted, not tried again for a week', async () => {

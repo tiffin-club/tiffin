@@ -106,7 +106,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
     let front: string | null = null;
     // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
-    try { front = html ? await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS) : null; } catch (e) {
+    try { front = html ? await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS, true) : null; } catch (e) {
       done.down = (e as Error).message; stop = true;
       if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else done.left++;
       continue;
