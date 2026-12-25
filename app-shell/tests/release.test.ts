@@ -53,6 +53,13 @@ describe('staging and Hermes ship together', () => {
     expect(release.match(/d1 migrations apply DB --remote[^\n]*/g)).toEqual(["d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}"]);
   });
 
+  it('the home page goes out on its own: promoting the app never deploys it', () => {
+    expect(release).not.toMatch(/holding/);
+    const home = read('.github/workflows/home.yml');
+    expect(home).toMatch(/^on:\n {2}workflow_dispatch:\npermissions:/m);
+    expect(home).toMatch(/working-directory: holding[\s\S]*node --test tests\/\*[\s\S]*wrangler@4 deploy/);
+  });
+
   it('production and staging run the core, and Hermes alone the whole (src/core.ts, src/worker.ts)', () => {
     expect(toml.slice(0, toml.indexOf('['))).toMatch(/^main = "src\/core\.ts"$/m);
     expect(env('staging')).not.toMatch(/^main = /m);
