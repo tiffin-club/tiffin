@@ -1,7 +1,7 @@
 // What of the phone a page may have, in a real browser: build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
 //   node tests/phone.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 // A frame with no origin is given none of it, so the app holds it for the page played in Focus (web/src/phone.ts). The screen
-// lock is Chromium's own, counted on the app's window. How a real iPhone behaves is not seen here.
+// lock and the clipboard are Chromium's own. How a real iPhone behaves is not seen here.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -18,8 +18,18 @@ const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; s
 const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = '.reel .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
 const browser = await chromium.launch();
 
-async function phone() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock'] });
+async function phone(sheet = 'sent') {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write'] });
+  // This browser has no share sheet: a stand-in for it, which wants a tap and a picture as the real one does, and answers `sheet`.
+  await ctx.addInitScript((sheet) => {
+    window.__shared = [];
+    navigator.canShare = () => window === top;
+    navigator.share = async (w) => {
+      if (window !== top || !navigator.userActivation.isActive) throw new DOMException('no tap', 'NotAllowedError');
+      window.__shared.push({ ...w, files: await Promise.all((w.files ?? []).map(async (f) => [f.name, f.type, (await createImageBitmap(f)).width])) });
+      if (sheet === 'closed') throw new DOMException('closed', 'AbortError');
+    };
+  }, sheet);
   // Every lock the app's own window takes, as the browser gives it.
   await ctx.addInitScript(() => {
     if (window !== top) return;
@@ -58,7 +68,7 @@ try {
     const p = await phone(), f = await p[way]('pg_dev'), is = async (n, when) => { const got = await on(p.app); if (got !== n) fail(`${way}: ${got} screen locks ${when}, not ${n}`); };
     // 1. The page is told what is there; the lock it asked for before Focus is real in it.
     const has = await f.evaluate(() => window.__has);
-    if (!has.wakeLock || !has.sensors || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
+    if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
     await is(1, 'in Focus'); await shot(p.app, `${way}-1-kept-on`);
     // 2. Under the pause menu there is none, and it comes back by itself.
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is(0, 'under the pause menu');
@@ -76,6 +86,23 @@ try {
     // 5. Left, none.
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click();
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
+    await p.ctx.close();
+  }
+  // 6. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
+  for (const [sheet, answer] of [['sent', 'share done'], ['closed', 'share AbortError']]) {
+    const p = await phone(sheet), f = await p.link('pg_dev');
+    const press = async (id) => { const b = await (await f.locator(id).elementHandle()).boundingBox(); await p.tap(b.x + b.width / 2, b.y + b.height / 2); await p.app.waitForTimeout(500); return f.evaluate(() => window.__said); };
+    if (await press('#share') !== answer) fail(`share, ${sheet}: the page heard ${await f.evaluate(() => window.__said)}`);
+    const got = JSON.stringify(await p.app.evaluate(() => window.__shared)), want = JSON.stringify([{ title: 'Score', text: '42', url: `${BASE}/?p=pg_dev`, files: [['score.png', 'image/png', 1080]] }]);
+    if (got !== want) fail(`the share sheet was given ${got}`);
+    if (sheet === 'sent') {
+      if (await press('#copy') !== 'copy done' || await p.app.evaluate(() => navigator.clipboard.readText()) !== '42 points') fail(`copy: the page heard ${await f.evaluate(() => window.__said)}`);
+      await shot(p.app, 'link-2-shared');
+      // Without a tap the page gets neither. (Playwright's own evaluate counts as a tap for 5 s, so the page asks after them.)
+      await f.evaluate(() => setTimeout(() => Promise.all([navigator.share({ text: 'x' }), navigator.clipboard.writeText('x')].map((q) => q.then(() => 'done', (e) => e.name))).then((r) => { window.__no = r; }), 5300));
+      await p.app.waitForTimeout(5700); const no = await f.evaluate(() => window.__no);
+      if (String(no) !== 'NotAllowedError,NotAllowedError') fail(`with no tap the page heard ${no}`);
+    }
     await p.ctx.close();
   }
   console.log('phone e2e ok');

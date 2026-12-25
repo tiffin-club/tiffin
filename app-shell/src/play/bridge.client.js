@@ -1178,9 +1178,64 @@
   // tiffin.supports(name) says whether this phone and browser have it at all, from the page's first line; never whether the person said yes.
   var DOC = Math.random().toString(36).slice(2), has = {
     sensors: typeof DeviceOrientationEvent === "function" && navigator.maxTouchPoints > 0,
-    wakeLock: !!navigator.wakeLock
+    wakeLock: !!navigator.wakeLock,
+    share: typeof navigator.share === "function",
+    clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
   };
   function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
+  // What is done once, in a tap, is asked with a number and answered with it: {tiffin:'device', doc, of, n, ...} and {n, ok, error}.
+  // There is no time limit: the phone's share sheet stands for as long as the person looks at it.
+  var acts = {}, act = 0;
+  function once(of, what) {
+    return new Promise(function(done, fail) {
+      acts[++act] = [done, fail];
+      say(Object.assign({}, what, { tiffin: "device", doc: DOC, of: of, n: act }));
+    });
+  }
+  function refused(name) { return name === "TypeError" ? new TypeError("This cannot be shared") : new DOMException("The request is not allowed", name || "NotAllowedError"); }
+  ADD.call(window, "message", function(e) {
+    var d = e.data, a = e.source === parent && d && d.tiffin === "device" && acts[d.n];
+    if (!a) return;
+    delete acts[d.n];
+    if (d.ok) a[0](); else a[1](refused(d.error));
+  });
+  // Sharing and copying, by the app's window, which has the leave to. Out of Focus the browser's own answers, as it would without tiffin.
+  // The pictures go as their bytes: the app reads what they are before the tap is spent (web/src/share.ts has the same limits).
+  (function() {
+    var PICTURE = /^image\/(png|jpeg|webp)$/, MANY = 4, BYTES = 10485760;
+    function whole(u) { try { return new URL(u, document.baseURI).href; } catch (_) { return ""; } }
+    function fits(o) {
+      if (!o || typeof o !== "object") return false;
+      var f = Array.from(o.files || []), n = 0;
+      f.forEach(function(x) { n += x.size; });
+      if (f.length > MANY || n > BYTES || !f.every(function(x) { return x instanceof Blob && PICTURE.test(x.type); })) return false;
+      // Its own address is always one it may give: the app sends the page's link in its place.
+      if (o.url !== undefined && !/^https:/.test(whole(o.url)) && whole(o.url).indexOf(location.origin + "/play/") !== 0) return false;
+      return f.length > 0 || [o.title, o.text, o.url].some(function(x) { return x !== undefined; });
+    }
+    if (has.share) {
+      var share = navigator.share, can = typeof navigator.canShare === "function";
+      if (can) Object.defineProperty(navigator, "canShare", { configurable: true, enumerable: true, value: function(o) { return fits(o); } });
+      Object.defineProperty(navigator, "share", { configurable: true, enumerable: true, value: function(o) {
+        if (!focused) return share.call(navigator, o);
+        if (!fits(o) || (!can && o.files && o.files.length)) return Promise.reject(refused("TypeError"));
+        var what = { files: [] };
+        ["title", "text"].forEach(function(k) { if (o[k] !== undefined) what[k] = String(o[k]); });
+        if (o.url !== undefined) what.url = whole(o.url);
+        // With no picture it is said in the tap itself.
+        if (!o.files || !o.files.length) return once("share", what);
+        return Promise.all(Array.from(o.files).map(function(f) {
+          return f.arrayBuffer().then(function(b) { return { name: String(f.name || ""), bytes: b }; });
+        })).then(function(files) { what.files = files; return once("share", what); });
+      } });
+    }
+    if (has.clipboard) {
+      var clip = navigator.clipboard, write = clip.writeText;
+      Object.defineProperty(clip, "writeText", { configurable: true, writable: true, value: function(t) {
+        return focused ? once("copy", { text: String(t) }) : write.call(clip, t);
+      } });
+    }
+  })();
   // The screen kept on: a sentinel is the page's at once, wherever it plays, and is made real in Focus. As in a browser one from
   // before the app was put away gives way to the next the page asks for; one it does not ask for again goes on by itself.
   (function() {

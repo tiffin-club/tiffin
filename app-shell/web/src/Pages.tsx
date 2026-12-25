@@ -20,7 +20,8 @@ import { Walker } from './Walker.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
-import { phoneRelay } from './phone.js';
+import { phoneRelay, type Phone } from './phone.js';
+import { linkOf } from './stand.js';
 import { sensorRelay } from './sensors.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
@@ -41,7 +42,7 @@ export const keepsHolding = (now: number, moved: number): boolean => now - moved
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
+export type Said = { tiffin: string; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -260,8 +261,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   const [sensors] = useState(() => sensorRelay(window, (m) => tellRef.current(m)));
   useLayoutEffect(() => { sensors.hold(covered || paused); }, [covered, paused]);
   useLayoutEffect(() => { sensors.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  /** What of the phone that page may have held on: the screen kept awake (phone.ts). */
-  const [phone] = useState(() => phoneRelay(window, (m) => tellRef.current(m)));
+  /** What of the phone that page may have: the screen kept awake, and what it shares or copies in a tap (phone.ts). */
+  const linkRef = useRef(''); linkRef.current = current ? linkOf(location.origin, current) : '';
+  const [phone] = useState(() => phoneRelay(window as unknown as Phone, (m) => tellRef.current(m), () => linkRef.current));
   useLayoutEffect(() => { phone.hold(covered || paused); }, [covered, paused]);
   useLayoutEffect(() => { phone.play(focus && current ? current.id : null); }, [focus, current?.id]);
   useEffect(() => () => { sensors.play(null); phone.play(null); }, []);

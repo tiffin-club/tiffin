@@ -9,18 +9,31 @@
   html, body { margin: 0; height: 100%; background: #14261F; color: #F7F5EF; font: 16px system-ui; overflow: hidden; touch-action: none; }
   #lamp { position: absolute; left: 50%; top: 40%; width: 120px; height: 120px; margin: -60px; border-radius: 60px; background: #2A4438; }
   #lamp[data-on] { background: #FFE3B0; }
+  button { position: absolute; bottom: max(24px, var(--tf-safe-bottom, 150px)); width: 120px; height: 56px; border: 0; border-radius: 28px; background: #F7F5EF; color: #14261F; font: 600 17px system-ui; }
+  #share { left: 24px; } #copy { right: 24px; }
 </style>
 </head>
 <body>
-<div id="lamp"></div>
+<div id="lamp"></div><button id="share" type="button">Share</button><button id="copy" type="button">Copy</button>
 <script>
   // As pages out there have it: the browser's own names, asked for where the page is told they are there.
-  window.__has = {}; ['wakeLock', 'sensors', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
+  window.__has = {}; ['wakeLock', 'sensors', 'share', 'clipboard', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
   var lamp = document.getElementById('lamp');
   if (tiffin.supports('wakeLock')) navigator.wakeLock.request('screen').then(function (s) {
     window.__lock = s; lamp.dataset.on = '';
     s.addEventListener('release', function () { delete lamp.dataset.on; });
   });
+  function said(k) { return [function () { window.__said = k + ' done'; }, function (e) { window.__said = k + ' ' + e.name; }]; }
+  document.getElementById('share').onclick = function () {
+    var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1080; c.height = 1350;
+    x.fillStyle = '#FFE3B0'; x.fillRect(0, 0, 1080, 1350);
+    c.toBlob(function (b) {
+      var what = { title: 'Score', text: '42', url: location.href, files: [new File([b], 'score.png', { type: 'image/png' })] };
+      var s = said('share');
+      if (navigator.canShare(what)) navigator.share(what).then(s[0], s[1]);
+    });
+  };
+  document.getElementById('copy').onclick = function () { var s = said('copy'); navigator.clipboard.writeText('42 points').then(s[0], s[1]); };
 </script>
 </body>
 </html>
