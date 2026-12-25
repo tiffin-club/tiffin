@@ -634,6 +634,7 @@ export const SAID: Record<string, string> = {
   ASSET_TOO_BIG: 'An asset is over 16 MB, or the page with all of them, those it already has too, over 30 MB. ' + COMPRESS + '.',
   BAD_COVER: 'The cover must be one of the assets, by name.',
   PAGE_LIMIT: 'Enough pages published for today. Try again tomorrow.',
+  CHANGE_LIMIT: 'This page was changed as often as it can be in a day. Its other changes can be sent tomorrow; every other page can be changed now.',
   NOT_FOUND: 'There is no such page.',
   PRIVATE_LOUNGE: 'A private page is played by its owner alone, so it cannot go to the Lounge: send private or lounge, not both.',
   PRIVATE_TAKE: 'A take is listed with its first page, so it cannot be private: publish it on its own (tiffin or subject, no take_of), or leave private out.',
