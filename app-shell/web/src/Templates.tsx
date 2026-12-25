@@ -20,7 +20,7 @@ export function Templates({ onRemixed, onSay }: { /** The copy is in Mine: open 
     {(list ?? []).map((s) => <li key={s.id} data-going={going === s.id || undefined}>
       <span className="conn-face" aria-hidden="true">{s.cover ? <img className="trash-swatch" src={s.cover} alt="" /> : <i className="trash-swatch tpl-type" style={{ background: s.color }}>{initialOf(s.title)}</i>}</span>
       <span className="conn-name">{s.title}<small>{s.tiffin}</small></span>
-      <button className="tap drop" type="button" disabled={going !== null} aria-label={`Branch ${s.title} into Mine`} onClick={() => remix(s)}>{going === s.id ? 'Branching' : 'Branch'}</button>
+      <button className="tap drop" type="button" disabled={going !== null} aria-label={`Make a spin-off of ${s.title}`} onClick={() => remix(s)}>{going === s.id ? 'Making it' : 'Spin-off'}</button>
     </li>)}
   </ul>;
 }

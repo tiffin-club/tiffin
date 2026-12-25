@@ -8,7 +8,7 @@ import { titleParts } from './titleparts.js';
 
 /**
  * A maker's public page, @name (owner 2026-12-20, final spec): opened by a tap on the name under one of their Lounge works.
- * Their picture and name, how many works, plays and branches as shapes and figures, in one short row that stays with its close
+ * Their picture and name, how many works, plays and spin-offs as shapes and figures, in one short row that stays with its close
  * button; then their Lounge works, newest first, two portrait tiles a row on a phone (owner 12-21, IMG_2690: one landscape card
  * a row was a feed, not a gallery). A tap on a work opens it in Focus along their works. Up to three works its maker pinned
  * stand first (CONTEXT.md Pin): on their own page each tile carries a pin to switch, on anyone else's a pinned tile wears it. It shows only what the Lounge already shows; it is asked by a work, never by an id.
@@ -42,7 +42,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
         {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true">{m.name.slice(0, 1)}</span>}
         <div className="maker-who">
           <h2>@{m.name}</h2>
-          <p className="maker-count" aria-label={`${m.pages.length} works, ${m.views} views, ${m.remixes} branches, ${m.followers} followers`}><Works /><b>{m.pages.length}</b><Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
+          <p className="maker-count" aria-label={`${m.pages.length} works, ${m.views} views, ${m.remixes} spin-offs, ${m.followers} followers`}><Works /><b>{m.pages.length}</b><Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
         </div>
       </>}
       {m && !m.own && signIn !== undefined && <button className="maker-follow tap" type="button" aria-pressed={Boolean(m.following)} onClick={follow}>{m.following ? 'Following' : 'Follow'}</button>}

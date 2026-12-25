@@ -9,7 +9,7 @@ import { rowOf } from './bundle.js';
 import type { Fetch } from '../track/sources.js';
 
 /*
- * A branch (CONTEXT.md; called a remix until 2026-12-25, as the column, the routes and the names here still are): a work its maker allows can be copied into a person's own Mine, and their agent changes it
+ * A spin-off (CONTEXT.md; called a remix until 2026-12-25, as the column, the routes and the names here still are): a work its maker allows can be copied into a person's own Mine, and their agent changes it
  * from there (update_page). Off until the maker turns it on (pages.remix_ok, on the original): no other page is copied.
  * The starters tiffin picked (Profile → Templates) are those of them their makers allow. The copy is a new upload of
  * the person's, through the same gate and day's count as any other, and names the original (pages.remixed_from). An agent
@@ -80,7 +80,7 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     subject: s.subject, title: s.title, ...(s.subtitle ? { subtitle: s.subtitle } : {}), color: s.color, html: await html.text(), assets,
     ...(data ? { data: JSON.parse(await data.text()) as unknown } : {}), ...(s.cover && assets.some((a) => a.name === s.cover) ? { cover: s.cover } : {}),
     ...(f?.cat ? { category: f.cat } : {}), ...(f?.tags ? { tags: f.tags } : {}), ...(f?.aud ? { audience: f.aud } : {}), ...(s.datasets ? { datasets: JSON.parse(s.datasets) as unknown } : {}),
-    ...(credits ? { provenance: { attribution: credits } } : {}), change_description: `Branched from ${s.title}`,
+    ...(credits ? { provenance: { attribution: credits } } : {}), change_description: `Spin-off of ${s.title}`,
   }, get, 'person', undefined, await originalOf(env.DB, id));
   if ('error' in out) return [out, status];
   await env.DB.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').bind(await originalOf(env.DB, id), out.id).run();
