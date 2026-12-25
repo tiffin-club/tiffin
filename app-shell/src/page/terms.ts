@@ -4,7 +4,8 @@ import { originalOf } from './copy.js';
  * What an upload says of a page beside the page itself (owner 2026-12-24): what it sells (commerce), whose work and
  * money is in it (provenance), and the brief it was made to (for_whom). The first two are said in the page's Details,
  * to whoever may open them. The brief is never shown: only its owner's own agent reads it back (get_page_source), to
- * change the page to the same brief. Said of the original; its Lounge copy reads them there. A remix carries none.
+ * change the page to the same brief. Said of the original; its Lounge copy reads them there. A remix
+ * carries the credits (provenance.attribution), since the work they name is in it too, and nothing else of these.
  */
 
 export const FOR_WHOM_MAX = 300, LINE_MAX = 200, NAME_MAX = 80;
