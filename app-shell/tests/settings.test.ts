@@ -88,15 +88,3 @@ describe('settings, in four groups', () => {
     for (const l of ['Agent &amp; Gateway', 'Hermes', 'My Tiffins', 'Favorites', 'Log out']) expect(out).not.toContain(l);
   });
 });
-
-describe('the header’s glass', () => {
-  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('is on the tabs only, blurred and saturated, with the webkit twin and a solid fallback', () => {
-    const rule = css.match(/^\.header \.tabs \{([^}]*)\}/m)?.[1] ?? '';
-    // The app's one glass (tests/light-glass.test.ts): blurred and saturated through --glass-filter.
-    expect(rule).toContain('-webkit-backdrop-filter: var(--glass-filter)');
-    expect(rule).toMatch(/[^-]backdrop-filter: var\(--glass-filter\)/);
-    expect(css).toMatch(/--glass-filter: blur\(\d+px\) saturate\(1\.\d+\)/);
-    expect(css).toMatch(/@supports not \(\(-webkit-backdrop-filter: blur\(1px\)\) or \(backdrop-filter: blur\(1px\)\)\) \{ \.header \.tabs \{ background: #141415; \}/);
-  });
-});

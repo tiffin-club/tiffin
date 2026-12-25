@@ -70,7 +70,7 @@ _Avoid_: diagnostics, health check
 
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
-chapters, which keep coming. In the Lounge a turn goes one work up or down, a tiffin at a time, and nothing turns sideways; a
+chapters, which keep coming. The Lounge scrolls up and down, a card for each tiffin, and nothing turns sideways; a
 tiffin's chapters are turned once inside it.
 In Focus its **place** stands at the foot, with the rail: the work's name, its tiffin and where it is in it (16/40), a button
 each way, and a tap that lays the tiffin out. Playing from Mine, a turn past a tiffin's end goes into the one beside it, where
@@ -122,8 +122,8 @@ live here and nowhere on the page.
 _Avoid_: stats, analytics, insights
 
 **Made with**:
-The model that made a page and its thinking level ("Claude Opus 5.6 · Thinking High"), shown on the work (its Lounge card,
-the foot of Focus and of a shared link), in Details and in its owner's menu. A connected app's upload is asked for both
+The model that made a page and its thinking level ("Claude Opus 5.6 · Thinking High"), shown on the work (the
+foot of Focus and of a shared link), in Details and in its owner's menu. A connected app's upload is asked for both
 and never held back for either (owner 2026-12-25): many agents cannot read their own, and "unknown" or an app's name is
 kept as nothing said, and shows nothing. It is the uploading agent's own word:
 tiffin never guesses it from the app or the page. A name reads as its provider gives it, never as an id, a date or a
@@ -440,9 +440,9 @@ Mine, front and back, and their agent keeps it up from the store a day apart. Th
 _Avoid_: copy, clone, remix
 
 **Picker**:
-What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. A picker is
-the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)
-is bare, with no disc or pill behind it. The pill is see-through and never blurred.
+What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. The tabs are
+words, the one the person is on in full ink; a control that does one thing (the logo, the profile, like, share, turn over)
+is bare, with no disc or pill behind it.
 _Avoid_: toolbar, tab bar, dock
 
 **Weather page**:
@@ -458,7 +458,7 @@ _Avoid_: reaction, flag, bookmark
 **Signal**:
 What a person's own use of a page leaves, kept for that person alone: that they read it, the plays of their own page they
 saw, how much it drew them (a weight that fades), the hour, and where they left off. It follows the person, not the
-browser, and orders only their own Lounge; Mine shows it, and a drag there forgets it.
+browser, and orders only their own Lounge; Mine shows it.
 _Avoid_: tracking, history, profile
 
 **Squirrel**:

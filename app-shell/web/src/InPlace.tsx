@@ -1,43 +1,12 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { GIVES_WAY_MS, HEAVY, liveOf, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
-import { boxOf, captionOf, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
+import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
-import { titleParts } from './titleparts.js';
-
-/** The header's way back after Focus (styles.css `.app[data-focus] .header`, 360 ms), and a little. */
-const HEADER_BACK_MS = 420;
-
-/** How long a card's name stands over its page before it makes room, where it lies on the page's words. */
-export const CAPTION_FOR = 2600;
 
 const WIDE = '(min-width: 720px)';
 const onWide = (f: () => void): (() => void) => { const m = matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
-
-/** The box the card's name, its maker and the header leave free of a card's page. */
-function measure(slot: HTMLElement): Safe {
-  // The header stands over where the card comes to rest: measured while a turn still carries the card (Leaves.tsx), it is not over the card yet.
-  const at = slot.getBoundingClientRect(), rest = slot.closest('.strip')?.getBoundingClientRect() ?? at, marks: Mark[] = [];
-  const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(), o = edge === 'top' ? rest : at; marks.push({ x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height, edge }); };
-  add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
-  document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
-  return boxOf(marks, at.width, at.height, deviceInsets());
-}
-
-/** Where the letters of the card's name and its maker's stand, in the card's own pixels: the name's own box runs the width of the card. */
-function marksIn(slot: HTMLElement): Rect[] {
-  const at = slot.getBoundingClientRect(), line = document.createRange();
-  return [...slot.querySelectorAll('.card-name, .card-maker')].flatMap((mark) => {
-    const box = mark.getBoundingClientRect(), walk = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT), out: Rect[] = [];
-    while (walk.nextNode()) {
-      line.selectNodeContents(walk.currentNode);
-      // Lines the name's clamp cuts off are not seen.
-      for (const r of line.getClientRects()) if (r.top < box.bottom - 1) out.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height });
-    }
-    return out;
-  });
-}
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
@@ -90,57 +59,26 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage }: { p: PageInfo; 
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       if (m.tiffin === 'ready') setDrawn(true);
       else if (m.tiffin === 'settled') setStood(true);
-      else if (m.tiffin === 'words') setOver({ at: (m as { at?: unknown }).at, named: (m as { named?: unknown }).named === true });
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
   }, [run, p.id, staged]);
-  // What the platform owes the page (CONTENT_BOUNDARY.md): the card's name never lies on the page's words, nor says a name the
-  // page says. The page tells where its words are; a caption that lies on them stands long enough to be read, on a shade that keeps
-  // it off them, then makes room; a name the page says itself goes at once (styles.css data-own). The tap that brings the card's rail brings it back (Strip.tsx `picked`).
-  const [over, setOver] = useState<{ at: unknown; named: boolean } | null>(null), [read, setRead] = useState(false);
-  const plays = run === 'live' && shown && !mine;
-  useEffect(() => { if (staged !== 0) { setOver(null); setRead(false); } }, [staged]);
+  // Nothing of the app's lies over the card: the page keeps clear of the device's own edges alone, from its first frame
+  // (?tfsafe=), and is told them again back from Focus (which told it its own marks, Pages.tsx) and when the screen turns.
+  const [box] = useState(() => safeQuery(deviceInsets()));
   useEffect(() => {
-    if (!plays) return;
-    frame.current?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(p.title).name }, '*');
-    const t = window.setTimeout(() => setRead(true), CAPTION_FOR);
-    return () => clearTimeout(t);
-  }, [plays, p.title]);
-  useLayoutEffect(() => {
-    const slot = frame.current?.parentElement;
-    if (!slot || !over) return;
-    const own = captionOf(marksIn(slot), wordsOf(over.at), over.named);
-    // Only a caption that goes whole is given its time to be read: a name the page says is being read there already.
-    if (own === 'all' && !read && slot.dataset.own !== 'stays') return;
-    slot.dataset.own = own;
-  }, [over, read]);
-  useEffect(() => () => { const slot = anchor.current?.parentElement ?? frame.current?.parentElement; if (slot) delete slot.dataset.own; }, []);
-  useEffect(() => { if (!over) delete frame.current?.parentElement?.dataset.own; }, [over]);
-  // M6 (review 12-21): the page is told the box the card's name, its maker and the header lie over (safe.ts), from its first
-  // frame (?tfsafe=), so a page that keeps its words in the box keeps them clear of the name.
-  const anchor = useRef<HTMLElement>(null);
-  const [box, setBox] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    const slot = run && !box ? anchor.current?.parentElement : null;
-    if (slot) setBox(safeQuery(measure(slot)));
-  }, [run, box]);
-  // Told again whenever that box may have moved: back from Focus (which told it the whole screen, Pages.tsx), beside a column
-  // that came or went, once a cover is off, and as it comes on stage. Again once the header has come back to its place.
-  useEffect(() => {
-    const f = frame.current, slot = f?.parentElement;
-    if (staged !== 0 || !shown || mine || !f || !slot) return;
-    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...measure(slot) }, '*'); };
+    const f = frame.current;
+    if (staged !== 0 || !shown || mine || !f) return;
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...deviceInsets() }, '*'); };
     tell();
-    const t = window.setTimeout(tell, HEADER_BACK_MS), ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
-    ro?.observe(slot);
-    return () => { clearTimeout(t); ro?.disconnect(); };
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
+    if (f.parentElement) ro?.observe(f.parentElement);
+    return () => ro?.disconnect();
   }, [staged, shown, mine, quiet]);
   if (!run) return null;
-  if (!box) return <i ref={anchor} hidden />;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   return <iframe key={version ?? 0} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={stood && (run === 'live' || shown || warm || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
 }

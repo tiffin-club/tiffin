@@ -26,10 +26,12 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 
 The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each step: what they see, what their finger does.
 
-1. **Open tiffin.** Always the Lounge: its featured page (the newest they have not read) fills the screen under the header,
-   then one work a turn, up and down. The work on screen plays in its card, muted, and takes no touch (owner 12-21, `inplace.ts`);
-   the next two are loaded and held (12-23), and on a wide screen the one before too. With reduced motion each is its picture.
-2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
+1. **Open tiffin.** Always the Lounge: the newest work they have not read first and largest under the header, the next row in
+   sight below it, and the rest in rows with no end (two across on a phone, three on a tablet, five on a computer; `feed.ts`).
+   It scrolls, up and down. Where the scroll rests one work plays in its card, muted, and takes no touch (owner 12-21, `inplace.ts`); one of
+   each of the next two rows is loaded and held. With reduced motion each is its picture. Its name, its maker and `⋯` stand under a
+   work and the header has a place of its own: nothing of the app's lies over a work. `⋯`, or a quick tap, brings up its rail at its picture's edge.
+2. **Go to their own.** Only the header's Lounge and Mine turn the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
    Mine is one screen, and nothing on it scrolls down (12-25). Grouped by their agent it is boards of one size (`Boards.tsx`): a cover
    plays or lays out, a board's name opens the board; more boards than fit are a page beside, by a sweep, a button a page or the
@@ -82,7 +84,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
-| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
+| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
 | **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club, the person's own page, 12-22) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, or `/`. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
@@ -150,9 +152,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a
   finger comes down (Vercel: interruptible), and `prefers-reduced-motion` shows the end state at once.
-- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused. A neighbour
-  of the Lounge's stage first runs unseen until it has drawn (`inplace.ts` `WARM_MS`), so a turn brings in the page as it
-  stands on this screen, never its cover; from 720 px the work before is held as the next is.
+- **Off-stage pages rest**: a page not on stage has its `requestAnimationFrame` held and its CSS animations paused. A work
+  the Lounge holds first runs unseen until it has drawn (`inplace.ts` `WARM_MS`), then waits under its picture, so the scroll that reaches it finds it standing.
 
 ## 4. Safe area, layout, access
 

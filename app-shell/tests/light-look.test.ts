@@ -6,14 +6,14 @@ const read = (p: string): string => readFileSync(new URL(`../web/src/${p}`, impo
 const app = read('App.tsx'), css = read('styles.css');
 
 describe('the light look', () => {
-  it('takes the header for the app\'s own ground only where no work is behind it', () => {
-    expect(app).toContain("toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand))");
-    expect(app).toMatch(/\}, \[showing, page\?\.id, tab, stand\]\);/);
+  it('takes the header for the app\'s own ground everywhere but in Focus: no work is behind it', () => {
+    expect(app).toContain("toggleAttribute('data-floor', !showing && !closed)");
   });
-  it('gives the tabs clear glass and dark words on that ground, as over a light page', () => {
+  it('gives the app\'s glass its light, as over a light page, and the header dark marks', () => {
     expect(css).toMatch(/:root\[data-floor\]\[data-look='light'\], :root\[data-light-page\] \{\n {2}--glass-fill/);
-    expect(css).toMatch(/:root\[data-floor\]\[data-look='light'\] \.header \.tabs button, [^{]*\{ color: #1c1c1e; \}/);
-    expect(css).toMatch(/:root\[data-floor\]\[data-look='light'\] \.header \.tabs button\[aria-current\], [^{]*\{ color: #fff; \}/);
+    expect(css).toMatch(/\.header \.round \{ color: var\(--t1\); \}/);
+    // The header keeps no dark set of its own.
+    expect(css).not.toMatch(/^:root, \.header,/m);
   });
   it('writes Follow in the ink that reads on its fill in either look', () => {
     expect(css).toMatch(/^\.maker-follow \{[^}]*color: var\(--on-t1\); background: var\(--t1\);/m);

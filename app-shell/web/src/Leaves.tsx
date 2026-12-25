@@ -33,11 +33,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks). */
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
-export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, covered = false, named }: {
+export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, covered = false }: {
   /** Something lies over it (Focus, a sheet, the curtain): no key, wheel or finger still down from before turns it. */
   covered?: boolean;
-  /** What one leaf is called ("work", "chapter"): with a mouse, the turn has a button each way, by that name. */
-  named?: string;
   leaves: Leaf[]; turn: Turning; way: Way;
   /** One axis of two (the Lounge's magazines, magazine.ts): it takes only its own way's keys and wheel; the other's keys go
    * on to the turn standing in its work (its chapters across, inside a tiffin that turns up and down). */
@@ -203,9 +201,6 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onWheel={onWheel} onKeyDown={key}>
     {shown}
     {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}
-    {named && n > 1 && parent === 0 && <span className="turns" data-way={way} onPointerDown={(e) => e.stopPropagation()}>
-      {([[-1, 'Previous', at === 0], [1, 'Next', at === n - 1]] as const).map(([d, word, end]) => <button key={word} className="tap" type="button" aria-label={`${word} ${named}`} title={`${word} ${named}`} disabled={end} onClick={() => go(d)}><Arrow /></button>)}
-    </span>}
   </div>;
 }
 

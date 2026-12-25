@@ -33,16 +33,16 @@ describe('the membrane over a page that plays in place', () => {
     expect(m).toMatch(/pic = over \? null : prime\(el\)/);
     expect(css).toMatch(/\.slot > \.membrane \{ z-index: 2; \}/);
   });
-  it('sinks and thuds with the card: the page and the canvas over it', () => {
+  it('sinks and thuds with the card: the page and the canvas over it, as one slot', () => {
     expect(strip).toMatch(/el\.parentElement\?\.style\.setProperty\('--p', String\(p\)\)/);
-    expect(css).toMatch(/\.slot:has\(> \.card\[data-held\]\) > :is\(\.card-live, \.membrane\) \{ transform: scale\(calc\(\.97 - \.025 \* var\(--p, 0\)\)\);/);
-    expect(css).toMatch(/\.slot:has\(> \.card\[data-thud\]\) > :is\(\.card-live, \.membrane\) \{ animation: card-thud/);
+    expect(css).toMatch(/\.work \.slot:has\(> \.card\[data-held\]\) \{ transform: scale\(calc\(\.985 - \.03 \* var\(--p, 0\)\)\);/);
+    expect(css).toMatch(/\.work \.slot:has\(> \.card\[data-thud\]\) \{ animation: card-thud/);
   });
 });
 
 describe('a finger held on the card', () => {
   it('keeps its press while it stays: only the pressing mouse\'s own leave ends a press', () => {
-    expect(strip).toMatch(/onPointerLeave=\{\(e\) => \{ if \(!drag\.current && e\.pointerId === press\.current\?\.pid && e\.pointerType !== 'touch'\) end\(\); \}\}/);
+    expect(strip).toMatch(/onPointerLeave=\{\(e\) => \{ if \(e\.pointerId === press\.current\?\.pid && e\.pointerType !== 'touch'\) end\(\); \}\}/);
     expect(strip).toMatch(/const q = \{ el, pid: e\.pointerId,/);
   });
 });

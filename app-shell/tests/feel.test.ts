@@ -34,7 +34,7 @@ describe('what the hand feels', () => {
 describe('a quick tap on a card brings up its rail', () => {
   const app = read('App.tsx');
   it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
-    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
+    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    by\.current = picture \?\? null; setPick\(\{ id, shelf \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
     expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(1);
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
@@ -58,6 +58,6 @@ describe('a quick tap on a card brings up its rail', () => {
     expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
   });
   it('the shield tears with its own heavy beat, as the hole opens', () => {
-    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); q\.skin\.tear\(\);/);
+    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); q\.skin\.tear\(/);
   });
 });

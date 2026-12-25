@@ -27,13 +27,13 @@ describe('the Lounge, living', () => {
   it('breathes only a work changed since the person last looked, and never on a first visit', () => {
     expect(lookedOf(null)).toBe(Number.POSITIVE_INFINITY);
     expect(lookedOf('1797744000000')).toBe(1797744000000);
-    expect(read('../web/src/Strip.tsx')).toMatch(/const breath = since !== undefined && \(p\.changed \?\? 0\) > since;/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/breath = since !== undefined && \(p\.changed \?\? 0\) > since,/);
     const css = read('../web/src/styles.css');
     expect(css).toMatch(/\.slot\[data-breath\] \.card \{ animation: card-breath 5s ease-in-out infinite; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.slot\[data-breath\] \.card \{ animation: none; \} \}/);
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
-    expect(read('../web/src/Strip.tsx')).toMatch(/className="card-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>@\{p\.maker\.name\}/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>\{p\.maker\.name\}/);
     expect(read('../src/store/routes.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(env\.DB, id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);

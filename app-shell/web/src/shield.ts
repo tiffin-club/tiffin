@@ -31,8 +31,6 @@ export const TEAR_PAST = 1.25;
 export const PULL_FROM = 0.35;
 /** When in the press that begins, in ms: the hand hears the membrane give. A quick tap is over before it. */
 export const GIVE_AT = 270;
-/** How far past its own size the work comes as it breaks through, before it rests. */
-export const PAST = 1.022;
 
 /** How far the press has gone through the shield, 0 to 1: slow at first, gathering weight. */
 export const depthOf = (ms: number): number => { const t = Math.min(1, Math.max(0, ms / HOLD_MS)); return t * t * (3 - 2 * t); };
@@ -56,11 +54,19 @@ export function holeAt(t: number, reach: number): number {
   return TEAR_FROM + (reach * TEAR_PAST - TEAR_FROM) * e;
 }
 
-/** One step of the work's way through. */
-export type Step = { offset: number; scale: string; translate: string; easing: string };
+/** A page's card: where it stands on the stage, how the page is drawn in it (feed.ts drawnIn), and its corners. */
+export type Held = { x: number; y: number; w: number; h: number; s: number; fx: number; round: number };
+/** One end of a page's way between its card and the whole stage. */
+export type Step = { translate: string; scale: string; clipPath: string };
+const clip = (c: Held): string => `inset(0px ${(-c.fx / c.s).toFixed(1)}px calc(100% - ${(c.h / c.s).toFixed(1)}px) ${(-c.fx / c.s).toFixed(1)}px round ${(c.round / c.s).toFixed(1)}px)`;
 
-/** The work coming through, as keyframes of its own scale about the finger (from its middle, in its own pixels): from how far it had sunk, past its size, to rest. */
-export function throughOf(sunk: number, fromMiddle: { x: number; y: number }): Step[] {
-  const at = (s: number, offset: number): Step => ({ offset, scale: String(s), translate: `${(fromMiddle.x * (1 - s)).toFixed(2)}px ${(fromMiddle.y * (1 - s)).toFixed(2)}px`, easing: 'cubic-bezier(.35, 0, .25, 1)' });
-  return [at(sunk, 0), at(PAST, 0.58), at(1, 1)];
-}
+/** Into Focus: the page grows out of its card until it is the stage, as wide as `stage`. Laid out there already, it starts small, where its card was. */
+export const growOf = (c: Held, stage: number): Step[] => {
+  const k = c.w / stage, at = { ...c, s: k, fx: 0 };
+  return [{ translate: `${c.x}px ${c.y}px`, scale: String(k), clipPath: clip(at) }, { translate: '0px 0px', scale: '1', clipPath: 'inset(0px 0px 0px 0px round 0px)' }];
+};
+/** Out of it: laid out in its card again (`wide`, the page's own width there), it starts as wide as the stage. */
+export const shrinkOf = (c: Held, stage: number, wide: number): Step[] => {
+  const k = stage / (wide * c.s);
+  return [{ translate: `${(-c.x - k * c.fx).toFixed(1)}px ${-c.y}px`, scale: String(k), clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { translate: '0px 0px', scale: '1', clipPath: clip(c) }];
+};
