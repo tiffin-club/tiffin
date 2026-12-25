@@ -115,5 +115,7 @@ test('the page behind the curtain is a still one, on every scenario: what is mea
 
 test('the signed-out check and the iPhone classes keep the real Lounge: no page is stood in for there', () => {
   const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /\.route\(/);
+  // The one route it has passes every call on, with the version of the app asked for.
+  assert.equal(src.match(/\.route\(/g).length, 1);
+  assert.doesNotMatch(src, /\.fulfill\(/);
 });

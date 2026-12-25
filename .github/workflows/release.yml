@@ -104,6 +104,10 @@ jobs:
       # disconnected, a page that asks for a password or sends things out. Before staging and before production.
       - name: What must be refused is refused
         run: node tests/safety.e2e.mjs
+      # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
+      - name: The gates judge as they should
+        if: env.TARGET == 'production'
+        run: npm run gate:fixtures
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
       - name: The runs, looks and views queues exist
         run: |
@@ -144,9 +148,18 @@ jobs:
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
       # Gradual (scripts/gradual.mjs): the new version gets a few percent, is asked for directly, and only then goes to everyone;
+      # production's goes by 10, 50 and 100, and at each step its screens are opened on a phone and a laptop and kept;
       # if it answers 5xx or not with this commit, at either step, the old version is put back on 100% and the release fails.
       - name: Deploy
-        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+        env:
+          LOOK_DIR: steps
+        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app --steps 10,50 --look' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+      - uses: actions/upload-artifact@v4
+        if: always() && env.TARGET == 'production'
+        with:
+          name: production-steps
+          path: app-shell/steps
+          if-no-files-found: ignore
       - name: The host answers with this commit
         run: |
           HOST=${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }}

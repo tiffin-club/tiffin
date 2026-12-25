@@ -58,6 +58,20 @@ describe('a release', () => {
     expect(await release(o, c.io)).toMatchObject({ outcome: 'rolled-back' });
     expect(c.live()).toEqual([{ version_id: OLD, percentage: 100 }]);
   });
+  it('goes by the shares it is given, looked at on each and on the whole, and back at the first that is not right', async () => {
+    const steps = { ...o, steps: [10, 50], look: true }, shares = (c: ReturnType<typeof cloud>) => c.calls.filter((a) => a[1] === 'deploy').map((a) => a.filter((x) => x.includes('@')).join(' '));
+    const c = cloud(good), seen: unknown[] = [];
+    c.io.look = (host, version, share) => { seen.push([version, share]); return { ok: true }; };
+    expect(await release(steps, c.io)).toMatchObject({ outcome: 'released' });
+    expect(shares(c)).toEqual([`${NEW}@10% ${OLD}@90%`, `${NEW}@50% ${OLD}@50%`]);
+    expect(seen).toEqual([[`tiffin-staging="${NEW}"`, 10], [`tiffin-staging="${NEW}"`, 50], [null, 100]]);
+    for (const at of [10, 50, 100]) {
+      const d = cloud(good);
+      d.io.look = (_h, _v, share) => (share === at ? { ok: false, why: 'blank' } : { ok: true });
+      expect(await release(steps, d.io)).toMatchObject({ outcome: 'rolled-back', why: 'blank' });
+      expect(d.live()).toEqual([{ version_id: OLD, percentage: 100 }]);
+    }
+  });
   it('in a drill, goes back even when the canary passed', async () => {
     const c = cloud(good);
     expect(await release({ ...o, drill: true }, c.io)).toMatchObject({ outcome: 'drilled', old: OLD });
@@ -73,7 +87,7 @@ describe('a release', () => {
 describe('the release workflow', () => {
   const release = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
   it('ships staging, production and hermes through the gradual script, never a bare deploy', () => {
-    expect(release).toContain('node scripts/gradual.mjs ${{ env.TARGET == \'staging\' && \'--env staging --worker tiffin-staging\' || \'--worker tiffin-app\' }}');
+    expect(release).toContain('node scripts/gradual.mjs ${{ env.TARGET == \'staging\' && \'--env staging --worker tiffin-staging\' || \'--worker tiffin-app --steps 10,50 --look\' }}');
     expect(release).toContain('node scripts/gradual.mjs --env hermes --worker tiffin-hermes --host https://hermes.tiffin.club');
     expect(release).not.toMatch(/^\s+(run: )?npx wrangler deploy (\$\{\{|--env hermes)/m);
   });

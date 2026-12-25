@@ -6,6 +6,8 @@ import { judgeCalls, judgeLounge, judgePrivate, SIZES } from './signed-out.mjs';
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: true, signIns: 0 }), []);
   assert.equal(judgeLounge({ shut: 'private', lit: 'Lounge', playing: false, signIns: 1 }).length, 3);
+  // A Lounge with no work yet has none to play.
+  assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: false, signIns: 0 }, 0), []);
 });
 
 test("a private page's link signed out: its own card, no tab lit, nothing behind, one sign-in", () => {
@@ -32,5 +34,5 @@ test('P0-3: a Lounge page\'s calls signed out answer no 4xx, at the audit\'s two
 
 test('the Lounge pages count only their own calls, not the private link\'s deliberate 403', () => {
   const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
-  assert.match(src, /bad\.length = 0;\n\s*const feed = await/);
+  assert.match(src, /bad\.length = 0;\n\s*\}\n[^\n]*\n\s*for \(const \[i, pid\] of ids/);
 });
