@@ -139,10 +139,15 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   await hold(db, 'oreq:' + askId, ask, ASK_S);
   const person = await personOf(request, db);
   if (!person) {
-    // Signed out: sign in to tiffin the usual way, then come back to this request (held for this device).
+    // Signed out: on to Google, then back to this request (held for this device). Tapping Connect in the app was the asking
+    // (owner 2026-12-25); tiffin's own page stands only where Google did not finish, so it never sends anyone round in a ring.
     const { device, set } = deviceCookie(request);
     await hold(db, 'then:' + device, '/oauth/authorize?ask=' + askId, ASK_S);
-    return signInPage(set, undefined, undefined, q.get('auth_error'));
+    const failed = q.get('auth_error');
+    if (failed) return signInPage(set, undefined, undefined, failed);
+    const on = to('/auth/google/start');
+    for (const c of set) on.headers.append('set-cookie', c);
+    return on;
   }
   return consent(db, askId, ask, person);
 }
