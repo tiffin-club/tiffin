@@ -66,7 +66,7 @@ cd ../staging-shell && wrangler deploy
 
 **Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
 
-**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, switched on only where `env.PLACE === 'hermes'` (`wrangler.toml` `[env.hermes]`), and a test shows it off on staging.
+**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, in the whole app that Hermes alone runs (`app-shell/src/worker.ts`); staging and production run the core (`app-shell/src/core.ts`), and `app-shell/tests/core.test.ts` holds that nothing of it is in there.
 
 ## Infra / ERD (do not tangle)
 

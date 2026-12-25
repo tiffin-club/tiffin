@@ -12,9 +12,10 @@ import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
 import type { LookFile } from '../make/box.js';
 import { TEST_DOMAIN } from '../gate.js';
+import { DARK_NAME } from './shots.js';
 import { bytesOf, keepShot, versionsOf } from './versions.js';
 
-export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
+export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string }
 export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
 
 /** Pages shot in one tick, one after another in one box (the box's name picks its container): each one load, a few seconds.
@@ -36,6 +37,11 @@ export const COVER_NAME = 'tiffin-front.jpg';
 /** The names tiffin's covers had before: with no box (look-front), then at 6 s, the back of a page that tells on (front-focus,
  *  KINETIC ZERO). Shot again, a few a tick. A name an uploader chose is never one of them. */
 export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
+/** Puts a front tiffin shot as the page's cover. The one a dark phone was shown is of the screen before, so it goes: the clock
+ *  shoots it again where it does (dark.ts), and this one answers for both until then. */
+export const putFront = async (r2: R2Bucket, id: string, front: Uint8Array): Promise<void> => {
+  await Promise.all([r2.put(`pages/${id}/assets/${COVER_NAME}`, front, { httpMetadata: { contentType: 'image/jpeg' } }), r2.delete(`pages/${id}/assets/${DARK_NAME}`)]);
+};
 /** A cover tiffin shot (or none yet): shot again when the page's first screen changes; any other name is the uploader's and stays. */
 export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
@@ -108,7 +114,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
       done.failed.push(id); await failed(db, id, FAILED_S, now);
       stop = true; continue;
     }
-    await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+    await putFront(r2, id, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)));
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
     done.shot.push(id);
   }
@@ -157,7 +163,7 @@ export async function coverNow(env: CoversEnv, id: string): Promise<boolean> {
   if (!html) return false;
   const front = await frontOf(env, 'covers', inFocusBox(html), await filesOf(env.R2, id), COVER_MS).catch(() => null);
   if (!front) return false;
-  await env.R2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  await putFront(env.R2, id, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)));
   await env.DB.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, id).run();
   return true;
 }

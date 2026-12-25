@@ -107,7 +107,7 @@ describe('a tick\'s job', () => {
     const sent: unknown[] = [], waits: Promise<unknown>[] = [];
     vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
     try {
-      await worker.scheduled({} as ScheduledController, { DB: w.db, RUNS: { send: async (m: unknown) => { sent.push(m); } }, ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
+      await worker.scheduled({} as ScheduledController, { DB: w.db, ANTHROPIC_API_KEY: 'x', RUNS: { send: async (m: unknown) => { sent.push(m); } }, ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
       await Promise.all(waits);
     } finally { vi.unstubAllGlobals(); }
     expect(logs).toContain(JSON.stringify({ event: 'tick.skipped', job: 'keep' }));

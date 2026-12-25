@@ -4,7 +4,7 @@ import { verdictOf } from '../make/verdict.js';
 import type { MeterEnv } from '../make/meter.js';
 import { lookBeat } from '../beat/beat.js';
 import { landNext } from './bundle.js';
-import { COVER_NAME, filesOf } from './covers.js';
+import { COVER_NAME, filesOf, putFront } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
 import { recordGate } from './meta.js';
 
@@ -154,7 +154,7 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   if (lands) { await db.prepare('UPDATE page_checks SET next = NULL WHERE page_id = ? AND at = ?').bind(page, ask.at).run(); await dropNext(r2, page, ask.next!); }
   // The first screen this look shot is its cover, where it has none.
   if (seen.card && !ask.next && !(await db.prepare('SELECT cover FROM pages WHERE id = ?').bind(page).first<{ cover: string | null }>())?.cover) {
-    await r2.put(`pages/${page}/assets/${COVER_NAME}`, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+    await putFront(r2, page, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)));
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, page).run();
   }
   if (state === 'waiting') return { state, next };

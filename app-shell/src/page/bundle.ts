@@ -3,7 +3,7 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
-import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
+import { COVER_NAME, coverNow, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
@@ -745,7 +745,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
   await keepNow(env, was, prev);
   const ours = !u.coverGiven && shotByTiffin(u.cover);
-  if (ours && u.card) { await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } }); u = { ...u, cover: COVER_NAME }; }
+  if (ours && u.card) { await putFront(env.R2, id, Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0))); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
@@ -842,7 +842,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   await keepNow(env, row, now0);
   // The picture tiffin shot of it then is its picture again.
   const shot = shotByTiffin(v.cover) && v.shot ? await bytesOf(env.R2, id, 'assets/' + COVER_NAME, v.shot, now0) : null;
-  if (shot) { await env.R2.put(key(id, 'assets/' + COVER_NAME), await shot.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } }); v.cover = COVER_NAME; }
+  if (shot) { await putFront(env.R2, id, new Uint8Array(await shot.arrayBuffer())); v.cover = COVER_NAME; }
   const now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),

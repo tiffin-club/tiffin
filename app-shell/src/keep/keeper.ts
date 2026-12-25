@@ -44,13 +44,13 @@ const HOLD_MS = 20 * 60_000, WAIT_MS = 3 * 3600_000, PER_TICK = 5;
 /** The breaker: this many keepings in a row failed, and the tiffin is left alone for REST_MS from the last one. */
 export const TRIPS = 3, REST_MS = 24 * 3600_000;
 
-/** The tiffins due: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
-export async function dueTiffins(db: D1Database, now: number, limit = PER_TICK): Promise<{ id: string; person: string; place: string }[]> {
-  return (await db.prepare(`SELECT id, person_id AS person, place FROM tracks WHERE upkeep IS NOT NULL
+/** The tiffins due, of the one place where it is named: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
+export async function dueTiffins(db: D1Database, now: number, place: string | null = null, limit = PER_TICK): Promise<{ id: string; person: string; place: string }[]> {
+  return (await db.prepare(`SELECT id, person_id AS person, place FROM tracks WHERE upkeep IS NOT NULL AND place = COALESCE(?, place)
       AND (kept_at IS NULL OR kept_at + (CASE cadence WHEN 'weekly' THEN 604800000 ELSE 86400000 END) <= ?)
       AND NOT ((SELECT COUNT(*) FROM (SELECT state FROM runs WHERE track_id = tracks.id AND kind = 'keep' ORDER BY started_at DESC LIMIT ${TRIPS}) WHERE state = 'failed') = ${TRIPS}
         AND (SELECT MAX(COALESCE(ended_at, started_at)) FROM runs WHERE track_id = tracks.id AND kind = 'keep') > ?)
-    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, now - REST_MS, limit).all<{ id: string; person: string; place: string }>()).results;
+    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(place, now, now - REST_MS, limit).all<{ id: string; person: string; place: string }>()).results;
 }
 
 /** Takes the keeping of a tiffin until `until`, or false when another run holds it. */
@@ -188,7 +188,7 @@ export async function keepDue(env: KeepEnv, now = Date.now(), deps: { rails?: (p
   if (!env.DB || !env.R2) return [];
   const store = { ...env, DB: env.DB, R2: env.R2 };
   const out: Kept[] = [];
-  for (const due of await dueTiffins(env.DB, now)) {
+  for (const due of await dueTiffins(env.DB, now, env.PLACE ?? null)) {
     out.push(await keepTiffin(store, due, await (deps.rails ?? ((p) => railsOf(env, p)))(due.person), deps.get ?? fetch, now));
   }
   return out;
@@ -202,7 +202,7 @@ export async function keepDue(env: KeepEnv, now = Date.now(), deps: { rails?: (p
 export async function queueDue(env: KeepEnv & RunsEnv, now = Date.now()): Promise<string[]> {
   if (!env.DB || !env.RUNS) return [];
   const rules = await rulesOf(KEEP), sent: string[] = [];
-  for (const due of await dueTiffins(env.DB, now)) {
+  for (const due of await dueTiffins(env.DB, now, env.PLACE ?? null)) {
     if (await env.DB.prepare('SELECT 1 FROM held WHERE key = ? AND expires_at >= ?').bind('keep:' + due.id, now).first()) continue;
     const { row, fresh } = await openRun(env.DB, { person: due.person, kind: 'keep', lock: 'keep:' + due.id, track: due.id, asked: {}, rules, release: env.RELEASE ?? null, place: due.place }, now);
     if (fresh && (await send(env, row))) sent.push(row.id);

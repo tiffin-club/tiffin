@@ -1,6 +1,7 @@
 name = "tiffin-app"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
-main = "src/worker.ts"
+# The core: uploading, checking, keeping, playing and passing on. Hermes alone runs the whole.
+main = "src/core.ts"
 compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
@@ -14,7 +15,7 @@ run_worker_first = true
 
 # Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: the test
 # sign-in is off. Released only by promoting what staging runs (release.yml).
-# The keeper's tick: tiffin's own agent keeps the tiffins due (src/keep/keeper.ts).
+# The clock's tick: covers, looks, versions, prints and the Trash (src/app.ts scheduled).
 [triggers]
 crons = ["*/30 * * * *"]
 
@@ -194,14 +195,16 @@ dead_letter_queue = "tiffin-views-staging-dlq"
 # data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs queue makes the runs asked for
 # here; the keeper's tick stays with staging, which keeps the same tiffins. Secrets as staging's.
 [env.hermes]
+main = "src/worker.ts"
 name = "tiffin-hermes"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
 vars = { APP_ORIGIN = "https://hermes.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
-# No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
-triggers = { crons = [] }
+# Its clock does its own work alone (src/worker.ts clock): staging's keeps the data the two share. A quarter past, so the two do
+# not ask for the browser at once.
+triggers = { crons = ["15,45 * * * *"] }
 
 [[env.hermes.ratelimits]]
 name = "LIVE_LIMIT"

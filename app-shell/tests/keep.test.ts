@@ -53,6 +53,8 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
   it('finds the tiffins due: agreed, and a cadence past the last keeping by anyone', async () => {
     const w = await world();
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([{ id: w.tiffin, person: 'p1', place: '' }]);
+    // A place that keeps its own asks for its own alone.
+    expect(await dueTiffins(w.shared.db, Date.now(), 'hermes')).toEqual([]);
     w.shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 2 * H, w.tiffin);
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([]);
     const n = await world(false);
@@ -128,9 +130,9 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     vi.stubGlobal('fetch', async (u: RequestInfo | URL) => { asked.push(String(u)); return new Response('', { status: 503 }); });
     const w = await world();
     const waits: Promise<unknown>[] = [];
-    await worker.scheduled({} as ScheduledController, { ...w.env, ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
+    await worker.scheduled({} as ScheduledController, { ...w.env, ANTHROPIC_API_KEY: 'x', ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
     await Promise.all(waits);
-    // No rail in this deployment: the keeping failed, and the tiffin waits before the next try.
+    // Its source did not answer: the keeping failed, and the tiffin waits before the next try.
     expect(w.shared.raw.prepare('SELECT key FROM held').all()).toEqual([{ key: 'keep:' + w.tiffin }]);
     // The beat ran on the same tick, and asked the web nothing.
     expect(asked.some((u) => u.startsWith('https://api.met.no/'))).toBe(false);

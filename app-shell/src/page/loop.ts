@@ -90,12 +90,12 @@ export async function loopOf(env: CSideEnv, html: string, files: readonly LookFi
 export interface Looped { made: string[]; still: string[]; failed: string[]; left: number; down?: string }
 
 /** Tries up to `n` Lounge pages with tiffin's own cover whose loop was not tried since they last changed, newest posted first. */
-export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket }, since = 0, n = LOOPS_PER_TICK, now = Date.now()): Promise<Looped> {
+export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket; PLACE?: string }, since = 0, n = LOOPS_PER_TICK, now = Date.now()): Promise<Looped> {
   const done: Looped = { made: [], still: [], failed: [], left: 0 };
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
-  const rows = (await db.prepare('SELECT id, updated_at FROM pages WHERE loop IS NULL AND cover = ? AND lounge_at >= ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND updated_at <= ? ORDER BY lounge_at DESC')
-    .bind(COVER_NAME, since, now - SETTLED_MS).all<{ id: string; updated_at: number }>()).results;
+  const rows = (await db.prepare('SELECT id, updated_at FROM pages WHERE loop IS NULL AND cover = ? AND lounge_at >= ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND updated_at <= ? AND place = COALESCE(?, place) ORDER BY lounge_at DESC')
+    .bind(COVER_NAME, since, now - SETTLED_MS, env.PLACE ?? null).all<{ id: string; updated_at: number }>()).results;
   for (const { id, updated_at } of rows) {
     if (await held(db, 'loop:' + id, now)) continue;
     if (done.down || done.made.length + done.still.length + done.failed.length >= n) { done.left++; continue; }

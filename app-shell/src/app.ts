@@ -91,7 +91,7 @@ export interface AppWorker {
 export interface More {
   /** Tools for the connector (src/connector/more.ts). */ tools?: readonly MoreTools[];
   /** Its own addresses; null for anything else. */ routes?(request: Request, env: Env): Promise<Response | null>;
-  /** What it does on the clock's tick. */ clock?(env: Env, ctx: ExecutionContext): void;
+  /** What it does on the clock's tick; a place on another's data does this alone (src/page/place.ts). */ clock?(env: Env, ctx: ExecutionContext): void;
   /** One run off the queue, acknowledged or tried again by it. */ run?(env: Env, m: Message<RunMsg>): Promise<void>;
 }
 
@@ -152,6 +152,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     /** The clock's tick (wrangler.toml triggers): what tiffin does for its pages on its own, then what the place adds. */
     async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
       env = metered(await tuned(env));
+      // Hermes stands on staging's data, which staging's clock keeps for both.
+      if (env.PLACE) { more.clock?.(env, ctx); return; }
       // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
       if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
       // The talk is kept 30 days (src/model/lines.ts).
