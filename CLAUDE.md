@@ -138,7 +138,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `tools/sound/` — `ingest-suno.mjs`: a sheet of sounds (one WAV) split, levelled and placed in `app-shell/web/public/sounds/`, and the catalog's `PRESENT` updated
 - `tools/mcp-doctor/` — the connector asked step by step by the official MCP client: `node tools/mcp-doctor/run.mjs --base <origin>`. Run it first when someone's AI app has no tiffin tools; their own app's side is `/mcp/doctor`
 - `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
-- `plugins/tiffin/` — source of the Claude plugin (tiffin MCP, make-page, see-it-play). People install it from the public `tiffin-club/tiffin-plugin`, which copies each release by itself; never edit it there. How: `plugins/tiffin/README.md`
+- `plugins/tiffin/` — source of the Claude plugin (tiffin MCP, make-page, see-it-play, the craft skills). People install it from the public `tiffin-club/tiffin-plugin`, which copies each release by itself; never edit it there. How: `plugins/tiffin/README.md`
 - `docs/HOST-TOPOLOGY.md`
 
 ## Relationship to Campsite

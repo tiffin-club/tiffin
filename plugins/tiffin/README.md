@@ -12,3 +12,8 @@ The source of the Claude Code plugin people install from the public repository
 
 What tiffin asks of a page, its tools and its limits are never written in a skill: they are on the MCP server
 (`app-shell/src/connector/frame.ts`), read live, so an install cannot be behind on them.
+
+The craft skills (`tiffin-craft-catalog`, `tiffin-sound-gemjam`, `tiffin-vfx-motion`, `tiffin-design-refs`) say the way to
+`find_capabilities` with kind `craft`. Their `references/catalog.json` and `NOTICE.md` are put in as the plugin is built, from
+`app-shell/craft`, so there is one copy to change. Every path in a skill is relative: the same folders load from a Claude Code
+plugin and from `.agents/skills/` (Antigravity).
