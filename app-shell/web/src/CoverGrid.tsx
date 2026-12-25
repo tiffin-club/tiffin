@@ -1,6 +1,6 @@
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { chaptersOf, type PageInfo, type Sheet } from './api.js';
-import { AROUND_UNDER, aroundOf, cardOf, CUT, dotsOf, gridOf } from './shelves.js';
+import { AROUND_UNDER, aroundOf, cardOf, CUT, dotsOf, gridOf, WALL_UNDER } from './shelves.js';
 import { faceOf } from './badge.js';
 import { backCloses } from './opener.js';
 import { Back, Find } from './icons.js';
@@ -13,11 +13,13 @@ import { Back, Find } from './icons.js';
 type Look = { look: CSSProperties; title?: string };
 export type Card = {
   key: string; name: string; label: string; faces: Look[]; go: () => void;
-  /** The day it was uploaded, beside its name: said on the first of each day (MineCovers.tsx). */
+  /** The day it was uploaded, under its name. */
   day?: string;
-  /** Said beside the name: how many it holds, or where Continue goes on. */
+  /** Said with the name: how many it holds, or where a tiffin begun goes on. */
   count?: string;
-  /** Continue's name: lays the whole tiffin out, where its picture plays one chapter. */
+  /** How far into it the person is, 0 to 1: a line under its picture. */
+  far?: number;
+  /** The name of a tiffin begun: lays the whole tiffin out, where its picture plays one chapter. */
   all?: () => void;
   /** A chapter laid out: not looked at yet, or the one left off. */
   unseen?: boolean; on?: boolean;
@@ -29,7 +31,7 @@ const Picture = ({ faces }: { faces: Look[] }): JSX.Element => faces.length === 
 const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const Face = ({ c }: { c: Card }): JSX.Element => c.all
-  ? <div className="cover">
+  ? <div className="cover" style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''}>
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
     <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
   </div>
@@ -96,7 +98,7 @@ export function Grid({ name, count, list, start, works = false, under = false, h
     ro.observe(el); return () => ro.disconnect();
   }, []);
   // The page keeps 12 px at each side, as the shelves do, and 4 above for the ring on a card.
-  const below = works ? 44 : 30, { cols, rows } = gridOf(size.w - 24, size.h - 4, list.length, below);
+  const below = works ? 44 : WALL_UNDER, { cols, rows } = gridOf(size.w - 24, size.h - 4, list.length, below);
   const around = beside && size.w ? aroundOf(size.w - 24, size.full - 4, list.length, beside.n) : null;
   const rowsOf = (n: number): string => `repeat(${n}, minmax(0, ${cardOf(size.w - 24, around!.cols, AROUND_UNDER)}px))`;
   const per = around ? list.length : cols * rows;

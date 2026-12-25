@@ -372,16 +372,17 @@ _Avoid_: persona, target, segment
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.
 A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
-all its chapters, first to latest, in Mine's place, the one left off marked. **Continue** shows the chapter left off (the one
-looked at last, never the newest one made) and plays it; its name lays the tiffin out.
+all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
+looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
+They stand on one wall that fills the screen and never scrolls, on a phone as on a computer: the first two cards wide and tall, the
+rest of one size, each with its day under its name and no name of a shelf over any (`web/src/shelves.ts` `wallOf`, `inOrder`): the latest
+upload day's, those begun, Received, every other one. With more than the wall holds, **All** opens every one, a page at a time.
 With room to spare (a tablet, a computer) a tiffin laid out fills the screen with the rest of Mine: its chapters twice as wide and
 tall, or in rows of their own over a line, and the other tiffins in every place left (`web/src/shelves.ts` `aroundOf`).
-There the shelves too stand on one wall of cards of one size that fills the screen, each shelf's name and each day over its first
-card; what a shelf holds past its share opens by its name (`wallOf`, `sharesOf`).
-Over the shelves stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,
-the whole stage of it with the shelves' edge under it. It is the latest chapter, two days old at the most and not looked at
+Over the wall stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,
+the whole stage of it with the wall's edge under it. It is the latest chapter, two days old at the most and not looked at
 yet; a tiffin they have looked into before leads first, then the newest. Seen and not opened, it gives its place to the next at
-the following visit (`web/src/shelves.ts` `leadOf`). Opened, it goes to its shelf. No word, dot or count says it is there.
+the following visit (`web/src/shelves.ts` `leadOf`). Opened, it goes to its place on the wall. No word, dot or count says it is there.
 _Avoid_: On demand, my feed, hero, banner, new
 
 **Living**:

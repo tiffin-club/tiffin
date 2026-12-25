@@ -1520,8 +1520,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pf-token .pf-code { display: block; padding: 4px 16px 12px; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; word-break: break-all; user-select: all; -webkit-user-select: all; }
 .pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }
 
-/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on shelves that go
-   sideways, never a scroll down; one picture plays, several are a tiffin that lays its chapters out. */
+/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on one
+   wall that never scrolls; one picture plays, several are a tiffin that lays its chapters out. */
 .covers { position: absolute; inset: 0; overflow: hidden; }
 .mscroll { height: 100%; }
 /* With a page just come (MineLead.tsx), Mine has two floors: that page, the whole stage of it less the shelves' edge, and the
@@ -1540,25 +1540,31 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mscroll[data-lead]:has(.card-live[data-focus]) { overflow: hidden; }
 .mlead:has(.card-live[data-focus]) { z-index: 8; }
 .mlead:has(.card-live[data-focus]) .mlead-page { clip-path: inset(0); }
-.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); box-sizing: border-box; padding-top: 14px; scroll-snap-align: end; }
-.mscroll[data-lead] .mfind { top: 1px; }
+.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); padding-top: 42px; scroll-snap-align: end; }
+.mscroll[data-lead] :is(.mfind, .mshelf-more) { top: 1px; }
 .mscroll[inert] { visibility: hidden; }
 /* Where nothing plays by itself and there is no picture, the page's name stands on its colour. */
 .mlead-title { display: none; position: absolute; left: 24px; right: 24px; bottom: calc(var(--edge) + 32px); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: break-word; }
 @media (prefers-reduced-motion: reduce) { .mlead-page { transition: none; } .mlead-title { display: block; } .card-live[data-focus] ~ .mlead-title { display: none; } }
-.mshelves { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
-/* A shelf takes its share of the screen, up to a tall card's height: with one or two left, they stand at the top. */
-.mshelf { flex: 1 1 0; max-height: 330px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.mshelves { position: relative; box-sizing: border-box; height: 100%; padding: calc(var(--safe-top) + 92px) 12px calc(var(--safe-bottom) + 16px); }
+/* One wall of cards that fills the screen (shelves.ts wallOf), the first of them two wide and two tall. */
+.mshelf { height: 100%; display: grid; align-content: start; gap: 10px; }
+.mshelf > .cover { min-width: 0; }
+.mshelf[data-big] > .cover:first-child { grid-area: span 2 / span 2; }
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
-.mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
-.mshelf-row::-webkit-scrollbar { display: none; }
-/* A shelf's row cuts what stands past it, so the keyboard's mark goes round the picture, inside its edge. */
-.mshelf-row :is(.cover, .cover-play):focus-visible { outline: none; }
-.mshelf-row :is(.cover, .cover-play):focus-visible .cover-face { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
-   tall without moving the shelf's line. */
-.mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }
-/* Looking for a work: the glass stands on the first shelf's line, and its field takes a grid's name's place. */
+/* A tiffin's name on two lines, and under it its day and how many it holds. */
+:is(.mshelf, .mgrid:not([data-works])) .cover .cover-tag { height: 54px; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; }
+:is(.mshelf, .mgrid:not([data-works])) .cover-name { flex: 1 0 100%; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+:is(.mshelf, .mgrid:not([data-works])) .cover .cover-n { margin-left: auto; }
+/* Beside a tiffin's chapters, a name on one line and how many: no day. */
+.mgrid[data-works] .cover-day { display: none; }
+/* How far into it the person is: a line under its picture, never over it. */
+.cover[data-far] { position: relative; }
+.cover[data-far] .cover-all::before { content: ''; position: absolute; top: -5px; left: 4px; right: 4px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(var(--far) * 100%), var(--line) 0); }
+/* P1-8: with more than the wall holds, every one opens as a grid of pages (CoverGrid.tsx Grid). The button is 44 px tall
+   without moving the wall's line. */
+.mshelf-more { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); left: 4px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+/* Looking for a work: the glass stands on All's line, and its field takes a grid's name's place. */
 .mfind { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); }
 .mgrid-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .mgrid-find svg { flex: none; color: var(--t3); }
@@ -1593,16 +1599,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .28); transition: background-color .2s cubic-bezier(0.22, 1, 0.36, 1); }
 .mgrid-dots [aria-current] i { width: 18px; background: rgb(var(--ink) / .85); }
 @media (prefers-reduced-motion: reduce) { .mgrid-dots i { transition: none; } }
-/* min-width 0: a long name is cut with an ellipsis; without it the name set the card's width, and its picture lost the shape. */
-.mshelf-row > .cover { flex: none; box-sizing: border-box; height: 100%; padding-bottom: 8px; min-width: 0; aspect-ratio: 0.7; scroll-snap-align: start; }
-/* With room to spare: the three on one wall (shelves.ts wallOf), each shelf's name and each day over its first card. */
-.mshelves[data-wall] { display: grid; box-sizing: border-box; align-content: start; gap: 10px; padding-inline: 12px; }
-[data-wall] > .mshelf { display: contents; }
-.mwall-card { min-width: 0; min-height: 0; display: grid; grid-template-rows: 18px minmax(0, 1fr); gap: 6px; }
-.mwall-card > .cover { min-width: 0; }
-.mwall-top { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; white-space: nowrap; }
-.mwall-top .mshelf-name { padding: 0; }
-@media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
 .cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }
