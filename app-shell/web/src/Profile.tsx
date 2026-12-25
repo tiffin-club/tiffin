@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
-import { api, type Cover, type HermesView, type Marks, type Me } from './api.js';
-import { inkOn } from './badge.js';
+import { api, feed, type Cover, type HermesView, type Marks, type Me, type PageInfo } from './api.js';
+import { faceOf } from './badge.js';
+import { type Card, Face } from './CoverGrid.js';
 import { HermesMark } from './HermesMark.js';
 import { HermesConnect } from './HermesConnect.js';
 import { Plugins } from './Plugins.js';
@@ -9,7 +10,7 @@ import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
-import { Chapters, GoogleG, Heart, Hide, Star, Trash as TrashIcon } from './icons.js';
+import { GoogleG, Hide, Settings, Trash as TrashIcon } from './icons.js';
 import { Hidden } from './Hidden.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
@@ -18,15 +19,18 @@ import { appsLine } from './appsline.js';
 import { backCloses } from './opener.js';
 
 /*
- * Settings, as campsite.ing has them ("동물빼고 다 가지고와", everything but the animals), ported from
- * Campsite's Profile.tsx: who you are here, what you kept, your tiffins, how the app looks, the AI apps (and Hermes on
- * hermes.tiffin.club), then the papers and the way out. One page; each opens inside it and Back returns.
- * Signed out, it is the same page with what needs a person left out, and the way in on top: You is a door either way. Every row is real. State is carried by shape (a switch, a filled pill, a dimmed row), not by sentences; every change
- * is saved as it is made, the screen first.
+ * The person and their works: who they are here, then Mine, Favorites and Liked, the first six of each as cards and the rest one tap
+ * away (Mine in its own place, the others in a page of this one). What can be set stands behind the button at the top right: the
+ * AI apps (and Hermes on hermes.tiffin.club), the journal, what was put away, how the app looks, then the papers and the way out.
+ * Each page opens inside it and Back returns the way it came. Signed out there is no person and no work to show: it is the
+ * settings that need no one, with the way in on top. State is carried by shape (a switch, a filled pill), not by sentences; every
+ * change is saved as it is made, the screen first.
  */
-type Page = 'main' | 'apps' | 'plugins' | 'hermes' | 'appearance' | 'tiffins' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
-const TITLE: Record<Page, string> = { main: 'Profile', apps: 'AI apps', plugins: 'Plugins', hermes: 'Hermes', appearance: 'Look & Tone', tiffins: 'Mine', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
-export type Shelf = 'like' | 'favorite' | 'mine';
+type Page = 'main' | 'settings' | Kept | 'apps' | 'plugins' | 'hermes' | 'appearance' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Profile', settings: 'Settings', favorite: 'Favorites', like: 'Liked', apps: 'AI apps', plugins: 'Plugins', hermes: 'Hermes', appearance: 'Look & Tone', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
+type Kept = 'like' | 'favorite';
+/** The cards a shelf shows before the rest is a tap away: two rows on a phone, one on a wide screen. */
+const FIRST = 6;
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 const CHEVRON = <svg {...I} className="pf-chev"><path d="M9 5l7 7-7 7" /></svg>;
@@ -35,7 +39,6 @@ const PENCIL = <svg {...I} width={14} height={14} className="pf-chev"><path d="M
 const CHECK = <svg {...I} width={18} height={18} strokeWidth={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;
 const COPY = <svg {...I} width={16} height={16}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
-const MINE = <svg {...I} width={20} height={20}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9 9h6M9 13h6" /></svg>;
 
 /** A square photo, small: what the server keeps (src/account/profile.ts). */
 async function squarePhoto(file: File): Promise<Blob> {
@@ -52,8 +55,12 @@ export interface ProfileProps {
   start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
-  onBack: () => void; onOpen: (s: Shelf) => void; onNewTiffin: () => void;
-  /** Mine's covers, as Mine shows them (P1-9): Profile's Mine counts and lists the same, and a row plays as a cover does. */
+  onBack: () => void;
+  /** Mine itself, and a work played along the shelf it stands in. */
+  onMine: () => void; onOpen: (line: PageInfo[], id: string) => void;
+  /** Nothing of theirs yet: the way to connect the agents that upload. */
+  onConnect: () => void;
+  /** Mine's covers, as Mine shows them (P1-9): Profile's Mine counts and shows the same, and a card plays as a cover does. */
   covers: Cover[]; onCover: (c: Cover) => void;
   /** A page shown in Mine again from Profile → Hidden: Mine's covers are fetched again. */
   onMineChanged: () => void;
@@ -72,37 +79,53 @@ export function Profile(p: ProfileProps): JSX.Element {
   const [look, setLook] = useState<Look>(currentLook);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
-    if (page !== 'main' || !person) return;
+    if (page !== 'settings' || !person) return;
     let on = true;
     void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>)
       .then((c) => { if (on) setApps([...new Set(c.apps.filter((a) => a.live).map((a) => a.name))]); }, () => undefined);
     return () => { on = false; };
   }, [page, person?.email]);
-  const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
+  // The works kept, asked for once the page is open; until they come their places stand.
+  const [kept, setKept] = useState<Partial<Record<Kept, PageInfo[]>>>({});
+  useEffect(() => {
+    if (!person) return;
+    let on = true;
+    for (const k of ['favorite', 'like'] as const) if (p.marks[k].length) void feed(k).then((ps) => { if (on) setKept((was) => ({ ...was, [k]: ps })); }, () => undefined);
+    return () => { on = false; };
+  }, [person?.email]);
+  const up: Page = page === 'settings' || page === 'favorite' || page === 'like' || !person ? 'main' : 'settings';
+  const back = (): void => (page === 'main' ? p.onBack() : setPage(up));
   // Escape and the system's back go the way of the button in its head: out of a page of it, then out of it (review 12-23: Escape did nothing, and back left the site).
   const backNow = useRef(back); backNow.current = back;
   useEffect(() => backCloses(p.onBack), []);
-  useEffect(() => (page === 'main' ? undefined : backCloses(() => setPage('main'))), [page]);
+  useEffect(() => (page === 'main' ? undefined : backCloses(() => setPage(up))), [page]);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.defaultPrevented) backNow.current(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
-  const coverRow = (c: Cover): JSX.Element => <button key={c.tr} className="tap pf-row" type="button" onClick={() => p.onCover(c)}>
-    <span className="pf-disc" style={c.cover ? { backgroundImage: `url("${c.cover}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } : { background: c.color, color: inkOn(c.color) }}>{c.cover ? '' : c.subject.slice(0, 1)}</span>
-    <span className="pf-label">{c.subject}</span><span className="pf-val">{c.count}</span>{CHEVRON}</button>;
-  const newTiffin = <button className="tap pf-row" type="button" onClick={p.onNewTiffin}><span className="pf-disc pf-plus">{PLUS}</span><span className="pf-label">New tiffin</span></button>;
+  const mine = [...p.covers].sort((a, b) => b.latest - a.latest).map((c): Card => ({ key: c.tr, name: c.subject, label: c.count > 1 ? `${c.subject}, ${c.count} chapters` : c.subject, ...(c.count > 1 ? { count: `${c.count}` } : {}), faces: [faceOf(c, c.subject)], go: () => p.onCover(c) }));
+  const works = (k: Kept): (Card | null)[] => kept[k]?.map((w): Card => ({ key: w.id, name: w.title, label: w.title, faces: [faceOf(w, w.title)], go: () => p.onOpen(kept[k]!, w.id) })) ?? p.marks[k].map(() => null);
+  const main = page === 'main' && person, settings = page === 'settings' || (page === 'main' && !person);
 
   const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
   return <div className="pf" role="dialog" aria-label={title}>
     <div className="pf-head">
       <button className="tap" type="button" aria-label="Back" onClick={back}><svg {...I} width={18} height={18}><path d="M15 5l-7 7 7 7" /></svg></button>
       <h1>{title}</h1>
+      {main && <button className="tap pf-set" type="button" aria-label="Settings" onClick={() => setPage('settings')}><Settings /></button>}
     </div>
-    <div className="pf-body" key={page}>
-      {page === 'main' && <>
-        {person ? <Account me={person} onChanged={p.onChanged} onSay={p.onSay} />
-          : (p.me.google || p.me.test) && <div className="pf-group">
+    <div className="pf-body" key={page} data-works={main || page === 'favorite' || page === 'like' ? '' : undefined}>
+      {main && <>
+        <Account me={person} onChanged={p.onChanged} onSay={p.onSay} />
+        <Shelf name="Mine" n={mine.length} list={mine} onAll={p.onMine}>
+          {!mine.length && <button className="cover pf-none tap" type="button" onClick={p.onConnect}><i className="cover-face">Connect</i></button>}
+        </Shelf>
+        {(['favorite', 'like'] as const).map((k) => { const list = works(k); return list.length > 0 && <Shelf key={k} name={TITLE[k]} n={list.length} list={list} onAll={() => setPage(k)} />; })}
+      </>}
+      {(page === 'favorite' || page === 'like') && <Works list={works(page)} />}
+      {settings && <>
+        {!person && (p.me.google || p.me.test) && <div className="pf-group">
             {p.me.google && <Row icon={<GoogleG />} label="Continue with Google" chevron={false} onClick={() => location.assign('/auth/google/start')} />}
             {p.me.test && <Row label="Continue as a test person" chevron={false} onClick={p.onTest} />}
           </div>}
@@ -127,9 +150,6 @@ export function Profile(p: ProfileProps): JSX.Element {
         {person && <section className="pf-sec settings-tiffins">
           <h2>My Tiffins</h2>
           <div className="pf-group">
-            <Row icon={MINE} label="Mine" value={p.covers.length} onClick={() => setPage('tiffins')} />
-            <Row icon={<Star size={20} />} label="Favorites" value={p.marks.favorite.length} empty={!p.marks.favorite.length} onClick={() => p.onOpen('favorite')} />
-            <Row icon={<Heart size={20} />} label="Liked" value={p.marks.like.length} empty={!p.marks.like.length} onClick={() => p.onOpen('like')} />
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
             <Row icon={<Hide />} label="Hidden" onClick={() => setPage('hidden')} />
             {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
@@ -174,13 +194,6 @@ export function Profile(p: ProfileProps): JSX.Element {
       {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
         <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
       </section>}
-      {page === 'tiffins' && <>
-        {Boolean(p.covers.length) && <div className="pf-group"><Row icon={MINE} label="All pages" onClick={() => p.onOpen('mine')} /></div>}
-        <div className="pf-group" aria-label="Tiffins">
-          {p.covers.map(coverRow)}
-          {newTiffin}
-        </div>
-      </>}
       {page === 'apps' && <Linkup />}
       {page === 'plugins' && <Plugins hermes={p.hermes} onHermes={() => setPage('hermes')} />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
@@ -212,14 +225,29 @@ function HermesPage({ hermes, onOff, link, onSeated }: { hermes: HermesView | nu
   </>;
 }
 
-/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. An `empty` one leads nowhere: no chevron, no press. */
-function Row({ icon, label, value, onClick, href, empty, red, chevron = true }: { icon?: ReactNode; label: string; value?: string | number; onClick?: () => void; href?: string; empty?: boolean; red?: boolean; chevron?: boolean }): JSX.Element {
+/** Works as cards, in rows. Null: a card's place, until it comes. */
+const Works = ({ list, children }: { list: (Card | null)[]; children?: ReactNode }): JSX.Element => <div className="pf-works">
+  {list.map((c, i) => (c ? <Face key={c.key} c={c} /> : <span key={i} className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>))}
+  {children}
+</div>;
+
+/** One shelf: its name and how many, and the first of them. Its name leads to all of them where there are more. */
+function Shelf({ name, n, list, onAll, children }: { name: string; n: number; list: (Card | null)[]; onAll: () => void; children?: ReactNode }): JSX.Element {
+  const inner = <>{name}{n > 0 && <span className="cover-n">{n}</span>}</>;
+  return <section className="pf-shelf" aria-label={name}>
+    <h2>{n > FIRST ? <button className="tap" type="button" onClick={onAll}>{inner}{CHEVRON}</button> : inner}</h2>
+    <Works list={list.slice(0, FIRST)}>{children}</Works>
+  </section>;
+}
+
+/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */
+function Row({ icon, label, value, onClick, href, red, chevron = true }: { icon?: ReactNode; label: string; value?: string | number; onClick?: () => void; href?: string; red?: boolean; chevron?: boolean }): JSX.Element {
   const inner = <>{icon}<span className="pf-label">{label}</span>
     {value !== undefined && value !== '' && <span className="pf-val">{value}</span>}
-    {href ? OUT : chevron && !empty && CHEVRON}</>;
+    {href ? OUT : chevron && CHEVRON}</>;
   return href
     ? <a className="tap pf-row" href={href} target="_blank" rel="noopener">{inner}</a>
-    : <button className="tap pf-row" type="button" disabled={empty} data-empty={empty || undefined} data-red={red || undefined} onClick={onClick}>{inner}</button>;
+    : <button className="tap pf-row" type="button" data-red={red || undefined} onClick={onClick}>{inner}</button>;
 }
 
 /**

@@ -46,6 +46,8 @@ export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="1
 /** Export: an arrow down onto a tray. */
 export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
+/** Two sliders: what can be set. */
+export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;
 export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
 export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
 export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;

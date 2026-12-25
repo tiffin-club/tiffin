@@ -33,6 +33,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    work and the header has a place of its own: nothing of the app's lies over a work. `⋯`, or a quick tap, brings up its rail at its picture's edge.
 2. **Go to their own.** Only the header's Lounge and Mine turn the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
+   The person's picture, at the right, opens the page of the person and their works: Mine, Favorites and Liked, six cards of each, a
+   shelf's name leading to the rest. What can be set is behind the button at its top right; Escape and back go one step.
    Mine is one screen, and nothing on it scrolls down (12-25). Grouped by their agent it is boards of one size (`Boards.tsx`): a cover
    plays or lays out, a board's name opens the board; more boards than fit are a page beside, by a sweep, a button a page or the
    arrow keys. Not grouped it is one wall of cards of one size. All, at its top left, opens every one, a page at a time; Ask my agent
