@@ -59,6 +59,10 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      in Focus, whether the page waits for where the person is, roughly or exactly (navigator.geolocation). Once the person says
  *                      yes to this page the app answers {tiffin:'device', of, on:true}, then {of, fix} as they move, {of, error} by the browser's
  *                      own number, and {of, off:true} for a no (web/src/phone.ts, web/src/consent.ts).
+ *   'device', doc, of: 'camera' | 'mic', on, facing
+ *                      in Focus, whether the page waits for the camera (getUserMedia) or for how loud it is (tiffin.hear). Once the person says yes
+ *                      the app answers {of:'camera', frame}, a picture, and the next only after {of:'camera', got:true}; {of:'mic', heard:{level,
+ *                      bands}}, never the sound; and {of, off:true} for a no (web/src/phone.ts, web/src/senses.ts).
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.

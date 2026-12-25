@@ -1136,7 +1136,9 @@ describe('a page is touched, not only watched', () => {
     const code = [...read(here + 'src'), ...read(here + 'web/src')].filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.endsWith('bridge.gen.ts') && !f.endsWith('claude/files.ts') && !f.endsWith('connector/tools.ts'));
     // src/connector/tools.ts tells an agent what the open tools in its own session need: a list of facts, which imports, calls and runs nothing.
     expect(readFileSync(here + 'src/connector/tools.ts', 'utf8')).not.toMatch(/^\s*import\s|\brequire\(|\bfetch\(|=>\s*\{|\bfunction\b|\bnew [A-Z]/m);
-    expect(code.filter((f) => /ffmpeg|MediaRecorder|captureStream|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect(code.filter((f) => /ffmpeg|MediaRecorder|mp4-muxer|webm-muxer/i.test(readFileSync(f, 'utf8')))).toEqual([]);
+    // The bridge alone hands a page the camera as it is now, a live stream drawn picture by picture (Devices): nothing of it is recorded or kept.
+    expect(code.filter((f) => /captureStream/i.test(readFileSync(f, 'utf8')) && !f.endsWith('src/play/bridge.client.js'))).toEqual([]);
   });
 });
 

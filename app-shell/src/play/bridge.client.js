@@ -1182,6 +1182,8 @@
     share: typeof navigator.share === "function",
     vibrate: typeof navigator.vibrate === "function",
     geolocation: !!navigator.geolocation,
+    camera: !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function" && typeof HTMLCanvasElement.prototype.captureStream === "function",
+    microphone: !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function",
     clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
   };
   function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
@@ -1284,6 +1286,57 @@
       if (kept.push(s) === 1) tell();
       return Promise.resolve(s);
     } } });
+  })();
+  // The camera, by the browser's own name: getUserMedia({video}) gives a MediaStream drawn here from the pictures the app hands over one by
+  // one ({of:'camera', frame}, answered {got:true}); it stands still under a menu and goes on after. The last to ask says which way it
+  // looks. The sound is never given: tiffin.hear(fn) tells fn how loud it is and how that is spread, {level, bands}, or null for a no.
+  var hears = null;
+  (function() {
+    if (!has.camera && !has.microphone) return;
+    var eyes = [], ears = [], facing = "user", own = navigator.mediaDevices.getUserMedia;
+    function tellEye() { if (focused) say({ tiffin: "device", doc: DOC, of: "camera", on: eyes.length > 0, facing: facing }); }
+    function tellEar() { if (focused) say({ tiffin: "device", doc: DOC, of: "mic", on: ears.length > 0 }); }
+    function drop(y) { var i = eyes.indexOf(y); if (i >= 0) { eyes.splice(i, 1); if (!eyes.length) tellEye(); } }
+    function look(f) {
+      eyes.slice().forEach(function(y) {
+        if (y.c.width !== f.width || y.c.height !== f.height) { y.c.width = f.width; y.c.height = f.height; }
+        y.x.drawImage(f, 0, 0);
+        if (!y.done) return;
+        var s = y.c.captureStream(), t = s.getVideoTracks()[0], stop = t.stop.bind(t), done = y.done;
+        y.done = null;
+        y.end = function() { stop(); t.dispatchEvent(new Event("ended")); };
+        t.stop = function() { stop(); drop(y); };
+        done(s);
+      });
+      f.close();
+      say({ tiffin: "device", doc: DOC, of: "camera", got: true });
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data, was;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) { if (eyes.length) tellEye(); if (ears.length) tellEar(); }
+      if (d.tiffin !== "device") return;
+      if (d.of === "camera" && d.frame) look(d.frame);
+      else if (d.of === "camera" && d.off === true) { was = eyes; eyes = []; was.forEach(function(y) { if (y.done) y.no(refused()); else y.end(); }); }
+      else if (d.of === "mic" && d.heard) ears.slice().forEach(function(f) { f(d.heard); });
+      else if (d.of === "mic" && d.off === true) { was = ears; ears = []; was.forEach(function(f) { f(null); }); }
+    });
+    hears = function(f) {
+      var one = function(h) { f(h); };
+      if (ears.push(one) === 1) tellEar();
+      return function() { var i = ears.indexOf(one); if (i >= 0) { ears.splice(i, 1); if (!ears.length) tellEar(); } };
+    };
+    if (has.camera) navigator.mediaDevices.getUserMedia = function(o) {
+      if (!o || (!o.video && !o.audio)) return own.call(navigator.mediaDevices, o);
+      if (o.audio) return Promise.reject(new DOMException("A page is not given the sound: tiffin.hear(fn) tells how loud it is", "NotSupportedError"));
+      return new Promise(function(done, no) {
+        var m = o.video.facingMode, c = document.createElement("canvas");
+        m = m && typeof m === "object" && !Array.isArray(m) ? m.exact || m.ideal : m;
+        facing = [].concat(m)[0] === "environment" ? "environment" : "user";
+        eyes.push({ c: c, x: c.getContext("2d"), done: done, no: no });
+        tellEye();
+      });
+    };
   })();
   // Where the person is, by the browser's own names: 'near' as it comes, 'exact' where the page asks for high accuracy. The app asks the
   // person once for this page (web/src/PhoneAsk.tsx), and hears the phone while anyone here still waits or watches. A time limit runs from their yes.
@@ -1561,6 +1614,11 @@
       say({ tiffin: "ambience", mood: mood });
     },
     supports: supports,
+    hear: function(fn) {
+      if (typeof fn !== "function") return function() {};
+      if (!has.microphone) { setTimeout(function() { fn(null); }); return function() {}; }
+      return hears(fn);
+    },
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
     feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },

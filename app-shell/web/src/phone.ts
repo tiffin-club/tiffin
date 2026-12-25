@@ -3,12 +3,15 @@
  * a browser gives such a frame none of this, so the app holds it: for the one page played in Focus, while nothing covers it and
  * the app is in sight. Covered, paused or put away, it is turned off, and on again after; the next page, or the same page
  * loaded again, starts with nothing. The page asks with the browser's own names (src/play/bridge.client.js, Devices).
- * Where the person is, a page has only once they said yes to that page (consent.ts); while it has it, the app shows so.
+ * Where the person is, the camera and the microphone (senses.ts) a page has only once they said yes to that page (consent.ts);
+ * while it has them, the app shows so.
  * What is done once, sharing and copying, is done in the person's tap or not at all: a tap in the page's frame is the app's too.
  * The motion sensors are heard and not held, and have their own relay (sensors.ts).
  */
 import { buzzer } from './buzz.js';
 import { answers, type Answers, type Asked, type Who } from './consent.js';
+import { pageHears } from './sound/session.js';
+import type { Senses, Stream } from './heard.js';
 import { copiedOf, sharedOf, type Shared } from './share.js';
 
 type Heard = { addEventListener(type: string, f: () => void): void; removeEventListener(type: string, f: () => void): void };
@@ -21,31 +24,60 @@ export interface Phone {
     userActivation?: { isActive: boolean };
     share?(what: Shared): Promise<void>;
     canShare?(what: Shared): boolean;
+    mediaDevices?: { getUserMedia(what: object): Promise<Stream> };
     clipboard?: { writeText(text: string): Promise<void> };
     vibrate?(pattern: number[]): boolean;
     geolocation?: { watchPosition(yes: (p: Fix) => void, no: (e: { code: number }) => void, how: { enableHighAccuracy: boolean; maximumAge: number }): number; clearWatch(id: number): void };
   };
   performance: { now(): number };
+  /** How a stream is seen and heard (senses.ts). */
+  senses: Senses;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   matchMedia(query: string): { matches: boolean };
 }
 
-/** Turns one thing on and gives the way to turn it off. `lost`: the phone let it go by itself; `give`: what it tells the page. It throws where the phone would not. */
-type Turn = (phone: Phone, lost: () => void, give: (m: object) => void) => Promise<() => void>;
+/** Turns one thing on and gives the way to turn it off. `lost`: the phone let it go by itself; `give`: what it tells the page, done once
+ * the page says it took it. `how`: what the page asked for. It throws where the phone would not. */
+type Turn = (phone: Phone, lost: () => void, give: (m: object, hand?: unknown[]) => Promise<void>, how: Said) => Promise<() => void>;
 /** Where the person is, as they move. Roughly: two decimals, about a kilometre, told again only as that changes, and nothing else of the fix. */
 const where = (exact: boolean): Turn => async ({ navigator }, lost, give) => {
   const { geolocation } = navigator;
   if (!geolocation) throw new Error('no geolocation');
   let was = '';
   const id = geolocation.watchPosition(({ coords: c, timestamp }) => {
-    if (exact) { give({ fix: { timestamp, coords: { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy, altitude: c.altitude, altitudeAccuracy: c.altitudeAccuracy, heading: c.heading, speed: c.speed } } }); return; }
+    if (exact) { void give({ fix: { timestamp, coords: { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy, altitude: c.altitude, altitudeAccuracy: c.altitudeAccuracy, heading: c.heading, speed: c.speed } } }); return; }
     const latitude = Number(c.latitude.toFixed(2)), longitude = Number(c.longitude.toFixed(2)), at = `${latitude},${longitude}`;
     if (at === was) return;
-    was = at; give({ fix: { timestamp, coords: { latitude, longitude, accuracy: Math.max(1000, Math.ceil(c.accuracy / 1000) * 1000), altitude: null, altitudeAccuracy: null, heading: null, speed: null } } });
-  }, (e) => { if (e.code === 1) lost(); else give({ error: e.code }); }, { enableHighAccuracy: exact, maximumAge: exact ? 0 : 600_000 });
+    was = at; void give({ fix: { timestamp, coords: { latitude, longitude, accuracy: Math.max(1000, Math.ceil(c.accuracy / 1000) * 1000), altitude: null, altitudeAccuracy: null, heading: null, speed: null } } });
+  }, (e) => { if (e.code === 1) lost(); else void give({ error: e.code }); }, { enableHighAccuracy: exact, maximumAge: exact ? 0 : 600_000 });
   return () => geolocation.clearWatch(id);
 };
+/** A stream with one track; the phone may end it by itself. */
+async function streamOf({ navigator }: Phone, what: object, lost: () => void): Promise<{ stream: Stream; stop: () => void }> {
+  if (!navigator.mediaDevices) throw new Error('no media devices');
+  const stream = await navigator.mediaDevices.getUserMedia(what), all = stream.getTracks();
+  all.forEach((t) => t.addEventListener('ended', lost));
+  return { stream, stop: () => all.forEach((t) => { t.removeEventListener('ended', lost); t.stop(); }) };
+}
 const TURNS = {
+  camera: async (phone, lost, give, how) => {
+    const { stream, stop } = await streamOf(phone, { audio: false, video: { facingMode: how.facing === 'environment' ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } }, lost);
+    const eye = phone.senses.eyeOf(stream);
+    let shut = false;
+    // One picture is on its way at a time: a page slower than the camera misses some, and none pile up.
+    void (async () => { for (;;) { const frame = await eye.next().catch(() => null); if (!frame) return; if (shut) { frame.close(); return; } await give({ frame }, [frame]); } })();
+    return () => { shut = true; stop(); eye.close(); };
+  },
+  mic: async (phone, lost, give) => {
+    const e = phone.senses.ear();
+    pageHears(true);
+    const close = (): void => { e.close(); pageHears(false); };
+    try {
+      const { stream, stop } = await streamOf(phone, { video: false, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }, lost);
+      e.open(stream, (heard) => void give({ heard }));
+      return () => { stop(); close(); };
+    } catch (no) { close(); throw no; }
+  },
   awake: async ({ navigator }, lost) => {
     if (!navigator.wakeLock) throw new Error('no wake lock');
     const lock = await navigator.wakeLock.request('screen');
@@ -56,7 +88,7 @@ const TURNS = {
   exact: where(true),
 } satisfies Record<string, Turn>;
 /** What the person is asked for first. */
-const ASKED: readonly string[] = ['near', 'exact'] satisfies Asked[];
+const ASKED: readonly string[] = ['near', 'exact', 'camera', 'mic'] satisfies Asked[];
 const asked = (of: string): of is Asked => ASKED.includes(of);
 type Of = keyof typeof TURNS;
 const isOf = (x: unknown): x is Of => typeof x === 'string' && Object.hasOwn(TURNS, x);
@@ -76,7 +108,7 @@ const isAct = (x: unknown): x is keyof typeof ACTS => typeof x === 'string' && O
 /** The browser's own names for why not, which a page may tell apart: AbortError is a sheet the person closed. */
 const NAMES = ['AbortError', 'NotAllowedError', 'InvalidStateError', 'DataError', 'TypeError'];
 
-type Said = { doc?: unknown; of?: unknown; on?: unknown; n?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; pattern?: unknown };
+type Said = { doc?: unknown; of?: unknown; on?: unknown; n?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; pattern?: unknown; facing?: unknown; got?: unknown };
 
 /** What the app draws of it: what the page asks the person for, and what of that it has now. */
 export type Shown = { ask: Asked | null; on: readonly Asked[] };
@@ -98,12 +130,14 @@ export interface PhoneRelay {
 }
 
 /** The phone's devices for one stage. `post` reaches the page on it; `at` is the address that opens it and what its frame plays; `show` hears what the app is to draw. */
-export function phoneRelay(phone: Phone, post: (m: object) => void, at: () => { link: string; who: Who }, show: (s: Shown) => void = () => undefined,
+export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => void, at: () => { link: string; who: Who }, show: (s: Shown) => void = () => undefined,
   may: Answers = answers(() => phone.localStorage)): PhoneRelay {
   let page: string | null = null, held = false, doc: unknown = null;
   /** What the page wants; its run is what is on for it now, or on its way. A run that has ended turns itself off however late it comes. */
-  const wants = new Map<Of, { run: { ended: boolean; off?: () => void } | null }>();
-  const end = (w: { run: { ended: boolean; off?: () => void } | null }): void => { const run = w.run; w.run = null; if (run) { run.ended = true; run.off?.(); } };
+  type Run = { ended: boolean; off?: () => void; /** The page took what it was given. */ got?: () => void };
+  type Want = { run: Run | null; how: Said };
+  const wants = new Map<Of, Want>();
+  const end = (w: Want): void => { const run = w.run; w.run = null; if (run) { run.ended = true; run.off?.(); } };
   const buzz = buzzer((p) => phone.navigator.vibrate?.(p), () => phone.performance.now());
   const sees = (): boolean => page !== null && !held && !phone.document.hidden;
   let ask: Asked | null = null, shown = JSON.stringify(NOTHING);
@@ -124,7 +158,7 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, at: () => { 
         if (yes === false) { refuse(of); continue; }
         if (!yes) { ask ??= of; continue; }
       }
-      const run: { ended: boolean; off?: () => void } = w.run = { ended: false };
+      const run: Run = w.run = { ended: false };
       const lost = (): void => {
         if (run.ended) return;
         // Put away, the browser may let go before it says it is hidden: that is a pause, and it comes back after.
@@ -133,7 +167,7 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, at: () => { 
         draw();
       };
       if (asked(of)) post({ tiffin: 'device', of, on: true });
-      void TURNS[of](phone, lost, (m) => { if (!run.ended) post({ tiffin: 'device', of, ...m }); }).then((off) => { if (run.ended) off(); else run.off = off; }, lost);
+      void TURNS[of](phone, lost, (m, hand) => new Promise((done) => { if (run.ended) return; run.got = done; post({ tiffin: 'device', of, ...m }, hand); }), w.how).then((off) => { if (run.ended) off(); else run.off = off; }, lost);
     }
     draw();
   };
@@ -164,7 +198,9 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, at: () => { 
       if (m.of === 'buzz') { if (sees() && !phone.matchMedia('(prefers-reduced-motion: reduce)').matches) buzz.play(m.pattern); return; }
       if (!isOf(m.of)) return;
       const w = wants.get(m.of);
-      if (m.on === true && !w) wants.set(m.of, { run: null });
+      if (m.got === true) { w?.run?.got?.(); return; }
+      if (m.on === true && w && w.how.facing !== m.facing) { end(w); w.how = m; }
+      else if (m.on === true && !w) wants.set(m.of, { run: null, how: m });
       else if (m.on !== true && w) { end(w); wants.delete(m.of); }
       set();
     },

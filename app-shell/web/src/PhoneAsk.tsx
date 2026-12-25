@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { Asked } from './consent.js';
-import { Area, Spot } from './icons.js';
+import { Area, Camera, Mic, Spot } from './icons.js';
 import { backCloses } from './opener.js';
 import type { Shown } from './phone.js';
 
@@ -8,6 +8,8 @@ import type { Shown } from './phone.js';
 const LOOK: Record<Asked, { Mark: (p: { size?: number }) => JSX.Element; name: string }> = {
   near: { Mark: Area, name: 'Approximate location' },
   exact: { Mark: Spot, name: 'Exact location' },
+  camera: { Mark: Camera, name: 'Camera' },
+  mic: { Mark: Mic, name: 'Microphone' },
 };
 /** A finger already playing the page does not answer for the person: the first presses after it comes up are nothing. */
 export const STANDS_MS = 600;

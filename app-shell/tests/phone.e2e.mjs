@@ -16,10 +16,10 @@ const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
 const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = '.reel .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 
 async function phone(sheet = 'sent') {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write', 'geolocation'], geolocation: { latitude: 37.77493, longitude: -122.41942, accuracy: 6 }, colorScheme: 'dark' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write', 'geolocation', 'camera', 'microphone'], geolocation: { latitude: 37.77493, longitude: -122.41942, accuracy: 6 }, colorScheme: 'dark' });
   // This browser has no share sheet: a stand-in for it, which wants a tap and a picture as the real one does, and answers `sheet`.
   await ctx.addInitScript((sheet) => {
     window.__shared = []; window.__felt = [];
@@ -34,6 +34,9 @@ async function phone(sheet = 'sent') {
   // Every lock the app's own window takes, as the browser gives it.
   await ctx.addInitScript(() => {
     if (window !== top) return;
+    // Every camera and microphone it was given.
+    const media = navigator.mediaDevices, gives = media.getUserMedia.bind(media); window.__tracks = [];
+    media.getUserMedia = async (what) => { const s = await gives(what); window.__tracks.push(...s.getTracks()); return s; };
     // And every watch of where the person is that it holds.
     const g = navigator.geolocation, watch = g.watchPosition.bind(g), clear = g.clearWatch.bind(g); window.__watches = new Set();
     g.watchPosition = (...a) => { const id = watch(...a); window.__watches.add(id); return id; }; g.clearWatch = (id) => { window.__watches.delete(id); clear(id); };
@@ -78,7 +81,7 @@ try {
     const p = await phone(), f = await p[way]('pg_dev'), is = async (n, when) => { const got = await on(p.app); if (got !== n) fail(`${way}: ${got} screen locks ${when}, not ${n}`); };
     // 1. The page is told what is there; the lock it asked for before Focus is real in it.
     const has = await f.evaluate(() => window.__has);
-    if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || !has.geolocation || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
+    if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || !has.geolocation || !has.camera || !has.microphone || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
     await is(1, 'in Focus'); await shot(p.app, `${way}-1-kept-on`);
     // 2. Under the pause menu there is none, and it comes back by itself.
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is(0, 'under the pause menu');
@@ -171,8 +174,27 @@ try {
     }
     await p.ctx.close();
   };
-  // Each on a phone of its own, two at a time.
-  await Promise.all([held().then(where), given().then(felt).then(anew)]);
+  // 10. The camera and the microphone: each asked for, lit while on, off under a menu and as the page is left; the frame has neither itself.
+  const sensed = async () => {
+    const p = await phone(), ask = p.app.locator('.phone-ask'), lit = p.app.locator('.phone-lit button'), f = await p.link('pg_dev');
+    const live = () => p.app.evaluate(() => window.__tracks.filter((t) => t.readyState === 'live').map((t) => t.kind).sort().join()), is = async (want, when) => { const got = await live(); if (got !== want) fail(`${when}: "${got}" is on, not "${want}"`); };
+    /** The page's own video draws something, and something else a moment later. */
+    const moves = () => f.evaluate(async () => { const v = document.getElementById('seen'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 64; c.height = 48; const take = () => { x.drawImage(v, 0, 0, 64, 48); return x.getImageData(0, 0, 64, 48).data.join(); }; const a = take(); await new Promise((r) => setTimeout(r, 700)); return v.videoWidth + (a === take() ? ' still' : ' moves'); });
+    const own = await f.evaluate(() => MediaDevices.prototype.getUserMedia.call(navigator.mediaDevices, { video: true, audio: true }).then(() => 'given', (e) => e.name)); if (own === 'given') fail('the frame has the camera itself');
+    await p.press(f, '#see'); await ask.waitFor({ timeout: 2000 }); await is('', 'before the person said so'); await p.app.waitForTimeout(700); await shot(p.app, 'sense-1-camera');
+    await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(700); await is('video', 'after a yes to the camera'); if (await moves() !== '640 moves') fail(`the page sees: ${await moves()}`);
+    await p.press(f, '#hear'); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(700); await shot(p.app, 'sense-2-mic');
+    await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(1800); await is('audio,video', 'after a yes to the microphone');
+    const heard = await f.evaluate(() => [Object.keys(window.__heard).sort().join(), window.__heard.bands.length, window.__loud]); if (heard[0] !== 'bands,level' || heard[1] !== 32 || !(heard[2] > 0)) fail(`the page hears ${JSON.stringify(heard)}`);
+    if (await lit.count() !== 2) fail('two are on and the app does not say so'); await shot(p.app, 'sense-3-lit');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is('', 'under the pause menu');
+    await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(900); await is('audio,video', 'after the pause'); if (await moves() !== '640 moves') fail('the page\'s own stream did not go on after the pause');
+    await p.press(p.app, '.phone-lit button[aria-label="Stop camera"]'); await is('audio', 'after a tap on the camera\'s mark'); if (await f.evaluate(() => window.__track.readyState) !== 'ended') fail('the page was not told its camera was taken back');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click(); await p.app.waitForTimeout(600); await is('', 'after leaving');
+    await p.ctx.close();
+  };
+  // Each on a phone of its own, three at a time.
+  await Promise.all([held(), where(), given().then(felt).then(anew).then(sensed)]);
   console.log('phone e2e ok');
 } finally {
   await browser.close();

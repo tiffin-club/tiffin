@@ -49,9 +49,9 @@ export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></
 /** Two sliders: what can be set. */
 export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;
 export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
-export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
+export const Mic = ({ size }: { size?: number }): JSX.Element => <I size={size}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
 export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;
-export const Camera = (): JSX.Element => <I><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
+export const Camera = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
 export const Clip = (): JSX.Element => <I><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></I>;
 export const Plug = (): JSX.Element => <I><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></I>;
 export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;
