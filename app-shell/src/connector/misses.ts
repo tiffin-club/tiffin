@@ -70,7 +70,10 @@ export const noteOf = (env: Env): Note => (person, app, reason, size) => keepMis
  */
 export async function missesTick(env: { DB: D1Database; R2?: R2Bucket }, now = Date.now()): Promise<number> {
   await env.DB.prepare('DELETE FROM upload_misses WHERE at < ?').bind(now - MISSES_DAYS * DAY).run();
-  const left = env.R2 ? await unfinished(env.R2, now - 24 * HOUR, now - 23 * HOUR) : [];
+  const left = env.R2 ? await unfinished(env.R2, now - 24 * HOUR, now - 23 * HOUR).catch((e: unknown) => {
+    console.error(JSON.stringify({ level: 'warn', event: 'misses.unread', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
+    return [];
+  }) : [];
   for (const u of left) await keepMiss(env, { person: u.person, app: u.app, tool: 'start_page_upload', reason: u.size ? 'NOT_PUBLISHED' : 'NOTHING_SENT', size: u.size || null, place: null, upload: u.id, at: u.at }, now);
   return left.length;
 }
