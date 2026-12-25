@@ -22,8 +22,8 @@ export interface Host {
   performance: { now(): number };
 }
 
-/** The person's leave, kept for as long as the app is open. One answer is for both sensors, as in WebKit. */
-interface Permission { state: Leave; pending: Promise<Leave> | null }
+/** The person's leave, kept for as long as the app is open. One answer is for both sensors, as in WebKit. `put`: they were asked. */
+interface Permission { state: Leave; put: boolean; pending: Promise<Leave> | null }
 const kept = new WeakMap<Host, Permission>();
 const askOf = (host: Host): (() => Promise<string>) | null => {
   const w = host as unknown as { DeviceOrientationEvent?: Asks; DeviceMotionEvent?: Asks };
@@ -32,13 +32,16 @@ const askOf = (host: Host): (() => Promise<string>) | null => {
 };
 function permissionOf(host: Host): Permission {
   let p = kept.get(host);
-  if (!p) kept.set(host, p = { state: askOf(host) ? 'ask' : 'granted', pending: null });
+  if (!p) kept.set(host, p = { state: askOf(host) ? 'ask' : 'granted', put: false, pending: null });
   return p;
 }
+/** Asks the person, at most once, and says what the page is told: a question left open is a no to it, though readings may still come. */
 function askFor(host: Host, p: Permission): Promise<Leave> {
-  if (p.state !== 'ask') return Promise.resolve(p.state);
-  // Refused for want of a tap, it was never put to the person, and the next tap may ask.
-  return p.pending ??= askOf(host)!().then((s): Leave => (s === 'granted' ? 'granted' : 'denied'), (): Leave => 'ask').then((s) => { p.pending = null; return p.state === 'ask' ? (p.state = s) : p.state; });
+  const told = (): Leave => (p.state === 'ask' && p.put ? 'denied' : p.state);
+  if (told() !== 'ask') return Promise.resolve(told());
+  return p.pending ??= askOf(host)!().then((s) => { p.put = true; if (p.state === 'ask' && (s === 'granted' || s === 'denied')) p.state = s; }, () => {
+    // Refused for want of a tap, it was never put to the person, and the next tap may ask.
+  }).then(() => { p.pending = null; return told(); });
 }
 
 type Turned = { alpha: number | null; beta: number | null; gamma: number | null };

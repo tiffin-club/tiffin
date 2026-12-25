@@ -65,6 +65,8 @@ try {
     // 1. A browser that does not ask: a game that only listens is steered, by either way into Focus.
     const p = await phone(), f = await p[way]('pg_tilt');
     await shot(p.app, `${way}-1-still`);
+    // Pressed before the first reading: the browser's own requestPermission, which here leaves the question open, takes nothing from it.
+    await p.tap(195, 500); await p.app.waitForTimeout(300);
     await tilt(p.app, 5); await p.app.waitForTimeout(100);
     const g = await got(f);
     if (g.length !== 5 || String(g[0]) !== 'deviceorientation,30,12,true') fail(`${way}: five tilts reached the page in Focus as ${JSON.stringify(g)}`);

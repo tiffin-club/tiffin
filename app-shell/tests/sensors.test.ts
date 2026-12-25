@@ -70,6 +70,13 @@ describe('the app\'s side of the sensors', () => {
     p.tilt(); expect(p.got).toContainEqual({ tiffin: 'sensors', state: 'granted' });
     p.relay.heard({ want: ['orientation'], ask: true }); await soon(); expect(p.asked()).toBe(0); p.tilt(); expect(p.readings()).toHaveLength(3);
   });
+  it('takes a question left open for no answer: asks no more, and still hands on readings that come', async () => {
+    const p = phone(async () => 'prompt'); p.relay.play('pg_a');
+    for (let i = 0; i < 2; i++) { p.relay.heard({ want: ['orientation'], ask: true }); await soon(); }
+    expect(p.asked()).toBe(1); expect(p.got.at(-1)).toEqual({ tiffin: 'sensors', state: 'denied' });
+    p.relay.play('pg_b'); p.relay.heard({ want: ['orientation'] }); p.unasked(); p.tilt();
+    expect(p.readings()).toHaveLength(1); expect(p.got).toContainEqual({ tiffin: 'sensors', state: 'granted' });
+  });
   it('keeps a no, says it to the page, and never asks again', async () => {
     const p = phone(async () => 'denied'); p.relay.play('pg_a');
     for (let i = 0; i < 3; i++) { p.relay.heard({ want: ['orientation'], ask: true }); await soon(); }
