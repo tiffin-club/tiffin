@@ -34,6 +34,7 @@ import { SHARE_TARGET } from './connector/filein.js';
 import { connector } from './connector/routes.js';
 import type { MoreTools } from './connector/more.js';
 import { finishWith, mayStill } from './connector/mcp.js';
+import { missesTick, noteOf, noting } from './connector/misses.js';
 import { runDrop } from './connector/uploads.js';
 import { isDrop, type DropMsg } from './connector/drop.js';
 import { youtube } from './out/youtube.js';
@@ -178,6 +179,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       // What pages weigh, where it was never read or they changed since (src/page/weight.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'weigh', () => weighDue({ DB: db, R2: env.R2! })).then(() => undefined));
       if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
+      // Uploads that did not go up are kept 30 days, and one never finished is kept as that (src/connector/misses.ts).
+      if (db) ctx.waitUntil(once(db, 'misses', () => missesTick({ DB: db, R2: env.R2 })));
       // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
       if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));
       more.clock?.(env, ctx);
@@ -195,7 +198,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       for (const m of batch.messages) {
         if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
         // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
-        if (isDrop(m.body)) { if (env.R2) { const at = here(env); await runDrop(env.R2, m.body, finishWith(at), Date.now(), env.DB ? mayStill(at) : undefined); } m.ack(); continue; }
+        if (isDrop(m.body)) { if (env.R2) { const at = here(env); await runDrop(env.R2, m.body, noting(at, finishWith(at)), Date.now(), env.DB ? mayStill(at) : undefined, noteOf(at)); } m.ack(); continue; }
         // A page that waits for its look (src/page/checks.ts): its row says when it is tried again, and the clock reads the row
         // too, so a message lost here is only later.
         if (isLook(m.body)) {

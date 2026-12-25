@@ -88,6 +88,7 @@ erDiagram
   apps ||--o{ app_paused : paused
   people ||--o{ app_steps : "whose app took it"
   apps ||--o{ app_steps : took
+  people ||--o{ upload_misses : "an upload that did not go up"
   people ||--o| google_grants : "connects Google Workspace"
 ```
 
@@ -161,6 +162,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `app_pairs` | `hash`, `person_id`, `expires_at`, `used_at` | a one-time pairing code a person hands to an agent that cannot open a sign-in page, as its SHA-256: five minutes, once, the newest unused one alone (src/connector/pair.ts) |
 | `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
 | `app_steps` | `person_id`, `app_id`, `origin`, `step`, `at`, `n`, `note` | how far a connected AI app has come, a row per step (allowed, renewed, hello, list, done, bad, away): when last, how often, a word; never what was sent. Read by the doctor (src/connector/doctor.ts); gone with the connection or the account |
+| `upload_misses` | `id`, `at`, `person_id`, `app`, `tool`, `reason`, `size`, `place`, `upload` | an upload over the connector that did not go up: a page or file refused, a put_url that took no file, or an upload begun and never finished (`upload` its id, kept once); `reason`: one of tiffin's own codes; `place` NULL where not known; never what was sent (src/connector/misses.ts). Kept 30 days, at most 200 a person a day; gone with the account |
 | `google_grants` | `person_id`, `email`, `scopes`, `access_enc`, `refresh_enc`, `expires_at`, `status`, `use`, `connected_at` | a person's Google Workspace connection: which of Calendar, Drive and Gmail Google granted, tokens sealed, whether it works and whether the agent may read |
 | `settings` | `key`, `value`, `set_by`, `set_at` | a setting the owner set (src/admin/settings.ts): laid over the Worker's env on each request, run and tick, so a change needs no deploy; no row, the value in code or wrangler.toml |
 | `audit_log` | `id`, `at`, `actor`, `role`, `action`, `target`, `before`, `after`, `place` | what an operator did, a refresh token used twice and an account deleted (src/admin/audit.ts): written only, never changed or deleted |

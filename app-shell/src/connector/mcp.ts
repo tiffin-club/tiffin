@@ -14,6 +14,7 @@ import type { SquirrelEnv } from '../squirrel/routes.js';
 import { needOf, type MoreTools } from './more.js';
 import { keepTrack } from '../track/track.js';
 import { keepAway, keepStep, type Step } from './doctor.js';
+import { keepMiss, missed } from './misses.js';
 import { namedBy } from './filein.js';
 import { appMay, bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
@@ -652,7 +653,7 @@ function lacksOf(then: unknown): string[] {
 }
 
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
-const SENT_BACK = 'Not kept yet.';
+export const SENT_BACK = 'Not kept yet.';
 
 /**
  * What to do where the sandbox cannot reach tiffin, told with every put_url. It was "the person adds that host in Claude's
@@ -895,6 +896,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   env = forApp(env, app);
   const by = 'app:' + app;
   const notice = pluginNotice(env, origin, request, app);
+  if (!body) await keepMiss(env, { ...who, tool: 'unread', reason: 'NOT_JSON', size: Number(request.headers.get('content-length')) || null });
   if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400 });
   const lacks = new Map<Rpc, string>(); // calls outside what the person let the app do
   const one = async (m: Rpc): Promise<unknown | null> => {
@@ -1160,12 +1162,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
   const told = async (m: Rpc): Promise<unknown | null> => {
-    const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
+    const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') { await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); await missed(env, who, m.params, undefined); } throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
     // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
     if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());
     if (m.method === 'tools/list') await step('list', await listStamp(env));
     if (m.method === 'tools/call') await (out?.error || out?.result?.isError ? step('bad', lacks.has(m) ? 'scope:' + lacks.get(m) : /^[a-z_]{1,40}$/.test(String(m.params?.name)) ? String(m.params?.name) : 'an unknown tool') : step('done', String(m.params?.name)));
+    if (m.method === 'tools/call') await missed(env, who, m.params, out as Parameters<typeof missed>[3], lacks.get(m));
     if (notice && m.method === 'tools/call' && TOLD_IN.has(m.params?.name) && Array.isArray(out?.result?.content)) out.result.content.push({ type: 'text', text: notice.fact });
     return out;
   };

@@ -2,6 +2,7 @@ import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { doctor } from './doctor.js';
 import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
+import { noteOf, noting } from './misses.js';
 import { fileIn } from './filein.js';
 import { openFrame } from './open.js';
 import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
@@ -48,12 +49,12 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     return p ? makePair(request, env.DB!, p.id, at) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
   }
   // A page's file from the person's own hand: chosen in Mine, or shared from another app (src/connector/filein.ts).
-  const soon = finishWith({ ...env, UPLOAD_WAIT_S: DROP_WAIT_S } as McpEnv, get);
+  const soon = noting(env, finishWith({ ...env, UPLOAD_WAIT_S: DROP_WAIT_S } as McpEnv, get));
   const handed = await fileIn(request, env, soon);
   if (handed) return handed;
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
-  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), dropsOf(env, soon, env.DB ? mayStill(env) : undefined), env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined) : new Response('Not found', { status: 404 });
+  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), noting(env, finishWith(env, get)), dropsOf(env, soon, env.DB ? mayStill(env) : undefined, noteOf(env)), env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined, noteOf(env)) : new Response('Not found', { status: 404 });
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;

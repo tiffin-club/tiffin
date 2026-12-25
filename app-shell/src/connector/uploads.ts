@@ -46,6 +46,8 @@ const lets = async (may: May | undefined, person: string, meta: Meta): Promise<'
 const NOT_CONNECTED = { error: 'APP_NOT_CONNECTED', said: 'The app that started this upload is no longer connected to this tiffin, or is switched off, or may not make this call: nothing was kept. Its person connects it again in tiffin; then start a new upload.' };
 /** Runs an upload's `then` for its person and says how it went, as the tool call would have. */
 export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string; link?: string; today?: true }>;
+/** Told of a file its put_url did not take, once the url's key was right: whose, by which app, why, its size where known (misses.ts). */
+export type Note = (person: string, app: string | undefined, reason: string, size?: number) => Promise<void>;
 export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE' | 'BAD_THEN'; missing?: number[] };
 
 const ROOT = (person: string): string => `tmp/mcp-uploads/${person.replace(/[^\w-]/g, '')}/`;
@@ -68,6 +70,27 @@ async function keys(r2: R2Bucket, prefix: string): Promise<{ key: string; size: 
     out.push(...page.objects.map((o) => ({ key: o.key, size: o.size })));
     cursor = page.truncated ? (page as { cursor?: string }).cursor : undefined;
   } while (cursor);
+  return out;
+}
+
+/**
+ * Uploads begun between two times and still waiting: one whose page went up is let go (dropUploads), so these never did.
+ * Read from the keys, whose ids sort by time; nothing is changed. `size`: what of the file is here, 0 where nothing came.
+ */
+export async function unfinished(r2: R2Bucket, from: number, to: number, most = 100): Promise<{ id: string; at: number; person: string; app?: string; size: number }[]> {
+  const out: { id: string; at: number; person: string; app?: string; size: number }[] = [];
+  const page = await r2.list({ prefix: KEYS, startAfter: KEYS + 'up_' + from.toString(36).padStart(9, '0') });
+  for (const { key } of page.objects) {
+    const id = key.slice(KEYS.length), at = parseInt(ID.exec(id)?.[1] ?? '', 36);
+    if (!(at >= from)) continue;
+    if (at >= to || out.length >= most) break;
+    const ptr = await r2.get(key);
+    if (!ptr) continue;
+    const { person } = JSON.parse(await ptr.text()) as { person: string };
+    const [meta, held] = [await r2.get(ROOT(person) + id + '/meta.json'), await keys(r2, ROOT(person) + id + '/')];
+    const { app } = meta ? JSON.parse(await meta.text()) as Meta : {} as Partial<Meta>;
+    out.push({ id, at, person, ...(app ? { app } : {}), size: held.filter((o) => !o.key.endsWith('/meta.json')).reduce((n, o) => n + o.size, 0) });
+  }
   return out;
 }
 
@@ -127,7 +150,7 @@ function withUpload(then: Then, id: string, kind: Kind, name: string | null): Re
  * Answers its size and sha256, so the sender can check them against the file it holds, and where the upload carries
  * `then`, how that call went. A call refused keeps the upload, so the agent can fix the page and call again with it.
  */
-export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now(), finish?: Finish, queue?: DropQueue, limit?: Limit, may?: May): Promise<Response> {
+export async function putUpload(request: Request, r2: R2Bucket, id: string, now = Date.now(), finish?: Finish, queue?: DropQueue, limit?: Limit, may?: May, note?: Note): Promise<Response> {
   if (request.method === 'GET' || request.method === 'HEAD') return openUpload(request, r2, id, now, may);
   if (request.method !== 'PUT' && request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, PUT, POST' } });
   const ptr = ID.test(id) ? await r2.get(KEYS + id) : null;
@@ -139,22 +162,24 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   if (!up) return Response.json({ error: 'NO_UPLOAD' }, { status: 404 });
   // The app's hand, and the app is gone or off: no file is read. Disconnected for good, the upload is let go with it;
   // switched off, it waits out its day, for the person may switch the app back on.
-  const still = await lets(may, person, up.meta);
+  const still = await lets(may, person, up.meta), sent = Number(request.headers.get('content-length') ?? 0);
+  const refused = async (reason: string, size?: number): Promise<void> => note?.(person, up.meta.app, reason, size);
   if (still !== 'may') {
+    await refused('APP_NOT_CONNECTED', sent || undefined);
     if (still === 'gone') await dropUploads(r2, person, [id]);
     return Response.json(NOT_CONNECTED, { status: 403 });
   }
   // By the upload, not the address: one page's many files may come from one sandbox, and many people's sandboxes share one.
-  if (limit && !(await limit.limit({ key: id })).success) return Response.json({ error: 'TOO_MANY' }, { status: 429, headers: { 'retry-after': '60' } });
+  if (limit && !(await limit.limit({ key: id })).success) { await refused('TOO_MANY', sent || undefined); return Response.json({ error: 'TOO_MANY' }, { status: 429, headers: { 'retry-after': '60' } }); }
   // The person's own browser sends it (src/connector/drop.ts): one file at a time, its call made apart from this request.
   const drop = request.headers.get('x-tiffin-drop') === '1';
   if (drop && (await wentOf(r2, id, key, now))?.state === 'playing') return Response.json({ upload_id: id, state: 'playing' });
   const max = maxOf(up.meta.kind);
-  if (Number(request.headers.get('content-length') ?? 0) > max) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
+  if (sent > max) { await refused('UPLOAD_TOO_BIG', sent); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
   // A body that says no length (curl -T -) is read no further than the most it may be.
   const { bytes, whole } = await readUpTo(request, max);
-  if (!whole) return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 });
-  if (!bytes.length) return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 });
+  if (!whole) { await refused('UPLOAD_TOO_BIG'); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
+  if (!bytes.length) { await refused('UPLOAD_EMPTY', 0); return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 }); }
   const prefix = ROOT(person) + id + '/';
   const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
   for (let i = 0; i < parts.length; i += 1000) await r2.delete(parts.slice(i, i + 1000));
@@ -184,10 +209,10 @@ export const DROP_WAIT_S = '12';
  * as they finish, so files sent together would wait for one another. The runs queue makes the call only where that was cut
  * off (runDrop leaves one that is already made).
  */
-export const dropsOf = (env: { R2?: R2Bucket; RUNS?: unknown; WAIT?: (p: Promise<unknown>) => void }, finish: Finish, may?: May): DropQueue | undefined => {
+export const dropsOf = (env: { R2?: R2Bucket; RUNS?: unknown; WAIT?: (p: Promise<unknown>) => void }, finish: Finish, may?: May, note?: Note): DropQueue | undefined => {
   const queue = env.RUNS as DropQueue | undefined, { WAIT, R2 } = env;
   if (!queue || !WAIT || !R2) return queue;
-  return { send: async (m) => { await queue.send(m, { delaySeconds: AGAIN_S }); WAIT(runDrop(R2, m, finish, Date.now(), may)); } };
+  return { send: async (m) => { await queue.send(m, { delaySeconds: AGAIN_S }); WAIT(runDrop(R2, m, finish, Date.now(), may, note)); } };
 };
 
 /** The put_url opened in a browser: the place to put the file, or the page it became. It changes nothing: a chat may fetch a link to preview it. */
@@ -216,13 +241,13 @@ async function openUpload(request: Request, r2: R2Bucket, id: string, now: numbe
  * the link. The craft check that sends a new page back once to its agent is not asked here: the person carried the file
  * themself, and would have to carry it again. What the gate refuses is refused all the same.
  */
-export async function runDrop(r2: R2Bucket, d: DropMsg, finish: Finish, now = Date.now(), may?: May): Promise<void> {
+export async function runDrop(r2: R2Bucket, d: DropMsg, finish: Finish, now = Date.now(), may?: May, note?: Note): Promise<void> {
   const ptr = await r2.get(KEYS + d.drop), up = await metaOf(r2, d.person, d.drop, now);
   if (!ptr || !up?.meta.then) return;
   const { key } = JSON.parse(await ptr.text()) as { key: string };
   if ((await wentOf(r2, d.drop, key, now))?.state !== 'playing') return;
   // The app was ended between the file and its turn on the queue: its call is not made.
-  if ((await lets(may, d.person, up.meta)) !== 'may') { await keepWent(r2, d.drop, key, { state: 'back', said: NOT_CONNECTED.said }); return; }
+  if ((await lets(may, d.person, up.meta)) !== 'may') { await note?.(d.person, up.meta.app, 'APP_NOT_CONNECTED'); await keepWent(r2, d.drop, key, { state: 'back', said: NOT_CONNECTED.said }); return; }
   const args = withUpload(up.meta.then, up.id, up.meta.kind, up.meta.name);
   if (up.meta.then.tool === 'publish_page') args.keep_as_is ??= 'The person sent it themself';
   const r = await finish(d.person, { ...up.meta.then, args }).catch((e: unknown) => {
