@@ -17,6 +17,7 @@ import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR, type ViewMsg } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { SOURCE_FILE, sourceHtml } from './source.js';
+import { weigh } from './weight.js';
 import { fileOf } from './paths.js';
 import { playedLately, playNow, type PlayNow } from './playing.js';
 
@@ -648,6 +649,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   if (asks) await keepLooking(env, id, { seen: asks.seen, rest, lounge: wish });
   await drop();
+  await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
   return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
 }
@@ -763,6 +765,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   if (u.whole) await passedNow(env.DB, id);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model, u.b.thinking)).catch(() => undefined);
+  await weigh(env, id, now);
   const k = await linkKey(env, id, was.link_gen);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
     version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
@@ -1081,11 +1084,11 @@ export async function pagesOf(db: D1Database, personId: string, place: string): 
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
-export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** When it was sent to the Lounge. */ at: number }[]> {
+export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** What it weighs (weight.ts). */ bytes?: number; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, t.upkeep, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
   // Its tiffin and when it was made: the app turns a tiffin's Lounge pages as one magazine's chapters, in the order made (web/src/magazine.ts).
-  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
+  return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.bytes !== null ? { bytes: r.bytes } : {}), ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
 }
 
 /** A twin's Lounge start (LOUNGE_SINCE, ms): 0 everywhere else, so production lists every page it ever had. */

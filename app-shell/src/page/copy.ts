@@ -7,6 +7,7 @@
  */
 import { LINES, noted, type Change } from './changes.js';
 import { current, filesStamp, record, stampOf } from './versions.js';
+import { weigh } from './weight.js';
 
 export const SHARED = 'share';
 
@@ -84,6 +85,7 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
   }
   if (!had) await noted(env.DB, to, { at: now, by: 'person', via: 'publish', line: LINES.publish(r.title) });
   else if ((had.last ?? 0) > had.updated_at) await noted(env.DB, to, { at: now, by: 'person', via: 'update', line: LINES.update(null) });
+  await weigh(env, to, now);
   return [{ id: to }, 200];
 }
 

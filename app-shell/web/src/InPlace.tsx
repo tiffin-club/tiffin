@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { liveOf, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, liveOf, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { boxOf, captionOf, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
@@ -46,16 +46,26 @@ function marksIn(slot: HTMLElement): Rect[] {
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may load yet (opened.ts): the next once the work on screen has drawn, the one before once the next has. Together, each came in later. */ upTo?: number; onDrawn?: (staged: number) => void }): JSX.Element | null {
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage }: { p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const wide = useSyncExternalStore(onWide, () => matchMedia(WIDE).matches);
-  const run = staged > upTo ? null : liveOf(staged, quiet, still.current, reachOf(wide));
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [drawn, setDrawn] = useState(false);
   // Its files are in and its own loader is gone (the bridge's 'settled'): only then does it come in over its picture.
   const [stood, setStood] = useState(false);
+  // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads only while it is on
+  // screen: turned past before it stood, it gives the line to the work that came.
+  const may = liveOf(staged, quiet, still.current, reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
+  const run = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
+  useEffect(() => { begun.current = run !== null; }, [run]);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  // Loaded, and saying nothing for a while (it failed, or it is no page): it holds back no other.
+  const [gaveWay, setGaveWay] = useState(false), [loaded, setLoaded] = useState(false);
+  useEffect(() => { if (!run) { setLoaded(false); setGaveWay(false); } else if (loaded && !stood) { const t = window.setTimeout(() => setGaveWay(true), GIVES_WAY_MS); return () => clearTimeout(t); } }, [run, loaded, stood]);
+  const card = useRef({}), done = stood || gaveWay || !may || (waits && !run);
+  useEffect(() => { onNear?.(card.current, { staged, stands: done }); }, [staged, done, onNear]);
+  useEffect(() => () => onNear?.(card.current, null), [onNear]);
   // Once it has played on screen it stays shown while held (covered), paused on the frame it was at.
   const [shown, setShown] = useState(false);
   // A neighbour never played yet runs unseen for WARM_MS once it says it drew, then is paused and shown: it comes in under the
@@ -66,7 +76,7 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
   const stands = run === 'held' && (quiet || shown || warm);
   // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts): a new address loads, not yet drawn.
   const version = versionOf(p);
-  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); }, [version]);
+  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
@@ -78,7 +88,7 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
     const on = (e: MessageEvent): void => {
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
-      if (m.tiffin === 'ready') { setDrawn(true); onDrawn?.(staged); }
+      if (m.tiffin === 'ready') setDrawn(true);
       else if (m.tiffin === 'settled') setStood(true);
       else if (m.tiffin === 'words') setOver({ at: (m as { at?: unknown }).at, named: (m as { named?: unknown }).named === true });
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
@@ -132,5 +142,5 @@ export function InPlace({ p, quiet, upTo = 2, onDrawn, onStage }: { p: PageInfo;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   return <iframe key={version ?? 0} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={stood && (run === 'live' || shown || warm || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+    data-drawn={stood && (run === 'live' || shown || warm || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
 }

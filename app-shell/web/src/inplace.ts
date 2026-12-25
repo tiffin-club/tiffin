@@ -35,6 +35,23 @@ export function liveOf(staged: number, quiet: boolean, still: boolean, reach = 1
   return staged === 0 && !quiet ? 'live' : 'held';
 }
 
+/** A page heavier than this is fetched only once it is on screen: until then its card stands as its picture. */
+export const HEAVY = 5_000_000;
+
+/** A page has loaded and still does not say it stands: after this long it holds nothing back any more. */
+export const GIVES_WAY_MS = 4000;
+
+/**
+ * How far from the screen a page may begin to load: as far as the nearest work that does not stand yet, and no farther. So
+ * the work on screen loads alone, at every turn, then the next, then the one after it. `cards`: how far each is (staged),
+ * and whether it stands or has nothing to load. None on screen yet, only what is on screen may.
+ */
+export const mayLoad = (cards: Iterable<{ staged: number; stands: boolean }>): number => {
+  let far = 2, on = false;
+  for (const c of cards) { if (c.staged === 0) on = true; if (!c.stands) far = Math.min(far, c.staged); }
+  return on ? far : 0;
+};
+
 /** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
 export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
 
