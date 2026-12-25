@@ -18,6 +18,7 @@
 import { held, hold } from '../account/held.js';
 import type { CSideEnv } from '../make/capture.js';
 import { playFor } from '../make/critic.js';
+import type { LookFile } from '../make/box.js';
 import { meterOf, SHARES, type MeterEnv } from '../make/meter.js';
 import { COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
 import { animated } from './webp.js';
@@ -75,7 +76,7 @@ out.push(c.toDataURL('image/webp',.5).split(',')[1])}return{frames:out,moved:mov
 const bytes = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 /** The page's loop; 'still' where it does not move, null where it could not be shot. A box that did not answer throws. */
-export async function loopOf(env: CSideEnv, html: string, files: readonly { name: string; base64: string; type?: string }[]): Promise<Uint8Array | 'still' | null> {
+export async function loopOf(env: CSideEnv, html: string, files: readonly LookFile[]): Promise<Uint8Array | 'still' | null> {
   const n = LOOP_FRAMES + LOOP_FADE, on = [{ eval: `__tfOn(${LOOP_STEP_MS})` }, { shot: { qualities: [80, 60], maxChars: 400_000 } }];
   const played = await playFor(env, 'covers', { html: inFocusBox(withClock(html)), files, steps: [{ eval: '__tfHold()' }, ...Array.from({ length: n }, () => on).flat()], maxMs: SHOOT_MS }, LOOP_MS);
   const shots = (played ?? []).filter((_, i) => i > 0 && i % 2 === 0);

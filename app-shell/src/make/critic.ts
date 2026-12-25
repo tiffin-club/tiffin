@@ -1,4 +1,5 @@
 import type { CSideEnv } from './capture.js';
+import { boxBody, type LookFile } from './box.js';
 import { GEOMETRY, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
@@ -206,9 +207,6 @@ export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face
 // The phone plays at PHONE_DPR, so its picture has four times the pixels: a lower last quality keeps it under the cap.
 const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 
-/** The most a look's page may be, in characters: C-Side's box refuses a body over 24 MB (cside/box/server.mjs MAX_BODY). */
-export const LOOK_MAX = 23_000_000;
-
 /**
  * Where the look's page finds its own files: C-Side answers every request under it from the files sent beside the page
  * (cside/box/page.mjs OWN), at every path the page plays them at when served (/play/<id>/<path>, src/page/paths.ts), so a
@@ -216,11 +214,6 @@ export const LOOK_MAX = 23_000_000;
  * host never resolves: nothing under it leaves the box.
  */
 export const LOOK_BASE = 'https://look.tiffin.invalid/play/look/';
-
-type LookFile = { name: string; base64: string; type?: string };
-/** The files as the box takes them, beside the page: each by its path and type. */
-const sent = (files: readonly LookFile[]): { name: string; type: string; base64: string }[] =>
-  files.map((f) => ({ name: f.name, base64: f.base64, type: f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg') }));
 
 /** The page as the look plays it: under LOOK_BASE, where its own files are (sent beside it), and the meter first. */
 /**
@@ -283,16 +276,17 @@ export interface LookAsk { rest?: (phone: Look) => boolean }
  * screens only when `rest` passes what the phone saw, so a page that never plays costs one screen (docs/UPLOAD_CHECK.md,
  * least cost). Such a look says `screens: 1` when the others were not played.
  */
-export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ask: LookAsk = {}): Promise<Look | null> {
+export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ask: LookAsk = {}): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const t0 = Date.now(), page = forLook(html), own = sent(files);
+  const t0 = Date.now(), page = forLook(html);
   const call = async (loads: Record<string, unknown>[]): Promise<Out[] | null | 'down'> => {
+    const sent = boxBody({ page, loads }, files);
     const r = await env.CSIDE!.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       // The page and its files go once and the box plays it on every screen: five copies of a page with a few
       // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
-      body: JSON.stringify({ page, files: own, loads }),
+      body: sent.body,
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return 'down'; }
@@ -373,13 +367,14 @@ export const SMOKE_MS = 30_000;
  * where, and a canvas that drew nothing (staging 2026-12-16: two 3D pages the look never saw were kept blank). Null
  * when it did not answer either.
  */
-export async function smokeAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+export async function smokeAt(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = []): Promise<Look | null> {
   if (!env.CSIDE) return null;
   try {
+    const sent = boxBody({ page: forLook(html), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }, files);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return await down('page.smoke.down', box, r);
@@ -422,10 +417,11 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
 export async function playFor(env: CSideEnv, box: string, play: ({ html: string; files: readonly LookFile[] } | { blank: true }) & { steps: unknown[]; maxMs?: number }, ms: number): Promise<unknown[] | null> {
   if (!env.CSIDE) return null;
   try {
+    const sent = boxBody({ loads: [{ html: 'html' in play ? forLook(play.html) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }, 'html' in play ? play.files : []);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ files: 'html' in play ? sent(play.files) : [], loads: [{ html: 'html' in play ? forLook(play.html) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
@@ -439,14 +435,15 @@ export async function playFor(env: CSideEnv, box: string, play: ({ html: string;
  * the front at 1.5 s and at 6 s and the back once turned, as JPEG (base64). The few that came back; none where the box
  * did not answer. Nothing is measured here: the pictures are for a model to look at.
  */
-export async function sightOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<string[]> {
+export async function sightOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = []): Promise<string[]> {
   if (!env.CSIDE) return [];
   const back = `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})`;
   try {
+    const sent = boxBody({ page: forLook(html), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }, files);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return []; }

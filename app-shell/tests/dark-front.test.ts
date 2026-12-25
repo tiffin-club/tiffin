@@ -5,6 +5,7 @@ import { DARK_NAME, asDark, darkMissing, followsPhone, houseShot } from '../src/
 import { sharedShell } from '../src/page/share.js';
 import { cardLook, shotFor } from '../web/src/badge.js';
 import { waitStyle } from '../web/src/ready.js';
+import { sentTo } from './box.js';
 
 /*
  * 12-24, on staging: the Lounge's first work followed the phone, and its cover had been shot in C-Side's light browser. On a dark phone the app
@@ -20,7 +21,7 @@ function world(answer: () => Response = () => Response.json({ outs: [{ ok: true,
   const put = async (k: string, v: string | Uint8Array): Promise<void> => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); };
   const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: {} }; };
   const R2 = { put, get: async (k: string) => (keys.has(k) ? obj(k) : null), delete: async (k: string) => { keys.delete(k); }, list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }) };
-  const CSIDE = { fetch: async (_u: string, i: { body: string }) => { const b = JSON.parse(i.body) as { files: { name: string; base64: string }[]; loads: { html: string }[] }; asked.push({ html: b.loads[0]!.html, files: b.files }); return answer(); } };
+  const CSIDE = { fetch: async (_u: string, i: RequestInit) => { const b = await sentTo(i); asked.push({ html: b.loads[0]!.html!, files: b.files }); return answer(); } };
   const page = (id: string, html: string, cover = COVER_NAME): void => {
     raw.prepare('INSERT INTO pages (id, track_id, made_by, title, cover, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, 'tr_1', 'g_1', id, cover, T - SETTLED_MS - 1, T - SETTLED_MS - 1);
     void put(`pages/${id}/index.html`, html);

@@ -9,6 +9,7 @@ import { d1 } from './d1.js';
 import { caller, runAll, testBearer, zip } from '../../tools/mcp-eval/run.mjs';
 // @ts-expect-error: as above
 import { SCENARIOS, answerOf, page } from '../../tools/mcp-eval/scenarios.mjs';
+import { sentTo } from './box.js';
 
 /*
  * The MCP eval (tools/mcp-eval) runs on a twin against the live connector; here it runs against the connector's own code,
@@ -33,8 +34,8 @@ function bucket(): R2Bucket {
 /** C-Side, answering by the fixture: the column page spills on a tablet and keeps to a column on the web; one throws; one reaches out. */
 const OVER = { kind: 'H_OVERFLOW', selector: 'h1.title "Tide pools at dusk"', px: 'the page scrolls 520 px sideways', css: 'font-size: 150px; white-space: nowrap' };
 function eyes(phoneOf: (page: string) => { errors: string[] } | null = () => ({ errors: [] })): Fetcher {
-  return { fetch: async (_u: string, init: { body: string }) => {
-    const b = JSON.parse(init.body) as { page?: string; loads: { viewport: { width: number }; html?: string; maxMs?: number; steps: { shot?: unknown; touch?: { path: unknown } }[] }[] };
+  return { fetch: async (_u: string, init: RequestInit) => {
+    const b = await sentTo(init) as unknown as { page?: string; loads: { viewport: { width: number }; html?: string; maxMs?: number; steps: { shot?: unknown; touch?: { path: unknown } }[] }[] };
     // preview_page: every step answered as a page that plays cleanly would (a picture, no defects, no words thrown).
     if (b.loads[0]?.maxMs) return Response.json({ outs: b.loads.map((l) => ({ ok: true, errors: [], outputs: l.steps.map((s) => s.shot ? SHOT : s.touch ? s.touch.path : []) })) });
     const page = b.page ?? b.loads[0]?.html ?? '', column = page.includes('max-width:430px'), throws = page.includes('missing-canvas');

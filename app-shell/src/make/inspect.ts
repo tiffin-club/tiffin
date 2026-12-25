@@ -7,6 +7,7 @@ import { spendLook } from './held.js';
 import { cachedLook, keepLook, lookKey } from './looks.js';
 import { roomFor, type MeterEnv } from './meter.js';
 import type { CSideEnv } from './capture.js';
+import type { LookFile } from './box.js';
 import { uploadSeen, type UploadSeen } from './reads.js';
 import { polishOf, type Polish } from './polish.js';
 import { devicesOf, type Devices } from './devices.js';
@@ -77,7 +78,7 @@ export interface Played { /** What the look and the text show of slop on a page 
  *    day (src/page/due.ts), and nothing is refused for the budget;
  * 4. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly { name: string; base64: string; type?: string }[], box = 'publish-' + person): Promise<Played> {
+export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
   if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
   if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked, devices: devicesOf(null) };

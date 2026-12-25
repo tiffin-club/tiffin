@@ -1,9 +1,9 @@
-import { bringAll, lookFilesOf, openSent, withInitialData } from './bundle.js';
+import { bringAll, openSent, withInitialData } from './bundle.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { purpose } from '../make/purpose.js';
 import { GEOMETRY, type Defect } from '../make/geometry.js';
-import { ERRS, FRAMES, LOOK_BASE, LOOK_MAX, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, VIEWPORTS, VOIDS, WIDE, WIDE_NAME, forLook, heard, machineFaults, type Look, type Spread } from '../make/critic.js';
+import { ERRS, FRAMES, LOOK_BASE, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, VIEWPORTS, VOIDS, WIDE, WIDE_NAME, forLook, heard, machineFaults, type Look, type Spread } from '../make/critic.js';
 import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
 import { keepable, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
@@ -11,6 +11,7 @@ import { qualityOf, type Quality } from '../make/reads.js';
 import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import { roomFor, type MeterEnv } from '../make/meter.js';
+import { boxBody, RAW_MAX } from '../make/box.js';
 import { spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
 
@@ -157,9 +158,9 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const text = verdictOf({ html: opened.html, look: null });
   const late = [...hygiene('', brought.assets).refuse, ...purpose(opened.html, scripts), ...(text.g1 === 'fail' || text.g2 === 'fail' ? text.says.map((says) => ({ code: 'LOOK', at: 'html', says })) : [])];
   if (late.length) return { error: 'PREVIEW_REFUSED', faults: late };
-  const files = lookFilesOf(opened.html, brought.assets);
+  const files = brought.assets;
   const page = forLook(withInitialData(opened.html, b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN);
-  if (page.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX) return { error: 'PREVIEW_TOO_BIG' };
+  if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
   if (!(await roomFor(env, box))) return { error: 'EYES_SPENT' };
@@ -167,7 +168,8 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const { names, load } = previewLoad(ask), t0 = Date.now();
   let why = '';
   try {
-    const r = await env.CSIDE.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': 'application/json', 'x-box': box }, body: JSON.stringify({ page, files, loads: [load, ...deviceLoads()] }), signal: AbortSignal.timeout(WAIT_MS) });
+    const sent = boxBody({ page, loads: [load, ...deviceLoads()] }, files);
+    const r = await env.CSIDE.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': sent.type, 'x-box': box }, body: sent.body, signal: AbortSignal.timeout(WAIT_MS) });
     if (r.ok) {
       const outs = ((await r.json()) as { outs?: Out[] }).outs ?? [], o = outs[0], seen = previewOf(opened.html, files, ask, names, o, outs.slice(1), b.data ?? null);
       console.log(JSON.stringify({ level: 'info', event: 'page.preview', ms: Date.now() - t0, frames: seen?.frames.length ?? 0, cut: seen?.cut ?? null, refused: Boolean(seen?.refused) }));

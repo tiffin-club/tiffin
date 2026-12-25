@@ -6,7 +6,7 @@ import { LOOK_BASE, forLook, frontOf, lookAt, sightOf, smokeAt } from '../src/ma
 import { createHash } from 'node:crypto';
 import { GEOMETRY } from '../src/make/geometry.js';
 import { LOOK_VERSION } from '../src/make/looks.js';
-import { lookFilesOf } from '../src/page/bundle.js';
+import { sentTo } from './box.js';
 
 /*
  * The gate's look finds a page's own files exactly where the page finds them when it plays (/play/<id>/<path>, #783):
@@ -25,7 +25,7 @@ const files = [
   { name: 'css/look.css', type: 'text/css', base64: fixture('look.css').toString('base64') },
 ];
 type Sent = { page?: string; files?: { name: string; type: string; base64: string }[]; loads: { html?: string }[] };
-const box = (seen: Sent[]): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => { seen.push(JSON.parse(String(init.body))); return Response.json({ outs: [] }); } }) as unknown as Fetcher;
+const box = (seen: Sent[]): Fetcher => ({ fetch: async (_u: string, init: RequestInit) => { seen.push(await sentTo(init)); return Response.json({ outs: [] }); } }) as unknown as Fetcher;
 
 describe('the look plays a page from its own files, at every path it names them', () => {
   it('sends the page under the box\'s own address for a page\'s files, first in its head, and nothing inlined', async () => {
@@ -71,29 +71,6 @@ describe('the look plays a page from its own files, at every path it names them'
     expect(LOOK_VERSION).not.toBe('look-2026-12-21b');
     // Draw Anything was refused for a ruled canvas read as see-through; that refusal is not reused either.
     expect(LOOK_VERSION).not.toBe('look-2026-12-21c');
-  });
-
-  it('a publish sends the look every file the page has, named in its html or not; past what the box takes, the ones its text names', () => {
-    const asset = (name: string, bytes: number, text = ''): { name: string; type: string; bytes: Uint8Array } => ({ name, type: /\.js$/.test(name) ? 'text/javascript' : 'image/jpeg', bytes: text ? new TextEncoder().encode(text) : new Uint8Array(bytes) });
-    const all = [asset('js/app.js', 0, "fetch('sub/data.json'); img.src = 'img/' + n + '.jpg'"), asset('sub/data.json', 10), asset('img/1.jpg', 10)];
-    expect(lookFilesOf('<script src="js/app.js"></script>', all).map((f) => f.name)).toEqual(['js/app.js', 'sub/data.json', 'img/1.jpg']);
-    // Too much for one body: the files the html or its text files name go first, then the others, smallest first, while
-    // they fit; what does not fit is left out.
-    const big = [...all, asset('video/huge.mp4', 18_000_000)];
-    expect(lookFilesOf('<script src="js/app.js"></script>', big).map((f) => f.name)).toEqual(['js/app.js', 'sub/data.json', 'img/1.jpg']);
-  });
-
-  it('past what the box takes, a file whose path the page builds at run time still reaches the look', () => {
-    // Tunnel Tops Sunset (staging 12-21): 270 files, 19.7 MB; its frames are named by 'frames/' + fog + '/sm/' + t + '.jpg'
-    // from a manifest that holds only "t":"0100", so only the manifest was sent, every frame was a 404 in the box, and the
-    // page was refused as throwing, drawing nothing and standing still.
-    const asset = (name: string, bytes: number, text = ''): { name: string; type: string; bytes: Uint8Array } => ({ name, type: /\.json$/.test(name) ? 'application/json' : 'image/jpeg', bytes: text ? new TextEncoder().encode(text) : new Uint8Array(bytes) });
-    const html = "<script>fetch('frames/manifest.json').then(function (r) { return r.json(); }).then(function (m) { img.src = 'frames/medium/sm/' + m.t[0] + '.jpg'; })</script>";
-    const files = [asset('frames/manifest.json', 0, '{"t":["0100"]}'), asset('frames/medium/0100.jpg', 9_000_000), asset('frames/medium/0400.jpg', 9_000_000), asset('frames/medium/sm/0100.jpg', 60_000)];
-    const sent = lookFilesOf(html, files).map((f) => f.name);
-    expect(sent).toContain('frames/manifest.json');
-    expect(sent).toContain('frames/medium/sm/0100.jpg');
-    expect(sent.length).toBeLessThan(files.length);
   });
 
   it('a refusal kept while large pages sent the look only the files their text names is played again, not reused', () => {

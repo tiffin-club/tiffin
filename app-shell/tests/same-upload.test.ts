@@ -3,6 +3,7 @@ import { stated } from './floor.js';
 import { PHONE } from '../src/make/critic.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
+import { sentTo } from './box.js';
 
 /*
  * The same upload sent again makes no second page (owner 12-21, review of the Explore 46 audit). A bundle or a 3D page
@@ -19,10 +20,10 @@ function box(errors: string[] = []) {
   const n = { calls: 0 };
   let go: () => void = () => undefined;
   const gate = { held: false, open: new Promise<void>((r) => { go = r; }) };
-  const fetch = async (_u: string, init: { body: string }) => {
+  const fetch = async (_u: string, init: RequestInit) => {
     n.calls++;
     if (gate.held) await gate.open;
-    const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
+    const loads = (await sentTo(init) as unknown as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
     return Response.json({ outs: loads.map((l) => (l.viewport.width === 390 && l.steps.length === PHONE.steps.length
       ? { ok: true, outputs: PHONE.names.map((k) => (SAME as Record<string, unknown>)[k] ?? null), errors }
       : l.viewport.width === 390 ? { ok: true, outputs: [4, errors, []], errors } : { ok: true, outputs: [true, [], true, []] })) });
