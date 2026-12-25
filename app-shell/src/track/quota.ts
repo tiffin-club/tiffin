@@ -33,6 +33,13 @@ const count = async (db: D1Database, key: string): Promise<number> =>
 export const spendUpload = async (env: { DB: D1Database } & QuotaEnv, personId: string): Promise<boolean> =>
   (await count(env.DB, 'upload:' + personId)) <= uploadsADay(env);
 
+/** The most times one page is changed in a day: far past any person's work, and short of an app that never stops. */
+export const CHANGES_PER_DAY = 100;
+export const changesADay = (env: { CHANGES_PER_DAY?: string }): number => (/^[1-9]\d*$/.test(env.CHANGES_PER_DAY ?? '') ? Number(env.CHANGES_PER_DAY) : CHANGES_PER_DAY);
+/** Counts one change of a page; false once the page's day is spent. No other page waits for it, and no new one. */
+export const spendChange = async (env: { DB: D1Database; CHANGES_PER_DAY?: string }, page: string): Promise<boolean> =>
+  (await count(env.DB, 'change:' + page)) <= changesADay(env);
+
 /** Whether the person may have a tiffin of this key: one already kept always; a new one counts against the day. */
 export async function roomForTiffin(db: D1Database, personId: string, key: string, env: QuotaEnv = {}): Promise<boolean> {
   if (await db.prepare('SELECT 1 FROM tracks WHERE person_id = ? AND key = ?').bind(personId, key).first()) return true;

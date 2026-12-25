@@ -249,6 +249,8 @@ export const KNOBS = [
   { key: 'makes_per_day', env: 'MAKES_PER_DAY', group: 'limits', label: 'Makes a person a day', kind: 'int', min: 1, max: 1000, dflt: 12, twin: true },
   { key: 'pages_per_day', env: 'PAGES_PER_DAY', group: 'limits', label: 'Pages a person a day', kind: 'int', min: 1, max: 1000, dflt: 40, twin: true },
   { key: 'uploads_per_day', env: 'UPLOADS_PER_DAY', group: 'limits', label: 'Own uploads a person a day', kind: 'int', min: 1, max: 1000, dflt: 20, twin: true },
+  { key: 'changes_per_day', env: 'CHANGES_PER_DAY', group: 'limits', label: 'Changes of one page a day', kind: 'int', min: 1, max: 10_000, dflt: 100 },
+  { key: 'upload_wait_s', env: 'UPLOAD_WAIT_S', group: 'limits', label: 'Seconds an upload waits for its check · 0 waits for all of it', kind: 'int', min: 0, max: 60, dflt: 25 },
   { key: 'tts_micros_per_char', env: 'TTS_MICROS_PER_CHAR', group: 'limits', label: 'Journal voice · micro dollars a character', kind: 'int', min: 1, max: 10_000, dflt: 11 },
   { key: 'tts_month_micros', env: 'TTS_MONTH_MICROS', group: 'limits', label: 'Journal voice · micro dollars a person a month', kind: 'int', min: 0, max: 1_000_000_000, dflt: 5_000_000 },
   { key: 'squirrel_items_max', env: 'SQUIRREL_ITEMS_MAX', group: 'limits', label: 'Journal · items in one issue', kind: 'int', min: 1, max: 60, dflt: 24 },
