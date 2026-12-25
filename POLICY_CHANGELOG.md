@@ -4,6 +4,20 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a change is kept apart until its look passes
+
+**Why.** A change was answered only once every screen had played it, as a new page was before, and one no browser could
+play in time went straight over the page people were playing, in the Lounge too.
+
+**What changes.** A change is answered at the latest after 25 seconds, and refused, as before, where the phone shows by
+then that it does not play. One still being played is kept apart: everyone plays the page as it was, and its maker alone
+sees the change. It takes the page's place once the phone has played it, and in the Lounge once every screen has. One that
+fails never does; `page_status` says why, and the next change is made upon it. A script put to a work in the Lounge is such
+a change too. One tiffin's browser could not play after every try takes the page's place, unplayed, as a new page does
+(`app-shell/src/page/next.ts`; `app-shell/tests/change-apart.test.ts`).
+
+**Effect.** For changes sent from now on.
+
 ## 2026-12-25: a new page is up once the phone has played it, and at the latest after 25 seconds
 
 **Why.** An upload was answered only once every screen had been played. A slow work took over a minute, longer than many
