@@ -1,6 +1,6 @@
 // What of the phone a page may have, in a real browser: build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
-//   node tests/devices.e2e.mjs        (SHOTS=<dir> to keep screenshots)
-// A frame with no origin is given none of it, so the app holds it for the page played in Focus (web/src/devices.ts). The screen
+//   node tests/phone.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+// A frame with no origin is given none of it, so the app holds it for the page played in Focus (web/src/phone.ts). The screen
 // lock is Chromium's own, counted on the app's window. How a real iPhone behaves is not seen here.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ async function phone() {
   });
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [['pg_dev', 'What the phone has'], ['pg_none', 'Asks for nothing']].map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#14261F', likes: 0 })) } }));
   await ctx.route(new RegExp('^' + BASE + '/play/pg_(dev|none)(\\?.*)?$'), (r) => r.fulfill({
-    body: readFileSync(new URL('./fixtures/pages/devices.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`),
+    body: readFileSync(new URL('./fixtures/pages/phone.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`),
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX },
   }));
   const app = await ctx.newPage(), cdp = await ctx.newCDPSession(app);
@@ -78,7 +78,7 @@ try {
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
-  console.log('devices e2e ok');
+  console.log('phone e2e ok');
 } finally {
   await browser.close();
   process.kill(-dev.pid, 'SIGTERM');

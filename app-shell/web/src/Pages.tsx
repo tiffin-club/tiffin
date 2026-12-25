@@ -20,7 +20,7 @@ import { Walker } from './Walker.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
-import { devices as devicesOf } from './devices.js';
+import { phoneRelay } from './phone.js';
 import { sensorRelay } from './sensors.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
@@ -260,11 +260,11 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
   const [sensors] = useState(() => sensorRelay(window, (m) => tellRef.current(m)));
   useLayoutEffect(() => { sensors.hold(covered || paused); }, [covered, paused]);
   useLayoutEffect(() => { sensors.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  /** What of the phone that page may have held on: the screen kept awake (devices.ts). */
-  const [devices] = useState(() => devicesOf(window, (m) => tellRef.current(m)));
-  useLayoutEffect(() => { devices.hold(covered || paused); }, [covered, paused]);
-  useLayoutEffect(() => { devices.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  useEffect(() => () => { sensors.play(null); devices.play(null); }, []);
+  /** What of the phone that page may have held on: the screen kept awake (phone.ts). */
+  const [phone] = useState(() => phoneRelay(window, (m) => tellRef.current(m)));
+  useLayoutEffect(() => { phone.hold(covered || paused); }, [covered, paused]);
+  useLayoutEffect(() => { phone.play(focus && current ? current.id : null); }, [focus, current?.id]);
+  useEffect(() => () => { sensors.play(null); phone.play(null); }, []);
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
   // Every ask for a turn goes through the one queue (turn.ts `inTurn`); a page change drops what waits.
   const turnNow = useRef<() => Promise<void>>(async () => undefined);
@@ -306,7 +306,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); devices.anew(); tell({ tiffin: 'again' }); } }, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
+  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); phone.anew(); tell({ tiffin: 'again' }); } }, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -675,7 +675,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       if (m.tiffin === 'touch') { lives.current?.touch(); giveRef.current(true); if (m.claimed === true && !focusRef.current) setHard(true); return; }
       if (m.tiffin === 'mouse') { lives.current?.touch(); if (focusRef.current && e.source === win() && m.quiet !== true) tapRef.current?.(false); }
       if (m.tiffin === 'sensors') { sensors.heard(m); return; }
-      if (m.tiffin === 'device') { devices.heard(m); return; }
+      if (m.tiffin === 'device') { phone.heard(m); return; }
       // The game on stage is being played: the app's marks go at once.
       if (m.tiffin === 'away') { if (focusRef.current && e.source === win()) awayRef.current?.(); return; }
       if (m.tiffin === 'tap') { if (focusRef.current && e.source === win()) tapRef.current?.(m.touch === true); return; }

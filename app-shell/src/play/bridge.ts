@@ -48,7 +48,7 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      in Focus, what of the phone the page wants held on: 'awake', the screen (navigator.wakeLock). `doc` names the
  *                      document that asked, and a new one in the same frame is given nothing of the last one's. The app turns it on
  *                      while nothing covers the page and answers {tiffin:'device', of, off:true} when the phone would not, or let
- *                      it go (web/src/devices.ts). tiffin.supports(name) is the bridge's own answer.
+ *                      it go (web/src/phone.ts). tiffin.supports(name) is the bridge's own answer.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.

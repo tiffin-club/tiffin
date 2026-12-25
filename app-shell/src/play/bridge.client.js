@@ -1173,7 +1173,7 @@
     return x;
   }
   // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
-  // covers it (web/src/devices.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
+  // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
   // document wants held on, again as Focus begins; {tiffin:'device', of, off:true} says the phone let it go or would not.
   // tiffin.supports(name) says whether this phone and browser have it at all, from the page's first line; never whether the person said yes.
   var DOC = Math.random().toString(36).slice(2), has = {

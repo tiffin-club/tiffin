@@ -25,7 +25,7 @@ const TURNS = {
 type Of = keyof typeof TURNS;
 const isOf = (x: unknown): x is Of => typeof x === 'string' && Object.hasOwn(TURNS, x);
 
-export interface Devices {
+export interface PhoneRelay {
   /** The page played in Focus, or none. What the page before it wanted is off and forgotten. */
   play(page: string | null): void;
   /** Something is over the page, or the pause menu holds it. */
@@ -37,7 +37,7 @@ export interface Devices {
 }
 
 /** The phone's devices for one stage. `post` reaches the page on it. */
-export function devices(phone: Phone, post: (m: object) => void): Devices {
+export function phoneRelay(phone: Phone, post: (m: object) => void): PhoneRelay {
   let page: string | null = null, held = false, doc: unknown = null;
   /** What the page wants; its run is what is on for it now, or on its way. A run that has ended turns itself off however late it comes. */
   const wants = new Map<Of, { run: { ended: boolean; off?: () => void } | null }>();
