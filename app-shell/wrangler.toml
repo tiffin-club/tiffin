@@ -13,8 +13,9 @@ directory = "./dist"
 binding = "ASSETS"
 run_worker_first = true
 
-# Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: the test
-# sign-in is off. Released only by promoting what staging runs (release.yml).
+# Production: app.tiffin.club on tiffin's own data (never Campsite's), kept in the eastern United States. Secrets as staging's, less
+# STAGING_PASS: the test sign-in is off. Released only by promoting a commit that passed on staging (release.yml), and only where
+# all it stands on is there (scripts/ready.mjs).
 # The clock's tick: covers, looks, versions, prints and the Trash (src/app.ts scheduled).
 [triggers]
 crons = ["*/30 * * * *"]
@@ -25,10 +26,6 @@ custom_domain = true
 
 [vars]
 APP_ORIGIN = "https://app.tiffin.club"
-# Hearing in the talk (src/hear/hear.ts): without a day set here /api/hear answers 404 and the microphone is never on,
-# whatever the key. The same as staging's.
-HEAR_DAY_SECONDS = "6000"
-HEAR_HOLD_SECONDS = "60"
 # No MAKES_PER_DAY, PAGES_PER_DAY, UPLOADS_PER_DAY or TIFFINS_PER_DAY here, ever: production's day is the code's own 12 makes, 40 pages
 # and 20 of a person's own uploads (#597). The three are read on a twin only (src/gate.ts isTwin), so staging's numbers
 # open testing and never someone making tiffins for real.
@@ -61,13 +58,18 @@ simple = { limit = 30, period = 60 }
 
 [[d1_databases]]
 binding = "DB"
-database_name = "tiffin"
-database_id = "5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23"
+database_name = "tiffin-us"
+database_id = "7ae4fcde-7232-4390-b3bf-ad03cfc22d46"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "R2"
-bucket_name = "tiffin"
+bucket_name = "tiffin-us"
+
+# The browser that looks at what is uploaded (cside/), production's own.
+[[services]]
+binding = "CSIDE"
+service = "tiffin-cside-production"
 
 # Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. Without it a
 # link carries its cover as it is.
