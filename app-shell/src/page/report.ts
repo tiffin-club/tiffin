@@ -61,8 +61,11 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 const day = (): string => new Date().toISOString().slice(0, 10);
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 const hash = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
-const count = async (db: D1Database, key: string): Promise<number> =>
+/** One more under this key today, and how many that makes. */
+export const count = async (db: D1Database, key: string): Promise<number> =>
   (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day()).first<{ n: number }>())?.n ?? 0;
+/** The network a request comes from, as a hash; null where it does not say. */
+export const networkOf = async (request: Request): Promise<string | null> => { const ip = request.headers.get('cf-connecting-ip'); return ip ? hash(ip) : null; };
 const clean = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '');
 
 export interface ReportEnv extends LinkEnv { DB?: D1Database }
@@ -86,8 +89,8 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   }
   const visitor = person ? null : cookieOf(request, VISITOR) ?? newVisitor();
   const reporter = person ? person.id : 'v:' + visitor;
-  const ip = request.headers.get('cf-connecting-ip');
-  if ((await count(db, 'report:' + reporter)) > REPORTS_A_DAY || (ip && (await count(db, 'reportnet:' + (await hash(ip)))) > REPORTS_A_NETWORK)) return json({ error: 'REPORT_LIMIT' }, 429);
+  const net = await networkOf(request);
+  if ((await count(db, 'report:' + reporter)) > REPORTS_A_DAY || (net && (await count(db, 'reportnet:' + net)) > REPORTS_A_NETWORK)) return json({ error: 'REPORT_LIMIT' }, 429);
   const note = clean(b.note, NOTE_MAX) || null;
   await db.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, reporter, reason, note, Date.now()).run();
   // A child's safety stops the page at once (childHeld): that it did is written down (A3), the reporter by their id alone.

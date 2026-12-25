@@ -1,7 +1,8 @@
 name: watch
 run-name: The hosts say they are ok
 # Every half hour each host is asked whether it is ok (/api/health): its clock beats and the browser that looks at pages
-# answers (app-shell/src/beat/beat.ts). A run that fails is told by GitHub, as any failed scheduled run is. Reads only.
+# answers (app-shell/src/beat/beat.ts), and whether a request waits for a person (app-shell/src/page/legal.ts). A run that
+# fails is told by GitHub, as any failed scheduled run is. Reads only.
 on:
   schedule:
     - cron: '17,47 * * * *'
@@ -19,3 +20,12 @@ jobs:
             [ "$OK" = true ] || { echo "::error::$h.tiffin.club is not ok"; BAD=1; }
           done
           [ -z "$BAD" ]
+  desk:
+    if: github.repository == 'tiffin-club/tiffin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: No one is wanted at the desk
+        run: |
+          OK=$(curl -fsS --retry 3 --max-time 20 https://staging.tiffin.club/api/desk | jq -r .ok) || true
+          [ "$OK" != false ] || { echo "::error::A person is wanted at the desk"; exit 1; }
