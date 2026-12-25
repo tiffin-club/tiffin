@@ -32,13 +32,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
+import { withStub, STUB, allowedHost, ownFile } from './page.mjs';
+import { maxOf, readBody } from './body.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
 import { waitedOn, webSettled } from './settle.mjs';
 import { BARE_PLAYER } from './still.mjs';
 import { COMPARE, pathOf, touch } from './hand.mjs';
 
-const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 24_000_000, MAX_LOADS = 8;
+const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
 const publicHttps = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'wss:') && !PRIVATE.test(x.hostname); } catch { return false; } };
 
@@ -225,10 +226,10 @@ async function one(b, l, page0, files = new Map()) {
   } finally { await Promise.race([context.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3000).unref())]); }
 }
 
-async function load(body) {
+async function load({ body, files }) {
   const loads = Array.isArray(body?.loads) ? body.loads.slice(0, MAX_LOADS) : [];
   const t0 = performance.now(), b = await getBrowser(), launchMs = Math.round(performance.now() - t0);
-  const page = typeof body?.page === 'string' ? body.page : null, files = filesOf(body?.files);
+  const page = typeof body?.page === 'string' ? body.page : null;
   const outs = await Promise.all(loads.map((l) => one(b, l, page, files)));
   return { outs, launchMs, ms: Math.round(performance.now() - t0) };
 }
@@ -246,11 +247,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) { if (req.url === '/health') void getBrowser().catch(() => undefined); return send(200, { ok: true }); }
     if (req.method === 'GET' && req.url === '/stats') { const t = tree(); peakMb = Math.max(peakMb, t.rssMb); return send(200, { aliveMs: Math.round(performance.now() - T0), cpuMs: Math.round(t.cpuMs), peakMb: Math.round(peakMb) }); }
     if (req.method !== 'POST' || (req.url !== '/load' && req.url !== '/captions')) return send(404, { error: 'POST /load or /captions' });
-    let n = 0; const chunks = [];
-    for await (const c of req) { n += c.length; if (n > MAX_BODY) return send(413, { error: 'body too large', max: MAX_BODY }); chunks.push(c); }
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const type = req.headers['content-type'], max = maxOf(type), chunks = [];
+    let n = 0;
+    for await (const c of req) { n += c.length; if (n > max) return send(413, { error: 'body too large', max }); chunks.push(c); }
+    const sent = readBody(type, Buffer.concat(chunks)), { body } = sent;
     if (req.url === '/captions') return send(200, { clips: await Promise.all((Array.isArray(body?.ids) ? body.ids : []).filter((i) => /^[\w-]{11}$/.test(i)).slice(0, MAX_LOADS).map(captions)) });
-    send(200, await load(body));
+    send(200, await load(sent));
   } catch (e) { send(500, { error: String(e?.message ?? e).slice(0, 300) }); }
 });
 server.listen(PORT, () => console.log('cside listening on ' + PORT));

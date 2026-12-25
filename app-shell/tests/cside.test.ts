@@ -143,11 +143,15 @@ describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes u
     expect(killed).toBe(1);
   });
 
-  it('takes a look\'s page once and plays it on every screen, up to 24 MB, and says its limit when a body is too big', () => {
+  it('hands the box a body as it came, raw or JSON', () => {
+    expect(at('src/index.ts')).toContain("'content-type': request.headers.get('content-type') ?? 'application/json'");
+  });
+
+  it('takes a look\'s page once and plays it on every screen, up to 24 MB as JSON and 48 MB with its files raw, and says its limit when a body is too big', () => {
     const src = at('box/server.mjs');
-    expect(src).toMatch(/MAX_BODY = 24_000_000/);
-    expect(src).toContain("send(413, { error: 'body too large', max: MAX_BODY })");
-    expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null, files = filesOf\(body\?\.files\);\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page, files\)\)\);/);
+    expect(at('box/body.mjs')).toMatch(/MAX_JSON = 24_000_000;[\s\S]*MAX_RAW = 48_000_000;/);
+    expect(src).toContain("send(413, { error: 'body too large', max })");
+    expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null;\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page, files\)\)\);/);
     expect(src).toMatch(/const html = typeof l\.html === 'string' \? l\.html : typeof l\.url === 'string' \? null : page0;/);
     expect(src).toContain("else throw new Error('html or a public https url')");
   });
