@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * Owner 12-19: the app's glass over a light page read as grey fog, and then the white frost read as ceramic ("세라믹같냐");
- * the aim is glass as iOS draws it. One material, kept in three variables, worn by Focus's ✕ and ⋯:
+ * the aim is glass as iOS draws it. One material, kept in three variables, worn by the header's tabs and Focus's ✕ and ⋯:
  * a thin fill the page shows through, a blur that keeps its colour, a bright rim. The light page swaps the variables, not the controls.
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
@@ -16,12 +16,18 @@ const alphas = (fill: string): number[] => [...fill.matchAll(/rgba\(255, 255, 25
 const dark = block(':root'), light = block(':root[data-light-page]');
 
 describe('the app’s glass is one material that takes the page’s light', () => {
-  for (const sel of ['.focus-exit i']) {
+  for (const sel of ['.tabs', '.focus-exit i']) {
     it(`${sel.trim()} wears it, with the -webkit- blur iOS needs`, () => {
       const r = block(sel);
       expect(r).toMatch(/background: var\(--glass-fill\); box-shadow: var\(--glass-edge\); -webkit-backdrop-filter: var\(--glass-filter\); backdrop-filter: var\(--glass-filter\)/);
     });
   }
+  it('the thumb slides under the place they are on, by transform alone, and stands still where less motion is asked', () => {
+    expect(block('.tabs .thumb')).toMatch(/transition: transform 300ms var\(--ease\), opacity 200ms var\(--ease\)/);
+    expect(css).toContain(".tabs[data-tab='mine'] .thumb, .tabs[data-living][data-tab='lounge'] .thumb { transform: translateX(var(--seg)); }");
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { .tabs .thumb, .tabs button { transition: none; } }');
+    expect(readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8')).toContain('<i className="thumb" aria-hidden="true" />');
+  });
   it('no control paints a glass of its own over it on a light page', () => {
     expect(css.replace(/^@supports not .*$/m, '')).not.toMatch(/:root\[data-light-page\] \.focus-exit i \{[^}]*background/);
   });

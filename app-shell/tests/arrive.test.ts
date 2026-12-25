@@ -94,7 +94,7 @@ describe('a shut stage is not the Lounge', async () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   it('lights no tab while it shows', () => {
     expect(app).toMatch(/<Header tab=\{closed \? 'none' : tab as Tab\} /);
-    expect(css).toMatch(/\.tabs button:hover, \.tabs button\[aria-current\] \{ color: var\(--t1\); \}/);
+    expect(css).toMatch(/\.tabs\[data-tab='none'\] \.thumb \{ opacity: 0; \}/);
   });
   it('shows no Lounge page behind its card', () => {
     expect(app).not.toMatch(/<Shut[^>]*behind=/);
