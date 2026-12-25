@@ -513,8 +513,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Proof of origin (src/page/origin.ts): a near copy of a work anyone can see is sent back, with the same appeal; of a
   // private one it is only noted, since saying so would say that page exists. tiffin's own makes are not printed.
   const print = by === 'tiffin' ? null : printOf(madeOf(html, assets, newData ? data : null));
-  const root = parent ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
-  const match = print ? await earlier(env, personId, placeOf(env), print, was?.id ?? null, root) : null;
+  const madeFrom = parent ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
+  const match = print ? await earlier(env, personId, placeOf(env), print, was?.id ?? null, madeFrom) : null;
   if (match?.public) {
     const said = await appealed(env, personId, copyFault(match), html + '\n' + scripts.join('\n'), b.appeal);
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: [{ ...copyFault(match), ...(said === 'sent' || said === 'waiting' ? { says: 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' } : {}) }] }, 422];

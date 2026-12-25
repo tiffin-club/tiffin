@@ -74,22 +74,28 @@ const write = async (env: Env, page: string, sample: string): Promise<string> =>
 
 export interface Match { page: string; title: string; at: number; public: boolean }
 
+/** The first work of the line a page came down (pages.remixed_from, one after another), or the page itself; a parent since erased still stands for its line. */
+const DEEP = 64;
+export const seedOf = async (db: D1Database, page: string): Promise<string> => (await db.prepare(`WITH RECURSIVE up (id, n) AS (SELECT ?1, 0
+    UNION SELECT p.remixed_from, up.n + 1 FROM up JOIN pages p ON p.id = up.id WHERE p.remixed_from IS NOT NULL AND up.n < ${DEEP})
+  SELECT id FROM up ORDER BY n DESC LIMIT 1`).bind(page).first<{ id: string }>())?.id ?? page;
+
 /**
  * The earliest work of someone else that this print nearly is, and that appeared before this page's own such print.
- * `root`: the work this one is a remix of, whose family is no copy of it.
+ * `parent`: the work this one was made from. Every work of the same line, however many hands down, is no copy of it.
  */
-export async function earlier(env: Env, person: string, place: string, print: Print, page: string | null, root: string | null): Promise<Match | null> {
+export async function earlier(env: Env, person: string, place: string, print: Print, page: string | null, parent: string | null): Promise<Match | null> {
   const keys = keysOf(print);
   if (!keys.length) return null;
-  const rows = (await env.DB.prepare(`SELECT r.page_id, r.at, r.mod, r.sample, r.digest, p.title, COALESCE(p.remixed_from, p.id) AS root,
+  const rows = (await env.DB.prepare(`SELECT r.page_id, r.at, r.mod, r.sample, r.digest, p.title,
       EXISTS (SELECT 1 FROM pages c WHERE (c.id = p.id OR c.copy_of = p.id) AND c.lounge_at IS NOT NULL AND c.hidden_at IS NULL AND c.deleted_at IS NULL AND c.disabled_at IS NULL) AS public
     FROM page_prints r JOIN pages p ON p.id = r.page_id
     WHERE r.id IN (SELECT print_id FROM page_print_keys WHERE h IN (${keys.map(() => '?').join(',')}) GROUP BY print_id HAVING COUNT(*) >= ? ORDER BY print_id LIMIT 50)
       AND p.made_by != ? AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.id NOT IN (${HELD}) ORDER BY r.at`)
-    .bind(...keys, Math.min(SHARED_KEYS, Math.ceil(keys.length / 3)), person, place).all<Kept & { at: number; title: string; root: string; public: number }>()).results.filter((r) => !root || r.root !== root);
-  const prints = await Promise.all(rows.map((r) => read(env, r)));
+    .bind(...keys, Math.min(SHARED_KEYS, Math.ceil(keys.length / 3)), person, place).all<Kept & { at: number; title: string; public: number }>()).results;
+  const prints = await Promise.all(rows.map((r) => read(env, r))), seed = parent ? await seedOf(env.DB, parent) : null;
   for (const [i, r] of rows.entries()) {
-    if (!near(print, prints[i]!)) continue;
+    if (!near(print, prints[i]!) || (seed && await seedOf(env.DB, r.page_id) === seed)) continue;
     const own = page ? (await env.DB.prepare('SELECT page_id, mod, sample, digest FROM page_prints WHERE page_id = ? AND at <= ?').bind(page, r.at).all<Kept>()).results : [];
     if ((await Promise.all(own.map((o) => read(env, o)))).some((o) => near(print, o))) return null;
     return { page: r.page_id, title: r.title, at: r.at, public: r.public === 1 };

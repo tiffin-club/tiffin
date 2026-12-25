@@ -16,8 +16,8 @@ describe('near copies', () => {
     expect(printOf([floorPage('<p>hello</p>')])).toBeNull();
   });
 
-  const world = async (shared: boolean) => {
-    const w = await twinWorld(), a = await w.page('staging', 'S', 'Mine first', { html: work(1) });
+  const world = async (shared: boolean, people?: string[]) => {
+    const w = await twinWorld({}, people), a = await w.page('staging', 'S', 'Mine first', { html: work(1) });
     if (shared) await w.go('staging', `/api/pages/${a.id}/share`, 'POST');
     const put = (html: string, more: Record<string, unknown> = {}) => w.tool('staging', 'publish_page', { subject: 'S', title: 'Copy', html, ...more }, 'p2');
     return { w, a, put };
@@ -46,6 +46,23 @@ describe('near copies', () => {
     expect((await w.go('staging', `/api/pages/${await copyIdOf(a.id)}/remix`, 'POST', {}, 'p2')).status).toBe(200);
     const d = await (await w.go('staging', `/api/pages/${await copyIdOf(a.id)}/details`, 'GET', undefined, 'p2')).json() as { first: { name: string; at: number } };
     expect(d.first).toEqual(w.raw.prepare('SELECT COALESCE(p.shown_name, p.name) AS name, g.made_at AS at FROM pages g JOIN people p ON p.id = g.made_by WHERE g.id = ?').get(a.id));
+  });
+  it('a work made from one made from it is no copy either, however many hands down; one from outside the line still is', async () => {
+    const { w, a, put } = await world(true, ['p1', 'p2', 'p3', 'p4']), env = w.envOf('staging');
+    const { copyIdOf, shareCopy } = await import('../src/page/copy.js');
+    let from = a.id, by = 'p1';
+    for (const next of ['p2', 'p3', 'p4']) {
+      await allowRemix(env.DB!, by, from, true);
+      if (by !== 'p1') await shareCopy(env as never, by, from);
+      const r = await w.go('staging', `/api/pages/${await copyIdOf(from)}/remix`, 'POST', {}, next);
+      expect([next, r.status]).toEqual([next, 200]);
+      const made = (await r.json() as { id: string }).id;
+      expect(w.raw.prepare('SELECT made_by, remixed_from FROM pages WHERE id = ?').get(made)).toEqual({ made_by: next, remixed_from: from });
+      // What they change from there is asked the same.
+      expect((await w.tool('staging', 'update_page', { id: made, html: work(1, `by ${next}`), change_description: 'c' }, next)).error).toBe(false);
+      from = made; by = next;
+    }
+    expect((await put(work(1, 'mine now'))).error).toBe(true);
   });
   it('pages from before are read on the clock', async () => {
     const { w, put } = await world(true);
