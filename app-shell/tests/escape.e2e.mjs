@@ -2,6 +2,7 @@
 //   node tests/escape.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { passes } from './passes.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8796, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
@@ -28,7 +29,7 @@ try {
   const j = (path, body) => m.evaluate(async ([path, body]) => (await fetch(path, { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(body) })).json(), [path, body]);
   await j('/auth/test', {}); await j('/api/age', { year: 1990 }); await j('/api/join', {});
   const make = async (title) => { const r = await j('/api/pages', { title, subject: 'Tides', color: '#23405a', html: `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#23405a;color:#fff"><main style="padding:40vh 24px">${title}</main></body></html>` }); if (!r.id) fail(JSON.stringify(r)); await j(`/api/pages/${r.id}/lounge`, { on: true }); return r.id; };
-  const one = await make('Low tide'); await make('High tide');
+  const one = await make('Low tide'), two = await make('High tide'); passes(CWD, [one, two]);
   const secret = (await j('/api/pages', { title: 'Kept', subject: 'Kept', html: '<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><main>Kept to oneself</main></body></html>' })).id;
   const guest = await browser.newContext(opt);
   await guest.route(/youtube|ytimg/, (r) => r.abort());

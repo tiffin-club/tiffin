@@ -3,6 +3,7 @@
 //   vite build && node tests/lounge-remove.e2e.mjs        (SHOTS=<dir> to keep screenshots; ASIS=1 only shows and says what happens)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { passes } from './passes.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -29,6 +30,7 @@ try {
     return p.id;
   };
   const tide = await make('Low tide', '#1F4B5A'), ridge = await make('Ridge line', '#6B3E2E'), dune = await make('Dune wind', '#8A6A2B');
+  passes(CWD, [tide, ridge, dune], STATE);
   const listed = async (tab, id) => (await j('/api/feed?tab=' + tab)).pages.some((p) => p.id === id);
   /** Whether the page comes by as the Lounge is turned: only the page on show and the next stand in the DOM, so it is gone round once. */
   const inLine = async (id) => {
