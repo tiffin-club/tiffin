@@ -19,7 +19,7 @@ import { held, hold } from '../account/held.js';
 import type { CSideEnv } from '../make/capture.js';
 import { playFor } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
-import { meterOf, SHARES, type MeterEnv } from '../make/meter.js';
+import type { MeterEnv } from '../make/meter.js';
 import { COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
 import { animated } from './webp.js';
 
@@ -28,7 +28,7 @@ export const LOOP_FILE = '~loop.webp';
 export const LOOP_W = 240, LOOP_H = 320;
 /** Twenty frames an eighth of a second apart, and four more that fade into the first ones. */
 export const LOOP_FRAMES = 20, LOOP_FADE = 4, LOOP_STEP_MS = 125;
-/** Pages tried in one tick: each keeps the box up to a minute and a half, and covers and looks share its day (src/make/meter.ts). */
+/** Pages tried in one tick: each keeps a box up to a minute and a half. */
 export const LOOPS_PER_TICK = 2;
 /** A page's loop is given this long, and shows at least this much of its screen moving, or it has none. */
 const SHOOT_MS = 90_000, LOOP_MS = 120_000, MOVES = 0.02;
@@ -89,14 +89,6 @@ export async function loopOf(env: CSideEnv, html: string, files: readonly LookFi
 
 export interface Looped { made: string[]; still: string[]; failed: string[]; left: number; down?: string }
 
-/** Whether the covers' share of the day is not yet half spent (src/make/meter.ts); true where no cap is set. */
-async function room(env: MeterEnv, now: number): Promise<boolean> {
-  const perDay = Math.floor(Number(env.CSIDE_DAY_SECONDS));
-  if (!env.DB || !(perDay > 0)) return true;
-  const m = await meterOf(env.DB, perDay, now).catch(() => null);
-  return !!m && !m.limited.includes('house') && !m.limited.includes('covers') && m.by.covers < perDay * SHARES.covers / 2;
-}
-
 /** Tries up to `n` Lounge pages with tiffin's own cover whose loop was not tried since they last changed, newest posted first. */
 export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket }, since = 0, n = LOOPS_PER_TICK, now = Date.now()): Promise<Looped> {
   const done: Looped = { made: [], still: [], failed: [], left: 0 };
@@ -106,7 +98,7 @@ export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket }, since = 0,
     .bind(COVER_NAME, since, now - SETTLED_MS).all<{ id: string; updated_at: number }>()).results;
   for (const { id, updated_at } of rows) {
     if (await held(db, 'loop:' + id, now)) continue;
-    if (done.down || done.made.length + done.still.length + done.failed.length >= n || !(await room(env, now))) { done.left++; continue; }
+    if (done.down || done.made.length + done.still.length + done.failed.length >= n) { done.left++; continue; }
     // Kept only where the page is still the one that was shot: changed meanwhile, it waits for its next turn.
     const say = (loop: string): Promise<unknown> => db.prepare('UPDATE pages SET loop = ? WHERE id = ? AND loop IS NULL AND updated_at = ?').bind(loop, id, updated_at).run();
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();

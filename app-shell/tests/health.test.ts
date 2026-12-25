@@ -16,7 +16,7 @@ function world() {
   raw.prepare('INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, \'\', 1)').run('g_1', 'owner@x.example', 'A');
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(createHash('sha256').update('tok1tok1tok1tok1').digest('hex'), 'g_1', Date.now() + 3_600_000);
   const cside = { fetch: async () => Response.json({}) } as unknown as Fetcher;
-  const env = { DB: db, APP_ORIGIN: STAGING, RELEASE: 'abc', CSIDE: cside, CSIDE_DAY_SECONDS: '7200', ADMIN_EMAILS: 'owner@x.example', ASSETS: {} as Fetcher } as never;
+  const env = { DB: db, APP_ORIGIN: STAGING, RELEASE: 'abc', CSIDE: cside, ADMIN_EMAILS: 'owner@x.example', ASSETS: {} as Fetcher } as never;
   return { db, env };
 }
 

@@ -31,7 +31,6 @@ export async function stateOf(env, searchParams, actor, now = Date.now()) {
   const db = env.DB;
   if (!db) return { error: 'NO_DB' };
   const knobs = await knobsOf(env, now);
-  const perDay = Number(knobs.find((k) => k.key === 'cside_day_seconds')?.value) || 0;
   const [catalog, summary, categories, review, beat, invites] = await Promise.all([
     catalogOf(db, Object.fromEntries(searchParams.entries())),
     summaryOf(db),
@@ -40,7 +39,7 @@ export async function stateOf(env, searchParams, actor, now = Date.now()) {
     beatOf(db, now),
     invitesOf(db),
   ]);
-  const cside = perDay > 0 ? await meterOf(db, perDay, now).catch(() => null) : null;
+  const cside = await meterOf(db, now).catch(() => null);
   return { actor, admins: adminEmailsOf(env), now, release: env.RELEASE ?? null, beat, cside, knobs, review, invites, catalog: { ...catalog, summary, categories } };
 }
 

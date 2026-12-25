@@ -78,14 +78,6 @@ describe('the moving cover', () => {
     expect(await loopsMissing(slow.env, 0, undefined, T)).toMatchObject({ failed: ['pg_a'], left: 1 });
     expect(await loopsMissing(slow.env, 0, undefined, T + 1)).toMatchObject({ made: ['pg_b'], left: 0 });
   });
-  it('spends half of the covers\' day at most, so covers always have theirs', async () => {
-    const w = world(); w.page('pg_a');
-    const spent = (n: number): void => { w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('cside:covers', ?, ?) ON CONFLICT(key, day) DO UPDATE SET n = excluded.n").run(new Date(T).toISOString().slice(0, 10), n); };
-    spent(1800);
-    expect(await loopsMissing({ ...w.env, CSIDE_DAY_SECONDS: '18000' }, 0, undefined, T)).toEqual({ made: [], still: [], failed: [], left: 1 });
-    spent(1799);
-    expect(await loopsMissing({ ...w.env, CSIDE_DAY_SECONDS: '18000' }, 0, undefined, T)).toMatchObject({ made: ['pg_a'] });
-  });
   it('is not kept for a page that changed while it was shot', async () => {
     const w = world(); w.page('pg_a');
     const put = w.r2.put.bind(w.r2);

@@ -23,18 +23,17 @@ beforeEach(() => forget());
 
 describe('the settings', () => {
   it('a row set is what the next request, run or tick reads, with no deploy', async () => {
-    const env = await tuned(world(STAGING, { makes_per_day: '3', pages_per_day: '9', cside_day_seconds: '600', model_top: 'claude-sonnet-5-5', turn_default: 'cube' },
-      { MAKES_PER_DAY: '100', PAGES_PER_DAY: '120', CSIDE_DAY_SECONDS: '7200' }) as never) as Record<string, string>;
+    const env = await tuned(world(STAGING, { makes_per_day: '3', pages_per_day: '9', model_top: 'claude-sonnet-5-5', turn_default: 'cube' },
+      { MAKES_PER_DAY: '100', PAGES_PER_DAY: '120' }) as never) as Record<string, string>;
     expect(makesADay(env as never)).toBe(3);
     expect(pagesADay(env as never)).toBe(9);
-    expect(env.CSIDE_DAY_SECONDS).toBe('600');
     expect(env.HOUSE_MODEL_TOP).toBe('claude-sonnet-5-5');
     expect(env.HOUSE_TURN).toBe('cube');
   });
 
   it('with no row, or one out of its bounds, the deploy\'s value stands', async () => {
-    const env = await tuned(world(STAGING, { makes_per_day: '5000', cside_day_seconds: '0', model_top: 'gpt-4o', nope: '1' }, { MAKES_PER_DAY: '100', CSIDE_DAY_SECONDS: '7200' }) as never) as Record<string, string>;
-    expect(env).toMatchObject({ MAKES_PER_DAY: '100', CSIDE_DAY_SECONDS: '7200' });
+    const env = await tuned(world(STAGING, { makes_per_day: '5000', model_top: 'gpt-4o', nope: '1' }, { MAKES_PER_DAY: '100' }) as never) as Record<string, string>;
+    expect(env).toMatchObject({ MAKES_PER_DAY: '100' });
     expect(env.HOUSE_MODEL_TOP).toBeUndefined();
   });
 
