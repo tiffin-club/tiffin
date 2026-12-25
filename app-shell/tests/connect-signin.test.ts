@@ -32,15 +32,23 @@ beforeEach(async () => {
 });
 const button = (html: string): string => html.match(/<a class="go" href="([^"]+)"/)![1]!;
 const at = (r: Response): string => r.headers.get('location')!.replace(ORIGIN, '');
-/** Signed out on the app's request, the button tapped: the state Google is sent with. */
+/** Signed out on the app's request: the state Google is sent with, straight there or by the button where a page stands. */
 const toGoogle = async (from = ask): Promise<string> => {
-  const google = new URL((await go(button(await (await go(from)).text()))).headers.get('location')!);
+  const r = await go(from);
+  const google = new URL((await go(r.status === 302 ? at(r) : button(await r.text()))).headers.get('location')!);
   expect(google.host).toBe('accounts.google.com');
   return google.searchParams.get('state')!;
 };
 
 describe('a person signing in because an AI app asked to connect', () => {
-  it('goes from the button to Google and, known, straight back to the consent screen', async () => {
+  // Owner 2026-12-25: tapping Connect in the app was the asking; a page of ours in between was one more tap that said nothing new.
+  it('is sent straight to Google, with this browser marked as the one that asked', async () => {
+    const r = await go(ask);
+    expect(r.status).toBe(302);
+    expect(at(r)).toBe('/auth/google/start');
+    expect(r.headers.getSetCookie().join()).toContain('tf_dev=');
+  });
+  it('goes to Google and, known, straight back to the consent screen', async () => {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('g_new1', 'new@example.com', 'New', '', 0, 0)").run();
     const back = at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`));
     expect(back).toMatch(/^\/oauth\/authorize\?ask=/);
@@ -54,7 +62,10 @@ describe('a person signing in because an AI app asked to connect', () => {
   it('leaving Google comes back to the same request, says so, and a second try goes through', async () => {
     const back = at(await go(`/auth/google/callback?state=${await toGoogle()}&error=access_denied`));
     expect(back).toMatch(/^\/oauth\/authorize\?ask=[^&]+&auth_error=ACCESS_DENIED$/);
-    expect(await (await go(back)).text()).toContain('Google sign-in did not finish');
+    // Never sent round again by itself: the page stands, and the next try is the person's.
+    const page = await go(back);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Google sign-in did not finish');
     expect(at(await go(`/auth/google/callback?state=${await toGoogle(back)}&code=c`))).toBe('/?join=1');
   });
   it('not invited to a twin, asks there, and once approved goes on to the same request', async () => {

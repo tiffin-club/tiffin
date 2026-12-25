@@ -62,7 +62,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(VERIFIER), code_challenge_method: 'S256', state: 's1' });
 
     // Signed out, the person signs in to tiffin, and joining brings them back to the app's request.
-    expect(await (await browser('/oauth/authorize?' + q)).text()).toContain('Sign in to tiffin');
+    expect((await browser('/oauth/authorize?' + q)).headers.get('location')).toBe('/auth/google/start');
     await browser('/api/me');
     await browser('/auth/test', { method: 'POST', json: {} });
     await browser('/api/age', { method: 'POST', json: { year: 1990 } });
