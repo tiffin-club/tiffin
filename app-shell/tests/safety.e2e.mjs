@@ -80,6 +80,13 @@ try {
   for (const [tool, args] of [['delete_page', { id: c }], ['update_page', { id: c, html: html('Changed') }], ['set_page_data', { id: c, data: { x: 1 } }]]) { const r = await app.call(tool, args); holds(`an app let only upload is refused ${tool}`, r.refused, r.text.slice(0, 160)); }
   const may = await app.call('my_tiffins', {}); holds('it does what it was allowed', may.status === 200 && !may.refused, may.text.slice(0, 160));
   holds('and the page is as it was', /Harbor log/.test((await maker.ask(`/play/${c}`)).text));
+  // What it was not allowed it says where to allow, and the person's own tap there lets the same connection do it: nobody else's does.
+  const less = await connect(maker, 'Safety check, less', ['pages:edit']), one = { title: 'Late tide', subject: 'Safety', html: html('Late tide'), keep_as_is: true };
+  const told = await less.call('publish_page', one); holds('an app not let upload is told where to allow it', told.refused && told.text.includes('/mcp/doctor'), told.text.slice(0, 200));
+  const allow = async (p) => { const page = (await p.ask('/mcp/doctor')).text, csrf = /name="csrf" value="([^"]+)"/.exec(page)?.[1] ?? ''; return p.ask('/mcp/doctor', 'POST', new URLSearchParams({ csrf, app: less.client_id, act: 'allow', scope: 'pages:create' }), { 'content-type': 'application/x-www-form-urlencoded' }); };
+  await allow(other); holds('another person cannot allow it', (await less.call('publish_page', one)).refused);
+  await allow(maker); const up = await less.call('publish_page', one); holds('allowed, it uploads with nothing connected again', !up.refused && /pg_[a-z0-9]{12}/.test(up.text), up.text.slice(0, 300));
+  holds('and may do no more than that', (await less.call('delete_page', { id: c })).refused);
   const all = await connect(other, 'Safety check, all', ['pages:create', 'pages:edit', 'pages:trash']);
   for (const [tool, args] of [['get_page_source', { id: c }], ['update_page', { id: c, html: html('Changed') }], ['delete_page', { id: c }]]) { const r = await all.call(tool, args); holds(`another person's app is refused ${tool}`, r.refused && !/tide turns/.test(r.text), r.text.slice(0, 160)); }
 
