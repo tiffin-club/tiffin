@@ -1080,6 +1080,9 @@ body[data-player-full] { overflow: hidden; }
   .covers > .first .first-ask, .strip > .first .first-ask { flex: none; font-size: var(--fs-5); line-height: 28px; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { .first-stack i { animation: none; transform: rotate(var(--r)); } }
+/* In Mine it is the place of a first work, on every width: one empty card of the size the Lounge gives its first, under the line the glass stands on. */
+.covers > .first { inset: calc(var(--safe-top) + 100px) 16px auto; height: min(496px, 100% - var(--safe-top) - var(--safe-bottom) - 116px); box-sizing: border-box; max-width: 846px; margin-inline: auto; padding: 0; flex-direction: column; justify-content: center; border: 1px dashed var(--track); border-radius: var(--r-m); background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.covers > .first :is(.first-stack, .first-ask) { display: none; }
 
 /* Mini.tsx: one small moving screen in onboarding, played once. */
 .mini { position: relative; height: 104px; margin: 4px 0 8px; border-radius: 18px; background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; perspective: 400px; }
