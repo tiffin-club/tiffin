@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-24: a field for a password, a code or a card takes no typing while a page plays
+
+**Why.** The check for a fake sign-in reads a page's text when it is uploaded (S3). A page that writes the word in two
+halves passed it, took what a person typed, and sent it out in the link it asked the app to open (measured on a local copy).
+
+**What changes.** Nothing in what refuses an upload. While a page plays, the bridge (`app-shell/src/play/bridge.client.js`,
+Credentials) lets nothing be typed or pasted into a field that takes a password, a one-time code or a card number or its
+security code: by its type, by what it asks the browser to fill, or by hiding what is typed. The page hears none of those
+keys. A sign-in or checkout screen drawn as a design still passes the check and still shows; its field only stays empty.
+
+**Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
+
 ## 2026-12-24: a page Hermes sends says its model and thinking level too
 
 **Why.** The same want: every work says what made it.
