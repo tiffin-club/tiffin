@@ -361,8 +361,9 @@ nothing goes there by default. Its owner moves it back to Mine, or deletes it, f
 _Avoid_: Discover, explore
 
 **Template**:
-A page tiffin picked as a starter. A person makes it their own with one tap in Profile, or their agent does with
-`copy_template`: a new page of theirs, which says where it came from. No other page, in the Lounge or not, is copied.
+A page whose maker lets others remix it. A person makes it their own with Remix in its Details, or their agent does with
+`copy_template`: a new page of theirs, which says where it came from. Their agent may read its code too, with
+`get_page_source`, never its data or its brief. No other page, in the Lounge or not, is copied or read.
 _Avoid_: starter (in the UI), example, remix (as a noun for the page)
 
 **Exemplar**:
