@@ -1180,6 +1180,7 @@
     sensors: typeof DeviceOrientationEvent === "function" && navigator.maxTouchPoints > 0,
     wakeLock: !!navigator.wakeLock,
     share: typeof navigator.share === "function",
+    vibrate: typeof navigator.vibrate === "function",
     clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
   };
   function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
@@ -1236,6 +1237,14 @@
       } });
     }
   })();
+  // The buzz in the hand: the app plays it, shorter than asked where it must be (web/src/buzz.ts), and stops it as the page is covered.
+  // Where the phone has none (every iPhone) there is no navigator.vibrate here either.
+  if (has.vibrate) Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, enumerable: true, writable: true, value: function(p) {
+    var list = Array.isArray(p) ? p : [p];
+    if (!focused || !list.every(function(x) { return x >= 0; })) return false;
+    say({ tiffin: "device", doc: DOC, of: "buzz", pattern: list.map(Number) });
+    return true;
+  } });
   // The screen kept on: a sentinel is the page's at once, wherever it plays, and is made real in Focus. As in a browser one from
   // before the app was put away gives way to the next the page asks for; one it does not ask for again goes on by itself.
   (function() {

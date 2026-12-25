@@ -13,15 +13,15 @@ const LINK = 'https://app.tiffin.club/?p=pg_a';
 const soon = () => new Promise((r) => setTimeout(r));
 /** A phone whose screen locks are counted. `lock`: what the browser says to each ask. */
 function phone(lock: (() => Promise<void>) | null = async () => undefined, more: object = {}) {
-  const seen = Object.assign(new EventTarget(), { hidden: false }), locks: (EventTarget & { on: boolean })[] = [], got: Record<string, unknown>[] = [];
+  const seen = Object.assign(new EventTarget(), { hidden: false }), locks: (EventTarget & { on: boolean })[] = [], got: Record<string, unknown>[] = [], clock = { now: 0, calm: false };
   const request = async () => {
     await lock!();
     const l = Object.assign(new EventTarget(), { on: true, release: async () => { if (l.on) { l.on = false; l.dispatchEvent(new Event('release')); } } });
     locks.push(l); return l;
   };
-  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more } } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => LINK);
+  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more }, performance: { now: () => clock.now }, matchMedia: () => ({ matches: clock.calm }) } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => LINK);
   return {
-    d, got, locks, on: () => locks.filter((l) => l.on).length,
+    d, got, locks, clock, on: () => locks.filter((l) => l.on).length,
     sight: (yes: boolean) => { seen.hidden = !yes; seen.dispatchEvent(new Event('visibilitychange')); }, hide: () => { seen.hidden = true; },
     want: (on = true, doc = 'a') => d.heard({ doc, of: 'awake', on }),
   };
@@ -121,7 +121,10 @@ function page(navigator: Record<string, unknown> = { wakeLock: {}, maxTouchPoint
   const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
   const part = src.slice(src.indexOf('  // Devices: what a frame'), src.indexOf('  // Sensors: a frame')) + '\n;this.supports = supports;';
   const window = new EventTarget(), document = Object.assign(new EventTarget(), { hidden: false, baseURI: 'https://app.tiffin.club/play/pg_a' }), parent = {}, said: Record<string, unknown>[] = [];
-  const ctx: Record<string, any> = { window, document, parent, navigator, EventTarget, Event, Blob, URL, DOMException, location: { origin: 'https://app.tiffin.club' }, DeviceOrientationEvent: class {}, ADD: EventTarget.prototype.addEventListener, say: (m: object) => said.push(m as Record<string, unknown>), focused: false };
+  class Navigator {}
+  if (navigator.vibrate) { Object.assign(Navigator.prototype, { vibrate: navigator.vibrate }); delete navigator.vibrate; }
+  Object.setPrototypeOf(navigator, Navigator.prototype);
+  const ctx: Record<string, any> = { Navigator, window, document, parent, navigator, EventTarget, Event, Blob, URL, DOMException, location: { origin: 'https://app.tiffin.club' }, DeviceOrientationEvent: class {}, ADD: EventTarget.prototype.addEventListener, say: (m: object) => said.push(m as Record<string, unknown>), focused: false };
   runInNewContext(part, ctx);
   const app = (data: object, source: unknown = parent) => { window.dispatchEvent(Object.assign(new Event('message'), { data, source })); };
   return { said, app, supports: ctx.supports as (n: string) => boolean, wake: navigator.wakeLock as any, nav: navigator as any, focus: (on = true) => { ctx.focused = on; app({ tiffin: 'inside', on }); }, away: () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); document.hidden = false; document.dispatchEvent(new Event('visibilitychange')); } };
@@ -176,8 +179,35 @@ describe('the page\'s side of sharing and copying', () => {
   });
 });
 
+describe('the buzz in the hand', () => {
+  const felt: number[][] = [], hold = () => { felt.length = 0; const p = phone(undefined, { vibrate: (x: number[]) => { felt.push(x); return true; } }); p.d.play('pg_a'); return { ...p, buzz: (pattern: unknown) => p.d.heard({ doc: 'a', of: 'buzz', pattern }) }; };
+  const spent = (p: number[]) => p.reduce((n, x, i) => (i % 2 ? n : n + x), 0);
+  it('plays a page\'s pattern in Focus, each pulse and the whole kept short', () => {
+    const p = hold(); p.buzz([30, 50, 30]); p.clock.now = 9000; p.buzz([5000, 5000, 80]); expect(felt).toEqual([[30, 50, 30], [200, 1000, 80]]);
+    p.clock.now = 20000; p.buzz(Array(400).fill(200)); expect(spent(felt[2]!)).toBe(1000); expect(felt[2]!.length).toBeLessThanOrEqual(20);
+    for (const x of ['a', [NaN], [-1], ['5'], null]) p.buzz(x); expect(felt).toHaveLength(3);
+  });
+  it('is at rest half the time, however often a page asks', () => {
+    const p = hold(); for (let i = 0; i < 200; i++) { p.buzz([200]); p.clock.now += 100; }
+    expect(felt.reduce((n, x) => n + spent(x), 0)).toBeLessThanOrEqual(1000 + 20000 / 2);
+  });
+  it('stops as the page is covered or left, plays none there, and leaves the app\'s own feel alone', () => {
+    const p = hold(); p.d.hold(true); p.buzz([50]); expect(felt).toEqual([]); p.d.hold(false);
+    p.buzz([200, 100, 200]); p.d.hold(true); p.d.hold(true); expect(felt).toEqual([[200, 100, 200], [0]]); p.d.hold(false);
+    p.buzz([200]); p.d.play(null); p.buzz([200]); expect(felt.slice(2)).toEqual([[200], [0]]);
+    const q = hold(); q.buzz([20]); q.clock.now = 500; q.d.hold(true); expect(felt).toEqual([[20]]);
+    const calm = hold(); calm.clock.calm = true; calm.buzz([50]); expect(felt).toEqual([]);
+  });
+  it('is the browser\'s own name in the page, in Focus alone, and is not there where the phone has none', () => {
+    const p = page({ maxTouchPoints: 5, vibrate: () => { throw new Error('the frame\'s own'); } }); expect([p.supports('vibrate'), p.nav.vibrate(20)]).toEqual([true, false]);
+    p.focus(); expect([p.nav.vibrate(20), p.nav.vibrate([10, 5, 10]), p.nav.vibrate(-1), p.nav.vibrate('x')]).toEqual([true, true, false, false]);
+    expect(p.said.slice(-2)).toMatchObject([{ of: 'buzz', pattern: [20] }, { of: 'buzz', pattern: [10, 5, 10] }]);
+    const iphone = page(); expect([iphone.supports('vibrate'), iphone.nav.vibrate]).toEqual([false, undefined]);
+  });
+});
+
 it('no page is given a device by its frame, and an agent is told how to ask', () => {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
   for (const f of ['../web/src/Pages.tsx', '../web/src/InPlace.tsx']) expect(read(f)).not.toMatch(/allow="[^"]*(?:screen-wake-lock|camera|microphone|geolocation|web-share|clipboard)/);
-  expect(FRAME.in_the_page.phone).toMatch(/tiffin\.supports\(name\).*wakeLock/);
+  expect(FRAME.in_the_page.phone).toMatch(/tiffin\.supports\(name\).*wakeLock.*no iPhone vibrates/);
 });
