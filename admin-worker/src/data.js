@@ -171,11 +171,17 @@ export async function categoryCountsOf(db) {
 const OPEN = 'r.at > COALESCE((SELECT MAX(d.at) FROM page_decisions d WHERE d.page_id = r.page_id), 0)';
 export const HELD_AT = 3;
 
-export async function reviewOf(db, r2) {
-  const [reportRows, appeals, uploads] = await Promise.all([
+/** The place a page plays at: hermes.tiffin.club shares the twin's data. */
+const originOf = (origin, place) => (place === 'hermes' ? 'https://hermes.tiffin.club' : origin);
+
+export async function reviewOf(db, r2, origin = '') {
+  const [reportRows, appeals, uploads, looks, failed] = await Promise.all([
     db.prepare('SELECT r.page_id, r.reason, r.note, r.at, r.reporter, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ' + OPEN + ' ORDER BY r.at DESC LIMIT 500').all(),
     db.prepare("SELECT d.page_id AS page, p.title, d.reason, d.by, d.appeal_note AS note, d.appeal_at AS at FROM page_decisions d LEFT JOIN pages p ON p.id = d.page_id WHERE d.appeal_state = 'waiting' ORDER BY d.appeal_at LIMIT 100").all(),
     db.prepare("SELECT sha, person_id AS person, code, says, note, at FROM upload_appeals WHERE state = 'waiting' ORDER BY at LIMIT 100").all(),
+    // What no browser of tiffin's could play and is to go to the Lounge, or is a change of a work there: a person says (app-shell/src/page/checks.ts).
+    db.prepare("SELECT c.page_id AS page, c.at, c.next_at AS since, c.view, c.next IS NOT NULL AS change, p.title, p.place FROM page_checks c JOIN pages p ON p.id = c.page_id WHERE c.state = 'stuck' AND c.view IS NOT NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND (c.lounge = 1 OR (c.next IS NOT NULL AND p.lounge_at IS NOT NULL)) ORDER BY c.next_at LIMIT 100").all(),
+    db.prepare("SELECT c.page_id AS page, c.found, p.title, p.place FROM page_checks c JOIN pages p ON p.id = c.page_id WHERE c.state = 'failed' AND c.next IS NULL AND p.lounge_at IS NOT NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY p.lounge_at DESC LIMIT 100").all(),
   ]);
   // Held or stopped now: counted in signed-in people, as the app counts (app-shell/src/page/report.ts COUNTED).
   const by = new Map(), people = new Map(), stopped = new Set();
@@ -200,6 +206,8 @@ export async function reviewOf(db, r2) {
   }));
   return {
     queue,
+    looks: (looks.results ?? []).map((l) => ({ page: l.page, title: l.title, at: l.at, since: l.since, change: l.change === 1, url: `${originOf(origin, l.place)}/play/${l.page}?review=${l.view}` })),
+    failed: (failed.results ?? []).map((f) => ({ page: f.page, title: f.title, says: JSON.parse(f.found ?? '{}').says ?? [], url: `${originOf(origin, f.place)}/?p=${f.page}` })),
     appeals: appeals.results ?? [],
     uploads: (uploads.results ?? []).map((u, i) => ({ ...u, sent: sent[i] ?? '' })),
   };

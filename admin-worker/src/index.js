@@ -35,7 +35,7 @@ export async function stateOf(env, searchParams, actor, now = Date.now()) {
     catalogOf(db, Object.fromEntries(searchParams.entries())),
     summaryOf(db),
     categoryCountsOf(db),
-    reviewOf(db, env.R2),
+    reviewOf(db, env.R2, env.APP_ORIGIN),
     beatOf(db, now),
     invitesOf(db),
   ]);
