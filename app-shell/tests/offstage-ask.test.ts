@@ -19,7 +19,7 @@ describe('an ask from a page off the stage', () => {
   });
   it('is answered for the frame that asked, never for the page on stage', () => {
     expect(pages).not.toMatch(/answer\(current\.id, m/);
-    expect(pages).toMatch(/if \(e\.source === win\(\)\) void answer\(id, m, e\.source as Window\);/);
+    expect(pages).toMatch(/if \(e\.source === win\(\)\) void answer\(id, m, e\.source as Window, keys\.current\[id\]\);/);
     // The ask is handled before the gate that drops what pages off the stage say.
     expect(pages.indexOf("if (m.tiffin === 'ask' && typeof m.n === 'number')")).toBeLessThan(pages.indexOf("if (e.source !== win()) return;\n      if (m.tiffin === 'touch')"));
   });

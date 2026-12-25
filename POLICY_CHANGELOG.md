@@ -16,6 +16,27 @@ keys. A sign-in or checkout screen drawn as a design still passes the check and 
 
 **Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
 
+## 2026-12-24: a page Hermes sends says its model and thinking level too
+
+**Why.** The same want: every work says what made it.
+
+**What changes.** A page sent to the Hermes gateway without both is kept back with the fix (MADE_UNSAID). The tiffin
+plugin (0.3.0) sends what Hermes ran by itself: the model that answered and the level its request set, "auto" where it
+set none. An older plugin's page says them in its head (`tiffin-made-with`), which the guide asks of every page.
+
+**Effect.** Hermes's new pages and changes. An older plugin's scheduled run whose page leaves them out is kept back and
+may not arrive: run the install line again. Works already up are unchanged.
+
+## 2026-12-24: "unknown" is no longer taken for a model or a thinking level
+
+**Why.** A work went up reading "Unknown model": the upload was taken without an answer.
+
+**What changes.** An upload or update from a connected app that says "unknown" (or its like, or the app's own name as
+the model) is refused. The refusal asks the agent for its own two, from its settings, or else from the person.
+
+**Effect.** Uploads and updates from connected apps. Works already up are unchanged; one that reads "Unknown model" shows
+its model once an update names it.
+
 ## 2026-12-24: an app's upload says its model and thinking level
 
 **Why.** People want to know which model made a work, and how hard it thought.

@@ -14,7 +14,7 @@ describe('a tiffin\'s chapters over the page playing', () => {
     expect(sheet).not.toMatch(/chapters-index|chapters-strip/);
   });
   it('have the tiffins beside this one along the foot, where they played from Mine', () => {
-    expect(sheet).toMatch(/beside\.length > 1 && <nav className="chapters-beside"/);
+    expect(sheet).toMatch(/near\.length > 1 && <nav className="chapters-beside"/);
     expect(read('App.tsx')).toMatch(/const along = focused\?\.mine \?/);
   });
 });

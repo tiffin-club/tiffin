@@ -49,7 +49,7 @@ describe('the model an agent says it is', () => {
     for (const name of ['publish_page', 'update_page']) {
       const { properties, required } = tools.find((t) => t.name === name)!.inputSchema;
       for (const k of ['model', 'thinking']) {
-        expect(properties[k], name).toMatchObject({ type: 'string', description: expect.stringMatching(/^Required\..*"unknown" if you do not know it: never guess/) });
+        expect(properties[k], name).toMatchObject({ type: 'string', description: expect.stringMatching(/^Required\..*"unknown" is not taken.*ask the person; never guess/) });
         expect(required, name).toContain(k);
       }
     }
@@ -57,11 +57,14 @@ describe('the model an agent says it is', () => {
   it('keeps nothing from an upload that does not say both, and says what to send', async () => {
     const w = await world();
     const send = async (name: string, o: Record<string, unknown>) => w.rpc('tools/call', { name, arguments: { subject: 'Tide tables', title: 'Low tide', html: floorPage('<p>x</p>'), ...o } });
-    for (const [said, lacks] of [[{}, 'model or thinking'], [{ model: 'gpt-5' }, 'thinking'], [{ thinking: 'high' }, 'model'], [{ model: 'ChatGPT', thinking: 'high' }, 'model'], [{ model: '<b>x</b>', thinking: 'high' }, 'model']] as const) {
+    for (const [said, lacks] of [[{}, 'model or thinking'], [{ model: 'gpt-5' }, 'thinking'], [{ thinking: 'high' }, 'model'], [{ model: 'ChatGPT', thinking: 'high' }, 'model'], [{ model: '<b>x</b>', thinking: 'high' }, 'model'],
+      // "unknown" and its like say nothing, by argument or in the head; so does the uploading app's name.
+      [{ model: 'unknown', thinking: 'unknown' }, 'model or thinking'], [{ model: 'Unknown model', thinking: 'high' }, 'model'], [{ model: 'gpt-5', thinking: 'default' }, 'thinking'], [{ model: 'n/a', thinking: 'high' }, 'model'],
+      [{ html: floorPage('<p>x</p>', '<script type="application/json" id="tiffin-made-with">{"model":"unknown","thinking":"unknown"}</script>') }, 'model or thinking']] as const) {
       const r = await send('publish_page', said);
       expect(r.isError, lacks).toBe(true);
       expect(r.content[0]!.text).toContain(`does not say its ${lacks}.`);
-      expect(r.content[0]!.text).toMatch(/"unknown", never a guess.*tiffin-made-with.*refresh tiffin/s);
+      expect(r.content[0]!.text).toMatch(/"unknown" is not taken.*ask the person.*never guess.*tiffin-made-with.*refresh tiffin/s);
     }
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const id = await w.publish({ model: 'gpt-5', thinking: 'high' });
@@ -69,12 +72,12 @@ describe('the model an agent says it is', () => {
     expect(r.isError).toBe(true);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions').get()).toEqual({ n: 1 });
   });
-  it('takes "unknown", a number, meta.model, and the page\'s head from an app with an older list', async () => {
+  it('takes "none" as a level, a number, meta.model, and the page\'s head from an app with an older list', async () => {
     const w = await world();
     const a = await w.publish({ model: 'claude-opus-5-6[1m]', thinking: 'high' });
     expect([w.models(a), w.thinking(a)]).toEqual([['claude-opus-5-6[1m]'], ['high']]);
-    const b = await w.publish({ model: 'unknown', thinking: 'unknown' });
-    expect([w.models(b), w.thinking(b)]).toEqual([['unknown'], ['unknown']]);
+    const b = await w.publish({ model: 'gpt-5', thinking: 'none' });
+    expect([w.models(b), w.thinking(b)]).toEqual([['gpt-5'], ['none']]);
     const c = await w.publish({ meta: { model: 'gpt-5', turns: 3 }, thinking: 32 });
     expect([w.models(c), w.thinking(c)]).toEqual([['gpt-5'], ['32']]);
     const head = '<script type="application/json" id="tiffin-made-with">{"model":"gpt-5.2","thinking":"medium"}</script>';
@@ -96,8 +99,14 @@ describe('the model an agent says it is', () => {
     expect(same(w.row(id))).toEqual(same(before));
     expect(w.row(id)).toMatchObject({ turns: 4, tokens_in: 100, tokens_out: 20 });
   });
+  it('takes the place of an "unknown" kept before', async () => {
+    const w = await world(), id = await w.publish({ model: 'gpt-5', thinking: 'high' });
+    w.raw.prepare(`UPDATE page_meta SET models = '["unknown"]', thinking = '["medium"]' WHERE page_id = ?`).run(id);
+    await w.update(id, { model: 'gemini-3-pro', thinking: 'low' });
+    expect([w.models(id), w.thinking(id)]).toEqual([['gemini-3-pro'], ['low']]);
+  });
   it('is not put on a page tiffin\'s own agent made, whose models are named to nobody', async () => {
-    const w = await world(), id = await w.publish({ model: 'unknown', thinking: 'unknown' });
+    const w = await world(), id = await w.publish({ model: 'gpt-5', thinking: 'high' });
     w.raw.prepare("UPDATE page_meta SET reported = 0, source = 'app', models = '[]', thinking = NULL WHERE page_id = ?").run(id);
     await w.update(id, { model: 'gpt-5', thinking: 'high' });
     expect([w.models(id), w.row(id).thinking]).toEqual([[], null]);

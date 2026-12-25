@@ -49,7 +49,7 @@ describe('what is said over a page', () => {
   it('changes in place, with the line of what is different, which is not left in the page', async () => {
     const w = await twinWorld(), p = await w.page('hermes', 'Harbor', 'Harbor tide');
     const html = floorPage('<p>dusk</p>').replace('<head>', '<head><meta name="tiffin-change" content="Dusk light &amp; slower water">');
-    const r = await w.send('hermes', '/api/channel', { method: 'POST', headers: { ...bearer(), 'content-type': 'text/html', 'x-page-id': p.id }, body: html });
+    const r = await w.send('hermes', '/api/channel', { method: 'POST', headers: { ...bearer(), 'content-type': 'text/html', 'x-page-id': p.id, 'x-model': 'claude-opus-5-6', 'x-thinking': 'high' }, body: html });
     expect([r.status, await r.json()]).toEqual([201, { ok: true, page: p.id, version: 2 }]);
     expect(w.raw.prepare('SELECT by, line FROM page_changes WHERE page_id = ? ORDER BY id DESC LIMIT 1').get(p.id)).toEqual({ by: 'hermes', line: 'Dusk light & slower water' });
     expect(w.store.text(`pages/${p.id}/index.html`)).toContain('dusk');

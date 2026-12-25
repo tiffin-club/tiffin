@@ -1,7 +1,7 @@
 name: tiffin-platform
 label: tiffin
 kind: platform
-version: 0.2.0
+version: 0.3.0
 requires_hermes: ">=0.22.5"
 description: >
   tiffin gateway for Hermes Agent. The person talks to their Hermes in tiffin
@@ -16,6 +16,10 @@ provides_tools:
   - tiffin_guide
   - tiffin_look
   - tiffin_page
+provides_hooks:
+  - post_api_request
+provides_middleware:
+  - llm_request
 requires_env:
   - name: TIFFIN_TOKEN
     description: "This Hermes's token (tf_...). Set by `hermes gateway setup` once the phone approves the QR."

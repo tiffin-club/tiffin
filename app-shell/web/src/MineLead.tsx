@@ -1,8 +1,10 @@
-import { type JSX, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook, inkOn } from './badge.js';
+import { Walker } from './Walker.js';
 import { InPlace } from './InPlace.js';
 import { pressedOn } from './inplace.js';
+import { groundUnder, isShot } from './ready.js';
 
 /*
  * Mine's first floor (shelves.ts leadOf): the page that just came for this person, the whole stage of it, playing, with the
@@ -25,7 +27,9 @@ export function MineLead({ page, tr, awake, over, onOpen, onStood, onNear }: {
   useEffect(() => { onStood(on); }, [on]);
   useEffect(() => { onNear(near && !over); return () => onNear(false); }, [near, over]);
   return <section className="mlead" aria-label={page.tiffin} ref={box} data-away={near ? undefined : ''}>
-    <div className="mlead-page" ref={slot} style={{ ...cardLook(page), color: inkOn(page.color) }}><InPlace key={page.id} p={page} quiet={!on} />{!page.cover && <b className="mlead-title" aria-hidden="true">{page.title}</b>}<i className="mlead-edge" /></div>
+    <div className="mlead-page" ref={slot} data-shot={isShot(page.cover) ? '' : undefined} style={{ ...cardLook(page), color: inkOn(page.color) } as CSSProperties}>
+      <InPlace key={page.id} p={page} quiet={!on} />
+      <span className="still-on" data-bare={page.cover ? undefined : ''} data-shot={isShot(page.cover) ? '' : undefined} aria-hidden="true"><Walker on={groundUnder(page)} /></span>{!page.cover && <b className="mlead-title" aria-hidden="true">{page.title}</b>}<i className="mlead-edge" /></div>
     <button className="mlead-hit" data-key={tr} type="button" aria-label={page.title} onClick={() => { pressedOn(slot.current); onOpen(); }} />
   </section>;
 }

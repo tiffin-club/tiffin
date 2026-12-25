@@ -1,61 +1,77 @@
 import { useEffect, useState, type JSX } from 'react';
-import { api, type Connection } from './api.js';
-import { AGENTS, Connect } from './Connect.js';
-import { HermesMark } from './HermesMark.js';
-import { Connections, face, PLUS } from './Connections.js';
-import { linkupOf, type Link } from './linkup.js';
+import { api } from './api.js';
+import { Connect, McpLogo } from './Connect.js';
+import { Connections, mayOf } from './Connections.js';
+import { Command } from './HermesConnect.js';
+import { copySoon } from './copy-soon.js';
 
 /*
- * The connections screen (spec 12-11, baseline 3): what is connected first, as ✓ chips; one recommended connection,
- * large, with +; the rest folded behind All, where the dial and the switches stand as they were. The order is
- * linkup.ts. Connect stays mounted while folded, so an app connected meanwhile still tells the talk (App.tsx).
+ * Profile > AI apps (owner 2026-12-24): any agent joins with one tap and one paste. Chat: a line with a one-time code
+ * (src/connector/pair.ts) for an agent that can fetch an address, its five minutes running round the button, and under it
+ * the dial of the apps that sign their person in by themselves. Editor: the setting an MCP client keeps in a file. Below,
+ * always, what is connected, each with its switch and its way out.
  */
-const TICK = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const markOf = (id: string, name: string): JSX.Element => (id === 'hermes' ? <HermesMark size={20} /> : AGENTS.find((a) => a.id === id)?.face ?? face(name));
+type Tab = 'chat' | 'editor';
+const TABS: [Tab, string][] = [['chat', 'Chat'], ['editor', 'Editor']];
+/** What a pairing line lets an agent do (src/connector/pair.ts PAIRED), said before it is handed over. */
+export const PAIRS = ['pages:create', 'pages:edit', 'comments'];
+const LIVES = 300, LOOKS = 4000;
+const I = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+const COPY = <svg {...I}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
+const DONE = <svg {...I}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
-export function Linkup({ want }: { /** The AI the person said they talk to most, if they said. */ want?: string }): JSX.Element {
-  const [apps, setApps] = useState<{ name: string; live: boolean; on?: boolean; linked?: boolean }[]>([]);
-  const [rows, setRows] = useState<Connection[]>([]);
-  const [all, setAll] = useState(false);
-  // A Hermes with a seat there now is connected too (spec 12-11): a ✓ chip; one that is not is set up in its own step, not here.
-  const [hermes, setHermes] = useState(false);
+/** The two files' settings: Cursor takes an address as it is; Claude Desktop's file starts programs alone, so a small one carries it. */
+export const settings = (url: string): [string, string][] => ([
+  ['Cursor', { url }],
+  ['Claude Desktop', { command: 'npx', args: ['-y', 'mcp-remote', url] }],
+] as const).map(([name, tiffin]) => [name, JSON.stringify({ mcpServers: { tiffin } }, null, 2)]);
+export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+export function Linkup(): JSX.Element {
+  const [tab, setTab] = useState<Tab>('chat');
+  const [line, setLine] = useState<{ text: string; until: number } | null>(null);
+  const [left, setLeft] = useState(0);
+  const [said, setSaid] = useState<'copied' | 'no' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [came, setCame] = useState(0);
   useEffect(() => {
-    const read = (): void => {
-      if (document.visibilityState !== 'visible') return;
-      void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean; on?: boolean; linked?: boolean }[] }>).then((c) => setApps(c.apps), () => undefined);
-      void api.connections().then(setRows, () => undefined);
-      void api.hermes().then((h) => setHermes(Boolean(h?.seats.some((x) => x.live))), () => undefined);
-    };
-    read();
-    document.addEventListener('visibilitychange', read);
-    return () => document.removeEventListener('visibilitychange', read);
-  }, []);
-  const links: Link[] = [
-    ...(hermes ? [{ id: 'hermes', name: 'Hermes', state: 'on' } satisfies Link] : []),
-    ...rows.map((c): Link => ({ id: c.id, name: c.name, state: c.fix ? (c.fix === 'reconnect' ? 'fix' : 'off') : 'on' })),
-    ...AGENTS.map((a): Link => { const mine = apps.filter((x) => a.seen.test(x.name)); return { id: a.id, name: a.name, state: mine.some((x) => x.live || x.linked) ? 'on' : mine.length ? 'fix' : 'off' }; }),
-  ];
-  const { on, next, rest } = linkupOf(links, want);
-  // An AI app the person switched off (Connections.tsx AppRow) is still connected, dimmed as a paused connection is.
-  const paused = (id: string): boolean => { const a = AGENTS.find((x) => x.id === id); const mine = a ? apps.filter((x) => x.linked && a.seen.test(x.name)) : []; return mine.length > 0 && mine.every((x) => x.on === false); };
-  const url = location.origin + '/mcp';
-  const go = (l: Link): void => {
-    if (l.id === 'google' && l.state !== 'on') { location.assign('/auth/google/workspace/start'); return; }
-    const a = AGENTS.find((x) => x.id === l.id);
-    if (!a) { setAll(true); return; }
-    if (l.state === 'on') { window.open(a.chat, '_blank', 'noopener'); return; }
-    if (a.copy) void navigator.clipboard?.writeText(url).catch(() => undefined);
-    window.open(a.add(url), '_blank', 'noopener');
+    if (!line) return;
+    const tick = (): void => { const s = Math.ceil((line.until - Date.now()) / 1000); setLeft(Math.max(0, s)); if (s <= 0) setLine(null); };
+    tick();
+    const t = window.setInterval(tick, 1000);
+    // Taken by an agent, the line has done its work: it goes, and the agent's row stands in the list.
+    const look = window.setInterval(() => { if (document.visibilityState === 'visible') void api.pairWaits().then((w) => { if (w === false) { setLine(null); setCame((n) => n + 1); } }); }, LOOKS);
+    return () => { clearInterval(t); clearInterval(look); };
+  }, [line]);
+  useEffect(() => { if (!said) return; const t = window.setTimeout(() => setSaid(null), 2400); return () => clearTimeout(t); }, [said]);
+  const tap = (): void => {
+    if (busy) return;
+    if (line) { void copySoon(Promise.resolve(line.text)).then((ok) => setSaid(ok ? 'copied' : 'no')); return; }
+    const at = Date.now(), made = api.pair().then((r) => r.prompt);
+    setBusy(true);
+    void copySoon(made).then((ok) => setSaid(ok ? 'copied' : 'no'));
+    void made.then((text) => { setLine({ text, until: at + LIVES * 1000 }); }, () => undefined).then(() => setBusy(false));
   };
+  const url = location.origin + '/mcp';
   return <div className="linkup">
-    {on.length > 0 && <ul className="linked" aria-label="Connected">{on.map((l) => <li key={l.id}>
-      <button className="tap chip" type="button" aria-label={`${l.name}, connected`} data-paused={rows.find((r) => r.id === l.id && !r.on) || paused(l.id) ? '' : undefined} onClick={() => go(l)}>
-        <span className="chip-face">{markOf(l.id, l.name)}</span><span>{l.name}</span>{TICK}
-      </button></li>)}</ul>}
-    {next && <button className="tap next-link" type="button" aria-label={`Connect ${next.name}`} data-fix={next.state === 'fix' || undefined} onClick={() => go(next)}>
-      <span className="next-face">{markOf(next.id, next.name)}</span><span className="next-name">{next.name}</span><span className="next-plus">{PLUS}</span>
-    </button>}
-    {(rest.length > 0 || on.length > 0) && <button className="tap all-links" type="button" aria-expanded={all} onClick={() => setAll((x) => !x)}>All</button>}
-    <div className="all-fold" hidden={!all}><Connect /><Connections skip={next?.name} onApps={setApps} /></div>
+    <div className="pf-seg" role="tablist" aria-label="Connect an agent">{TABS.map(([id, name]) =>
+      <button key={id} className="tap" type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
+    <div role="tabpanel" aria-label={TABS.find(([id]) => id === tab)![1]}>
+      {tab === 'chat' ? <>
+        <button className="tap pair" type="button" aria-busy={busy} data-live={line ? '' : undefined} onClick={tap}>
+          <McpLogo size={24} />
+          <span className="pair-name">Paste to any agent<small>{mayOf(PAIRS)}</small></span>
+          {line && <time className="pair-left" aria-label={`${left} seconds left`}>{clock(left)}</time>}
+          <span className="pair-do" data-said={said ?? undefined}>
+            {line && <svg className="pair-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" pathLength={LIVES} strokeDasharray={`${left} ${LIVES}`} /></svg>}
+            {said === 'copied' ? DONE : COPY}
+          </span>
+        </button>
+        {line && <p className="pair-line">{line.text}</p>}
+        <div className="pair-said" role="status">{said === 'copied' ? 'Copied' : said === 'no' ? 'Not copied' : ''}</div>
+        {!line && <Connect />}
+      </> : settings(url).map(([name, json]) => <section key={name} className="setting" aria-label={name}><h3>{name}</h3><Command text={json} mark={<></>} /></section>)}
+    </div>
+    <Connections came={came} />
   </div>;
 }

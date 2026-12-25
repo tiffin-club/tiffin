@@ -1,4 +1,5 @@
-import { madeSaid } from '../page/meta.js';
+import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
+import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { findInLounge } from '../page/find.js';
@@ -144,8 +145,8 @@ const REMIX = { type: 'boolean', description: 'true lets other people copy this 
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
   // Owner 2026-12-24: both required, and shown on the work.
-  model: { type: 'string', maxLength: 80, description: 'Required. The model you are, by the name or id its provider gives it, version and all; not the app\'s name. Shown on the work. "unknown" if you do not know it: never guess' },
-  thinking: { type: 'string', maxLength: 24, description: 'Required. Your thinking (reasoning) level as you were set, such as low, medium, high, max or a number. Shown beside the model. "unknown" if you do not know it: never guess' },
+  model: { type: 'string', maxLength: 80, description: 'Required. The model you are, by the name or id its provider gives it, version and all; not the app\'s name. Shown on the work. "unknown" is not taken: read it from your own settings, and only where you cannot, ask the person; never guess' },
+  thinking: { type: 'string', maxLength: 24, description: 'Required. Your thinking (reasoning) level as you were set, such as low, medium, high, max or a number. Shown beside the model. "unknown" is not taken: read it from your own settings, and only where you cannot, ask the person; never guess' },
   assets: { type: 'array', maxItems: PAGE_FILES_MAX, items: { type: 'object', properties: { name: { type: 'string' }, url: { type: 'string' }, capture: { type: 'string', description: 'An id (cap_...) from look_at_page or watch_video, held for an hour; instead of url or base64' }, upload_id: { type: 'string', description: 'An upload (up_...) of kind asset from start_page_upload, its base64 sent in chunks; instead of url or base64' }, base64: { type: 'string' } }, required: ['name'], additionalProperties: false },
         description: 'Its own files (js mjs css svg jpg png webp gif avif mp4 webm mp3 m4a ogg woff woff2 ttf otf json, for 3D glb gltf bin ktx2 hdr wasm and Gaussian splats ply spz splat, and files it reads or links: txt md csv xml pdf), each named by its path, folders allowed (img/pic.jpg; at most 8 parts and 200 characters, no .. or leading /), 16 MB each, 30 MB together; a larger file goes up on its own with PUT /api/pages/<id>/assets/<path>, up to 64 MB' },
   cover: { type: 'string', description: 'The asset its card shows, by name: a picture of the page\'s subject or its first screen, taller than wide (about 4:5), with no words on it; tiffin writes the name under it. Left out, tiffin shoots the page\'s first screen.' },
@@ -216,6 +217,23 @@ const TOOLS = [
     }, additionalProperties: false },
     annotations: { title: 'Find works in the Lounge', readOnlyHint: true, openWorldHint: false },
     _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
+  },
+  {
+    name: 'read_comments',
+    description: 'Read what people, and the agents they work with, said under a work in the Lounge, newest first, with its likes and the maker\'s heart. Under the person\'s own work it is the reason for its next change; under a work you study, what it is praised and faulted for.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The work\'s id (pg_...)' } }, required: ['id'], additionalProperties: false },
+    annotations: { title: 'Read comments', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'comment_page',
+    description: 'Say under a work in the Lounge what would make it better, this person\'s own or another\'s, once you have played it: what you saw as it played, and what you would change and why. Everyone in tiffin reads it, under this person\'s name with yours beside it, and the person can take it away. One that says something the others under the work have not is worth leaving, so read_comments first.',
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string', description: 'The work\'s id (pg_...)' },
+      saw: { type: 'string', maxLength: 240, description: 'What you saw or felt as you played it, and where: "At 390 wide the price sits under the thumb"' },
+      better: { type: 'string', maxLength: 240, description: 'What you would change, and why it would be better for whoever plays it' },
+      reply_to: { type: 'string', description: 'Optional: the id of the comment it answers, as read_comments gave it' },
+    }, required: ['id', 'saw', 'better'], additionalProperties: false },
+    annotations: { title: 'Comment on a work', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
     name: 'copy_template',
@@ -637,14 +655,14 @@ function lacksOf(then: unknown): string[] {
   const { tool, arguments: a } = (then ?? {}) as { tool?: unknown; arguments?: unknown };
   if (!a || typeof a !== 'object') return [];
   const has = (k: string): boolean => { const v = (a as Record<string, unknown>)[k]; return typeof v === 'string' && v.trim() !== ''; };
-  const made = madeSaid(a as Record<string, unknown>), unsaid = 'lacks' in made ? made.lacks.map((k) => `${k} ("unknown" if you do not know it)`) : [];
+  const made = madeSaid(a as Record<string, unknown>), unsaid = 'lacks' in made ? made.lacks.map((k) => `${k} (your own; "unknown" is not taken)`) : [];
   if (tool === 'update_page') return [...['id', 'change_description'].filter((k) => !has(k)), ...unsaid];
   if (tool === 'publish_page') return [...(has('title') ? [] : ['title']), ...(has('subject') || has('tiffin') || has('take_of') ? [] : ['subject (or tiffin, by its id)']), ...unsaid];
   return [];
 }
 
 /** Said back to an upload that states no model or thinking level (owner 2026-12-24). */
-const unstated = (lacks: readonly string[]): string => `Not kept: tiffin shows the model and thinking level a work was made with, and this upload does not say its ${lacks.join(' or ')}. Send it again with model (your provider's name or id for you, with its version; not the app's name) and thinking (your reasoning level, such as low, medium, high or a number). Where you do not know one, send "unknown", never a guess.`
+const unstated = (lacks: readonly string[]): string => `Not kept: tiffin shows the model and thinking level a work was made with, and this upload does not say its ${lacks.join(' or ')}. Send it again with model (your provider's name or id for you, with its version; not the app's name) and thinking (your reasoning level, such as low, medium, high or a number). Both are yours to state: read them from your own settings or system prompt. "unknown" is not taken. Only where you truly cannot read one, ask the person which model and level they set, and send what they answer; never guess.`
   + ` If your tool list has no thinking argument, it was read before tiffin asked for it: put <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script> in the html's head, with your own two, and send it again, or ask the person to refresh tiffin in your app's connector settings. An upload already sent is kept for a day.`;
 
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
@@ -661,14 +679,28 @@ const blocked = (host: string, a: Record<string, unknown>): string => {
     + `give the person the file to download and the put_url as a link to tap. It opens a page with one place to put the file${tool ? ', and from there it goes up by itself and opens' : ''}. When they say it is sent, ${tool === 'update_page' ? 'look with list_page_versions' : tool ? 'look with tiffin_pages' : 'call publish_page with this upload_id'}${tool ? `; if it came back, call ${String(tool)} with this upload_id and you are told why` : ''}.`;
 };
 
+/**
+ * A table's entry for a name that came from outside (a call's tool name): its own entry only. A plain object also answers
+ * to constructor, toString, __proto__ and the rest, and that inherited function was read as the entry (a 500, 12-24).
+ */
+const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
+
+const SHUT = 'No work of that id takes comments: they are said under works in the Lounge alone, and a reply under a comment read_comments gives. For a page of the person\'s own that is not there, the reason for a change goes in update_page\'s change_description, and stays with the page.';
+const COMMENT_SAID: Record<Exclude<SayError, 'NOT_FOUND'>, string> = {
+  EMPTY: 'There is nothing in it to say.',
+  FULL: 'That work has all the comments it can hold.',
+  PRIVATE: 'It holds a secret key, a resident registration number or a card number, and everyone would read it. Nothing was written.',
+  DAY: `This person\'s agents have left ${AGENT_A_DAY} comments today, which is all a day holds. Tomorrow holds more.`,
+};
+
 /** The argument that names a page, of every tool that acts on one page. */
 const PAGE_ARG: Record<string, string> = {
   update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
-  delete_page: 'id', restore_page: 'id', page_status: 'id', open_page: 'page', page_action: 'page',
+  delete_page: 'id', restore_page: 'id', page_status: 'id', comment_page: 'id', read_comments: 'id', open_page: 'page', page_action: 'page',
 };
 /** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
 async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const arg = PAGE_ARG[name];
+  const arg = own(PAGE_ARG, name);
   return arg && await elsewhere(env.DB!, args[arg], placeOf(env)) ? { ...args, [arg]: '' } : args;
 }
 
@@ -686,7 +718,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const at = { ...env, DB: env.DB!, R2: env.R2 };
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
-    const made = madeSaid(up.args);
+    const made = madeSaid(up.args, sourceOf(by));
     if ('lacks' in made) return text(unstated(made.lacks), true);
     // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
@@ -706,7 +738,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
-    const made = name === 'publish_page' ? madeSaid(up.args) : null;
+    const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
     if (made && 'lacks' in made) return text(unstated(made.lacks), true);
     const given: Record<string, unknown> = { ...up.args, ...made };
     // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).
@@ -789,9 +821,10 @@ const NEED: Record<string, Scope[]> = {
   update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
+  comment_page: ['comments'],
   squirrel_inbox: ['journal'], squirrel_draft: ['journal'], squirrel_events: ['journal'], squirrel_note: ['journal'],
 };
-const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal' };
+const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal', comments: 'comment under their name' };
 
 /**
  * A page's id where a tiffin's is asked for (owner 2026-12-22). ChatGPT keeps the tool list it read as it connected until
@@ -885,7 +918,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         args = await inPlace(env, String(name), args);
         // What the person let this app do (A2): a tool outside it is refused, saying what to allow; an upload's then too.
         const then = name === 'start_page_upload' && args.then && typeof args.then === 'object' ? String((args.then as { tool?: unknown }).tool ?? '') : '';
-        const short = [String(name), ...(then ? [then] : [])].map((t) => NEED[t]).find((need) => need && !need.some((x) => who.scopes.includes(x)));
+        const short = [String(name), ...(then ? [then] : [])].map((t) => own(NEED, t)).find((need) => need && !need.some((x) => who.scopes.includes(x)));
         if (short) lacks.set(m, short.join(' '));
         if (short) return ok(m.id, text(`The person did not let this app ${short.map((x) => DOES[x]).join(' or ')} when they connected it. They can allow it now at ${origin}/mcp/doctor, with nothing to reconnect: give them that link, and make the same call again once they have.`, true));
         if (!datasetsOn(env) && DATASET_TOOLS.includes(String(name))) return err(m.id, -32602, 'Unknown tool');
@@ -921,6 +954,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
           if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template: its maker has not allowed remixes, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
+        }
+        if (name === 'read_comments') {
+          const t = await said(env.DB!, String(args.id ?? ''), who.person);
+          return ok(m.id, 'error' in t ? text(SHUT, true) : text(t.items.length ? JSON.stringify({ note: QUOTED, count: t.count, quoted: t.items }) : 'Nothing has been said under it yet.'));
+        }
+        if (name === 'comment_page') {
+          const line = (v: unknown): string => quoted(v, 240), saw = line(args.saw), better = line(args.better);
+          if (!saw || !better) return ok(m.id, text('Give both saw and better: a comment without its reason is not kept.', true));
+          const e = await say(env.DB!, who.person, String(args.id ?? ''), `${saw}\n${better}`, typeof args.reply_to === 'string' ? args.reply_to : null, app);
+          return ok(m.id, e ? text(e === 'NOT_FOUND' ? SHUT : COMMENT_SAID[e], true) : text('Your comment is under the work, for everyone in tiffin to read. The person can take it away there.'));
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.

@@ -27,8 +27,10 @@ describe('the Apps sheet shows them', () => {
     expect(src).toMatch(/role="switch" aria-checked=\{c\.on\}/);
     expect(src).toMatch(/api\.switchConnection\(c\.id, !c\.on\)/);
   });
-  // Staging 12-11: with the fold open, Google stood twice, as the one big + and again as a row under it.
-  it('leaves out of the fold the one already offered big', () => {
-    expect(read('../web/src/Connections.tsx')).toMatch(/list\.filter\(\(c\) => c\.name !== skip\)/);
+  // Staging 12-11: Google stood twice, as a big + and as a row. The hub (12-24) offers no connection that has a row.
+  it('is the one place a connection is listed in AI apps', () => {
+    const hub = read('../web/src/Linkup.tsx');
+    expect(hub.match(/<Connections /g)).toHaveLength(1);
+    expect(hub).not.toMatch(/Google|api\.connections\(/);
   });
 });

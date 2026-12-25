@@ -36,7 +36,7 @@ async function world() {
   const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
   const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', PLACE: 'hermes' };
   const jar = new Map<string, string>();
-  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string } = {}): Promise<Response> => {
+  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string; /** false: an older plugin, which says no model. */ said?: boolean } = {}): Promise<Response> => {
     const headers = new Headers();
     if (init.tiffin !== undefined) headers.set('x-tiffin', init.tiffin);
     if (init.win) headers.set('x-tiffin-window', init.win);
@@ -46,6 +46,7 @@ async function world() {
     if (init.html !== undefined) headers.set('content-type', 'text/html; charset=utf-8');
     else if (init.body !== undefined) headers.set('content-type', 'application/json');
     if (init.title) headers.set('x-title', init.title);
+    if (init.html !== undefined && init.said !== false) { headers.set('x-model', 'claude-opus-5-6'); headers.set('x-thinking', 'high'); }
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.html !== undefined ? { body: init.html } : init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
     const r = (await account(req, env as never)) ?? (await gateway(req, env as never)) ?? (await profile(req, env as never));
     if (!r) return new Response('unhandled', { status: 599 });
@@ -75,6 +76,30 @@ async function paired(w: Awaited<ReturnType<typeof world>>, host = 'studio-mac')
  * Owner 12-09: "큐알을 찍을 수가 없네 모델연결 자연스럽게 인터뷰가 되어야하는데". The phone the talk is on cannot scan a
  * QR, so the four letters the terminal shows are said in the talk, and that is the approval.
  */
+const madeHtml = (head: string, body = '<p>x</p>') => `<!doctype html><html><head><title>One</title><meta name="tiffin" content="F1 2026">${ARRIVES}${head}</head><body>${FACES}${body}</body></html>`;
+const madeBlock = (model: string, thinking: string) => `<script type="application/json" id="tiffin-made-with">{"model":"${model}","thinking":"${thinking}"}</script>`;
+
+describe('the model behind a page Hermes sends (owner 2026-12-24)', () => {
+  const madeOf = (w: Awaited<ReturnType<typeof world>>, page: string) => w.raw.prepare('SELECT source, models, thinking FROM page_meta WHERE page_id = ?').get(page);
+
+  it('is what the plugin says Hermes ran, else what the page\'s head says', async () => {
+    const w = await world(), { token } = await paired(w);
+    const a = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: madeHtml(madeBlock('a-guess', 'low')) }));
+    expect(madeOf(w, a.page)).toEqual({ source: 'hermes', models: '["claude-opus-5-6"]', thinking: '["high"]' });
+    const b = await json(w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(madeBlock('gpt-6.2', 'auto'), '<p>y</p>') }));
+    expect(madeOf(w, b.page)).toEqual({ source: 'hermes', models: '["gpt-6.2"]', thinking: '["auto"]' });
+  });
+  it('is required: a page that says neither, "unknown" or Hermes is kept back with the fix, and nothing is kept', async () => {
+    const w = await world(), { token } = await paired(w);
+    for (const head of ['', madeBlock('unknown', 'unknown'), madeBlock('Hermes', 'high')]) {
+      const r = await w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(head) });
+      expect(r.status).toBe(422);
+      expect(await r.json()).toMatchObject({ error: 'MADE_UNSAID', fix: [expect.stringMatching(/tiffin-made-with.*never a guess/s)] });
+    }
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+  });
+});
+
 describe('connecting a Hermes by saying its four letters in the talk', () => {
   it('the letters approve the link, and the machine collects its token as after a scan', async () => {
     const w = await world();
