@@ -43,6 +43,7 @@ import { groupOf, groupsIn, GROUPS_MAX, GROUP_NAME_MAX, putGroups, strayLine } f
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { fenceName, quoted, QUOTED } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
+import { forApp } from '../make/meter.js';
 import { watch } from '../make/watch.js';
 import { hold, looksADay, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
@@ -779,7 +780,8 @@ export const previewSaid = (v: Preview): { content: unknown[]; structuredContent
 ], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
-export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
+export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
+  const env = then.by.startsWith('app:') ? forApp(all, then.by.slice(4)) : all;
   const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { type?: string; text?: string }[]; isError?: boolean; structuredContent?: { link?: unknown } };
   const link = r.structuredContent?.link;
   const said = r.content?.map((c) => c.text ?? '').filter(Boolean).join('\n') ?? '';
@@ -890,6 +892,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   const body = await request.json().catch(() => null) as Rpc | Rpc[] | null;
   // Who keeps a tiffin through this call, stamped on it (src/track/upkeep.ts): the app, by the name it registered.
   const app = (await env.DB!.prepare('SELECT name FROM apps WHERE id = ?').bind(who.app).first<{ name: string }>())?.name ?? 'unknown';
+  env = forApp(env, app);
   const by = 'app:' + app;
   const notice = pluginNotice(env, origin, request, app);
   if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400 });

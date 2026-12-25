@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { d1 } from './d1.js';
-import { METER_KEY, metered, SLEEP_S, useOf } from '../src/make/meter.js';
+import { forApp, METER_KEY, metered, SLEEP_S, useOf } from '../src/make/meter.js';
 
 /* C-Side's box time is written down, by day, use and person. It holds back no look (src/make/meter.ts). */
 const T = Date.UTC(2026, 11, 15, 10);
@@ -26,6 +26,15 @@ describe('C-Side box time is counted, and holds nothing back', () => {
     expect([w.row(), w.row('cside:eyes'), w.row('cside:preview'), w.row('cside:covers')]).toEqual([3 * one, one, one, one]);
     expect(w.row('cside:by:g_1')).toBe(2 * one);
     expect(w.raw.prepare("SELECT count(*) AS n FROM spend WHERE key LIKE 'cside:by:%'").get()).toEqual({ n: 1 });
+  });
+
+  it('counts what an app\'s page took for the app too, by its name as the person knows it', async () => {
+    const w = world();
+    await forApp(w.env, 'Claude 코드').CSIDE!.fetch('https://cside/load', as('publish-g_1'));
+    await forApp(w.env, null).CSIDE!.fetch('https://cside/load', as('covers'));
+    const one = 30 + SLEEP_S;
+    expect([w.row(), w.row('cside:app:Claude 코드'), w.row('cside:by:g_1')]).toEqual([2 * one, one, one]);
+    expect(w.raw.prepare("SELECT count(*) AS n FROM spend WHERE key LIKE 'cside:app:%'").get()).toEqual({ n: 1 });
   });
 
   it('a call to the same box inside its sleep is charged only the gap (an upload\'s phone, then its other screens)', async () => {

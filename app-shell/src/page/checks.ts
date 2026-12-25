@@ -1,7 +1,7 @@
 import type { Devices } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
-import type { MeterEnv } from '../make/meter.js';
+import { forApp, type MeterEnv } from '../make/meter.js';
 import { lookBeat, looksSilent } from '../beat/beat.js';
 import { landNext } from './bundle.js';
 import { COVER_NAME, filesOf, putFront } from './covers.js';
@@ -111,14 +111,14 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   const db = env.DB, r2 = env.R2;
   if (!db || !r2 || !env.CSIDE) return IDLE;
   // Taken for this try alone: the same page asked for twice at once is played once.
-  const row = await db.prepare("UPDATE page_checks SET tries = tries + 1, next_at = ?2 WHERE page_id = ?1 AND state = 'waiting' AND next_at <= ?3 AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING tries, paid, at, next, eye, (SELECT made_by FROM pages WHERE id = ?1) AS person")
-    .bind(page, now + HOLD_MS, now).first<Ask & { person: string; eye: 'plays' | 'fails' | null }>();
+  const row = await db.prepare("UPDATE page_checks SET tries = tries + 1, next_at = ?2 WHERE page_id = ?1 AND state = 'waiting' AND next_at <= ?3 AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING tries, paid, at, next, eye, (SELECT made_by FROM pages WHERE id = ?1) AS person, (SELECT by FROM page_versions WHERE page_id = ?1 ORDER BY version DESC LIMIT 1) AS sent_by")
+    .bind(page, now + HOLD_MS, now).first<Ask & { person: string; sent_by: string | null; eye: 'plays' | 'fails' | null }>();
   if (!row) return IDLE;
   const html = row.next ? await nextHtml(r2, page, row.next) : await (await r2.get(`pages/${page}/index.html`))?.text();
   if (!html) { await db.prepare('DELETE FROM page_checks WHERE page_id = ? AND at = ?').bind(page, row.at).run(); return IDLE; }
   // A person saw it on a phone: their word is the look.
   if (row.eye) return settle(env, page, row, { faults: row.eye === 'fails' ? [{ code: 'LOOK' as const, at: 'phone', says: 'a person at tiffin opened it on a phone and it did not play' }] : [], looked: true, gates: { ...verdictOf({ html, look: null }), g2: row.eye === 'fails' ? 'fail' : 'pass' } });
-  const seen = await played(env, row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
+  const seen = await played(forApp(env, row.sent_by?.startsWith('app:') ? row.sent_by.slice(4) : null), row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
   await heard(env, seen);
   return settle(env, page, row, seen);
 }
