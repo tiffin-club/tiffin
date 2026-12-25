@@ -1,126 +1,113 @@
-import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { mcp } from '../src/connector/mcp.js';
-import { PHONE, VIEWPORTS, WIDE_NAME, type Look } from '../src/make/critic.js';
-import { devicesOf, devicesSaid, type Devices } from '../src/make/devices.js';
-import { d1 } from './d1.js';
-import { floorPage, SAID } from './floor.js';
+import { FRAME } from '../src/connector/frame.js';
+import { devices, type Phone } from '../web/src/devices.js';
 
 /*
- * Where a page has problems, by phone, tablet and web, said to the agent that sent it (owner 12-19: which screen is wrong is
- * the connector's floor duty; advice goes to the uploader alone). Read from the look the gate already played; it decides
- * nothing about keeping.
+ * What of the phone a page has held on for it (web/src/devices.ts; the bridge's Devices): the one page played in Focus, while
+ * nothing covers it and the app is in sight, and nothing of it is left on after. In a browser: tests/devices.e2e.mjs.
  */
-const look = (o: Partial<Look> = {}): Look => ({ frameMs: 4, errors: [], defects: [], wide: { span: 0.9, from: 40, to: 1400 }, ...o });
-const IPAD = `${VIEWPORTS[4].name} front`, PHONE_AT = `${VIEWPORTS[0].name} front`;
-const OVER = { kind: 'H_OVERFLOW', selector: 'h1.title "Tide pools"', px: 'the page scrolls 310 px sideways', css: 'font-size: 150px; white-space: nowrap' };
-
-describe('devicesOf', () => {
-  it('names the screen kind each problem is on, with where, what was measured, the page\'s css and how to fix it', () => {
-    const d = devicesOf(look({ defects: [{ ...OVER, at: IPAD }], wide: { span: 0.3, from: 0, to: 430 } }));
-    expect(d.phone).toEqual({ verdict: 'ok', screens: [VIEWPORTS[0].name, VIEWPORTS[1].name], fixes: [] });
-    expect(d.tablet.verdict).toBe('fix');
-    expect(d.tablet.fixes).toEqual([expect.objectContaining({ code: 'H_OVERFLOW', screen: VIEWPORTS[4].name, face: 'front', where: OVER.selector, measured: OVER.px, css: OVER.css, axis: 'framing', refuses: false })]);
-    expect(d.tablet.fixes[0]!.fix).toMatch(/media query/);
-    expect(d.web.fixes.map((f) => f.code)).toEqual(['WIDE_COLUMN']);
-    expect(d.axes).toMatchObject({ framing: 'fix', craft: 'ok', motion: 'ok', point: 'unchecked' });
-  });
-
-  it('a defect seen on two screens is one fix on each, and what refuses comes first', () => {
-    const d = devicesOf(look({ defects: [{ ...OVER, at: `${PHONE_AT}, ${IPAD}` }, { kind: 'IMG_BROKEN', selector: 'img.hero', px: 'naturalWidth 0', css: '', at: PHONE_AT }] }));
-    expect(d.phone.fixes.map((f) => [f.code, f.refuses])).toEqual([['IMG_BROKEN', true], ['H_OVERFLOW', false]]);
-    expect(d.tablet.fixes.map((f) => f.code)).toEqual(['H_OVERFLOW']);
-  });
-
-  it('refuses only what keeping refuses: never on the web, and never a soft canvas', () => {
-    const blank = { kind: 'CANVAS_BLANK', selector: 'canvas#c', px: 'nothing was drawn', css: '' }, soft = { kind: 'CANVAS_SCALE', selector: 'canvas#c', px: 'main canvas: 300×150 of buffer', css: '' };
-    const d = devicesOf(look({ defects: [{ ...blank, at: IPAD }, { ...soft, at: PHONE_AT }], web: [{ ...blank, at: `${WIDE_NAME} front` }] }));
-    expect(d.tablet.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_BLANK', true]]);
-    expect(d.phone.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_SCALE', false]]);
-    expect(d.web.fixes.map((f) => [f.code, f.refuses])).toEqual([['CANVAS_BLANK', false]]);
-  });
-
-  it('the wide screen\'s own layout is the web\'s, and never a phone\'s or a tablet\'s', () => {
-    const d = devicesOf(look({ web: [{ ...OVER, at: `${WIDE_NAME} front` }] }));
-    expect(d.web.fixes.map((f) => [f.code, f.screen])).toEqual([['H_OVERFLOW', WIDE_NAME]]);
-    expect(d.phone.verdict).toBe('ok');
-    expect(d.tablet.verdict).toBe('ok');
-  });
-
-  it('what was not played is unchecked, never ok: only the phone played, the smoke, or no look', () => {
-    expect(devicesOf(look({ screens: 1 }))).toMatchObject({ phone: { verdict: 'ok' }, tablet: { verdict: 'unchecked', screens: [] }, web: { verdict: 'unchecked' } });
-    expect(devicesOf(look({ smoke: true }))).toMatchObject({ phone: { verdict: 'unchecked' }, tablet: { verdict: 'unchecked' } });
-    const none = devicesOf(null);
-    expect([none.phone.verdict, none.tablet.verdict, none.web.verdict, ...Object.values(none.axes)]).toEqual(Array(8).fill('unchecked'));
-  });
-
-  it('the phone\'s own measures: what it threw refuses; a still front and a dead drag are advice', () => {
-    const d = devicesOf(look({ errors: ['TypeError: x is null (line 4)'], still: true, dead: true }));
-    expect(d.phone.fixes.map((f) => [f.code, f.axis, f.refuses])).toEqual([['THROWS', 'craft', true], ['STILL', 'motion', false], ['DEAD_TOUCH', 'alive', false]]);
-  });
-
-  it('is said in lines too, for an app that reads only the text', () => {
-    const said = devicesSaid(devicesOf(look({ defects: [{ ...OVER, at: IPAD }] })));
-    expect(said).toMatch(/^By screen \(also in structuredContent\.devices\): phone ok, tablet fix \(1\), web ok\./);
-    expect(said).toContain(`- tablet, ${VIEWPORTS[4].name} front: H_OVERFLOW at ${OVER.selector}`);
-  });
-});
-
-const ORIGIN = 'https://staging.tiffin.club', T = 'a'.repeat(32), SHOT = '/9j/' + 'A'.repeat(40);
-const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
-
-/** C-Side as the look reads it: the phone plays clean; the iPad scrolls sideways; the wide screen shows a column. */
-function eyes(): Fetcher {
-  const phone = { ok: true, outputs: PHONE.names.map((n) => ({ p1: SHOT, p2: SHOT + 'M', p3: SHOT + 'B', p4: SHOT + 'C', frames: 5, front: [] } as Record<string, unknown>)[n] ?? null), errors: [] };
-  return { fetch: async (_u: string, init: { body: string }) => {
-    const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number } }[] }).loads;
-    if (loads[0]!.viewport.width === 390) return Response.json({ outs: [phone, ...loads.slice(1).map(() => ({ ok: false }))] });
-    return Response.json({ outs: loads.map((l) => l.viewport.width === 1440 ? { ok: true, outputs: [null, { span: 0.3, from: 0, to: 430 }, []] }
-      : { ok: true, outputs: [null, l.viewport.width === 820 ? [OVER] : [], null, []] }) });
-  } } as unknown as Fetcher;
+const soon = () => new Promise((r) => setTimeout(r));
+/** A phone whose screen locks are counted. `lock`: what the browser says to each ask. */
+function phone(lock: (() => Promise<void>) | null = async () => undefined) {
+  const seen = Object.assign(new EventTarget(), { hidden: false }), locks: (EventTarget & { on: boolean })[] = [], got: Record<string, unknown>[] = [];
+  const request = async () => {
+    await lock!();
+    const l = Object.assign(new EventTarget(), { on: true, release: async () => { if (l.on) { l.on = false; l.dispatchEvent(new Event('release')); } } });
+    locks.push(l); return l;
+  };
+  const d = devices({ document: seen, navigator: lock ? { wakeLock: { request } } : {} } as unknown as Phone, (m) => got.push(m as Record<string, unknown>));
+  return {
+    d, got, locks, on: () => locks.filter((l) => l.on).length,
+    sight: (yes: boolean) => { seen.hidden = !yes; seen.dispatchEvent(new Event('visibilitychange')); }, hide: () => { seen.hidden = true; },
+    want: (on = true, doc = 'a') => d.heard({ doc, of: 'awake', on }),
+  };
 }
 
-describe('publish_page tells its agent, and only it, where the page has problems on each screen', () => {
-  it('in structuredContent.devices and in its text, with the link', async () => {
-    const { db, raw } = d1();
-    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'p1@x', 'p1', '', 0)").run();
-    raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
-    raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
-    const R2 = { put: async () => ({}), get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
-    const env = { DB: db, R2, APP_ORIGIN: ORIGIN, CSIDE: eyes() };
-    const res = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { ...SAID, subject: 'Tides', title: 'Tide pools', html: floorPage('<img src="https://cdn.jsdelivr.net/x.jpg" alt="">') } } }) }), env as never);
-    const r = ((await res.json()) as { result: { isError?: boolean; structuredContent: { page: string; link: string; kept: boolean; devices: Devices }; content: { text?: string }[] } }).result;
-    expect(r.isError).toBeFalsy();
-    expect(r.structuredContent).toMatchObject({ page: expect.stringMatching(/^pg_/), kept: true, link: expect.stringContaining(ORIGIN) });
-    expect(r.structuredContent.devices.phone.verdict).toBe('ok');
-    expect(r.structuredContent.devices.tablet.fixes.map((f) => [f.code, f.screen])).toEqual([['H_OVERFLOW', VIEWPORTS[4].name]]);
-    expect(r.structuredContent.devices.web.fixes.map((f) => f.code)).toEqual(['WIDE_COLUMN']);
-    expect(r.content[0]!.text).toMatch(/By screen \(also in structuredContent\.devices\): phone ok, tablet fix \(1\), web fix \(1\)\./);
+describe('the app\'s side of the devices', () => {
+  it('keeps the screen on for the page in Focus that asked, once, and for none out of it', async () => {
+    const p = phone(); p.want(); await soon(); expect(p.locks).toHaveLength(0);
+    p.d.play('pg_a'); await soon(); expect(p.locks).toHaveLength(0);
+    p.want(); p.want(); await soon(); expect(p.on()).toBe(1); expect(p.locks).toHaveLength(1);
+    p.want(false); expect(p.on()).toBe(0); expect(p.got).toEqual([]);
+  });
+  it('lets go under a sheet or the pause menu and out of sight, and takes it again after, unasked', async () => {
+    const p = phone(); p.d.play('pg_a'); p.want(); await soon();
+    p.d.hold(true); expect(p.on()).toBe(0); p.sight(false); p.d.hold(false); await soon(); expect(p.on()).toBe(0);
+    p.sight(true); await soon(); expect(p.on()).toBe(1); expect(p.got).toEqual([]);
+  });
+  it('leaves nothing on for the next page, out of Focus, or for the same page loaded again', async () => {
+    const p = phone(); p.d.play('pg_a'); p.want(); await soon();
+    p.d.play('pg_b'); await soon(); expect(p.on()).toBe(0);
+    p.want(true, 'b'); await soon(); p.d.heard({ doc: 'b2', of: 'awake', on: false }); await soon(); expect(p.on()).toBe(0);
+    p.want(true, 'b2'); await soon(); expect(p.on()).toBe(1); p.d.anew(); await soon(); expect(p.on()).toBe(0);
+    p.want(true, 'b3'); await soon(); p.d.play(null); expect(p.on()).toBe(0); p.sight(false); p.sight(true); await soon(); expect(p.on()).toBe(0);
+  });
+  it('turns off what comes after the page has gone', async () => {
+    let yes = (): void => undefined;
+    const p = phone(() => new Promise((r) => { yes = r; })); p.d.play('pg_a'); p.want(); await soon();
+    p.d.play(null); yes(); await soon(); expect(p.locks).toHaveLength(1); expect(p.on()).toBe(0);
+  });
+  it('says so once where the phone would not, has none, or let it go, and does not ask it again by itself', async () => {
+    for (const lock of [null, () => Promise.reject(new Error('low battery'))]) {
+      const p = phone(lock); p.d.play('pg_a'); p.want(); await soon(); p.d.hold(true); p.d.hold(false); await soon();
+      expect(p.got).toEqual([{ tiffin: 'device', of: 'awake', off: true }]);
+    }
+    const p = phone(); p.d.play('pg_a'); p.want(); await soon(); p.locks[0]!.dispatchEvent(new Event('release'));
+    expect(p.got).toEqual([{ tiffin: 'device', of: 'awake', off: true }]);
+  });
+  it('takes a lock let go as the app is put away for a pause: it comes back', async () => {
+    const p = phone(); p.d.play('pg_a'); p.want(); await soon();
+    p.hide(); p.locks[0]!.dispatchEvent(new Event('release')); expect(p.got).toEqual([]);
+    p.sight(true); await soon(); expect(p.locks).toHaveLength(2);
+  });
+  it('knows no device but its own', async () => {
+    const p = phone(); p.d.play('pg_a');
+    for (const of of ['bluetooth', 'constructor', undefined]) p.d.heard({ doc: 'a', of, on: true });
+    await soon(); expect([p.locks.length, p.got.length]).toEqual([0, 0]);
   });
 });
 
-describe('a page kept without being played', () => {
-  it('tells its agent every screen is unchecked, never ok', async () => {
-    const { db, raw } = d1();
-    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'p1@x', 'p1', '', 0)").run();
-    raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
-    raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(sha(T), Date.now() + 3_600_000);
-    const R2 = { put: async () => ({}), get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
-    const res = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { ...SAID, subject: 'Tides', title: 'Unplayed', html: floorPage('<p>x</p>') } } }) }), { DB: db, R2, APP_ORIGIN: ORIGIN, CSIDE: { fetch: async () => new Response('', { status: 504 }) } } as never);
-    const r = ((await res.json()) as { result: { structuredContent: { devices: Devices }; content: { text?: string }[] } }).result;
-    expect([r.structuredContent.devices.phone.verdict, r.structuredContent.devices.tablet.verdict, r.structuredContent.devices.web.verdict]).toEqual(['unchecked', 'unchecked', 'unchecked']);
-    expect(r.content[0]!.text).toMatch(/phone unchecked, tablet unchecked, web unchecked/);
-    // Advice is for the next page: an agent that only hands a finished work over leaves it as it was made (Overengineered, 12-22).
-    expect(r.content[0]!.text).toMatch(/Kept\. What tiffin found, for the next page you make; a finished work handed over stays as it was made/);
+/** The bridge's own part, run on a window of its own. */
+function page(navigator: Record<string, unknown> = { wakeLock: {}, maxTouchPoints: 5 }) {
+  const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
+  const part = src.slice(src.indexOf('  // Devices: what a frame'), src.indexOf('  // Sensors: a frame')) + '\n;this.supports = supports;';
+  const window = new EventTarget(), document = Object.assign(new EventTarget(), { hidden: false }), parent = {}, said: Record<string, unknown>[] = [];
+  const ctx: Record<string, any> = { window, document, parent, navigator, EventTarget, Event, DeviceOrientationEvent: class {}, ADD: EventTarget.prototype.addEventListener, say: (m: object) => said.push(m as Record<string, unknown>), focused: false };
+  runInNewContext(part, ctx);
+  const app = (data: object, source: unknown = parent) => { window.dispatchEvent(Object.assign(new Event('message'), { data, source })); };
+  return { said, app, supports: ctx.supports as (n: string) => boolean, wake: navigator.wakeLock as any, focus: (on = true) => { ctx.focused = on; app({ tiffin: 'inside', on }); }, away: () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); document.hidden = false; document.dispatchEvent(new Event('visibilitychange')); } };
+}
+
+describe('the page\'s side of the devices', () => {
+  it('says at once what this phone has, and nothing of what it does not know', () => {
+    expect(['wakeLock', 'sensors', 'bluetooth', 'constructor'].map(page().supports)).toEqual([true, true, false, false]);
+    const old = page({ maxTouchPoints: 0 }); expect(['wakeLock', 'sensors'].map(old.supports)).toEqual([false, false]); expect(old.wake).toBeUndefined();
+  });
+  it('gives the page its sentinel wherever it plays, and asks the app in Focus alone, each time it begins', async () => {
+    const p = page(), s = await p.wake.request('screen'); expect([s.type, s.released, p.said.length]).toEqual(['screen', false, 0]);
+    p.focus(); expect(p.said.at(-1)).toMatchObject({ tiffin: 'device', of: 'awake', on: true, doc: expect.stringMatching(/^\w+$/) });
+    p.focus(false); p.focus(); expect(p.said.at(-1)).toMatchObject({ on: true });
+    await expect(p.wake.request('system')).rejects.toMatchObject({ name: 'TypeError' });
+  });
+  it('lets go when the last sentinel is released, and says release when the phone did it, to the app\'s word alone', async () => {
+    const p = page(); p.focus(); const a = await p.wake.request(), b = await p.wake.request('screen'), heard: string[] = [];
+    a.addEventListener('release', () => heard.push('a')); b.onrelease = () => heard.push('b');
+    await a.release(); await a.release(); expect([a.released, p.said.at(-1)!.on]).toEqual([true, true]);
+    await b.release(); expect(p.said.at(-1)).toMatchObject({ on: false }); expect(heard).toEqual(['a', 'b']);
+    const c = await p.wake.request(); p.app({ tiffin: 'device', of: 'awake', off: true }, {}); expect(c.released).toBe(false);
+    p.app({ tiffin: 'device', of: 'awake', off: true }); expect(c.released).toBe(true);
+  });
+  it('a page that asks again on its return, as it must in a browser, is left holding one', async () => {
+    const p = page(); p.focus(); const a = await p.wake.request(); p.away(); expect(a.released).toBe(false);
+    const b = await p.wake.request(); expect([a.released, b.released]).toEqual([true, false]);
+    await b.release(); expect(p.said.at(-1)).toMatchObject({ on: false });
   });
 });
 
-describe('preview_page plays one screen of each kind beside the phone', () => {
-  it('a tablet held upright and the wide screen, each measured for its layout', async () => {
-    const { deviceLoads, TABLET } = await import('../src/page/preview.js');
-    const loads = deviceLoads() as { viewport: { width: number; height: number }; steps: { eval: string }[] }[];
-    expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[TABLET.width, TABLET.height], [1440, 900]]);
-    expect(TABLET.name).toBe('iPad upright');
-    expect(loads.every((l) => l.steps.at(-1)!.eval.startsWith('(async function(face)'))).toBe(true);
-  });
+it('no page is given a device by its frame, and an agent is told how to ask', () => {
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  for (const f of ['../web/src/Pages.tsx', '../web/src/InPlace.tsx']) expect(read(f)).not.toMatch(/allow="[^"]*(?:screen-wake-lock|camera|microphone|geolocation|web-share|clipboard)/);
+  expect(FRAME.in_the_page.phone).toMatch(/tiffin\.supports\(name\).*wakeLock/);
 });

@@ -43,6 +43,7 @@ const IN_THE_PAGE = {
   kept: 'tiffin.action({key: value}) keeps what the person did, and tiffin.load() gives it back as {data, mine} on their next visit.',
   played: PLAY,
   tilt: 'A page can be steered by tilting the phone, with the standard events and nothing of tiffin\'s: deviceorientation (alpha, beta, gamma, absolute) and devicemotion (acceleration, accelerationIncludingGravity, rotationRate, interval), at most 60 a second, while the person plays it in full screen; as a card, or under a menu, it hears none. An iPhone asks the person once: call DeviceOrientationEvent.requestPermission() in a tap where it exists, or only listen, and tiffin asks on their first tap. They may say no and a computer has no sensors, so the page also plays by touch. The generic sensor classes (Gyroscope, Accelerometer) are not there.',
+  phone: 'What else of the phone a page may use, by the browser\'s own names, while the person plays it in full screen; as a card or under a menu it has none, and it is given back when they return. tiffin.supports(name) answers at once, from the first line, whether this phone and browser have it (never whether the person said yes): ask it, and have another way where it is false. wakeLock: navigator.wakeLock.request(\'screen\') keeps the screen on (a tilt game, a timer, a score, a meditation), and asks the person nothing; an iPhone has it from iOS 16.4 in Safari and may lack it in an app on the Home Screen before 18.4. sensors: the tilt above. There is no AmbientLightSensor, Web NFC or Web Bluetooth.',
   sound: SOUND_NOTE,
 } as const;
 
