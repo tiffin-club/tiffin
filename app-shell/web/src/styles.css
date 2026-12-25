@@ -164,13 +164,24 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
 .round:hover { background: rgb(var(--ink) / .08); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
-/* Where the person is: words, the one they are on in full ink. The header lies over no work, so it needs no glass. */
-.tabs { display: flex; }
-.tabs button { height: 44px; padding: 0 12px; font-size: var(--fs-3); font-weight: 500; color: var(--t2); transition: color 200ms var(--ease); }
-.tabs button:hover, .tabs button[aria-current] { color: var(--t1); }
-/* A screen narrower than any iPhone class (a folded cover), and three places (hermes.tiffin.club) on a phone: the words stand nearer, so the mark, the tabs and the buttons stay apart. */
-@media (max-width: 359px) { .header .mark { padding: 0 8px; } .tabs button { padding: 0 8px; } }
-@media (max-width: 719.98px) { .tabs[data-living] button { padding: 0 8px; } }
+/* Where the person is: a pill of glass with the two places in it, and the thumb that slides under the one they are on. */
+.tabs { --seg: 88px; position: relative; display: flex; padding: 4px; border-radius: var(--r-l); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.tabs button { position: relative; z-index: 1; width: var(--seg); height: 36px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: color 300ms var(--ease); }
+.tabs button[aria-current] { color: var(--on-t1); }
+/* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
+.tabs button::after { content: ''; position: absolute; inset: -4px 0; }
+.tabs .thumb { position: absolute; left: 4px; top: 4px; width: var(--seg); height: 36px; border-radius: var(--r-full); background: var(--t1); transition: transform 300ms var(--ease), opacity 200ms var(--ease); }
+.tabs[data-tab='mine'] .thumb, .tabs[data-living][data-tab='lounge'] .thumb { transform: translateX(var(--seg)); }
+.tabs[data-living][data-tab='mine'] .thumb { transform: translateX(calc(var(--seg) * 2)); }
+/* On a link's page that does not open (Shut.tsx) neither is where the person is. */
+.tabs[data-tab='none'] .thumb { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .tabs .thumb, .tabs button { transition: none; } }
+/* Three places (hermes.tiffin.club, Living first), as wide on a phone as the two; and a screen narrower than any iPhone class (a folded cover). */
+.tabs[data-living] { --seg: 58px; }
+@media (max-width: 389px) { .tabs[data-living] { --seg: 52px; } .tabs[data-living] button { font-size: var(--fs-2); } }
+@media (max-width: 359px) { .header .mark { padding: 0 8px; } .tabs { --seg: 68px; } .tabs[data-living] { --seg: 48px; } }
+@media (min-width: 720px) { .tabs[data-living] { --seg: 88px; } .tabs[data-living] button { font-size: var(--fs-3); } }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .tabs { background: var(--card); } }
 :root[data-floor][data-look='light'], :root[data-light-page] {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02));
   --glass-filter: blur(10px) saturate(1.7);

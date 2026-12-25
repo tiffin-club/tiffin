@@ -12,8 +12,8 @@ describe('controls on a phone', () => {
     expect(css).toMatch(/:where\(button, a, \[role='button'\], \[role='tab'\], summary, label, select, \.tap\) \{ touch-action: manipulation; \}/);
     expect(css).toMatch(/\* \{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; \}/);
   });
-  it('the header\'s Mine and Lounge are 44 px tall', () => {
-    expect(css).toMatch(/\.tabs button \{ height: 44px;/);
+  it('the header\'s Mine and Lounge are hit 44 px tall, drawn 36', () => {
+    expect(css).toMatch(/\.tabs button::after \{ content: ''; position: absolute; inset: -4px 0; \}/);
   });
   it('zoom is never shut off in the page, only for the one frame viewport.ts heals iOS in', () => {
     expect(html).not.toMatch(/user-scalable=no|maximum-scale/);
