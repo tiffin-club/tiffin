@@ -43,6 +43,6 @@ describe('the Lounge, living', () => {
     const app = read('../web/src/App.tsx');
     expect(app).toMatch(/const isIn = \(p: PageInfo\): boolean => sent\[p\.id\] \?\? \(p\.lounge === true \|\| lounge\.some\(\(x\) => x\.id === p\.id\)\);/);
     expect(app).toMatch(/const inLounge = page \? isIn\(page\) : false;/);
-    expect(app).toMatch(/const to = !isIn\(p\);/);
+    expect(app).toMatch(/const to = !was && !waited;/);
   });
 });

@@ -745,10 +745,20 @@ export function App(): JSX.Element {
   const [sent, setSent] = useState<Record<string, boolean>>({});
   // A page the Lounge itself lists is in the Lounge, though the Lounge's own list carries no mark for it (opened from there or by a link).
   const isIn = (p: PageInfo): boolean => sent[p.id] ?? (p.lounge === true || lounge.some((x) => x.id === p.id));
+  /** Sent, and there by itself once tiffin's check of it passes (src/page/checks.ts); the lists say when it is. */
+  const [waits, setWaits] = useState<Record<string, boolean>>({});
+  const isWaiting = (p: PageInfo): boolean => !isIn(p) && (waits[p.id] ?? p.waits === true);
   const send = (p: PageInfo): void => {
-    const to = !isIn(p);
-    setSent((s) => ({ ...s, [p.id]: to }));
-    void api.loungePage(p.id, to).then((ok) => { if (!ok) setSent((s) => ({ ...s, [p.id]: !to })); else setFresh((f) => f + 1); });
+    const was = isIn(p), waited = isWaiting(p);
+    const to = !was && !waited;
+    setSent((s) => ({ ...s, [p.id]: to })); setWaits((s) => ({ ...s, [p.id]: false }));
+    void api.loungePage(p.id, to).then((r) => {
+      if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
+      if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
+      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: 'Once its check passes', color: p.color }); }
+      if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
+      setFresh((f) => f + 1);
+    });
   };
   // The person's own page taken away from its ⋯, wherever it was opened: from the Lounge back to Mine (shown there again if it was hidden), or into the
   // Trash (src/page/trash.ts, 30 days to bring it back from Profile → Trash). It leaves the stage and the shelves at once;
@@ -760,13 +770,13 @@ export function App(): JSX.Element {
     setFocused(null);
     setLounge(without);
     if (trash) setMine(without); else setSent((s) => ({ ...s, [p.id]: false }));
-    void (trash ? api.deletePage(p.id) : api.loungePage(p.id, false).then((ok) => (ok && hidden ? api.hidePage(p.id, false).then(() => true) : ok))).then((ok) => {
+    void (trash ? api.deletePage(p.id) : api.loungePage(p.id, false).then((ok) => (ok && hidden ? api.hidePage(p.id, false).then(() => true) : ok !== null))).then((ok) => {
       if (!ok) { setLounge(was.lounge); if (trash) setMine(was.mine); else setSent((s) => ({ ...s, [p.id]: true })); notify({ title: 'That did not go through' }); return; }
       // A page its address named is not stood on its shelf again.
       if (trash && named.current?.page.id === p.id) named.current = null;
       again();
       notify({ title: trash ? 'Moved to Trash' : 'Moved to Mine', line: 'Tap to undo', ms: 10_000, onTap: () => {
-        void (trash ? api.untrash(p.id) : api.loungePage(p.id, true).then(() => (hidden ? api.hidePage(p.id, true) : true))).then(() => { if (!trash) setSent((s) => ({ ...s, [p.id]: true })); again(); });
+        void (trash ? api.untrash(p.id) : api.loungePage(p.id, true).then(() => (hidden ? api.hidePage(p.id, true) : true))).then(() => { if (!trash) setSent(({ [p.id]: _, ...rest }) => rest); again(); });
       } });
     });
   };
@@ -915,7 +925,7 @@ export function App(): JSX.Element {
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
-        publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
+        publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined}
         onTalk={mayTalk ? talkOver : undefined}
@@ -931,7 +941,7 @@ export function App(): JSX.Element {
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railOn && pick && page && !closed && <Rail key={pick.id} leaving={!railUp} page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
-        publish={own && !page.journal ? { on: inLounge, onTap: () => send(page) } : undefined}
+        publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}

@@ -53,6 +53,27 @@ export const sendLook = (env: ChecksEnv, page: string, delaySeconds: number): Pr
 export async function passedNow(db: D1Database, page: string, now = Date.now()): Promise<void> {
   if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL, next = NULL WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
 }
+/**
+ * A page's maker asks for the Lounge. A page whose look has passed goes there now; any other goes there by itself once it
+ * passes, and one that did not pass stays out until a change of it does. Where nothing can play it, it goes as asked.
+ */
+export async function wishLounge(env: ChecksEnv, page: string, now = Date.now()): Promise<{ lounge: 'in' | 'waits' } | { lounge: 'no'; says: string[] }> {
+  const db = env.DB!, into = async (): Promise<{ lounge: 'in' }> => { await db.prepare('UPDATE pages SET lounge_at = COALESCE(lounge_at, ?) WHERE id = ?').bind(now, page).run(); return { lounge: 'in' }; };
+  if (!env.CSIDE || !env.LOOKS) return into();
+  // Written before it is read: a look that ends in between grants it.
+  await db.prepare("UPDATE page_checks SET lounge = 1 WHERE page_id = ? AND (state = 'waiting' OR next IS NOT NULL)").bind(page).run();
+  const c = await checkOf(db, page);
+  const held = async (): Promise<boolean> => {
+    const m = await db.prepare('SELECT unchecked, gate FROM page_meta WHERE page_id = ?').bind(page).first<{ unchecked: number | null; gate: string | null }>();
+    return !!m && m.unchecked !== 1 && m.gate !== null && (JSON.parse(m.gate) as { g2?: string }).g2 === 'pass';
+  };
+  if (c && !c.change && c.state === 'waiting') return { lounge: 'waits' };
+  if (c && !c.change && c.state === 'failed') return { lounge: 'no', says: c.says };
+  if (c && !c.change || await held()) { await db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page).run(); return into(); }
+  // The page as it plays was never seen to pass. A change of it is on its way, or it is looked at now.
+  if (!c) { await askCheck(db, page, { lounge: true }, now); await sendLook(env, page, 0); }
+  return { lounge: 'waits' };
+}
 /** The Lounge, where the page's maker asked for it: once, and never for a page gone since. */
 const grant = (db: D1Database, page: string, now: number) => db.batch([
   db.prepare('UPDATE pages SET lounge_at = ?2 WHERE id = ?1 AND lounge_at IS NULL AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)').bind(page, now),

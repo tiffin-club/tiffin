@@ -464,7 +464,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const m = await published(w, go);
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await other(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).status).toBe(403);
-    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: true });
+    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: 'in' });
     expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
     // Hidden from Mine (D3), it leaves Mine alone: the Lounge keeps it, and its owner is told it is hidden.
@@ -484,8 +484,8 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
     expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
-    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
-    expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
+    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, waits: isWaiting\(page\), onTap: \(\) => send\(page\) \} : undefined\}/);
+    expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : publish\.waits \? 'Going to the Lounge' : 'Send to the Lounge'\}/);
     expect(src('Rail.tsx')).toMatch(/aria-label="Share" title="Share" onClick=\{onShare\}>\{shared \? <Check \/> : <Share size=\{26\} \/>\}<\/button>/);
   });
 });

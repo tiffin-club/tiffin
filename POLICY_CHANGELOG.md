@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a page goes to the Lounge once its look has passed
+
+**Why.** A page sent to the Lounge from the app was there at once, whether or not any browser had played it.
+
+**What changes.** A page every screen has played goes there at once, as before. One still being played, or kept before it
+was, goes there by itself once its look passes; its maker sees that it is on its way, and may take that back. One whose
+look failed stays out, and its maker is told what was found. A page tiffin's browser could not play after every try goes
+there as before (`app-shell/src/page/checks.ts` `wishLounge`; `app-shell/tests/lounge-wish.test.ts`).
+
+**Effect.** For pages sent from now on. What is in the Lounge stays there.
+
 ## 2026-12-25: a change is kept apart until its look passes
 
 **Why.** A change was answered only once every screen had played it, as a new page was before, and one no browser could

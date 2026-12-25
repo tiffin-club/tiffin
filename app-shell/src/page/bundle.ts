@@ -2,7 +2,7 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
-import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, type LookMsg } from './checks.js';
+import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -1043,16 +1043,16 @@ export const LOUNGE_SEARCHED = 400;
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; /** When it was made: Focus goes along a tiffin first to latest (web/src/magazine.ts). */ made: number; color: string; likes: number; subtitle?: string; cover?: string; lounge?: true; uploaded?: true; journal?: true }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin FROM (
+export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; /** When it was made: Focus goes along a tiffin first to latest (web/src/magazine.ts). */ made: number; color: string; likes: number; subtitle?: string; cover?: string; lounge?: true; /** Goes to the Lounge once its look passes. */ waits?: true; uploaded?: true; journal?: true }[]> {
+  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND c.lounge = 1 AND c.state = 'waiting') AS waits FROM (
       SELECT p.id, p.title, p.subtitle, t.subject, t.id AS tr, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.mine_hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.origin != 'share' GROUP BY t.id) t ON t.id = p.track_id
       WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.mine_hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
-    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subtitle: string | null; subject: string; tr: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string }>()).results;
+    WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subtitle: string | null; subject: string; tr: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string; waits: number }>()).results;
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : r.waits ? { waits: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
@@ -1481,8 +1481,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const on = !(plainObject(body) && body.on === false);
     const v = can({ kind: 'person', person: p.id }, 'lounge', row);
     if (!v.ok) return json({ error: v.error }, v.status);
-    await toLounge(env.DB, id, on);
-    return json({ ok: true, lounge: on });
+    // It is played for everyone there once its look has passed, and goes by itself when it does (src/page/checks.ts).
+    if (on) return json({ ok: true, ...(await wishLounge(store, id)) });
+    await toLounge(env.DB, id, false);
+    return json({ ok: true, lounge: 'out' });
   }
   // The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts); nobody else may.
   if (what === 'pin' && method === 'POST') {
