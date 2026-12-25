@@ -19,7 +19,7 @@ export const Publish = ({ on, waits, size = 26 }: { on?: boolean; waits?: boolea
 /** Share elsewhere: an arrow curving from left to right out of a cup. */
 export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M4 11v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /><path d="M8 15c0-4.4 3.2-7.5 8-7.5h4m0 0-3.5-3.5M20 7.5 16.5 11" /></svg>;
-/** Make it mine: a page, and a second taken from it with a plus. */
+/** A spin-off, and nothing else: a page, and a second taken from it with a plus. */
 export const Fork = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" /></svg>;
 export const More = (): JSX.Element =>
@@ -58,9 +58,9 @@ export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 
 export const Stop = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>;
 export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--star)' : 'none'} stroke={on ? 'var(--star)' : 'currentColor'}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
-/** Kept in Living: a ribbon left in the page. */
-export const Keep = ({ on }: { on?: boolean }): JSX.Element =>
-  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
+/** Saved, or kept in Living: a ribbon left in the page. */
+export const Keep = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
 /** Focus: the page takes the whole screen (four corners going out), and its way back (the same corners coming in). The player's full-screen glyph. */
 /** The pause menu's own button in Focus: two bars. */
 export const Run = (): JSX.Element => <I size={18}><path d="M8 5.5v13l10.5-6.5z" /></I>;

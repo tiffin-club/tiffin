@@ -154,7 +154,7 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare }
     <div className="rows">
       <button className="row tap" type="button" aria-pressed={liked} onClick={onLike}><span className="row-mark"><Heart on={liked} size={20} /></span>{liked ? 'Liked' : 'Like'}{count(likes)}</button>
       {said && <button className="row tap" type="button" onClick={said.onOpen}><span className="row-mark"><Bubble size={20} /></span>Comments{count(said.count)}</button>}
-      {onFork && <button className="row tap" type="button" onClick={onFork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
+      {onFork && <button className="row tap" type="button" onClick={onFork}><span className="row-mark"><Keep /></span>{forkLabel()}</button>}
       {publish && <button className="row tap" type="button" aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><span className="row-mark"><Publish on={publish.on} waits={publish.waits} size={20} /></span>{publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'}</button>}
       {onShare && <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>}
     </div>
