@@ -38,8 +38,8 @@ describe('/api/health', () => {
   });
   it('stops the release: production is not promoted without VAULT_SECRET, and a host that says SECRET_MISSING fails it', () => {
     const yml = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
-    expect(yml).toMatch(/- name: Production has its VAULT_SECRET\n\s+if: env\.TARGET == 'production'/);
-    expect(yml.indexOf('Production has its VAULT_SECRET')).toBeLessThan(yml.indexOf('- name: Deploy'));
+    expect(yml).toMatch(/- name: Production has all it stands on\n\s+if: env\.TARGET == 'production'/);
+    expect(yml.indexOf('Production has all it stands on')).toBeLessThan(yml.indexOf('- name: Deploy'));
     expect(yml).toMatch(/\[ "\$CODE" != SECRET_MISSING \]/);
   });
 });

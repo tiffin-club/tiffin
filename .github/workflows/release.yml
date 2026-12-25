@@ -104,6 +104,13 @@ jobs:
         run: |
           Q=${{ env.TARGET == 'staging' && '-staging' || '' }}
           for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq" "tiffin-views$Q" "tiffin-views$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+      # Before anything of production's is touched: its browser, its admin and its secrets are there (scripts/ready.mjs), or it is
+      # not promoted. Only names are read here, never a value.
+      - name: Production has all it stands on
+        if: env.TARGET == 'production'
+        env:
+          GIVEN: ${{ secrets.VAULT_SECRET && 'VAULT_SECRET' || '' }} ${{ secrets.GOOGLE_CLIENT_ID && 'GOOGLE_CLIENT_ID' || '' }} ${{ secrets.GOOGLE_CLIENT_SECRET && 'GOOGLE_CLIENT_SECRET' || '' }}
+        run: node scripts/ready.mjs
       # A migration only adds (app-shell/tests/gradual.test.ts): the old version still runs during the canary and after a rollback.
       # The bookmark from just before it is where D1 Time Travel restores to if a migration itself goes wrong.
       - name: D1 bookmark before migrating
@@ -131,16 +138,6 @@ jobs:
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
-      # Production without VAULT_SECRET shuts every private page's files and gives no link (S3, src/page/link.ts): it is
-      # not promoted. Set in GitHub's secrets, or on the Worker by hand; only its name is read here, never its value.
-      - name: Production has its VAULT_SECRET
-        if: env.TARGET == 'production'
-        env:
-          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
-        run: |
-          [ -n "$VAULT_SECRET" ] && exit 0
-          npx wrangler secret list --format json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.exit(JSON.parse(s).some((x)=>x.name==="VAULT_SECRET")?0:1)}catch{process.exit(1)}})' \
-            || { echo "::error::production has no VAULT_SECRET (SECRET_MISSING): not promoted"; exit 1; }
       # Gradual (scripts/gradual.mjs): the new version gets a few percent, is asked for directly, and only then goes to everyone;
       # if it answers 5xx or not with this commit, at either step, the old version is put back on 100% and the release fails.
       - name: Deploy
