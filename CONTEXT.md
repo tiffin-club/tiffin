@@ -3,8 +3,8 @@
 Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it (Claude, ChatGPT,
 Codex, Hermes), a web app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
 and one link plays it for anyone. tiffin runs no agent of its own for this: it keeps what agents make, and passes it on.
-It is neutral to who or what made a work, and it is where a work goes on from one person to the next: a **Branch** is a whole
-work of its own, and whether the maker of the first one takes anything back from it is theirs alone to choose.
+It is neutral to who or what made a work, and it is where a work goes on from one person to the next: a **Spin-off** is a
+whole work of its own, and whether the maker of the first one takes anything back from it is theirs alone to choose.
 
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
 Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
@@ -369,16 +369,17 @@ back to the grid.
 _Avoid_: feed, Shorts, player
 
 **Template**:
-A page whose maker lets others branch it. A person branches it in its Details, or their agent does with
+A page whose maker lets others make spin-offs of it. A person makes one in its Details, or their agent does with
 `copy_template`. Their agent may read its code too, with
 `get_page_source`, never its data or its brief. No other page, in the Lounge or not, is copied or read.
 _Avoid_: starter (in the UI), example
 
-**Branch**:
-A page someone made from another's, by its maker's yes: a copy of their own that grows its own way and names the page it
-came from. It asks nothing of that page and changes nothing in it. A branch may be branched again, and all of them are one
-line. Its credits come with it (`src/page/remix.ts`).
-_Avoid_: remix, clone, version, derivative
+**Spin-off**:
+A new page someone made from another's, by its maker's yes: it is theirs, grows its own way and names the page it came
+from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
+them are one line. Its credits come with it (`src/page/remix.ts`). One noun everywhere, in the app and to agents; the
+words people make things with, never those of code.
+_Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and

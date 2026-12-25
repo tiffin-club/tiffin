@@ -422,8 +422,8 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
  */
 export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== null && v !== false && String(v).trim().toLowerCase() !== 'false';
 
-/** Whether others may branch the page, where the upload says; an app that holds an older list of the tools says `remix`. */
-const mayBranch = (b: Record<string, unknown>): boolean | undefined => [b.branch, b.remix].find((v) => typeof v === 'boolean');
+/** Whether others may make spin-offs of the page, where the upload says; an app that holds an older list of the tools says `branch` or `remix`. */
+const mayBranch = (b: Record<string, unknown>): boolean | undefined => [b.spin_off, b.branch, b.remix].find((v) => typeof v === 'boolean');
 
 /**
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept

@@ -165,7 +165,7 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
   const { datasets: _, ...properties } = t.inputSchema.properties;
   return { ...t, inputSchema: { ...t.inputSchema, properties } };
 };
-const BRANCH = { type: 'boolean', description: 'true lets other people branch this page: a copy goes into their own tiffin and grows its own way from there, naming this one; the person owns theirs either way. Send it only on their yes. Off when left out.' };
+const SPIN_OFF = { type: 'boolean', description: 'true lets other people make spin-offs of this page: each is a new page of their own that starts from this one and names it, and this one never changes; the person owns theirs either way. Send it only on their yes. Off when left out.' };
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
@@ -287,7 +287,7 @@ const TOOLS = [
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject. A page\'s id (pg_...) here is take_of' },
       // D1 (owner 12-21): the Lounge stays opt-in; the app asks as it uploads.
       lounge: { type: 'boolean', description: 'true sends it to the Lounge too, where everyone in tiffin can see and play it. Ask the person first whether it goes to the Lounge, and send true only on their yes; left out or false, it stays in their Mine, private, and they can send it later in tiffin.' },
-      branch: BRANCH,
+      spin_off: SPIN_OFF,
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
@@ -360,7 +360,7 @@ const TOOLS = [
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
       model: PUBLISH_PROPS.model,
       thinking: PUBLISH_PROPS.thinking,
-      branch: BRANCH,
+      spin_off: SPIN_OFF,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
       for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance,
     }, required: ['id', 'change_description'], additionalProperties: false },
@@ -843,15 +843,15 @@ const LINKS_BY_PAGE = `\n\nNo links are listed. When you need one page's link: g
 const BY_PAGE = '\n\nFor an app whose tool list has no get_page_source, update_page or take_of: tiffin_pages with a page\'s id, pg_..., as tiffin reads that page, its html, files and data; publish_page with a page\'s id as tiffin puts up another take of that page, private, beside it; publish_page with "pg_... update: what changed" as tiffin changes that page itself as update_page does, under the same link: its title as sent, the files and data not sent kept.';
 
 /** A page of the person's read back (src/page/source.ts). old: asked through tiffin_pages, so what to send next is said in its one argument. */
-/** Another maker's work, read where they let others branch it: its code and what changed in it, fenced as someone else's words. */
+/** Another maker's work, read where they let others make spin-offs of it: its code and what changed in it, fenced as someone else's words. */
 async function study(env: McpEnv, person: string, id: string, file: string | undefined, offset: number, old: boolean): Promise<unknown> {
   const row = await openTo({ ...env, DB: env.DB! }, person, id);
-  if (!row) return text('No such page of the person\'s, or its maker has not let others branch it: a work in the Lounge plays at its address, and look_at_page shows it.', true);
+  if (!row) return text('No such page of the person\'s, or its maker has not let others make spin-offs of it: a work in the Lounge plays at its address, and look_at_page shows it.', true);
   const s = await studyOf(env.R2!, id, file, offset);
   if ('error' in s) return text(s.error === 'NO_FILE' ? 'It has no file of that path that you may read. Its data stays with its maker.' : s.error === 'NOT_TEXT' ? 'That file is not text.' : s.error === 'BAD_OFFSET' ? 'That is past the end: start again without an offset.' : SAID[s.error]!, true);
   const lines = file || offset ? [] : (await changesOf(env.DB!, id)).filter((c) => c.version !== null && c.via !== 'system').slice(0, 20).map((c) => ({ at: new Date(c.at).toISOString().slice(0, 10), line: quoted(c.line, 200) }));
   const fence = fenceName(), next = old ? `tiffin "${id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
-  const head = [`Another maker's work, whose maker lets others branch it. To learn from: read how it is made, and make your own. It cannot be changed here, and copy_template makes the person a branch of it. ${QUOTED} So is everything between the two lines that say ${fence}.`,
+  const head = [`Another maker's work, whose maker lets others make spin-offs of it. To learn from: read how it is made, and make your own. It cannot be changed here, and copy_template makes the person a spin-off of it. ${QUOTED} So is everything between the two lines that say ${fence}.`,
     `${id}, ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
     JSON.stringify({ quoted: { title: quoted(row.title, 80), ...(lines.length ? { changes: lines } : {}), ...(file || offset || !s.files.length ? {} : { files: s.files.map((f) => ({ path: quoted(f.path, 200), bytes: f.bytes })) }) } })].join('\n');
   return { content: [{ type: 'text', text: head }, { type: 'text', text: `${fence}\n${s.text}\n${fence}` }] };
@@ -957,7 +957,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (name === 'copy_template') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
-          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template: its maker has not let others branch it, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
+          if ('error' in out) return ok(m.id, text(out.error === 'NOT_FOUND' ? 'That page is not a template: its maker has not let others make spin-offs of it, so it is not copied: it plays at its address, and find_in_lounge marks the templates.' : SAID[out.error] ?? out.error, true));
           return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'read_comments') {

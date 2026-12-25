@@ -1,4 +1,4 @@
-// A page's maker sends it to the Lounge and is asked, once, whether others may branch it, in a real browser on the real worker
+// A page's maker sends it to the Lounge and is asked, once, whether others may make spin-offs of it, in a real browser on the real worker
 // (wrangler dev, local D1/R2, its own empty state).
 //   vite build && node tests/remix-ask.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
@@ -27,14 +27,14 @@ try {
       for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(300); }
       await app.locator(`.rail [aria-label="${label}"]`).first().click();
     };
-    const sheet = app.getByRole('dialog', { name: 'Let others branch it?' }), allowed = async () => (await j(`/api/pages/${id}/details`)).allowRemix;
+    const sheet = app.getByRole('dialog', { name: 'Let others make spin-offs?' }), allowed = async () => (await j(`/api/pages/${id}/details`)).allowRemix;
     if (o.colorScheme === 'light') await app.evaluate(() => { document.documentElement.dataset.look = 'light'; });
     await tap('Send to the Lounge'); await sheet.waitFor({ timeout: 5000 }); await app.waitForTimeout(500);
     if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
     const small = await sheet.locator('button').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 44).length);
     check(small === 0 && await allowed() === false, `${name}: asked as the page goes up, with whole taps, and nothing is allowed yet`);
     if (name === 'desk') { await app.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); check(await allowed() === false && await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')), 'Escape closes the question alone, and it stays off'); }
-    else { await sheet.getByRole('button', { name: 'Allow branches' }).click(); await sheet.waitFor({ state: 'detached' }); await app.waitForTimeout(400); check(await allowed() === true, 'Allow branches allows it'); }
+    else { await sheet.getByRole('button', { name: 'Allow spin-offs' }).click(); await sheet.waitFor({ state: 'detached' }); await app.waitForTimeout(400); check(await allowed() === true, 'Allow spin-offs allows it'); }
     const again = await j(`/api/pages/${id}/lounge`, 'POST', { on: true, ask: true });
     check(again.askRemix === undefined && errors.length === 0, 'it is not asked again' + errors.join('; '));
     await ctx.close();
