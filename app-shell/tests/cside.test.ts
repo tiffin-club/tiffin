@@ -106,10 +106,10 @@ describe('C-Side boxes cannot run away', () => {
     expect(p.go('publish-g_y')).toMatchObject({ box: boxes[7]!.box, shared: false });
   });
 
-  it('spreads fifty uploads at once, at most three on a box', async () => {
+  it('gives fifty uploads at once a box each', async () => {
     const p = await pool(), on: Record<string, number> = {};
     for (let i = 0; i < 50; i++) { const { box } = p.go(`publish-g_${i}`); on[box] = (on[box] ?? 0) + 1; }
-    expect(Math.max(...Object.values(on))).toBe(3);
+    expect(Math.max(...Object.values(on))).toBe(1);
   });
 
   it('gives a name the box it just used, else a warm one, else one asleep; a box that was killed is not warm', async () => {
