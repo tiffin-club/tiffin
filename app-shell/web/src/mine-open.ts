@@ -17,6 +17,13 @@ export const lineOfCover = (c: Cover | undefined): (Page & { lounge?: true; seen
 export const lineWith = <P extends { id: string }>(page: P, chapters: P[] | undefined): P[] => (chapters?.some((c) => c.id === page.id) ? chapters : [page]);
 
 /**
+ * A person's own work opened by its address (a link, a reload) goes along its tiffin's chapters once they come, as one opened
+ * from its cover does. Until then it stands on the uploads the feed holds, which are twelve a tiffin: 05 of 18 led on to 09.
+ */
+export const alongTiffin = <P extends { id: string }, F extends { line: string | P[]; id: string; mine?: boolean }>(f: F, chapters: P[]): F =>
+  (f.line === 'uploads' && chapters.some((c) => c.id === f.id) ? { ...f, line: chapters, mine: true } : f);
+
+/**
  * The covers once a page has been on stage: its tiffin is gone on with from there, in hand before the server is asked again
  * (Continue named the page before it). Only a line that is the whole tiffin says where the page stands.
  */
