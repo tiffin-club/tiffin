@@ -119,7 +119,7 @@ export const api = {
     return ownerView(page, m ? { ok: m.ok, status: m.status, body: m.ok ? await m.json() as MadeBy : undefined } : null);
   },
   /** To the Lounge, or back; where it stands now, or null where that did not go through. */
-  loungePage: (id: string, on: boolean): Promise<{ lounge: 'in' | 'waits' | 'no' | 'out'; says?: string[] } | null> => post<{ ok?: boolean; lounge: 'in' | 'waits' | 'no' | 'out'; says?: string[] }>(`/api/pages/${id}/lounge`, { on }).then((r) => (r.ok ? r : null), () => null),
+  loungePage: (id: string, on: boolean): Promise<{ lounge: 'in' | 'waits' | 'no' | 'out'; person?: true; says?: string[] } | null> => post<{ ok?: boolean; lounge: 'in' | 'waits' | 'no' | 'out'; person?: true; says?: string[] }>(`/api/pages/${id}/lounge`, { on }).then((r) => (r.ok ? r : null), () => null),
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
   /** The person's Trash; a page brought back from it; one erased now (their own, in the app alone). */
   trash: async (): Promise<Trashed[]> => { const r = await fetch('/api/pages?in=trash', { credentials: 'same-origin' }); if (!r.ok) throw new Error('trash ' + r.status); return ((await r.json()) as { pages: Trashed[] }).pages; },

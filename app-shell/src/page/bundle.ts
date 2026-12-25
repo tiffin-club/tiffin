@@ -2,7 +2,7 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
-import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
+import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, viewOf, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -1044,7 +1044,7 @@ export const LOUNGE_SEARCHED = 400;
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
 export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; /** When it was made: Focus goes along a tiffin first to latest (web/src/magazine.ts). */ made: number; color: string; likes: number; subtitle?: string; cover?: string; lounge?: true; /** Goes to the Lounge once its look passes. */ waits?: true; uploaded?: true; journal?: true }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND c.lounge = 1 AND c.state = 'waiting') AS waits FROM (
+  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND c.lounge = 1 AND c.state IN ('waiting', 'stuck')) AS waits FROM (
       SELECT p.id, p.title, p.subtitle, t.subject, t.id AS tr, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
@@ -1292,11 +1292,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     }
     // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
     const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB), row = (await rowOf(env.DB, id, here))!;
-    if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    // The person at tiffin who is to say whether it plays opens it by itself, on their phone (src/page/checks.ts `view`).
+    const review = url.searchParams.get('review'), eye = review ? await viewOf(env.DB, id, review) : null;
+    if (!eye && !(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
-    if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
+    if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
-    const waits = viewer?.id === row.made_by ? await nextOf(env.DB, id) : null, next = waits?.state === 'waiting' ? waits.name : null;
+    const waits = viewer?.id === row.made_by ? await nextOf(env.DB, id) : null, next = eye ? eye.next : waits && waits.state !== 'failed' ? waits.name : null;
     const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(store, row) + (next ? `~n${next}/` : ''), next);
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });

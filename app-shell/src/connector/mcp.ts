@@ -108,6 +108,7 @@ const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
   if (c.change && c.state !== 'passed') {
     const say = c.says.length ? '\n' + c.says.map((x) => '- ' + x).join('\n') : '';
     return c.state === 'failed' ? `\nIts last change did not pass its check, so the page plays as it was before it. Fix the change (get_page_source reads it) and send it with update_page:${say}${c.devices ? '\n' + devicesSaid(c.devices) : ''}`
+      : c.state === 'stuck' ? '\nIts last change waits for a person at tiffin, who opens it on a phone within a day, as tiffin\'s own browser could not play it. Until then the page plays as it was before it.'
       : '\nIts last change is being played on phone, tablet and web screens. Until it passes, the page plays as it was before it. Call page_status again in a minute.';
   }
   const lounge = c.lounge ? ' It goes to the Lounge by itself once it passes.' : '';
@@ -115,7 +116,7 @@ const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
   return c.state === 'waiting' ? `\nIts check is not done: tiffin is playing it on phone, tablet and web screens, or plays it again soon. Call page_status again in a minute.${lounge}`
     : c.state === 'passed' ? `\nIt was played on phone, tablet and web screens and it plays.${found}`
       : c.state === 'failed' ? `\nIts check found that it does not play as it should. Its link still works. Fix it and send it with update_page:${found}${lounge}`
-        : '\ntiffin\'s own browser could not play it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). Nothing is known to be wrong with it: ask the person to open it on their phone and see that it plays.';
+        : '\ntiffin\'s own browser could not play it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). Nothing is known to be wrong with it: ask the person to open it on their phone and see that it plays.' + (c.lounge ? ' It waits for the Lounge: a person at tiffin opens it on a phone within a day.' : '');
 };
 /** A refusal, with what the look found by screen where it played. */
 const refusedWith = (out: object, lines: string[]): unknown => {

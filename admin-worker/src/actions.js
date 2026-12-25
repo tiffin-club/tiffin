@@ -130,6 +130,21 @@ export async function applyAct(env, actor, b, now = Date.now()) {
     return ok(out);
   }
 
+  // A person opened a page no browser of tiffin's could play, on their phone. The app acts on their word (app-shell/src/page/checks.ts checkPage).
+  if (act === 'look') {
+    const id = String(b.page ?? ''), says = b.says;
+    if (!['plays', 'fails', 'again'].includes(says)) return fail(400, 'BAD_OUTCOME');
+    const p = await pageOf(db, id);
+    if (!p) return fail(404, 'NOT_FOUND');
+    // Changed since it was listed, it is another page than the one they saw.
+    const done = await db.prepare("UPDATE page_checks SET state = 'waiting', next_at = ?1, tries = CASE WHEN ?2 IS NULL THEN 0 ELSE tries END, eye = ?2, view = NULL WHERE page_id = ?3 AND at = ?4 AND state = 'stuck' RETURNING page_id")
+      .bind(now, says === 'again' ? null : says, id, Number(b.at)).first();
+    if (!done) return fail(409, 'CHANGED');
+    await env.LOOKS?.send({ look: id }).catch(() => undefined);
+    await audit(db, { actor, role: 'moderator', action: 'admin.look', target: id, before: { state: 'stuck' }, after: { says }, place: placeOf(p) }, now);
+    return ok({ ok: true });
+  }
+
   if (act === 'lounge') {
     const id = String(b.page ?? '');
     const p = await pageOf(db, id);

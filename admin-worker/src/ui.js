@@ -278,6 +278,33 @@ export const APP = `(() => {
       ));
     });
 
+    var looks = rv.looks || [], failed = rv.failed || [];
+    parts.push(el('h2', {}, 'To play on a phone · ' + looks.length));
+    if (!looks.length) parts.push(el('p', { class: 'muted' }, 'Nothing waits.'));
+    looks.forEach(function (l) {
+      var left = Math.round((l.since + 86400000 - d.now) / 3600000);
+      var say = function (s) { return function () { act({ act: 'look', page: l.page, at: l.at, says: s }); }; };
+      parts.push(el('div', { class: 'q' },
+        el('b', {}, el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, l.title || l.page)),
+        el('small', {}, l.page + ' · ' + (l.change ? 'a change of a work in the Lounge' : 'for the Lounge') + ' · ' + (left > 0 ? left + ' h left' : 'late by ' + -left + ' h')),
+        el('div', { class: 'acts' },
+          el('button', { type: 'button', class: 'act', onclick: say('plays') }, 'It plays'),
+          el('button', { type: 'button', class: 'act bad', onclick: say('fails') }, 'It does not'),
+          el('button', { type: 'button', class: 'act', onclick: say('again') }, 'Try the browser again')
+        )
+      ));
+    });
+
+    parts.push(el('h2', {}, 'In the Lounge, did not pass · ' + failed.length));
+    if (!failed.length) parts.push(el('p', { class: 'muted' }, 'None.'));
+    failed.forEach(function (f) {
+      parts.push(el('div', { class: 'q' },
+        el('b', {}, el('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, f.title || f.page)),
+        f.says.slice(0, 3).map(function (s) { return el('blockquote', {}, s); }),
+        el('div', { class: 'acts' }, el('button', { type: 'button', class: 'act bad', onclick: function () { act({ act: 'lounge', page: f.page, on: false }); } }, 'Take out of the Lounge'))
+      ));
+    });
+
     parts.push(el('h2', {}, 'Take-down appeals · ' + rv.appeals.length));
     if (!rv.appeals.length) parts.push(el('p', { class: 'muted' }, 'No waiting appeals.'));
     rv.appeals.forEach(function (a) {

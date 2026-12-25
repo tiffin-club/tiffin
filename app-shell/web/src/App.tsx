@@ -755,7 +755,7 @@ export function App(): JSX.Element {
     void api.loungePage(p.id, to).then((r) => {
       if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
-      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: 'Once its check passes', color: p.color }); }
+      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color }); }
       if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
       setFresh((f) => f + 1);
     });

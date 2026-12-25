@@ -4,6 +4,21 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a person looks at what tiffin's browser cannot play
+
+**Why.** tiffin's browser has no GPU, so a heavy 3D work can be too slow for it and quick on a phone. After every try such
+a work went to the Lounge unplayed.
+
+**What changes.** A page on its way to the Lounge that the browser could not play waits for a person at tiffin, who opens
+it on a phone within a day and says whether it plays. So does a change of a work in the Lounge; until then the work plays
+as it was. Anywhere else such a page or change is up, unplayed, as before (`app-shell/src/page/checks.ts`;
+`app-shell/tests/person-looks.test.ts`).
+
+Pages kept unplayed before 2026-12-25 are played now, the Lounge's first. None is taken down or out of the Lounge for what
+is found: its maker reads it in `page_status`.
+
+**Effect.** For pages sent to the Lounge, and changes sent, from now on.
+
 ## 2026-12-25: a page goes to the Lounge once its look has passed
 
 **Why.** A page sent to the Lounge from the app was there at once, whether or not any browser had played it.

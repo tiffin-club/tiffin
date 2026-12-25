@@ -263,6 +263,27 @@ describe('the catalog', () => {
 });
 
 describe('the review queues, system and knobs', () => {
+  it('lists what a person is to play on a phone, and hands their word to the app', async () => {
+    const sent = [], w = world({ LOOKS: { send: async (m) => { sent.push(m); } } });
+    const row = (page, state, o = {}) => w.raw.prepare('INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge, view, next, found) VALUES (?, ?, 4, ?, 1, 7, ?, ?, ?, ?)').run(page, state, NOW - 3600_000, o.lounge ?? 0, o.view ?? null, o.next ?? null, o.found ?? null);
+    row(P_PRIVATE, 'stuck', { lounge: 1, view: 'k'.repeat(32) });
+    row(P_HERMES, 'stuck', { next: 'n1', view: 'h'.repeat(32) });
+    row(P_TAKE, 'stuck', { view: 't'.repeat(32) });
+    row(P_LOUNGE, 'failed', { found: JSON.stringify({ says: ['the canvas is blank'] }) });
+    const { looks, failed } = (await getState(w)).review;
+    assert.deepEqual(looks.map((l) => [l.page, l.change, l.url]).sort(), [[P_PRIVATE, false, 'https://staging.tiffin.club/play/' + P_PRIVATE + '?review=' + 'k'.repeat(32)], [P_HERMES, true, 'https://hermes.tiffin.club/play/' + P_HERMES + '?review=' + 'h'.repeat(32)]]);
+    assert.deepEqual(failed.map((f) => [f.page, f.says]), [[P_LOUNGE, ['the canvas is blank']]]);
+    assert.equal((await act(w, { act: 'look', page: P_PRIVATE, at: 6, says: 'plays' })).status, 409);
+    assert.equal((await act(w, { act: 'look', page: P_PRIVATE, at: 7, says: 'maybe' })).status, 400);
+    assert.equal((await act(w, { act: 'look', page: P_PRIVATE, at: 7, says: 'plays' })).status, 200);
+    const got = (id) => ({ ...w.raw.prepare('SELECT state, tries, eye, view FROM page_checks WHERE page_id = ?').get(id) });
+    assert.deepEqual(got(P_PRIVATE), { state: 'waiting', tries: 4, eye: 'plays', view: null });
+    assert.equal((await act(w, { act: 'look', page: P_HERMES, at: 7, says: 'again' })).status, 200);
+    assert.deepEqual(got(P_HERMES), { state: 'waiting', tries: 0, eye: null, view: null });
+    assert.deepEqual(sent, [{ look: P_PRIVATE }, { look: P_HERMES }]);
+    assert.equal(lastAudit(w).action, 'admin.look');
+  });
+
   it('shows open reports grouped per page, waiting appeals and refused uploads with their text', async () => {
     const w = world();
     const rv = (await getState(w)).review;

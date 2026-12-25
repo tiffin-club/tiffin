@@ -33,3 +33,8 @@ database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
 [[r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
+
+# Tells the app a page may be looked at now (app-shell/src/page/checks.ts); its row says what to do.
+[[queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks-staging"
