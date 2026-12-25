@@ -37,7 +37,7 @@ import { Living } from './Living.js';
 import { readAhead, StageTalk } from './StageTalk.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
-import { shelvesOf } from './shelves.js';
+import { kinOf, shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { alongTiffin, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
@@ -720,17 +720,15 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocused(null));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
-  /** Mine's lead is on screen: the header stands over a page there too (MineLead.tsx). */
-  const [leads, setLeads] = useState(false);
   // Mine stands on the app's own ground (styles.css, data-floor), and so does a Lounge with no work yet; a work on stage is
   // behind the header, under its shade. The page in Focus gives the band its colour.
   const showing = focus;
   useEffect(() => {
     const r = document.documentElement;
-    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand) && !(tab === 'mine' && leads));
+    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand));
     if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (page?.color) tone(page.color);
-  }, [showing, page?.id, tab, stand, leads]);
+  }, [showing, page?.id, tab, stand]);
   const [shared, setShared] = useState<string | null>(null);
   const share = async (): Promise<void> => {
     if (!page) return;
@@ -834,9 +832,9 @@ export function App(): JSX.Element {
     if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f?.coming && f.id === p.id ? { line: lineWith<PageInfo>(p, s?.chapters), id: p.id, mine: true } : f)));
   };
   // Past a tiffin's end in Mine: straight back to where the person came in from, or on to the tiffin beside it, in the order
-  // the shelves stood in as Focus opened (what is played moves no shelf under it).
+  // the shelves stood in as Focus opened (what is played moves no shelf under it): one of its group, where their agent grouped them.
   const trail = useMemo(() => { const s = shelvesOf(covers); return [...s.recent, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
-  const along = focused?.mine ? trail.flatMap((tr) => covers.find((c) => c.tr === tr) ?? []) : [];
+  const along = focused?.mine ? kinOf(trail.flatMap((tr) => covers.find((c) => c.tr === tr) ?? []), page?.tr) : [];
   const past = (step: 1 | -1): { was: Focused } | { cover: Cover } | null => {
     if (!focused?.mine) return null;
     if (focused.from?.step === -step) return { was: focused.from.was };
@@ -898,7 +896,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onLead={setLeads} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { aroundOf, cardOf, dotsOf, gridOf, inOrder, shelvesOf, wallOf } from '../web/src/shelves.js';
+import { aroundOf, BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, cutOf, dotsOf, gridOf, inOrder, kinOf, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
 const read = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
 /** Mine's shelves and the grid they open into. */
 const both = () => read('MineCovers.tsx') + read('CoverGrid.tsx');
-const c = (tr: string, o: { count?: number; seen?: number; latest?: number } = {}) => ({ tr, count: 1, seen: 0, latest: 0, ...o });
+const c = (tr: string, o: { count?: number; seen?: number; latest?: number; group?: { name: string; at: number } } = {}) => ({ tr, count: 1, seen: 0, latest: 0, ...o });
 
 /*
  * What stands in Mine, by upload, latest first (owner 12-23: "올리다 보니까 그게 없구만"): the
@@ -47,7 +47,7 @@ describe('Mine by upload day', () => {
     expect(read('MineCovers.tsx')).not.toMatch(/<h2/);
   });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
-    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers, lead\?\.tr\), \[covers, lead\?\.tr\]\)/);
+    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), groups = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('says how many a tiffin holds, and where Continue goes on, beside its name under the picture', () => {
@@ -63,7 +63,7 @@ describe('more than the wall holds', () => {
   it('opens as every one of them, by a button that is there only then', () => {
     const tsx = both();
     expect(tsx).toMatch(/list\.slice\(0, holds\)/);
-    expect(tsx).toMatch(/const more = list\.length > holds;/);
+    expect(tsx).toMatch(/const more = list\.length > holds \|\| groups\.length > 0;/);
     expect(tsx).toMatch(/\{more && <button className="mshelf-more tap" type="button" aria-label=\{`All \$\{list\.length\}`\}/);
   });
   it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
@@ -91,45 +91,33 @@ describe('more than the wall holds', () => {
     expect(dotsOf(18, 9, 8)).toEqual([5, 13]);
     expect(dotsOf(18, 17, 8)).toEqual([10, 18]);
     expect(dotsOf(3, 1, 8)).toEqual([0, 3]);
-    expect(both()).toMatch(/dotsOf\(pages\.length, at, Math\.floor\(size\.w \/ 44\)\)/);
+    expect(both()).toMatch(/dotsOf\(n, at, Math\.floor\(w \/ 44\)\)/);
     expect(read('styles.css')).toMatch(/\.mgrid-dots \{[^}]*flex-wrap: nowrap/);
   });
 });
 
-// Owner 12-24 ("layout of mine is the worst"): on a computer a tiffin of three stood as three posters 461 px wide, an empty band
-// under them and the rest of Mine in a line of 72 px stamps; upright on a tablet over half the screen was empty.
-describe('a tiffin laid out with room to spare', () => {
-  /** What is left empty under the cards, and how much of a picture's foot is cut, for a screen's room. */
-  const fit = (w: number, h: number, n: number) => {
-    const g = aroundOf(w, h, n, 200)!, natural = g.rows * cardOf(w, g.cols, 24) + (g.rows - 1) * 10;
-    return { ...g, left: Math.max(0, h - natural), over: natural / h, small: (w - (g.cols - 1) * 10) / g.cols };
-  };
-  const ROOMS = [[1403, 902], [1896, 994], [2536, 1304], [1256, 554], [1000, 682], [810, 1108], [645, 865]] as const;
-  it('stands its chapters twice as wide and tall as the tiffins around them, and the two fill the screen', () => {
-    for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) {
-      const g = fit(w, h, n), at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`;
-      expect(g.left / h, at).toBeLessThan(0.1);
-      expect(g.over, at).toBeLessThanOrEqual(1.18);
-      expect(g.small, at).toBeGreaterThan(140); expect(g.small, at).toBeLessThanOrEqual(200);
-      // Every chapter whole, and at least two of the others.
-      expect(Math.floor(g.rows / 2) * Math.floor(g.cols / 2), at).toBeGreaterThanOrEqual(n);
-      expect(g.cols * g.rows - 4 * n, at).toBeGreaterThanOrEqual(2);
+// Owner 12-24 ("layout of mine is the worst") and 12-25 ("쓸데없이 너무커"): a tiffin of three stood as three posters, first with an
+// empty band under them, then with the rest of Mine as small cards around them.
+describe('a tiffin laid out', () => {
+  const ROOMS = [[1403, 902], [1896, 994], [2536, 1304], [1256, 554], [1000, 682], [810, 1108], [645, 865], [366, 700], [351, 540]] as const;
+  it('stands its chapters and the tiffins around it at one size, no poster among them, and they fill the screen', () => {
+    for (const [w, h] of ROOMS) for (const n of [1, 2, 3, 5]) {
+      const g = aroundOf(w, h, n, 200)!, at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`, natural = g.rows * cardOf(w, g.cols, 44) + (g.rows - 1) * 10, card = (w - (g.cols - 1) * 10) / g.cols;
+      expect(Math.max(0, h - natural) / h, at).toBeLessThan(0.17);
+      expect(natural / h, at).toBeLessThanOrEqual(1.24);
+      expect(card, at).toBeGreaterThanOrEqual(100); expect(card, at).toBeLessThanOrEqual(200);
+      expect(g.cols * g.rows, at).toBeGreaterThan(n);
     }
   });
-  it('stands more chapters in rows of their own over a line, the others filling the rows under it', () => {
-    for (const [w, h] of ROOMS.filter(([, h]) => h > 600)) for (const n of [4, 5, 6, 8]) {
-      const g = aroundOf(w, h, n, 200), at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`;
-      expect(g, at).not.toBeNull();
-      if (g!.span === 2) continue;
-      expect(g!.own * g!.cols, at).toBeGreaterThanOrEqual(n);
-      expect(g!.rows, at).toBeGreaterThan(g!.own);
-      expect((h - g!.rows * (cardOf(w, g!.cols, 24) + 10)) / h, at).toBeLessThan(0.15);
-    }
-  });
-  it('leaves the phone, a long tiffin and one with none around it to the grid of pages', () => {
-    expect(aroundOf(366, 700, 3, 200)).toBeNull();
+  it('leaves a long tiffin and one with none around it to the grid of pages', () => {
     expect(aroundOf(1403, 902, 46, 200)).toBeNull();
     expect(aroundOf(1403, 902, 3, 0)).toBeNull();
+  });
+  it('draws one line between its chapters and the others, whichever place the chapters end in', () => {
+    const cuts = (n: number, cols: number, of: number) => Array.from({ length: of - n }, (_, i) => cutOf(n + i, n, cols) ?? '-').join(' ');
+    expect(cuts(2, 4, 8)).toBe('l - t t - -');
+    expect(cuts(4, 4, 12)).toBe('t t t t - - - -');
+    expect(cuts(6, 4, 12)).toBe('lt t t t - -');
   });
   it('fills a wide screen with whole rows, and stands no card wider than a chapter there', () => {
     expect(gridOf(1403, 800)).toEqual({ cols: 8, rows: 3 });
@@ -160,24 +148,19 @@ describe('what a card in Mine does is what it shows', () => {
   });
 });
 
-// Owner 12-24 ("layout of mine is the worst") and 12-25 ("유튜브 틱톡급 ui"): one tiffin on Continue took a third of the screen, on a
-// phone too, names of shelves stood over cards in the middle of a line, every card was as large as the next, and names were cut on one line.
-describe('Mine is one wall that fills the screen', () => {
+// Owner 12-24 ("layout of mine is the worst") and 12-25 ("맨 위의 노출되는게 쓸데없이 너무커"): cards of one size, and nothing over them.
+describe('Mine not grouped is one wall that fills the screen', () => {
   const ROOMS = [[1403, 864], [1896, 956], [1256, 516], [1000, 644], [810, 1070], [645, 827], [366, 720], [366, 640], [351, 543], [406, 731], [442, 554]] as const;
   it('of cards of one size, line after line, on a phone as on a computer', () => {
-    for (const [w, h] of ROOMS) for (const lead of [false, true]) {
-      const g = wallOf(w, h, 239, lead), at = `${w}x${h}: ${JSON.stringify(g)}`, tall = g.rows * (cardOf(w, g.cols, 60) + 10) - 10;
+    for (const [w, h] of ROOMS) {
+      const g = wallOf(w, h, 239), at = `${w}x${h}: ${JSON.stringify(g)}`, tall = g.rows * (cardOf(w, g.cols, 60) + 10) - 10;
       expect(tall / h, at).toBeLessThanOrEqual(w < 600 ? 1.24 : 1.18);
       expect((h - tall) / h, at).toBeLessThan(0.17);
-      expect(g.holds, at).toBeGreaterThanOrEqual(3);
+      expect(g.holds, at).toBe(g.cols * g.rows);
       if (w < 600) expect(g.cols, at).toBeLessThanOrEqual(4);
     }
-  });
-  it('the first two wide and two tall, unless the page that just came stands over them all', () => {
-    expect(wallOf(366, 720, 239)).toEqual({ cols: 3, rows: 3, big: true, holds: 6 });
-    expect(wallOf(366, 720, 239, true)).toEqual({ cols: 3, rows: 3, big: false, holds: 9 });
-    expect(read('MineCovers.tsx')).toMatch(/wallOf\([^\n]*, Boolean\(leadPage\)\)/);
-    expect(read('styles.css')).toMatch(/\.mshelf\[data-big\] > \.cover:first-child \{ grid-area: span 2 \/ span 2; \}/);
+    expect(wallOf(366, 720, 239)).toEqual({ cols: 3, rows: 3, holds: 9 });
+    expect(read('styles.css')).not.toMatch(/\.mshelf[^{]*:first-child \{ grid-area/);
   });
   it('stands few tiffins larger, all of them there', () => {
     for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) expect(wallOf(w, h, n).holds, `${n} on ${w}x${h}`).toBeGreaterThanOrEqual(n);
@@ -195,7 +178,62 @@ describe('Mine is one wall that fills the screen', () => {
     expect(css).toMatch(/\.cover\[data-far\] \.cover-all::before \{[^}]*top: -5px;[^}]*height: 3px;/);
     expect(read('MineCovers.tsx')).toContain('far: c.at / c.count');
   });
-  it('finds the work just left on the wall, or among every one of them', () => {
-    expect(read('MineCovers.tsx')).toMatch(/laidOn\([^\n]*, \(\) => holds\);/);
+});
+
+// Owner 12-25: "뭐 내 마음대로 분류가 되는것도 아니고 그러고싶지도 않고 에이전트 시켜서 알아서 묶어줘 이런거 하고싶고".
+describe('Mine as the groups their agent made', () => {
+  const noon = new Date(2026, 11, 23, 12).getTime(), g = (name: string, at: number) => ({ name, at });
+  const covers = [c('koi', { latest: noon, group: g('Nature', 1) }), c('golf', { latest: noon - DAY, group: g('Play', 0) }), c('tide', { latest: noon - 2 * DAY, group: g('Nature', 1) }), c('bread', { latest: noon - 3 * DAY }), ...[4, 5, 6].map((d) => c(`p${d}`, { latest: noon - d * DAY, group: g('Play', 0) }))];
+  const said = (cs: typeof covers) => boardsIn(cs).map((b) => `${b.name}: ${b.covers.map((x) => x.tr).join(' ')}`);
+  it('what came last, then the groups in the agent\'s order, then what stands in none; each latest first', () => {
+    expect(said(covers)).toEqual(['New: koi golf tide bread p4', 'Play: golf p4 p5 p6', 'Nature: koi tide', 'Other: bread']);
+    expect(said(covers.filter((x) => x.tr !== 'bread')).at(-1)).toBe('Nature: koi tide');
+    expect(said(covers.map((x) => ({ ...x, latest: noon })))[0]!.split(' ')).toHaveLength(8);
+  });
+  it('a group named as one of tiffin\'s own boards is a board of its own', () => {
+    const keys = boardsIn([c('a', { group: g('New', 0) }), c('b', { group: g('Other', 1) }), c('d')]).map((b) => b.key);
+    expect(new Set(keys).size).toBe(4);
+  });
+  it('no board until there is a group: Mine is the wall', () => { expect(boardsIn(covers.map(({ group: _, ...x }) => x))).toEqual([]); });
+  it('a tiffin laid out stands among its group, or all of Mine where it is alone or in none', () => {
+    expect(kinOf(covers, 'koi').map((x) => x.tr)).toEqual(['koi', 'tide']);
+    expect(kinOf(covers, 'bread')).toHaveLength(7); expect(kinOf(covers, undefined)).toHaveLength(7);
+    expect(kinOf([c('x', { group: g('One', 0) }), c('y')], 'x')).toHaveLength(2);
+  });
+  const ROOMS = [[1403, 885], [1896, 977], [2536, 1290], [1256, 537], [1000, 665], [810, 1091], [645, 848], [366, 741], [351, 564], [406, 752], [442, 575]] as const;
+  it('every board is one size, whole on the screen, and its pictures can be tapped', () => {
+    for (const [w, h] of ROOMS) for (const n of [2, 3, 5, 8, 13, 26]) {
+      const b = boardsOf(w, h, n), at = `${n} on ${w}x${h}: ${JSON.stringify(b)}`;
+      expect(b.rows * b.h + (b.rows - 1) * BOARD_GAP, at).toBeLessThanOrEqual(h + 0.5);
+      expect(b.cols * b.w + (b.cols - 1) * BOARD_GAP, at).toBeLessThanOrEqual(w + 0.5);
+      // Nothing takes the screen: never more than half of it, from three boards up.
+      if (n > 2) expect((b.w * b.h) / (w * h), at).toBeLessThan(0.5);
+      for (const k of [1, 2, 3, 4, 9, 40]) {
+        const t = tilesOf(b.w, b.h - BOARD_NAME, k), small = t.cols ? (b.w - t.big - t.cols * TILE_GAP) / t.cols : b.w;
+        expect(t.holds, at).toBeLessThanOrEqual(k);
+        expect(Math.min(t.big, small, (b.h - BOARD_NAME - TILE_GAP) / 2), `${k} in ${at}`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+  it('twelve groups and what came last are all on a computer\'s screen at once, six on a phone\'s', () => {
+    const own = boardsOf(1403, 885, 13); expect(own.cols * own.rows).toBeGreaterThanOrEqual(13);
+    const phone = boardsOf(366, 697, 13); expect([phone.cols, phone.rows]).toEqual([2, 3]);
+  });
+  it('a cover on a board does what it does on the wall, its name opens the board, and more boards are a page beside with its buttons', () => {
+    const tsx = read('Boards.tsx');
+    expect(tsx).toMatch(/aria-label=\{c\.label\} onClick=\{c\.go\}/);
+    expect(tsx).toMatch(/className="mboard-name tap"[^\n]*aria-label=\{`\$\{name\}, \$\{n\}`\} onClick=\{go\}/);
+    expect(tsx).toMatch(/<Dots n=\{pages\.length\}/);
+    expect(read('MineCovers.tsx')).toMatch(/cards: front\(g\)\.map\(show\)/);
+    expect(read('styles.css')).toMatch(/\.mboards-pages \{[^}]*overscroll-behavior-x: contain; touch-action: pan-x;/);
+  });
+  it('the ask is copied for their own agent, and gone once every tiffin of theirs stands in a group', () => {
+    const tsx = read('MineCovers.tsx');
+    expect(tsx).toMatch(/const ASK = '[^']*my_tiffins[^']*group_tiffins[^']*';/);
+    expect(tsx).toMatch(/covers\.some\(\(c\) => c\.own && !c\.group\)/);
+    expect(tsx).toMatch(/copySoon\(Promise\.resolve\(ASK\)\)\.then\(setCopied\)/);
+  });
+  it('finds the work just left on the wall, in its group laid out, or among every one of them', () => {
+    expect(read('MineCovers.tsx')).toMatch(/laidOn\([^\n]*, \(row\) => \(!boards\.length \? holds : row === 'new' \? 1 : 0\)\);/);
   });
 });

@@ -1218,11 +1218,11 @@ body[data-player-full] { overflow: hidden; }
 .still-on[data-bare] > .walker { --h: 208px; }
 .leaf:not([data-rel="0"]) .still-on { display: none; }
 /* The work is there: he fades where he walks, no larger and no nearer (owner 12-24). */
-:is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
+:is(.still-on[data-gone], .slot:has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
 /* A link's front has him already (src/page/share.ts): the app's own waits behind it. */
 :root:has(#opening > .walker) .pages > .still-on { display: none; }
-/* With less motion he stands, both feet down; in the Lounge and in Mine the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
-@media (prefers-reduced-motion: reduce) { .walker::after { animation: none; background-position-x: 33.3333%; } :is(.slot, .mlead-page) > .still-on { display: none; } }
+/* With less motion he stands, both feet down; in the Lounge the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
+@media (prefers-reduced-motion: reduce) { .walker::after { animation: none; background-position-x: 33.3333%; } .slot > .still-on { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .leaf[data-rel="0"] .slot[data-hero]:not([data-bare], [data-shot]) > .card, .pages .wait:not([data-bare], [data-shot]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
   .slot[data-hero]:has(> .card-live[data-drawn]) > .card, .pages .wait[data-gone] { animation-play-state: paused; }
@@ -1369,13 +1369,10 @@ body[data-player-full] { overflow: hidden; }
 }
 /* On a phone tiffin's own shot stands there, a picture as any: the line of light goes round him whatever the page's colour. */
 @media (max-width: 719.98px) { .still-on[data-shot] > .walker::after { background-image: url(./walk-night.webp); } }
-/* In the Lounge and at the top of Mine only where the work itself comes up: with less motion the picture is all there is, whole in the middle. */
+/* In the Lounge only where the work itself comes up: with less motion the picture is all there is, whole in the middle. */
 @media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
-  .slot[data-hero][data-shot] > .card, .mlead-page[data-shot] { background-image: none !important; }
-  .mlead > .mlead-page { background-size: 0 0; }
-  .mlead-page:not([data-shot])::after { content: ''; position: absolute; z-index: -1; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
+  .slot[data-hero][data-shot] > .card { background-image: none !important; }
 }
-@media (min-width: 720px) and (prefers-reduced-motion: reduce) { .mlead > .mlead-page { background-size: contain; background-position: center; } }
 .strip[data-pager] .shelf { display: contents; }
 .strip[data-pager] .shelf-name { display: none; }
 .strip[data-pager] .slot { height: 100%; }
@@ -1521,36 +1518,32 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }
 
 /* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on one
-   wall that never scrolls; one picture plays, several are a tiffin that lays its chapters out. */
+   screen that never scrolls down: the boards their agent made, or one wall; one picture plays, several are a tiffin that lays its chapters out. */
 .covers { position: absolute; inset: 0; overflow: hidden; }
-.mscroll { height: 100%; }
-/* With a page just come (MineLead.tsx), Mine has two floors: that page, the whole stage of it less the shelves' edge, and the
-   shelves as they stand alone. The scroll rests on one or the other. In Focus the page is laid whole and the floor holds still. */
-.mscroll[data-lead] { --edge: calc(var(--safe-bottom) + 72px); --head: calc(var(--safe-top) + 64px); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
-.mscroll[data-lead]::-webkit-scrollbar { display: none; }
-.mlead { position: relative; height: calc(100% - var(--edge)); scroll-snap-align: start; }
-.mlead-page { position: absolute; inset: 0 0 calc(var(--edge) * -1); clip-path: inset(0 0 var(--edge) 0 round 0 0 20px 20px); background: var(--tint) center top / cover no-repeat; transition: opacity 180ms var(--ease); }
-.mlead[data-away] .mlead-page { opacity: 0; }
-/* The header reads over any page on the shade the Lounge's featured page has; where the shelves' edge begins, the page is told (InPlace.tsx measure). */
-.mlead-page::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto 0; height: calc(var(--safe-top) + 120px); background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
-.mlead-page:has(> .card-live[data-focus])::before { content: none; }
-.mlead-edge { position: absolute; inset: auto 0 0 0; height: var(--edge); pointer-events: none; visibility: hidden; }
-.mlead-hit { position: absolute; inset: 0; border-radius: 0 0 20px 20px; touch-action: pan-y; }
-.mlead-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-.mscroll[data-lead]:has(.card-live[data-focus]) { overflow: hidden; }
-.mlead:has(.card-live[data-focus]) { z-index: 8; }
-.mlead:has(.card-live[data-focus]) .mlead-page { clip-path: inset(0); }
-.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); padding-top: 42px; scroll-snap-align: end; }
-.mscroll[data-lead] :is(.mfind, .mshelf-more) { top: 1px; }
-.mscroll[inert] { visibility: hidden; }
-/* Where nothing plays by itself and there is no picture, the page's name stands on its colour. */
-.mlead-title { display: none; position: absolute; left: 24px; right: 24px; bottom: calc(var(--edge) + 32px); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: break-word; }
-@media (prefers-reduced-motion: reduce) { .mlead-page { transition: none; } .mlead-title { display: block; } .card-live[data-focus] ~ .mlead-title { display: none; } }
+.mshelves[inert] { visibility: hidden; }
 .mshelves { position: relative; box-sizing: border-box; height: 100%; padding: calc(var(--safe-top) + 92px) 12px calc(var(--safe-bottom) + 16px); }
-/* One wall of cards that fills the screen (shelves.ts wallOf), the first of them two wide and two tall. */
+/* One wall of cards that fills the screen (shelves.ts wallOf), all of one size. */
 .mshelf { height: 100%; display: grid; align-content: start; gap: 10px; }
 .mshelf > .cover { min-width: 0; }
-.mshelf[data-big] > .cover:first-child { grid-area: span 2 / span 2; }
+/* The boards (Boards.tsx, shelves.ts boardsOf, tilesOf): each one object, rounded as a whole, its pictures a hair apart. */
+.mboards { height: 100%; display: flex; flex-direction: column; }
+.mboards-pages { flex: 1; min-height: 0; display: flex; margin: 0 -12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+.mboards-pages::-webkit-scrollbar { display: none; }
+.mboards-page { flex: none; box-sizing: border-box; width: 100%; padding: 0 12px; display: grid; align-content: start; scroll-snap-align: start; }
+.mboard { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* Its line is 32 px and its reach 44: the rest is the gap over it. */
+.mboard-name { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px; text-align: left; color: var(--t1); }
+.mboard-name::before { content: ''; position: absolute; inset: -12px 0 0; }
+.mboard-name b { min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mboard-name svg { flex: none; margin-left: auto; color: var(--t3); }
+.mboard-tiles { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); border-radius: 18px; overflow: hidden; }
+.mtile { min-width: 0; min-height: 0; display: flex; text-align: left; }
+.mtile:first-child, .mboard-tiles[data-n='2'] > .mtile { grid-row: 1 / -1; }
+.mtile[data-wide] { grid-column: span 2; }
+.mtile .cover-face { border-radius: 0; }
+.mtile .face-title { margin: 8px; font-size: clamp(11px, 12cqi, 20px); }
+.mtile:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .mtile .cover-face { transition: opacity 160ms var(--ease); } .mtile:hover .cover-face { opacity: .86; } .mtile:has(.cover-live):hover .cover-face { opacity: 1; } .mboard-name:hover svg { color: var(--t1); } }
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 /* A tiffin's name on two lines, and under it its day and how many it holds. */
 :is(.mshelf, .mgrid:not([data-works])) .cover .cover-tag { height: 54px; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; }
@@ -1564,6 +1557,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* P1-8: with more than the wall holds, every one opens as a grid of pages (CoverGrid.tsx Grid). The button is 44 px tall
    without moving the wall's line. */
 .mshelf-more { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); left: 4px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+/* The line their agent is asked with, copied. */
+.mshelf-ask { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 50px; min-height: 44px; padding: 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 /* Looking for a work: the glass stands on All's line, and its field takes a grid's name's place. */
 .mfind { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); }
 .mgrid-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
@@ -1583,16 +1578,12 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
 .mgrid-page > .cover { min-width: 0; }
-/* With room to spare (shelves.ts aroundOf): a few chapters are each two cards wide and two tall and Mine's other tiffins fill the
-   places around them; more chapters keep rows of their own over a line. Every name is one line, so the pictures' feet meet. */
-.mgrid-page[data-around='2'] { grid-auto-flow: row dense; }
-.mgrid-page[data-around='2'] > .cover { grid-area: span 2 / span 2; }
-.mgrid-cut { grid-column: 1 / -1; align-self: center; height: 1px; background: var(--line); }
-.mgrid-beside { display: grid; min-width: 0; min-height: 0; }
+/* The tiffins around the one laid out (shelves.ts aroundOf) stand at its chapters' size, set back, past a line (cutOf). */
+.mgrid-beside { position: relative; display: grid; min-width: 0; min-height: 0; }
 .mgrid-beside > .cover { min-width: 0; }
-.mgrid[data-works] [data-around] .cover-tag { height: 18px; }
-.mgrid[data-works] [data-around] .cover-name { display: block; line-height: 18px; white-space: nowrap; }
 .mgrid[data-works] .mgrid-beside .cover-name { color: var(--t2); }
+.mgrid-beside[data-cut*='l']::before { content: ''; position: absolute; left: -5.5px; top: 0; bottom: 0; width: 1px; background: var(--t3); }
+.mgrid-beside[data-cut*='t']::after { content: ''; position: absolute; left: -5px; right: -5px; top: -5.5px; height: 1px; background: var(--t3); }
 .mgrid-page[data-few] { justify-content: center; align-content: center; }
 .mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
 .mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
@@ -1631,7 +1622,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-all svg { flex: none; align-self: center; margin-left: -3px; color: var(--t2); }
 /* A tiffin laid out: two lines a name, a dot on what was not looked at yet, a ring on the one left off. */
 .mgrid[data-works] .cover-tag { height: 36px; }
-.mgrid[data-works] .cover-name { font-size: 13px; line-height: 17px; font-weight: 500; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mgrid[data-works] .cover-name { font-size: 13px; line-height: 17px; font-weight: 500; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; overflow-wrap: anywhere; }
 .cover-new { flex: none; align-self: flex-start; width: 6px; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--accent); }
 .cover[aria-current] .cover-face { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--t1); }
 /* A tiffin laid out over the page playing (ChapterSheet.tsx): Mine's grid, and the tiffins beside it along the foot. */

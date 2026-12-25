@@ -3,53 +3,40 @@ import { sameDay } from './dates.js';
 /*
  * What stands in Mine, and in what order, worked out once when the covers come, so a cover played stays in its
  * place until the next visit. DOM-free, with its own types (a test of it must not pull in api.ts).
- * By upload, latest first (owner 12-23: "올리다 보니까 그게 없구만"). One tiffin stands in one place (P1-7, audit 12-21):
- * first, every tiffin with a chapter of the latest upload day;
- * Continue: of the rest, a tiffin they began and did not finish;
- * All: every other tiffin. The three make one line (`inOrder`), with no name of their own on screen.
- * Over them stands the lead, where there is one (`leadOf`); it stands nowhere else while it leads.
+ * Where the person's agent has grouped their tiffins (src/page/groups.ts), Mine is those groups, each a board of its covers
+ * (`boardsOf`), what came last on a board before them. Ungrouped, it is one wall, by upload, latest first (owner 12-23:
+ * "올리다 보니까 그게 없구만"): every tiffin with a chapter of the latest upload day; of the rest, those begun and not
+ * finished; every other one. The three make one line (`inOrder`), with no name of their own on screen.
  */
 type Shelved = { tr: string; count: number; seen: number; latest: number };
 
-export function shelvesOf<C extends Shelved>(covers: readonly C[], lead?: string): { recent: C[]; going: C[]; all: C[] } {
-  const sorted = covers.filter((c) => c.tr !== lead).sort((a, b) => b.latest - a.latest);
+export function shelvesOf<C extends Shelved>(covers: readonly C[]): { recent: C[]; going: C[]; all: C[] } {
+  const sorted = [...covers].sort((a, b) => b.latest - a.latest);
   const recent = sorted.filter((c) => sameDay(c.latest, sorted[0]!.latest));
   const rest = sorted.slice(recent.length);
   const going = rest.filter((c) => c.seen > 0 && c.seen < c.count);
   return { recent, going, all: rest.filter((c) => !going.includes(c)) };
 }
 
-/*
- * The lead (owner 2026-12-24): the page that just came for this person, before the shelves. A tiffin whose latest chapter
- * they have not looked at, two days old at the most. One they have looked into before goes first (what their agent brings
- * again and again), then the newest. Shown and not opened, it gives its place to the next at the following visit.
- */
-type Leading = Shelved & { id: string; fresh: boolean; line?: readonly { id: string }[] };
-export const LEAD_FOR = 48 * 3600_000;
-/** How long it stands on screen before it counts as shown. */
-export const LEAD_SHOWN = 2000;
-export const PASSED = 'tiffin.lead';
-/** How many visits each page led and was not opened in, on this device. */
-export type Passed = Readonly<Record<string, number>>;
+type Grouped = Shelved & { group?: { name: string; at: number } };
+/** One board: `key` names it apart from any other whatever its group is called. */
+export type Board<C> = { key: string; name: string; covers: C[] };
+/** How many the board of what came last holds at the least, where the latest day brought fewer. */
+const NEW_LEAST = 5;
 
-/** Its latest chapter: a cover's own face is the one looked at last, which for a daily tiffin is yesterday's. */
-export const newestOf = (c: Pick<Leading, 'id' | 'line'>): string => c.line?.at(-1)?.id ?? c.id;
-
-export function leadOf<C extends Leading>(covers: readonly C[], passed: Passed, now: number): C | null {
-  const times = (c: C): number => passed[newestOf(c)] ?? 0;
-  return covers.filter((c) => c.fresh && now - c.latest < LEAD_FOR)
-    .sort((a, b) => times(a) - times(b) || Number(b.seen > 0) - Number(a.seen > 0) || b.latest - a.latest)[0] ?? null;
+/** Mine as boards: what came last, the groups in their agent's order, then what stands in none. None at all until there is a group. */
+export function boardsIn<C extends Grouped>(covers: readonly C[]): Board<C>[] {
+  const sorted = [...covers].sort((a, b) => b.latest - a.latest), of = new Map<string, C[]>();
+  for (const c of [...sorted].sort((a, b) => (a.group?.at ?? Infinity) === (b.group?.at ?? Infinity) ? 0 : (a.group?.at ?? Infinity) - (b.group?.at ?? Infinity))) if (c.group) of.set(c.group.name, [...(of.get(c.group.name) ?? []), c]);
+  if (!of.size) return [];
+  const loose = sorted.filter((c) => !c.group), last = Math.max(NEW_LEAST, shelvesOf(covers).recent.length);
+  return [{ key: 'new', name: 'New', covers: sorted.slice(0, last) }, ...[...of].map(([name, covers]) => ({ key: `g:${name}`, name, covers })), ...(loose.length ? [{ key: 'other', name: 'Other', covers: loose }] : [])];
 }
 
-/** Counted once more, and only for pages Mine still holds. */
-export const passOver = (passed: Passed, id: string, held: readonly string[]): Passed =>
-  Object.fromEntries(Object.entries({ ...passed, [id]: (passed[id] ?? 0) + 1 }).filter(([k]) => held.includes(k)));
-
-export function passedOf(raw: string | null): Passed {
-  try {
-    const v = JSON.parse(raw ?? 'null') as unknown;
-    return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === 'number')) : {};
-  } catch { return {}; }
+/** The tiffins one goes on along: those of its group, or all of Mine where it stands in none, or alone in one. */
+export function kinOf<C extends Grouped>(covers: readonly C[], tr: string | undefined): C[] {
+  const name = covers.find((c) => c.tr === tr)?.group?.name, kin = name === undefined ? [] : covers.filter((c) => c.group?.name === name);
+  return kin.length > 1 ? kin : [...covers];
 }
 
 const GAP = 10;
@@ -82,50 +69,48 @@ export function gridOf(w: number, h: number, n = Infinity, under = WALL_UNDER): 
   return { cols, rows: Math.max(1, fit(cols)) };
 }
 
-/** What stands under a picture there: its name, on one line. */
-export const AROUND_UNDER = 24;
-/** The line between a tiffin's chapters and the others, where both are of one size. */
-export const CUT = 13;
+/** What stands under a picture there: its name, on two lines. */
+export const AROUND_UNDER = 44;
 
 /**
- * A tiffin laid out with room to spare (owner 12-24): its `n` chapters and, in the places left, the `others` of Mine, so the
- * two fill the screen. A few chapters stand each two cards wide and two tall (`span` 2), the others around them; more of them
- * are of the others' size, in rows of their own over a line (`own` rows). Of the ways that fit, the one that leaves the least
- * empty. Null where there is no room for it: a phone, a long tiffin, none around it.
+ * A tiffin laid out: its `n` chapters first, and in every place left the `others` it stands among, all of one size, so the
+ * two fill the screen and nothing on it is a poster (owner 12-25). Of the widths a card may have, the one that leaves the
+ * least empty. Null where the chapters fill the screen by themselves, or there is none around them.
  */
-export interface Around { cols: number; rows: number; span: 1 | 2; own: number }
+export interface Around { cols: number; rows: number }
 export function aroundOf(w: number, h: number, n: number, others: number): Around | null {
-  if (w < ROOMY || !others || !Number.isFinite(n)) return null;
-  for (const span of [2, 1] as const) {
-    let best: Around | null = null, least = Infinity;
-    const room = span === 1 ? h - CUT - GAP : h;
-    for (let cols = 4; cols <= (w + GAP) / (140 + GAP); cols++) {
-      if ((w - (cols - 1) * GAP) / cols > 200) continue;
-      const card = cardOf(w, cols, AROUND_UNDER) + GAP, rows = Math.floor((room * SQUEEZE + GAP) / card);
-      const own = span * Math.ceil(n / Math.floor(cols / span));
-      if (own > rows || (span === 2 ? cols * rows - 4 * n < 2 : own === rows)) continue;
-      const left = Math.max(0, room + GAP - rows * card) * cols + (span === 1 ? (own * cols - n) * card : 0);
-      if (left < least - GAP * cols) { least = left; best = { cols, rows, span, own }; }
-    }
-    if (best) return best;
+  if (!others || !Number.isFinite(n)) return null;
+  const phone = w < ROOMY, [least, most] = phone ? [100, 150] : [140, 200];
+  let best: Around | null = null, empty = Infinity;
+  for (let cols = 3; (w - (cols - 1) * GAP) / cols >= least; cols++) {
+    if ((w - (cols - 1) * GAP) / cols > most) continue;
+    const card = cardOf(w, cols, AROUND_UNDER) + GAP, rows = Math.floor((h * (phone ? SQUEEZE_PHONE : SQUEEZE) + GAP) / card);
+    if (rows < 1 || n >= cols * rows) continue;
+    const left = Math.max(0, h + GAP - rows * card);
+    if (left < empty - GAP) { empty = left; best = { cols, rows }; }
   }
-  return null;
+  return best;
+}
+/** The line between the chapters and the others, on the other in place `k`: at its left, over it, or neither. */
+export function cutOf(k: number, n: number, cols: number): string | undefined {
+  const row = Math.floor(k / cols), last = Math.floor((n - 1) / cols), over = n % cols;
+  const top = row === last + 1 ? !over || k % cols < over : row === last && last > 0;
+  return `${k === n && over ? 'l' : ''}${top ? 't' : ''}` || undefined;
 }
 
 /** What stands under a picture on the wall: its name on two lines, its day and how many it holds, and the air over them. */
 export const WALL_UNDER = 60;
 
 /**
- * Mine as one wall (owner 12-24, 12-25 "유튜브 틱톡급 ui"): cards of one size, line after line, as many as fill the screen, on a
- * phone three across. The first stands two cards wide and two tall (`big`), unless the lead already stands over them all.
- * Where all `n` fit larger, they stand larger. `holds`: how many tiffins that is.
+ * Mine as one wall, until it is grouped: cards of one size, line after line, as many as fill the screen, on a phone three
+ * across. Where all `n` fit larger, they stand larger. `holds`: how many tiffins that is.
  */
-export interface Wall { cols: number; rows: number; big: boolean; holds: number }
-export function wallOf(w: number, h: number, n: number, lead = false): Wall {
+export interface Wall { cols: number; rows: number; holds: number }
+export function wallOf(w: number, h: number, n: number): Wall {
   const phone = w < ROOMY, least = phone ? 100 : 148, most = phone ? 160 : 220, squeeze = phone ? SQUEEZE_PHONE : SQUEEZE;
   const wide = (cols: number): number => (w - (cols - 1) * GAP) / cols, tall = (cols: number): number => cardOf(w, cols, WALL_UNDER) + GAP;
   const fit = (cols: number): number => Math.floor((h * squeeze + GAP) / tall(cols));
-  const as = (cols: number, rows: number): Wall => { const big = !lead && rows > 1; return { cols, rows, big, holds: cols * rows - (big ? 3 : 0) }; };
+  const as = (cols: number, rows: number): Wall => ({ cols, rows, holds: cols * rows });
   let best = as(Math.max(2, Math.floor((w + GAP) / (most + GAP))), 1), empty = Infinity;
   for (let cols = 2; wide(cols) >= least; cols++) {
     if (wide(cols) > 280 || !fit(cols)) continue;
@@ -135,6 +120,44 @@ export function wallOf(w: number, h: number, n: number, lead = false): Wall {
     if (wide(cols) <= most && left < empty - GAP) { empty = left; best = wall; }
   }
   return best;
+}
+
+/** Between two boards, and the line a board's name stands on. */
+export const BOARD_GAP = 16;
+export const BOARD_NAME = 32;
+/** Between the pictures of one board: close, so they read as one. */
+export const TILE_GAP = 3;
+
+/**
+ * The boards on one screen: `n` of them, all the same size, as many across and down as leave the least empty and none of
+ * them smaller than its pictures can be told apart at. More than fit go on a page beside (`cols * rows` a page). `h`: a board's height.
+ */
+export interface Boards { cols: number; rows: number; w: number; h: number }
+export function boardsOf(w: number, h: number, n: number): Boards {
+  const phone = w < ROOMY, least = phone ? 160 : 230, short = phone ? 176 : 180;
+  let best: Boards | null = null, score = Infinity;
+  for (let cols = 2; cols === 2 || (w - (cols - 1) * BOARD_GAP) / cols >= least; cols++) {
+    const bw = (w - (cols - 1) * BOARD_GAP) / cols, most = Math.max(1, Math.floor((h + BOARD_GAP) / (short + BOARD_GAP)));
+    for (let rows = 1; rows <= most; rows++) {
+      const bh = Math.min((h - (rows - 1) * BOARD_GAP) / rows, bw * 1.15 + BOARD_NAME), page = cols * rows;
+      // A place with no board in it, the screen left under them, and a board turned to rather than seen.
+      const blank = Math.max(0, page - n) / page, under = 1 - (rows * bh + (rows - 1) * BOARD_GAP) / h, away = n > page ? 0.1 + (n - page) / n : 0;
+      const shape = Math.abs(Math.log((bh - BOARD_NAME) / bw / 0.8));
+      const s = blank + under + 2 * away + 0.3 * shape;
+      if (s < score - 0.001) { score = s; best = { cols, rows, w: bw, h: bh }; }
+    }
+  }
+  return best!;
+}
+
+/** A board's pictures: the latest large at its left, a phone's screen in shape, the next ones two high beside it. `cols`: how
+ *  many of those across; `big`: the large one's width; `holds`: how many pictures that is. Two stand side by side, one alone. */
+export interface Tiles { big: number; cols: number; holds: number }
+export function tilesOf(w: number, h: number, n: number): Tiles {
+  if (n < 3) return { big: n === 2 ? (w - TILE_GAP) / 2 : w, cols: n - 1, holds: n };
+  const big = Math.round(Math.min(h * 0.68, w * 0.62)), rest = w - big - TILE_GAP, small = ((h - TILE_GAP) / 2) * 0.7;
+  const cols = Math.max(1, Math.min(Math.round(rest / small), Math.ceil((n - 1) / 2)));
+  return { big, cols, holds: Math.min(n, 1 + 2 * cols) };
 }
 
 /** The three in one line: the latest day, those begun, all the rest. However many the latest day brings, two of those begun

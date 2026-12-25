@@ -35,6 +35,7 @@ const DATA_SAID: Record<string, string> = {
   MARKUP: 'A row holds markup (a tag, a handler or a script link): rows are text and numbers, and the page draws them. Nothing was written.',
   WRITE_LIMIT: 'Too many writes in a minute: wait a minute and send them again, more rows to a call.',
 };
+import { groupOf, groupsIn, GROUPS_MAX, GROUP_NAME_MAX, putGroups, strayLine } from '../page/groups.js';
 import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/align.js';
 import { quoted, QUOTED } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
@@ -191,12 +192,24 @@ const TOOLS = [
   },
   {
     name: 'my_tiffins',
-    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, and how many pages it holds; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased. ' + `${LISTED} at a time, with how many there are in all: about narrows them to a subject, and offset goes on from there.`,
+    description: 'List this person\'s tiffins, newest first: each subject with its id (tr_...), to give publish_page as tiffin, how many pages it holds and the group it stands in on their Mine, if any; then any tiffin made from a store, with where it opens; then the pages in their Trash, with the day each is erased. ' + `${LISTED} at a time, with how many there are in all: about narrows them to a subject, and offset goes on from there.`,
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'Optional: words of the subject, or an id; only what holds every one of them is listed' },
       offset: { type: 'integer', minimum: 0, description: 'Optional: where to go on from, as the last answer said' },
     }, additionalProperties: false },
     annotations: { title: 'My tiffins', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'group_tiffins',
+    description: 'Group the tiffins in this person\'s Mine, which then opens on the groups. Call it when they ask you to group, sort or tidy what they have ("group it for me"): read every one with my_tiffins, to its last page, decide yourself which belong together, and send all the groups in one call, without asking them to choose. Group by what they would look for (what a work is about or is for), not by date or file type: about 5 to 12 groups, each of several tiffins, named in one to three plain words of their own language, the ones they come back to first. What is not sent stays where it is, so a new tiffin is placed by sending its group alone; nothing is moved, renamed or deleted but the groups.',
+    inputSchema: { type: 'object', properties: {
+      groups: { type: 'array', minItems: 1, maxItems: GROUPS_MAX, description: 'The groups, in the order they stand in', items: { type: 'object', properties: {
+        name: { type: 'string', maxLength: GROUP_NAME_MAX, description: 'What the group is called on their screen' },
+        tiffins: { type: 'array', items: { type: 'string' }, description: 'The tiffins in it, by id (tr_...); each stands in one group' },
+      }, required: ['name', 'tiffins'], additionalProperties: false } },
+      start_over: { type: 'boolean', description: 'true drops every group there was, so only those sent stand' },
+    }, required: ['groups'], additionalProperties: false },
+    annotations: { title: 'Group my tiffins', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'find_capabilities',
@@ -759,7 +772,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
     return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
   }
@@ -815,7 +828,7 @@ const exemplarAt = (origin: string, url: unknown): ReturnType<typeof isExemplar>
 const NEED: Record<string, Scope[]> = {
   publish_page: ['pages:create'], copy_template: ['pages:create'], make_tiffin: ['pages:create'], keep_track: ['pages:create'],
   preview_page: ['pages:create', 'pages:edit'], start_page_upload: ['pages:create', 'pages:edit'], append_page_chunk: ['pages:create', 'pages:edit'],
-  update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'],
+  update_page: ['pages:edit'], set_page_data: ['pages:edit'], revert_page: ['pages:edit'], page_action: ['pages:edit'], align: ['pages:edit'], group_tiffins: ['pages:edit'],
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
   comment_page: ['comments'],
@@ -964,7 +977,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'my_tiffins') {
           // The tiffins publish_page files into, by the id it asks for (12-21: an agent found only store links here), then a store's.
-          const kept = (await tiffinsOf(env.DB!, who.person, placeOf(env))).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}`);
+          const group = await groupOf(env.DB!, who.person, placeOf(env));
+          const kept = (await tiffinsOf(env.DB!, who.person, placeOf(env))).map((t) => `${t.subject} (${t.id}): ${t.pages} page${t.pages === 1 ? '' : 's'}${group.size ? `, ${group.has(t.id) ? `in ${JSON.stringify(group.get(t.id))}` : 'in no group'}` : ''}`);
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
@@ -977,6 +991,14 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
           const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
           return ok(m.id, text(found.slice(from, to).join('\n') + rest + BY_PAGE));
+        }
+        if (name === 'group_tiffins') {
+          const groups = groupsIn(args.groups);
+          if (typeof groups === 'string') return ok(m.id, text(groups, true));
+          const out = await putGroups(env.DB!, who.person, placeOf(env), groups, args.start_over === true);
+          if (!out.placed) return ok(m.id, text('None of those ids is a tiffin of theirs, so nothing new is grouped: my_tiffins lists them.', true));
+          const left = (out.unknown.length ? `\nNot theirs, left out: ${out.unknown.slice(0, 20).join(', ')}${out.unknown.length > 20 ? ` and ${out.unknown.length - 20} more` : ''}` : '') + (out.loose ? `\n${out.loose} in no group yet: my_tiffins says which.` : '');
+          return ok(m.id, { ...(text(`Their Mine opens on these groups:\n${out.groups.map((g) => `${g.name}: ${g.n}`).join('\n')}${left}`) as object), structuredContent: { groups: out.groups, left_out: out.unknown, in_no_group: out.loose } });
         }
         if (name === 'make_tiffin') {
           const at = storeUrl(args.url);

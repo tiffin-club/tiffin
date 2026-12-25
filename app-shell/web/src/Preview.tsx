@@ -1,7 +1,7 @@
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react';
 import type { PageInfo } from './api.js';
 import { playSrc, versionOf } from './inplace.js';
-import { type Plays, playsOf, REST_MS } from './plays.js';
+import { playsOf, REST_MS } from './plays.js';
 import { safeQuery } from './safe.js';
 
 /*
@@ -14,7 +14,7 @@ export const PHONE_W = 390, PHONE_H = 844;
 /** The box a cover is shot in (src/page/covers.ts FOCUS_BOX): told the same, the page stands as in its picture. */
 const SHOT_BOX = { top: 59, right: 56, bottom: 110, left: 0 };
 
-export function Preview({ p, held }: { p: PageInfo; /** Another card plays, or something covers Mine: it stands still where it was. */ held: boolean }): JSX.Element {
+export function Preview({ p }: { p: PageInfo }): JSX.Element {
   const at = useRef<HTMLSpanElement>(null), frame = useRef<HTMLIFrameElement>(null), [scale, setScale] = useState(0), [stood, setStood] = useState(false);
   useEffect(() => {
     const read = (): void => setScale(at.current!.clientWidth / PHONE_W), ro = new ResizeObserver(read);
@@ -29,13 +29,11 @@ export function Preview({ p, held }: { p: PageInfo; /** Another card plays, or s
     };
     addEventListener('message', on); return () => removeEventListener('message', on);
   }, []);
-  const hold = (): void => frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: held }, '*');
-  useEffect(hold, [held, stood]);
-  return <span ref={at} className="cover-live" aria-hidden="true" data-stood={stood ? '' : undefined}>{scale > 0 && <iframe ref={frame} src={playSrc(p.id, p.key, safeQuery(SHOT_BOX), versionOf(p))} title="" tabIndex={-1} sandbox="allow-scripts" onLoad={hold} style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` } as CSSProperties} />}</span>;
+  return <span ref={at} className="cover-live" aria-hidden="true" data-stood={stood ? '' : undefined}>{scale > 0 && <iframe ref={frame} src={playSrc(p.id, p.key, safeQuery(SHOT_BOX), versionOf(p))} title="" tabIndex={-1} sandbox="allow-scripts" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` } as CSSProperties} />}</span>;
 }
 
 /** Which card plays (plays.ts playsOf). `over` and `out` go on a card a mouse can rest on; a finger never does. */
-export function usePlaying(first: string | null, on: boolean, clear: boolean): { of: (key: string) => Plays; over: (key: string) => void; out: () => void } {
+export function usePlaying(on: boolean): { of: (key: string) => boolean; over: (key: string) => void; out: () => void } {
   const [rests, setRests] = useState<string | null>(null), wait = useRef(0);
   const [calm, setCalm] = useState(true);
   useEffect(() => {
@@ -44,10 +42,10 @@ export function usePlaying(first: string | null, on: boolean, clear: boolean): {
     say(); still.addEventListener('change', say); return () => still.removeEventListener('change', say);
   }, []);
   const out = (): void => { clearTimeout(wait.current); setRests(null); };
-  useEffect(() => { if (!on || !clear) out(); }, [on, clear]);
+  useEffect(() => { if (!on) out(); }, [on]);
   useEffect(() => () => clearTimeout(wait.current), []);
   return {
-    of: (key) => playsOf(key, { first, rests, on, clear, calm }),
-    over: (key) => { clearTimeout(wait.current); if (on && clear) wait.current = window.setTimeout(() => setRests(key), REST_MS); }, out,
+    of: (key) => playsOf(key, { rests, on, calm }),
+    over: (key) => { clearTimeout(wait.current); if (on) wait.current = window.setTimeout(() => setRests(key), REST_MS); }, out,
   };
 }

@@ -60,11 +60,11 @@ describe('a page with no picture is never an empty frame', () => {
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;script&gt;alert(1)');
   });
-  it('on the stage, in the Lounge and at the top of Mine he walks on it until the work stands, then fades where he is, no larger', () => {
+  it('on the stage and in the Lounge he walks on it until the work stands, then fades where he is, no larger', () => {
     const css = src('src/styles.css');
-    for (const f of ['Pages', 'Strip', 'MineLead']) expect(src(`src/${f}.tsx`)).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Walker on=\{groundUnder\(\w+\)\} \/>/);
+    for (const f of ['Pages', 'Strip']) expect(src(`src/${f}.tsx`)).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Walker on=\{groundUnder\(\w+\)\} \/>/);
     expect(src('src/Pages.tsx')).toMatch(/className="still-on"[^\n]*data-gone=\{swap\?\.id === current\.id \|\| up \? '' : undefined\}/);
-    expect(css).toMatch(/:is\(\.still-on\[data-gone\], :is\(\.slot, \.mlead-page\):has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
+    expect(css).toMatch(/:is\(\.still-on\[data-gone\], \.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
     expect(css).toMatch(/\.still-on \{ position: absolute;[^}]*card-late 300ms var\(--ease\) 4s backwards; \}/);
     expect(css).not.toMatch(/\.walker \{[^}]*(?:transform|scale)/); expect(src('index.html')).not.toMatch(/data-(?:bare|walks)\]\.gone/);
   });
@@ -78,7 +78,7 @@ describe('a page with no picture is never an empty frame', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/background: url\(\.\/walk\.webp\) 0 0 \/ 1300% 100% no-repeat; animation: walk 1125ms steps\(13\) infinite;/);
     expect(css).toMatch(/@keyframes walk \{ to \{ background-position-x: 108\.3333%; \} \}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.walker::after \{ animation: none; background-position-x: [\d.]+%; \} :is\(\.slot, \.mlead-page\) > \.still-on \{ display: none; \} \}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.walker::after \{ animation: none; background-position-x: [\d.]+%; \} \.slot > \.still-on \{ display: none; \} \}/);
   });
 });
 
@@ -92,12 +92,9 @@ describe('on a wide screen a phone\'s shot never stands for a wide page', () => 
     expect(css).toMatch(/\.still-on \{ right: auto; bottom: auto; left: 50%; top: 46%;[^}]*animation-delay: 300ms; \}/);
     expect(css).not.toMatch(/aspect-ratio: 390 \/ 844; translate: -50%/);
   });
-  // 12-24: Mine's top work had the shot blown up to the window's width.
-  it('in the Lounge and at the top of Mine the same, but only where the work itself comes up', () => {
-    const css = src('src/styles.css'), lead = src('src/MineLead.tsx');
-    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-hero\]\[data-shot\] > \.card, \.mlead-page\[data-shot\] \{ background-image: none !important; \}/);
-    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: reduce\) \{ \.mlead > \.mlead-page \{ background-size: contain;/);
-    expect(lead).toMatch(/className="still-on"[^\n]*data-shot=\{isShot\(page\.cover\)/);
+  it('in the Lounge the same, but only where the work itself comes up', () => {
+    const css = src('src/styles.css');
+    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-hero\]\[data-shot\] > \.card \{ background-image: none !important; \}/);
   });
   it('by its link: the same, and it fades, for a lid lifts only where the picture is the page\'s own shape', async () => {
     const shot = await by('tiffin-front.jpg'), art = await by('cover.jpg');
@@ -123,7 +120,7 @@ describe('a page that says it is still loading keeps its picture', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s backwards;/);
     expect(css).toMatch(/\.still-on > \.walker \{ --h: 72px; \}/);
-    expect(css).toMatch(/:is\(\.slot, \.mlead-page\):has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden;/);
+    expect(css).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden;/);
   });
   it('tiffin\'s own shot of the page stands still, a picture its maker chose comes nearer', () => {
     expect(isShot('/play/pg_1/assets/tiffin-front.jpg')).toBe(true); expect(isShot('/play/pg_1/assets/tiffin-front.jpg?k=1')).toBe(true);
