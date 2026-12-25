@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/worker.js';
 import { d1 } from './d1.js';
 
 /*
- * The owner's admin left the app origin for admin.tiffin.club (admin-worker/, its own Worker behind Cloudflare Access).
- * The user-facing Worker answers 404 to the old paths for everyone; the admin Worker is the only thing that holds the
- * panel, and it never fails open: Access JWT verification first (team domain and AUD required), then the operator
- * whitelist (ckiwon7@gmail.com and support@tiffin.club), then x-tiffin: 1 and an audit_log row for every change.
+ * The owner's admin left the app origin for admin.tiffin.club, its own Worker in a repo of its own. The user-facing Worker
+ * answers 404 to the old paths for everyone, and this repo neither holds nor deploys the admin.
  */
 const root = new URL('../../', import.meta.url);
 const read = (p: string): string => readFileSync(new URL(p, root), 'utf8');
@@ -36,55 +34,9 @@ describe('the app origin carries no admin', () => {
   });
 });
 
-describe('admin-worker is its own Worker and fails closed', () => {
-  const toml = read('admin-worker/wrangler.toml');
-  const auth = read('admin-worker/src/auth.js');
-  const index = read('admin-worker/src/index.js');
-  const actions = read('admin-worker/src/actions.js');
-
-  it('is a separate Worker on staging data, with admin.tiffin.club as its custom domain', () => {
-    expect(toml).toMatch(/^name = "tiffin-admin"/m);
-    expect(toml).toMatch(/pattern = "admin\.tiffin\.club"\s*\n\s*custom_domain = true/);
-    expect(toml).toMatch(/database_name = "tiffin-staging"[\s\S]*?database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"/);
-    expect(toml).toMatch(/bucket_name = "tiffin-staging"/);
-    expect(toml).not.toMatch(/migrations_dir/);
-  });
-
-  it('names both operators on the whitelist: the owner and support@tiffin.club', () => {
-    expect(toml).toMatch(/ADMIN_EMAILS = "ckiwon7@gmail\.com,support@tiffin\.club"/);
-    expect(auth).toMatch(/export const DEFAULT_ADMIN_EMAILS = 'ckiwon7@gmail\.com,support@tiffin\.club'/);
-  });
-
-  it('verifies the Access JWT itself: team domain and AUD required, iss/aud/exp/RS256/signature checked', () => {
-    expect(auth).toMatch(/if \(!team \|\| !aud\) return \{ ok: false, status: 503, code: 'ACCESS_NOT_CONFIGURED' \}/);
-    expect(auth).toMatch(/Cf-Access-Jwt-Assertion/);
-    expect(auth).not.toMatch(/Cf-Access-Authenticated-User-Email/);
-    expect(auth).toMatch(/header\.alg !== 'RS256'/);
-    expect(auth).toMatch(/iss !== team/);
-    expect(auth).toMatch(/auds\.includes\(aud\)/);
-    expect(auth).toMatch(/claims\.exp \* 1000/);
-    expect(auth).toMatch(/crypto\.subtle\.verify\('RSASSA-PKCS1-v1_5'/);
-    expect(auth).toMatch(/\/cdn-cgi\/access\/certs/);
-    expect(auth).toMatch(/DEFAULT_ADMIN_EMAILS/);
-  });
-
-  it('gates in order: Access, whitelist, x-tiffin on every change, audit_log on every act', () => {
-    const iAccess = index.indexOf('verifyAccess(request, env');
-    const iWhitelist = index.indexOf('adminEmailsOf(env).includes(actor)');
-    const iHeader = index.indexOf("request.headers.get('x-tiffin') !== '1'");
-    const iAction = index.indexOf('applyAct(env, actor, body, now)');
-    expect(iAccess).toBeGreaterThan(0);
-    expect(iWhitelist).toBeGreaterThan(iAccess);
-    expect(iHeader).toBeGreaterThan(iWhitelist);
-    expect(iAction).toBeGreaterThan(iHeader);
-    // Every act that changes anything writes one audit_log row.
-    const acts = actions.match(/await audit\(db, \{/g) ?? [];
-    expect(acts.length).toBe(12); // invite, decide, appeal, upload, starter, knob, look, lounge, trash/untrash, pin/unpin
-    expect(actions).toMatch(/INSERT INTO audit_log \(at, actor, role, action, target, before, after, place\)/);
-  });
-
-  it('runs its tests in the same npm test the PR and the release run', () => {
-    const scripts = (JSON.parse(read('app-shell/package.json')) as { scripts: Record<string, string> }).scripts;
-    expect(scripts.test).toContain('node --test ../admin-worker/tests/worker.test.mjs');
+describe('the admin is deployed from its own repo alone', () => {
+  it('is not in this repo, and no release here puts a Worker over it', () => {
+    expect(existsSync(new URL('admin-worker', root))).toBe(false);
+    for (const f of readdirSync(new URL('.github/workflows/', root))) expect(read('.github/workflows/' + f), f).not.toMatch(/admin-worker|tiffin-admin/);
   });
 });
