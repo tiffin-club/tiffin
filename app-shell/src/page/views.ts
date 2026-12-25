@@ -71,31 +71,43 @@ export interface Details {
 
 /** A page's Details, as the asker may see them. */
 export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket }, page: Page, asker: string | null): Promise<Details> {
-  const ids = await idsOf(env.DB, page.id);
-  const n = async (sql: string): Promise<number> => (await env.DB.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
-  const [saved, likes, comments, meta] = await Promise.all([
+  const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
+  const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
+  // Nothing here waits for anything else here, so all of it is asked at once.
+  const [saved, likes, comments, meta, from, original, files, terms, open, first, v, key] = await Promise.all([
     n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id IN (?, ?) AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
     n("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"),
     n('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'),
     // A Lounge copy says what its original was made with.
-    metaOf(env.DB, page.made_by, ids[0]),
+    metaOf(db, page.made_by, ids[0]),
+    sourceFor(db, page.id, asker),
+    own && ids[0] !== page.id ? db.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null,
+    filesWeight(env.R2, page.id),
+    shownTerms(db, page.id),
+    remixAllowed(db, page.id),
+    db.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>(),
+    own ? db.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>() : null,
+    own ? linkKey(env, page.id, page.link_gen) : null,
   ]);
-  const src = await env.DB.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at, s.link_gen FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page.id).first<{ id: string; title: string; made_by: string; lounge_at: number | null; link_gen: number }>();
-  // Where it came from is named only to someone that page plays for (attack test 12-24: a remix in the Lounge named its
-  // link-only source, id and title, to everyone, after Stop link too): anyone while it is in the Lounge, its maker (both may
-  // go to it); and, by name alone as before, anyone while its Lounge copy is up, and someone who saved it by its live link.
-  const goes = !!src && (src.lounge_at !== null || src.made_by === asker);
-  const named = goes || (!!src && (
-    !!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND lounge_at IS NOT NULL AND disabled_at IS NULL AND deleted_at IS NULL').bind(await copyIdOf(src.id)).first())
-    || (asker !== null && src.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first()))));
-  const from = src && named ? { id: src.id, title: src.title, ...(goes ? { open: true as const } : {}) } : null;
-  const original = asker === page.made_by && ids[0] !== page.id ? await env.DB.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null;
-  const files = await filesWeight(env.R2, page.id);
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
-  const open = await remixAllowed(env.DB, page.id);
-  const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...terms };
   if (first?.name) out.first = { name: first.name, at: first.at };
-  if (asker !== page.made_by) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
-  const v = await env.DB.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>();
-  return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key: await linkKey(env, page.id, page.link_gen) } };
+  if (!own) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
+  return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key } };
+}
+
+/**
+ * Where a remix came from, as the asker may know it. It is named only to someone that page plays for (attack test 12-24: a
+ * remix in the Lounge named its link-only source, id and title, to everyone, after Stop link too): anyone while it is in
+ * the Lounge, its maker (both may go to it); and, by name alone as before, anyone while its Lounge copy is up, and someone
+ * who saved it by its live link.
+ */
+async function sourceFor(db: D1Database, page: string, asker: string | null): Promise<Details['remixedFrom'] | null> {
+  const src = await db.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at, s.link_gen FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page).first<{ id: string; title: string; made_by: string; lounge_at: number | null; link_gen: number }>();
+  if (!src) return null;
+  if (src.lounge_at !== null || src.made_by === asker) return { id: src.id, title: src.title, open: true };
+  const named = (await Promise.all([
+    db.prepare('SELECT 1 FROM pages WHERE id = ? AND lounge_at IS NOT NULL AND disabled_at IS NULL AND deleted_at IS NULL').bind(await copyIdOf(src.id)).first(),
+    asker !== null && src.link_gen > 0 ? db.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first() : null,
+  ])).some(Boolean);
+  return named ? { id: src.id, title: src.title } : null;
 }
