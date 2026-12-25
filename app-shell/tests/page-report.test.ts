@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { loungePages } from '../src/page/bundle.js';
-import { answerAppeal, answerUploadAppeal, appealDecision, decide, queueOf, reports, REPORTS_A_DAY, statusOf, uploadAppealsOf } from '../src/page/report.js';
+import { childHeld, answerAppeal, answerUploadAppeal, appealDecision, decide, queueOf, reports, REPORTS_A_DAY, statusOf, uploadAppealsOf } from '../src/page/report.js';
 import { d1 } from './d1.js';
 
 /*
@@ -57,6 +57,9 @@ describe('a report, with a reason, by whoever the page plays for', () => {
     let last = 200;
     for (let i = 0; i < 40 && last === 200; i++) last = (await send(db, { page: 'weather', reason: 'other' }, `tf_v=${String(i).padStart(16, 'b')}`, '192.0.2.1'))!.status;
     expect(last).toBe(429);
+    // The network's day is spent; a signed-in person on it still reports, and a child's safety still stops the page.
+    expect((await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, (await signedIn(db)).cookie, '192.0.2.1'))!.status).toBe(200);
+    expect(await childHeld(db, 'pg_aaaaaaaaaaaa1')).toBe(true);
   });
 });
 
