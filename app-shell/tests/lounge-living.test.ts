@@ -16,7 +16,7 @@ describe('the Lounge, living', () => {
     expect(loungeSince({ LOUNGE_SINCE: '1797744000000' })).toBe(1797744000000);
     expect(read('../wrangler.toml')).toMatch(/\[env\.staging\][\s\S]*?LOUNGE_SINCE = "1797744000000"/);
     const routes = read('../src/page/feed.ts');
-    expect(routes).toMatch(/loungePages\(env\.DB, placeOf\(env\), since\)/);
+    expect(routes).toMatch(/loungePages\(db, placeOf\(env\), since\)/);
     expect(routes).toMatch(/\.\.\.\(since \? \[\] : house\)/);
     expect(read('../src/page/bundle.ts')).toMatch(/p\.lounge_at >= \?/);
   });
@@ -34,7 +34,7 @@ describe('the Lounge, living', () => {
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
     expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>\{p\.maker\.name\}/);
-    expect(read('../src/page/feed.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(env\.DB, id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
+    expect(read('../src/page/feed.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(near\(request, env\.DB\), id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);
     expect(maker).toMatch(/lounge_at IS NOT NULL/);

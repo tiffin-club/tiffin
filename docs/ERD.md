@@ -14,7 +14,7 @@ Lineage. Campsite had two ERDs:
 
 | Store | What |
 |---|---|
-| D1 `DB` (`tiffin-us`, `tiffin-staging`) | every table below |
+| D1 `DB` (`tiffin-us`, `tiffin-staging`) | every table below; it has read copies near people, and what everyone sees alike is read from the nearest (`src/page/near.ts`) |
 | R2 `R2` (`tiffin-us`, `tiffin-staging`) | `pages/{id}/index.html`, `pages/{id}/assets/*`, `pages/{id}/~loop.webp` (its moving cover), `pages/{id}/data.json`, `pages/{id}/data/{sha256}.json` (each version of a page's data), `next/{id}/{name}/*` (a change that has not taken the page's place: its own files alone, src/page/next.ts), `vers/{id}/{content id}` (a page's file as it was before a change overwrote it, kept while a version names it), `photos/*`, `forks/{id}.json` (a Lounge tiffin made someone's own), `runs/{token}/{n}` (what the person attached for a make run, as base64; let go when the run ends) |
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Queue `LOOKS` (`tiffin-looks`, `tiffin-looks-staging`) | `{ look }`: play this kept page now; its `page_checks` row is the truth |
