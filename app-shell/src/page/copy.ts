@@ -6,6 +6,7 @@
  * and gone when the page is deleted. Its files are the page's own, copied (its front, og:image, comes with them).
  */
 import { LINES, noted, type Change } from './changes.js';
+import { HELD } from './report.js';
 import { current, filesStamp, record, stampOf } from './versions.js';
 import { weigh } from './weight.js';
 
@@ -55,6 +56,17 @@ export async function groupsOf(db: D1Database, ids: readonly string[]): Promise<
     const original = of.get(id) ?? id;
     return [id, [original, original.startsWith('pg_') ? await copyIdOf(original) : original]];
   })));
+}
+
+/**
+ * How many works other people made from each of these pages (originals, pages.remixed_from) and put in the Lounge. One
+ * that is private, or shared by its link alone, is not counted: its page is told to nobody.
+ */
+export async function madeFrom(db: D1Database, ids: readonly string[]): Promise<Map<string, number>> {
+  const parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+  return new Map((await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT c.remixed_from AS id, COUNT(DISTINCT COALESCE(c.copy_of, c.id)) AS n FROM pages c JOIN pages o ON o.id = c.remixed_from
+      WHERE c.remixed_from IN (${part.map(() => '?').join(',')}) AND c.made_by != o.made_by AND c.lounge_at IS NOT NULL AND c.hidden_at IS NULL AND c.disabled_at IS NULL AND c.deleted_at IS NULL AND c.id NOT IN (${HELD}) GROUP BY c.remixed_from`)
+    .bind(...part).all<{ id: string; n: number }>()).results))).flat().map((r) => [r.id, r.n]));
 }
 
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */

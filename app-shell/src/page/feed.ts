@@ -6,7 +6,7 @@ import { followedOf, followOf, makerOf } from './maker.js';
 import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
-import { copyIdOf, groupsOf } from './copy.js';
+import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
 
@@ -136,12 +136,12 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; at: number }>()).results))).flat().map((r) => [r.page_id, r.at]));
     // Mine shows each of the person's own pages' views and remixes (owner 2026-12-20): the page's and its Lounge copy's (copy.ts) counted together.
-    // A remix is someone making it theirs (kept_pages); views are src/page/views.ts's, which never counts the owner.
+    // A remix is a work someone else made from it and put in the Lounge (copy.ts madeFrom); views are src/page/views.ts's, which never counts the owner.
     const copies = new Map(await Promise.all(own.map(async (id) => [await copyIdOf(id), id] as const)));
     const both = [...own, ...copies.keys()], parts = Array.from({ length: Math.ceil(both.length / 90) }, (_, i) => both.slice(i * 90, i * 90 + 90));
-    const tally = async (table: 'page_views' | 'kept_pages'): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM ${table} WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+    const tally = async (): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
-    const [views, remixes] = own.length ? await Promise.all([tally('page_views'), tally('kept_pages')]) : [new Map<string, number>(), new Map<string, number>()];
+    const [views, remixes] = own.length ? await Promise.all([tally(), madeFrom(db, own)]) : [new Map<string, number>(), new Map<string, number>()];
     const owned = new Set(own);
     // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
     const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
