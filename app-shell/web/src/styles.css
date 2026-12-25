@@ -199,20 +199,21 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .app[data-chrome='off'] .focus-exit[data-on] { opacity: .5; transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .rail:focus-within { opacity: 1; pointer-events: auto; }
 .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; }
-/* The ⋯ beside the ✕ (owner 12-23): the rail's way back where a page keeps its taps. Faint while the rail is away, gone once it is there. */
+/* The ⋯ beside the ✕ (owner 12-23): the rail's way back where a page keeps its taps. Faint while the rail is away, gone once it is there;
+   the work's place stands on the same spot, so while that is up the ⋯ is not. */
 .focus-more { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 48px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .focus-more i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 .focus-more i svg { width: 18px; height: 18px; }
 :root[data-light-page] .focus-more i { color: #1c1c1e; }
-.app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
+.app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app .focus-more[data-on]:focus-visible { opacity: 1; }
 /* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
    touch; white with a dark edge, so it shows on snow and at night. */
 .focus-grip { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 6px); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; opacity: 0; scale: .3 1; transition: opacity 160ms var(--ease), scale 300ms var(--ease); }
 .app[data-chrome='off'] .focus-grip { opacity: .8; scale: 1; }
-/* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, over the rail's own column, which a page is told
-   to leave clear (safe.ts). It comes and goes with the rail and ✕. */
-.focus-pause { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 12px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+/* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, or under the page's own words
+   there (safe.ts pauseAt). It comes and goes with the rail and ✕; where nowhere is free it waits for the tap that calls them. */
+.focus-pause { position: absolute; z-index: 11; translate: 0 var(--pause-down, 0px); top: calc(env(safe-area-inset-top) + 12px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .focus-pause i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 :root[data-light-page] .focus-pause i { color: #1c1c1e; }
 .focus-pause[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
@@ -1299,6 +1300,7 @@ body[data-player-full] { overflow: hidden; }
 /* Come by itself, it says what the work is and who made it (Place.tsx) and the way out: the rail, where it could only stand on
    the page's own controls, waits for the tap that calls it. */
 .app[data-focus]:not([data-called]) .rail[data-over]:not(:focus-within) { opacity: 0; pointer-events: none; }
+.app[data-focus]:not([data-called]) .focus-pause[data-over]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .rail { position: absolute; z-index: 11; translate: 0 calc(-1 * var(--rail-up, 0px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; align-items: center; gap: 0; animation: rail-in 240ms var(--ease) backwards; }
 .rail button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); color: #fff; touch-action: manipulation; }
 .rail button svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }

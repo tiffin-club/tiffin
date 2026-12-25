@@ -12,7 +12,7 @@ import { safeQuery } from './safe.js';
  */
 export const PHONE_W = 390, PHONE_H = 844;
 /** The box a cover is shot in (src/page/covers.ts FOCUS_BOX): told the same, the page stands as in its picture. */
-const SHOT_BOX = { top: 59, right: 56, bottom: 110, left: 0 };
+const SHOT_BOX = { top: 59, right: 0, bottom: 110, left: 0 };
 
 export function Preview({ p }: { p: PageInfo }): JSX.Element {
   const at = useRef<HTMLSpanElement>(null), frame = useRef<HTMLIFrameElement>(null), [scale, setScale] = useState(0), [stood, setStood] = useState(false);

@@ -45,10 +45,10 @@ export const putFront = async (r2: R2Bucket, id: string, front: Uint8Array): Pro
 /** A cover tiffin shot (or none yet): shot again when the page's first screen changes; any other name is the uploader's and stays. */
 export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
- * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
- * way out at the foot on the left and the air above it (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
+ * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the way
+ * out at the foot on the left and the air above it, and the whole width (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
  */
-export const FOCUS_BOX = { top: 59, right: 56, bottom: 110, left: 0 } as const;
+export const FOCUS_BOX = { top: 59, right: 0, bottom: 110, left: 0 } as const;
 /** A page's html, told the Focus box from its first frame, as the bridge tells it in the app. */
 export function inFocusBox(html: string): string {
   const b = FOCUS_BOX, css = `<style data-tiffin="box">:root{--tf-safe-top:${b.top}px;--tf-safe-right:${b.right}px;--tf-safe-bottom:${b.bottom}px;--tf-safe-left:${b.left}px;--tf-top:${b.top}px}</style>`;

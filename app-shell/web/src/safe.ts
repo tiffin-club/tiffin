@@ -94,6 +94,17 @@ export function railAt(rail: Rect, words: readonly Rect[]): { up: number; over: 
   return { up, over: up === 0 };
 }
 
+/** How far down its corner the pause button may stand. */
+export const PAUSE_DOWN_MAX = 120;
+
+/** Where the pause button stands: in the top right corner, or down to where it lies on none of the page's words (footUp, the other way up); where nowhere is free, in its corner, called (`over`). */
+export function pauseAt(pause: Rect, words: readonly Rect[]): { down: number; over: boolean } {
+  if (!lies(pause, words)) return { down: 0, over: false };
+  const flip = (r: Rect): Rect => ({ ...r, y: -r.y - r.h });
+  const down = footUp(flip(pause), words.map(flip), PAUSE_DOWN_MAX);
+  return { down, over: down === 0 };
+}
+
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {
