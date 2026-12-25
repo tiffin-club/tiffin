@@ -50,8 +50,10 @@ export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} AND ${CO
  * and matching against known material are not here: they wait on the owner's legal review.
  */
 export async function childHeld(db: D1Database, page: string): Promise<boolean> {
-  return Boolean(await db.prepare(`SELECT 1 FROM page_reports r WHERE r.page_id = ? AND r.reason = 'child' AND ${COUNTED} AND ${OPEN}`).bind(page).first());
+  return Boolean(await db.prepare(REPORTED_CHILD('?')).bind(page).first());
 }
+/** The question it asks, of a page named by `page` in SQL. */
+export const REPORTED_CHILD = (page: string): string => `SELECT 1 FROM page_reports r WHERE r.page_id = ${page} AND r.reason = 'child' AND ${COUNTED} AND ${OPEN}`;
 /** What plays in its place: tiffin's own words, nothing of the page. */
 export const UNDER_REVIEW = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Under review</title></head><body style="margin:0;height:100dvh;display:grid;place-items:center;background:#111;color:#ddd;font:16px/1.4 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><p>This page is under review and does not play for now.</p></body></html>';
 

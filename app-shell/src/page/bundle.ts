@@ -2,10 +2,10 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
-import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, viewOf, wishLounge, type LookMsg } from './checks.js';
+import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
-import { bytesOf, current, filesStamp, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
+import { bytesOf, current, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
@@ -18,6 +18,7 @@ import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { SOURCE_FILE, sourceHtml } from './source.js';
 import { fileOf } from './paths.js';
+import { playedLately, playNow, type PlayNow } from './playing.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { withOwnImports } from '../play/imports.js';
@@ -1015,13 +1016,13 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null): Promise<{ html: string; data: unknown } | null> {
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
-  const row = await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
+  const row = known ?? await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
   const kit = briefKitOf(row?.kit ?? null);
-  const data = withKit(viewer ? freshFor(kept, await seenOf(env.DB, id, viewer)) : kept, kit);
+  const data = withKit(viewer ? freshFor(kept, known ? known.seen : await seenOf(env.DB, id, viewer)) : kept, kit);
   const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
   return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
@@ -1224,15 +1225,6 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
   return (await db.prepare("SELECT COALESCE(NULLIF(t.place, ''), (SELECT p.place FROM pages p WHERE p.track_id = t.id ORDER BY p.made_at DESC, p.rowid DESC LIMIT 1), '') AS place FROM tracks t WHERE t.id = ?").bind(trackId).first<{ place: string }>())?.place ?? '';
 }
 
-/** A private page's file asked for by its plain path: by its owner (the app's own cookie, as its covers in Mine are), by its live link's key, or by someone who saved it by that link. */
-async function filesFor(env: PageEnv & { DB: D1Database }, row: { id: string; made_by: string; link_gen: number }, request: Request, url: URL): Promise<boolean> {
-  if (await linkOpens(env, row, url.searchParams.get('k'))) return true;
-  const viewer = await personOf(request, env.DB);
-  if (!viewer) return false;
-  if (viewer.id === row.made_by) return true;
-  return row.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(viewer.id, row.id, row.link_gen).first());
-}
-
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -1248,26 +1240,27 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // Every method of every route, before anything of it is read: its owner in the other place gets the same nothing.
   const here = placeOf(env);
   const named = play?.[1] ?? up?.[1] ?? api?.[1];
-  const made = named ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
-  if (made && made.place !== here) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_FOUND' }, 404);
+  // A play reads this with the rest of what it asks (src/page/playing.ts).
+  const made = named && !play ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
+  if (made && made.place !== here) return json({ error: 'NOT_FOUND' }, 404);
 
   if (play) {
-    const id = play[1]!;
-    // A page the house took down plays nowhere, and none of its files is served (migrations/0032).
-    if (!(await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id).first())) return new Response('Not found', { status: 404 });
-    // Reported as endangering a child: nothing of it plays for anyone, its owner too, until a person decides (S10).
-    if (await childHeld(env.DB, id)) return play[2] !== undefined ? new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
-      : new Response(UNDER_REVIEW, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
+    const id = play[1]!, k = url.searchParams.get('k'), GONE = (): Response => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    // A page the house took down, one in the Trash and one of another place play nowhere, and none of their files is served (migrations/0032).
+    const plays = (p: PlayNow | null): p is PlayNow => !!p && !p.gone && p.place === here;
     if (play[2] !== undefined) {
       // A page's files follow the page (src/page/link.ts): a Lounge page's are anyone's; any other page's are its owner's,
       // its live link's, or asked for under the files key the page plays with. Stopped or never shared, they are not there.
-      const row = (await rowOf(env.DB, id, here))!;
       const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
+      const opens = async (p: PlayNow): Promise<boolean> => !p.held && (keyed ? filesOpen(env, p, keyed[1]!) : await filesOpenToAll(env, p) || await linkOpens(env, p, k) || p.viewer === p.made_by || p.kept);
+      // Read a moment ago with the page's html, that is enough to give a file; never enough to refuse one.
+      const lately = playedLately(env.DB, id), known = plays(lately) && await opens(lately);
+      const row = known ? lately : await playNow(env.DB, request, id);
+      if (!plays(row) || (!known && !(await opens(row)))) return GONE();
+      const open = await filesOpenToAll(env, row);
       // The stamp of the page's files, in its base (link.ts filesAt), only makes another address of another file.
       const asIs = keyed ? keyed[2]! : play[2], stamped = asIs.match(/^~v([0-9a-f]{10})\/(.+)$/);
       const plain = stamped ? stamped[2]! : asIs, apart = plain.match(NEXT_PATH), file = apart ? apart[2]! : plain;
-      const open = await filesOpenToAll(env, row);
-      if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
       // The picture its link carries (card.ts); where it cannot be made, its cover, by the same key.
       if (file === CARD_FILE) {
         if (!row.cover) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -1300,7 +1293,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
       // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
       // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
-      const lasting = open && !apart && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === await filesStamp(env.DB, id);
+      const lasting = open && !apart && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === row.stamp
+        // Nor bytes put there after the stamp was read.
+        && !(o.uploaded && o.uploaded.getTime() >= row.at);
       const headers = new Headers({
         // Else a short while, then asked again by its ETag: a cover in a feed; a private page's file, in the asker's own browser, so a stopped link ends soon.
         'content-type': type!, 'cache-control': lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=600`, ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
@@ -1317,15 +1312,18 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       return new Response(o.body, { status: 206, headers });
     }
     // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
-    const k = url.searchParams.get('k'), viewer = await personOf(request, env.DB), row = (await rowOf(env.DB, id, here))!;
+    const row = await playNow(env.DB, request, id);
+    if (!plays(row)) return GONE();
+    // Reported as endangering a child: nothing of it plays for anyone, its owner too, until a person decides (S10).
+    if (row.held) return new Response(UNDER_REVIEW, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
     // The person at tiffin who is to say whether it plays opens it by itself, on their phone (src/page/checks.ts `view`).
-    const review = url.searchParams.get('review'), eye = review ? await viewOf(env.DB, id, review) : null;
-    if (!eye && !(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    const review = url.searchParams.get('review'), eye = review !== null && review === row.view && row.checked === 'stuck';
+    if (!eye && !(await canSee(env, row, row.viewer, k))) return GONE();
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
-    const waits = viewer?.id === row.made_by ? await nextOf(env.DB, id) : null, next = eye ? eye.next : waits && waits.state !== 'failed' ? waits.name : null;
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(store, row) + (next ? `~n${next}/` : ''), next);
+    const next = eye || (row.viewer === row.made_by && row.checked !== 'failed') ? row.next : null;
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, row.viewer, await filesAt(store, row) + (next ? `~n${next}/` : ''), next, row);
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
