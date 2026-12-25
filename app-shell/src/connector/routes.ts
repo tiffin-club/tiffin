@@ -2,6 +2,7 @@ import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { doctor } from './doctor.js';
 import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
+import { fileIn } from './filein.js';
 import { openFrame } from './open.js';
 import { putUpload, type DropQueue, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
@@ -46,6 +47,9 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     const p = env.DB ? await personOf(request, env.DB) : null;
     return p ? makePair(request, env.DB!, p.id, at) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
   }
+  // A page's file from the person's own hand: chosen in Mine, or shared from another app (src/connector/filein.ts).
+  const handed = await fileIn(request, env, finishWith(env, get));
+  if (handed) return handed;
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
   if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), finishWith(env, get), env.RUNS as DropQueue | undefined, env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined) : new Response('Not found', { status: 404 });

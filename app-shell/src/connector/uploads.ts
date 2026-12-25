@@ -81,7 +81,7 @@ async function metaOf(r2: R2Bucket, person: string, id: unknown, now: number): P
 }
 
 /** Starts an upload of a page's html or of one of its files, and gives its id. This person's old uploads are let go first. */
-export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown; then?: unknown }, now = Date.now(), by = 'person', app?: string): Promise<{ id: string; key: string } | UploadError> {
+export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unknown; name?: unknown; then?: unknown }, now = Date.now(), by = 'person', app?: string): Promise<{ id: string; key: string; /** The key as it is kept. */ hash: string } | UploadError> {
   if (a.kind !== 'html' && a.kind !== 'asset' && a.kind !== 'bundle') return { error: 'BAD_UPLOAD' };
   const then = thenOf(a.then, by, app);
   if (then === false) return { error: 'BAD_THEN' };
@@ -99,9 +99,13 @@ export async function startUpload(r2: R2Bucket, person: string, a: { kind?: unkn
   const meta: Meta = { kind: a.kind, name: typeof a.name === 'string' ? a.name : null, at: now, ...(then ? { then } : {}), ...(app ? { app } : {}) };
   const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
   await r2.put(ROOT(person) + id + '/meta.json', JSON.stringify(meta), { httpMetadata: { contentType: 'application/json' } });
-  await r2.put(KEYS + id, JSON.stringify({ person, key: await hex(key) }), { httpMetadata: { contentType: 'application/json' } });
-  return { id, key };
+  const hash = await hex(key);
+  await r2.put(KEYS + id, JSON.stringify({ person, key: hash }), { httpMetadata: { contentType: 'application/json' } });
+  return { id, key, hash };
 }
+
+/** An upload's file kept as it came, whole. */
+export const keepWhole = async (r2: R2Bucket, person: string, id: string, bytes: Uint8Array): Promise<void> => { await r2.put(ROOT(person) + id + '/whole', bytes); };
 
 /** `then` as given: none, a call to make, or false where it is neither publish_page nor update_page with arguments. */
 function thenOf(t: unknown, by: string, app?: string): Then | null | false {
@@ -189,7 +193,7 @@ async function openUpload(request: Request, r2: R2Bucket, id: string, now: numbe
   if (json) return Response.json(went, { headers: { 'cache-control': 'no-store' } });
   if (went.state === 'up') return new Response(null, { status: 303, headers: { location: went.link, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   const meta = mine;
-  const title = meta?.then?.args.title ?? meta?.name;
+  const title = meta?.then?.args.title ?? meta?.then?.args.file ?? meta?.name;
   return dropPage({ kind: meta?.kind ?? 'bundle', title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : null, max: maxOf(meta?.kind ?? 'bundle'), went });
 }
 

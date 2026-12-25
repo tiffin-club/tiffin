@@ -1568,9 +1568,19 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
    without moving the wall's line. */
 .mshelf-more { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); left: 4px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 /* The line their agent is asked with, copied. */
-.mshelf-ask { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 50px; min-height: 44px; padding: 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+.mshelf-ask { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 94px; min-height: 44px; padding: 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
 /* Looking for a work: the glass stands on All's line, and its field takes a grid's name's place. */
 .mfind { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); }
+.mfind + .mup { right: 50px; }
+.mup { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); cursor: pointer; }
+.mup input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.mup:focus-within:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 12px; }
+@media (hover: hover) { .mup:hover { color: var(--t1); } }
+.mup[data-going] { color: var(--t3); cursor: default; }
+.mup-ring { position: absolute; inset: 6px; fill: none; stroke: var(--t1); stroke-width: 1.7; stroke-linecap: round; transform: rotate(-90deg); pointer-events: none; }
+.mup[data-going='looking'] .mup-ring { animation: mup-turn 1.4s linear infinite; }
+@keyframes mup-turn { to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) { .mup[data-going='looking'] .mup-ring { animation: none; } }
 .mgrid-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .mgrid-find svg { flex: none; color: var(--t3); }
 .mgrid-find input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 17px; -webkit-appearance: none; appearance: none; caret-color: var(--accent); }

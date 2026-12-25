@@ -36,6 +36,7 @@ import { weighDue } from './page/weight.js';
 import { coverMissing, firstMissing } from './page/covers.js';
 import { darkMissing } from './page/dark.js';
 import { loopsMissing } from './page/loop.js';
+import { SHARE_TARGET } from './connector/filein.js';
 import { connector } from './connector/routes.js';
 import { finishWith, mayStill } from './connector/mcp.js';
 import { runDrop } from './connector/uploads.js';
@@ -63,7 +64,7 @@ import { tuned } from './admin/settings.js';
 const HOUSE = 'Weather';
 const WEATHER_COLOR = '#59677A';
 
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en', share_target: SHARE_TARGET,
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
