@@ -56,9 +56,6 @@ export async function passedNow(db: D1Database, page: string, now = Date.now()):
   if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL, next = NULL WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
 }
 const viewKey = (): string => crypto.randomUUID().replace(/-/g, '');
-/** What the person's key opens while a page is stuck: the page, or the change of it they are to see; null where it opens nothing. */
-export const viewOf = (db: D1Database, page: string, key: string): Promise<{ next: string | null } | null> =>
-  db.prepare("SELECT next FROM page_checks WHERE page_id = ? AND view = ? AND state = 'stuck'").bind(page, key).first<{ next: string | null }>();
 
 /**
  * A page's maker asks for the Lounge. A page whose look has passed goes there now; any other goes there by itself once it

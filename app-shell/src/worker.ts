@@ -4,6 +4,7 @@ import { maintainDue, maintainers } from './page/maintainer.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
 import { checkPage, checksDue, isLook, type LookMsg } from './page/checks.js';
+import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { begun, closeDead, closeRetried, settle } from './run/retry.js';
@@ -79,7 +80,7 @@ function hardened(r: Response | null): Response {
 }
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -230,7 +231,14 @@ export default {
    * times (src/run/retry.ts); on its last try its row is closed as failed and the message goes to the dead-letter queue.
    * A beat that fails is not retried: the next tick beats again, and health says the beat is late.
    */
-  async queue(batch: MessageBatch<RunMsg | BeatMsg | DropMsg | LookMsg>, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<RunMsg | BeatMsg | DropMsg | LookMsg | ViewMsg>, env: Env): Promise<void> {
+    // Views come many at once, and are written at once (src/page/views.ts): all of them, or all again later.
+    const views = batch.messages.map((m) => m.body).filter(isView);
+    if (views.length && env.DB) {
+      const db = env.DB, attempts = Math.max(...batch.messages.map((m) => m.attempts ?? 1));
+      await settle({ body: null, attempts, ack: () => batch.ackAll(), retry: (o) => batch.retryAll(o) }, { views: views.length }, () => keepViews(db, views));
+      return;
+    }
     env = metered(await tuned(env));
     for (const m of batch.messages) {
       if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
@@ -248,6 +256,7 @@ export default {
         });
         continue;
       }
+      if (isView(m.body)) { m.ack(); continue; } // no database here
       const msg = m.body, db = env.DB;
       await settle(m as Message<RunMsg>, { run: msg.run }, async () => {
         // Back after a throw: a run that had begun is closed, not made a second time.
@@ -256,4 +265,4 @@ export default {
       }, async () => { if (db) await closeDead(db, msg.run); });
     }
   },
-} satisfies ExportedHandler<Env, RunMsg | BeatMsg | DropMsg | LookMsg>;
+} satisfies ExportedHandler<Env, RunMsg | BeatMsg | DropMsg | LookMsg | ViewMsg>;

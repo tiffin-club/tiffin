@@ -64,13 +64,13 @@ describe('a run whose work throws', () => {
   it('is configured the same way on every queue: bounded retries and a dead-letter queue the release makes', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     const consumers = [...toml.matchAll(/queues\.consumers\]\]\nqueue = "([^"]+)"[\s\S]*?max_retries = (\d+)\ndead_letter_queue = "([^"]+)"/g)];
-    expect(consumers.map((c) => c[1])).toEqual(['', '-staging', '-hermes'].flatMap((s) => ['tiffin-runs' + s, 'tiffin-looks' + s]));
+    expect(consumers.map((c) => c[1])).toEqual(['', '-staging', '-hermes'].flatMap((s) => ['tiffin-runs' + s, 'tiffin-looks' + s, 'tiffin-views' + s]));
     for (const c of consumers) { expect(Number(c[2])).toBe(MAX_RETRIES); expect(c[3]).toBe(c[1] + '-dlq'); }
     const release = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
-    expect(release).toContain('for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq"');
-    expect(release).toContain('for q in tiffin-runs-hermes tiffin-runs-hermes-dlq tiffin-looks-hermes tiffin-looks-hermes-dlq');
+    expect(release).toContain('for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq" "tiffin-views$Q" "tiffin-views$Q-dlq"');
+    expect(release).toContain('for q in tiffin-runs-hermes tiffin-runs-hermes-dlq tiffin-looks-hermes tiffin-looks-hermes-dlq tiffin-views-hermes tiffin-views-hermes-dlq');
     // After each release, the queues are read back from Cloudflare (scripts/queues.mjs).
-    expect(release).toContain("node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes tiffin-looks-staging tiffin-looks-hermes' || 'tiffin-runs tiffin-looks' }}");
+    expect(release).toContain("node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes tiffin-looks-staging tiffin-looks-hermes tiffin-views-staging tiffin-views-hermes' || 'tiffin-runs tiffin-looks tiffin-views' }}");
   });
 });
 

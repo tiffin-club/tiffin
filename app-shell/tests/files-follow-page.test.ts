@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { pages, patchData, revertPage, updatePage } from '../src/page/bundle.js';
 import { withOwnImports } from '../src/play/imports.js';
+import { FILES_MS } from '../src/page/playing.js';
 import { d1 } from './d1.js';
 
 /*
@@ -10,14 +11,17 @@ import { d1 } from './d1.js';
  * served to anyone who knew the page's id, kept a year, even after its owner stopped its link.
  */
 const ORIGIN = 'https://staging.tiffin.club';
+/** A page stopped stops its files within this (src/page/playing.ts). */
+const later = (): void => { vi.setSystemTime(Date.now() + FILES_MS); };
+afterEach(() => { vi.useRealTimers(); });
 const md5 = (b: Uint8Array): string => createHash('md5').update(b).digest('hex');
 
 function bucket() {
-  const kept = new Map<string, { bytes: Uint8Array; type: string }>();
+  const kept = new Map<string, { bytes: Uint8Array; type: string; at: number }>();
   const r2 = {
     put: async (k: string, v: unknown, o?: { httpMetadata?: { contentType?: string } }) => {
       const bytes = typeof v === 'string' ? new TextEncoder().encode(v) : v instanceof Uint8Array ? v : v instanceof ReadableStream ? new Uint8Array(await new Response(v).arrayBuffer()) : new Uint8Array(v as ArrayBuffer);
-      kept.set(k, { bytes, type: o?.httpMetadata?.contentType ?? '' }); return { etag: md5(bytes) };
+      kept.set(k, { bytes, type: o?.httpMetadata?.contentType ?? '', at: Date.now() }); return { etag: md5(bytes) };
     },
     head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.bytes.length } : null),
     list: async (o: { prefix: string }) => ({ objects: [...kept.entries()].filter(([k]) => k.startsWith(o.prefix)).map(([key, v]) => ({ key, size: v.bytes.length })), truncated: false }),
@@ -28,7 +32,7 @@ function bucket() {
       const m = /bytes=(\d+)-(\d*)/.exec(opt?.range?.get('range') ?? '');
       const offset = m ? Number(m[1]) : 0, end = m && m[2] ? Number(m[2]) + 1 : o.bytes.length;
       const part = o.bytes.slice(offset, end);
-      return { size: o.bytes.length, httpEtag: `"${md5(o.bytes)}"`, ...(m ? { range: { offset, length: part.length } } : {}), body: new Blob([part]).stream(), text: async () => new TextDecoder().decode(part), arrayBuffer: async () => part.slice().buffer, httpMetadata: { contentType: o.type } };
+      return { size: o.bytes.length, uploaded: new Date(o.at), httpEtag: `"${md5(o.bytes)}"`, ...(m ? { range: { offset, length: part.length } } : {}), body: new Blob([part]).stream(), text: async () => new TextDecoder().decode(part), arrayBuffer: async () => part.slice().buffer, httpMetadata: { contentType: o.type } };
     },
   };
   return { r2: r2 as unknown as R2Bucket, kept };
@@ -86,6 +90,7 @@ describe('a private page\'s files', () => {
     expect((await w.anon(`/play/${id}/assets/app.js?k=${encodeURIComponent(key)}`)).status).toBe(200);
     expect((await w.anon(base + 'assets/app.js')).status).toBe(200);
     expect((await w.go(`/api/pages/${id}/link`, { method: 'POST', json: { stop: true } })).status).toBe(200);
+    later();
     expect((await w.anon(`/play/${id}/assets/app.js?k=${encodeURIComponent(key)}`)).status).toBe(404);
     expect((await w.anon(base + 'assets/app.js')).status).toBe(404);
     // The owner still plays it, under a new files key.
@@ -148,6 +153,7 @@ describe('a page\'s file replaced under the same name', () => {
     expect(late.headers.get('cache-control')).toBe(SHORT);
     expect((await w.anon(`/play/${id}/~v0123456789/app.js`)).headers.get('cache-control')).toBe(SHORT);
     expect((await revertPage(w.env as never, ownerOf(w, id), id, 1))[1]).toBe(200);
+    later();
     expect(await baseOf(w, id)).toBe(before);
     const back = await w.anon(before + 'app.js');
     expect(back.headers.get('cache-control')).toBe(YEAR);
@@ -165,6 +171,7 @@ describe('a page\'s file replaced under the same name', () => {
     expect(await baseOf(w, copy)).toBe(before);
     expect(await text(await w.anon(before + 'app.js'))).toBe('console.log(1)');
     await share();
+    later();
     const after = await baseOf(w, copy);
     expect(after).not.toBe(before);
     const r = await w.anon(after + 'app.js');
@@ -177,6 +184,7 @@ describe('a page\'s file replaced under the same name', () => {
     // The stamp opens nothing by itself.
     expect((await w.anon(`/play/${id}/${base.split('/')[4]}/app.js`)).status).toBe(404);
     expect((await w.go(`/api/pages/${id}/link`, { method: 'POST', json: { stop: true } })).status).toBe(200);
+    later();
     expect((await w.anon(base + 'app.js')).status).toBe(404);
   });
   it('has its cover, shot again by tiffin, never kept a year: no version names it', async () => {

@@ -34,7 +34,7 @@ const LEVEL = /^[\w .+-]{1,24}$/;
 const saidLevel = (v: unknown): string | undefined => { const s = typeof v === 'number' ? String(v) : v; return typeof s === 'string' && LEVEL.test(s.trim()) ? s.trim() : undefined; };
 /** What an app is called is not the model it runs. */
 const APP_NAME = /^(claude|chatgpt|gpt|gemini|grok|none)$/i;
-/** What says nothing: an upload states its own model and level (owner 2026-12-24). "none" is a level, reasoning switched off. */
+/** What says nothing, kept as nothing said. "none" is a level, reasoning switched off. */
 const UNSAID = /\bunknown\b|^(n\/?a|null|undefined|unspecified|not[ _-]?(sure|known|specified)|unsure|default|-|model|ai|llm|assistant|agent)$/i;
 /** The same two said in the page's head, for an app whose tool list is from before `thinking` (as tiffin-keep is). */
 export const MADE_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-made-with["']\s*>([\s\S]*?)<\/script>\s*/i;
@@ -44,27 +44,27 @@ function madeInHtml(html: unknown): { model?: unknown; thinking?: unknown } {
   try { const v = JSON.parse(block) as unknown; return v && typeof v === 'object' ? v as { model?: unknown; thinking?: unknown } : {}; } catch { return {}; }
 }
 /**
- * The model and thinking level a connected app's upload states (owner 2026-12-24: both required), by its arguments, else
- * the page's head. "unknown" and its like state neither, and an app's name (a known one, or `app`, the one uploading)
- * states no model. What is not stated is named in `lacks`.
+ * The model and thinking level a connected app's upload states, by its arguments, else the page's head. "unknown" and its
+ * like state neither, and an app's name (a known one, or `app`, the one uploading) states no model. What is not stated is
+ * undefined, so it takes the place of what was sent, and the page goes up without it (owner 2026-12-25).
  */
-export function madeSaid(args: Record<string, unknown>, app = ''): { model: string; thinking: string } | { lacks: ('model' | 'thinking')[] } {
+export function madeSaid(args: Record<string, unknown>, app = ''): { model: string | undefined; thinking: string | undefined } {
   const head = madeInHtml(args.html), meta = (args.meta && typeof args.meta === 'object' ? args.meta : {}) as { model?: unknown };
-  const model = [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m) && !UNSAID.test(m) && m.toLowerCase() !== app.toLowerCase());
-  const thinking = [args.thinking, head.thinking].map(saidLevel).find((t) => t !== undefined && !UNSAID.test(t));
-  if (model && thinking) return { model, thinking };
-  return { lacks: [...(model ? [] : ['model' as const]), ...(thinking ? [] : ['thinking' as const])] };
+  return {
+    model: [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m) && !UNSAID.test(m) && m.toLowerCase() !== app.toLowerCase()),
+    thinking: [args.thinking, head.thinking].map(saidLevel).find((t) => t !== undefined && !UNSAID.test(t)),
+  };
 }
 /** How many models one page keeps. */
 const MODELS_MOST = 8;
 
 /**
  * What a connected app said of its own work, read strictly: a field that is not what it should be is left out. Null when
- * nothing is left. Its model is an argument of the call itself; an app with an older list of tools says it in `meta`.
+ * nothing is left. Its model is what `madeSaid` read, else the one named in `meta`.
  */
 export function reportedOf(raw: unknown, said?: unknown, level?: unknown): Reported | null {
   const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-  const model = saidModel(said) ?? saidModel(o.model);
+  const own = saidModel(o.model), model = saidModel(said) ?? (own && !APP_NAME.test(own) && !UNSAID.test(own) ? own : undefined);
   const thinking = saidLevel(level);
   const cost = typeof o.cost_usd === 'number' && Number.isFinite(o.cost_usd) && o.cost_usd >= 0 && o.cost_usd <= 1000 ? o.cost_usd : undefined;
   const r: Reported = {
