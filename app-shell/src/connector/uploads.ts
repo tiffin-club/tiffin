@@ -45,7 +45,7 @@ const lets = async (may: May | undefined, person: string, meta: Meta): Promise<'
 };
 const NOT_CONNECTED = { error: 'APP_NOT_CONNECTED', said: 'The app that started this upload is no longer connected to this tiffin, or is switched off, or may not make this call: nothing was kept. Its person connects it again in tiffin; then start a new upload.' };
 /** Runs an upload's `then` for its person and says how it went, as the tool call would have. */
-export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string; link?: string }>;
+export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string; link?: string; today?: true }>;
 export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE' | 'BAD_THEN'; missing?: number[] };
 
 const ROOT = (person: string): string => `tmp/mcp-uploads/${person.replace(/[^\w-]/g, '')}/`;
@@ -227,10 +227,10 @@ export async function runDrop(r2: R2Bucket, d: DropMsg, finish: Finish, now = Da
   if (up.meta.then.tool === 'publish_page') args.keep_as_is ??= 'The person sent it themself';
   const r = await finish(d.person, { ...up.meta.then, args }).catch((e: unknown) => {
     console.error(JSON.stringify({ level: 'error', event: 'drop.failed', upload: d.drop, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
-    return { ok: false, said: 'tiffin could not play it just now. Send it again.' } as { ok: boolean; said: string; link?: string };
+    return { ok: false, said: 'tiffin could not play it just now. Send it again.' } as Awaited<ReturnType<Finish>>;
   });
   console.log(JSON.stringify({ level: 'info', event: 'drop.went', upload: d.drop, ok: r.ok, by: up.meta.then.by }));
-  await keepWent(r2, d.drop, key, !r.ok ? { state: 'back', said: r.said } : r.link ? { state: 'up', link: r.link } : { state: 'kept' });
+  await keepWent(r2, d.drop, key, !r.ok ? { state: 'back', said: r.said, ...(r.today ? { today: true } : {}) } : r.link ? { state: 'up', link: r.link } : { state: 'kept' });
 }
 
 /**
