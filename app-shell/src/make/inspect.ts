@@ -3,7 +3,7 @@ import { gateFaults } from './gate.js';
 import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js';
 import { keepable, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
-import { spendLook } from './held.js';
+import { looksADay, spendLook } from './held.js';
 import { cachedLook, keepLook, lookKey } from './looks.js';
 import { roomFor, type MeterEnv } from './meter.js';
 import type { CSideEnv } from './capture.js';
@@ -86,7 +86,7 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
   if (!(await roomFor(env, box))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.day + OPEN_IT, deferred: true, devices: devicesOf(null) };
-  if (env.DB && !(await spendLook(env.DB, person))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, devices: devicesOf(null) };
+  if (env.DB && !(await spendLook(env.DB, person, looksADay(env)))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, devices: devicesOf(null) };
   const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);

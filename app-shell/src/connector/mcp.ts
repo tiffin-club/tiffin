@@ -39,7 +39,7 @@ import { align, alignmentOf, tiffinFor, tiffinsOf, type Tiffin } from '../track/
 import { quoted, QUOTED } from '../safety/outside.js';
 import { capture, type CSideEnv } from '../make/capture.js';
 import { watch } from '../make/watch.js';
-import { hold, spendLook } from '../make/held.js';
+import { hold, looksADay, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
 import { roomFor } from '../make/meter.js';
 import { howPeopleRead } from '../make/kept.js';
@@ -1157,7 +1157,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const box = 'mcp-' + who.person;
           // A day with no browser time left is said as that, never as a page with no pictures (12-21: three pages were).
           if (!(await roomFor(env, box))) return ok(m.id, text(SAID.LOOK_SPENT!, true));
-          if (!(await spendLook(env.DB!, who.person))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
+          if (!(await spendLook(env.DB!, who.person, looksADay(env)))) return ok(m.id, text(SAID.LOOK_LIMIT!, true));
           const list = (pics: { name?: string; alt?: string; t?: number; base64: string; type: string; w?: number; h?: number; from?: string }[], ids: string[]): unknown[] => pics.flatMap((p, i) => [
             { type: 'text', text: `${ids[i]}: ${p.t !== undefined ? 'still at ' + clock(p.t) : `"${quoted(p.alt || 'no caption', 160)}"`}${p.w ? ` (${p.w}x${p.h})` : ''}${p.from ? `, from ${new URL(p.from).hostname}` : ''}` },
             ...(p.base64.length * 0.75 <= SMALL ? [{ type: 'image', data: p.base64, mimeType: p.type }] : []),

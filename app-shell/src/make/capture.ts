@@ -13,7 +13,7 @@ import { CSIDE_MS } from './critic.js';
  * Pictures are material like any other thing read: what they are called says nothing the page may trust, and the page
  * names none but these (src/page/make.ts).
  */
-export interface CSideEnv { CSIDE?: Fetcher }
+export interface CSideEnv { /** A person's captures a day (src/make/held.ts looksADay). */ LOOKS_PER_DAY?: string; CSIDE?: Fetcher }
 
 /** One photograph captured: its file name in the page, where it came from, and what the page said it shows. */
 export interface Picture { readonly name: string; readonly type: string; readonly base64: string; readonly alt: string; readonly from: string; readonly w: number; readonly h: number }
