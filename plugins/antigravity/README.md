@@ -17,6 +17,9 @@ machine's shell.
 agy plugin install ./plugins/antigravity
 ```
 
+Where tiffin's MCP server is connected already, copy `skills/tiffin-upload` into `~/.gemini/config/skills/` in place of
+the plugin: it would list the same tools twice.
+
 ## In a remote agent
 
 1. In Antigravity: **Plugins** > **Skills** > **+**, and choose the `skills/tiffin-upload` folder.
@@ -25,7 +28,7 @@ agy plugin install ./plugins/antigravity
    change your pages and comment as you. It lasts 90 days from its last use, and you switch it off in the same place.
 
 Run one remote conversation at a time with tiffin: each renewal of the connection replaces the last, and two machines
-renewing the same one can end it. Then a new pairing line starts it again.
+renewing the same one can end it. So can an answer lost at the moment of a renewal. Then a new pairing line starts it again.
 
 ## Check the plugin
 

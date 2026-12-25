@@ -140,7 +140,15 @@ def access(spent=None):
         if k["access_token"] != spent and k["expires_at"] > time.time() + 60:
             return k["access_token"]
         form = urllib.parse.urlencode({"grant_type": "refresh_token", "client_id": k["client_id"], "refresh_token": k["refresh_token"]}).encode()
-        status, raw = http("POST", ORIGIN + "/oauth/token", form, {"content-type": "application/x-www-form-urlencoded"})
+        # Asked again at once where no answer came: a renewal that never arrived is then made, and the same token sent
+        # again later would end the connection.
+        for again in (False, True):
+            try:
+                status, raw = http("POST", ORIGIN + "/oauth/token", form, {"content-type": "application/x-www-form-urlencoded"}, timeout=10)
+                break
+            except Lost:
+                if again:
+                    raise
         if status == 200:
             return keep_keys(parsed(raw), k["client_id"])["access_token"]
         if parsed(raw).get("error") == "access_denied":
@@ -262,22 +270,35 @@ def start(args=None):
 
 
 def went(answer):
+    """What became of a page: up, checking (sent before, and still being played) or not up; its address; tiffin's words."""
     then = answer.get("then") or {}
-    link = re.search(re.escape(ORIGIN) + r"/\?p=\S+", then.get("said", ""))
+    said = then.get("said", "")
+    link = re.search(re.escape(ORIGIN) + r"/\?p=\S+", said)
     # With no key in it (k=), the address is the person's own way in, and nobody else's.
     at = link[0].rstrip(".") + ("" if "k=" in link[0] else " (opens for the person alone)") if link else None
-    return bool(then.get("ok")), at, then.get("said", "")
+    state = "not up" if not then.get("ok") else "still being checked" if " is already being put up:" in said else "up"
+    return state, at, said
 
 
 def publish(page):
-    """An answer lost is not a page lost. The same files sent again make no second page: tiffin answers with the one they made."""
-    for again in (False, True):
-        try:
-            return went(send(page["file"], start(page["args"])[1]))
-        except Lost as e:
-            if again:
-                raise Stop(f"No answer from tiffin, twice ({e}). It may be up all the same: run this again to be told.")
+    """An answer lost is not a page lost. The same files sent again make no second page: tiffin answers with the one they
+    made or says it is still playing it, so it is asked until it is up or sent back. Where the lost answer had sent it back,
+    this counts as the second time, which tiffin keeps: what it found then comes with the link."""
+    lost = None
+    for n in range(15):
+        if n:
             time.sleep(float(os.environ.get("TIFFIN_WAIT", "20")))
+        try:
+            got = went(send(page["file"], start(page["args"])[1]))
+            if got[0] != "still being checked":
+                return got
+        except Lost as e:
+            if lost:
+                raise Stop(f"No answer from tiffin, twice ({e}). It may be up all the same: run this again to be told.")
+            lost, got = e, None
+    if got is None:
+        raise Stop(f"No answer from tiffin ({lost}). Run this again to be told.")
+    return got
 
 
 def preview(page, into):
@@ -288,7 +309,7 @@ def preview(page, into):
     for i, c in enumerate(c for c in r.get("content", []) if c.get("type") == "image"):
         (into / f"{re.sub(r'[^A-Za-z0-9_-]+', '-', page['slug'])}-{i + 1}.jpg").write_bytes(base64.b64decode(c["data"]))
     refused = (r.get("structuredContent") or {}).get("refused")
-    return not bad and not refused, None, text
+    return "would not be kept" if bad or refused else "would be kept", None, text
 
 
 def batch(a):
@@ -309,11 +330,11 @@ def batch(a):
     failed = 0
     for p in pages:
         try:
-            ok, link, said = publish(p) if a.publish else preview(p, Path(a.preview))
+            state, link, said = publish(p) if a.publish else preview(p, Path(a.preview))
         except (Stop, Lost) as e:
-            ok, link, said = False, None, str(e)
-        failed += not ok
-        print(f"\n== {p['slug']}: {('up' if a.publish else 'would be kept') if ok else 'not up' if a.publish else 'would not be kept'}{' ' + link if link else ''}\n{said}", flush=True)
+            state, link, said = "not known", None, str(e)
+        failed += state not in ("up", "would be kept")
+        print(f"\n== {p['slug']}: {state}{' ' + link if link else ''}\n{said}", flush=True)
     print(f"\n{len(pages) - failed} of {len(pages)} {'up' if a.publish else 'would be kept; nothing was published'}.")
     return 1 if failed else 0
 
@@ -328,6 +349,12 @@ def status():
     if code != 200:
         print("This machine's network does not let tiffin through. Its person allows the host in the agent's environment settings, or the bundles go up from their computer.")
         return 1
+    # Whether what is kept here outlives a conversation is for the person to know before they pair: it says who was here.
+    seen = HOME / "seen"
+    print(f"kept from before: {'yes, ' + seen.read_text().strip() if seen.exists() else 'nothing; this is the first run here'}")
+    if not seen.exists():
+        HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+        seen.write_text(time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
     if not read_keys():
         print("connected: no\n" + NOT_CONNECTED)
         return 0
@@ -370,9 +397,9 @@ def main():
         if "then" not in answer:
             print(f"Arrived whole: {answer['upload_id']}")
             return 0
-        ok, link, said = went(answer)
-        print(f"{'up' if ok else 'not up'}{' ' + link if link else ''}\n{said}")
-        return 0 if ok else 1
+        state, link, said = went(answer)
+        print(f"{state}{' ' + link if link else ''}\n{said}")
+        return 0 if state == "up" else 1
     if a.do == "tools":
         tools = rpc("tools/list", {})["tools"]
         if a.name:

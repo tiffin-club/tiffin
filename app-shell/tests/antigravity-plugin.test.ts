@@ -47,11 +47,14 @@ async function world(more: object = {}) {
   const { db, raw } = d1(), { r2, kept } = bucket(), seen: string[] = [];
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x.y', 'A', '', 0)").run();
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha('session-token-pA'), 'p1', Date.now() + 9e9);
-  const env = { DB: db, R2: r2, APP_ORIGIN: '', VAULT_SECRET: btoa('k'.repeat(32)), ...more }, lose = { puts: 0 };
+  const env = { DB: db, R2: r2, APP_ORIGIN: '', VAULT_SECRET: btoa('k'.repeat(32)), ...more }, lose = { puts: 0, early: 0, renewals: 0 };
   const server = createServer((q, s) => {
     const parts: Buffer[] = [];
     q.on('data', (c: Buffer) => parts.push(c)).on('end', () => void (async () => {
       const body = Buffer.concat(parts);
+      // The sender is cut off while tiffin is still playing the page; or the renewal never arrives at all.
+      if (q.method === 'PUT' && lose.early > 0) { lose.early--; q.socket.destroy(); }
+      if (q.url === '/oauth/token' && lose.renewals > 0) { lose.renewals--; q.socket.destroy(); return; }
       seen.push(`${q.method} ${q.url!.split('?')[0]} ${q.headers['user-agent']}`);
       const r = (await connector(new Request(env.APP_ORIGIN + q.url, { method: q.method!, headers: q.headers as Record<string, string>, ...(body.length ? { body } : {}) }), env as never))!;
       // The page is up and its answer never comes back, as when a machine's own time runs out.
@@ -64,13 +67,14 @@ async function world(more: object = {}) {
   env.APP_ORIGIN = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const home = mkdtempSync(join(tmpdir(), 'agy-'));
   /** The script as an agent runs it, each time a process of its own. */
+  let wait = '0';
   const run = (...args: string[]): Promise<{ code: number; out: string }> => new Promise((ok) => {
-    execFile('python3', [SCRIPT, ...args], { env: { PATH: process.env.PATH, HOME: home, TIFFIN_ORIGIN: env.APP_ORIGIN, TIFFIN_WAIT: '0', NO_PROXY: '*' } }, (e, out, err) => ok({ code: e ? Number(e.code) : 0, out: out + err }));
+    execFile('python3', [SCRIPT, ...args], { env: { PATH: process.env.PATH, HOME: home, TIFFIN_ORIGIN: env.APP_ORIGIN, TIFFIN_WAIT: wait, NO_PROXY: '*' } }, (e, out, err) => ok({ code: e ? Number(e.code) : 0, out: out + err }));
   });
   const code = async (): Promise<string> => ((await (await connector(new Request(env.APP_ORIGIN + '/api/connectors/pair', { method: 'POST', headers: { 'x-tiffin': '1', cookie: 'tf_sess=session-token-pA' } }), env as never))!.json()) as { code: string }).code;
   const keys = join(home, '.gemini/tiffin', `127.0.0.1_${env.APP_ORIGIN.split(':').pop()}.json`);
   const pages = (): { title: string; subtitle: string | null }[] => raw.prepare('SELECT title, subtitle FROM pages ORDER BY title').all() as never;
-  return { run, code, pages, kept, seen, raw, keys, home, lose, origin: env.APP_ORIGIN };
+  return { run, code, pages, kept, seen, raw, keys, home, lose, slow: (s: string) => { wait = s; }, origin: env.APP_ORIGIN };
 }
 
 /** A batch as the remote job of 12-25 left it: the manifest names dist/x.zip, and Drive keeps the zips beside it. */
@@ -87,11 +91,11 @@ function batch(origin: string, more: object = {}, first: object = {}): string {
 describe('the script, from a machine with no tiffin tools', () => {
   it('says it reaches tiffin and is not connected, then connects by one pasted line and lists the tools', async () => {
     const w = await world();
-    expect((await w.run('status')).out).toMatch(/reached: yes\nconnected: no/);
+    expect((await w.run('status')).out).toMatch(/reached: yes\nkept from before: nothing[^\n]*\nconnected: no/);
     const code = await w.code(), said = await w.run('pair', `Pairing code: ${code}`);
     expect(said).toEqual({ code: 0, out: expect.stringMatching(/Connected/) });
     expect(said.out).not.toContain(code);
-    expect((await w.run('status')).out).toMatch(/connected: yes, \d+ tools/);
+    expect((await w.run('status')).out).toMatch(/kept from before: yes, 20\d\d-[^\n]*\nconnected: yes, \d+ tools/);
     expect((await w.run('tools')).out).toMatch(/^find_capabilities: /m);
     const found = await w.run('call', 'find_capabilities', '{"about":"tea","kind":"frame"}');
     expect([found.code, found.out.length > 200]).toEqual([0, true]);
@@ -119,6 +123,14 @@ describe('the script, from a machine with no tiffin tools', () => {
     expect((JSON.parse(readFileSync(w.keys, 'utf8')) as typeof old).refresh_token).not.toBe(old.refresh_token);
     // Refused before its hour is over (the server let it go): renewed, and the call made again.
     w.raw.prepare("DELETE FROM app_tokens WHERE kind = 'access'").run();
+    expect((await w.run('status')).out).toMatch(/connected: yes/);
+  });
+
+  it('a renewal that never arrived is asked for again at once, and the connection stands', async () => {
+    const w = await world();
+    await w.run('pair', await w.code());
+    writeFileSync(w.keys, JSON.stringify({ ...JSON.parse(readFileSync(w.keys, 'utf8')) as object, expires_at: 0 }));
+    w.lose.renewals = 1;
     expect((await w.run('status')).out).toMatch(/connected: yes/);
   });
 
@@ -170,6 +182,20 @@ describe('a batch', () => {
     expect(r.out).toMatch(/2 of 2 up\./);
     expect(w.pages()).toHaveLength(2);
   });
+
+  it('cut off while tiffin still plays the page, waits for how it went and never calls it up before', async () => {
+    const late = (ms: number) => ({ CSIDE: { fetch: async (u: string, i: RequestInit) => { await new Promise((ok) => setTimeout(ok, ms)); return phone.fetch(u, i); } }, CSIDE_DAY_SECONDS: '18000' });
+    const one = async (w: Awaited<ReturnType<typeof world>>): Promise<string> => { await w.run('pair', await w.code()); w.lose.early = 1; const dir = batch(w.origin), m = JSON.parse(readFileSync(join(dir, 'upload_manifest.json'), 'utf8')) as { pages: object[] }; writeFileSync(join(dir, 'upload_manifest.json'), JSON.stringify({ ...m, pages: m.pages.slice(0, 1) })); return dir; };
+    const w = await world(late(400)), dir = await one(w);
+    w.slow('0.3');
+    expect((await w.run('batch', dir, '--publish')).out).toMatch(/== lumen: up http[\s\S]*1 of 1 up\./);
+    // Asked more than once while it played, and one page came of it.
+    expect(w.seen.filter((x) => x.startsWith('PUT')).length).toBeGreaterThan(2);
+    expect(w.pages()).toHaveLength(1);
+    // Past its bound it says so, and the command fails.
+    const never = await world(late(4000)), r = await never.run('batch', await one(never), '--publish');
+    expect([r.code, r.out]).toEqual([1, expect.stringMatching(/== lumen: still being checked[\s\S]*0 of 1 up\./)]);
+  }, 20_000);
 
   it('sends nothing at all where one page of it is not ready, or it is for another tiffin', async () => {
     const w = await world();

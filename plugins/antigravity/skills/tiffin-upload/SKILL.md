@@ -24,7 +24,7 @@ Bytes go from disk to tiffin through it. Never retype a file into a tool call.
     round it.
   - `connected: no`: ask the person for a pairing line (tiffin, Profile, AI apps, Paste to any agent). It works once and
     for five minutes, so have the bundles ready and checked first. Then `pair CODE`. The connection is kept for later
-    conversations where the machine keeps `~/.gemini`.
+    conversations where the machine keeps `~/.gemini`, which `kept from before` in `status` shows.
   - Then `tools` and `call` reach every tool this connection may use.
 
 ## Before a page is made
@@ -33,7 +33,8 @@ Bytes go from disk to tiffin through it. Never retype a file into a tool call.
 
 ## The batch
 
-One folder holds the zips, each with index.html at its top, and `upload_manifest.json`:
+One folder on disk holds the zips, each with index.html at its top, and `upload_manifest.json`. A batch kept in Drive is
+downloaded into one folder first, each file as it is.
 
 ```json
 {
@@ -56,7 +57,7 @@ named by the start of its title. `tiffin` takes the id of one they keep.
 4. Give the person each link. One sent back comes with what the phone saw: change that, zip it again, and run the same
    command. The same files sent twice make no second page.
 
-Each page can take two or three minutes to be played. If a command may not run that long, run it in the background with
+`still being checked` is not up yet: run the same command again. Each page can take two or three minutes to be played. If a command may not run that long, run it in the background with
 its output in a file.
 
 ## Keep
