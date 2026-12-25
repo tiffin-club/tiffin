@@ -91,7 +91,7 @@ export default {
     const name = request.headers.get('x-box') ?? '';
     if (!BOX.test(name)) return Response.json({ error: 'x-box names the box' }, { status: 400 });
     const box = await boxFor(name, (b) => getContainer(env.CSIDE, b).spent());
-    return getContainer(env.CSIDE, box).fetch(new Request('http://cside' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: request.body }));
+    return getContainer(env.CSIDE, box).fetch(new Request('http://cside' + path, { method: 'POST', headers: { 'content-type': request.headers.get('content-type') ?? 'application/json' }, body: request.body }));
   },
   /** The watchdog (wrangler.toml crons): every box of the pool is looked at, and one too old or idle is killed. */
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
