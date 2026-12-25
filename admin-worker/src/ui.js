@@ -22,8 +22,6 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 72px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
 .card b{display:block;font-size:20px;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}
 .card span{color:var(--dim);font-size:12px}
-.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:2px 0 8px}
-.meter i{display:block;height:100%;background:var(--on)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 input,select,button{font:inherit;font-size:14px;color:var(--fg);background:#1b1b1f;border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 11px}
 input[type=search]{flex:1 1 280px;min-width:200px}
@@ -161,11 +159,9 @@ export const APP = `(() => {
     ));
     if (d.cside) {
       var cs = d.cside;
-      var frac = Math.max(0, Math.min(1, cs.used / Math.max(1, cs.perDay)));
       var byline = Object.keys(cs.by).map(function (k) { return k + ' ' + cs.by[k] + 's'; }).join(' · ');
       parts.push(el('div', { class: 'card', style: 'margin-top:8px' },
-        el('div', { class: 'meter' }, el('i', { style: 'transform:scaleX(' + frac + ');transform-origin:left' })),
-        el('span', { class: 'muted' }, 'C-Side ' + cs.used + ' / ' + cs.perDay + ' s · ' + byline + (cs.limited && cs.limited.length ? ' · stopped: ' + cs.limited.join(', ') : ''))
+        el('span', { class: 'muted' }, 'C-Side ' + cs.used + ' s today · ' + byline)
       ));
     }
 

@@ -4,7 +4,6 @@ import { publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { hygiene } from '../src/make/hygiene.js';
 import { cachedLook, keepLook, KEPT_MS, REFUSED_MS } from '../src/make/looks.js';
-import { metered } from '../src/make/meter.js';
 import { verdictOf } from '../src/make/verdict.js';
 import { DUE_TICK_MS, lookDue } from '../src/page/due.js';
 import { d1 } from './d1.js';
@@ -131,59 +130,31 @@ describe('a page kept without being played says why, first, so "unchecked" is re
   });
 });
 
-describe('a day\'s budget: past it the page goes up unchecked, and is looked at as soon as the day has room', () => {
-  // The upload stamps its due day with Date.now(): the test's clock is the system's too, or the test turns on the calendar (it broke on 2026-12-20).
+describe('the looks pages wait for', () => {
   afterEach(() => { vi.restoreAllMocks(); });
-  it('puts the look off instead of trying it, refuses nothing for the budget, and plays it once there is room, oldest first', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
+  const waiting = async (n: number) => {
+    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock), ids: string[] = [];
     vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    // A day of 100 box seconds: the eyes' share is under one hold, so no look fits today.
-    const env = (perDay: number) => metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: String(perDay) } as never, () => clock.t) as never;
-    const [m, status] = await publishPage(env(100), 'g_1', up(GOOD), fetch, 'person');
-    expect(status).toBe(200);
-    const id = (m as { id: string }).id;
-    expect(b.n.calls).toBe(0);
-    expect((m as { advice: string[] }).advice[0]).toMatch(/^kept without being played first: .*as much as it may today, and plays this page by itself.*change nothing for this/);
-    expect(w.raw.prepare('SELECT unchecked, look_due FROM page_meta WHERE page_id = ?').get(id)).toEqual({ unchecked: 1, look_due: expect.any(Number) });
-    // The same day, still past the budget: nothing reaches the box, and it keeps its place.
-    expect(await lookDue(env(100), 4, clock.t)).toMatchObject({ looked: [], deferred: true });
-    expect(b.n.calls).toBe(0);
-    // The same day, once the day has room (owner 12-21: no waiting for the next UTC day): played once, its gates kept, no longer due or unchecked.
-    clock.t = Date.UTC(2026, 11, 19, 20, 30);
-    const d = await lookDue(env(100_000), 4, clock.t);
-    expect(d).toMatchObject({ looked: [id], left: 0, deferred: false });
+    for (let i = 0; i < n; i++) {
+      const [m] = await publishPage({ DB: w.db, R2: w.R2 } as never, 'g_1', up(GOOD.replace('Front', `Front ${i}`)), fetch, 'person');
+      ids.push((m as { id: string }).id);
+      w.raw.prepare('UPDATE page_meta SET look_due = ? WHERE page_id = ?').run(clock.t += 1000, ids[i]!);
+    }
+    return { w, clock, b, ids };
+  };
+  it('are played by the clock, and their gates kept', async () => {
+    const { w, clock, b, ids } = await waiting(1);
+    expect(await lookDue({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE } as never, 4, clock.t)).toEqual({ looked: ids, left: 0 });
     expect(b.n.loads).toEqual([1, 5]);
-    const row = w.raw.prepare('SELECT unchecked, look_due, gate FROM page_meta WHERE page_id = ?').get(id) as { unchecked: number | null; look_due: number | null; gate: string };
+    const row = w.raw.prepare('SELECT unchecked, look_due, gate FROM page_meta WHERE page_id = ?').get(ids[0]!) as { gate: string };
     expect(row).toMatchObject({ unchecked: null, look_due: null });
     expect(JSON.parse(row.gate)).toMatchObject({ g2: 'pass', g3: 'pass' });
   });
-  it('starts no look past its time in a tick, so the next tick never plays the same pages beside it', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    const ids: string[] = [];
-    for (const n of [1, 2, 3]) {
-      const [m] = await publishPage(metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: '100' } as never, () => clock.t) as never, 'g_1', up(GOOD.replace('Front', `Front ${n}`)), fetch, 'person');
-      ids.push((m as { id: string }).id);
-      clock.t += 1000;
-    }
-    // A box that takes most of the tick's time for each call: the first look runs past it, the others wait.
+  it('start none past the tick\'s time, so the next tick never plays the same pages beside it', async () => {
+    const { w, clock, b, ids } = await waiting(3);
     const slow = { fetch: async (u: string, i: never) => { clock.t += DUE_TICK_MS / 2 + 1; return b.CSIDE.fetch(u, i); } } as unknown as Fetcher;
-    const env = metered({ DB: w.db, R2: w.R2, CSIDE: slow, CSIDE_DAY_SECONDS: '100000' } as never, () => clock.t) as never;
-    const d = await lookDue(env, 12, clock.t);
-    expect(d.looked).toEqual([ids[0]]);
-    expect(d.left).toBe(2);
+    expect(await lookDue({ DB: w.db, R2: w.R2, CSIDE: slow } as never, 12, clock.t)).toEqual({ looked: [ids[0]], left: 2 });
     expect(w.raw.prepare('SELECT count(*) AS n FROM page_meta WHERE look_due IS NOT NULL').get()).toEqual({ n: 2 });
-  });
-  it('a page still past the budget the next day keeps its place', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    const env = metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: '100' } as never, () => clock.t) as never;
-    const [m] = await publishPage(env, 'g_1', up(GOOD), fetch, 'person');
-    const due = (w.raw.prepare('SELECT look_due FROM page_meta WHERE page_id = ?').get((m as { id: string }).id) as { look_due: number }).look_due;
-    clock.t = Date.UTC(2026, 11, 20, 1);
-    expect(await lookDue(env, 4, clock.t)).toMatchObject({ looked: [], deferred: true });
-    expect(w.raw.prepare('SELECT look_due FROM page_meta WHERE page_id = ?').get((m as { id: string }).id)).toEqual({ look_due: due });
-    expect(b.n.calls).toBe(0);
   });
 });
 

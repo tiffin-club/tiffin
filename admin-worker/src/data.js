@@ -217,21 +217,16 @@ export async function beatOf(db, now = Date.now()) {
 }
 
 export const METER_KEY = 'cside:all';
-export const SLEEP_S = 10;
-export const BOX_HOLD_S = 130 + SLEEP_S;
-export const SHARES = { make: 1, keep: 0.08, covers: 0.2, eyes: 0.6, preview: 0.12 };
-const USES = Object.keys(SHARES);
+const USES = ['make', 'keep', 'covers', 'eyes', 'preview'];
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 
-export async function meterOf(db, perDay, now = Date.now()) {
+/** The day's C-Side box seconds, in all and by use. */
+export async function meterOf(db, now = Date.now()) {
   const d = dayOf(now);
   const keys = [METER_KEY, ...USES.map((u) => 'cside:' + u)];
   const rows = (await db.prepare('SELECT key, n FROM spend WHERE day = ? AND key IN (' + keys.map(() => '?').join(', ') + ')').bind(d, ...keys).all()).results ?? [];
   const at = (k) => rows.find((r) => r.key === k)?.n ?? 0;
-  const by = Object.fromEntries(USES.map((u) => [u, at('cside:' + u)]));
-  const used = at(METER_KEY);
-  const limited = [...(used + BOX_HOLD_S > perDay ? ['house'] : []), ...USES.filter((u) => by[u] + BOX_HOLD_S > Math.floor(perDay * SHARES[u]))];
-  return { day: d, perDay, used, by, limited };
+  return { day: d, used: at(METER_KEY), by: Object.fromEntries(USES.map((u) => [u, at('cside:' + u)])) };
 }
 
 /* ---------- Knobs (src/admin/settings.ts) ---------- */
@@ -249,7 +244,6 @@ export const KNOBS = [
   { key: 'tts_micros_per_char', env: 'TTS_MICROS_PER_CHAR', group: 'limits', label: 'Journal voice · micro dollars a character', kind: 'int', min: 1, max: 10_000, dflt: 11 },
   { key: 'tts_month_micros', env: 'TTS_MONTH_MICROS', group: 'limits', label: 'Journal voice · micro dollars a person a month', kind: 'int', min: 0, max: 1_000_000_000, dflt: 5_000_000 },
   { key: 'squirrel_items_max', env: 'SQUIRREL_ITEMS_MAX', group: 'limits', label: 'Journal · items in one issue', kind: 'int', min: 1, max: 60, dflt: 24 },
-  { key: 'cside_day_seconds', env: 'CSIDE_DAY_SECONDS', group: 'limits', label: 'C-Side box seconds a day, the house', kind: 'int', min: 60, max: 86_400, dflt: 0 },
 ];
 const PRODUCTION_ORIGIN = 'https://app.tiffin.club';
 export const isTwin = (env) => Boolean(env?.APP_ORIGIN) && env.APP_ORIGIN !== PRODUCTION_ORIGIN;

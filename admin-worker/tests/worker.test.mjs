@@ -84,7 +84,7 @@ function world(over = {}) {
   raw.prepare("INSERT INTO spend (key, day, n) VALUES ('cside:eyes', ?, 60)").run(day);
 
   const R2 = { get: async (key) => (key === 'appeals/' + SHA + '.txt' ? { text: async () => '<!doctype html><p>appealed upload</p>' } : null) };
-  const env = { DB: db, R2, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ADMIN_EMAILS: OWNER + ',' + SUPPORT, APP_ORIGIN: 'https://staging.tiffin.club', RELEASE: 'abc1234', CSIDE_DAY_SECONDS: '18000', MAKES_PER_DAY: '100', ...over };
+  const env = { DB: db, R2, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ADMIN_EMAILS: OWNER + ',' + SUPPORT, APP_ORIGIN: 'https://staging.tiffin.club', RELEASE: 'abc1234', MAKES_PER_DAY: '100', ...over };
   return { db, raw, env };
 }
 
@@ -286,7 +286,6 @@ describe('the review queues, system and knobs', () => {
     assert.equal(d.beat.ok, true);
     assert.equal(d.beat.code, '');
     assert.equal(d.cside.used, 120);
-    assert.equal(d.cside.perDay, 18000);
     assert.equal(d.cside.by.eyes, 60);
     const top = d.knobs.find((k) => k.key === 'model_top');
     assert.equal(top.value, 'claude-sonnet-5-5');
@@ -379,7 +378,6 @@ describe('one-click acts', () => {
     assert.equal(a.after, JSON.stringify('claude-haiku-5-5'));
     assert.equal((await act(w, { act: 'knob', key: 'makes_per_day', value: 5000 })).status, 400);
     assert.equal((await act(w, { act: 'knob', key: 'nope', value: 1 })).status, 400);
-    assert.equal((await act(w, { act: 'knob', key: 'cside_day_seconds', value: 0 })).status, 400);
     assert.equal((await act(w, { act: 'knob', key: 'model_top', value: null })).status, 200);
     assert.equal(w.raw.prepare("SELECT value FROM settings WHERE key = 'model_top'").get(), undefined);
     a = lastAudit(w);

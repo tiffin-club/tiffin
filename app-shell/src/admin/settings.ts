@@ -22,7 +22,6 @@ export const KNOBS: readonly Knob[] = [
   { key: 'tts_micros_per_char', env: 'TTS_MICROS_PER_CHAR', kind: 'int', min: 1, max: 10_000 },
   { key: 'tts_month_micros', env: 'TTS_MONTH_MICROS', kind: 'int', min: 0, max: 1_000_000_000 },
   { key: 'squirrel_items_max', env: 'SQUIRREL_ITEMS_MAX', kind: 'int', min: 1, max: 60 },
-  { key: 'cside_day_seconds', env: 'CSIDE_DAY_SECONDS', kind: 'int', min: 60, max: 86_400 },
 ];
 
 /** A value as the setting keeps it, or null where it is not one the setting takes. */

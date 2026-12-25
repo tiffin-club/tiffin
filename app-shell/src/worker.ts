@@ -209,8 +209,8 @@ export default {
       if (r?.d && (r.d.shot.length || r.d.failed.length || r.d.down)) console.log(JSON.stringify({ event: 'dark_fronts', ...r.d }));
       if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
     }));
-    // Uploads whose look was put off by the day's C-Side budget are played once the day has room, oldest first (src/page/due.ts).
-    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d && (d.looked.length || d.deferred)) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left, deferred: d.deferred })); }));
+    // Pages that wait for a look are played, oldest first (src/page/due.ts).
+    if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => lookDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
     // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
     // A page 30 days in the Trash is erased (src/page/trash.ts).

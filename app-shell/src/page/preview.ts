@@ -10,7 +10,7 @@ import { polishOf } from '../make/polish.js';
 import { qualityOf, type Quality } from '../make/reads.js';
 import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
-import { roomFor, type MeterEnv } from '../make/meter.js';
+import type { MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
 import { looksADay, spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
@@ -163,7 +163,6 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
-  if (!(await roomFor(env, box))) return { error: 'EYES_SPENT' };
   if (!(await spendLook(env.DB, person, looksADay(env)))) return { error: 'LOOK_LIMIT' };
   const { names, load } = previewLoad(ask), t0 = Date.now();
   let why = '';
@@ -175,11 +174,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
       console.log(JSON.stringify({ level: 'info', event: 'page.preview', ms: Date.now() - t0, frames: seen?.frames.length ?? 0, cut: seen?.cut ?? null, refused: Boolean(seen?.refused) }));
       if (seen) return seen;
       why = o?.error ?? 'no picture';
-    } else {
-      why = `${r.status} ${(await r.text()).slice(0, 160)}`;
-      // Every box has run its seconds for the day (cside/src/index.ts): spent, not slow to answer.
-      if (why.includes('C-Side box budget')) { console.log(JSON.stringify({ level: 'info', event: 'page.preview.spent', why })); return { error: 'EYES_SPENT' }; }
-    }
+    } else why = `${r.status} ${(await r.text()).slice(0, 160)}`;
   } catch (e) { why = e instanceof Error ? e.message.slice(0, 160) : 'no answer'; }
   console.error(JSON.stringify({ level: 'warn', event: 'page.preview.down', ms: Date.now() - t0, why }));
   return { error: 'PREVIEW_DOWN' };

@@ -16,7 +16,7 @@ const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(awai
 type Said = { content: { type: string; text?: string; data?: string }[]; isError?: boolean };
 type Sent = { page: string; files: { name: string }[]; loads: { steps: Record<string, unknown>[]; maxMs: number }[] };
 
-async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | Response, perDay = '18000') {
+async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | Response) {
   const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), sent: Sent[] = [], boxes: string[] = [];
   const bytes = (v: unknown): Uint8Array => (v instanceof Uint8Array ? v : new TextEncoder().encode(String(v)));
   const r2 = {
@@ -29,7 +29,7 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T), Date.now() + 3_600_000);
   const CSIDE = { fetch: async (_: string, init: RequestInit) => { const j = await sentTo(init) as unknown as Sent, b = JSON.stringify(j); sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
-  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, CSIDE_DAY_SECONDS: perDay };
+  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;
   return { raw, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
@@ -102,15 +102,9 @@ describe('preview_page', () => {
     expect(w.sent).toHaveLength(0);
   });
 
-  it('never tells a page unseen as fine: a box that is down, a spent day', async () => {
+  it('never tells a page unseen as fine: a box that is down', async () => {
     const down = await (await world(() => new Response('no', { status: 503 }))).call({ html: HTML });
     expect([down.isError, text(down)]).toEqual([true, expect.stringMatching(/was not seen.*says nothing about the page.*Playwright/s)]);
-    const dry = await (await world(() => Response.json({ error: 'C-Side box budget: ran 3824 of 3600 s today' }, { status: 503 }))).call({ html: HTML });
-    expect([dry.isError, text(dry)]).toEqual([true, expect.stringMatching(/00:00 UTC/)]);
-    const w = await world(answers(), '100');
-    const spent = await w.call({ html: HTML });
-    expect([spent.isError, text(spent)]).toEqual([true, expect.stringMatching(/00:00 UTC.*Playwright/s)]);
-    expect(w.sent).toHaveLength(0);
   });
 
   it('cut short, says so and does not pass what it never measured; an older box\'s finger is no finger', () => {
