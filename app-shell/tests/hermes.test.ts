@@ -89,14 +89,12 @@ describe('the model behind a page Hermes sends (owner 2026-12-24)', () => {
     const b = await json(w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(madeBlock('gpt-6.2', 'auto'), '<p>y</p>') }));
     expect(madeOf(w, b.page)).toEqual({ source: 'hermes', models: '["gpt-6.2"]', thinking: '["auto"]' });
   });
-  it('is required: a page that says neither, "unknown" or Hermes is kept back with the fix, and nothing is kept', async () => {
+  it('holds back no page that says neither, "unknown" or Hermes: it goes up naming no model', async () => {
     const w = await world(), { token } = await paired(w);
-    for (const head of ['', madeBlock('unknown', 'unknown'), madeBlock('Hermes', 'high')]) {
-      const r = await w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(head) });
-      expect(r.status).toBe(422);
-      expect(await r.json()).toMatchObject({ error: 'MADE_UNSAID', fix: [expect.stringMatching(/tiffin-made-with.*never a guess/s)] });
+    for (const [i, head] of ['', madeBlock('unknown', 'unknown'), madeBlock('Hermes', 'high')].entries()) {
+      const r = await json(w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(head, `<p>${i}</p>`) }));
+      expect(madeOf(w, r.page)).toEqual({ source: 'hermes', models: '[]', thinking: null });
     }
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
 });
 

@@ -29,19 +29,19 @@ export function modelName(said: string): string | null {
 }
 
 /** A thinking level as a reader reads it. */
-const levelName = (said: string): string => (/^unknown$/i.test(said) ? 'unknown' : /^x[- ]?high$/i.test(said) ? 'Extra high' : cap(said));
+const levelName = (said: string): string => (/^x[- ]?high$/i.test(said) ? 'Extra high' : cap(said));
 
 /**
  * What a page was made with: each model by name, once, the one that made it first, with the thinking level said with it
- * ("Claude Opus 5.6 · Thinking High"). A model its agent said it did not know is said so; none where nothing was stated.
+ * ("Claude Opus 5.6 · Thinking High"). What its agent did not know, or did not say, is not shown.
  */
 export function madeWith(models: readonly string[], thinking: readonly (string | null)[] = []): string[] {
   const by = new Map<string, Set<string>>();
   models.forEach((m, i) => {
-    const name = modelName(m) ?? (/^unknown$/i.test(m) ? 'Unknown model' : null);
+    const name = modelName(m);
     if (name === null) return;
     const levels = by.get(name) ?? by.set(name, new Set()).get(name)!;
-    if (thinking[i]) levels.add(levelName(thinking[i]!));
+    if (thinking[i] && !/^unknown$/i.test(thinking[i]!)) levels.add(levelName(thinking[i]!));
   });
   return [...by].map(([name, levels]) => (levels.size ? `${name} · Thinking ${[...levels].join(', ')}` : name));
 }
