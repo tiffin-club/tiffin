@@ -32,6 +32,8 @@ import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
+import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
+import { NOTHING, type Shown } from './phone.js';
 import { RemixAsk } from './RemixAsk.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
@@ -718,11 +720,13 @@ export function App(): JSX.Element {
   // The camera over it (Camera.tsx), where the page on stage says how it can be looked at; 'going', the work runs meanwhile.
   const [camera, setCamera] = useState<'held' | 'going' | null>(null), [lens, setLens] = useState<{ id: string; lens: Lens | null } | null>(null), lensNow = lens && lens.id === page?.id ? lens.lens : null;
   /** The page its maker is asked about: whether others may remix it. */
+  /** What the page in Focus asks of the phone, and what it has (phone.ts). The ask covers nothing: the page plays on. */
+  const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
   const [askRemix, setAskRemix] = useState<string | null>(null);
   const shutAsk = useCallback(() => setAskRemix(null), []);
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || askRemix) || sheetOf;
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || askRemix || phone.ask) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -951,7 +955,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={stage === 'pushed' || Boolean(maker || likeFor || askRemix) || sheetOf || clip} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={stage === 'pushed' || Boolean(maker || likeFor || askRemix) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -986,6 +990,7 @@ export function App(): JSX.Element {
         onMore={() => setMore(true)} arrive={tap} />}
       {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
       {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
+      {focus && page && !closed && !paused && <PhoneLit key={page.id} on={phone.on} onStop={(of) => turner.current?.phone.stop(of)} />}
       <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => (focus ? setFocused(null) : setReel(null))}><i><Close /></i></button>
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}
@@ -1023,6 +1028,7 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
+    {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
     {askRemix && <RemixAsk onAllow={() => void api.allowRemix(askRemix, true).catch(() => notify({ title: 'That did not go through' }))} onClose={shutAsk} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />

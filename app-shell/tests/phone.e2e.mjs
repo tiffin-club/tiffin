@@ -19,7 +19,7 @@ const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[da
 const browser = await chromium.launch();
 
 async function phone(sheet = 'sent') {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write', 'geolocation'], geolocation: { latitude: 37.77493, longitude: -122.41942, accuracy: 6 }, colorScheme: 'dark' });
   // This browser has no share sheet: a stand-in for it, which wants a tap and a picture as the real one does, and answers `sheet`.
   await ctx.addInitScript((sheet) => {
     window.__shared = []; window.__felt = [];
@@ -34,11 +34,14 @@ async function phone(sheet = 'sent') {
   // Every lock the app's own window takes, as the browser gives it.
   await ctx.addInitScript(() => {
     if (window !== top) return;
+    // And every watch of where the person is that it holds.
+    const g = navigator.geolocation, watch = g.watchPosition.bind(g), clear = g.clearWatch.bind(g); window.__watches = new Set();
+    g.watchPosition = (...a) => { const id = watch(...a); window.__watches.add(id); return id; }; g.clearWatch = (id) => { window.__watches.delete(id); clear(id); };
     const ask = navigator.wakeLock.request.bind(navigator.wakeLock); window.__locks = [];
     navigator.wakeLock.request = async (t) => { const l = await ask(t); window.__locks.push(l); return l; };
   });
   let quiet = false;
-  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [['pg_dev', 'What the phone has'], ['pg_none', 'Asks for nothing']].map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#14261F', likes: 0 })) } }));
+  await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [['pg_dev', 'What the phone has'], ['pg_none', 'Asks for nothing']].map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#14261F', likes: 0, changed: 1798175970607 })) } }));
   await ctx.route(new RegExp('^' + BASE + '/play/pg_(dev|none)(\\?.*)?$'), (r) => r.fulfill({
     body: readFileSync(new URL('./fixtures/pages/phone.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace("if (tiffin.supports('wakeLock'))", (m) => (quiet ? 'if (false)' : m)),
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX },
@@ -49,6 +52,8 @@ async function phone(sheet = 'sent') {
   const frame = async (q) => { await app.locator(q).first().waitFor({ timeout: 10000 }); return (await app.locator(q).first().elementHandle()).contentFrame(); };
   return {
     ctx, app, tap: (x, y) => hold(x, y, 60),
+    /** A finger on one of the page's or the app's own buttons. */
+    async press(f, q) { const b = await (await f.locator(q).elementHandle()).boundingBox(); await hold(b.x + b.width / 2, b.y + b.height / 2, 60); await app.waitForTimeout(350); },
     /** From its next load on, the page asks for no lock. */
     quiet() { quiet = true; },
     /** From the Lounge's reel, by the slow press: Focus takes the work's own frame. */
@@ -68,11 +73,12 @@ const shot = async (app, name) => { if (process.env.SHOTS) await app.screenshot(
 
 try {
   await up();
+  const held = async () => {
   for (const way of ['card', 'link']) {
     const p = await phone(), f = await p[way]('pg_dev'), is = async (n, when) => { const got = await on(p.app); if (got !== n) fail(`${way}: ${got} screen locks ${when}, not ${n}`); };
     // 1. The page is told what is there; the lock it asked for before Focus is real in it.
     const has = await f.evaluate(() => window.__has);
-    if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
+    if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || !has.geolocation || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
     await is(1, 'in Focus'); await shot(p.app, `${way}-1-kept-on`);
     // 2. Under the pause menu there is none, and it comes back by itself.
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is(0, 'under the pause menu');
@@ -92,6 +98,8 @@ try {
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
+  };
+  const anew = async () => {
   // 6. A page that loads itself again without asking keeps nothing on, and a link's sheet over it takes the lock till it is closed.
   {
     const p = await phone(), f = await p.link('pg_dev');
@@ -102,6 +110,8 @@ try {
     p.quiet(); await f.evaluate(() => { location.reload(); }).catch(() => {}); await p.app.waitForTimeout(1500); if (await on(p.app) !== 0) fail('a page loaded again kept the lock of the one before');
     await p.ctx.close();
   }
+  };
+  const felt = async () => {
   // 7. A buzz is the app's to play, held short, and it stops as the menu opens; the frame's own never sounds.
   {
     const p = await phone(), f = await p.link('pg_dev'); await p.app.evaluate(() => { window.__felt.length = 0; });
@@ -111,6 +121,8 @@ try {
     if (felt !== '[[[200,900,50],[0]],[]]') fail(`the hand felt ${felt}`);
     await p.ctx.close();
   }
+  };
+  const given = async () => {
   // 8. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
   for (const [sheet, answer] of [['sent', 'share done'], ['closed', 'share AbortError']]) {
     const p = await phone(sheet), f = await p.link('pg_dev');
@@ -128,6 +140,39 @@ try {
     }
     await p.ctx.close();
   }
+  };
+  // 9. Where the person is: asked by the app for this page, lit while it has it, gone under a menu, taken back by a tap.
+  const where = async () => {
+    const p = await phone(), at = (f) => f.evaluate(() => window.__at), watches = () => p.app.evaluate(() => window.__watches.size), ask = p.app.locator('.phone-ask'), lit = p.app.locator('.phone-lit button');
+    let f = await p.link('pg_dev'); if (await ask.count()) fail('the page was asked for before it asked');
+    await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }); await shot(p.app, 'where-1-asked');
+    if (await watches()) fail('the phone was asked where it is before the person');
+    // A finger still playing the page is no yes.
+    await p.app.reload(); f = await p.link('pg_dev'); await f.evaluate(() => document.getElementById('near').click()); await ask.waitFor({ timeout: 2000 }); await p.app.locator('.phone-ask .pf-yes').click({ force: true, noWaitAfter: true }); await p.app.waitForTimeout(100);
+    if (!(await ask.count()) || await watches()) fail('a press as the ask came up answered it');
+    await p.app.waitForTimeout(700); await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(400);
+    if (await ask.count() || await watches() !== 1 || JSON.stringify(await at(f)) !== '[[37.77,-122.42,1000]]') fail(`after a yes the page has ${JSON.stringify(await at(f))}`);
+    if (await lit.count() !== 1) fail('nothing says that the page knows where the person is'); await shot(p.app, 'where-2-lit');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); if (await watches() || await lit.count()) fail('the phone was still asked under the pause menu');
+    if (await p.app.locator('.phone-ask').count()) fail('the ask is still there');
+    await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(400); if (await watches() !== 1) fail('it did not go on after the pause');
+    // The very spot is asked for on its own, and one Escape is a no to it and to nothing else.
+    await p.press(f, '#exact'); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(700); await shot(p.app, 'where-3-exact'); await p.app.keyboard.press('Escape'); await ask.waitFor({ state: 'detached', timeout: 2000 }); await p.app.waitForTimeout(200);
+    if ((await at(f)).at(-1) !== 1 || await p.app.locator('.pause').count() || await watches() !== 1) fail('Escape did not say no to the ask alone');
+    // The yes is kept for this page on this device; taken back, it is asked again.
+    f = await p.link('pg_dev'); await p.press(f, '#near'); if (await ask.count() || await watches() !== 1) fail('a yes was not kept');
+    await p.press(p.app, '.phone-lit button'); if (await watches() || await lit.count() || (await at(f)).at(-1) !== 1) fail('a tap on the mark did not take it back');
+    f = await p.link('pg_dev'); await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }).catch(() => fail('what was taken back was not asked again'));
+    f = await p.link('pg_none'); if (await ask.count()) fail('the ask outlived its page');
+    // As it looks by day, and with the app's marks called up beside it.
+    if (process.env.SHOTS) {
+      await p.app.evaluate(() => localStorage.setItem('tiffin.look', 'light')); f = await p.link('pg_dev'); await p.press(f, '#near'); await ask.waitFor(); await p.app.waitForTimeout(700); await shot(p.app, 'where-4-light');
+      await p.press(p.app, '.phone-ask .pf-yes'); await p.app.locator('.focus-more').click({ force: true }); await p.app.waitForTimeout(500); await shot(p.app, 'where-5-beside');
+    }
+    await p.ctx.close();
+  };
+  // Each on a phone of its own, two at a time.
+  await Promise.all([held().then(where), given().then(felt).then(anew)]);
   console.log('phone e2e ok');
 } finally {
   await browser.close();

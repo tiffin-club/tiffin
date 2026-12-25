@@ -1181,6 +1181,7 @@
     wakeLock: !!navigator.wakeLock,
     share: typeof navigator.share === "function",
     vibrate: typeof navigator.vibrate === "function",
+    geolocation: !!navigator.geolocation,
     clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
   };
   function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
@@ -1283,6 +1284,46 @@
       if (kept.push(s) === 1) tell();
       return Promise.resolve(s);
     } } });
+  })();
+  // Where the person is, by the browser's own names: 'near' as it comes, 'exact' where the page asks for high accuracy. The app asks the
+  // person once for this page (web/src/PhoneAsk.tsx), and hears the phone while anyone here still waits or watches. A time limit runs from their yes.
+  if (has.geolocation) (function() {
+    var asks = [], ids = 0, live = {}, last = {};
+    function some(k) { return asks.some(function(a) { return a.of === k; }); }
+    function tell(k) { if (!some(k)) live[k] = last[k] = null; if (focused) say({ tiffin: "device", doc: DOC, of: k, on: some(k) }); }
+    function drop(a) { var i = asks.indexOf(a); if (i < 0) return; clearTimeout(a.timer); asks.splice(i, 1); if (!some(a.of)) tell(a.of); }
+    function fixed(a, p) { if (asks.indexOf(a) < 0) return; if (a.once) drop(a); a.yes(p); }
+    function failed(a, code) {
+      if (a.once) drop(a);
+      if (a.no) a.no({ code: code, message: ["", "User denied Geolocation", "Position unavailable", "Timeout expired"][code], PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    }
+    function arm(a) { clearTimeout(a.timer); if (a.once && a.ms >= 0 && a.ms < Infinity) a.timer = setTimeout(function() { if (asks.indexOf(a) >= 0) failed(a, 3); }, a.ms); }
+    function ask(yes, no, o, once) {
+      if (typeof yes !== "function") throw new TypeError("The callback provided as parameter 1 is not a function");
+      var k = o && o.enableHighAccuracy === true ? "exact" : "near", first = !some(k);
+      var a = { id: ++ids, of: k, yes: yes, no: typeof no === "function" ? no : null, once: once, ms: o && o.timeout !== undefined ? Number(o.timeout) : Infinity };
+      asks.push(a);
+      if (first) tell(k);
+      // Somewhere they still are is not told again by itself.
+      else if (last[k]) setTimeout(function() { if (last[k]) fixed(a, last[k]); });
+      else if (live[k]) arm(a);
+      return a.id;
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data, k = e.source === parent && d && (d.of === "near" || d.of === "exact") && d.tiffin === "device" && d.of;
+      if (e.source === parent && d && d.tiffin === "inside" && d.on === true) ["near", "exact"].forEach(function(x) { if (some(x)) tell(x); });
+      if (!k) return;
+      var mine = asks.filter(function(a) { return a.of === k; });
+      if (d.on === true) { live[k] = true; mine.forEach(arm); }
+      else if (d.off === true) { mine.forEach(function(a) { clearTimeout(a.timer); }); asks = asks.filter(function(a) { return a.of !== k; }); live[k] = last[k] = null; mine.forEach(function(a) { failed(a, 1); }); }
+      else if (d.fix) { last[k] = d.fix; mine.forEach(function(a) { fixed(a, d.fix); }); }
+      else if (d.error) mine.forEach(function(a) { failed(a, d.error); });
+    });
+    Object.defineProperty(navigator, "geolocation", { configurable: true, enumerable: true, value: {
+      getCurrentPosition: function(yes, no, o) { ask(yes, no, o, true); },
+      watchPosition: function(yes, no, o) { return ask(yes, no, o, false); },
+      clearWatch: function(id) { asks.slice().forEach(function(a) { if (a.id === id && !a.once) drop(a); }); }
+    } });
   })();
   // Sensors: a frame with no origin is given none, so the app hears them and sends them here (web/src/sensors.ts), in Focus and
   // while the page listens: {tiffin:'sensors', want, ask} says which it listens for, {tiffin:'sensor', kind, v} is one reading. The

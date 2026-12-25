@@ -11,13 +11,14 @@
   #lamp[data-on] { background: #FFE3B0; }
   button { position: absolute; bottom: max(24px, var(--tf-safe-bottom, 150px)); width: 120px; height: 56px; border: 0; border-radius: 28px; background: #F7F5EF; color: #14261F; font: 600 17px system-ui; }
   #share { left: 24px; } #copy { right: 24px; }
+  #near, #exact { bottom: calc(max(24px, var(--tf-safe-bottom, 150px)) + 72px); } #near { left: 24px; } #exact { right: 24px; }
 </style>
 </head>
 <body>
-<div id="lamp"></div><button id="share" type="button">Share</button><button id="copy" type="button">Copy</button>
+<div id="lamp"></div><button id="share" type="button">Share</button><button id="copy" type="button">Copy</button><button id="near" type="button">Near me</button><button id="exact" type="button">Walk</button>
 <script>
   // As pages out there have it: the browser's own names, asked for where the page is told they are there.
-  window.__has = {}; ['wakeLock', 'sensors', 'share', 'clipboard', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
+  window.__has = {}; ['wakeLock', 'sensors', 'share', 'clipboard', 'geolocation', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
   var lamp = document.getElementById('lamp');
   if (tiffin.supports('wakeLock')) navigator.wakeLock.request('screen').then(function (s) {
     window.__lock = s; lamp.dataset.on = '';
@@ -34,6 +35,10 @@
     });
   };
   document.getElementById('copy').onclick = function () { var s = said('copy'); navigator.clipboard.writeText('42 points').then(s[0], s[1]); };
+  // Where the person is: a town's weather is content with roughly, a walk is not.
+  window.__at = [];
+  function where(exact) { return function () { navigator.geolocation.watchPosition(function (p) { __at.push([p.coords.latitude, p.coords.longitude, p.coords.accuracy]); }, function (e) { __at.push(e.code); }, { enableHighAccuracy: exact }); }; }
+  document.getElementById('near').onclick = where(false); document.getElementById('exact').onclick = where(true);
 </script>
 </body>
 </html>
