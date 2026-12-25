@@ -5,6 +5,7 @@ import { filesAt, type LinkEnv } from './link.js';
 import { nextFile, nextFiles, nextOf } from './next.js';
 import { fileOf } from './paths.js';
 import { kindOf, liftInline, rooted, type Row } from './bundle.js';
+import { bytesOf, type Version } from './versions.js';
 
 /*
  * A page read back by its owner's agent, to change it (owner 2026-12-21: an agent could change a page another model made,
@@ -31,11 +32,13 @@ export interface Source {
   what: string; text: string; from: number; to: number; of: number;
 }
 
+// Who made it is said anew by whoever changes it: the block is not handed on (meta.ts MADE_BLOCK).
+const handed = (html: string): string => liftInline(rooted(html)).html.replace(MADE_BLOCK, '');
+
 /** The page's html as update_page takes it back. */
 export async function sourceHtml(r2: R2Bucket, id: string, next: string | null = null): Promise<string | null> {
   const o = (await nextFile(r2, id, next, 'sent.html')) ?? (await nextFile(r2, id, next, 'index.html'));
-  // Who made it is said anew by whoever changes it: the block is not handed on (meta.ts MADE_BLOCK).
-  return o ? liftInline(rooted(await o.text())).html.replace(MADE_BLOCK, '') : null;
+  return o ? handed(await o.text()) : null;
 }
 
 const readable = (type: string | null): boolean => !!type && (/^text\//.test(type) || /(?:json|xml|javascript)$/.test(type));
@@ -83,6 +86,23 @@ export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin
   if (!piece) return { error: 'BAD_OFFSET' };
   const files = await nextFiles(env.R2, row.id, next);
   return { title: row.title, url: at + SOURCE_FILE, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', ...piece };
+}
+
+/**
+ * The same of one version (node.ts), from what its history keeps: its html, a text file or its data as they then were, and
+ * which of its files are the page's still. No address serves it: only the page as it is now has one.
+ */
+export async function versionSource(env: Env, id: string, v: Version, now: Version, file?: string, offset = 0): Promise<Pick<Source, 'what' | 'text' | 'from' | 'to' | 'of'> & { files: { path: string; same: boolean }[] } | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' | 'VERSION_GONE' }> {
+  if (await childHeld(env.DB, id)) return { error: 'NOT_FOUND' };
+  const path = file && file !== DATA ? fileOf(file) : null, named = path ? v.files[path] : undefined;
+  if (file && file !== DATA && !named) return { error: 'NO_FILE' };
+  if (named && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
+  const o = named ? await bytesOf(env.R2, id, `assets/${path}`, named, now)
+    : file ? v.data && await env.R2.get(`pages/${id}/data/${v.data}.json`)
+    : await bytesOf(env.R2, id, v.sent ? 'sent.html' : 'index.html', v.sent ?? v.html, now);
+  if (!o && !(file === DATA && !v.data)) return { error: 'VERSION_GONE' };
+  const read = o ? new TextDecoder().decode(await o.arrayBuffer()) : 'null', piece = pieceOf(file ? read : handed(read), offset);
+  return piece ? { files: Object.entries(v.files).map(([p, f]) => ({ path: p, same: now.files[p] === f })), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
 }
 
 /** Where the html is served whole, as text, under the page's own files address (bundle.ts). No file of a page is .html. */
