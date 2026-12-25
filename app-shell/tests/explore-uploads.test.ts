@@ -168,7 +168,8 @@ describe('a copied Explore page publishes whole', () => {
 describe('the connector says where it publishes', () => {
   it('names staging as a test twin, and production plainly', () => {
     expect(placeLine('https://staging.tiffin.club')).toMatch(/^This connector publishes to staging\.tiffin\.club, tiffin's staging twin/);
-    expect(titleOf('https://staging.tiffin.club')).toBe('tiffin staging (staging.tiffin.club)');
+    expect(titleOf('https://staging.tiffin.club')).toBe('tiffin staging');
+    expect(titleOf('https://hermes.tiffin.club')).toBe('tiffin hermes');
     expect(placeLine('https://app.tiffin.club')).toBe('This connector publishes to app.tiffin.club. ');
     expect(titleOf('https://app.tiffin.club')).toBe('tiffin');
   });
