@@ -1172,6 +1172,78 @@
     x.code = code;
     return x;
   }
+  // Sensors: a frame with no origin is given none, so the app hears them and sends them here (web/src/sensors.ts), in Focus and
+  // while the page listens: {tiffin:'sensors', want, ask} says which it listens for, {tiffin:'sensor', kind, v} is one reading. The
+  // page gets the standard events, by a listener or by on<event>, and where the browser asks the person first (an iPhone), its
+  // own requestPermission is answered by the app. A page that listens and never asks is asked for on a tap in it.
+  (function() {
+    var MAKES = { deviceorientation: "DeviceOrientationEvent", devicemotion: "DeviceMotionEvent" }, TYPES = Object.keys(MAKES);
+    var lists = { deviceorientation: [], devicemotion: [] }, asking = [], state = "ask", asks = false, add = EventTarget.prototype.addEventListener, remove = EventTarget.prototype.removeEventListener;
+    function want() { return TYPES.filter(function(t) { return lists[t].length; }).map(function(t) { return t.slice(6); }); }
+    function tell(ask) { if (focused) say({ tiffin: "sensors", want: want(), ask: ask === true }); }
+    function ours(el, t, f) { return typeof t === "string" && Object.prototype.hasOwnProperty.call(lists, t) && f && (el == null || el === window); }
+    function caught(o) { return o === true || !!(o && o.capture); }
+    function drop(t, f, c) {
+      var n = lists[t].length;
+      lists[t] = lists[t].filter(function(l) { return l.f !== f || l.c !== c; });
+      if (n && !lists[t].length) tell();
+    }
+    EventTarget.prototype.addEventListener = function(t, f, o) {
+      add.call(this, t, f, o);
+      if (!ours(this, t, f)) return;
+      var c = caught(o), sig = o && o.signal;
+      if ((sig && sig.aborted) || lists[t].some(function(l) { return l.f === f && l.c === c; })) return;
+      if (sig) ADD.call(sig, "abort", function() { drop(t, f, c); });
+      if (lists[t].push({ f: f, c: c, once: !!(o && o.once) }) === 1) tell();
+    };
+    EventTarget.prototype.removeEventListener = function(t, f, o) {
+      remove.call(this, t, f, o);
+      if (ours(this, t, f)) drop(t, f, caught(o));
+    };
+    TYPES.forEach(function(t) {
+      var on = "on" + t, C = window[MAKES[t]], f = null;
+      function run(e) { return f.call(window, e); }
+      if (on in window) Object.defineProperty(window, on, { configurable: true, enumerable: true, get: function() { return f; }, set: function(v) {
+        var was = f;
+        f = typeof v === "function" ? v : null;
+        if (f && !was) window.addEventListener(t, run);
+        else if (was && !f) window.removeEventListener(t, run);
+      } });
+      if (!C || typeof C.requestPermission !== "function") return;
+      asks = true;
+      Object.defineProperty(C, "requestPermission", { configurable: true, writable: true, value: function() {
+        return new Promise(function(ok, no) {
+          if (state !== "ask") return ok(state);
+          asking.push([ok, no]);
+          if (focused) tell(true);
+          else answer("ask");
+        });
+      } });
+    });
+    function answer(s) {
+      var q = asking;
+      state = s;
+      asking = [];
+      q.forEach(function(a) { if (s === "ask") a[1](new DOMException("Requesting device access requires a user gesture to prompt", "NotAllowedError")); else a[0](s); });
+    }
+    if (asks) ["touchend", "click"].forEach(function(k) {
+      ADD.call(window, k, function(e) { if (e.isTrusted && focused && state === "ask" && want().length) tell(true); }, true);
+    });
+    ADD.call(window, "message", function(e) {
+      var d = e.data;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) tell();
+      else if (d.tiffin === "sensors" && /^(ask|granted|denied)$/.test(d.state)) answer(d.state);
+      else if (d.tiffin === "sensor" && focused && d.v && ours(null, "device" + d.kind, true)) {
+        // Not every browser lets a script make one of these: an event of the name, with its values on it, is one to the page.
+        var t = "device" + d.kind, ev = new Event(t), C = window[MAKES[t]];
+        if (C) Object.setPrototypeOf(ev, C.prototype);
+        Object.keys(d.v).forEach(function(k) { Object.defineProperty(ev, k, { value: d.v[k], enumerable: true }); });
+        dispatchEvent(ev);
+        lists[t].filter(function(l) { return l.once; }).forEach(function(l) { drop(t, l.f, l.c); });
+      }
+    });
+  })();
   // Whether the page is on the stage now ({tiffin:'stage', on} from the app): window.tiffinOnStage, and 'tiffinstage' {on}.
   // A page keeps what it would save until it is. The bridge answers nothing itself: the app does.
   ADD.call(window, "message", function(e) {
