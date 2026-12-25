@@ -55,8 +55,8 @@ export function inFocusBox(html: string): string {
   const head = html.match(/<head[^>]*>/i);
   return head?.index !== undefined ? html.slice(0, head.index + head[0].length) + css + html.slice(head.index + head[0].length) : css + html;
 }
-/** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
-export const COVER_MS = 90_000;
+/** A box asleep wakes in up to WAKES_MS (cside/src/index.ts), then plays the page: about fifteen seconds, far longer for heavy 3D. Under what the pool lets a load take (cside/src/pool.ts LOAD_MS). */
+export const COVER_MS = 120_000;
 
 /** The page's own files as the look takes them, each read from R2 only as it is sent; pictures the look made are not the page's. */
 export async function filesOf(r2: R2Bucket, id: string, /** With a change's own files over the page's (src/page/next.ts). */ next: string | null = null): Promise<(LookFile & { read: () => Promise<Uint8Array> })[]> {

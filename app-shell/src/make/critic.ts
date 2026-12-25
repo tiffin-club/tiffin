@@ -26,6 +26,8 @@ export const CRITIC_ROUNDS = 2;
  * heaviest 3D look took 65 s on the box's size (2 vCPU), and a box may wait 30 s to start (2026-12-19: at 75 s the
  * look of a 3D page still ran over on staging). */
 export const CSIDE_MS = 120_000;
+/** What a box asleep may take to wake, left out of the time a page is given. */
+export const WAKES_MS = 40_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. Two looks and a fix. */
 export const LOOK_BUDGET_MS = 300_000;
 /** What a fix may run past the budget it started inside. */
@@ -404,9 +406,10 @@ export const coverOf = (...shots: unknown[]): string | null =>
  * (src/page/covers.ts). The first screen at 1.5 s, as sightOf sees the front: at 6 s a page that tells its story in time can
  * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
  * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
+ * The page is given all but the box's waking of `ms`: a heavy one that only got as far as its first screen gives that one.
  */
 export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS): Promise<string | null> {
-  const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }, ms);
+  const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT], maxMs: ms - WAKES_MS }, ms);
   return o ? coverOf(o[1], o[3]) : null;
 }
 
