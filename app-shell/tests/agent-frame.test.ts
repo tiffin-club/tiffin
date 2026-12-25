@@ -3,9 +3,11 @@ import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
 import { BEGIN, GRAMMAR, PHILOSOPHY } from '../src/connector/grammar.js';
 import { mcp } from '../src/connector/mcp.js';
+import { skillText } from '../src/connector/skill.js';
 import { BOUNDARY } from '../src/make/boundary.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
+import { WHOLE } from '../src/make/lean.js';
 import { FORMAT, LINKS } from '../src/make/magazine.js';
 import { PLAY } from '../src/make/safe.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
@@ -59,6 +61,14 @@ describe('the agent is asked for its best of today, and told only the frame', ()
   it('the grammar is stamped, and an answer read from it carries the same stamp', () => {
     expect(GRAMMAR).toMatch(/^[0-9a-f]{8}$/);
     for (const kind of ['frame', 'quality'] as const) expect(capabilitiesFor('a page', kind, false).grammar).toBe(GRAMMAR);
+  });
+  // Owner 12-25: the frame still told an agent to read the insets, and its game stood to the left of a strip kept for the rail.
+  it('that the whole width is the page\'s, and nowhere of the insets: the frame, every tool\'s own text, the skill, the start', async () => {
+    const at = 'https://staging.tiffin.club', tools = (await said(at, undefined, 'tools/list')).tools as { name: string; description: string }[];
+    expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['publish_page', 'update_page', 'preview_page', 'find_capabilities']));
+    for (const text of [JSON.stringify(FRAME), JSON.stringify(tools), skillText(at), String((await said(at, undefined, 'initialize')).instructions)]) expect(text).not.toMatch(/tf-safe|tf-top|safe box|\binsets?\b/i);
+    for (const text of [FRAME.holds.app, tools.find((t) => t.name === 'publish_page')!.description]) expect(text.split(WHOLE)).toHaveLength(2);
+    expect(WHOLE).toMatch(/whole width.*no room.*composition asks otherwise/);
   });
   it('in publish_page, with what refuses a page and where the app ends, before the cut', async () => {
     const tools = (await said('https://staging.tiffin.club', undefined, 'tools/list')).tools as { name: string; description: string }[];

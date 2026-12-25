@@ -2,7 +2,7 @@
  * No rule keeps a page's words or controls out of a box any more (owner 12-19, docs/INTERACTION_SPEC.md §1): out of Focus the
  * app draws the page as a card below its header and the page is looked at, not played; in Focus it has the whole screen.
  * The app still tells the page what lies over it (--tf-safe-*, web/src/safe.ts) for pages made before; no call that makes a
- * page asks for it. A constant of this repository.
+ * page asks for it, and every one says the whole width is the page's (WHOLE, src/make/lean.ts). A constant of this repository.
  */
 
 /** The page played with the hands says so, so the app can offer it the whole screen (web/src/safe.ts, the bridge's 'play'). */

@@ -43,6 +43,7 @@
  * How the words read, measured for the quiet return (src/make/polish.ts) and never blocking (past the cap of 12):
  * - WORD_BROKEN: two or more Korean words cut over two lines (원/본), where nothing keeps a word whole.
  * - TEXT_WALL: TEXT_WALL characters of words or more in one screen.
+ * - LEANS_LEFT: on a phone, all of the page stands to the left beside an empty strip down its right side (src/make/lean.ts).
  *
  * What the person is sent to instead of the work (owner 12-21, Exploded View on an iPhone). Never kept:
  * - ELSEWHERE: words on top of the screen (a shadow root's included; the work laid out under a cover is not read) that
@@ -53,6 +54,7 @@
  */
 
 import { CHROME } from './boundary.js';
+import { LEAN } from './lean.js';
 
 /** Characters of words on one screen past which the face reads as a wall of text (TEXT_WALL): 24 labeled pages, 12-21 (too much text: 512 to 635; rated 7/10: 390). */
 export const TEXT_WALL = 480;
@@ -234,4 +236,5 @@ ${CHROME}
     var box=by;if(!by.shadowRoot){box=null;for(var x=by;x&&x!==document.body&&x!==document.documentElement;x=x.parentElement){if(/^(fixed|absolute)$/.test(getComputedStyle(x).position)){box=x;break}}}
     var held=0;if(box)for(var sy=1;sy<=7;sy++)for(var sx=1;sx<=3;sx++){var hit=document.elementFromPoint(W*sx/4,H*sy/8);if(hit&&(hit===box||box.contains(hit))&&!/^(CANVAS|VIDEO|IMG|SVG|IFRAME|PICTURE)$/i.test(hit.tagName))held++}
     if(held>=12)out.push({kind:'ELSEWHERE',selector:name(box,''),px:'"'+said.slice(go.index,go.index+110).trim()+'" over the screen',css:''})}
+${LEAN}
   return out})(${JSON.stringify(face)})`;

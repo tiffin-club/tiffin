@@ -19,6 +19,7 @@ tiffin.club is the platform. A page is content inside it. They never take each o
   - Back and Next, or arrows at the left and right sides;
   - a small blurred glass control, or `.tk-glass` behind a control (named `GLASS`);
   - words that tell how to use the app (swipe, tap Next, how to read).
+- **The width is the page's:** `BOUNDARY` says so (`WHOLE`, `app-shell/src/make/lean.ts`), and a phone page that stands to the left beside an empty strip is named (`LEANS_LEFT`) and sent back to its agent once, never refused.
 - **Refused:** only `GLASS`, the app's own material, is never kept (`make/critic.ts` `NEVER_KEPT`), on the full look and on the smoke: a page that wears it passes for tiffin. The builder gets one repair line, and a page that still wears it is not published.
 - **Advised (decision D3, 2026-12-19, `POLICY_CHANGELOG.md`):** a page's own bar, ✕, dots, arrows, count or how-to words are told to its maker and kept. An upload opens in Focus, where the app's chrome steps back and every touch is the page's, so a game's or a tool's own bar and arrows do not stand over the app's. The rule above (the app draws its chrome, a page draws its subject) still holds; Focus is how the two stay apart for an upload.
 - **Held:** `app-shell/tests/boundary.test.ts`.
