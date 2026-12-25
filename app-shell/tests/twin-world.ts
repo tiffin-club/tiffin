@@ -28,11 +28,11 @@ export function bucket() {
 
 export interface Told { text: string; error: boolean; structured?: Record<string, unknown> }
 
-/** Two people, p1 and p2, signed in on both hosts, each with an app allowed on both (a token is its host's own). */
-export async function twinWorld(extra: Partial<Env> = {}) {
+/** Two people, p1 and p2 (or those named), signed in on both hosts, each with an app allowed on both (a token is its host's own). */
+export async function twinWorld(extra: Partial<Env> = {}, people: readonly string[] = ['p1', 'p2']) {
   const { db, raw } = d1(), store = bucket(), later = Date.now() + 86_400_000;
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
-  for (const p of ['p1', 'p2']) {
+  for (const p of people) {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES (?, ?, ?, '', 0, 1)").run(p, p + '@x', p);
     raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha256(`sess-${p}`.padEnd(32, '0')), p, later);
     for (const at of ['staging', 'hermes'] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, audience) VALUES (?, 'access', ?, 'c_1', ?, ?)").run(sha256(`tok-${at}-${p}`.padEnd(32, '0')), p, later, HOSTS[at]);

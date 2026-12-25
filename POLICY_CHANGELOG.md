@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a work made from one made from it is no copy
+
+**Why.** A work its maker allows to be made from can be made from again, by someone else, and so on down the line. Only
+the first hand was known as such: the second was sent back as a near copy of the work it all began with.
+
+**What changes.** Every work of one line (`pages.remixed_from`, one after another, to the first) is known as such by the
+near-copy check (`app-shell/src/page/origin.ts` `seedOf`). Each still needs the yes of the maker it is made from.
+
+**Effect.** For what is uploaded from now on: less is refused, nothing more. A near copy from outside the line is refused
+as before. Held by `app-shell/tests/first-upload.test.ts`.
+
 ## 2026-12-25: a page that calls `tiffin` is not refused for it
 
 **Why.** A page played in tiffin has `window.tiffin` from its first line (`tiffin.supports`, `tiffin.hear`, `tiffin.live`), and
