@@ -124,14 +124,15 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
 /** First versions shot in one tick, for pages changed before their pictures were kept. */
 export const FIRSTS_PER_TICK = 5;
 /** Shoots a page's first version where tiffin's picture of it was not kept, for its maker to see beside the page now (web/src/More.tsx). */
-export async function firstMissing(env: CoversEnv): Promise<Covered> {
+export async function firstMissing(env: CoversEnv, at = Date.now()): Promise<Covered> {
   const done: Covered = { shot: [], failed: [], left: 0 };
   if (!env.CSIDE || !env.DB || !env.R2) return done;
   const db = env.DB, r2 = env.R2;
   const rows = (await db.prepare(`SELECT v.page_id AS id FROM page_versions v JOIN pages p ON p.id = v.page_id LEFT JOIN people pe ON pe.id = p.made_by
     WHERE p.cover = ? AND v.shot IS NULL AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND v.version = (SELECT MIN(version) FROM page_versions w WHERE w.page_id = v.page_id)
-      AND EXISTS (SELECT 1 FROM page_versions w WHERE w.page_id = v.page_id AND w.html_sha != v.html_sha) AND COALESCE(pe.email, '') NOT LIKE ? ORDER BY p.updated_at DESC LIMIT ?`)
-    .bind(COVER_NAME, '%@' + TEST_DOMAIN, FIRSTS_PER_TICK).all<{ id: string }>()).results ?? [];
+      AND EXISTS (SELECT 1 FROM page_versions w WHERE w.page_id = v.page_id AND w.html_sha != v.html_sha) AND COALESCE(pe.email, '') NOT LIKE ?
+      AND NOT EXISTS (SELECT 1 FROM held h WHERE h.key = 'first:' || v.page_id AND h.expires_at > ?) ORDER BY p.updated_at DESC LIMIT ?`)
+    .bind(COVER_NAME, '%@' + TEST_DOMAIN, at, FIRSTS_PER_TICK).all<{ id: string }>()).results ?? [];
   for (const { id } of rows) {
     const all = await versionsOf(db, id), now = all[0]!, first = all[all.length - 1]!;
     const html = await (await bytesOf(r2, id, 'index.html', first.html, now))?.text();
@@ -145,7 +146,8 @@ export async function firstMissing(env: CoversEnv): Promise<Covered> {
     let front: string | null = null;
     try { front = html ? await frontOf(env, 'covers', inFocusBox(html), files, COVER_MS) : null; } catch (e) {
       done.down = (e as Error).message;
-      if (!/timeout/i.test(done.down)) { done.left = 1; return done; }
+      // Not the page's fault for certain, but it waits a day, so the same page never stands before the others tick after tick.
+      if (!/timeout/i.test(done.down)) { await hold(db, 'first:' + id, 1, SLOW_S, at); done.failed.push(id); done.left = rows.length - done.shot.length - 1; return done; }
     }
     if (front) { await keepShot({ DB: db, R2: r2 }, id, first.html, Uint8Array.from(atob(front), (c) => c.charCodeAt(0))); done.shot.push(id); continue; }
     // Tried once: a first version that cannot be shot is not tried again.
