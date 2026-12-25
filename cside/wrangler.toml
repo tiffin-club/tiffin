@@ -12,9 +12,9 @@ crons = ["*/10 * * * *"]
 [[containers]]
 class_name = "CSide"
 image = "./box/Dockerfile"
-# 2 vCPU, so the phone look of a 3D page ends within the app's clock. A box's day is held by BOX_DAY_S (src/pool.ts).
+# 2 vCPU, so the phone look of a 3D page ends within the app's clock.
 instance_type = "standard-3"
-max_instances = 3
+max_instances = 24
 
 [[durable_objects.bindings]]
 name = "CSIDE"
@@ -23,3 +23,12 @@ class_name = "CSide"
 [[migrations]]
 tag = "cside-v1"
 new_sqlite_classes = ["CSide"]
+
+# Which box is free (src/index.ts Pool).
+[[durable_objects.bindings]]
+name = "POOL"
+class_name = "Pool"
+
+[[migrations]]
+tag = "cside-v2"
+new_sqlite_classes = ["Pool"]

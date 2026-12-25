@@ -28,7 +28,7 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     const src = at('src/index.ts');
     expect(src).toContain('override envVars = {};');
     expect(src).toMatch(/path !== '\/load' && path !== '\/captions'/);
-    expect(src).not.toMatch(/env\.[A-Z_]+(?<!CSIDE)\b/);
+    expect(src).not.toMatch(/env\.[A-Z_]+(?<!CSIDE|POOL)\b/);
   });
 
   it('carries in its image every module the box imports: a box that cannot start gives every make nothing, in silence', () => {
@@ -78,30 +78,71 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
 
 
 describe('C-Side boxes cannot run away', () => {
-  it('lands every box name on one of three boxes, the same one for the same name', async () => {
-    const { poolOf, POOL } = await import('../../cside/src/pool.js');
-    expect(POOL).toBe(3);
-    const names = Array.from({ length: 200 }, (_, i) => `run_${i}`).concat(['covers', 'pub-g_1', 'hermes-g_1', 'look-run_9']);
-    const boxes = new Set(names.map((n) => poolOf(n)));
-    expect([...boxes].sort()).toEqual(['cside-0', 'cside-1', 'cside-2']);
-    expect(poolOf('look-run_9')).toBe(poolOf('look-run_9'));
-    expect(at('src/index.ts')).toMatch(/boxFor\(name, .*spent\(\)\)/);
-    expect(at('wrangler.toml')).toMatch(/^max_instances = 3$/m);
+  /** The pool's own rules, played: `take` gives a box and keeps the state, `end` gives it back. */
+  const pool = async () => {
+    const m = await import('../../cside/src/pool.js');
+    let slots: import('../../cside/src/pool.js').Slots = {}, now = 1_000_000, k = 0;
+    return {
+      ...m, wait: (ms: number) => { now += ms; },
+      go: (name: string) => { const id = 'l' + k++, r = m.take(slots, name, id, now); slots = r.slots; return { ...r, end: (stands = true) => { slots = m.give(slots, r.box, id, stands, now); } }; },
+    };
+  };
+
+  it('gives every load a box of its own while one is free, whatever its name', async () => {
+    const p = await pool();
+    const boxes = Array.from({ length: p.POOL }, (_, i) => p.go(`publish-g_${i}`));
+    expect(new Set(boxes.map((b) => b.box)).size).toBe(p.POOL);
+    expect(boxes.some((b) => b.shared)).toBe(false);
+    expect(at('wrangler.toml')).toContain(`max_instances = ${p.POOL}\n`);
+    // All taken: the next shares, and never waits for a refusal.
+    expect(p.go('publish-g_x').shared).toBe(true);
+    boxes[7]!.end();
+    expect(p.go('publish-g_y')).toMatchObject({ box: boxes[7]!.box, shared: false });
   });
 
-  it('sends a name past a box that has run its seconds today to the next that has not, and raises no cap', async () => {
-    const { boxFor, poolOf, BOX_DAY_S, POOL } = await import('../../cside/src/pool.js');
-    const own = poolOf('preview-p1'), dry = new Set([own]);
-    expect(await boxFor('preview-p1', async () => false)).toBe(own);
-    const next = await boxFor('preview-p1', async (b) => dry.has(b));
-    expect(next).not.toBe(own);
-    dry.add(next);
-    const last = await boxFor('preview-p1', async (b) => dry.has(b));
-    expect(dry.has(last)).toBe(false);
-    // All three dry: its own, which refuses.
-    expect(await boxFor('preview-p1', async () => true)).toBe(own);
-    expect([BOX_DAY_S, POOL]).toEqual([28_800, 3]);
-    expect(at('src/index.ts')).toMatch(/if \(ran >= BOX_DAY_S\) return/);
+  it('spreads fifty uploads at once, at most three on a box', async () => {
+    const p = await pool(), on: Record<string, number> = {};
+    for (let i = 0; i < 50; i++) { const { box } = p.go(`publish-g_${i}`); on[box] = (on[box] ?? 0) + 1; }
+    expect(Math.max(...Object.values(on))).toBe(3);
+  });
+
+  it('gives a name the box it just used, else a warm one, else one asleep; a box that was killed is not warm', async () => {
+    const p = await pool(), a = p.go('publish-g_1'), b = p.go('publish-g_2');
+    a.end(); b.end();
+    p.wait(2000);
+    const again = p.go('publish-g_2');
+    expect(again.box).toBe(b.box);
+    expect(p.go('publish-g_3').box).toBe(a.box);
+    const c = p.go('publish-g_4');
+    c.end(); again.end(false);
+    expect(p.go('publish-g_2').box).toBe(c.box);
+  });
+
+  it('lets no one caller take the boxes the others need', async () => {
+    const p = await pool();
+    const flood = new Set(Array.from({ length: 200 }, (_, i) => p.go((i % 2 ? 'preview-' : 'publish-') + 'g_loop').box));
+    expect(flood.size).toBe(p.POOL - p.SPARE);
+    for (let i = 0; i < p.SPARE; i++) { const o = p.go(`publish-g_${i}`); expect([o.shared, flood.has(o.box)]).toEqual([false, false]); }
+  });
+
+  it('a load that never says it ended lapses, and a box up long is left to sleep while another is free', async () => {
+    const p = await pool(), lost = p.go('publish-g_1');
+    p.wait(p.LOAD_MS);
+    expect(p.go('publish-g_1').box).not.toBe(lost.box);
+    p.wait(p.WARM_MS + 1);
+    expect(p.go('publish-g_1').box).toBe(lost.box);
+    const r = await pool();
+    let box = '', turns = 0;
+    for (let i = 0; i < 100; i++) { const l = r.go('covers'); if (l.box !== box) { turns++; box = l.box; } r.wait(9000); l.end(); r.wait(1000); }
+    expect(turns).toBeGreaterThanOrEqual(2);
+    expect(r.TIRED_MS + r.LOAD_MS).toBeLessThan(r.MAX_LIFE_MS);
+  });
+
+  it('is kept by one object, and the box itself says when its load ended', () => {
+    const src = at('src/index.ts');
+    expect(src).toMatch(/box = await pool\(env\)\.take\(name, id\)/);
+    expect(src).toMatch(/if \(!request\.signal\.aborted\) await pool\(this\.env\)\.give\(box, id, ok\)/);
+    expect(at('wrangler.toml')).toMatch(/new_sqlite_classes = \["Pool"\]/);
   });
 
   it('kills a box whose load times out or throws, unless another load is still on it', async () => {
@@ -192,7 +233,7 @@ describe('C-Side boxes cannot run away', () => {
   });
 });
 
-describe('the last nets: a box stops without the library, and runs at most its day (owner 12-16)', () => {
+describe('the last nets: a box stops without the library, and is said when it runs for nothing', () => {
   const T = Date.UTC(2026, 11, 16, 10);
   it('the watchdog kills a box that ran too long or sits idle, and leaves a working one', async () => {
     const { verdict, MAX_LIFE_MS, IDLE_KILL_MS } = await import('../../cside/src/pool.js');
@@ -208,7 +249,7 @@ describe('the last nets: a box stops without the library, and runs at most its d
   it('the watchdog runs every ten minutes over every box of the pool', () => {
     expect(at('wrangler.toml')).toMatch(/^\[triggers\]\ncrons = \["\*\/10 \* \* \* \*"\]$/m);
     const src = at('src/index.ts');
-    expect(src).toMatch(/for \(let i = 0; i < POOL; i\+\+\)[\s\S]*getContainer\(env\.CSIDE, box\)\.reap\(\)/);
+    expect(src).toMatch(/Array\.from\(\{ length: POOL \}[\s\S]*at\.reap\(\)/);
     expect(src).toMatch(/if \(v !== 'keep'\) \{ await this\.destroy\(\)/);
   });
 
@@ -219,11 +260,14 @@ describe('the last nets: a box stops without the library, and runs at most its d
     expect(ranToday(Date.UTC(2026, 11, 16, 0, 5), 0, Date.UTC(2026, 11, 15, 23, 50))).toBe(300);
   });
 
-  it('a box past its day of running refuses to start: three boxes run at most 24 hours a day', async () => {
-    const { BOX_DAY_S, POOL } = await import('../../cside/src/pool.js');
-    expect(BOX_DAY_S * POOL).toBeLessThanOrEqual(24 * 3600);
+  it('a box that runs for hours with little work is said; one that works is not, and none is refused for its day', async () => {
+    const { idles } = await import('../../cside/src/pool.js');
+    expect(idles(20 * 3600, 600)).toBe(true);
+    expect(idles(20 * 3600, 12 * 3600)).toBe(false);
+    expect(idles(900, 60)).toBe(false);
     const src = at('src/index.ts');
-    expect(src).toMatch(/if \(ran >= BOX_DAY_S\) return Response\.json\([^)]*\{ status: 503 \}\);\n\s+try \{\n\s+return await this\.guard\.run/);
+    expect(src).toMatch(/event: 'cside\.idles'/);
+    expect(src).not.toMatch(/BOX_DAY_S|box budget/);
     expect(src).toMatch(/override async onStart\(\)/);
     expect(src).toMatch(/override async onStop\(\)/);
   });
