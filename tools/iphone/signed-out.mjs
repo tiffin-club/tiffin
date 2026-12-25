@@ -29,6 +29,21 @@ export function judgeCalls(failed) {
   return failed.map((f) => `${f.status} ${f.method} ${f.path}`);
 }
 
+/**
+ * Each work by its link in a tab of its own, as a person opens one: a heavy work left behind in a shared tab can hold up the
+ * next. One that does not open is named and fails the check, and the rest are still opened.
+ */
+export async function openEach(ctx, base, ids, look = async () => {}) {
+  const wrong = [];
+  for (const [i, id] of ids.entries()) {
+    const tab = await ctx.newPage();
+    try { await tab.goto(`${base}/?p=${id}`, { waitUntil: 'domcontentloaded' }); await tab.waitForTimeout(3000); await look(tab, i); }
+    catch (e) { wrong.push(`${id} did not open: ${String(e.message).split('\n')[0]}`); }
+    await tab.close();
+  }
+  return wrong;
+}
+
 /** What a private page's link must be signed out: its own face-down card, no tab lit, nothing of the Lounge behind, one sign-in. */
 export function judgePrivate(s) {
   const wrong = [];
@@ -71,9 +86,9 @@ async function main(argv) {
     if (version) await ctx.route((u) => u.origin === new URL(base).origin, (r) => r.continue({ headers: { ...r.request().headers(), 'cloudflare-workers-version-overrides': version } }));
     const page = await ctx.newPage();
     const bad = [];
-    page.on('response', (r) => { const u = new URL(r.url()); if (u.origin === new URL(base).origin && (r.status() >= 500 || (u.pathname.startsWith('/api/pages/') && r.status() >= 400))) bad.push({ status: r.status(), method: r.request().method(), path: u.pathname }); });
+    ctx.on('response', (r) => { const u = new URL(r.url()); if (u.origin === new URL(base).origin && (r.status() >= 500 || (u.pathname.startsWith('/api/pages/') && r.status() >= 400))) bad.push({ status: r.status(), method: r.request().method(), path: u.pathname }); });
     if (out) mkdirSync(out, { recursive: true });
-    const shot = async (name) => { if (out) await page.screenshot({ path: join(out, `${size.name}-${name}.png`) }); };
+    const shot = async (name, of = page) => { if (out) await of.screenshot({ path: join(out, `${size.name}-${name}.png`) }); };
     const settle = async () => { await page.waitForTimeout(2500); };
     const feed = await (await ctx.request.get(base + '/api/feed?tab=lounge', version ? { headers: { 'cloudflare-workers-version-overrides': version } } : {})).json().catch(() => ({ pages: [] }));
     const ids = [...new Set((feed.pages ?? []).map((p) => p.id).filter((x) => /^pg_/.test(x)))].slice(0, most);
@@ -88,11 +103,9 @@ async function main(argv) {
       bad.length = 0;
     }
     // The Lounge's pages by their links, as the audit opened them (P0-3).
-    for (const [i, pid] of ids.entries()) {
-      await page.goto(`${base}/?p=${pid}`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(3000);
-      if (i === 0) await shot('lounge-page-link');
-    }
-    say(`${ids.length} Lounge pages by their links, signed out (${size.name})`, judgeCalls(bad));
+    await page.close();
+    const unopened = await openEach(ctx, base, ids, async (tab, i) => { if (i === 0) await shot('lounge-page-link', tab); });
+    say(`${ids.length} Lounge pages by their links, signed out (${size.name})`, [...unopened, ...judgeCalls(bad)]);
     await ctx.close();
   }
   await browser.close();

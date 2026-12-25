@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { judgeCalls, judgeLounge, judgePrivate, SIZES } from './signed-out.mjs';
+import { judgeCalls, judgeLounge, judgePrivate, openEach, SIZES } from './signed-out.mjs';
 
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: true, signIns: 0 }), []);
@@ -34,5 +34,14 @@ test('P0-3: a Lounge page\'s calls signed out answer no 4xx, at the audit\'s two
 
 test('the Lounge pages count only their own calls, not the private link\'s deliberate 403', () => {
   const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
-  assert.match(src, /bad\.length = 0;\n\s*\}\n[^\n]*\n\s*for \(const \[i, pid\] of ids/);
+  assert.match(src, /bad\.length = 0;\n\s*\}\n[^\n]*\n\s*await page\.close\(\);\n[^\n]*openEach\(ctx, base, ids/);
+});
+
+test('each Lounge page opens in a tab of its own; one that does not open is named, fails, and the rest are still opened', async () => {
+  const log = [];
+  const ctx = { newPage: async () => { const n = log.push([]) - 1; return {
+    goto: async (u) => { log[n].push(u); if (u.endsWith('pg_b')) throw new Error('page.goto: Timeout 30000ms exceeded.\nCall log:'); },
+    waitForTimeout: async () => {}, close: async () => { log[n].push('closed'); } }; } };
+  assert.deepEqual(await openEach(ctx, 'https://x', ['pg_a', 'pg_b', 'pg_c']), ['pg_b did not open: page.goto: Timeout 30000ms exceeded.']);
+  assert.deepEqual(log, [['https://x/?p=pg_a', 'closed'], ['https://x/?p=pg_b', 'closed'], ['https://x/?p=pg_c', 'closed']]);
 });
