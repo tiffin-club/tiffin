@@ -63,7 +63,8 @@ No new tool, and no new table.
 ## At its edges
 
 - **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline with its number.
-- **An erased original**: the line starts at the oldest work still there.
+- **An erased original**: an empty place stands for it, with no title and no name, and what was made from it stays joined to that place.
+- **Spin-offs turned off later**: those already made stay in the line; no new one starts there for anyone but the maker.
 - **One version alone**: one picture and the same two buttons.
 - **More rows than fit**: the row chosen, the one it came from and the newest; the rest are a number at the version they left from, and a tap on it brings them.
 - **Less motion asked for**: nothing plays through the line on opening, and a choice changes at once.
