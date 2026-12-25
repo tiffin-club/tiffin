@@ -11,7 +11,8 @@ import type { Fetch } from '../track/sources.js';
  * Remix (owner 2026-12-24): a work its maker allows can be copied into a person's own Mine, and their agent changes it
  * from there (update_page). Off until the maker turns it on (pages.remix_ok, on the original): no other page is copied.
  * The starters tiffin picked (Profile → Templates) are those of them their makers allow. The copy is a new upload of
- * the person's, through the same gate and day's count as any other, and names the original (pages.remixed_from).
+ * the person's, through the same gate and day's count as any other, and names the original (pages.remixed_from). An agent
+ * may read the code of such a work without copying it (source.ts studyOf).
  */
 
 /** How many starters Profile → Templates lists. */
@@ -23,9 +24,13 @@ export const remixAllowed = async (db: D1Database, id: string): Promise<boolean>
 
 /** The maker says whether others may remix a page of theirs, said of the original. False for a page that is not theirs. */
 export async function allowRemix(db: D1Database, person: string, id: string, on: boolean): Promise<boolean> {
-  const r = await db.prepare("UPDATE pages SET remix_ok = ? WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(on ? 1 : 0, await originalOf(db, id), person).run();
+  const r = await db.prepare("UPDATE pages SET remix_ok = ?1, remix_asked_at = COALESCE(remix_asked_at, ?4) WHERE id = ?2 AND made_by = ?3 AND origin != 'journal'").bind(on ? 1 : 0, await originalOf(db, id), person, Date.now()).run();
   return (r.meta.changes ?? 0) > 0;
 }
+
+/** Whether to ask the maker now if others may remix the page: once for each page, as it first goes to the Lounge, and never where they have said. */
+export const askRemix = async (db: D1Database, id: string, now = Date.now()): Promise<boolean> =>
+  Boolean(await db.prepare("UPDATE pages SET remix_asked_at = ? WHERE id = ? AND remix_ok = 0 AND remix_asked_at IS NULL AND origin != 'journal' RETURNING id").bind(now, await originalOf(db, id)).first());
 
 export interface Starter { id: string; title: string; tiffin: string; color: string; cover?: string }
 
@@ -44,6 +49,12 @@ export async function setStarter(db: D1Database, page: unknown, on: unknown, ran
   return { ok: true };
 }
 
+/** The page, where the person may play it (the Lounge, a link's `key`, or their own) and its maker lets others remix it; asked at every read. */
+export async function openTo(env: Pick<PageEnv, 'PLACE'> & { DB: D1Database }, person: string, id: string, key: string | null = null): Promise<Awaited<ReturnType<typeof rowOf>>> {
+  const row = await rowOf(env.DB, id, env.PLACE ?? '');
+  return row && await canSee(env as LinkEnv & { DB: D1Database }, row, person, key) && await remixAllowed(env.DB, id) ? row : null;
+}
+
 const base64 = (b: ArrayBuffer): string => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 
 /**
@@ -51,8 +62,7 @@ const base64 = (b: ArrayBuffer): string => { const u = new Uint8Array(b); let s 
  * a link's `key`, or their own) whose original allows it.
  */
 export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, person: string, id: string, get: Fetch = fetch, key: string | null = null): Promise<[{ id: string; title: string } | { error: string }, number]> {
-  const row = await rowOf(env.DB, id, env.PLACE ?? '');
-  if (!row || !(await canSee(env as LinkEnv & { DB: D1Database }, row, person, key)) || !(await remixAllowed(env.DB, id))) return [{ error: 'NOT_FOUND' }, 404];
+  if (!(await openTo(env, person, id, key))) return [{ error: 'NOT_FOUND' }, 404];
   const s = await env.DB.prepare(`SELECT p.id, p.title, p.subtitle, p.color, p.cover, p.feat, p.datasets, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND ${UP}`)
     .bind(id).first<{ id: string; title: string; subtitle: string | null; color: string; cover: string | null; feat: string | null; datasets: string | null; subject: string }>();
   if (!s) return [{ error: 'NOT_FOUND' }, 404];

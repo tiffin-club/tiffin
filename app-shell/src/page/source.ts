@@ -1,3 +1,4 @@
+import { plain } from '../safety/outside.js';
 import { MADE_BLOCK } from './meta.js';
 import { childHeld } from './report.js';
 import { filesAt, type LinkEnv } from './link.js';
@@ -39,6 +40,28 @@ export async function sourceHtml(r2: R2Bucket, id: string, next: string | null =
 
 const readable = (type: string | null): boolean => !!type && (/^text\//.test(type) || /(?:json|xml|javascript)$/.test(type));
 
+/** From `offset`, what one answer carries, never cut between the two halves of one character; null past the end. */
+function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
+  if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return null;
+  let to = Math.min(whole.length, offset + PIECE);
+  if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
+  return { text: whole.slice(offset, to), from: offset, to, of: whole.length };
+}
+
+/**
+ * Another maker's page, as it plays: its html or one of its text files, with the paths of the rest. Never its data, its
+ * brief, a change of it that waits, or an address of its files. The caller has checked that its maker allows it (remix.ts).
+ */
+export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
+  const path = file ? fileOf(file) : null, o = path ? await nextFile(r2, id, null, `assets/${path}`) : null;
+  if (file && !o) return { error: 'NO_FILE' };
+  if (file && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
+  const whole = o ? await o.text() : await sourceHtml(r2, id);
+  if (whole === null) return { error: 'NOT_FOUND' };
+  const piece = pieceOf(plain(whole), offset);
+  return piece ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
+}
+
 /** One piece of a page's html, of one of its text files, or of its data. The caller has checked whose page it is. */
 export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin: string, file?: string, offset = 0): Promise<Source | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET'; url?: string }> {
   if (await childHeld(env.DB, row.id)) return { error: 'NOT_FOUND' };
@@ -56,12 +79,10 @@ export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin
     whole = await o.text();
   }
   if (whole === null) return { error: 'NOT_FOUND' };
-  if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return { error: 'BAD_OFFSET' };
-  let to = Math.min(whole.length, offset + PIECE);
-  // Never between the two halves of one character.
-  if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
+  const piece = pieceOf(whole, offset);
+  if (!piece) return { error: 'BAD_OFFSET' };
   const files = await nextFiles(env.R2, row.id, next);
-  return { title: row.title, url: at + SOURCE_FILE, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', text: whole.slice(offset, to), from: offset, to, of: whole.length };
+  return { title: row.title, url: at + SOURCE_FILE, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', ...piece };
 }
 
 /** Where the html is served whole, as text, under the page's own files address (bundle.ts). No file of a page is .html. */

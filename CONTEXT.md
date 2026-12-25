@@ -44,7 +44,8 @@ _Avoid_: archive, package
 
 **Drop**:
 An upload's file sent by the person themself, where their agent's code sandbox cannot reach tiffin: the upload's put_url
-opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). Connecting
+opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). publish_page
+called without the page answers that link too, never a refusal. Connecting
 tiffin is all a person ever sets up; no setting of their AI app is asked of them.
 _Avoid_: manual upload, import
 
@@ -360,8 +361,9 @@ nothing goes there by default. Its owner moves it back to Mine, or deletes it, f
 _Avoid_: Discover, explore
 
 **Template**:
-A page tiffin picked as a starter. A person makes it their own with one tap in Profile, or their agent does with
-`copy_template`: a new page of theirs, which says where it came from. No other page, in the Lounge or not, is copied.
+A page whose maker lets others remix it. A person makes it their own with Remix in its Details, or their agent does with
+`copy_template`: a new page of theirs, which says where it came from. Their agent may read its code too, with
+`get_page_source`, never its data or its brief. No other page, in the Lounge or not, is copied or read.
 _Avoid_: starter (in the UI), example, remix (as a noun for the page)
 
 **Exemplar**:

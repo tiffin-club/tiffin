@@ -12,7 +12,7 @@ describe('Profile > AI apps', () => {
     expect(rule('.linkup')).not.toMatch(/(^|;)\s*margin:/);
   });
   it('reads at the Profile pages\' size, 16 px or more, with 44 px taps', () => {
-    expect(rule('.pair')).toMatch(/font-size: 17px/);
+    expect(rule('.pair')).toMatch(/font-size: var\(--fs-4\)/);
     expect(rule('.pair-do')).toMatch(/width: 44px; height: 44px/);
     expect(rule('.setting .cmd-copy')).toMatch(/width: 44px; height: 44px/);
   });

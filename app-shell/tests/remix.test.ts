@@ -42,7 +42,7 @@ async function world() {
   let n = 0;
   const one = async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   // The other person, in the app.
-  const two = async (path: string, method = 'GET') => { const r = (await pages(new Request(ORIGIN + path, { method, headers: { cookie: 'tf_sess=tok2tok2tok2tok2', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }), env as never))!; return { status: r.status, body: await r.json() as Record<string, unknown> }; };
+  const two = async (path: string, method = 'GET', body: object = {}) => { const r = (await pages(new Request(ORIGIN + path, { method, headers: { cookie: 'tf_sess=tok2tok2tok2tok2', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: JSON.stringify(body) } : {}) }), env as never))!; return { status: r.status, body: await r.json() as Record<string, unknown> }; };
   return { one, two, raw, env, kept };
 }
 const said = (r: Out['result']): string => r.content![0]!.text!;
@@ -104,5 +104,19 @@ describe('a template', () => {
     expect((await w.two(`/api/pages/${ids[9]}/remix`, 'POST')).status).toBe(404);
     await setStarter(w.env.DB, ids[8], false);
     expect(((await w.two('/api/pages?in=starters')).body.pages as { title: string }[]).map((p) => p.title)).not.toContain('T8');
+  });
+
+  it('asks its maker about remixes once, as it first goes to the Lounge, and never where they have said', async () => {
+    const w = await world();
+    const page = async (title: string): Promise<string> => { const id = idOf(await w.one('publish_page', { subject: 'Tides', title, html: floorPage(`<p>${title}</p>`) })); w.raw.prepare("UPDATE pages SET made_by = 'p2' WHERE id = ?").run(id); return id; };
+    const send = async (id: string, body: object) => (await w.two(`/api/pages/${id}/lounge`, 'POST', body)).body;
+    const a = await page('A'), b = await page('B');
+    // An undo, or an app that cannot ask, does not use up the one asking.
+    expect(await send(a, { on: true })).toEqual({ ok: true, lounge: 'in' });
+    expect(await send(a, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in', askRemix: true });
+    expect(await send(a, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in' });
+    expect((await w.two(`/api/pages/${a}/details`)).body.allowRemix).toBe(false);
+    await allowRemix(w.env.DB, 'p2', b, false);
+    expect(await send(b, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in' });
   });
 });
