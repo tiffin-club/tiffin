@@ -43,7 +43,7 @@ await ctx.addInitScript((t) => { try { localStorage.setItem('tiffin.turn', t); }
 const app = await ctx.newPage(), cdp = await ctx.newCDPSession(app);
 const errors = []; app.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 300)));
 await app.goto(BASE + '/');
-const ON = '.leaves[data-way="down"] > .leaf[data-rel="0"] > .leaves > .leaf[data-rel="0"]';
+const ON = '.leaves[data-way="down"] > .leaf[data-rel="0"]';
 await app.waitForSelector(ON + ' .card-live[data-drawn]', { timeout: 12000 });
 // Every frame: each work seen on the stage, how far it stands from its place, and whether it is its page or its phone picture.
 await app.evaluate(() => {
@@ -52,7 +52,7 @@ await app.evaluate(() => {
   (function each() {
     const at = [];
     for (const l of document.querySelectorAll('.leaves[data-way="down"] > .leaf')) {
-      const s = l.querySelector(':scope > .leaves > .leaf[data-rel="0"] .slot'); if (!s || getComputedStyle(l).visibility === 'hidden') continue;
+      const s = l.querySelector('.slot'); if (!s || getComputedStyle(l).visibility === 'hidden') continue;
       const live = s.querySelector('.card-live'), y = s.getBoundingClientRect().top, id = s.querySelector('.card').dataset.page;
       at.push({ id, y: Math.round(y), scale: Math.round(Math.min(...[...s.querySelectorAll('.card, .card-live')].map((e) => e.getBoundingClientRect().width)) / s.clientWidth * 1000) / 1000, live: live ? +getComputedStyle(live).opacity : 0, frames: window.__frames[id] ?? 0 });
     }

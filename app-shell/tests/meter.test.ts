@@ -43,7 +43,7 @@ describe('C-Side box time is counted, and holds nothing back', () => {
     w.raw.prepare("INSERT INTO spend (key, day, n) VALUES (?, '2026-12-15', 10000000)").run(METER_KEY);
     expect((await w.env.CSIDE!.fetch('https://cside/load', as('publish-g_1'))).status).toBe(200);
     expect(w.calls()).toBe(1);
-    for (const f of ['../wrangler.toml', '../../admin-worker/wrangler.toml', '../src/admin/settings.ts', '../../admin-worker/src/data.js']) expect(readFileSync(new URL(f, import.meta.url), 'utf8')).not.toMatch(/cside_day_seconds/i);
+    for (const f of ['../wrangler.toml', '../src/admin/settings.ts']) expect(readFileSync(new URL(f, import.meta.url), 'utf8')).not.toMatch(/cside_day_seconds/i);
   });
 
   it('a count that cannot be written is said, and the look stands', async () => {

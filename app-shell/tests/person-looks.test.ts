@@ -17,7 +17,7 @@ async function tries(w: W, id: string): Promise<void> {
   expect(w.row(id)!.state).toBe('stuck');
 }
 const view = (w: W, id: string): string | null => (w.raw.prepare('SELECT view FROM page_checks WHERE page_id = ?').get(id) as { view: string | null }).view;
-/** What the admin writes (admin-worker/src/actions.js `look`). */
+/** What the admin writes (the admin's `look` act). */
 const said = async (w: W, id: string, eye: string): Promise<unknown> => {
   w.raw.prepare("UPDATE page_checks SET state = 'waiting', next_at = ?, eye = ?, view = NULL WHERE page_id = ? AND state = 'stuck'").run(Date.now(), eye, id);
   return (await w.timed(() => checkPage(w.env, id))).out;

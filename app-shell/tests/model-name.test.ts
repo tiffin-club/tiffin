@@ -39,7 +39,8 @@ describe('a model with its thinking level', () => {
   it('reads as one line a model, with the levels said for it', () => {
     expect(madeWith(['claude-opus-5-6', 'gpt-5'], ['xhigh', 'medium'])).toEqual(['Claude Opus 5.6 · Thinking Extra high', 'GPT-5 · Thinking Medium']);
     expect(madeWith(['claude-opus-5-6', 'Claude Opus 5.6'], ['high', 'low'])).toEqual(['Claude Opus 5.6 · Thinking High, Low']);
-    expect(madeWith(['unknown'], ['unknown'])).toEqual(['Unknown model · Thinking unknown']);
+    expect(madeWith(['unknown'], ['unknown'])).toEqual([]);
+    expect(madeWith(['gpt-5'], ['unknown'])).toEqual(['GPT-5']);
     expect(madeWith(['gpt-5'], [null])).toEqual(['GPT-5']);
   });
 });

@@ -8,6 +8,7 @@ import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
+import { filesWeight } from './weight.js';
 import { shownTerms, type Commerce, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
@@ -18,12 +19,30 @@ export const VISITOR = 'tf_v';
 
 type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number; subtitle?: string | null };
 
-/** Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge. */
-export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
+/** One view, as it waits in the views queue: the page played, by whom, how they came, and when. */
+export interface ViewMsg { readonly view: string; viewer: string; via: 'link' | 'lounge'; at: number }
+export const isView = (m: unknown): m is ViewMsg => typeof m === 'object' && m !== null && typeof (m as ViewMsg).view === 'string';
+
+/**
+ * Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge.
+ * It waits in the queue, to be written with others (keepViews); where there is no queue, or it takes nothing, it is written here.
+ */
+export async function view(env: LinkEnv & { DB: D1Database; VIEWS?: Queue<ViewMsg> }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
   if (viewer === page.made_by) return;
-  const via = page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link';
+  const m: ViewMsg = { view: page.id, viewer, via: page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link', at: now };
+  const sent = env.VIEWS ? await env.VIEWS.send(m).then(() => true, () => false) : false;
+  if (!sent) await keepViews(env.DB, [m]);
+}
+
+/**
+ * Writes views together. A view that comes twice is one, by the table's own key: a person, a page and a day. One whose page or
+ * person was deleted while it waited is not written.
+ */
+export async function keepViews(db: D1Database, views: readonly ViewMsg[]): Promise<void> {
   // Kept on the original, whichever of the two was played (copy.ts).
-  await env.DB.prepare('INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(await originalOf(env.DB, page.id), viewer, Math.floor(now / DAY), via, now).run();
+  const original = new Map(await Promise.all([...new Set(views.map((v) => v.view))].map(async (id) => [id, await originalOf(db, id)] as const)));
+  await db.batch(views.map((v) => db.prepare(`INSERT INTO page_views (page_id, viewer, day, via, at) SELECT ?1, ?2, ?3, ?4, ?5
+    WHERE EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND (?2 LIKE 'v:%' OR EXISTS (SELECT 1 FROM people WHERE id = ?2)) ON CONFLICT DO NOTHING`).bind(original.get(v.view)!, v.viewer, Math.floor(v.at / DAY), v.via, v.at)));
 }
 
 export interface Details {
@@ -71,13 +90,8 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     || (asker !== null && src.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first()))));
   const from = src && named ? { id: src.id, title: src.title, ...(goes ? { open: true as const } : {}) } : null;
   const original = asker === page.made_by && ids[0] !== page.id ? await env.DB.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null;
-  let count = 0, bytes = 0;
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await env.R2.list({ prefix: `pages/${page.id}/`, ...(cursor ? { cursor } : {}) });
-    for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-  }
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
+  const files = await filesWeight(env.R2, page.id);
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
   const open = await remixAllowed(env.DB, page.id);
   const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
   if (first?.name) out.first = { name: first.name, at: first.at };

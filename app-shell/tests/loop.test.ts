@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { FILES_MS } from '../src/page/playing.js';
 import { d1 } from './d1.js';
 import { pages } from '../src/page/bundle.js';
 import { CLOCK, LOOP_FADE, LOOP_FILE, LOOP_FRAMES, LOOP_H, LOOP_W, loopsMissing, LOOPS_PER_TICK, withClock } from '../src/page/loop.js';
@@ -108,7 +109,9 @@ describe('the moving cover', () => {
     const got = async () => (await pages(new Request('https://staging.tiffin.club' + loop), env as never))!;
     expect([(await got()).status, (await got()).headers.get('content-type')]).toEqual([200, 'image/webp']);
     w.raw.exec('UPDATE pages SET lounge_at = NULL');
+    vi.setSystemTime(Date.now() + FILES_MS);
     expect((await got()).status).toBe(404);
+    vi.useRealTimers();
   });
 });
 

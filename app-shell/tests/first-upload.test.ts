@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allowRemix } from '../src/page/remix.js';
-import { backfillPrints, near, printOf } from '../src/page/origin.js';
+import { backfillPrints, movePrints, near, printOf } from '../src/page/origin.js';
 import { floorPage } from './floor.js';
 import { twinWorld } from './twin-world.js';
 
@@ -52,5 +52,37 @@ describe('near copies', () => {
     w.raw.exec('DELETE FROM page_prints; DELETE FROM page_print_keys');
     expect(await backfillPrints(w.envOf('staging') as never)).toBeGreaterThan(0);
     expect((await put(work(1, 'y'))).error).toBe(true);
+  });
+
+  type W = Awaited<ReturnType<typeof world>>['w'];
+  const files = async (w: W, page = ''): Promise<string[]> => (await (w.envOf('staging') as unknown as { R2: R2Bucket }).R2.list({ prefix: `prints/${page}` })).objects.map((o) => o.key);
+  it('says the same from the row, the file, and the file alone', async () => {
+    const said = async (how: (w: W) => unknown) => {
+      const { w, a, put } = await world(true);
+      await how(w);
+      const copy = await put(work(1, 'mine now')), other = await put(work(5)), mine = await w.tool('staging', 'update_page', { id: a.id, html: work(1, 'a fix'), change_description: 'c' });
+      return [copy.error, copy.text.includes('Mine first'), other.error, mine.error];
+    };
+    const old = await said((w) => w.raw.exec('UPDATE page_prints SET digest = NULL'));
+    expect(old).toEqual([true, true, false, false]);
+    expect(await said(() => undefined)).toEqual(old);
+    expect(await said((w) => w.raw.exec("UPDATE page_prints SET sample = ''"))).toEqual(old);
+  });
+  it('one from before gets its file on the clock, once', async () => {
+    const { w, a, put } = await world(true), env = w.envOf('staging') as never, had = await files(w, a.id);
+    expect(had).toHaveLength(1);
+    w.raw.exec('UPDATE page_prints SET digest = NULL');
+    await (w.envOf('staging') as unknown as { R2: R2Bucket }).R2.delete(had);
+    expect([await movePrints(env), await movePrints(env)]).toEqual([(w.raw.prepare('SELECT COUNT(*) AS n FROM page_prints').get() as { n: number }).n, 0]);
+    expect(await files(w, a.id)).toEqual(had);
+    w.raw.exec("UPDATE page_prints SET sample = ''");
+    expect((await put(work(1, 'z'))).error).toBe(true);
+  });
+  it('goes with its page', async () => {
+    const { w, a } = await world(false);
+    expect(await files(w, a.id)).toHaveLength(1);
+    await w.go('staging', `/api/pages/${a.id}`, 'DELETE');
+    expect((await w.go('staging', `/api/pages/${a.id}/forever`, 'DELETE')).status).toBe(200);
+    expect(await files(w, a.id)).toEqual([]);
   });
 });
