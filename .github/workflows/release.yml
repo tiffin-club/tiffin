@@ -1,7 +1,8 @@
 name: tiffin release
 run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
 # Campsite's release, for tiffin: every merge to main goes to staging.tiffin.club; production
-# (app.tiffin.club, and tiffin.club) is a promotion of exactly the commit staging runs, started by hand.
+# (app.tiffin.club) is a promotion of the one commit named, once staging has passed it, started by hand. The home page,
+# tiffin.club, goes out on its own (home.yml).
 on:
   push:
     branches: [main]
@@ -14,8 +15,13 @@ on:
         type: choice
         required: true
         options: [staging, production]
+      commit:
+        description: Production only. The full number of the commit to ship; its staging release must have passed
+        type: string
 permissions:
   contents: read
+  # scripts/named.mjs reads how the commit's staging release went.
+  actions: read
 env:
   # The commit of ReliOptic/pwa-stage the phone checks run: every step has 60 s, for a heavy 3D page drawn in software answers
   # late, and one that never answers still fails. Named, so the check changes only by a PR here.
@@ -62,17 +68,20 @@ jobs:
           fi
           echo "iPhone and keyboard checks: $ui" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ui=$ui" >> "$GITHUB_OUTPUT"
-      - name: Production ships the commit staging runs
+      # Not whatever staging runs by then: the commit that was looked at (scripts/named.mjs).
+      - name: Production ships the commit it was given
         if: env.TARGET == 'production'
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          SHA=$(node scripts/named.mjs)
           release() { curl -fsS "$1/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))'; }
-          STAGING=$(release https://staging.tiffin.club)
           LIVE=$(release https://app.tiffin.club || true)
-          SHA=$(git rev-parse --verify --quiet "$STAGING^{commit}") || { echo "::error::staging runs '$STAGING', which is not a commit here"; exit 1; }
           git checkout --detach "$SHA"
           {
             echo "## Promote staging → production"
-            echo "Staging runs \`$STAGING\`; production runs \`${LIVE:-nothing yet}\`."
+            echo "Ships \`$SHA\`; production runs \`${LIVE:-nothing yet}\`."
             if [ -n "$LIVE" ] && git cat-file -e "$LIVE^{commit}" 2>/dev/null; then git log --format='- %s (`%h`)' "$LIVE..$SHA"; else git log --format='- %s (`%h`)' -20 "$SHA"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
@@ -91,11 +100,26 @@ jobs:
           npm i --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           node tests/play.e2e.mjs
+      # What must be refused is asked of the whole app: a stopped link, a reported page, an app past what it was allowed or
+      # disconnected, a page that asks for a password or sends things out. Before staging and before production.
+      - name: What must be refused is refused
+        run: node tests/safety.e2e.mjs
+      # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
+      - name: The gates judge as they should
+        if: env.TARGET == 'production'
+        run: npm run gate:fixtures
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
       - name: The runs, looks and views queues exist
         run: |
           Q=${{ env.TARGET == 'staging' && '-staging' || '' }}
           for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq" "tiffin-views$Q" "tiffin-views$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+      # Before anything of production's is touched: its browser, its admin and its secrets are there (scripts/ready.mjs), or it is
+      # not promoted. Only names are read here, never a value.
+      - name: Production has all it stands on
+        if: env.TARGET == 'production'
+        env:
+          GIVEN: ${{ secrets.VAULT_SECRET && 'VAULT_SECRET' || '' }} ${{ secrets.GOOGLE_CLIENT_ID && 'GOOGLE_CLIENT_ID' || '' }} ${{ secrets.GOOGLE_CLIENT_SECRET && 'GOOGLE_CLIENT_SECRET' || '' }}
+        run: node scripts/ready.mjs
       # A migration only adds (app-shell/tests/gradual.test.ts): the old version still runs during the canary and after a rollback.
       # The bookmark from just before it is where D1 Time Travel restores to if a migration itself goes wrong.
       - name: D1 bookmark before migrating
@@ -123,20 +147,19 @@ jobs:
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
-      # Production without VAULT_SECRET shuts every private page's files and gives no link (S3, src/page/link.ts): it is
-      # not promoted. Set in GitHub's secrets, or on the Worker by hand; only its name is read here, never its value.
-      - name: Production has its VAULT_SECRET
-        if: env.TARGET == 'production'
-        env:
-          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
-        run: |
-          [ -n "$VAULT_SECRET" ] && exit 0
-          npx wrangler secret list --format json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.exit(JSON.parse(s).some((x)=>x.name==="VAULT_SECRET")?0:1)}catch{process.exit(1)}})' \
-            || { echo "::error::production has no VAULT_SECRET (SECRET_MISSING): not promoted"; exit 1; }
       # Gradual (scripts/gradual.mjs): the new version gets a few percent, is asked for directly, and only then goes to everyone;
+      # production's goes by 10, 50 and 100, and at each step its screens are opened on a phone and a laptop and kept;
       # if it answers 5xx or not with this commit, at either step, the old version is put back on 100% and the release fails.
       - name: Deploy
-        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+        env:
+          LOOK_DIR: steps
+        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app --steps 10,50 --look' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+      - uses: actions/upload-artifact@v4
+        if: always() && env.TARGET == 'production'
+        with:
+          name: production-steps
+          path: app-shell/steps
+          if-no-files-found: ignore
       - name: The host answers with this commit
         run: |
           HOST=${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }}
@@ -168,10 +191,6 @@ jobs:
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
           echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: tiffin.club with production
-        if: env.TARGET == 'production'
-        working-directory: holding
-        run: npx wrangler@4 deploy
       # The queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
       - name: Queues retry and keep what fails
         continue-on-error: true

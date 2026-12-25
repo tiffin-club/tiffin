@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 /*
- * A release that goes out in two steps and goes back by itself (release.yml). Before, `wrangler deploy` put a new
+ * A release that goes out in steps and goes back by itself (release.yml). Before, `wrangler deploy` put a new
  * commit on 100% of the traffic at once, and nothing went back when it broke.
  *
  * 1. The version that runs now is noted (wrangler deployments status).
- * 2. The new commit is uploaded as a version and given CANARY % of the traffic, the old one the rest.
+ * 2. The new commit is uploaded as a version and given CANARY % of the traffic, the old one the rest. `--steps 10,50`
+ *    (production) names the shares it is given, one after another; steps 2 and 3 are done for each.
  * 3. The new version is asked for directly (the Cloudflare-Workers-Version-Overrides header): /api/health must name
  *    the commit, and /, /api/health and the manifest must answer 200, ROUNDS times in a row. Any 5xx fails at once.
+ *    With `--look`, it is then opened (and once more on 100%) on a phone and a laptop as someone signed out would (tools/iphone/signed-out.mjs),
+ *    and its screens are kept in LOOK_DIR.
  * 4. Only then `wrangler deploy` puts it on 100% (and applies crons, queue consumers and routes, which a version
  *    upload does not), and the host is asked again, unpinned.
  * 5. If step 3 or 4 fails, the old version is put back on 100% and the script fails the release.
  *
  * `--drill` runs steps 1 to 3 and then fails on purpose, so the way back is proved on the real Worker
  * (.github/workflows/canary-drill.yml). Usage:
- *   node scripts/gradual.mjs --env staging --worker tiffin-staging --host https://staging.tiffin.club --sha <commit> [--drill]
+ *   node scripts/gradual.mjs --env staging --worker tiffin-staging --host https://staging.tiffin.club --sha <commit> [--steps 10,50] [--look] [--drill]
  * (no --env for production). It never touches the account's limits or billing.
  */
 import { execFileSync } from 'node:child_process';
@@ -72,36 +75,46 @@ export async function release(o, io) {
     io.log(`no single live version: deploying ${o.sha} whole`);
     io.wrangler(['deploy', ...env, '--var', `RELEASE:${o.sha}`]);
     const p = await probe(io, o.host, o.sha, {}, o.timing);
-    if (!p.ok) throw new Error(`${o.host} did not come up on ${o.sha}: ${p.why}`);
+    const seen = p.ok && o.look ? io.look(o.host, null, 100) : p;
+    if (!seen.ok) throw new Error(`${o.host} did not come up on ${o.sha}: ${seen.why}`);
     return { outcome: 'released', old: null };
   }
   const fresh = io.upload(['versions', 'upload', ...env, '--var', `RELEASE:${o.sha}`, '--message', `release ${o.sha}`]);
   if (!fresh) throw new Error('wrangler versions upload named no version');
-  io.wrangler(['versions', 'deploy', `${fresh}@${CANARY}%`, `${old}@${100 - CANARY}%`, '--yes', ...env, '--message', `canary ${o.sha}`]);
-  io.summary(`${o.host}: canary \`${fresh}\` at ${CANARY}%, \`${old}\` at ${100 - CANARY}%`);
   const back = (why) => {
     io.log(`rolling back to ${old}: ${why}`);
     io.wrangler(['versions', 'deploy', `${old}@100%`, '--yes', ...env, '--message', `rollback from ${o.sha}: ${why}`.slice(0, 100)]);
     io.summary(`${o.host}: rolled back to \`${old}\` (${why})`);
   };
-  const pinned = await probe(io, o.host, o.sha, { 'Cloudflare-Workers-Version-Overrides': `${o.worker}="${fresh}"` }, o.timing);
+  const version = `${o.worker}="${fresh}"`;
+  let pinned = { ok: false };
+  for (const share of o.steps ?? [CANARY]) {
+    io.wrangler(['versions', 'deploy', `${fresh}@${share}%`, `${old}@${100 - share}%`, '--yes', ...env, '--message', `canary ${o.sha}`]);
+    io.summary(`${o.host}: canary \`${fresh}\` at ${share}%, \`${old}\` at ${100 - share}%`);
+    pinned = await probe(io, o.host, o.sha, { 'Cloudflare-Workers-Version-Overrides': version }, o.timing);
+    if (pinned.ok && o.look) pinned = io.look(o.host, version, share);
+    if (!pinned.ok || o.drill) break;
+  }
   if (o.drill) { back(pinned.ok ? 'drill: the canary passed and is sent back on purpose' : `drill: ${pinned.why}`); return { outcome: 'drilled', old, fresh, canary: pinned }; }
   if (!pinned.ok) { back(`canary failed: ${pinned.why}`); return { outcome: 'rolled-back', old, fresh, why: pinned.why }; }
   io.wrangler(['deploy', ...env, '--var', `RELEASE:${o.sha}`]);
-  const whole = await probe(io, o.host, o.sha, {}, o.timing);
+  let whole = await probe(io, o.host, o.sha, {}, o.timing);
+  if (whole.ok && o.look) whole = io.look(o.host, null, 100);
   if (!whole.ok) { back(`after the full deploy: ${whole.why}`); return { outcome: 'rolled-back', old, fresh, why: whole.why }; }
   io.summary(`${o.host}: \`${o.sha}\` on 100% after its canary passed`);
   return { outcome: 'released', old, fresh };
 }
 
 function args(argv) {
-  const o = { env: '', worker: '', host: '', sha: '', drill: false };
+  const o = { env: '', worker: '', host: '', sha: '', drill: false, look: false, steps: [CANARY] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--drill') o.drill = true;
+    else if (a === '--look') o.look = true;
+    else if (a === '--steps') o.steps = argv[++i].split(',').map(Number);
     else if (['--env', '--worker', '--host', '--sha'].includes(a)) o[a.slice(2)] = argv[++i];
   }
-  if (!o.worker || !o.host || !o.sha) throw new Error('usage: gradual.mjs [--env e] --worker w --host https://h --sha commit [--drill]');
+  if (!o.worker || !o.host || !o.sha || !o.steps.every((n, i) => Number.isInteger(n) && n > (o.steps[i - 1] ?? 0) && n < 100)) throw new Error('usage: gradual.mjs [--env e] --worker w --host https://h --sha commit [--steps 10,50] [--look] [--drill]');
   return o;
 }
 
@@ -119,6 +132,13 @@ const real = {
       if ((r.headers.get('content-type') ?? '').includes('json')) json = await r.json().catch(() => null); else await r.arrayBuffer();
       return { status: r.status, json };
     } catch { return { status: 0, json: null }; }
+  },
+  look(host, version, share) {
+    try {
+      const said = execFileSync('node', [join(import.meta.dirname, '../../tools/iphone/signed-out.mjs'), host, ...(version ? ['--version', version] : []), '--pages', '3', '--engine', 'chromium', '--out', join(process.env.LOOK_DIR ?? tmpdir(), String(share))], { encoding: 'utf8' });
+      real.summary(said.trim());
+      return { ok: true };
+    } catch (e) { real.summary(String(e.stdout || e.message).trim()); return { ok: false, why: `its screens at ${share}% are not right` }; }
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   log: (l) => console.log(l),

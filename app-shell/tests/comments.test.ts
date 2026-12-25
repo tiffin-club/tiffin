@@ -190,7 +190,7 @@ describe('comments on a Lounge page', () => {
   });
 
   it('the worker hears it, and the rail holds the comments of every Lounge work, in Focus and on its card', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app.match(/said=\{talk\}/g)).toHaveLength(2);
     // The person's own work in the Lounge stands on Mine's shelf too: the Lounge is asked, not the shelf.

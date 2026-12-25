@@ -15,8 +15,8 @@ describe('the Lounge, living', () => {
     expect(loungeSince({ LOUNGE_SINCE: 'x' })).toBe(0);
     expect(loungeSince({ LOUNGE_SINCE: '1797744000000' })).toBe(1797744000000);
     expect(read('../wrangler.toml')).toMatch(/\[env\.staging\][\s\S]*?LOUNGE_SINCE = "1797744000000"/);
-    const routes = read('../src/store/routes.ts');
-    expect(routes).toMatch(/loungePages\(env\.DB, placeOf\(env\), since\)/);
+    const routes = read('../src/page/feed.ts');
+    expect(routes).toMatch(/loungePages\(db, placeOf\(env\), since\)/);
     expect(routes).toMatch(/\.\.\.\(since \? \[\] : house\)/);
     expect(read('../src/page/bundle.ts')).toMatch(/p\.lounge_at >= \?/);
   });
@@ -27,14 +27,14 @@ describe('the Lounge, living', () => {
   it('breathes only a work changed since the person last looked, and never on a first visit', () => {
     expect(lookedOf(null)).toBe(Number.POSITIVE_INFINITY);
     expect(lookedOf('1797744000000')).toBe(1797744000000);
-    expect(read('../web/src/Strip.tsx')).toMatch(/const breath = since !== undefined && \(p\.changed \?\? 0\) > since;/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/breath = since !== undefined && \(p\.changed \?\? 0\) > since,/);
     const css = read('../web/src/styles.css');
     expect(css).toMatch(/\.slot\[data-breath\] \.card \{ animation: card-breath 5s ease-in-out infinite; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.slot\[data-breath\] \.card \{ animation: none; \} \}/);
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
-    expect(read('../web/src/Strip.tsx')).toMatch(/className="card-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>@\{p\.maker\.name\}/);
-    expect(read('../src/store/routes.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(env\.DB, id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>\{p\.maker\.name\}/);
+    expect(read('../src/page/feed.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(near\(request, env\.DB\), id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);
     expect(maker).toMatch(/lounge_at IS NOT NULL/);

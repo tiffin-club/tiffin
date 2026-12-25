@@ -66,7 +66,7 @@ cd ../staging-shell && wrangler deploy
 
 **Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
 
-**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, switched on only where `env.PLACE === 'hermes'` (`wrangler.toml` `[env.hermes]`), and a test shows it off on staging.
+**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, in the whole app that Hermes alone runs (`app-shell/src/worker.ts`); staging and production run the core (`app-shell/src/core.ts`), and `app-shell/tests/core.test.ts` holds that nothing of it is in there.
 
 ## Infra / ERD (do not tangle)
 
@@ -133,7 +133,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `holding/` — Worker `tiffin-web`
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
-- `cside/` — Worker `tiffin-cside`: C-Side, the browser brought from Campsite (a Container, staging only, reached by the app's binding)
+- `cside/` — Workers `tiffin-cside` (staging) and `tiffin-cside-production`: C-Side, the browser brought from Campsite (a Container, reached by the app's binding)
 - `brand/` — wordmark assets
 - `tools/sound/` — `ingest-suno.mjs`: a sheet of sounds (one WAV) split, levelled and placed in `app-shell/web/public/sounds/`, and the catalog's `PRESENT` updated
 - `tools/mcp-doctor/` — the connector asked step by step by the official MCP client: `node tools/mcp-doctor/run.mjs --base <origin>`. Run it first when someone's AI app has no tiffin tools; their own app's side is `/mcp/doctor`

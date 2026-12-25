@@ -45,7 +45,7 @@ const lets = async (may: May | undefined, person: string, meta: Meta): Promise<'
 };
 const NOT_CONNECTED = { error: 'APP_NOT_CONNECTED', said: 'The app that started this upload is no longer connected to this tiffin, or is switched off, or may not make this call: nothing was kept. Its person connects it again in tiffin; then start a new upload.' };
 /** Runs an upload's `then` for its person and says how it went, as the tool call would have. */
-export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string; link?: string }>;
+export type Finish = (person: string, then: Then) => Promise<{ ok: boolean; said: string; link?: string; today?: true }>;
 /** Told of a file its put_url did not take, once the url's key was right: whose, by which app, why, its size where known (misses.ts). */
 export type Note = (person: string, app: string | undefined, reason: string, size?: number) => Promise<void>;
 export type UploadError = { error: 'NO_UPLOAD' | 'BAD_UPLOAD' | 'BAD_CHUNK' | 'UPLOAD_TOO_BIG' | 'UPLOAD_EMPTY' | 'UPLOAD_MISSING' | 'UPLOAD_NOT_HTML' | 'UPLOAD_NOT_ASSET' | 'UPLOAD_AND_HTML' | 'BAD_BUNDLE' | 'BAD_THEN'; missing?: number[] };
@@ -198,8 +198,22 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
 
 /** One of wrangler.toml's [[ratelimits]]; a Worker without it has no limit. */
 export interface Limit { limit(o: { key: string }): Promise<{ success: boolean }> }
-/** Where a drop's call waits for its turn: the runs queue. */
-export interface DropQueue { send(m: DropMsg): Promise<unknown> }
+/** Where a drop's call is handed on. */
+export interface DropQueue { send(m: DropMsg, o?: { delaySeconds: number }): Promise<unknown> }
+/** Past what a Worker may still do after its answer (30 s): a call not made by then is made on the queue. */
+const AGAIN_S = 45;
+/** The seconds such a call waits for the phone's word (src/make/inspect.ts), so it ends within those 30: the look goes on after the page is up. */
+export const DROP_WAIT_S = '12';
+/**
+ * A dropped file goes up at once, after the answer, whoever else is putting one up: a queue takes on more consumers only
+ * as they finish, so files sent together would wait for one another. The runs queue makes the call only where that was cut
+ * off (runDrop leaves one that is already made).
+ */
+export const dropsOf = (env: { R2?: R2Bucket; RUNS?: unknown; WAIT?: (p: Promise<unknown>) => void }, finish: Finish, may?: May, note?: Note): DropQueue | undefined => {
+  const queue = env.RUNS as DropQueue | undefined, { WAIT, R2 } = env;
+  if (!queue || !WAIT || !R2) return queue;
+  return { send: async (m) => { await queue.send(m, { delaySeconds: AGAIN_S }); WAIT(runDrop(R2, m, finish, Date.now(), may, note)); } };
+};
 
 /** The put_url opened in a browser: the place to put the file, or the page it became. It changes nothing: a chat may fetch a link to preview it. */
 async function openUpload(request: Request, r2: R2Bucket, id: string, now: number, may?: May): Promise<Response> {
@@ -238,10 +252,10 @@ export async function runDrop(r2: R2Bucket, d: DropMsg, finish: Finish, now = Da
   if (up.meta.then.tool === 'publish_page') args.keep_as_is ??= 'The person sent it themself';
   const r = await finish(d.person, { ...up.meta.then, args }).catch((e: unknown) => {
     console.error(JSON.stringify({ level: 'error', event: 'drop.failed', upload: d.drop, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }));
-    return { ok: false, said: 'tiffin could not play it just now. Send it again.' } as { ok: boolean; said: string; link?: string };
+    return { ok: false, said: 'tiffin could not play it just now. Send it again.' } as Awaited<ReturnType<Finish>>;
   });
   console.log(JSON.stringify({ level: 'info', event: 'drop.went', upload: d.drop, ok: r.ok, by: up.meta.then.by }));
-  await keepWent(r2, d.drop, key, !r.ok ? { state: 'back', said: r.said } : r.link ? { state: 'up', link: r.link } : { state: 'kept' });
+  await keepWent(r2, d.drop, key, !r.ok ? { state: 'back', said: r.said, ...(r.today ? { today: true } : {}) } : r.link ? { state: 'up', link: r.link } : { state: 'kept' });
 }
 
 /**

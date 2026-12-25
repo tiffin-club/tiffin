@@ -6,12 +6,12 @@ const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'ut
 
 describe('the box a work in the Lounge keeps its words in', () => {
   it('is told again out of Focus, beside a column, once a cover is off and as the work comes on stage', () => {
-    expect(src).toMatch(/postMessage\(\{ tiffin: 'safe', \.\.\.measure\(slot\) \}, '\*'\)/);
+    expect(src).toMatch(/postMessage\(\{ tiffin: 'safe', \.\.\.deviceInsets\(\) \}, '\*'\)/);
     expect(src).toMatch(/new ResizeObserver\(tell\)/);
     expect(src).toMatch(/\}, \[staged, shown, mine, quiet\]\);/);
   });
   it('is never told over Focus, which answers the page while it holds it', () => {
-    expect(src).toMatch(/if \(staged !== 0 \|\| !shown \|\| mine \|\| !f \|\| !slot\) return;/);
+    expect(src).toMatch(/if \(staged !== 0 \|\| !shown \|\| mine \|\| !f\) return;/);
     expect(src).toMatch(/if \(takenFrame\(\) !== f\) f\.contentWindow/);
   });
 });

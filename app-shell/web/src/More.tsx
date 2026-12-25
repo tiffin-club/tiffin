@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type 
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
 import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash, Fork, Check } from './icons.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
+import { categoryName } from './category.js';
 import { madeWith } from './modelname.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -98,7 +99,7 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
+export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   // The copy being made ('') or made (its id): the row's own shape says which.
   const [copy, setCopy] = useState<string | null>(null);
@@ -123,6 +124,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onKeep,
       {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
       {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
+      {cat && <small className="made-by">{cat}</small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
@@ -209,7 +211,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
+        <DetailsView d={details} cat={categoryName(page.feat?.cat)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}

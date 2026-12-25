@@ -13,7 +13,8 @@ export type State =
   | { state: 'open' }
   | { state: 'playing'; at: number }
   | { state: 'up'; link: string }
-  | { state: 'back'; said: string }
+  /** `today`: only for the day's limit, so the app says that to the person in place of the words for their agent. */
+  | { state: 'back'; said: string; today?: true }
   /** Kept with no call to make: the chat makes it. */
   | { state: 'kept' };
 /** The queue's word to make an upload's call. */

@@ -9,11 +9,9 @@
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
+import { DARK_NAME } from './shots.js';
 import { COVER_MS, COVER_NAME, filesOf, inFocusBox, SETTLED_MS, type CoversEnv } from './covers.js';
 
-export const DARK_NAME = 'tiffin-front-dark.jpg';
-/** A picture tiffin shot of the page: never one of the maker's files. */
-export const houseShot = (name: string): boolean => name === COVER_NAME || name === DARK_NAME;
 /** Pages looked at in one tick, and shot at most: most follow no phone and cost a read. */
 export const LOOKED_PER_TICK = 60, DARK_PER_TICK = 6;
 
@@ -45,8 +43,8 @@ export async function darkMissing(env: CoversEnv, n = DARK_PER_TICK, now = Date.
   const out: { shot: string[]; failed: string[]; down?: string } = { shot: [], failed: [] };
   if (!env.CSIDE || !env.DB || !env.R2) return out;
   const db = env.DB;
-  const rows = (await db.prepare('SELECT id, updated_at FROM pages WHERE cover = ? AND (dark_at IS NULL OR dark_at != updated_at) AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND updated_at <= ? ORDER BY updated_at DESC LIMIT ?')
-    .bind(COVER_NAME, now - SETTLED_MS, LOOKED_PER_TICK).all<{ id: string; updated_at: number }>()).results;
+  const rows = (await db.prepare('SELECT id, updated_at FROM pages WHERE cover = ? AND (dark_at IS NULL OR dark_at != updated_at) AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND updated_at <= ? AND place = COALESCE(?, place) ORDER BY updated_at DESC LIMIT ?')
+    .bind(COVER_NAME, now - SETTLED_MS, env.PLACE ?? null, LOOKED_PER_TICK).all<{ id: string; updated_at: number }>()).results;
   for (const { id, updated_at } of rows) {
     if (out.shot.length + out.failed.length >= n) break;
     if (await held(db, 'dark:' + id, now)) continue;

@@ -56,27 +56,39 @@ describe('near copies', () => {
 
   type W = Awaited<ReturnType<typeof world>>['w'];
   const files = async (w: W, page = ''): Promise<string[]> => (await (w.envOf('staging') as unknown as { R2: R2Bucket }).R2.list({ prefix: `prints/${page}` })).objects.map((o) => o.key);
-  it('says the same from the row, the file, and the file alone', async () => {
+  /** Every print as it was kept before: its sample in the row, `also` in its file or in the row alone. */
+  const asBefore = async (w: W, also: boolean): Promise<void> => {
+    const r2 = (w.envOf('staging') as unknown as { R2: R2Bucket }).R2;
+    for (const r of w.raw.prepare("SELECT id, page_id, digest FROM page_prints WHERE digest != ''").all() as { id: number; page_id: string; digest: string }[]) {
+      const key = `prints/${r.page_id}/${r.digest}`;
+      w.raw.prepare('UPDATE page_prints SET sample = ?, digest = ? WHERE id = ?').run(await (await r2.get(key))!.text(), also ? r.digest : null, r.id);
+      if (!also) await r2.delete(key);
+    }
+  };
+  const inRows = (w: W): unknown => w.raw.prepare("SELECT COUNT(*) AS n FROM page_prints WHERE sample != '' OR digest IS NULL").get();
+  it('says the same from the file, and from a row of before', async () => {
     const said = async (how: (w: W) => unknown) => {
       const { w, a, put } = await world(true);
       await how(w);
       const copy = await put(work(1, 'mine now')), other = await put(work(5)), mine = await w.tool('staging', 'update_page', { id: a.id, html: work(1, 'a fix'), change_description: 'c' });
       return [copy.error, copy.text.includes('Mine first'), other.error, mine.error];
     };
-    const old = await said((w) => w.raw.exec('UPDATE page_prints SET digest = NULL'));
-    expect(old).toEqual([true, true, false, false]);
-    expect(await said(() => undefined)).toEqual(old);
-    expect(await said((w) => w.raw.exec("UPDATE page_prints SET sample = ''"))).toEqual(old);
+    const now = await said(() => undefined);
+    expect(now).toEqual([true, true, false, false]);
+    expect(await said((w) => asBefore(w, true))).toEqual(now);
+    expect(await said((w) => asBefore(w, false))).toEqual(now);
   });
-  it('one from before gets its file on the clock, once', async () => {
-    const { w, a, put } = await world(true), env = w.envOf('staging') as never, had = await files(w, a.id);
-    expect(had).toHaveLength(1);
-    w.raw.exec('UPDATE page_prints SET digest = NULL');
-    await (w.envOf('staging') as unknown as { R2: R2Bucket }).R2.delete(had);
-    expect([await movePrints(env), await movePrints(env)]).toEqual([(w.raw.prepare('SELECT COUNT(*) AS n FROM page_prints').get() as { n: number }).n, 0]);
-    expect(await files(w, a.id)).toEqual(had);
-    w.raw.exec("UPDATE page_prints SET sample = ''");
-    expect((await put(work(1, 'z'))).error).toBe(true);
+  it('one from before moves to its file on the clock, once, and its row lets it go', async () => {
+    for (const also of [true, false]) {
+      const { w, a, put } = await world(true), env = w.envOf('staging') as never, had = await files(w, a.id);
+      expect([had.length, inRows(w)]).toEqual([1, { n: 0 }]);
+      await asBefore(w, also);
+      const { n } = inRows(w) as { n: number };
+      expect(n).toBeGreaterThan(0);
+      expect([await movePrints(env), await movePrints(env), inRows(w)]).toEqual([n, 0, { n: 0 }]);
+      expect(await files(w, a.id)).toEqual(had);
+      expect((await put(work(1, 'z'))).error).toBe(true);
+    }
   });
   it('goes with its page', async () => {
     const { w, a } = await world(false);

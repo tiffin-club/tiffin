@@ -19,8 +19,9 @@
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:escape": "vite build && node tests/escape.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
+    "e2e:profile": "vite build && node tests/profile.e2e.mjs",
     "e2e:remix": "vite build && node tests/remix-ask.e2e.mjs",
-    "e2e:lounge": "vite build && node tests/lounge-turn.e2e.mjs && node tests/lounge-heavy.e2e.mjs",
+    "e2e:lounge": "vite build && node tests/lounge-feed.e2e.mjs && node tests/lounge-heavy.e2e.mjs",
     "e2e:face": "vite build && node tests/face.e2e.mjs",
     "e2e:keyboard": "vite build && node tests/keyboard.e2e.mjs",
     "e2e:squirrel": "vite build && node tests/squirrel.e2e.mjs",
@@ -52,5 +53,10 @@
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
+  },
+  "overrides": {
+    "domutils": "^4.1.0",
+    "undici": "^7.30.1",
+    "ws": "^8.22.3"
   }
 }

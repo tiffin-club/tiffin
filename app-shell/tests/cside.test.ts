@@ -12,6 +12,12 @@ import { seeWords } from '../src/make/see.js';
 const at = (p: string): string => readFileSync(new URL('../../cside/' + p, import.meta.url), 'utf8');
 
 describe('C-Side, the box that reads a site as it is drawn', () => {
+  it("production's is the same box, and as many, apart from staging's", () => {
+    const [staging, production] = at('wrangler.toml').split('[env.production]\n') as [string, string];
+    expect(production).toMatch(/^name = "tiffin-cside-production"$/m);
+    for (const line of [/^image = .*$/m, /^instance_type = .*$/m, /^max_instances = .*$/m]) expect(production.match(line)?.[0], String(line)).toBe(staging.match(line)?.[0]);
+    expect(production).not.toMatch(/routes|workers_dev = true/);
+  });
   it('has no address of its own: no route, no workers.dev, no preview', () => {
     const toml = at('wrangler.toml');
     expect(toml).toMatch(/^workers_dev = false$/m);
@@ -100,10 +106,10 @@ describe('C-Side boxes cannot run away', () => {
     expect(p.go('publish-g_y')).toMatchObject({ box: boxes[7]!.box, shared: false });
   });
 
-  it('spreads fifty uploads at once, at most three on a box', async () => {
+  it('gives fifty uploads at once a box each', async () => {
     const p = await pool(), on: Record<string, number> = {};
     for (let i = 0; i < 50; i++) { const { box } = p.go(`publish-g_${i}`); on[box] = (on[box] ?? 0) + 1; }
-    expect(Math.max(...Object.values(on))).toBe(3);
+    expect(Math.max(...Object.values(on))).toBe(1);
   });
 
   it('gives a name the box it just used, else a warm one, else one asleep; a box that was killed is not warm', async () => {

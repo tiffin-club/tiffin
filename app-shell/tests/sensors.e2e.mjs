@@ -17,7 +17,7 @@ const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { pg_tilt: 'Tilt the marble', pg_ask: 'Ask, then tilt' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
-const LIVE = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
+const LIVE = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
 const browser = await chromium.launch();
 
 /** A phone with the app open. `answer`: the browser asks the person first, as an iPhone does, and this is what they say. */

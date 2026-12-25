@@ -19,6 +19,7 @@ function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
     keys,
     get: async (k: string) => (keys.has(k) ? obj(k) : null),
     put: async (k: string, v: string | Uint8Array) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); },
+    delete: async (k: string) => { keys.delete(k); },
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }),
   } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
 }
@@ -205,15 +206,8 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing({ DB: w.db, R2: w.r2 }, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
   });
 
-  it('one clock for staging and Hermes: Hermes, on the same data and the same box, keeps none of its own', () => {
-    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    const block = (env: string) => toml.slice(toml.indexOf(`[env.${env}]`), toml.indexOf('\n[', toml.indexOf(`[env.${env}]`) + 1));
-    expect(block('staging')).toMatch(/triggers = \{ crons = \["\*\/30 \* \* \* \*"\] \}/);
-    expect(block('hermes')).toMatch(/triggers = \{ crons = \[\] \}/);
-  });
-
   it('runs on every tick of the clock where C-Side is bound', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
   });
 });
 
@@ -230,7 +224,7 @@ describe("a store tiffin's cards show the store's own photos", () => {
   });
   it("Mine reads each store and its copies for their pictures", () => {
     const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8'), fork = readFileSync(new URL('../src/store/fork.ts', import.meta.url), 'utf8');
-    expect(routes).toMatch(/const stores = mine \? await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
+    expect(routes).toMatch(/const stores = await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
     expect(routes).toMatch(/pagesOf\(r, stores\[i\]\)/);
     expect(fork).toMatch(/cardPictures\(copies\[k\]!\.s, d\.pieces\)/);
   });

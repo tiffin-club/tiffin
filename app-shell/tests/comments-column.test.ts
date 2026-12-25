@@ -17,7 +17,7 @@ describe('the comments beside the stage', () => {
   });
   it('are of the work on stage, in the Lounge and in Focus, and of none on Mine', () => {
     expect(read('InPlace.tsx')).toMatch(/if \(staged === 0\) onStage\?\.\(p\.id\);/);
-    expect(app).toMatch(/const about = closed \? undefined : focused \? \(commentable \? page : undefined\) : tab === 'lounge' \? lounge\.find\(\(p\) => p\.id === stand\) : undefined;/);
+    expect(app).toMatch(/const about = closed \? undefined : focused \? \(commentable \? page : undefined\) : tab === 'lounge' \? lounge\.find\(\(p\) => p\.id === \(talked \?\? stand\)\) : undefined;/);
     expect(app).toMatch(/<Comments key=\{about\.id\} docked/);
   });
   it('leave the work playing: neither the Lounge nor Focus waits on the column', () => {

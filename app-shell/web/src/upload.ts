@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
  * A page's file put up by the person's own hand (owner 2026-12-25; src/connector/filein.ts): chosen in Mine, sent, then
  * asked after until it is up. Nothing waits on it: it goes up on tiffin's side though the app is left.
  */
-export type Went = { state: 'up'; link: string } | { state: 'back'; said: string } | { state: 'refused'; error: string };
+export type Went = { state: 'up'; link: string } | { state: 'back'; said: string; today?: true } | { state: 'refused'; error: string };
 /** Nothing on its way (null), how much of the file is sent (0 to 1), or sent and being looked at. */
 export type Going = number | 'looking' | null;
 
@@ -27,13 +27,14 @@ async function wentAt(at: string): Promise<Went> {
     const r = await fetch(at, { headers: { accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' }).catch(() => null);
     if (r?.status === 404) break;
     const w = r?.ok ? (await r.json().catch(() => null)) as Went | null : null;
+    if (w?.state === 'back' && w.today) return { state: 'refused', error: 'TODAY' };
     if (w?.state === 'up' || w?.state === 'back') return w;
   }
   return { state: 'refused', error: 'NOT_SENT' };
 }
 
 /** What a file that did not go up is told as. */
-export const refusal = (error: string): string => ({ NOT_A_PAGE: 'Only an html file or a zip', TOO_BIG: 'Over 30 MB', EMPTY: 'That file is empty', TOO_MANY: 'Try again in a minute', SIGN_IN: 'Sign in, then share it again' })[error] ?? 'Not sent';
+export const refusal = (error: string): string => ({ NOT_A_PAGE: 'Only an html file or a zip', TOO_BIG: 'Over 30 MB', EMPTY: 'That file is empty', TOO_MANY: 'Try again in a minute', TODAY: 'Enough new ones for today. Try again tomorrow', SIGN_IN: 'Sign in, then share it again' })[error] ?? 'Not sent';
 
 export function useUpload(onWent: (w: Went) => void): { going: Going; send: (file: File) => void } {
   const [going, setGoing] = useState<Going>(null), busy = useRef(false), told = useRef(onWent);

@@ -18,20 +18,19 @@ describe('the Lounge, first', () => {
     expect(app).not.toMatch(/opensOn|tiffin\.opens/);
     expect(read('Profile.tsx')).not.toMatch(/Opens on/);
   });
-  it('features its newest page not yet read, full screen at its top, and then every page in big cards', () => {
+  it('begins with its newest page not yet read, the largest, and then every page in rows', () => {
     const lounge = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     expect(featuredOf(lounge, {})?.id).toBe('a');
     expect(featuredOf(lounge, { a: 1 })?.id).toBe('b');
     expect(featuredOf(lounge, { a: 1, b: 2, c: 3 })?.id).toBe('a');
     expect(featuredOf([], {})).toBeUndefined();
     const css = read('styles.css');
-    expect(css).toMatch(/\.slot\[data-hero\] \.card \{ height: 100dvh; aspect-ratio: auto; border-radius: 0;/);
-    expect(css).toMatch(/\.shelf \{ grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\); gap: 20px 16px; \}/);
-    expect(css).not.toMatch(/minmax\(100px, 1fr\)/);
-    expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
+    expect(css).toMatch(/\.feed \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.work:first-child \{ grid-column: 1 \/ -1; \}/);
+    expect(css).toMatch(/@container lounge \(min-width: 1200px\) \{\n  \.feed \{[^}]*repeat\(5,/);
   });
-  it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?<\/button>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?(?:\{hero && <i className="card-shade" \/>\}\s*)?(?:\{pager && hero && <span className="still-on"[^\n]*\}\s*)?<span className="card-name">[^\n]*\{p\.title\}(?:\{hero && picked === p\.id [^\n]*\})?<\/span>/);
+  it('names each page under its picture, never over it', () => {
+    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*<div className="work-say">\n\s*<div className="work-words"><b>\{p\.title\}<\/b>/);
   });
 });
 
@@ -58,22 +57,17 @@ describe('the cube between them', () => {
     expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
     const header = read('Header.tsx');
     expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
-    expect(read('styles.css')).toMatch(/\.tabs\[data-tab='mine'\] \.thumb \{ transform: translateX\(88px\); \}/);
   });
   it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \|\| t === 'living' \? t : 'mine'\); \}\}/);
-    expect(read('Strip.tsx')).not.toMatch(/onTouch|addEventListener|setTab/);
+    expect(read('Strip.tsx')).not.toMatch(/onTouch|setTab/);
     // The sixth only leaves Living where the place has none (living.ts).
     expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
   });
-  it("a card's quick-tap menu holds the card's own rows alone, and a light featured page keeps the header readable", () => {
+  it("a card's quick-tap menu holds the card's own rows alone", () => {
     const more = read('More.tsx');
     expect(more).toMatch(/\{head\}[\s\S]*?\{from !== 'card' && <>[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
-    const css = read('styles.css');
-    expect(css).toMatch(/\.slot\[data-hero\]::before \{[^}]*linear-gradient\(rgba\(0, 0, 0, \.5\), transparent\)/);
-    expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
-    expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
   });
   it('loads the work on screen alone until it has drawn, on a first visit too, where no Lounge was kept to open on (review 12-23)', () => {
     const strip = read('Strip.tsx');
@@ -82,19 +76,15 @@ describe('the cube between them', () => {
     expect(strip).toMatch(/upTo=\{upTo\} onNear=\{said\}/);
     expect(strip).toMatch(/setUpTo\(mayLoad\(near\.current\.values\(\)\)\)/);
   });
-  it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} picked=\{railOn \? pick\?\.id : undefined\} leaving=\{!railUp\} onMaker=\{setMaker\} featured=\{featured\}/);
-    expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
-    expect(read('Strip.tsx')).toMatch(/card\(p, 'lounge', true\)/);
-    const css = read('styles.css');
-    expect(css).toMatch(/\.strip\[data-pager\] \{[^}]*overflow: hidden; touch-action: none;/);
+  it('scrolls the Lounge under the header, without an end, and names the other face Mine', () => {
+    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} opening=\{opening\} quiet=\{[^}]*\} magazines=\{endlessMags\}/);
+    expect(read('styles.css')).toMatch(/\.strip \{[^}]*overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;/);
     expect(read('Header.tsx')).toMatch(/onTab\('mine'\)\}>Mine<\/button>/);
   });
   it("shows each of the person's own pages' views and remixes in Mine, its Lounge copy's counted in", () => {
-    const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8');
+    const routes = readFileSync(new URL('../src/page/feed.ts', import.meta.url), 'utf8');
     expect(routes).toMatch(/copyIdOf\(id\)/);
     expect(routes).toMatch(/tally\('page_views'\), tally\('kept_pages'\)/);
     expect(routes).toMatch(/owned\.has\(x\.id\) \? \{ views: views\.get\(x\.id\) \?\? 0, remixes: remixes\.get\(x\.id\) \?\? 0 \}/);
-    expect(read('Strip.tsx')).toMatch(/p\.views !== undefined && <span className="card-count"/);
   });
 });

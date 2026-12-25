@@ -18,7 +18,7 @@ describe('a slow press goes in as the finger lifts', () => {
     expect(ARMED).toBeGreaterThan(depthOf(HOLD_MS));
   });
   it('tears and opens at the lift', () => {
-    expect(lift).toMatch(/const did = pressOf\(e\.timeStamp - q\.t0, q\.moved, true\);\n\s*end\(did === 'focus'\);\n\s*if \(did === 'focus'\) \{[\s\S]*?q\.skin\.tear\(\);[\s\S]*?onOpen\(q\.id, q\.shelf, !still\.current\);/);
+    expect(lift).toMatch(/const did = pressOf\(e\.timeStamp - q\.t0, q\.moved, true\);\n\s*end\(did === 'focus'\);\n\s*if \(did === 'focus'\) \{[\s\S]*?q\.skin\.tear\([\s\S]*?onOpen\(q\.id, q\.shelf, !still\.current\);/);
   });
   it('a finger that moved, however long it had rested, goes nowhere', () => {
     expect(pressOf(HOLD_MS * 3, SLOP + 1, true)).toBe('none');

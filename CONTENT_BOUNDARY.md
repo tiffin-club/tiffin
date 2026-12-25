@@ -27,12 +27,12 @@ tiffin.club is the platform. A page is content inside it. They never take each o
 
 It never shows the page's name twice, never leaves an empty band where a page belongs, never shows an empty frame while a page loads, and never hides the one action a page offers. These are the app's work, not the page's gate.
 
-- **The name once.** The page tells the app whether it says its own name in large type (the bridge's `words`, places only, never the words); then the app leaves it out, in the Lounge and in Focus. A name drawn into a canvas or a picture cannot be told.
-- **Never on the page's words or controls.** In Focus the rail, ✕ and the page's place stand up clear of them; where nowhere is free, the rail stands on a ground of its own, and only once a tap has called it, and the work's one line is left out until then; where even its name and maker have no room, they wait for that tap too. In the Lounge a card's name is read for a moment, then makes room; a tap brings it back. A tap on a page's own control is the page's alone.
+- **The name once.** The page tells the app whether it says its own name in large type (the bridge's `words`, places only, never the words); then the app leaves it out in Focus. In the Lounge the name stands under the work. A name drawn into a canvas or a picture cannot be told.
+- **Never on the page's words or controls.** In Focus the rail, ✕ and the page's place stand up clear of them; where nowhere is free, the rail stands on a ground of its own, and only once a tap has called it, and the work's one line is left out until then; where even its name and maker have no room, they wait for that tap too. In the Lounge nothing of the app's lies over a work; the rail comes over one only when a tap calls it. A tap on a page's own control is the page's alone.
 - **No empty frame, and no wait in words.** A page waits behind its own picture until the work itself stands: its files in and its own loader gone, 10 s at most, or a minute for one whose loader is still at work, with tiffin walking small at the foot. Where it has no picture, he walks on its colour. So he does on a wide screen in place of tiffin's own shot, which is a phone's screen.
 
 Held by `app-shell/tests/owes-page.test.ts`, `foot.test.ts`, `focus-chrome.test.ts`, `empty-frame.test.ts` and `settled.test.ts`.
 
 ## Shown by shape
 
-The Lounge and the Profile show a page as its card: its picture or its colour, and its name under it, every card big; the Lounge's featured card fills the screen. Focus gives the page the screen.
+The Lounge and the Profile show a page as its card: its picture or its colour, and its name and maker under it; the Lounge's first card is the largest. Focus gives the page the screen.

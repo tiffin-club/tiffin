@@ -3,8 +3,8 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
-import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
-import { DARK_NAME, houseShot } from './dark.js';
+import { COVER_NAME, coverNow, putFront, shotByTiffin } from './covers.js';
+import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
@@ -65,7 +65,6 @@ import { allowRemix, askRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
 import { CARD_FILE, cardOf } from './card.js';
-import { LOOP_FILE } from './loop.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -746,7 +745,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
   await keepNow(env, was, prev);
   const ours = !u.coverGiven && shotByTiffin(u.cover);
-  if (ours && u.card) { await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } }); u = { ...u, cover: COVER_NAME }; }
+  if (ours && u.card) { await putFront(env.R2, id, Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0))); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
@@ -779,10 +778,10 @@ export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
 /** A page's versions as its owner reads them, newest first; the current one is the first. */
 export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null; kept: boolean; /** The page as it then was, where there is a picture of it. */ picture?: string }[];
 export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row): Promise<History> {
-  await current(env, row);
-  const made = await changeOfVersions(env.DB, row.id);
+  // The page as it stands is a version too, written first where it has none yet.
+  const [made, all] = await Promise.all([changeOfVersions(env.DB, row.id), current(env, row).then(() => versionsOf(env.DB, row.id))]);
   const pictured = (v: Version, i: number): boolean => (i === 0 ? row.cover !== null : !!v.shot || (!!v.cover && !!v.files[v.cover]));
-  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ ...(pictured(v, i) ? { picture: `/api/pages/${row.id}/versions/${v.version}/picture${i ? '' : `?at=${row.updated_at}`}` } : {}), kept: v.kept, version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
+  return all.map((v, i) => ({ ...(pictured(v, i) ? { picture: `/api/pages/${row.id}/versions/${v.version}/picture${i ? '' : `?at=${row.updated_at}`}` } : {}), kept: v.kept, version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
 }
 
 /** tiffin's picture of the page, before another takes its place, is kept with the version it is of. */
@@ -843,7 +842,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   await keepNow(env, row, now0);
   // The picture tiffin shot of it then is its picture again.
   const shot = shotByTiffin(v.cover) && v.shot ? await bytesOf(env.R2, id, 'assets/' + COVER_NAME, v.shot, now0) : null;
-  if (shot) { await env.R2.put(key(id, 'assets/' + COVER_NAME), await shot.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } }); v.cover = COVER_NAME; }
+  if (shot) { await putFront(env.R2, id, new Uint8Array(await shot.arrayBuffer())); v.cover = COVER_NAME; }
   const now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),
@@ -1396,24 +1395,25 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   const id = api![1], what = api![2];
   if (id && !what && method === 'GET') {
-    const row = await rowOf(env.DB, id, here);
+    const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
-    const viewer = await personOf(request, env.DB);
     // A link to a page that is not public says so (owner 12-18): the app tells the person, and never plays another page in its place.
     if (!(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
     // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
-    const track = await env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>();
     // Its tiffin's id goes with it, so a page opened by a shared link offers its chapters too (audit 2, P2-5); the chapters
     // list shows someone else only those sent to the Lounge (src/page/chapters.ts).
     // Who made it is told where it is already public, in the Lounge (loungePages): a link sent by itself names no one.
-    const maker = row.lounge_at ? await env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null;
     // What it was made with is said to whoever it plays for, a copy's by its original.
-    const madeWith = await madeWithOf(env.DB, await originalOf(env.DB, id));
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
-    const out = viewer?.id === row.made_by ? await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null;
+    const [track, maker, madeWith, out] = await Promise.all([
+      env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>(),
+      row.lounge_at ? env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null,
+      originalOf(env.DB, id).then((o) => madeWithOf(env.DB!, o)),
+      viewer?.id === row.made_by ? env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null,
+    ]);
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: out ? { ...look, hidden: true } : look } : {}) });
   }
   // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
@@ -1428,7 +1428,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
     const k = url.searchParams.get('k');
     if (what === 'details') {
-      const row = await rowOf(env.DB, id, here), viewer = await personOf(request, env.DB);
+      const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
       return row && await canSee(env, row, viewer?.id ?? null, k) ? json(await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
     }
     const row = await playNow(env.DB, request, id);

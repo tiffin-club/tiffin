@@ -5,6 +5,7 @@ import { connectedPage, consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
 import { keepStep } from './doctor.js';
 import { datasetsOn } from '../page/datasets.js';
+import type { MoreTools } from './more.js';
 
 /*
  * OAuth 2.1 for tiffin's MCP server, the shape Campsite's connector proved (worker/mcp/oauth.ts) on D1: public clients
@@ -14,7 +15,7 @@ import { datasetsOn } from '../page/datasets.js';
  *   held oreq:  an asking app, 30 min     held ocsrf: the consent form, 30 min     held ocode: a code, 5 min, once
  *   held then:  where a person signing in on the way goes next (src/account/auth.ts)
  */
-export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string }
+export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string; MORE?: readonly MoreTools[] }
 export const SCOPE = 'tiffins';
 /**
  * What an app may do (security review 12-21, A2), each allowed or not on the consent screen. Reading the person's tiffins
@@ -33,8 +34,8 @@ export function asked(scope: string | null): Scope[] {
   const known = SCOPES.filter((x) => said.includes(x));
   return said.includes(SCOPE) || !known.length ? [...SCOPES] : known;
 }
-/** The scopes there is something behind here: datasets is offered only where its tools are listed (src/page/datasets.ts). */
-const offered = (env: object): Scope[] => SCOPES.filter((x) => x !== 'datasets' || datasetsOn(env));
+/** The scopes there is something behind here: datasets is offered only where its tools are listed (src/page/datasets.ts), the journal only where its tools were handed in (more.ts). */
+export const offered = (env: { MORE?: readonly MoreTools[] }): Scope[] => SCOPES.filter((x) => (x !== 'datasets' || datasetsOn(env)) && (x !== 'journal' || (env.MORE ?? []).some((m) => Object.values(m.needs).some((n) => n.includes(x)))));
 const ACCESS_S = 3600, REFRESH_S = 90 * 86_400, ASK_S = 1800, CODE_S = 300;
 /** A used refresh token is kept this long, to see it come back; a reuse within GRACE_MS is the app's own retry. */
 const USED_KEPT_MS = 7 * 86_400_000, GRACE_MS = 30_000;

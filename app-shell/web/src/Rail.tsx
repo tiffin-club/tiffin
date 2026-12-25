@@ -3,13 +3,18 @@ import type { PageInfo } from './api.js';
 import { Bubble, Canopy, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { risesOf, type Tap } from './wave.js';
+import { HEAD } from './safe.js';
+import { deviceInsets } from './stage.js';
+
+/** The rail's room from a picture's edge. */
+const GAP = 8;
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive, leaving = false }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive, by, leaving = false }: {
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; onTap: () => void };
@@ -23,10 +28,17 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** A card's rail, outside Focus (a quick tap, owner 2026-12-20): opens its page in Focus, where Turn over would stand. */ onOpen?: () => void;
   /** Focus: the tiffin's chapters, all of them side by side (ChapterSheet.tsx; owner 12-20, plan item 3). */ onChapters?: () => void;
   /** The tap that brings the rail up: its icons rise in its ripple's order (wave.ts). */ arrive?: Tap | null;
+  /** A Lounge work's picture: the rail stands at its right edge, as low as it is, on the screen whole. */ by?: HTMLElement | null;
   /** Put away: it fades and answers nothing, until App.tsx takes it off after RAIL_OUT_MS. */ leaving?: boolean;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0);
   const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current, room = el?.offsetParent?.getBoundingClientRect(); if (!el || !by || !room) return;
+    const r = by.getBoundingClientRect(), low = parseFloat(getComputedStyle(el).bottom) || 0;
+    el.style.right = `${Math.min(room.width - el.offsetWidth - GAP, Math.max(GAP, room.right - r.right + GAP))}px`;
+    el.style.bottom = `${Math.max(low, Math.min(room.height - el.offsetHeight - deviceInsets().top - HEAD, room.bottom - r.bottom + GAP))}px`;
+  }, [by]);
   // Before the first paint: each icon's place in the ripple's order.
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !arrive) return;

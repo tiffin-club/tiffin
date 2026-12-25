@@ -51,7 +51,7 @@ describe('an open talk moves the stage: down in the curtain, aside in the panel'
   });
   it('the stage narrows to what the panel leaves, and the panel drops from the top of its own column', () => {
     expect(css).toMatch(/\.scene\[data-beside\]\s*\{[^}]*right: var\(--panel\)/);
-    expect(css).toMatch(/data-posture[^{]*\.curtain\s*\{[^}]*width: var\(--panel\)[^}]*\}/);
+    expect(css).toMatch(/data-posture[^{]*\.curtain\s*\{[^}]*right: 12px;[^}]*width: calc\(var\(--panel\) - 20px\);[^}]*\}/);
     expect(app).toContain('stageOf(curtain, panel)');
   });
 });

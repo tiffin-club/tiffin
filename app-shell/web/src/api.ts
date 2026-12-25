@@ -15,7 +15,7 @@ export type PageVersion = { /** The change that made it (src/page/changes.ts); n
 export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
 /** A page in the Trash (src/page/trash.ts). */
 export type Starter = { id: string; title: string; tiffin: string; color: string; cover?: string };
-export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number };
+export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number; held?: true };
 
 /** src/page/views.ts Details. */
 export interface Details { /** Its one line, as its maker gave it. */ subtitle?: string; saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[]; thinking?: (string | null)[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null }; remixedFrom?: { id: string; title: string; open?: true }; original?: { id: string; title: string }; remix?: true; allowRemix?: boolean; first?: { name: string; at: number }; commerce?: { product: string; price?: number; currency?: string; url?: string }; provenance?: { sponsor?: string; attribution?: string; disclosure?: string } }
@@ -56,7 +56,6 @@ export interface Track { id: string; subject: string; field: string | null; cade
 export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
-export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
@@ -101,7 +100,6 @@ export const api = {
     return r?.ok ? (((await r.json().catch(() => ({}))) as { signals?: Sig[] }).signals ?? []) : null;
   },
   sendSignals: (list: Sig[]): Promise<boolean> => (list.length ? post<{ ok?: number }>('/api/signals', { signals: list.slice(0, 50) }).then((r) => Boolean(r.ok), () => false) : Promise.resolve(true)),
-  forgetSignal: async (page: string | null): Promise<boolean> => (await fetch('/api/signals' + (page ? '?page=' + encodeURIComponent(page) : ''), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   /** The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts pinOf). */
   pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
   /** Follow the maker of a Lounge work, or stop (src/page/maker.ts followOf). */
@@ -196,7 +194,7 @@ export const api = {
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
-  wipe: () => post<{ ok: boolean }>('/api/delete'),
+  wipe: () => post<{ ok?: true; error?: string }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean, key: string | null = null) => post<{ ok: boolean }>('/api/mark', { page, kind, on, ...(key ? { k: key } : {}) }),
   /** A report with its reason (src/page/report.ts), signed in or not; k is the link it was opened by. */
@@ -241,7 +239,6 @@ export const api = {
   reportComment: (id: string) => post<Thread>('/api/comment/report', { id }),
   voteComment: (id: string, vote: 'up' | 'down' | 'none') => post<Thread>('/api/comment/vote', { id, vote }),
   deleteComment: async (id: string): Promise<Thread> => { const r = await fetch('/api/comment?id=' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('comment ' + r.status); return r.json() as Promise<Thread>; },
-  rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */

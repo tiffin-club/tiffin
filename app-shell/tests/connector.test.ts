@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { challengeOf } from '../src/account/google.js';
@@ -26,7 +27,7 @@ function world() {
   const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)), body: new Blob([kept.get(k) as string]).stream() } : null) } as unknown as R2Bucket;
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
   const jar = new Map<string, string>();
-  const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, env, get))!;
+  const ask = async (req: Request): Promise<Response> => (await account(req, env as never)) ?? (await connector(req, { ...env, MORE }, get))!;
   const browser = async (path: string, init: { method?: string; json?: unknown; form?: Record<string, string> | string[][] } = {}): Promise<Response> => {
     const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
     if (init.json !== undefined) headers.set('x-tiffin', '1');

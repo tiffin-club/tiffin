@@ -13,8 +13,8 @@ import { zip } from '../src/page/export.js';
 const ORIGIN = 'https://staging.tiffin.club', TOKEN = 's'.repeat(32), enc = new TextEncoder();
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 
-async function world() {
-  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), sent: DropMsg[] = [];
+async function world(o: { wait?: true; env?: Record<string, string> } = {}) {
+  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), sent: DropMsg[] = [], after: Promise<unknown>[] = [], delays: unknown[] = [];
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha(TOKEN), 'p1', Date.now() + 1e9);
   const r2 = {
@@ -23,14 +23,14 @@ async function world() {
     list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key, size: kept.get(key)!.length })), truncated: false }),
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   } as unknown as R2Bucket;
-  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, RUNS: { send: async (m: DropMsg) => { sent.push(m); } } } as never;
+  const env = { ...o.env, DB: db, R2: r2, APP_ORIGIN: ORIGIN, RUNS: { send: async (m: DropMsg, at?: unknown) => { sent.push(m); delays.push(at); } }, ...(o.wait ? { WAIT: (p: Promise<unknown>) => { after.push(p); } } : {}) } as never;
   const cookie = { cookie: 'tf_sess=' + TOKEN };
   const choose = async (body: string | Uint8Array, name: string, headers: Record<string, string> = { ...cookie, 'x-tiffin': '1' }) => (await connector(new Request(ORIGIN + '/api/upload?name=' + encodeURIComponent(name), { method: 'POST', body: body as BodyInit, headers }), env))!;
   const share = async (body: string | Uint8Array, name: string, headers: Record<string, string> = cookie) => { const f = new FormData(); f.set('page', new File([body as never], name, { type: 'text/html' })); return (await connector(new Request(ORIGIN + '/share', { method: 'POST', body: f, headers }), env))!; };
   const queue = async () => { for (const m of sent.splice(0)) await runDrop(r2, m, finishWith(env)); };
   const went = async (at: string) => (await (await connector(new Request(ORIGIN + at, { headers: { accept: 'application/json' } }), env))!.json()) as { state: string; link?: string; said?: string };
   const pages = () => raw.prepare('SELECT p.title, t.subject, p.made_by, p.origin FROM pages p JOIN tracks t ON t.id = p.track_id ORDER BY p.made_at').all() as { title: string; subject: string; made_by: string; origin: string }[];
-  return { choose, share, queue, went, pages, sent, kept };
+  return { choose, share, queue, went, pages, sent, kept, after, delays };
 }
 const titled = (title: string, body = '<p>x</p>'): string => floorPage(body).replace(/<title>[\s\S]*?<\/title>/, '').replace('<head>', `<head><title>${title}</title>`);
 
@@ -45,12 +45,27 @@ describe('a file chosen in Mine', () => {
     // The file itself is let go of; how it went stays for its day.
     expect([...w.kept.keys()].filter((k) => k.startsWith('tmp/mcp-uploads/'))).toEqual([]);
   });
+  it('goes up at once after the answer, and the queue makes the call only where that was cut off', async () => {
+    const w = await world({ wait: true }), send = async (title: string) => ((await (await w.choose(titled(title), 'a.html')).json()) as { at: string }).at;
+    const [a, b] = [await send('Low tide'), await send('High tide')];
+    await Promise.all(w.after);
+    expect([await w.went(a), await w.went(b)]).toMatchObject([{ state: 'up' }, { state: 'up' }]);
+    expect(w.delays).toEqual([{ delaySeconds: 45 }, { delaySeconds: 45 }]);
+    await w.queue();
+    expect(w.pages().map((p) => p.title).sort()).toEqual(['High tide', 'Low tide']);
+  });
   it('takes a built app as a zip, whatever the file is called', async () => {
     const w = await world(), z = zip([{ name: 'dist/index.html', bytes: enc.encode(titled('Tide clock', '<script src="assets/a.js"></script>')) }, { name: 'dist/assets/a.js', bytes: enc.encode('document.title') }]);
     const { at } = (await (await w.choose(z, 'download')).json()) as { at: string };
     await w.queue();
     expect(await w.went(at)).toMatchObject({ state: 'up' });
     expect(w.pages()[0]).toMatchObject({ title: 'Tide clock' });
+  });
+  it('past the new tiffins of a day, comes back as the day\'s limit, for the app to say so to the person', async () => {
+    const w = await world({ env: { TIFFINS_PER_DAY: '1' } });
+    const go = async (title: string) => { const { at } = (await (await w.choose(titled(title), 'a.html')).json()) as { at: string }; await w.queue(); return w.went(at); };
+    expect(await go('One')).toMatchObject({ state: 'up' });
+    expect(await go('Two')).toMatchObject({ state: 'back', today: true });
   });
   it('comes back with why where the gate refuses it', async () => {
     const w = await world();

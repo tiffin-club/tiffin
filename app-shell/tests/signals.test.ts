@@ -68,6 +68,6 @@ describe('signals follow the person', () => {
     expect(app).toMatch(/me\?\.person \? api\.signals\(\) : Promise\.resolve\(null\)/);
     expect(app).toMatch(/localStorage\.setItem\(READ, JSON\.stringify\(readOfSigs\([\s\S]*?readThen\.current = readOf\(localStorage\.getItem\(READ\)\)/);
     expect(app).toMatch(/const list = unsent\(sigs, was\);[\s\S]*?api\.sendSignals\(list\)/);
-    expect(read('../src/worker.ts')).toMatch(/\(await signals\(request, env\)\)/);
+    expect(read('../src/app.ts')).toMatch(/\(await signals\(request, env\)\)/);
   });
 });

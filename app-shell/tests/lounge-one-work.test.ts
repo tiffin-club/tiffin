@@ -10,12 +10,11 @@ const read = (p: string): string => readFileSync(new URL(`../web/src/${p}`, impo
 const pg = (id: string, tr: string, made: number) => ({ id, tiffin: tr, tr, made });
 
 describe('one work a turn in the Lounge', () => {
-  it('nests no turn inside a turn, and draws no chapter dots', () => {
+  it('stands as one card among the others, with no turn and no chapter dots', () => {
     const strip = read('Strip.tsx');
-    expect(strip.match(/<Leaves /g)).toHaveLength(1);
-    expect(strip).toMatch(/<Leaves turn=\{turn\} way="down"[^>]*leaves=\{mags\.map\(work\)\}/);
+    expect(strip).not.toMatch(/<Leaves /);
+    expect(strip).toMatch(/shown\.map\(work\)/);
     expect(strip + read('styles.css')).not.toMatch(/chapter-dots/);
-    expect(read('stageKeys.ts')).toMatch(/'\.strip\[data-pager\] > \.leaves'/);
   });
   it('opens each tiffin one chapter further on every round, so every chapter comes to stand there', () => {
     const mags = magazinesOf([pg('a1', 'a', 1), pg('a2', 'a', 2), pg('a3', 'a', 3), pg('b1', 'b', 1)], { a1: 1 });

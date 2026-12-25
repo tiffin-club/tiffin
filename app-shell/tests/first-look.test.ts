@@ -67,4 +67,26 @@ describe('the picture of a page as it first was', () => {
     expect((await w.web((await versions(w, id)).at(-1)!.picture!)).status).toBe(200);
     expect((await w.timed(() => firstMissing(w.env as never))).out.shot).toEqual([]);
   });
+
+  it('goes on to the next page when the box refuses one, and comes back to that one a day later', async () => {
+    const w = world({ phone: 0, rest: 0 }), ids: string[] = [];
+    for (const word of ['One', 'Three']) {
+      const id = ((await w.put({ title: word, html: html(word) })).out[0] as { id: string }).id;
+      await w.rest();
+      await w.timed(() => updatePage(w.env, 'g_1', id, { html: html(word + ' again') }));
+      await w.rest();
+      shoot(w, id, 'now');
+      ids.push(id);
+    }
+    w.raw.prepare('UPDATE page_versions SET shot = NULL').run();
+    const order = (w.raw.prepare('SELECT id FROM pages ORDER BY updated_at DESC').all() as { id: string }[]).map((r) => r.id);
+    let refuse = true;
+    const CSIDE = { fetch: async () => { if (refuse) { refuse = false; return new Response('no', { status: 500 }); } return Response.json({ outs: [{ ok: true, outputs: [true, '/9j/' + 'A'.repeat(8000), true, '/9j/' + 'B'.repeat(8000)] }] }); } };
+    const env = Object.assign({}, w.env, { CSIDE }) as never, tick = async (at: number) => (await w.timed(() => firstMissing(env, at))).out;
+    const now = Date.now();
+    expect(await tick(now)).toMatchObject({ shot: [], failed: [order[0]], down: expect.stringContaining('500') });
+    expect((await tick(now)).shot).toEqual([order[1]]);
+    expect((await tick(now + 25 * 3600_000)).shot).toEqual([order[0]]);
+    expect(new Set(order)).toEqual(new Set(ids));
+  });
 });

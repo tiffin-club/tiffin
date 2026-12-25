@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askCheck, checkPage, checksDue, OWN_MS, TAKE_UP_S } from '../src/page/checks.js';
 import { revertPage, toLounge, updatePage } from '../src/page/bundle.js';
 import { COVER_NAME } from '../src/page/covers.js';
+import { metered } from '../src/make/meter.js';
 import { fakeClock, html, world } from './look-world.js';
 
 /*
@@ -27,6 +28,23 @@ describe('an upload is answered before its whole look is in', () => {
     await vi.advanceTimersByTimeAsync(TAKE_UP_S * 1000);
     expect(await checkPage(w.env, o.id)).toEqual({ state: 'idle' });
     expect([w.n.calls, w.looks()]).toEqual([calls, 1]);
+  });
+
+  it('its look is counted for the app that sent it, in the call and from the queue; a person\'s own is no app\'s', async () => {
+    const w = world({ phone: 10_000, rest: 5000 }), of = () => w.raw.prepare("SELECT key, n FROM spend WHERE key LIKE 'cside:app:%'").all() as { key: string; n: number }[];
+    Object.assign(w.env, metered({ ...(w.env as object) } as never));
+    await w.call('publish_page', { subject: 'Banff', title: 'Banff', html: html() }); await w.rest();
+    expect(of().map((r) => r.key)).toEqual(['cside:app:Claude']);
+    const { page_id } = w.raw.prepare('SELECT page_id FROM page_checks').get() as { page_id: string }, had = of()[0]!.n;
+    w.raw.exec("UPDATE page_checks SET state = 'waiting', next_at = 0");
+    // The look it kept is let go, or it would stand for this one.
+    w.raw.exec('DELETE FROM looks');
+    await w.timed(() => checkPage(w.env, page_id));
+    expect(of()[0]!.n).toBeGreaterThan(had);
+    const mine = world({ phone: 10_000, rest: 5000 });
+    Object.assign(mine.env, metered({ ...(mine.env as object) } as never));
+    await mine.put(); await mine.rest();
+    expect(mine.raw.prepare("SELECT key FROM spend WHERE key LIKE 'cside:app:%'").all()).toEqual([]);
   });
 
   it('a phone that fails it in time refuses it, as before: nothing is kept', async () => {

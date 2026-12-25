@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/worker.js';
 import { beat } from '../src/beat/beat.js';
-import { METEO } from './assets.js';
 import { d1 } from './d1.js';
 
 /*
@@ -23,14 +22,14 @@ function world() {
 describe('/api/health', () => {
   it('tells anyone the release and whether it beat, and nothing more', async () => {
     const w = world();
-    await beat({ DB: w.db, RELEASE: 'abc' }, async () => Response.json(METEO));
+    await beat({ DB: w.db, RELEASE: 'abc' });
     const r = await worker.fetch(new Request(STAGING + '/api/health'), w.env);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, release: 'abc' });
   });
   it('the old /api/admin, /admin and /admin/app.js are 404 here, even for an admin', async () => {
     const w = world();
-    await beat({ DB: w.db, RELEASE: 'abc' }, async () => Response.json(METEO));
+    await beat({ DB: w.db, RELEASE: 'abc' });
     for (const path of ['/api/admin', '/admin', '/admin/app.js']) {
       const r = await worker.fetch(new Request(STAGING + path, { headers: { cookie: 'tf_sess=tok1tok1tok1tok1', 'x-tiffin': '1' } }), w.env);
       expect(r.status).toBe(404);

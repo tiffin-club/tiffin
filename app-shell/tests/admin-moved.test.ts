@@ -26,8 +26,8 @@ describe('the app origin carries no admin', () => {
     expect(raw.prepare("SELECT value FROM settings WHERE key = 'makes_per_day'").get()).toBeUndefined();
   });
 
-  it('no longer routes to the admin module from src/worker.ts', () => {
-    const src = read('app-shell/src/worker.ts');
+  it('no longer routes to the admin module from src/app.ts', () => {
+    const src = read('app-shell/src/app.ts');
     expect(src).not.toMatch(/from '\.\/admin\/routes\.js'/);
     expect(src).not.toMatch(/await admin\(/);
     expect(src).toMatch(/url\.pathname === '\/admin' \|\| url\.pathname\.startsWith\('\/admin\/'\) \|\| url\.pathname === '\/api\/admin'/);

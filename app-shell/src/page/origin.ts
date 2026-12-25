@@ -62,7 +62,7 @@ type Env = { DB: D1Database; R2: R2Bucket };
 type Kept = { page_id: string; mod: number; sample: string; digest: string | null };
 /** Where a page's samples stand, each named by its content. */
 export const printsOf = (page: string): string => `prints/${page}/`;
-/** A print as it was kept: from its file, or from its row where it has none. */
+/** A print as it was kept: from its file, or from its row where that has not moved yet (movePrints). */
 const read = async (env: Env, r: Kept): Promise<Print> =>
   ({ mod: r.mod, sample: unpack(r.digest ? await (await env.R2.get(printsOf(r.page_id) + r.digest))?.text() ?? r.sample : r.sample) });
 const write = async (env: Env, page: string, sample: string): Promise<string> => {
@@ -101,18 +101,18 @@ export const copyFault = (m: Match): Fault => ({ code: 'COPY', at: 'the html', s
 
 /** Keeps a page's print. The same sample as its latest is not kept twice, so a work keeps the time it first appeared. */
 export async function keepPrint(env: Env, page: string, print: Print, at: number, likeOf: string | null = null): Promise<void> {
-  const db = env.DB, sample = pack(print.sample);
-  const last = await db.prepare('SELECT sample FROM page_prints WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first<{ sample: string }>();
-  if (last?.sample === sample) return;
-  const r = await db.prepare('INSERT INTO page_prints (page_id, at, mod, sample, digest, like_of) VALUES (?, ?, ?, ?, ?, ?) RETURNING id').bind(page, at, print.mod, sample, await write(env, page, sample), likeOf).first<{ id: number }>();
+  const db = env.DB, digest = await write(env, page, pack(print.sample));
+  const last = await db.prepare('SELECT digest FROM page_prints WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first<{ digest: string | null }>();
+  if (last?.digest === digest) return;
+  const r = await db.prepare("INSERT INTO page_prints (page_id, at, mod, sample, digest, like_of) VALUES (?, ?, ?, '', ?, ?) RETURNING id").bind(page, at, print.mod, digest, likeOf).first<{ id: number }>();
   const keys = keysOf(print);
   if (keys.length) await db.batch(keys.map((h) => db.prepare('INSERT INTO page_print_keys (h, print_id) VALUES (?, ?)').bind(h, r!.id)));
 }
 
-/** Prints from before their samples were files get theirs, some a time, the oldest first; how many did. */
+/** Prints whose samples stand in their rows get them as files, some a time, the oldest first, and the rows let them go; how many did. */
 export async function movePrints(env: Env, most = 100): Promise<number> {
-  const rows = (await env.DB.prepare('SELECT id, page_id, sample FROM page_prints WHERE digest IS NULL ORDER BY id LIMIT ?').bind(most).all<{ id: number; page_id: string; sample: string }>()).results;
-  if (rows.length) await env.DB.batch(await Promise.all(rows.map(async (r) => env.DB.prepare('UPDATE page_prints SET digest = ? WHERE id = ?').bind(await write(env, r.page_id, r.sample), r.id))));
+  const rows = (await env.DB.prepare("SELECT id, page_id, sample FROM page_prints WHERE digest IS NULL OR sample != '' ORDER BY id LIMIT ?").bind(most).all<{ id: number; page_id: string; sample: string }>()).results;
+  if (rows.length) await env.DB.batch(await Promise.all(rows.map(async (r) => env.DB.prepare("UPDATE page_prints SET digest = ?, sample = '' WHERE id = ?").bind(await write(env, r.page_id, r.sample), r.id))));
   return rows.length;
 }
 

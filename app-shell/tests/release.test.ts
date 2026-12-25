@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { appOf } from '../src/app.js';
+import { d1 } from './d1.js';
 
 /*
  * Staging and Hermes ship together ("헤르메스는 항상 스테이징하고 연동돼야"). hermes.tiffin.club is the
@@ -51,8 +53,26 @@ describe('staging and Hermes ship together', () => {
     expect(release.match(/d1 migrations apply DB --remote[^\n]*/g)).toEqual(["d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}"]);
   });
 
-  it('Hermes has no clock of its own: staging keeps the pages of every place', () => {
-    expect(env('hermes')).toMatch(/^triggers = \{ crons = \[\] \}/m);
+  it('the home page goes out on its own: promoting the app never deploys it', () => {
+    expect(release).not.toMatch(/holding/);
+    const home = read('.github/workflows/home.yml');
+    expect(home).toMatch(/^on:\n {2}workflow_dispatch:\npermissions:/m);
+    expect(home).toMatch(/working-directory: holding[\s\S]*node --test tests\/\*[\s\S]*wrangler@4 deploy/);
+  });
+
+  it('production and staging run the core, and Hermes alone the whole (src/core.ts, src/worker.ts)', () => {
+    expect(toml.slice(0, toml.indexOf('['))).toMatch(/^main = "src\/core\.ts"$/m);
+    expect(env('staging')).not.toMatch(/^main = /m);
+    expect(env('hermes')).toMatch(/^main = "src\/worker\.ts"$/m);
+  });
+
+  it("Hermes's clock does its own work alone, and never at staging's minutes: staging keeps the data the two share", async () => {
+    expect(env('staging')).toMatch(/^triggers = \{ crons = \["\*\/30 \* \* \* \*"\] \}/m);
+    expect(env('hermes')).toMatch(/^triggers = \{ crons = \["15,45 \* \* \* \*"\] \}/m);
+    const done: string[] = [], { worker } = appOf({ clock: () => { done.push('its own'); } }), sent: unknown[] = [];
+    const env_ = { PLACE: 'hermes', DB: d1().db, RUNS: { send: async (m: unknown) => { sent.push(m); } }, ASSETS: {} } as never, waits: unknown[] = [];
+    await worker.scheduled({} as never, env_, { waitUntil: (p: unknown) => waits.push(p) } as never);
+    expect([done, sent, waits]).toEqual([['its own'], [], []]);
   });
 
   it('a hand deploy of staging takes Hermes too', () => {

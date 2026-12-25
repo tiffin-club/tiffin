@@ -15,6 +15,6 @@ is not used.
   (`{name, type, base64}`, or raw after the JSON for a page's whole files, `box/body.mjs`), answered under `box/page.mjs` `OWN`, where the page's `<base href>` points, at every path it
   plays at when served (`/play/<id>/<path>`).
 - **Hand:** a `/load` step `{touch: {path}}` puts a real finger on the page through the browser's own input (`box/hand.mjs`): one point is a tap, more a drag. A load with `maxMs` gives back what it did by then (`cut`), and with `compare` says of each shot how much of the screen changed since the one before (`seen`).
-- **Deploy:** `.github/workflows/cside.yml` on changes here, staging only. Needs Docker, and a Cloudflare token with
+- **Deploy:** `.github/workflows/cside.yml` on changes here: `tiffin-cside` for staging, `tiffin-cside-production` for production. Needs Docker, and a Cloudflare token with
   Containers edit besides Workers Scripts edit.
 - **Checks:** `app-shell/tests/cside.test.ts` (no address of its own, script hosts in step, nothing secret in).

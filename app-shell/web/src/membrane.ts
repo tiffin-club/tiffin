@@ -1,5 +1,5 @@
 import { fitOf, SPEED, LAMBDA, WIDEN, SHIFT, CORE, WAVE_FADE, durationOf } from './wave.js';
-import { TEAR_MS, holeAt, pullOf, throughOf } from './shield.js';
+import { TEAR_MS, holeAt, pullOf, type Step } from './shield.js';
 
 /*
  * The card's surface, drawn (owner 2026-12-20). One WebGL canvas, laid over the card only while something moves on it, draws
@@ -15,7 +15,7 @@ import { TEAR_MS, holeAt, pullOf, throughOf } from './shield.js';
  * from the same slope, at the strength the 12-20 wave had (#758: a shade riding the crests), and the pull's dip and rim.
  * What the membrane does to such a page is done to the page itself (owner 12-23: a grey sheet lay over the work and went in
  * blots): the veil, a sheet of glass clear about the finger, softens the rest as it strains and is what the hole opens in;
- * the canvas draws the hole's lit edge and the threads that part along it; the page's own frame comes forward (shield.ts throughOf).
+ * the canvas draws the hole's lit edge and the threads that part along it; the page's own frame comes forward (shield.ts growOf).
  */
 
 /** How much light a unit of the ripple's slope casts over a page that plays (the slope peaks near 0.35 at the finger: about 0.25). */
@@ -235,7 +235,7 @@ export function ripple(el: HTMLElement, x: number, y: number, reach: number): vo
 }
 
 /** A slow press on a card: its depth is set every frame; at the commit it tears and Focus comes up from behind. */
-export type Hold = { depth: (p: number) => void; tear: () => void; drop: () => void };
+export type Hold = { depth: (p: number) => void; /** `way`: how the page that plays in the card comes forward. */ tear: (way?: Step[]) => void; drop: () => void };
 export function hold(el: HTMLElement, x: number, y: number): Hold {
   const none: Hold = { depth: () => undefined, tear: () => undefined, drop: () => undefined };
   live?.stop();
@@ -261,15 +261,15 @@ export function hold(el: HTMLElement, x: number, y: number): Hold {
       if (over) { const { tap } = fingerOf(); veil(tap.x, tap.y, CLEAR, FEATHER, SOFT * pull); }
       draw({ card: { x: 0, y: 0, width: w, height: h }, size: { w, h }, tap: { x, y }, pic, whole, tint, seed, pull, over: Boolean(over) });
     },
-    tear: () => {
+    tear: (way) => {
       if (!on || (pic && !pic.ready)) { stop(); return; }
       // The card at its place on the screen: the canvas leaves the card for the whole screen, over Focus as it comes up.
       const { card, tap } = fingerOf(), W = innerWidth, H = innerHeight;
       const reach = Math.max(Math.hypot(tap.x, tap.y), Math.hypot(W - tap.x, tap.y), Math.hypot(tap.x, H - tap.y), Math.hypot(W - tap.x, H - tap.y));
       const t0 = performance.now(), from = pull;
-      // The page that plays is the one Focus goes on with (inplace.ts): it comes forward itself, from how far it had sunk.
+      // The page that plays is the one Focus goes on with (inplace.ts): it grows out of its card to the whole stage.
       const page = over?.querySelector<HTMLElement>(':scope > .card-live[data-drawn]');
-      page?.animate(throughOf(card.width / (el.offsetWidth || card.width), { x: x - page.offsetWidth / 2, y: y - page.offsetHeight / 2 }), { duration: TEAR_MS });
+      if (way) page?.animate(way, { duration: TEAR_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' });
       lay(document.body);
       const tick = (now: number): void => {
         if (!on) return;

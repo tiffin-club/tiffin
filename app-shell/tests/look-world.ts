@@ -9,11 +9,15 @@ import { d1 } from './d1.js';
 export const ORIGIN = 'https://staging.tiffin.club';
 const T = 'a'.repeat(32), COOKIE = 'tok1tok1tok1tok1', PIC = '/9j/' + 'A'.repeat(8000);
 export const html = (word = 'Front', script = ''): string => `<!doctype html><html><head><title>Banff</title></head><body><section class="face front"><h1>${word}</h1></section><section class="face back"><a href="https://example.com">s</a></section><script>window.tiffinTime=function(t,d){}${script}</script></body></html>`;
+/** The hashes under way: real work the faked clock must not run past, however slow the machine is. */
+let hashing = 0;
+const digest = crypto.subtle.digest.bind(crypto.subtle);
+crypto.subtle.digest = (...a) => { hashing++; return digest(...a).finally(() => { hashing--; }); };
 /** Real time for what is not on the faked clock (hashing, the test's D1) to come to rest between two steps of it. */
-const still = ((real) => () => new Promise<void>((r) => { real(r, 2); }))(setTimeout);
+const still = ((real) => async () => { do await new Promise<void>((r) => { real(r, 2); }); while (hashing); })(setTimeout);
 export const fakeClock = (): void => { vi.useFakeTimers({ now: Date.UTC(2026, 11, 19, 20), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); };
 
-export interface Box { phone: number; rest: number; errors?: string[]; late?: string; down?: boolean }
+export interface Box { phone: number; rest: number; errors?: string[]; late?: string; /** No page is answered; `heavy`: none but an empty one. */ down?: boolean | 'heavy' }
 /** The JSON of a look's request: whole, or behind its length where the page's files follow raw (src/make/box.ts). */
 const head = async (b: string | ReadableStream<Uint8Array>): Promise<string> => {
   if (typeof b === 'string') return b;
@@ -35,8 +39,10 @@ export function world(b: Box, more: Record<string, unknown> = {}) {
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
   } as unknown as R2Bucket;
   const CSIDE = { fetch: async (_u: string, init: { body: string | ReadableStream<Uint8Array> }) => {
-    n.calls++;
     const loads = (JSON.parse(await head(init.body)) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads, phone = loads[0]!.steps.length === PHONE.steps.length;
+    // The empty page the system's health is asked with (src/page/checks.ts), which takes the box no time.
+    if (!loads[0]!.steps.length) return b.down === true ? new Response('', { status: 504 }) : Response.json({ outs: [{ ok: true, outputs: [], errors: [] }] });
+    n.calls++;
     await new Promise((r) => setTimeout(r, phone ? b.phone : b.rest));
     if (b.down) return new Response('', { status: 504 });
     const SAME: Record<string, unknown> = { p1: PIC, p2: PIC + 'B', p3: PIC + 'C', p4: PIC + 'D', frames: 5 };

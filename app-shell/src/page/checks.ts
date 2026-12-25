@@ -1,10 +1,10 @@
 import type { Devices } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
-import type { MeterEnv } from '../make/meter.js';
-import { lookBeat } from '../beat/beat.js';
+import { forApp, type MeterEnv } from '../make/meter.js';
+import { lookBeat, looksSilent } from '../beat/beat.js';
 import { landNext } from './bundle.js';
-import { COVER_NAME, filesOf } from './covers.js';
+import { COVER_NAME, filesOf, putFront } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
 import { recordGate } from './meta.js';
 
@@ -111,20 +111,32 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   const db = env.DB, r2 = env.R2;
   if (!db || !r2 || !env.CSIDE) return IDLE;
   // Taken for this try alone: the same page asked for twice at once is played once.
-  const row = await db.prepare("UPDATE page_checks SET tries = tries + 1, next_at = ?2 WHERE page_id = ?1 AND state = 'waiting' AND next_at <= ?3 AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING tries, paid, at, next, eye, (SELECT made_by FROM pages WHERE id = ?1) AS person")
-    .bind(page, now + HOLD_MS, now).first<Ask & { person: string; eye: 'plays' | 'fails' | null }>();
+  const row = await db.prepare("UPDATE page_checks SET tries = tries + 1, next_at = ?2 WHERE page_id = ?1 AND state = 'waiting' AND next_at <= ?3 AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING tries, paid, at, next, eye, (SELECT made_by FROM pages WHERE id = ?1) AS person, (SELECT by FROM page_versions WHERE page_id = ?1 ORDER BY version DESC LIMIT 1) AS sent_by")
+    .bind(page, now + HOLD_MS, now).first<Ask & { person: string; sent_by: string | null; eye: 'plays' | 'fails' | null }>();
   if (!row) return IDLE;
   const html = row.next ? await nextHtml(r2, page, row.next) : await (await r2.get(`pages/${page}/index.html`))?.text();
   if (!html) { await db.prepare('DELETE FROM page_checks WHERE page_id = ? AND at = ?').bind(page, row.at).run(); return IDLE; }
   // A person saw it on a phone: their word is the look.
   if (row.eye) return settle(env, page, row, { faults: row.eye === 'fails' ? [{ code: 'LOOK' as const, at: 'phone', says: 'a person at tiffin opened it on a phone and it did not play' }] : [], looked: true, gates: { ...verdictOf({ html, look: null }), g2: row.eye === 'fails' ? 'fail' : 'pass' } });
-  const seen = await played(env, row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
+  const seen = await played(forApp(env, row.sent_by?.startsWith('app:') ? row.sent_by.slice(4) : null), row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
   await heard(env, seen);
   return settle(env, page, row, seen);
 }
 
-/** Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at before, or one not played for its maker's day, says nothing of it. */
-const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked); };
+/** Whether the browser opens an empty page: what tells a browser that is silent from a page too heavy for it. */
+const opensEmpty = async (env: ChecksEnv): Promise<boolean> => {
+  try {
+    const r = await env.CSIDE!.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': 'application/json', 'x-box': 'beat' }, signal: AbortSignal.timeout(40_000),
+      body: JSON.stringify({ page: '<!doctype html><title>tiffin</title>', loads: [{ viewport: { width: 390, height: 844 }, settleMs: 0, steps: [] }] }) });
+    return r.ok && ((await r.json()) as { outs?: { ok?: boolean }[] }).outs?.[0]?.ok === true;
+  } catch { return false; }
+};
+
+/**
+ * Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at
+ * before, or one not played for its maker's day, says nothing of it; one that got no answer says so only if an empty page gets none either.
+ */
+const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked || (await opensEmpty(env))); };
 
 /** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
 async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
@@ -154,7 +166,7 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   if (lands) { await db.prepare('UPDATE page_checks SET next = NULL WHERE page_id = ? AND at = ?').bind(page, ask.at).run(); await dropNext(r2, page, ask.next!); }
   // The first screen this look shot is its cover, where it has none.
   if (seen.card && !ask.next && !(await db.prepare('SELECT cover FROM pages WHERE id = ?').bind(page).first<{ cover: string | null }>())?.cover) {
-    await r2.put(`pages/${page}/assets/${COVER_NAME}`, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+    await putFront(r2, page, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)));
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, page).run();
   }
   if (state === 'waiting') return { state, next };
@@ -177,6 +189,8 @@ export async function checkOf(db: D1Database, page: string): Promise<{ state: Ch
 export async function checksDue(env: ChecksEnv, n = env.LOOKS ? SENT_PER_TICK : DUE_PER_TICK, now = Date.now()): Promise<{ looked: string[]; left: number }> {
   const out = { looked: [] as string[], left: 0 };
   if (!env.DB || !env.R2 || !env.CSIDE) return out;
+  // Silent when last asked, and perhaps no page asks again: the clock asks, so the system is well again as soon as the browser is.
+  if (await looksSilent(env.DB)) await lookBeat(env, await opensEmpty(env));
   const rows = (await env.DB.prepare("SELECT c.page_id AS id FROM page_checks c JOIN pages p ON p.id = c.page_id WHERE c.state = 'waiting' AND c.next_at <= ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY c.next_at ASC LIMIT ?")
     .bind(now, n + 1).all<{ id: string }>()).results ?? [];
   out.left = Math.max(0, rows.length - n);

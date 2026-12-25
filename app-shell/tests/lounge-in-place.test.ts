@@ -54,8 +54,8 @@ describe('the Lounge plays in place', () => {
   });
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('measures the name, the maker and the header into the page\'s safe box (M6)', () => {
-    expect(strip).toMatch(/add\(slot\.querySelector\('\.card-name'\), 'bottom'\); add\(slot\.querySelector\('\.card-maker'\), 'bottom'\);/);
+  it('tells the page the device\'s own edges alone: nothing of the app\'s lies over it (M6)', () => {
+    expect(strip).toMatch(/useState\(\(\) => safeQuery\(deviceInsets\(\)\)\)/);
     expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
   });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
@@ -71,7 +71,7 @@ describe('a card covered by a sheet', () => {
   const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
     expect(src).toMatch(/const stands = run === 'held' && \(quiet \|\| shown \|\| warm\);[\s\S]*postMessage\(\{ tiffin: 'pause', on: stands \}, '\*'\)/);
-    expect(src).toMatch(/data-drawn=\{stood && \(run === 'live' \|\| shown \|\| warm \|\| mine\) \? '' : undefined\}/);
+    expect(src).toMatch(/data-drawn=\{stood && \(run === 'live' \|\| shown \|\| mine\) \? '' : undefined\}/);
     expect(src).toMatch(/else if \(stood && run === 'live'\) setShown\(true\);/);
   });
 });

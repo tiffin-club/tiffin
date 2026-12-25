@@ -94,9 +94,6 @@ export function railAt(rail: Rect, words: readonly Rect[]): { up: number; over: 
   return { up, over: up === 0 };
 }
 
-/** What a work's card in the Lounge does with its own name once the page is there: all of it goes where it lies on the page's
- * words, the name alone where the page says it itself; else it stays. */
-export const captionOf = (marks: readonly Rect[], words: readonly Rect[], named: boolean): 'all' | 'name' | 'stays' => (marks.some((m) => lies(m, words)) ? 'all' : named ? 'name' : 'stays');
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {

@@ -9,17 +9,17 @@ describe('Hermes Agent’s picture', () => {
     expect(src('HermesMark.tsx')).toContain('src="/hermes.png"');
   });
   it('is served by the worker (a file the worker does not list is a broken picture)', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/const MARKS = new Set\([^)]*'\/hermes\.png'/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/const MARKS = new Set\([^)]*'\/hermes\.png'/);
   });
   it('is on the connect sheet and in the profile', () => {
     const app = src('App.tsx'), pf = src('Profile.tsx');
     expect(app).not.toContain('install.sh');
-    expect(src('HermesConnect.tsx')).toContain('<HermesMark size={32} />');
-    expect(pf).toContain('<HermesMark size={36} />');
+    expect(src('Command.tsx')).toContain('<HermesMark size={32} />');
+    expect(src('Extras.tsx')).toContain('<HermesMark size={36} />');
     expect(pf).toContain('icon={<HermesMark size={22} />}');
   });
   it('sits in the card of the line to run, round, with the copy tap in the card and no tile under the buttons', () => {
-    const cur = src('HermesConnect.tsx'), css = src('styles.css');
+    const cur = src('Command.tsx'), css = src('styles.css');
     expect(cur).toMatch(/\{mark \?\? <HermesMark size=\{32\} \/>\}\s*<code>\{text\}<\/code>\s*<button className="cmd-copy/);
     expect(css).toMatch(/\.cmd \.hermes-mark \{[^}]*border-radius: 9999px; overflow: hidden/);
     expect(css).toMatch(/:root:not\(\[data-look='light'\]\) \.cmd \.hermes-mark \{ filter: invert\(1\); \}/);
