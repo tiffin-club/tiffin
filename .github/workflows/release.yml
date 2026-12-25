@@ -1,7 +1,7 @@
 name: tiffin release
 run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
 # Campsite's release, for tiffin: every merge to main goes to staging.tiffin.club; production
-# (app.tiffin.club, and tiffin.club) is a promotion of exactly the commit staging runs, started by hand.
+# (app.tiffin.club, and tiffin.club) is a promotion of the one commit named, once staging has passed it, started by hand.
 on:
   push:
     branches: [main]
@@ -14,8 +14,13 @@ on:
         type: choice
         required: true
         options: [staging, production]
+      commit:
+        description: Production only. The full number of the commit to ship; its staging release must have passed
+        type: string
 permissions:
   contents: read
+  # scripts/named.mjs reads how the commit's staging release went.
+  actions: read
 env:
   # The commit of ReliOptic/pwa-stage the phone checks run: every step has 60 s, for a heavy 3D page drawn in software answers
   # late, and one that never answers still fails. Named, so the check changes only by a PR here.
@@ -62,17 +67,20 @@ jobs:
           fi
           echo "iPhone and keyboard checks: $ui" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ui=$ui" >> "$GITHUB_OUTPUT"
-      - name: Production ships the commit staging runs
+      # Not whatever staging runs by then: the commit that was looked at (scripts/named.mjs).
+      - name: Production ships the commit it was given
         if: env.TARGET == 'production'
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          SHA=$(node scripts/named.mjs)
           release() { curl -fsS "$1/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))'; }
-          STAGING=$(release https://staging.tiffin.club)
           LIVE=$(release https://app.tiffin.club || true)
-          SHA=$(git rev-parse --verify --quiet "$STAGING^{commit}") || { echo "::error::staging runs '$STAGING', which is not a commit here"; exit 1; }
           git checkout --detach "$SHA"
           {
             echo "## Promote staging → production"
-            echo "Staging runs \`$STAGING\`; production runs \`${LIVE:-nothing yet}\`."
+            echo "Ships \`$SHA\`; production runs \`${LIVE:-nothing yet}\`."
             if [ -n "$LIVE" ] && git cat-file -e "$LIVE^{commit}" 2>/dev/null; then git log --format='- %s (`%h`)' "$LIVE..$SHA"; else git log --format='- %s (`%h`)' -20 "$SHA"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
