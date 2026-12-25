@@ -1,22 +1,25 @@
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { chaptersOf, type PageInfo, type Sheet } from './api.js';
-import { cardOf, dotsOf, gridOf } from './shelves.js';
+import { AROUND_UNDER, aroundOf, cardOf, CUT, dotsOf, gridOf, WALL_UNDER } from './shelves.js';
 import { faceOf } from './badge.js';
 import { backCloses } from './opener.js';
 import { Back, Find } from './icons.js';
 
 /*
  * Cards of tiffins and of chapters, and the one grid that lays them out: a long shelf of Mine's and a tiffin's chapters in
- * Mine's place (MineCovers.tsx), and the same chapters over the page playing (ChapterSheet.tsx).
+ * Mine's place (MineCovers.tsx), and the same chapters over the page playing (ChapterSheet.tsx). With room to spare, a tiffin
+ * of a few stands large with the rest of Mine around it, filling the screen (shelves.ts aroundOf, owner 12-24).
  */
 type Look = { look: CSSProperties; title?: string };
 export type Card = {
   key: string; name: string; label: string; faces: Look[]; go: () => void;
-  /** The day it was uploaded, beside its name: said on the first of each day (MineCovers.tsx). */
+  /** The day it was uploaded, under its name. */
   day?: string;
-  /** Said beside the name: how many it holds, or where Continue goes on. */
+  /** Said with the name: how many it holds, or where a tiffin begun goes on. */
   count?: string;
-  /** Continue's name: lays the whole tiffin out, where its picture plays one chapter. */
+  /** How far into it the person is, 0 to 1: a line under its picture. */
+  far?: number;
+  /** The name of a tiffin begun: lays the whole tiffin out, where its picture plays one chapter. */
   all?: () => void;
   /** A chapter laid out: not looked at yet, or the one left off. */
   unseen?: boolean; on?: boolean;
@@ -28,11 +31,14 @@ const Picture = ({ faces }: { faces: Look[] }): JSX.Element => faces.length === 
 const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const Face = ({ c }: { c: Card }): JSX.Element => c.all
-  ? <div className="cover">
+  ? <div className="cover" style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''}>
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture faces={c.faces} /></button>
     <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
   </div>
   : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go}><Picture faces={c.faces} /><Tag c={c} /></button>;
+
+/** The tiffins of Mine around the one laid out: how many there are, and the `k` nearest it. */
+export type Beside = { n: number; of: (k: number) => Card[] };
 
 export const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
 
@@ -47,7 +53,7 @@ export function Laid({ tr, name, count, page, known, marked, looked, onOpen, hea
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>; onOpen: (line: PageInfo[], id: string) => void;
   /** What stands at the end of the title's line, once the tiffin is known. */
-  head?: (sheet: Sheet) => ReactNode; foot?: ReactNode; awake: boolean; here: boolean; onBack: () => void;
+  head?: (sheet: Sheet) => ReactNode; foot?: ReactNode; beside?: Beside; awake: boolean; here: boolean; onBack: () => void;
 }): JSX.Element {
   const [got, setGot] = useState<{ tr: string; sheet: Sheet | null } | null>(null);
   useEffect(() => {
@@ -63,8 +69,11 @@ export function Laid({ tr, name, count, page, known, marked, looked, onOpen, hea
   return <Grid works name={name} count={line?.length ?? count} start={line ? Math.max(0, line.findIndex((p) => p.id === page.id)) : undefined} list={list} head={sheet ? head?.(sheet) : undefined} {...grid} />;
 }
 
+/** A card's place, until it comes. */
+const Blank = (): JSX.Element => <span className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>;
+
 /** Every card of a shelf or a tiffin, as pages of a grid that fits the screen (shelves.ts gridOf), one page across at a time. */
-export function Grid({ name, count, list, start, works = false, under = false, head: extra, foot, awake, here, onBack, find }: {
+export function Grid({ name, count, list, start, works = false, under = false, head: extra, foot, beside, awake, here, onBack, find }: {
   name: string; /** Its name is a field: the grid holds what is asked for there. */ find?: { asked: string; onAsk: (asked: string) => void }; count?: number; /** Null: its place, until it comes. */ list: (Card | null)[];
   /** The card to open at, by its place: its page is turned to, again whenever it changes. */
   start?: number;
@@ -72,22 +81,29 @@ export function Grid({ name, count, list, start, works = false, under = false, h
   works?: boolean;
   /** At the end of the title's line, and under the pages. */
   head?: ReactNode; foot?: ReactNode;
+  /** Stands around the cards where there is room for it, in place of what is under the pages. */
+  beside?: Beside;
   /** Another grid lies over this one. */
   under?: boolean; awake: boolean; here: boolean; onBack: () => void;
 }): JSX.Element {
   const box = useRef<HTMLDivElement>(null), head = useRef<HTMLButtonElement>(null), field = useRef<HTMLInputElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0, full: 0 });
   const [at, setAt] = useState(0);
   useLayoutEffect(() => {
-    const el = box.current!;
-    const read = (): void => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const el = box.current!, all = el.parentElement!;
+    // `full` is down to the screen's foot, whatever stands under the pages: choosing by it never undoes the choice.
+    const read = (): void => setSize({ w: el.clientWidth, h: el.clientHeight, full: all.clientHeight - parseFloat(getComputedStyle(all).paddingBottom) - el.offsetTop });
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el); return () => ro.disconnect();
   }, []);
   // The page keeps 12 px at each side, as the shelves do, and 4 above for the ring on a card.
-  const below = works ? 44 : 30, { cols, rows } = gridOf(size.w - 24, size.h - 4, list.length, below);
-  const per = cols * rows;
+  const below = works ? 44 : WALL_UNDER, { cols, rows } = gridOf(size.w - 24, size.h - 4, list.length, below);
+  const around = beside && size.w ? aroundOf(size.w - 24, size.full - 4, list.length, beside.n) : null;
+  const rowsOf = (n: number): string => `repeat(${n}, minmax(0, ${cardOf(size.w - 24, around!.cols, AROUND_UNDER)}px))`;
+  const per = around ? list.length : cols * rows;
+  // Fewer than a line of them on a wide screen, with nothing around: they stand in its middle.
+  const few = size.w >= 744 && works && !find && list.length < cols;
   const pages = Array.from({ length: Math.ceil(list.length / per) }, (_, i) => list.slice(i * per, (i + 1) * per));
   useLayoutEffect(() => {
     if (start === undefined || !size.w) return;
@@ -123,14 +139,19 @@ export function Grid({ name, count, list, start, works = false, under = false, h
       ? <form className="mgrid-find" role="search" onSubmit={(e) => { e.preventDefault(); field.current?.blur(); }}><Find /><input ref={field} type="search" aria-label={name} value={find.asked} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => { find.onAsk(e.currentTarget.value); if (box.current) box.current.scrollLeft = 0; setAt(0); }} /></form>
       : <span className="mgrid-name">{name}</span>}{count !== undefined && <span className="cover-n">{count}</span>}{extra}</h2>
     <div className="mgrid-pages" ref={box} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
-      {size.w > 0 && pages.map((page, i) => <div key={i} className="mgrid-page" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, ${cardOf(size.w - 24, cols, below)}px))` }}>
+      {around && <div className="mgrid-page" data-around={around.span} style={{ gridTemplateColumns: `repeat(${around.cols}, minmax(0, 1fr))`, gridTemplateRows: around.span === 2 ? rowsOf(around.rows) : `${rowsOf(around.own)} ${CUT}px ${rowsOf(around.rows - around.own)}` }}>
+        {list.map((c, j) => (c ? <Face key={c.key} c={c} /> : <Blank key={j} />))}
+        {around.span === 1 && <i className="mgrid-cut" />}
+        {beside!.of(around.cols * (around.span === 2 ? around.rows : around.rows - around.own) - (around.span === 2 ? 4 * list.length : 0)).map((c) => <div key={c.key} className="mgrid-beside"><Face c={c} /></div>)}
+      </div>}
+      {size.w > 0 && !around && pages.map((page, i) => <div key={i} className="mgrid-page" data-few={few ? '' : undefined} style={{ gridTemplateColumns: few ? `repeat(${list.length}, ${(size.w - 14) / cols - 10}px)` : `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, ${cardOf(size.w - 24, cols, below)}px))` }}>
         {/* Only the page shown and those beside it: a long tiffin's pictures are fetched as they are turned to. */}
-        {Math.abs(i - at) < 2 && page.map((c, j) => (c ? <Face key={c.key} c={c} /> : <span key={j} className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>))}
+        {Math.abs(i - at) < 2 && page.map((c, j) => (c ? <Face key={c.key} c={c} /> : <Blank key={j} />))}
       </div>)}
     </div>
     {pages.length > 1 && <nav className="mgrid-dots" aria-label="Pages">
       {pages.map((_, i) => i).slice(...dotsOf(pages.length, at, Math.floor(size.w / 44))).map((i) => <button key={i} className="tap" type="button" aria-label={`Page ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><i /></button>)}
     </nav>}
-    {foot}
+    {!around && foot}
   </section>;
 }

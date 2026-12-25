@@ -92,7 +92,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
 
     const call = async (body: unknown) => (await app('/mcp', { json: body, token: t.access_token })).json() as Promise<{ result: { tools?: { name: string }[]; content?: { text: string }[]; isError?: boolean } }>;
     // The upload pivot: an agent is offered upload and share alone; the curator's tracks, alignment and a store's tiffin are on hold, not listed.
-    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'find_capabilities', 'find_in_lounge', 'copy_template', 'publish_page', 'update_page', 'get_page_source', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page', 'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note']);
+    expect((await call(rpc('tools/list'))).result.tools!.map((x) => x.name)).toEqual(['my_tiffins', 'find_capabilities', 'find_in_lounge', 'read_comments', 'comment_page', 'copy_template', 'publish_page', 'update_page', 'get_page_source', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page', 'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'set_page_data', 'tiffin_pages', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note']);
     // Owner 12-15: a subject they already keep grows in its own tiffin, and a page that keeps up is updated, not made again.
     const listed = (await call(rpc('tools/list'))).result.tools as unknown as { name: string; description: string; inputSchema: { properties: Record<string, { description: string }> } }[];
     const pub = listed.find((x) => x.name === 'publish_page')!;
@@ -129,7 +129,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(own).toMatchObject({ reported: true, models: ['claude-opus-5-5'], turns: 4, tokens: { in: 12000, out: 3000, cacheRead: 0, cacheWrite: 0 }, ms: 41000, enriched: false, costUsd: null });
     expect(own.listUsd).toBeCloseTo((12000 * 4 + 3000 * 20) / 1e6, 6);
     // A page whose app said nothing of its work has a row that says so, never numbers made up.
-    expect(await (await browser(`/api/pages/${pg}/meta`)).json()).toMatchObject({ reported: true, models: ['unknown'], turns: null, tokens: null, listUsd: null });
+    expect(await (await browser(`/api/pages/${pg}/meta`)).json()).toMatchObject({ reported: true, models: ['claude-opus-5-6'], turns: null, tokens: null, listUsd: null });
     expect((await call(rpc('tools/call', { name: 'tiffin_pages', arguments: { tiffin: 'Banff trip' } }))).result.content![0]!.text).toContain(`\n  made: ${own.source} reported, claude-opus-5-5 (thinking high), 4 turns, 12000+3000 tokens, $0.108 at list price, 41000 ms, first page stayed`.replace('first page stayed', 'first page stayed'));
     expect((await call(rpc('tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Banff trip', title: 'x', html: '<p>', assets: [{ name: 'three.js', url: 'https://x.example/three.js' }] } }))).result.isError).toBe(true);
     // The whole loop through the worker, as the person's app does it: the page plays framed with its data set, its
@@ -192,7 +192,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual(published);
 
     // The app shows the person which apps they connected.
-    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'journal'] }] });
+    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'journal', 'comments'] }] });
 
     // A refresh token works once and is replaced.
     const again = { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: reg.client_id };

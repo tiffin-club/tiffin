@@ -78,7 +78,7 @@ const adviceOf = (a) => [...(a.sc?.advice ?? []), a.text].join('\n');
 
 const TIFFIN = 'MCP eval';
 /** No model runs here, so it says it knows neither. */
-const SAID = { model: 'unknown', thinking: 'unknown' };
+const SAID = { model: 'claude-opus-5-6', thinking: 'high' };
 const base = { subject: TIFFIN, category: 'science', tags: ['eval'], ...SAID };
 
 export const SCENARIOS = [

@@ -425,12 +425,12 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 /* An umbrella in the dots' place: ribs hinged at the apex under a perspective. It turns about its shaft, folds shut and
    opens again. Drawn at 48x52, scaled to a dot-bubble's size, its layout box shrunk to match. Its ink is the bubble's, so it is
    light on a dark look and dark on a light one; panels alternate in tone so the turn shows. */
-.brolly { position: relative; display: block; width: 48px; height: 52px; margin: -11px; scale: .55; perspective: 170px; perspective-origin: 50% 24%; }
+.brolly { --u: 1px; position: relative; display: block; width: calc(48 * var(--u)); height: calc(52 * var(--u)); margin: -11px; scale: .55; perspective: calc(170 * var(--u)); perspective-origin: 50% 24%; }
 .brolly .turn { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(24deg); animation: turn 2800ms linear infinite; }
-.brolly .shaft { position: absolute; left: 23px; top: 12px; width: 2px; height: 31px; border-radius: 1px; background: color-mix(in srgb, var(--say-ink) 70%, var(--say)); }
-.brolly .hook { position: absolute; left: 16px; top: 41px; width: 9px; height: 7px; border: 2px solid color-mix(in srgb, var(--say-ink) 70%, var(--say)); border-top: 0; border-radius: 0 0 7px 7px; }
-.brolly b { position: absolute; left: 24px; top: 12px; width: 0; height: 0; transform-style: preserve-3d; transform: rotateY(calc(var(--k) * 60deg)); }
-.brolly i { position: absolute; left: -14px; top: 0; width: 28px; height: 24px; transform-origin: 50% 0; transform-style: preserve-3d; transform: rotateX(74deg) scaleX(.96); animation: fold 2800ms cubic-bezier(.5, 0, .2, 1) infinite; }
+.brolly .shaft { position: absolute; left: calc(23 * var(--u)); top: calc(12 * var(--u)); width: calc(2 * var(--u)); height: calc(31 * var(--u)); border-radius: calc(1 * var(--u)); background: color-mix(in srgb, var(--say-ink) 70%, var(--say)); }
+.brolly .hook { position: absolute; left: calc(16 * var(--u)); top: calc(41 * var(--u)); width: calc(9 * var(--u)); height: calc(7 * var(--u)); border: calc(2 * var(--u)) solid color-mix(in srgb, var(--say-ink) 70%, var(--say)); border-top: 0; border-radius: 0 0 calc(7 * var(--u)) calc(7 * var(--u)); }
+.brolly b { position: absolute; left: calc(24 * var(--u)); top: calc(12 * var(--u)); width: 0; height: 0; transform-style: preserve-3d; transform: rotateY(calc(var(--k) * 60deg)); }
+.brolly i { position: absolute; left: calc(-14 * var(--u)); top: 0; width: calc(28 * var(--u)); height: calc(24 * var(--u)); transform-origin: 50% 0; transform-style: preserve-3d; transform: rotateX(74deg) scaleX(.96); animation: fold 2800ms cubic-bezier(.5, 0, .2, 1) infinite; }
 .brolly i::before, .brolly i::after { content: ''; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 50% 93%, 0 100%); backface-visibility: hidden; }
 .brolly i::before { background: var(--say-ink); }
 .brolly b:nth-of-type(even) i::before { background: color-mix(in srgb, var(--say-ink) 58%, var(--say)); }
@@ -886,7 +886,8 @@ body[data-player-full] { overflow: hidden; }
 .c-face { flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--t2); font-weight: 600; aspect-ratio: 1; }
 .c-meta { display: flex; gap: 6px; align-items: baseline; font-size: 13px; line-height: 18px; color: var(--t3); }
 .c-meta b { font-weight: 600; color: var(--t1); }
-.c-text { margin-top: 2px; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.c-meta .c-app { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-text { white-space: pre-line; margin-top: 2px; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
 .c-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -10px; color: var(--t2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .c-actions button { height: 36px; min-width: 36px; padding: 0 10px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500; }
 .c-fold { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 0 0 42px; padding: 0 12px 0 8px; border-radius: 18px; color: var(--accent); font-size: 14px; font-weight: 600; align-self: flex-start; }
@@ -1007,26 +1008,31 @@ body[data-player-full] { overflow: hidden; }
 .c-menu .row[data-armed] .row-mark { color: var(--red); }
 .c-menu .row[data-armed] .row-mark path { fill: currentColor; }
 
-/* The connections screen (Linkup.tsx): connected as ✓ chips, one recommendation large, the rest behind All. */
+/* Profile > AI apps (Linkup.tsx): how an agent comes in, a chat's line or an editor's setting; then what is connected. */
 /* P0-5 (audit 12-21): `margin: 4px 0 8px` undid `.pf-body > *`'s margin-inline: auto, so AI apps sat at the left edge of a wide
    screen while every other Profile page was centred. Only its block margins are its own. */
-.linkup { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-block: 4px 8px; min-width: 0; }
-.linked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 18px; background: var(--raised); color: var(--t1); font: inherit; font-size: 16px; }
-.chip > svg:last-child { color: var(--accent); }
-.chip[data-paused] { opacity: .5; }
-.chip-face { display: grid; place-items: center; width: 22px; height: 22px; color: var(--t2); }
-.chip-face svg { width: 20px; height: 20px; }
-.next-link { display: flex; align-items: center; gap: 14px; width: min(100%, 320px); height: 64px; padding: 0 12px 0 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; }
-.next-link:active { transform: scale(.98); }
-.next-face { display: grid; place-items: center; width: 32px; color: var(--t1); }
-.next-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.next-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--t1); color: var(--deep); }
-.next-link[data-fix] .next-plus { background: var(--accent); }
-.all-links { height: 32px; padding: 0 4px; border: 0; background: none; color: var(--t3); font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
-.all-links[aria-expanded='true'] { color: var(--t1); }
-.all-fold { align-self: stretch; }
-@media (prefers-reduced-motion: reduce) { .next-link:active { transform: none; } }
+.linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
+.pf-seg button[aria-selected='true'] { background: var(--t1); color: var(--on-t1); }
+.pair { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 0 14px 0 18px; border: 0; border-radius: 20px; background: var(--raised); color: var(--t1); font: inherit; font-size: 17px; text-align: left; transition: transform 140ms var(--ease); }
+.pair:active { transform: scale(.98); }
+.pair > svg { flex: none; }
+.pair-name { flex: 1; min-width: 0; }
+.pair-name small { display: block; color: var(--t3); font-size: 13px; line-height: 18px; }
+.pair-left { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--t2); }
+.pair-do { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: var(--t1); color: var(--on-t1); transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+.pair[data-live] .pair-do { background: transparent; color: var(--t1); }
+.pair[aria-busy='true'] .pair-do { opacity: .5; }
+.pair-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pair-ring circle { fill: none; stroke: var(--accent); stroke-width: 2; transition: stroke-dasharray 1s linear; }
+.pair-line { margin: 8px 0 0; padding: 12px 18px; border-radius: 16px; background: var(--card); color: var(--t2); font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-line; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; animation: rise 240ms var(--ease) both; }
+.pair-said { padding: 4px 18px 0; font-size: 13px; line-height: 20px; color: var(--t2); }
+.pair-said:empty { padding: 0; }
+.setting + .setting { margin-top: 16px; }
+.setting h3 { margin: 0 0 8px; padding: 0 16px; font-size: 14px; font-weight: 400; color: var(--t3); }
+.setting .cmd { max-width: none; align-items: flex-start; padding: 4px 4px 4px 16px; border-radius: 16px; background: var(--card); animation: none; }
+.setting .cmd code { padding: 12px 0; color: var(--t2); white-space: pre; overflow-x: auto; overscroll-behavior-x: contain; }
+.setting .cmd-copy { width: 44px; height: 44px; }
+@media (prefers-reduced-motion: reduce) { .pair, .pair-ring circle { transition: none; } .pair:active { transform: none; } .pair-line { animation: none; } }
 
 /* The tiffin the talk is turned to (spec 12-11): its capsule at the curtain's top, and the agent's taps for it as ↳ chips. */
 .scope { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 60vw; height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--raised); color: var(--t1); font-size: 14px; white-space: nowrap; }
@@ -1192,14 +1198,33 @@ body[data-player-full] { overflow: hidden; }
 .pages .wait { position: absolute; inset: 0; z-index: 30; pointer-events: none; background-size: cover; background-position: center; }
 /* The picture is a phone's shot of the page: on a wide stage it stands at its own shape in the middle, on the page's colour, never blown up and cropped to the width. */
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
-/* While a page loads its picture is not a still: it comes slowly nearer, and rests where it is once the page stands over it. A page with
-   no picture has tiffin's umbrella turning on its colour (Brolly.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
+/* While a page loads a picture its maker chose comes slowly nearer, and rests where it is once the page stands over it; tiffin's own shot
+   of the page stands still, for the page comes up in its very place. A page with
+   no picture has tiffin walking on its colour (Walker.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
    텍스트인것은 말이 안됨"). */
 @keyframes nearer { to { scale: 1.08; } }
-:is(.pages .wait, .slot > .card, #opening) > .brolly { position: absolute; left: 50%; top: 46%; margin: -26px 0 0 -24px; scale: 2; animation: card-late 300ms var(--ease) 300ms both; }
-.slot:has(> .card-live[data-drawn]) > .card > .brolly { display: none; }
+/* tiffin on his way (Walker.ts): his walk in the film, thirteen drawings on twos, one step after the other on the spot. The shadow keeps him on the ground. */
+.walker { --h: 208px; position: relative; isolation: isolate; display: block; height: var(--h); aspect-ratio: 337 / 600; pointer-events: none; }
+.walker::before { content: ''; position: absolute; z-index: -1; left: 14%; right: 10%; bottom: 1%; height: 6%; border-radius: 50%; background: rgba(0, 0, 0, .16); }
+.walker[data-night]::before { background: rgba(255, 255, 255, .1); }
+.walker::after { content: ''; position: absolute; inset: 0; background: url(./walk.webp) 0 0 / 1300% 100% no-repeat; animation: walk 1125ms steps(13) infinite; }
+.walker[data-night]::after { background-image: url(./walk-night.webp); }
+@keyframes walk { to { background-position-x: 108.3333%; } }
+#opening > .walker { position: absolute; left: 50%; top: 46%; translate: -50% -50%; animation: card-late 300ms var(--ease) 300ms both; }
+/* On a plain colour he walks in the middle; over a picture he comes only when the wait is long, small and out of its way, at the foot on the right: the one sign that it goes on. */
+.still-on { position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; /* Let go once he is there: held, it would keep him from fading. */ animation: card-late 300ms var(--ease) 4s backwards; }
+.still-on > .walker { --h: 72px; }
+.still-on[data-bare] { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
+.still-on[data-bare] > .walker { --h: 208px; }
+.leaf:not([data-rel="0"]) .still-on { display: none; }
+/* The work is there: he fades where he walks, no larger and no nearer (owner 12-24). */
+:is(.still-on[data-gone], :is(.slot, .mlead-page):has(> .card-live[data-drawn]) > .still-on) { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
+/* A link's front has him already (src/page/share.ts): the app's own waits behind it. */
+:root:has(#opening > .walker) .pages > .still-on { display: none; }
+/* With less motion he stands, both feet down; in the Lounge and in Mine the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
+@media (prefers-reduced-motion: reduce) { .walker::after { animation: none; background-position-x: 33.3333%; } :is(.slot, .mlead-page) > .still-on { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .leaf[data-rel="0"] .slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
+  .leaf[data-rel="0"] .slot[data-hero]:not([data-bare], [data-shot]) > .card, .pages .wait:not([data-bare], [data-shot]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
   .slot[data-hero]:has(> .card-live[data-drawn]) > .card, .pages .wait[data-gone] { animation-play-state: paused; }
 }
 .pages .wait[data-gone] { opacity: 0; visibility: hidden; transition: opacity .25s var(--ease), visibility 0s .25s; }
@@ -1333,10 +1358,24 @@ body[data-player-full] { overflow: hidden; }
   .leaf-back { background-size: cover; }
   .slot[data-hero] > .card, .pages .wait { background-size: 0 0; overflow: hidden; }
   :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
-  /* The wait lasts until the work itself stands, so the picture is read too, not only its light: upright in the middle, its sides melting
-     into that light, so there is still no phone's shape to change (12-24). */
-  :is(.slot[data-hero]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 390 / 844; translate: -50%; background: inherit; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); }
 }
+/* tiffin's own shot of a page is a phone's screen, and what comes up here is a wide one: a phone's words in the middle, soft or sharp, are not
+   the work (owner 12-24: "구리구리야"). The page's colour alone, and tiffin walking on it at once. */
+@media (min-width: 720px) {
+  .pages .wait[data-shot] { background-image: none !important; }
+  :is(.slot[data-hero][data-shot] > .card, .pages .wait[data-shot])::before { content: none; }
+  .still-on { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
+  .still-on > .walker { --h: 208px; }
+}
+/* On a phone tiffin's own shot stands there, a picture as any: the line of light goes round him whatever the page's colour. */
+@media (max-width: 719.98px) { .still-on[data-shot] > .walker::after { background-image: url(./walk-night.webp); } }
+/* In the Lounge and at the top of Mine only where the work itself comes up: with less motion the picture is all there is, whole in the middle. */
+@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .slot[data-hero][data-shot] > .card, .mlead-page[data-shot] { background-image: none !important; }
+  .mlead > .mlead-page { background-size: 0 0; }
+  .mlead-page:not([data-shot])::after { content: ''; position: absolute; z-index: -1; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
+}
+@media (min-width: 720px) and (prefers-reduced-motion: reduce) { .mlead > .mlead-page { background-size: contain; background-position: center; } }
 .strip[data-pager] .shelf { display: contents; }
 .strip[data-pager] .shelf-name { display: none; }
 .strip[data-pager] .slot { height: 100%; }
@@ -1481,8 +1520,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pf-token .pf-code { display: block; padding: 4px 16px 12px; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; word-break: break-all; user-select: all; -webkit-user-select: all; }
 .pf-input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 0; outline: none; }
 
-/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on shelves that go
-   sideways, never a scroll down; one picture plays, several are a tiffin that lays its chapters out. */
+/* Mine as covers (MineCovers.tsx; owner 12-20: "너무 중구난방 … 계속 스크롤"): the tiffins the person keeps, on one
+   wall that never scrolls; one picture plays, several are a tiffin that lays its chapters out. */
 .covers { position: absolute; inset: 0; overflow: hidden; }
 .mscroll { height: 100%; }
 /* With a page just come (MineLead.tsx), Mine has two floors: that page, the whole stage of it less the shelves' edge, and the
@@ -1501,25 +1540,31 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mscroll[data-lead]:has(.card-live[data-focus]) { overflow: hidden; }
 .mlead:has(.card-live[data-focus]) { z-index: 8; }
 .mlead:has(.card-live[data-focus]) .mlead-page { clip-path: inset(0); }
-.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); box-sizing: border-box; padding-top: 14px; scroll-snap-align: end; }
-.mscroll[data-lead] .mfind { top: 1px; }
+.mscroll[data-lead] > .mshelves { height: calc(100% - var(--head)); padding-top: 42px; scroll-snap-align: end; }
+.mscroll[data-lead] :is(.mfind, .mshelf-more) { top: 1px; }
 .mscroll[inert] { visibility: hidden; }
 /* Where nothing plays by itself and there is no picture, the page's name stands on its colour. */
 .mlead-title { display: none; position: absolute; left: 24px; right: 24px; bottom: calc(var(--edge) + 32px); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: break-word; }
 @media (prefers-reduced-motion: reduce) { .mlead-page { transition: none; } .mlead-title { display: block; } .card-live[data-focus] ~ .mlead-title { display: none; } }
-.mshelves { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-top) + 64px) 0 calc(var(--safe-bottom) + 16px); }
-/* A shelf takes its share of the screen, up to a tall card's height: with one or two left, they stand at the top. */
-.mshelf { flex: 1 1 0; max-height: 330px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.mshelves { position: relative; box-sizing: border-box; height: 100%; padding: calc(var(--safe-top) + 92px) 12px calc(var(--safe-bottom) + 16px); }
+/* One wall of cards that fills the screen (shelves.ts wallOf), the first of them two wide and two tall. */
+.mshelf { height: 100%; display: grid; align-content: start; gap: 10px; }
+.mshelf > .cover { min-width: 0; }
+.mshelf[data-big] > .cover:first-child { grid-area: span 2 / span 2; }
 .mshelf-name { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
-.mshelf-row { display: flex; gap: 10px; min-height: 0; padding: 0 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
-.mshelf-row::-webkit-scrollbar { display: none; }
-/* A shelf's row cuts what stands past it, so the keyboard's mark goes round the picture, inside its edge. */
-.mshelf-row :is(.cover, .cover-play):focus-visible { outline: none; }
-.mshelf-row :is(.cover, .cover-play):focus-visible .cover-face { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* P1-8: a shelf of more than twelve opens by its name as a grid of pages (MineCovers.tsx Grid). The name's button is 44 px
-   tall without moving the shelf's line. */
-.mshelf-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -13px -12px; padding: 0 12px; font: inherit; color: inherit; }
-/* Looking for a work: the glass stands on the first shelf's line, and its field takes a grid's name's place. */
+/* A tiffin's name on two lines, and under it its day and how many it holds. */
+:is(.mshelf, .mgrid:not([data-works])) .cover .cover-tag { height: 54px; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; }
+:is(.mshelf, .mgrid:not([data-works])) .cover-name { flex: 1 0 100%; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+:is(.mshelf, .mgrid:not([data-works])) .cover .cover-n { margin-left: auto; }
+/* Beside a tiffin's chapters, a name on one line and how many: no day. */
+.mgrid[data-works] .cover-day { display: none; }
+/* How far into it the person is: a line under its picture, never over it. */
+.cover[data-far] { position: relative; }
+.cover[data-far] .cover-all::before { content: ''; position: absolute; top: -5px; left: 4px; right: 4px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(var(--far) * 100%), var(--line) 0); }
+/* P1-8: with more than the wall holds, every one opens as a grid of pages (CoverGrid.tsx Grid). The button is 44 px tall
+   without moving the wall's line. */
+.mshelf-more { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); left: 4px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+/* Looking for a work: the glass stands on All's line, and its field takes a grid's name's place. */
 .mfind { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); right: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--t2); }
 .mgrid-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .mgrid-find svg { flex: none; color: var(--t3); }
@@ -1538,14 +1583,22 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 10px; padding: 4px 12px 0; scroll-snap-align: start; }
 .mgrid-page > .cover { min-width: 0; }
+/* With room to spare (shelves.ts aroundOf): a few chapters are each two cards wide and two tall and Mine's other tiffins fill the
+   places around them; more chapters keep rows of their own over a line. Every name is one line, so the pictures' feet meet. */
+.mgrid-page[data-around='2'] { grid-auto-flow: row dense; }
+.mgrid-page[data-around='2'] > .cover { grid-area: span 2 / span 2; }
+.mgrid-cut { grid-column: 1 / -1; align-self: center; height: 1px; background: var(--line); }
+.mgrid-beside { display: grid; min-width: 0; min-height: 0; }
+.mgrid-beside > .cover { min-width: 0; }
+.mgrid[data-works] [data-around] .cover-tag { height: 18px; }
+.mgrid[data-works] [data-around] .cover-name { display: block; line-height: 18px; white-space: nowrap; }
+.mgrid[data-works] .mgrid-beside .cover-name { color: var(--t2); }
+.mgrid-page[data-few] { justify-content: center; align-content: center; }
 .mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
 .mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
 .mgrid-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--ink) / .28); transition: background-color .2s cubic-bezier(0.22, 1, 0.36, 1); }
 .mgrid-dots [aria-current] i { width: 18px; background: rgb(var(--ink) / .85); }
 @media (prefers-reduced-motion: reduce) { .mgrid-dots i { transition: none; } }
-/* min-width 0: a long name is cut with an ellipsis; without it the name set the card's width, and its picture lost the shape. */
-.mshelf-row > .cover { flex: none; box-sizing: border-box; height: 100%; padding-bottom: 8px; min-width: 0; aspect-ratio: 0.7; scroll-snap-align: start; }
-@media (min-width: 720px) { .mshelves { gap: 18px; } .mshelf-row { gap: 14px; } }
 .cover { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
 /* The page's own picture, with nothing of tiffin's laid over it (CONTENT_BOUNDARY): its name and count stand under it. */
 .cover-face { flex: 1; min-height: 0; border-radius: 18px; background-color: var(--deep); background-size: cover; background-position: center top; }

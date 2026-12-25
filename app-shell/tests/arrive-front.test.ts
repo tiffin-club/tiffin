@@ -26,7 +26,7 @@ describe('a link to a page holds its front until the page has drawn', () => {
     expect(html).toMatch(/html\[data-arrive='page'\] #opening \{ display: grid; background: #050403 url\("[^"]+"\) center \/ cover no-repeat; \}/);
     expect(html).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-size: contain; \} \}/);
     // Until the page has drawn it lies out of focus over the whole screen (owner 12-23); with less motion it stands whole.
-    expect(html).toMatch(/\(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening \{ background-size: 0 0; overflow: hidden; \} html\[data-arrive='page'\] #opening::before \{[^}]*url\("[^"]+"\) center \/ cover no-repeat; filter: blur\(48px\); \} html\[data-arrive='page'\] #opening::after \{[^}]*\} \}/);
+    expect(html).toMatch(/\(prefers-reduced-motion: no-preference\) \{ html\[data-arrive='page'\] #opening \{ background-size: 0 0; overflow: hidden; \} html\[data-arrive='page'\] #opening::before \{[^}]*url\("[^"]+"\) center \/ cover no-repeat; filter: blur\(48px\); \} \}/);
   });
 
   it('a colour that is not a plain hex is not written into the style', async () => {
@@ -47,6 +47,6 @@ describe('a link to a page holds its front until the page has drawn', () => {
 
   it('the app waits for the page, not for the mark\'s 2.5 s, while the front holds', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/splash\([\s\S]{0,400}\}, fronted\(\) \? FRONT_MS : SPLASH_MS\)/);
+    expect(app).toMatch(/splash\([\s\S]{0,600}\}, fronted\(\) \? FRONT_MS : SPLASH_MS\)/);
   });
 });

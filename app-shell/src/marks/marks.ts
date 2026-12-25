@@ -1,12 +1,15 @@
 import { personOf } from '../account/auth.js';
 import { copyIdOf, idsOf } from '../page/copy.js';
+import { rowOf } from '../page/bundle.js';
+import { playsFor, type LinkEnv } from '../page/link.js';
+import { placeOf } from '../page/place.js';
 
 /*
  * What a signed-in person marks on a page (migrations/0009_marks.sql): a like, a favorite, a report. Owner 12-09: the
  * More button does nothing; Campsite's opened Description, Favorite and Report. A like or favorite can be taken back; a
  * report cannot, so a page is not reported and unreported to get past a review.
  */
-export interface MarksEnv { DB?: D1Database }
+export interface MarksEnv extends LinkEnv { DB?: D1Database; PLACE?: string }
 export const KINDS = ['like', 'favorite', 'report'] as const;
 export type Kind = (typeof KINDS)[number];
 /**
@@ -34,11 +37,17 @@ export async function marks(request: Request, env: MarksEnv): Promise<Response |
   if (path === '/api/mark' && request.method === 'POST') {
     if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
     if (!p) return json({ error: 'SIGN_IN' }, 401);
-    const b = (await request.json().catch(() => ({}))) as { page?: unknown; kind?: unknown; on?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { page?: unknown; kind?: unknown; on?: unknown; k?: unknown };
     const page = String(b.page ?? ''), kind = String(b.kind ?? '') as Kind;
     if (!PAGE.test(page) || !KINDS.includes(kind)) return json({ error: 'BAD_MARK' }, 400);
     // A like or favorite is the original's (copy.ts). A report stays on the page it was made on, which is what it hides.
     const ids = kind === 'report' ? [page, page] as const : await idsOf(env.DB, page);
+    // A mark is kept only on a page that plays for them (src/page/link.ts playsFor); `k` is the key of the link it was opened by.
+    // One that is not theirs to see and one tiffin never made hear the same. Taking a mark back asks nothing.
+    if (b.on === true && page.startsWith('pg_')) {
+      const row = await rowOf(env.DB, page, placeOf(env));
+      if (!row || !(await playsFor({ ...env, DB: env.DB }, row, p.id, typeof b.k === 'string' ? b.k : null))) return json({ error: 'NOT_FOUND' }, 404);
+    }
     if (b.on === true) await env.DB.prepare('INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(ids[0], p.id, kind, Date.now()).run();
     else if (kind !== 'report') await env.DB.prepare('DELETE FROM marks WHERE page_id IN (?, ?) AND person_id = ? AND kind = ?').bind(...ids, p.id, kind).run();
     return json({ ok: true });

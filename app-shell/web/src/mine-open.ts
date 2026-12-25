@@ -38,6 +38,13 @@ export function entryOf<P extends { id: string }>(chapters: readonly P[], cover:
   return { line: step === 1 ? chapters.slice(i) : chapters.slice(0, i + 1), id: chapters[i]!.id };
 }
 
+/** The `k` tiffins nearest one where it stands, itself left out, in their order: as many as there is room for around it. */
+export function besideOf<C extends { tr: string }>(covers: readonly C[], tr: string, k: number): C[] {
+  const at = Math.max(0, covers.findIndex((c) => c.tr === tr)), rest = covers.filter((c) => c.tr !== tr);
+  const from = Math.max(0, Math.min(rest.length - k, at - Math.floor(k / 2)));
+  return rest.slice(from, from + k);
+}
+
 /** The tiffins around one, itself among them: as many as a row under its chapters has a use for. */
 export function around<C extends { tr: string }>(covers: C[], tr: string, reach = 12): C[] {
   const i = covers.findIndex((c) => c.tr === tr);

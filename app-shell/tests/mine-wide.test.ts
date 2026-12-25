@@ -11,7 +11,7 @@ describe('Mine with room to spare', () => {
     expect(wide).toMatch(/flex-direction: column; justify-content: center;/);
     expect(css).toMatch(/^\.first \{ position: absolute;[^}]*bottom: var\(--safe-bottom\); height: 60px;/m);
   });
-  it('gives every card on a shelf one shape, whatever its name', () => {
-    expect(css).toMatch(/\.mshelf-row > \.cover \{[^}]*min-width: 0; aspect-ratio: 0\.7;/);
+  it('gives every card one width, whatever its name', () => {
+    expect(css).toMatch(/\.mshelf > \.cover \{ min-width: 0; \}/);
   });
 });

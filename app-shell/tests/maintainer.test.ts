@@ -221,7 +221,7 @@ describe('who may ask for the next', () => {
 });
 
 describe('a Hermes', () => {
-  const channel = (w: TwinWorld, at: At, id: string, html: string, person = 'p1') => w.send(at, '/api/channel', { method: 'POST', headers: { authorization: 'Bearer ' + seat(person), 'content-type': 'text/html', 'x-page-id': id }, body: html });
+  const channel = (w: TwinWorld, at: At, id: string, html: string, person = 'p1') => w.send(at, '/api/channel', { method: 'POST', headers: { authorization: 'Bearer ' + seat(person), 'content-type': 'text/html', 'x-page-id': id, 'x-model': 'claude-opus-5-6', 'x-thinking': 'high' }, body: html });
   it('pulls its person\'s wakes with its seat and changes the page in place by X-Page-Id', async () => {
     const w = await world(), p = await w.page('hermes', 'Brent', 'Brent', { data });
     await set(w, p.id, { mode: 'agent' }, 'hermes'); await wakeUp(w, p.id, 'hermes');

@@ -9,6 +9,8 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
+import { afterDoor, doorUp } from './door.js';
+import { shotFor } from './badge.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -37,7 +39,7 @@ import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { around, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
+import { coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close, Halt, More as Ellipsis } from './icons.js';
@@ -411,7 +413,7 @@ export function App(): JSX.Element {
     if (!loaded) return;
     const want = wanted.current;
     if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
-    lift.current?.after(pictured(featured?.cover));
+    lift.current?.after(pictured(featured?.cover && shotFor(featured.cover)));
   }, [loaded]);
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
@@ -484,9 +486,11 @@ export function App(): JSX.Element {
   useEffect(() => {
     lift.current = splash(() => {
       const mark = document.getElementById('opening');
+      // The first time here the door's film stands over the app and lets it out itself (public/look.js).
+      if (doorUp()) { mark?.classList.add('ready'); return; }
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
-      window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 400);
+      window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
     }, fronted() ? FRONT_MS : SPLASH_MS);
     // The kept Lounge is drawn already: nothing to wait for.
     if (lounge.length) lift.current.now();
@@ -505,7 +509,7 @@ export function App(): JSX.Element {
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
   // The colour the next opening stands on: of the work it will open on, what was read since counted in (opened.ts).
-  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge, sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
+  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge, sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover && shotFor(first.cover)]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';
@@ -622,8 +626,7 @@ export function App(): JSX.Element {
   const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && sharedPage === null;
   useEffect(() => {
     if (!greets || localStorage.getItem(GREETED)) return;
-    const t = setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);
-    return () => clearTimeout(t);
+    return afterDoor(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);
   }, [greets]);
   useEffect(() => { document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
   /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */
@@ -782,7 +785,7 @@ export function App(): JSX.Element {
     put(yes);
     if (kind === 'like' && yes) signal(id, LIKE);
     // Said once it is kept, never before: a refused mark goes back and says nothing (outside review 12-11).
-    void api.mark(id, kind, yes).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
+    void api.mark(id, kind, yes, page.key ?? (id === sharedPage ? sharedKey : null)).then(() => { if (kind === 'report') notify({ title: 'Reported', line: page.title }); }, () => put(!yes));
   };
   // A report goes with its reason, signed in or not (src/page/report.ts); said once it is kept, as a mark is.
   const report = (reason: ReportReason): void => {
@@ -809,7 +812,7 @@ export function App(): JSX.Element {
     if (!likedIn || likedBack.current || !me?.person) return;
     likedBack.current = true;
     setMarks((m) => ({ ...m, like: [...m.like.filter((x) => x !== likedIn), likedIn] })); signal(likedIn, LIKE);
-    void api.mark(likedIn, 'like', true).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
+    void api.mark(likedIn, 'like', true, likedIn === sharedPage ? sharedKey : null).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
   }, [me?.person?.email]);
   // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus.
   const brought = useRef(false);
@@ -923,7 +926,7 @@ export function App(): JSX.Element {
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}
         onClose={() => setLikeFor(null)} />}
-      {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} known={lineOfCover(covers.find((c) => c.tr === page.tr))} count={many} looked={looked} beside={around(along, page.tr)} onClose={() => setSheetOf(false)}
+      {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} known={lineOfCover(covers.find((c) => c.tr === page.tr))} count={many} looked={looked} beside={along} onClose={() => setSheetOf(false)}
         onCover={(c) => { setSheetOf(false); playCover(c); }} onOpen={(chapters, id) => { setSheetOf(false); setFocused({ line: chapters, id, mine: focused?.mine }); }} />}
       {/* A card's rail, outside Focus (owner 2026-12-20: "오른쪽에 투명도 있게 ... 4개"): the same see-through rail, with Open where Turn over stands. */}
       {!focus && railOn && pick && page && !closed && <Rail key={pick.id} leaving={!railUp} page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}

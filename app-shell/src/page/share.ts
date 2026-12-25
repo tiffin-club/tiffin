@@ -5,6 +5,8 @@
  * Owner 12-11: a link sent from the app showed nothing where it landed.
  */
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
+import { COVER_NAME } from './covers.js';
+import { DARK_NAME } from './dark.js';
 
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
@@ -15,8 +17,8 @@ const inkOn = (hex: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#1c1c1e' : '#fff';
 };
-/** The umbrella as the app draws it (web/src/Brolly.ts), in the shell before the app is there. */
-export const BROLLY = `<span class="brolly" aria-hidden="true"><span class="turn"><span class="shaft"></span><span class="hook"></span>${[0, 1, 2, 3, 4, 5].map((k) => `<b style="--k:${k}"><i></i></b>`).join('')}</span></span>`;
+/** tiffin on his way as the app draws him (web/src/Walker.ts), in the shell before the app is there; `on` is the plain colour he walks on. */
+export const walker = (on?: string): string => `<span class="walker"${!on || inkOn(on) === '#fff' ? ' data-night=""' : ''} aria-hidden="true"></span>`;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -40,17 +42,23 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   lines.push(`<meta name="twitter:card" content="${r.cover ? 'summary_large_image' : 'summary'}">`);
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
-    lines.push(`<link rel="preload" as="image" href="${front}">`);
-    // The front is a phone's shot: on a wide screen its light lies over all of it and it stands in the middle, its sides melting into that light, as in the app (styles.css), never a phone's shape that
-    // then turns into a wide page; with less motion it stands at its own shape in the middle, on the page's colour.
-    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } @media (min-width: 720px) { html[data-arrive='page'] #opening { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening { background-size: 0 0; overflow: hidden; } html[data-arrive='page'] #opening::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); } html[data-arrive='page'] #opening::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 390 / 844; translate: -50%; background: url("${front}") center / cover no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent); } } html[data-arrive='page'] #opening img { display: none; } @media (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } html[data-arrive='page'] #opening { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }</style>`);
+    // tiffin's own shot is a phone's alone, and has a second one for a dark phone where the page follows it (dark.ts); a maker's picture is one.
+    const dark = r.cover === COVER_NAME ? front.replace(COVER_NAME, DARK_NAME) : null, phone = '(max-width: 719.98px) and (prefers-color-scheme:';
+    lines.push(dark ? `<link rel="preload" as="image" href="${front}" media="${phone} light)"><link rel="preload" as="image" href="${dark}" media="${phone} dark)">` : `<link rel="preload" as="image" href="${front}">`);
+    // On a wide screen, as in the app (styles.css): a picture the maker chose lies out of focus over all of it, tiffin's own shot of a phone's
+    // screen is left out, and tiffin walks there; with less motion the maker's picture stands at its own shape in the middle.
+    const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', on = "html[data-arrive='page'] #opening";
+    lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .walker { display: none; } }`
+      + (dark ? ` @media ${phone} dark) { ${on} { background-image: url("${dark}"); } } @media (min-width: 720px) { ${on} { background-image: none; } }`
+        : ` @media (min-width: 720px) { ${on} { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { ${on} { background-size: 0 0; overflow: hidden; } ${on}::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); }`
+          + ` } @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } ${on} { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }`) + '</style>');
+    html = html.replace('<div id="opening">', () => `<div id="opening" data-walks>${walker(dark && ground.length === 7 ? ground : undefined)}`);
   }
-  // With no front, tiffin's umbrella on its colour, as the app shows it while it waits (web/src/Brolly.ts, styles.css): never a black screen, never its name alone.
+  // With no front, tiffin walks on its colour, as in the app while it waits (web/src/Walker.ts, styles.css): never a black screen, never its name alone.
   else {
     const ground = r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#101010';
-    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; --say: ${ground}; --say-ink: ${inkOn(ground)}; } html[data-arrive='page'] #opening img { display: none; }</style>`);
-    html = html.replace('<div id="opening">', () => `<div id="opening">${BROLLY}`);
+    lines.push(`<style>html[data-arrive='page'] #opening { display: grid; background: ${ground}; } html[data-arrive='page'] #opening img { display: none; }</style>`);
+    html = html.replace('<div id="opening">', () => `<div id="opening" data-bare>${walker(ground)}`);
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
   html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);

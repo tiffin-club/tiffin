@@ -2,6 +2,7 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
+import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
@@ -9,7 +10,7 @@ import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
-import { canSee, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
+import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
@@ -176,7 +177,7 @@ export function lookFilesOf(html: string, assets: readonly { name: string; type:
  * Null where they and what was sent pass what one page may carry: too much to read and play before it is kept.
  */
 async function keptBeside(r2: R2Bucket, id: string, sent: readonly Asset[]): Promise<Asset[] | null> {
-  const under = key(id, 'assets/'), have = new Set([...sent.map((a) => a.name), COVER_NAME]);
+  const under = key(id, 'assets/'), have = new Set([...sent.map((a) => a.name), COVER_NAME, DARK_NAME]);
   const rest: { name: string; key: string }[] = [];
   let bytes = sent.reduce((n, a) => n + a.bytes.length, 0);
   for (let cursor: string | undefined, more = true; more;) {
@@ -368,11 +369,11 @@ async function carried(env: { DB: D1Database; R2: R2Bucket }, from: string, html
     files.push(...l.objects.map((o) => ({ path: o.key.slice(at.length), size: o.size })));
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const named = (f: { path: string }): boolean => f.path !== COVER_NAME && html.includes(f.path);
+  const named = (f: { path: string }): boolean => !houseShot(f.path) && html.includes(f.path);
   if (!files.some(named) || await childHeld(env.DB, from)) return { assets: [], left: [] };
   let room = PAGE_ALL_MAX - html.length - assets.reduce((n, a) => n + a.bytes.length, 0);
   const out: Asset[] = [], left: string[] = [];
-  for (const f of files.filter((x) => x.path !== COVER_NAME && !had.has(x.path)).sort((a, b) => Number(named(b)) - Number(named(a)))) {
+  for (const f of files.filter((x) => !houseShot(x.path) && !had.has(x.path)).sort((a, b) => Number(named(b)) - Number(named(a)))) {
     const type = kindOf(f.path), o = type && f.size <= room && assets.length + out.length < MAX_ASSETS ? await env.R2.get(at + f.path) : null;
     if (!type || !o) { left.push(f.path); continue; }
     const bytes = new Uint8Array(await o.arrayBuffer());
@@ -797,7 +798,7 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 /** A file put to a page after it went up (a large one, one at a time) joins its current version rather than making one. */
 const amend = (db: D1Database, page: string, v: Version, name: string, id: string): Promise<unknown> =>
   db.prepare('UPDATE page_versions SET files = ? WHERE page_id = ? AND version = ?').bind(JSON.stringify({ ...v.files, [name]: id }), page, v.version).run();
-const filesOfAssets = async (assets: Asset[]): Promise<Files> => Object.fromEntries(await Promise.all(assets.filter((a) => a.name !== COVER_NAME).map(async (a) => [a.name, await shaOf(a.bytes)] as const)));
+const filesOfAssets = async (assets: Asset[]): Promise<Files> => Object.fromEntries(await Promise.all(assets.filter((a) => !houseShot(a.name)).map(async (a) => [a.name, await shaOf(a.bytes)] as const)));
 
 /** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
 export const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
@@ -1191,7 +1192,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       }
       const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
-      const at = key(id, 'assets/' + fileOf(file)), since = request.headers.get('if-range');
+      // A page that looks the same on every phone has one shot (dark.ts): it answers for both.
+      const one = fileOf(file) === DARK_NAME && !(await env.R2.head(key(id, 'assets/' + DARK_NAME))) ? COVER_NAME : fileOf(file);
+      const at = key(id, 'assets/' + one), since = request.headers.get('if-range');
       let asked = request.headers.has('range');
       let o = type ? await env.R2.get(at, asked ? { range: request.headers } : {}) : null;
       // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.
@@ -1199,7 +1202,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
       // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
       // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
-      const lasting = open && !!stamped && fileOf(file) !== COVER_NAME && stamped[1] === await filesStamp(env.DB, id);
+      const lasting = open && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === await filesStamp(env.DB, id);
       const headers = new Headers({
         // Else a short while, then asked again by its ETag: a cover in a feed; a private page's file, in the asker's own browser, so a stopped link ends soon.
         'content-type': type!, 'cache-control': lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=600`, ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
@@ -1446,6 +1449,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   }
   // Delete puts the page in the Trash for 30 days, its link and Lounge copy dark until it is brought back.
   if (!what && method === 'DELETE') { const [out, status] = await trashPage(store, p.id, id, 'person'); return json(out, status); }
+  // What a person does on a page is kept only where it plays for them (src/page/link.ts playsFor); else it is not there.
+  if ((what === 'seen' || what === 'action') && method === 'POST' && !(await playsFor({ ...env, DB: env.DB }, row, p.id, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
   if (what === 'seen' && method === 'POST') { await looked(env.DB, id, p.id, await dataOf(env.R2, id)); await seenNow(env.DB, p.id, id); return json({ ok: true }); }
   if (what === 'action' && method === 'POST') {
     const out = await keepMine(env.DB, id, p.id, plainObject(body) ? body.set : undefined);

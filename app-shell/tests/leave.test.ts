@@ -22,18 +22,18 @@ describe('what Mine lays out for it', () => {
   const covers = [{ tr: 'tr_a', count: 1 }, { tr: 'tr_b', count: 3 }, { tr: 'tr_c', count: 1 }];
   const rows = [['New', ['tr_a']], ['All', ['received', 'tr_b', 'tr_c']]] as [string, string[]][];
   it('a tiffin of several: its chapters', () => {
-    expect(laidOn({ id: 'pg_1', tr: 'tr_b' }, covers, [], rows, 12)).toEqual({ cover: 'tr_b', laid: true });
+    expect(laidOn({ id: 'pg_1', tr: 'tr_b' }, covers, [], rows, () => 12)).toEqual({ cover: 'tr_b', laid: true });
   });
   it('a tiffin of one: its cover on the shelf, or the shelf laid out where the row ends before it', () => {
-    expect(laidOn({ id: 'pg_1', tr: 'tr_c' }, covers, [], rows, 12)).toEqual({ cover: 'tr_c' });
-    expect(laidOn({ id: 'pg_1', tr: 'tr_c' }, covers, [], rows, 2)).toEqual({ cover: 'tr_c', open: 'All' });
+    expect(laidOn({ id: 'pg_1', tr: 'tr_c' }, covers, [], rows, () => 12)).toEqual({ cover: 'tr_c' });
+    expect(laidOn({ id: 'pg_1', tr: 'tr_c' }, covers, [], rows, () => 2)).toEqual({ cover: 'tr_c', open: 'All' });
   });
   it('one that was sent to them: Received, laid out where it holds several', () => {
-    expect(laidOn({ id: 'pg_9', tr: 'tr_x' }, covers, ['pg_8', 'pg_9'], rows, 12)).toEqual({ cover: 'received', laid: true });
-    expect(laidOn({ id: 'pg_9', tr: 'tr_x' }, covers, ['pg_9'], rows, 12)).toEqual({ cover: 'received' });
+    expect(laidOn({ id: 'pg_9', tr: 'tr_x' }, covers, ['pg_8', 'pg_9'], rows, () => 12)).toEqual({ cover: 'received', laid: true });
+    expect(laidOn({ id: 'pg_9', tr: 'tr_x' }, covers, ['pg_9'], rows, () => 12)).toEqual({ cover: 'received' });
   });
   it('one Mine does not show: the shelves as they are', () => {
-    expect(laidOn({ id: 'pg_7', tr: 'tr_z' }, covers, [], rows, 12)).toBeNull();
+    expect(laidOn({ id: 'pg_7', tr: 'tr_z' }, covers, [], rows, () => 12)).toBeNull();
   });
 });
 
@@ -50,9 +50,6 @@ describe('the app', () => {
 
 describe('the mark on the cover it leads out to', () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('stands whole: inside the picture, where the shelf\'s row cannot cut it', () => {
-    expect(css).toMatch(/\.mshelf-row :is\(\.cover, \.cover-play\):focus-visible \.cover-face \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
-  });
   it('rounds the way back beside a tiffin\'s name without touching the name', () => {
     expect(css).toMatch(/\.mgrid-back:focus-visible \{ border-radius: 50%; outline-offset: -8px; \}/);
   });

@@ -32,6 +32,7 @@ import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { backfillPrints } from './page/origin.js';
 import { coverMissing } from './page/covers.js';
+import { darkMissing } from './page/dark.js';
 import { loopsMissing } from './page/loop.js';
 import { connector } from './connector/routes.js';
 import { finishWith, mayStill } from './connector/mcp.js';
@@ -203,9 +204,11 @@ export default {
     // The Lounge tiffins people made theirs are read again from their stores, a day apart (src/store/fork.ts).
     if (db) ctx.waitUntil(once(db, 'forks', () => keepForks(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'forks_kept', kept })); }));
     // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
+    // A page that follows the phone is shot once more as a dark phone shows it (src/page/dark.ts).
     // Then, once no cover is waiting, Lounge pages that move are given their moving covers, a few a tick (src/page/loop.ts).
-    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { c, l: c.left || c.down ? null : await loopsMissing(env, loungeSince(env)) }; }).then((r) => {
+    if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); const d = c.down ? null : await darkMissing(env); return { c, d, l: c.left || c.down || d?.down ? null : await loopsMissing(env, loungeSince(env)) }; }).then((r) => {
       if (r && (r.c.shot.length || r.c.failed.length || r.c.down)) console.log(JSON.stringify({ event: 'covers', shot: r.c.shot.length, failed: r.c.failed, left: r.c.left, ...(r.c.down ? { down: r.c.down } : {}) }));
+      if (r?.d && (r.d.shot.length || r.d.failed.length || r.d.down)) console.log(JSON.stringify({ event: 'dark_fronts', ...r.d }));
       if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
     }));
     // Uploads whose look was put off by the day's C-Side budget are played once the day has room, oldest first (src/page/due.ts).
