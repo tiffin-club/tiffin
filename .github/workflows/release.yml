@@ -100,6 +100,10 @@ jobs:
           npm i --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           node tests/play.e2e.mjs
+      # What must be refused is asked of the whole app: a stopped link, a reported page, an app past what it was allowed or
+      # disconnected, a page that asks for a password or sends things out. Before staging and before production.
+      - name: What must be refused is refused
+        run: node tests/safety.e2e.mjs
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
       - name: The runs, looks and views queues exist
         run: |
