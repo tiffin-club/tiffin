@@ -84,7 +84,7 @@ describe('the cube between them', () => {
   it("shows each of the person's own pages' views and remixes in Mine, its Lounge copy's counted in", () => {
     const routes = readFileSync(new URL('../src/page/feed.ts', import.meta.url), 'utf8');
     expect(routes).toMatch(/copyIdOf\(id\)/);
-    expect(routes).toMatch(/tally\('page_views'\), tally\('kept_pages'\)/);
+    expect(routes).toMatch(/tally\(\), madeFrom\(db, own\)/);
     expect(routes).toMatch(/owned\.has\(x\.id\) \? \{ views: views\.get\(x\.id\) \?\? 0, remixes: remixes\.get\(x\.id\) \?\? 0 \}/);
   });
 });

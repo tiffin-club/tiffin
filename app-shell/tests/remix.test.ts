@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { pages } from '../src/page/bundle.js';
-import { copyIdOf, shareCopy } from '../src/page/copy.js';
+import { copyIdOf, madeFrom, shareCopy } from '../src/page/copy.js';
+import { makerOf } from '../src/page/maker.js';
 import { allowRemix, setStarter, STARTERS_SHOWN } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
@@ -93,6 +94,24 @@ describe('a template', () => {
     await shareCopy(w.env, 'p2', mine);
     const next = idOf(await w.one('copy_template', { page: await copyIdOf(mine) }));
     expect(w.raw.prepare('SELECT provenance FROM page_terms WHERE page_id = ?').get(next)).toEqual({ provenance: JSON.stringify({ attribution }) });
+  });
+
+  it('is counted for its maker as works other people made from it and showed, never as saves, their own or private ones', async () => {
+    const w = await world(), page = async (title: string) => idOf(await w.one('publish_page', { subject: 'Tides', title, html: floorPage(`<p>${title}</p>`) }));
+    const src = await page('Tide clock');
+    await allowRemix(w.env.DB, 'p1', src, true);
+    await shareCopy(w.env, 'p1', src);
+    const lounge = await copyIdOf(src), count = async () => [(await madeFrom(w.env.DB, [src])).get(src) ?? 0, (await makerOf(w.env.DB, lounge))!.remixes];
+    w.raw.prepare("INSERT INTO kept_pages (person_id, page_id, at) VALUES ('p2', ?, 1)").run(lounge);
+    expect(await count()).toEqual([0, 0]);
+    // Their own from it is not counted, and p2's is told to nobody until p2 shows it.
+    await shareCopy(w.env, 'p1', idOf(await w.one('copy_template', { page: src })));
+    const mine = (await w.two(`/api/pages/${lounge}/remix`, 'POST')).body.id as string;
+    expect(await count()).toEqual([0, 0]);
+    await shareCopy(w.env, 'p2', mine);
+    expect(await count()).toEqual([1, 1]);
+    w.raw.prepare('UPDATE pages SET lounge_at = NULL WHERE id = ?').run(await copyIdOf(mine));
+    expect(await count()).toEqual([0, 0]);
   });
 
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {
