@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { Bubble, Canopy, Chapters, Check, Focus, Fork, Heart, More, Publish, Share, Turn } from './icons.js';
+import { Bubble, Canopy, Chapters, Check, Focus, Heart, Keep, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { risesOf, type Tap } from './wave.js';
 
@@ -40,7 +40,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     <span>{likes > 0 ? likes.toLocaleString('en-US') : ''}</span>
     {said && <><button className="tap" type="button" aria-label="Comments" title="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
-    {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Fork /></button>}
+    {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Keep size={26} /></button>}
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} title={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><Publish on={publish.on} waits={publish.waits} /></button>}
     {onShare && <button className="tap" type="button" data-bare data-done={shared ? '' : undefined} aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={26} />}</button>}
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
