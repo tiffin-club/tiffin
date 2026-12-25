@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { twinLets } from '../src/account/auth.js';
 
 /*
- * C1 (security review 12-21): a twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED = "*"), and anyone
- * with a Google account could sign in. TWIN_PEOPLE, a Worker secret the owner sets by hand, names who may; while it is
- * empty a twin stays open as it is. No address is written here or in git.
+ * TWIN_PEOPLE names who may sign in to a twin with Google; with no name in it a twin is open, as before. No address is
+ * written here or in git.
  */
 const TWIN = 'https://staging.tiffin.club', PROD = 'https://app.tiffin.club';
 const auth = readFileSync(new URL('../src/account/auth.ts', import.meta.url), 'utf8');

@@ -1,6 +1,6 @@
 /*
- * The boxes C-Side may run, and what happens to one that hangs (issue #546: on 12-14 the boxes stayed up all day for
- * 82 requests, 200 hours of box time). Kept apart from index.ts, which imports cloudflare:workers, so the tests can run it.
+ * The boxes C-Side may run, and what happens to one that hangs. Kept apart from index.ts, which imports
+ * cloudflare:workers, so the tests can run it.
  */
 
 /** At most this many boxes run at once (wrangler.toml max_instances): whatever the app names its box, it lands on one of these. */
@@ -14,9 +14,8 @@ export function poolOf(name: string, n = POOL): string {
 }
 
 /**
- * The box to use for a name: its own while that has seconds left today, else the next of the pool that has. On 12-21 one
- * box had run 3,824 of its 3,600 s, and everyone whose name fell on it was refused until midnight while the others had
- * room. With none left, its own, which says so. The day's most is the same: BOX_DAY_S a box, POOL boxes.
+ * The box to use for a name: its own while that has seconds left today, else the next of the pool that has. With none
+ * left, its own, which says so. The day's most is the same: BOX_DAY_S a box, POOL boxes.
  */
 export async function boxFor(name: string, spent: (box: string) => Promise<boolean>, n = POOL): Promise<string> {
   const own = poolOf(name, n), first = Number(own.slice('cside-'.length));
@@ -35,8 +34,8 @@ export const LOAD_MS = 130_000;
  * One box's requests. A request that throws kills the box (`kill`), unless another request is still running on it: then
  * the box is left to its sleep, which kills it too (index.ts). A request the app gave up (its signal aborted) leaves the
  * box to its sleep: the box is not at fault, and killing it made the app's next request wait out a cold start. A request that outlives `ms`
- * kills the box whatever else runs on it: a hung load keeps the box awake, and its sleep may never come (owner 12-15,
- * "C side 안전망"); the other request fails, and its caller makes do without the box.
+ * kills the box whatever else runs on it: a hung load keeps the box awake, and its sleep may never come; the other
+ * request fails, and its caller makes do without the box.
  */
 export class Guard {
   busy = 0;
@@ -67,15 +66,15 @@ export class Guard {
 }
 
 /*
- * The last nets (owner 12-16, "C-Side 훨씬 더 안전하고 안정적으로"): nothing above may rely on the container library's own
+ * The last nets: nothing above may rely on the container library's own
  * alarm. A watchdog (index.ts scheduled) looks at every box of the pool and kills one that has run too long or sits idle,
- * and each box keeps the seconds it really ran today, the unit the bill counts, and will not start past its share.
+ * and each box keeps the seconds it really ran today, and will not start past its share.
  */
 /** No box runs longer than this in one go, whatever it is doing; a make's loads start a fresh one. */
 export const MAX_LIFE_MS = 15 * 60_000;
 /** A running box with no load for this long is killed by the watchdog (its own sleep should have taken it at 10 s). */
 export const IDLE_KILL_MS = 2 * 60_000;
-/** The seconds one box may run in a UTC day; the pool's three run at most 24 hours (owner 12-24; 3,600 before). */
+/** The seconds one box may run in a UTC day; the pool's three run at most 24 hours. */
 export const BOX_DAY_S = 28_800;
 
 export interface BoxState { running: boolean; startedAt?: number; activeAt?: number; busy: number }

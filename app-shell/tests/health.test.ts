@@ -7,8 +7,8 @@ import { d1 } from './d1.js';
 
 /*
  * /api/health answers anyone, so it says only what the release workflows read (release) and whether the system beat
- * (ok). How it beat and the C-Side day are the admin's, on admin.tiffin.club (admin-worker/). The app origin's old
- * /admin, /admin/app.js and /api/admin answer 404 to everyone.
+ * (ok), never how it beat nor the C-Side day. The app origin's old /admin, /admin/app.js and /api/admin answer 404 to
+ * everyone.
  */
 const STAGING = 'https://staging.tiffin.club';
 function world() {

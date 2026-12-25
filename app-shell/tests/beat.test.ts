@@ -6,7 +6,7 @@ import { d1 } from './d1.js';
 
 /*
  * The beat (can the daily weather work be the system's health check?): each keeper tick also reads the
- * weather through the queue and writes what it got; /api/health says whether that has happened lately, /admin how.
+ * weather through the queue and writes what it got; /api/health says whether that has happened lately.
  */
 describe('the beat', () => {
   const ok = async (): Promise<Response> => Response.json(METEO);
@@ -39,7 +39,7 @@ describe('the beat', () => {
     try {
       await worker.queue({ messages: [{ body: { beat: 'weather' }, ack() {} }] } as never, env);
     } finally { globalThis.fetch = real; }
-    // Health says only whether it beat; how it beat is the admin's (src/admin/routes.ts).
+    // Health says only whether it beat; never how.
     const h = await (await worker.fetch(new Request('https://app.tiffin.club/api/health'), env)).json() as Record<string, unknown>;
     expect(h).toEqual({ ok: true, release: null });
   });

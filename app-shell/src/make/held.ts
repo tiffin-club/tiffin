@@ -30,9 +30,8 @@ export async function take(r2: R2Bucket, person: string, id: unknown, now = Date
 }
 
 /**
- * A day's captures per person. Raised from 40 for the night of 12-10 (owner): a look is about a minute of C-Side's box,
- * some cents at most, so 400 stays a guard against a runaway agent, not a measure of use. A look is one call (a page or a clip), however many photographs it keeps. The real count is the row
- * `spend` keeps for `look:<person>` on each UTC day; set the number from that.
+ * A day's captures per person. A look is one call (a page or a clip), however many photographs it keeps; the count is the
+ * row `spend` keeps for `look:<person>` on each UTC day.
  */
 export const LOOKS_PER_DAY = 400;
 

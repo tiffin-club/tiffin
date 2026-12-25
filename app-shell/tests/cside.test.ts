@@ -77,7 +77,7 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
 });
 
 
-describe('C-Side boxes cannot run away (issue #546: 82 requests kept the boxes up for 200 hours on 12-14)', () => {
+describe('C-Side boxes cannot run away', () => {
   it('lands every box name on one of three boxes, the same one for the same name', async () => {
     const { poolOf, POOL } = await import('../../cside/src/pool.js');
     expect(POOL).toBe(3);

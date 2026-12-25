@@ -1,74 +1,30 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { admin } from '../src/admin/routes.js';
-import { forget, isAdmin, KNOBS, tuned, valueOf } from '../src/admin/settings.js';
+import { audit } from '../src/admin/audit.js';
+import { forget, KNOBS, knobKey, tuned, valueOf } from '../src/admin/settings.js';
 import { makesADay } from '../src/store/routes.js';
 import { pagesADay } from '../src/page/bundle.js';
 import { keptTurning } from '../web/src/turning.js';
 import { d1 } from './d1.js';
 
 /*
- * /admin (#567 v1): the owner reads and turns the house's knobs (the house model per tier, the default page turn, the
- * daily caps, the C-Side day) with no deploy. A knob set is laid over the env every request, run and tick reads.
+ * The settings read without a deploy (src/admin/settings.ts): a row set is laid over the env every request, run and tick
+ * reads. And the audit log, which nothing changes or deletes.
  */
 const STAGING = 'https://staging.tiffin.club', PROD = 'https://app.tiffin.club';
-function world(origin = STAGING, email = 'test-abc@staging.tiffin.club', extra: Record<string, string> = {}) {
+const read = (f: string): string => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+function world(origin: string, set: Record<string, string>, extra: Record<string, string> = {}) {
   const { db, raw } = d1();
-  raw.prepare('INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, \'\', 1)').run('g_1', email, 'A');
-  raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(createHash('sha256').update('tok1tok1tok1tok1').digest('hex'), 'g_1', Date.now() + 3_600_000);
-  const env = { DB: db, APP_ORIGIN: origin, ...extra } as Record<string, unknown> & { DB: D1Database };
-  const go = async (path: string, body?: unknown, cookie = true) => admin(new Request(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(cookie ? { cookie: 'tf_sess=tok1tok1tok1tok1' } : {}), 'x-tiffin': '1', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), env as never);
-  return { env, go, raw };
+  for (const [key, value] of Object.entries(set)) raw.prepare("INSERT INTO settings (key, value, set_by, set_at) VALUES (?, ?, 'someone', 1)").run(key, value);
+  return { DB: db, APP_ORIGIN: origin, ...extra } as Record<string, unknown> & { DB: D1Database };
 }
 beforeEach(() => forget());
 
-describe('who may open /admin', () => {
-  it('an address in ADMIN_EMAILS anywhere, a test person on a twin only, and nobody else', () => {
-    expect(isAdmin({ APP_ORIGIN: PROD, ADMIN_EMAILS: 'Owner@x.example, b@x.example' }, 'owner@x.example')).toBe(true);
-    expect(isAdmin({ APP_ORIGIN: PROD }, 'test-1@staging.tiffin.club')).toBe(false);
-    expect(isAdmin({ APP_ORIGIN: STAGING }, 'test-1@staging.tiffin.club')).toBe(true);
-    expect(isAdmin({ APP_ORIGIN: STAGING }, 'someone@gmail.example')).toBe(false);
-    expect(isAdmin({ APP_ORIGIN: STAGING }, '')).toBe(false);
-  });
-  it('anyone else is answered 404, page and API alike, signed in or not', async () => {
-    const w = world(PROD, 'someone@x.example');
-    for (const p of ['/admin', '/admin/app.js', '/api/admin']) expect((await w.go(p))!.status).toBe(404);
-    expect((await w.go('/api/admin', { key: 'makes_per_day', value: 500 }))!.status).toBe(404);
-    expect((await world().go('/admin', undefined, false))!.status).toBe(404);
-    expect(await world().go('/api/other')).toBeNull();
-  });
-});
-
-describe('the knobs', () => {
-  it('the page loads its script from its own origin, under a CSP with no inline script', async () => {
-    const r = (await world().go('/admin'))!;
-    expect(r.status).toBe(200);
-    expect(r.headers.get('content-security-policy')).toMatch(/script-src 'self';/);
-    expect(await r.text()).toContain('<script src="/admin/app.js"></script>');
-  });
-
-  it('reads each knob with where its value comes from, and sets one in bounds only', async () => {
-    const w = world(STAGING, 'test-abc@staging.tiffin.club', { MAKES_PER_DAY: '100' });
-    const read = async () => (await (await w.go('/api/admin'))!.json()) as { knobs: { key: string; value: string; from: string; setBy?: string }[] };
-    expect((await read()).knobs.find((k) => k.key === 'makes_per_day')).toMatchObject({ value: '100', from: 'deploy' });
-    expect((await read()).knobs.find((k) => k.key === 'model_top')).toMatchObject({ value: 'claude-opus-5-5', from: 'code' });
-    expect((await w.go('/api/admin', { key: 'makes_per_day', value: 5000 }))!.status).toBe(400);
-    expect((await w.go('/api/admin', { key: 'model_top', value: 'gpt-4o' }))!.status).toBe(400);
-    expect((await w.go('/api/admin', { key: 'nope', value: 1 }))!.status).toBe(400);
-    expect((await w.go('/api/admin', { key: 'cside_day_seconds', value: 0 }))!.status).toBe(400); // 0 would switch the meter off
-    expect((await w.go('/api/admin', { key: 'makes_per_day', value: 7 }))!.status).toBe(200);
-    expect((await read()).knobs.find((k) => k.key === 'makes_per_day')).toMatchObject({ value: '7', from: 'panel', setBy: 'test-abc@staging.tiffin.club' });
-    // Taken back: the deploy's value again.
-    expect((await w.go('/api/admin', { key: 'makes_per_day', value: null }))!.status).toBe(200);
-    expect((await read()).knobs.find((k) => k.key === 'makes_per_day')).toMatchObject({ value: '100', from: 'deploy' });
-  });
-
-  it('a knob set is what the next request, run or tick reads, with no deploy', async () => {
-    const w = world(STAGING, 'test-abc@staging.tiffin.club', { MAKES_PER_DAY: '100', PAGES_PER_DAY: '120', CSIDE_DAY_SECONDS: '7200' });
-    for (const [key, value] of [['makes_per_day', 3], ['pages_per_day', 9], ['cside_day_seconds', 600], ['model_top', 'claude-sonnet-5-5'], ['turn_default', 'cube']] as const)
-      expect((await w.go('/api/admin', { key, value }))!.status).toBe(200);
-    const env = await tuned(w.env as never) as Record<string, string>;
+describe('the settings', () => {
+  it('a row set is what the next request, run or tick reads, with no deploy', async () => {
+    const env = await tuned(world(STAGING, { makes_per_day: '3', pages_per_day: '9', cside_day_seconds: '600', model_top: 'claude-sonnet-5-5', turn_default: 'cube' },
+      { MAKES_PER_DAY: '100', PAGES_PER_DAY: '120', CSIDE_DAY_SECONDS: '7200' }) as never) as Record<string, string>;
     expect(makesADay(env as never)).toBe(3);
     expect(pagesADay(env as never)).toBe(9);
     expect(env.CSIDE_DAY_SECONDS).toBe('600');
@@ -76,25 +32,36 @@ describe('the knobs', () => {
     expect(env.HOUSE_TURN).toBe('cube');
   });
 
-  it('production keeps its own daily caps: the panel says the knob does not apply there', async () => {
-    const w = world(PROD, 'owner@x.example', { ADMIN_EMAILS: 'owner@x.example' });
-    await w.go('/api/admin', { key: 'makes_per_day', value: 500 });
-    const knobs = ((await (await w.go('/api/admin'))!.json()) as { knobs: { key: string; applies?: boolean }[] }).knobs;
-    expect(knobs.find((k) => k.key === 'makes_per_day')!.applies).toBe(false);
-    expect(makesADay(await tuned(w.env as never))).toBe(12);
+  it('with no row, or one out of its bounds, the deploy\'s value stands', async () => {
+    const env = await tuned(world(STAGING, { makes_per_day: '5000', cside_day_seconds: '0', model_top: 'gpt-4o', nope: '1' }, { MAKES_PER_DAY: '100', CSIDE_DAY_SECONDS: '7200' }) as never) as Record<string, string>;
+    expect(env).toMatchObject({ MAKES_PER_DAY: '100', CSIDE_DAY_SECONDS: '7200' });
+    expect(env.HOUSE_MODEL_TOP).toBeUndefined();
   });
 
-  it('every knob takes only its own kind of value', () => {
+  it('production keeps its own daily caps whatever the row says', async () => {
+    expect(makesADay(await tuned(world(PROD, { makes_per_day: '500' }) as never))).toBe(12);
+  });
+
+  it('every setting takes only its own kind of value', () => {
     for (const k of KNOBS) expect(valueOf(k, k.kind === 'int' ? k.min : k.choices[0])).not.toBeNull();
     expect(valueOf(KNOBS.find((k) => k.key === 'turn_default')!, 'spin')).toBeNull();
+  });
+
+  it('keeps hermes rows apart from staging ones', async () => {
+    expect(knobKey({ PLACE: 'hermes' }, 'model_top')).toBe('hermes:model_top');
+    expect(knobKey({ PLACE: 'staging' }, 'model_top')).toBe('model_top');
+    const env = world(STAGING, { makes_per_day: '5', 'hermes:makes_per_day': '9' });
+    expect((await tuned({ ...env, PLACE: 'hermes' }) as Record<string, unknown>).MAKES_PER_DAY).toBe('9');
+    forget();
+    expect((await tuned({ ...env, PLACE: 'staging' }) as Record<string, unknown>).MAKES_PER_DAY).toBe('5');
+    expect(read('migrations/0058_audit_log.sql')).toMatch(/INSERT OR IGNORE INTO settings .* SELECT 'hermes:' \|\| key/);
   });
 });
 
 describe('the house model and the default turn reach where they are read', () => {
   it('the house rail takes the model of each tier from the env, falling back to the code', () => {
-    const src = readFileSync(new URL('../src/model/rails/house.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/q\.tier === 'top' \? env\.HOUSE_MODEL_TOP \?\? MODEL : q\.tier === 'write' \? env\.HOUSE_MODEL_WRITE \?\? LATEST\.sonnet : env\.HOUSE_MODEL_DATA \?\? LATEST\.haiku/);
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
+    expect(read('src/model/rails/house.ts')).toMatch(/q\.tier === 'top' \? env\.HOUSE_MODEL_TOP \?\? MODEL : q\.tier === 'write' \? env\.HOUSE_MODEL_WRITE \?\? LATEST\.sonnet : env\.HOUSE_MODEL_DATA \?\? LATEST\.haiku/);
+    expect(read('src/worker.ts').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
   });
   it('the default turn shows where neither the account nor the device chose', () => {
     expect(keptTurning(null, null, 'push')).toBe('push');
@@ -103,5 +70,24 @@ describe('the house model and the default turn reach where they are read', () =>
     // A cube is the pill's alone now (owner 2026-12-20): kept or set as the house's, it reads as paper, the default.
     expect(keptTurning(null, null, 'cube')).toBe('paper');
     expect(keptTurning(null, null, undefined)).toBe('paper');
+  });
+});
+
+describe('audit log', () => {
+  it('writes each act with who, role, what, before and after', async () => {
+    const binds: unknown[][] = [];
+    const db = { prepare: (sql: string) => ({ bind: (...a: unknown[]) => { binds.push([sql, ...a]); return { run: async () => ({}) }; } }) } as unknown as D1Database;
+    await audit(db, { actor: 'own@x.test', role: 'owner_ops', action: 'admin.knob', target: 'model_top', before: 'a', after: 'b', place: 'hermes' }, 5);
+    expect(binds[0]?.[0]).toMatch(/^INSERT INTO audit_log/);
+    expect(binds[0]?.slice(1)).toEqual([5, 'own@x.test', 'owner_ops', 'admin.knob', 'model_top', '"a"', '"b"', 'hermes']);
+  });
+  it('holds a refresh used twice, an account deleted and a child\'s report', () => {
+    expect(read('src/connector/oauth.ts')).toMatch(/action: 'oauth\.refresh_reuse'/);
+    expect(read('src/account/profile.ts')).toMatch(/action: 'account\.deleted'/);
+    expect(read('src/page/report.ts')).toMatch(/action: 'report\.child_held'/);
+  });
+  it('is never changed or deleted by any code', () => {
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    for (const f of walk(new URL('../src', import.meta.url).pathname).filter((x) => x.endsWith('.ts'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(DELETE FROM|UPDATE|DROP TABLE)\s+audit_log/i);
   });
 });

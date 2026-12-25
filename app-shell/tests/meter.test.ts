@@ -4,7 +4,7 @@ import { d1 } from './d1.js';
 import { BOX_HOLD_S, METER_KEY, meterOf, metered, SHARES, SLEEP_S, useOf } from '../src/make/meter.js';
 import { coverMissing, SETTLED_MS } from '../src/page/covers.js';
 
-/* C-Side's box time has a day's cap for the house (issue #546), as speech has HEAR_DAY_SECONDS. */
+/* C-Side's box time has a day's cap for the house, as speech has HEAR_DAY_SECONDS. */
 const T = Date.UTC(2026, 11, 15, 10);
 
 function world(perDay = '100') {
@@ -81,7 +81,7 @@ describe('C-Side box time is counted and capped a day for the house (CSIDE_DAY_S
 
   it('is on every way into the worker, and set on staging and hermes', () => {
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
-    // The owner's knobs (src/admin/settings.ts) are laid over the env first, so a C-Side day set on /admin is the one metered.
+    // The owner's knobs (src/admin/settings.ts) are laid over the env first, so a C-Side day set there is the one metered.
     expect(worker.match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.match(/CSIDE_DAY_SECONDS = "\d+"/g)).toHaveLength(2);
@@ -169,7 +169,7 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     }
   });
 
-  it('says so when it stops a call or cannot count: a line a log alert can match, and the day on /admin', async () => {
+  it('says so when it stops a call or cannot count: a line a log alert can match, and the day, by use', async () => {
     const logged: string[] = [];
     const was = console.error;
     console.error = (s: string) => { logged.push(String(s)); };
@@ -183,7 +183,6 @@ describe('C-Side\'s meter holds when D1 fails, when calls come at once, and per 
     const w = world('7200');
     await w.env.CSIDE!.fetch('https://cside/load', head('covers'));
     expect(await meterOf(w.db, 7200, T)).toMatchObject({ day: '2026-12-15', perDay: 7200, used: 30 + SLEEP_S, by: { covers: 30 + SLEEP_S, make: 0 }, limited: [] });
-    expect(readFileSync(new URL('../src/admin/routes.ts', import.meta.url), 'utf8')).toMatch(/meterOf\(env\.DB/);
   });
 
   it('holds a call for the longest the box lets one run (cside/src/pool.ts LOAD_MS) and its sleep', () => {

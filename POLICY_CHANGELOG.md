@@ -402,10 +402,10 @@ down was a database command, and its owner was never told why (docs/UPLOAD_CHECK
   payment, harmful or dangerous, illegal goods or services, hate or harassment, sexual content, puts a child at risk,
   uses my work, something else. Once a page per reporter; ten a day per reporter and thirty per network
   (`app-shell/src/page/report.ts`, migration 0045).
-- Reports wait in one queue in /admin, a child's safety first. Until a person decides, a page with three open reports, or
+- Reports wait in one queue, a child's safety first. Until a person decides, a page with three open reports, or
   one report that a child is at risk, is held out of the Lounge and plays by its link alone.
 - A person keeps the page, or takes it down with the reason it broke. Its owner's agent reads the decision and appeals
-  once (`page_status`); another person reads the appeal where /admin has more than one, and restores the page or upholds
+  once (`page_status`); another person reads the appeal where there is one, and restores the page or upholds
   the take-down, which is final.
 - Appeals of uploads refused by the static purpose check are answered in the same queue.
 

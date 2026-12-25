@@ -97,7 +97,7 @@ describe('a take-down and its one appeal', () => {
     expect(await answerAppeal(db, 'pg_aaaaaaaaaaaa1', 'restore', 'b@x.example', 2)).toEqual({ ok: true });
     expect(await statusOf(db, 'g_own', 'pg_aaaaaaaaaaaa1')).toEqual({ up: true });
   });
-  it('with one person in /admin, that person reads the appeal; uphold is final and the page stays down', async () => {
+  it('with one reviewer, that person reads the appeal; uphold is final and the page stays down', async () => {
     const { db } = world();
     await decide(db, 'pg_aaaaaaaaaaaa2', 'disable', 'harm', 'a@x.example');
     await appealDecision(db, 'g_own', 'pg_aaaaaaaaaaaa2', 'why');

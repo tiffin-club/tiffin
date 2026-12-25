@@ -4,7 +4,7 @@ import { placeOf, readWeather, type Fetch } from '../weather/weather.js';
  * The beat (the daily weather work as the system's health check). Each keeper tick (wrangler.toml, every
  * 30 min) hands one beat to the runs queue; the beat reads the weather at Seoul from MET Norway and writes what it got.
  * A fresh, ok beat means the cron fires, the queue delivers, a source answers and D1 takes a write. It calls no model,
- * so it says nothing of the model rails. /api/health tells anyone whether it beat; /admin tells how.
+ * so it says nothing of the model rails. /api/health tells anyone whether it beat, and no more.
  */
 export interface BeatEnv { DB?: D1Database; RELEASE?: string }
 export interface BeatMsg { readonly beat: 'weather' }
