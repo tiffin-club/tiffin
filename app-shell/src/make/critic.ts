@@ -264,7 +264,7 @@ const otherLoads = (): Record<string, unknown>[] => [
 type Out = { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown };
 
 /** How a look is asked for. `rest`: the phone is played first, alone, and the other screens only when it says yes. */
-export interface LookAsk { rest?: (phone: Look) => boolean }
+export interface LookAsk { rest?: (phone: Look) => boolean; /** Told what the phone saw as soon as `rest` passes it, while the other screens are played. */ phone?: (phone: Look) => void }
 
 /**
  * Plays the page in C-Side on the screens of VIEWPORTS and measures it, with no model: the first screen gets the whole look
@@ -300,6 +300,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     let others = ask.rest ? null : first!.slice(1);
     if (ask.rest) {
       if (!ask.rest(look)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      ask.phone?.({ ...look, screens: 1, ms: Date.now() - t0 });
       // A box that does not answer for the other screens leaves the phone's look as it is: measured, on one screen.
       const second = await call(otherLoads()).catch((e: unknown) => down('page.look.down', box, e));
       if (!Array.isArray(second)) return { ...look, screens: 1, ms: Date.now() - t0 };
