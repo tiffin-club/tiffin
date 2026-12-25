@@ -230,6 +230,17 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .focus-pause[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
 .app[data-chrome='off'] .focus-pause[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .focus-pause[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+.phone-lit { position: absolute; z-index: 11; translate: 0 var(--pause-down, 0px); top: calc(env(safe-area-inset-top) + 12px); right: calc(max(14px, calc(env(safe-area-inset-right) + 6px)) + 44px); display: flex; transition: translate 240ms var(--ease); animation: lit-in 200ms var(--ease) backwards; }
+.phone-lit button { width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; }
+.phone-lit i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: #fff; color: #1c1c1e; box-shadow: 0 0 0 .5px rgba(28, 28, 30, .16), 0 6px 24px rgba(0, 0, 0, .2); }
+:root[data-light-page] .phone-lit i { background: #1c1c1e; color: #fff; }
+/* It stays when the marks go, and takes the pause's place at the edge. */
+.app[data-chrome='off'] .phone-lit { translate: 44px var(--pause-down, 0px); }
+@keyframes lit-in { from { opacity: 0; } }
+.phone-ask { outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
+.phone-ask b { padding-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
 :root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause, .focus-more) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: words over the work as it stands, dimmed and never blurred, for it is still what is looked at. The row chosen is
    told by its mark and its white; the rows stand in the thumb's half of a phone. */

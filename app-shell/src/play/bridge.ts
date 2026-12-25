@@ -55,6 +55,10 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'device', doc      this document began; with of: 'gone', it goes. What the phone held on for it is let go.
  *   'device', doc, of: 'buzz', pattern
  *                      in Focus, navigator.vibrate: the app plays it, held to a short feel (web/src/buzz.ts), and stops it when the page is covered.
+ *   'device', doc, of: 'near' | 'exact', on
+ *                      in Focus, whether the page waits for where the person is, roughly or exactly (navigator.geolocation). Once the person says
+ *                      yes to this page the app answers {tiffin:'device', of, on:true}, then {of, fix} as they move, {of, error} by the browser's
+ *                      own number, and {of, off:true} for a no (web/src/phone.ts, web/src/consent.ts).
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
