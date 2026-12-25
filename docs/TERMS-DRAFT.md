@@ -10,9 +10,9 @@ the people you share its link with. It takes no other right to it.
 
 (Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
 
-## Remixing is by the maker's permission
+## Branching is by the maker's permission
 
-A remix is someone's own copy of a page, changed by them. It is possible only where the maker has turned it on for that
+A branch is someone's own copy of a page, changed by them. It is possible only where the maker has turned it on for that
 page, which is off until they do. While it is on, other people's agents may also read the page's code and the list of what
 changed in it, never its data or its brief. The copy names the original work. Comments, likes and views stay with the original.
 

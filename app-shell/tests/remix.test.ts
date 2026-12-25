@@ -75,7 +75,7 @@ describe('a template', () => {
     expect(JSON.parse(dec(w.kept.get(`pages/${mine}/data.json`)))).toEqual({ high: '06:10' });
     expect(dec(w.kept.get(`pages/${mine}/index.html`))).toContain('<p>tide</p>');
     // Its history starts with where it came from, uploaded by the person; the template is as it was.
-    expect(w.raw.prepare('SELECT version, by, message FROM page_versions WHERE page_id = ?').all(mine)).toEqual([{ version: 1, by: 'person', message: 'Remixed from Tide clock' }]);
+    expect(w.raw.prepare('SELECT version, by, message FROM page_versions WHERE page_id = ?').all(mine)).toEqual([{ version: 1, by: 'person', message: 'Branched from Tide clock' }]);
     expect(w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(lounge)).toEqual({ made_by: 'p1' });
     // Its Details say so, to anyone.
     const k = (await w.two(`/api/pages/${mine}/details`)).body;
@@ -112,6 +112,15 @@ describe('a template', () => {
     expect(await count()).toEqual([1, 1]);
     w.raw.prepare('UPDATE pages SET lounge_at = NULL WHERE id = ?').run(await copyIdOf(mine));
     expect(await count()).toEqual([0, 0]);
+  });
+
+  it('is let by the upload that says branch, and by an app whose older list says remix', async () => {
+    const w = await world(), may = (id: string) => (w.raw.prepare('SELECT remix_ok FROM pages WHERE id = ?').get(id) as { remix_ok: number }).remix_ok;
+    const put = async (more: object) => idOf(await w.one('publish_page', { subject: 'Tides', title: `T ${JSON.stringify(more)}`, html: floorPage(`<p>${JSON.stringify(more).length}</p>`), ...more }));
+    expect([may(await put({ branch: true })), may(await put({ remix: true })), may(await put({ branch: false, remix: true })), may(await put({}))]).toEqual([1, 1, 0, 0]);
+    const id = await put({ branch: true, lounge: false });
+    await w.one('update_page', { id, html: floorPage('<p>changed</p>'), change_description: 'c', branch: false });
+    expect(may(id)).toBe(0);
   });
 
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {

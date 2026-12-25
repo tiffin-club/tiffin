@@ -34,8 +34,8 @@ describe('Details', () => {
 describe('Details of a remix', () => {
   it('names the template it came from', () => {
     const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null, remixedFrom: { id: 'pg_s', title: 'Tide clock' } };
-    expect(renderToStaticMarkup(createElement(DetailsView, { d }))).toContain('<small class="made-by">Remixed from Tide clock</small>');
-    expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, remixedFrom: undefined } }))).not.toContain('Remixed');
+    expect(renderToStaticMarkup(createElement(DetailsView, { d }))).toContain('<small class="made-by">Branched from Tide clock</small>');
+    expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, remixedFrom: undefined } }))).not.toContain('Branched');
   });
 });
 
