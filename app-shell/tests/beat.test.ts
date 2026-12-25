@@ -1,32 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import worker from '../src/worker.js';
 import { beat, beatOf, BEAT_STALE_MS } from '../src/beat/beat.js';
-import { METEO } from './assets.js';
 import { d1 } from './d1.js';
 
 /*
- * The beat (can the daily weather work be the system's health check?): each keeper tick also reads the
- * weather through the queue and writes what it got; /api/health says whether that has happened lately.
+ * The beat: each tick of the clock hands one to the queue, which writes that it came; /api/health says whether that has
+ * happened lately. It asks nothing of the outside, so a source that is down is not tiffin being down.
  */
 describe('the beat', () => {
-  const ok = async (): Promise<Response> => Response.json(METEO);
-  it('beats when the weather is read and written, and says so when the source does not answer', async () => {
-    const { db } = d1();
-    await beat({ DB: db, RELEASE: 'abc' }, ok, 1000);
+  it('is written with its time and release, and asks nothing of the outside', async () => {
+    const { db } = d1(), real = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('asked the outside'); }) as never;
+    try { await beat({ DB: db, RELEASE: 'abc' }, 1000); } finally { globalThis.fetch = real; }
     expect(await beatOf(db, 1000 + 60_000)).toMatchObject({ ok: true, at: 1000, release: 'abc' });
-    await beat({ DB: db }, async () => new Response('', { status: 503 }), 2000);
-    expect(await beatOf(db, 3000)).toMatchObject({ ok: false, code: 'SOURCE' });
-  });
-  it('asks the source itself, never a copy kept at the edge: it proves the source answers', async () => {
-    const { db } = d1();
-    let init: (RequestInit & { cf?: unknown }) | undefined;
-    await beat({ DB: db }, async (_u, i) => { init = i; return Response.json(METEO); }, 1000);
-    expect(init?.cf).toBeUndefined();
   });
   it('is not ok when it has not beaten lately, or never has', async () => {
     const { db } = d1();
     expect(await beatOf(db, 5000)).toMatchObject({ ok: false, code: 'NEVER' });
-    await beat({ DB: db }, ok, 0);
+    await beat({ DB: db }, 0);
     expect(await beatOf(db, BEAT_STALE_MS + 1)).toMatchObject({ ok: false, code: 'STALE' });
   });
   it('the tick hands a beat to the queue; the queue beats; health tells it', async () => {
@@ -35,10 +26,7 @@ describe('the beat', () => {
     await worker.scheduled({} as ScheduledController, env, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
     await Promise.all(waits);
     expect(sent).toContainEqual({ beat: 'weather' });
-    const real = globalThis.fetch; globalThis.fetch = ok as typeof fetch;
-    try {
-      await worker.queue({ messages: [{ body: { beat: 'weather' }, ack() {} }] } as never, env);
-    } finally { globalThis.fetch = real; }
+    await worker.queue({ messages: [{ body: { beat: 'weather' }, ack() {} }] } as never, env);
     // Health says only whether it beat; never how.
     const h = await (await worker.fetch(new Request('https://app.tiffin.club/api/health'), env)).json() as Record<string, unknown>;
     expect(h).toEqual({ ok: true, release: null });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { d1 } from './d1.js';
 import { COVER_NAME, SETTLED_MS, type CoversEnv } from '../src/page/covers.js';
-import { DARK_NAME, asDark, darkMissing, followsPhone, houseShot } from '../src/page/dark.js';
+import { asDark, darkMissing, followsPhone } from '../src/page/dark.js';
+import { DARK_NAME, houseShot } from '../src/page/shots.js';
 import { sharedShell } from '../src/page/share.js';
 import { cardLook, shotFor } from '../web/src/badge.js';
 import { waitStyle } from '../web/src/ready.js';

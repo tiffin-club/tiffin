@@ -1,7 +1,7 @@
 import { groupsOf } from './copy.js';
 import { HELD } from './report.js';
 import { shownName, shownPicture } from '../account/shown.js';
-import { LOOP_FILE } from './loop.js';
+import { LOOP_FILE } from './shots.js';
 
 /**
  * A maker's public page (owner 2026-12-20, final spec: a tap on an author's name opens their @name page): the name and picture

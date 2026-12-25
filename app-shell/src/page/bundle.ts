@@ -4,7 +4,7 @@ import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
-import { DARK_NAME, houseShot } from './dark.js';
+import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
@@ -65,7 +65,6 @@ import { allowRemix, askRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
 import { CARD_FILE, cardOf } from './card.js';
-import { LOOP_FILE } from './loop.js';
 import { pinOf } from './maker.js';
 
 /*

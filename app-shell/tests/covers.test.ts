@@ -213,7 +213,7 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
   });
 
   it('runs on every tick of the clock where C-Side is bound', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
   });
 });
 

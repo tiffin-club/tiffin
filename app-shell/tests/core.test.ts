@@ -1,0 +1,49 @@
+import { build } from 'esbuild';
+import { describe, expect, it } from 'vitest';
+import core, { handle } from '../src/core.js';
+import { handle as whole } from '../src/worker.js';
+import { d1 } from './d1.js';
+
+/*
+ * What staging and production run is the core (src/core.ts): it carries none of the experiments' code. The list is held both
+ * ways: nothing on it is in the core's build, and everything on it is in the whole one's, so a name that moved is noticed.
+ */
+const EXPERIMENTS = [
+  'src/worker.ts', 'src/page/make.ts', 'src/make/maker.ts', 'src/make/sound.ts', 'src/keep/', 'src/market/',
+  'src/model/talk.ts', 'src/model/chatgpt.ts', 'src/model/rails/', 'src/model/visual.ts',
+  'src/squirrel/routes.ts', 'src/squirrel/tools.ts', 'src/squirrel/issues.ts', 'src/squirrel/page.ts',
+  'src/hermes/', 'src/hear/', 'src/weather/', 'src/store/', 'src/page/dark.ts', 'src/page/loop.ts',
+  'node_modules/@anthropic-ai/',
+];
+/** The files whose code is in an entry's build, with their bytes in it. */
+async function carried(entry: string): Promise<Map<string, number>> {
+  const r = await build({ entryPoints: [entry], bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', external: ['cloudflare:*'], loader: { '.py': 'text', '.sh': 'text', '.yaml': 'text', '.md': 'text' }, logLevel: 'silent' });
+  return new Map(Object.values(r.metafile.outputs).flatMap((o) => Object.entries(o.inputs).filter(([, x]) => x.bytesInOutput > 0).map(([f, x]) => [f, x.bytesInOutput] as const)));
+}
+const under = (files: Map<string, number>, at: string): string[] => [...files.keys()].filter((f) => f.startsWith(at));
+
+describe('the core', () => {
+  it('carries none of the experiments, and the whole carries each', async () => {
+    const [a, b] = await Promise.all([carried('src/core.ts'), carried('src/worker.ts')]);
+    expect(EXPERIMENTS.flatMap((x) => under(a, x))).toEqual([]);
+    expect(EXPERIMENTS.filter((x) => !under(b, x).length)).toEqual([]);
+  });
+
+  const O = 'https://t.test', env = () => ({ DB: d1().db, APP_ORIGIN: O, ASSETS: { fetch: async () => new Response('shell', { headers: { 'content-type': 'text/html' } }) } }) as never;
+  const ask = (h: typeof handle, path: string, method = 'GET') => h(new Request(O + path, { method, headers: { 'x-tiffin': '1' } }), env());
+  it('answers what the app stands on, and says that an experiment is not there', async () => {
+    expect((await ask(handle, '/api/feed')).status).toBe(200);
+    expect((await ask(handle, '/')).status).toBe(200);
+    expect((await ask(handle, '/api/fork', 'POST')).status).toBe(401);
+    for (const p of ['/api/rail', '/api/talk', '/api/hermes', '/api/channel/me', '/api/squirrel/journal', '/api/nothing', '/hermes/install.sh', '/claude/install.sh', '/play/weather', '/play/visual', '/play/t-shop']) expect((await ask(handle, p)).status, p).toBe(404);
+    for (const p of ['/hermes/install.sh', '/play/weather?q=']) expect((await ask(whole, p)).status, p).not.toBe(404);
+  });
+
+  it('lets a run go where nothing makes one, and still writes its beat', async () => {
+    const e = env(), done: string[] = [];
+    const m = (body: unknown) => ({ body, attempts: 1, ack: () => done.push('ack'), retry: () => done.push('retry') });
+    await core.queue({ messages: [m({ run: 'run_aaaaaaaaaaaa' }), m({ beat: 'weather' })] } as never, e);
+    expect(done).toEqual(['ack', 'ack']);
+    expect(await (await core.fetch(new Request(O + '/api/health'), e)).json()).toEqual({ ok: true, release: null });
+  });
+});

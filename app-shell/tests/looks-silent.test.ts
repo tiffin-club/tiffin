@@ -8,14 +8,13 @@ import { fakeClock, html, world, type Box } from './look-world.js';
 beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
 
-const weather = async () => Response.json({ properties: { timeseries: [] } });
 async function begun(box: Box) {
   const world_ = world(box), w = { ...world_, env2: world_.env as unknown as { R2: R2Bucket } };
   const { id } = (await w.put({ html: html() })).out[0] as { id: string };
   /** One look, of a page that says something new each time. */
   let n = 0;
   const look = async (again = false): Promise<void> => { await w.env2.R2.put(`pages/${id}/index.html`, html(`Front ${again ? 1 : ++n}`)); await askCheck(w.db, id); await w.timed(() => checkPage(w.env as never, id)); };
-  const health = async (): Promise<boolean> => { await beat({ DB: w.db }, weather as never); w.raw.exec("UPDATE beats SET ok = 1, code = '' WHERE name = 'weather'"); return ((await (await worker.fetch(new Request('https://staging.tiffin.club/api/health'), w.env as never)).json()) as { ok: boolean }).ok; };
+  const health = async (): Promise<boolean> => { await beat({ DB: w.db }); w.raw.exec("UPDATE beats SET ok = 1, code = '' WHERE name = 'weather'"); return ((await (await worker.fetch(new Request('https://staging.tiffin.club/api/health'), w.env as never)).json()) as { ok: boolean }).ok; };
   return { ...w, look, health };
 }
 
