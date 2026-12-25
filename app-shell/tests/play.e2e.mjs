@@ -78,9 +78,19 @@ try {
     await app.locator(STRIP).evaluate((s) => { s.scrollTop = 0; }); await app.waitForTimeout(1200);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 1 s hold breaks through to Focus.
+  // A tap opens the reel on the work (Reel.tsx), over the whole screen, with no rail; there the shield (shield.ts): a 120 ms tap gives under
+  // the finger and brings up the work's rail, and a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
-  const FIRST = '.work:first-child [data-page="first"]';
+  const CARD = '.work:first-child [data-page="first"]', FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
+  const reel = async (pg) => {
+    await press(pg, CARD, 60);
+    await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('a tap on a card did not open the reel on it'));
+    await pg.waitForTimeout(600);
+    const at = await pg.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return { whole: ['x', 'y', 'width', 'height'].every((k) => Math.abs(r[k] - a[k]) < 1), rail: Boolean(document.querySelector('.rail')), focus: document.querySelector('.app').hasAttribute('data-focus') }; }, FIRST);
+    if (!at.whole || at.rail || at.focus) fail('the reel opened as ' + JSON.stringify(at));
+    await pg.locator('.reel .leaf[data-rel="0"] .card-live[data-drawn]').waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the reel\'s work does not play'));
+  };
+  await reel(app);
   {
     const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
     await app.waitForTimeout(100);
@@ -88,12 +98,12 @@ try {
     await app.waitForTimeout(20); await app.mouse.up();
     if (!gave) fail('a quick tap showed no give within 100 ms');
   }
-  // The quick tap brings up the card's see-through rail beside it (owner 2026-12-20), not a list; Escape puts it away.
-  await app.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the card\'s rail'));
+  // The quick tap brings up the work's see-through rail (owner 2026-12-20), not a list; Escape puts it away.
+  await app.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the work\'s rail'));
   if (await app.locator('.more-menu').count()) fail('a quick tap opened a list');
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
   await app.keyboard.press('Escape');
-  await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the card\'s rail away'));
+  await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the work\'s rail away'));
   await press(app, FIRST, 1000);
   // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
   if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
@@ -209,10 +219,13 @@ try {
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
-  // 4. ✕ leads back to the Lounge, where nothing plays, and the address is the home's.
+  // 4. ✕ leads back to the reel, and from there to the grid, and the address is the home's.
   await reveal(app);
   await app.getByRole('button', { name: 'Close' }).click();
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead back to the Lounge'));
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead out of Focus'));
+  if (!(await app.locator('.reel').count())) fail('✕ in Focus led past the reel');
+  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator('.reel').waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('✕ in the reel did not lead back to the grid'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).searchParams.get('p') !== null) fail('the strip kept a page in its address: ' + app.url());
 
@@ -318,7 +331,7 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator(FIRST).waitFor(); await ph.waitForTimeout(400);
+  await ph.locator(CARD).waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
@@ -329,11 +342,11 @@ try {
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await press(ph, FIRST, 1000);
+  await reel(ph); await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
-  await reveal(ph); await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(400);
+  await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));

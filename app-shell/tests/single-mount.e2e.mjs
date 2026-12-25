@@ -21,7 +21,7 @@ const PAGES = {
   plain: ['Plain', '<body style="margin:0;background:#26304a;height:100vh"></body>'],
 };
 /** The Lounge's card on screen and the page playing in it; the page in Focus, the card's own frame grown into it or Focus's own; all that Focus has loaded. */
-const LEAF = '.face[data-face="lounge"][data-on] .work[data-plays] ';
+const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] ', LEAF = '.reel .leaf[data-rel="0"] ';
 const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]', LOADED = '.player-stage iframe, .card-live[data-focus]';
 const browser = await chromium.launch();
 /** How long a page has to be back at rest: a slide its 360 ms, paper as slow as its way is long, at most 900 (fold.ts settleMs). */
@@ -40,7 +40,7 @@ try {
     });
     const app = await ctx.newPage();
     await app.goto(BASE + '/');
-    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('the Lounge does not open on a card playing its page in place'));
+    await app.locator(GRID + '.card-live[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('the Lounge does not open on a card playing its page in place'));
     await app.waitForTimeout(1500);
     const cdp = await ctx.newCDPSession(app);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
@@ -67,7 +67,13 @@ try {
     const rest0 = await cards();
     if (rest0.length !== 3 || rest0.filter((c) => c.endsWith('plays')).join() !== 'heavy plays') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
     if ((await loaded()).length) bad('a page is loaded in Focus\'s place, out of Focus: ' + (await loaded()));
-    const waiting = await (await app.locator('.work:not([data-plays]) .card-live').first().elementHandle()).contentFrame();
+    // The reel, a tap away: the grid behind it lets its pages go, and only the reel's own run.
+    await touch('touchStart', 195, 422); await app.waitForTimeout(60); await touch('touchEnd');
+    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('a tap did not open the reel on the page playing'));
+    await app.locator('.reel .leaf:not([data-rel="0"]) .card-live').first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => bad('the next work is not loaded beside the one on screen'));
+    await app.waitForTimeout(2500);
+    if (await app.locator('.work .card-live').count()) bad('pages of the grid stay loaded behind the reel');
+    const waiting = await (await app.locator('.reel .leaf:not([data-rel="0"]) .card-live').first().elementHandle()).contentFrame();
     const playing = await (await app.locator(LIVE).elementHandle()).contentFrame();
     const [ran, waited] = await Promise.all([runs(playing), runs(waiting)]);
     if (ran < 10) bad(`the page on screen does not play (${ran} frames)`);
@@ -124,11 +130,10 @@ try {
     await leave();
 
     // 5. The words on the stage are not selected by a press and drag, on their card or in Focus; the mark of the stage goes in Focus and is back out of it.
-    if ((await cardOn()) !== 'heavy') bad('Focus closed on the card of ' + (await cardOn()));
-    // On down the Lounge until the long read is the one that plays.
-    for (let k = 0; k < 20 && (await cardOn()) !== 'words'; k++) { await app.evaluate(() => { document.querySelector('.strip').scrollTop += 150; }); await app.waitForTimeout(260); }
-    if ((await cardOn()) !== 'words') bad('scrolling never came to the long read');
-    const spot = await app.evaluate((q) => { const c = document.querySelector(q); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, LEAF + '.card');
+    // The three are one tiffin's chapters: turned inside Focus, the reel still stands on that tiffin's card. The next is the long read.
+    if ((await cardOn()) !== 'heavy') bad('Focus closed on the work ' + (await cardOn()));
+    await app.keyboard.press('ArrowDown'); await app.waitForTimeout(BACK[turn]);
+    if ((await cardOn()) !== 'words') bad('the key did not turn the reel to the long read, but to ' + (await cardOn()));
     await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 5000 });
     await app.waitForTimeout(600);
     const words = await (await app.locator(LIVE).elementHandle()).contentFrame();
@@ -146,7 +151,7 @@ try {
     if (!(await marked())) bad('the page is not marked as on the stage');
     await app.waitForTimeout(BACK[turn]);
     if ((await cardOn()) !== 'words') bad('the press and drag moved the Lounge (the test is wrong)');
-    await enter('words', spot);
+    await enter('words');
     if (await marked()) bad('in Focus the page is still marked as on the stage');
     const heard = await words.evaluate(() => { window.__m = 0; addEventListener('mousemove', () => { window.__m++; }, true); return true; });
     const inside = await drag();

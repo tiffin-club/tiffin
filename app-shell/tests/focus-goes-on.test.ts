@@ -40,7 +40,7 @@ describe('a page in place, offered and taken', () => {
     expect(pages).toMatch(/sort\(\(a, b\) => seen\(b\) - seen\(a\)\)\[0\]/);
     // The card pressed is the one taken, never its twin under or over it.
     expect(pages).toMatch(/el\.parentElement === pressedNow\(\) \? 1e9 : 0/);
-    expect(read('Strip.tsx')).toMatch(/onPointerDown=\{\(e\) => \{ pressedOn\(e\.currentTarget\.parentElement\);/);
+    expect(read('Reel.tsx')).toMatch(/onPointerDown=\{\(e\) => \{ pressedOn\(e\.currentTarget\.parentElement\);/);
   });
   it('is offered once it has played on screen, and made as Focus makes its own frames', () => {
     expect(inPlace).toMatch(/const f = run && \(shown \|\| \(drawn && run === 'live'\) \|\| mine\) \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\); return \(\) => withdraw\(p\.id, f\);/);

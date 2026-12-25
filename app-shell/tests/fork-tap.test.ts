@@ -21,7 +21,9 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     expect(app).toMatch(/onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, Focus stays on it once the strip has it again.
     expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
-    expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine|forkLabel/);
+    expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine/);
+    // The grid's menu has it too, for no rail stands there.
+    expect(app).toMatch(/<CardRows [\s\S]*?onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
   });
 
   // Owner 12-11: "내 판 만들기" read awkwardly; in Korean the tap is "내 티핀에 담기".

@@ -17,7 +17,7 @@ const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { pg_tilt: 'Tilt the marble', pg_ask: 'Ask, then tilt' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
-const LIVE = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
+const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = '.reel .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
 const browser = await chromium.launch();
 
 /** A phone with the app open. `answer`: the browser asks the person first, as an iPhone does, and this is what they say. */
@@ -42,9 +42,9 @@ async function phone(answer) {
   const frame = async (q) => { await app.locator(q).first().waitFor({ timeout: 10000 }); return (await app.locator(q).first().elementHandle()).contentFrame(); };
   return {
     ctx, app, tap: (x, y) => hold(x, y, 60),
-    /** From the Lounge's card, by the slow press: Focus takes the card's own frame. */
+    /** From the Lounge's reel, by the slow press: Focus takes the work's own frame. */
     async card() {
-      await app.goto(BASE + '/'); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
+      await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await hold(195, 422, 60); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
       const f = await frame(LIVE); await tilt(app); await app.waitForTimeout(100);
       if ((await got(f)).length) fail('a page in its card was sent the tilt');
       await hold(195, 422, 1000); await app.locator(TAKEN).waitFor({ timeout: 3000 }).catch(() => fail('Focus did not take the card\'s frame'));

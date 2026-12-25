@@ -1,4 +1,4 @@
-// The card's rail coming and going, measured frame by frame in a real browser on the real worker (owner 2026-12-23: it "loaded
+// The rail over the Lounge's reel coming and going, measured frame by frame in a real browser on the real worker (owner 2026-12-23: it "loaded
 // slowly and went fast"). A tap near the rail and one far from it bring it whole in the same short time; the same tap again
 // lets it go over about as long, with its caption and shade, and no ripple is left running after it.
 //   vite build && node tests/rail-tempo.e2e.mjs        (SHOTS=<dir> keeps the frames; ASIS=1 only measures and says what happens)
@@ -53,6 +53,8 @@ const fixtures = async (ctx) => {
   await ctx.route(new RegExp('^' + BASE + '/play/pg_wheel(\\?.*)?$'), (r) => r.fulfill({ body: PAGE, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP } }));
 };
 
+/** Into the reel, by a tap on the first card; what was seen of that tap is dropped. */
+const reel = async (p) => { await p.locator('.work .card').first().tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
 const bad = [];
 const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
 const browser = await chromium.launch();
@@ -64,6 +66,7 @@ try {
     const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
     await p.addInitScript(watch); await p.goto(BASE + '/');
     await p.locator('.work[data-plays] .card-live[data-drawn]').first().waitFor({ timeout: 15000 });
+    await reel(p);
     const tap = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     for (const [where, x, y] of [['near the rail', w * 0.7, h * 0.47], ['far from it', w * 0.12, h * 0.25]]) {
       await p.waitForTimeout(700);
@@ -94,7 +97,7 @@ try {
   // Where less motion is asked it is there, and away, at once.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
   await fixtures(ctx);
-  const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500);
+  const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500); await reel(p);
   await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
   const [a, b] = await p.evaluate(() => window.__seen.splice(0)), part = (run) => run.filter((f) => f.icons.some((o) => o > 0.02 && o < 0.98)).length;
   check(came(a).whole !== undefined && part(a) === 0 && part(b) === 0 && b.at(-1).icons.length === 0, `with less motion the rail is there and away at once (${part(a)}, ${part(b)} frames between)`);

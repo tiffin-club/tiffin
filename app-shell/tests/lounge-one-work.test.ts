@@ -10,9 +10,10 @@ const read = (p: string): string => readFileSync(new URL(`../web/src/${p}`, impo
 const pg = (id: string, tr: string, made: number) => ({ id, tiffin: tr, tr, made });
 
 describe('one work a turn in the Lounge', () => {
-  it('stands as one card among the others, with no turn and no chapter dots', () => {
+  it('stands as one card among the others in the grid, and has the whole screen in the reel, a turn up and down', () => {
     const strip = read('Strip.tsx');
     expect(strip).not.toMatch(/<Leaves /);
+    expect(read('Reel.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly /);
     expect(strip).toMatch(/shown\.map\(work\)/);
     expect(strip + read('styles.css')).not.toMatch(/chapter-dots/);
   });

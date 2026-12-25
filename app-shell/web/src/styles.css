@@ -193,8 +193,8 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
    (hidden, so no tap or focus reaches them), the one button that leads back comes, and the page's own touches stay its own (Pages). */
 /* The app's marks always stay on the home (owner 12-19): only Focus hides them. */
 .header { transition: opacity 160ms var(--ease); }
-.app[data-focus] .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
-.app[data-focus] .header { translate: 0 -12px; }
+.app:is([data-focus], [data-reel]) .header { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), translate 360ms cubic-bezier(.32, .72, 0, 1), visibility 0s linear 200ms; }
+.app:is([data-focus], [data-reel]) .header { translate: 0 -12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
 /* Out of Focus, bottom left (owner 12-20: "왼쪽 하단으로"): under the thumb, clear of the rail on the right and of the home bar. */
 .focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
@@ -582,7 +582,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .focus-more, .app[data-focus] .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
+  .focus-exit, .focus-more, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -1262,7 +1262,7 @@ body[data-player-full] { overflow: hidden; }
 .strip::before { content: ''; position: sticky; z-index: 4; top: 0; display: block; height: calc(var(--safe-top) + var(--head)); background: var(--deep); }
 .strip::-webkit-scrollbar { display: none; }
 .feed { --gap: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px var(--gap); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); }
-.work { min-width: 0; display: flex; flex-direction: column; transition: opacity 200ms var(--ease); }
+.work { min-width: 0; display: flex; flex-direction: column; }
 .work:first-child { grid-column: 1 / -1; }
 .work .slot { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: var(--r-m); overflow: hidden; background: var(--tint); }
 /* The first: as tall as leaves the next row in sight. */
@@ -1279,7 +1279,7 @@ body[data-player-full] { overflow: hidden; }
   .work:nth-child(-n+3) .slot { flex: 1 1 auto; aspect-ratio: auto; }
   .work:first-child .slot { flex: none; aspect-ratio: clamp(1.3, var(--shape, 1.6), 2); }
 }
-.work .card { position: absolute; inset: 0; width: auto; aspect-ratio: auto; border-radius: inherit; box-shadow: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+:is(.work, .reel) .card { position: absolute; inset: 0; width: auto; aspect-ratio: auto; border-radius: inherit; box-shadow: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .work-say { display: flex; align-items: flex-start; gap: 4px; padding-top: 8px; }
 .work-words { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .work-words b { max-width: 100%; font-size: var(--fs-3); line-height: 20px; font-weight: 500; color: var(--t1); word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -1287,8 +1287,6 @@ body[data-player-full] { overflow: hidden; }
 .work-maker:hover { color: var(--t1); }
 .work-more { flex: none; width: 44px; height: 44px; margin: -8px -12px 0 0; display: grid; place-items: center; color: var(--t2); touch-action: manipulation; }
 .work-more:hover { color: var(--t1); }
-/* While one's rail is up the others stand back, so it is plain whose it is. */
-.strip[data-picked] .work:not([data-picked]) { opacity: .4; }
 .strip > .first { position: absolute; }
 /* Played since the person last opened it: a ring, not a word (strip.ts isNews). */
 .card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
@@ -1329,21 +1327,27 @@ body[data-player-full] { overflow: hidden; }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
 .scene[data-behind] .rail, .scene[data-behind] .place { opacity: 0; pointer-events: none; }
-/* The shield over a Lounge card (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
+/* The shield over a work in the Lounge's reel (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
    under the finger and sinks as one body while held, its shadow deepening; near the end membrane.ts draws the membrane in
    toward the finger, so the picture bends into it. At about 600 ms a ragged hole tears there and opens past the screen.
-   --p is the press's depth (0 to 1), written every frame by Strip.tsx. */
-.work .slot { transform-origin: var(--sx, 50%) var(--sy, 50%); transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
+   --p is the press's depth (0 to 1), written every frame by Reel.tsx. */
+.reel .slot { transform-origin: var(--sx, 50%) var(--sy, 50%); transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
 /* The picture, the page playing in it and membrane.ts's canvas sink as one, toward the finger (owner 12-23). A large one is drawn in from its own size. */
-.work .slot:has(> .card[data-held]) { transform: scale(calc(.985 - .03 * var(--p, 0))); transition-duration: 90ms; }
+.reel .slot:has(> .card[data-held]) { transform: scale(calc(1 - .055 * var(--p, 0))); transition-duration: 90ms; }
+/* It fills the screen: a step it gave at once drew its edges in at the start of every swipe (owner 12-23), so only the press sinks it. */
+.reel .card:active { transform: none; opacity: 1; }
+/* In the grid the picture gives under the finger, and a tap opens it. */
+.work .slot { transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
+.work .slot:has(> .card:active) { transform: scale(.985); transition-duration: 90ms; }
+.work .card:active { transform: none; opacity: 1; }
 /* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
 .membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
 .membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
 /* The glass the hole opens in, over a page that plays (membrane.ts veil). */
 .membrane-glass { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .work .slot, .work .slot:has(> .card[data-held]) { transform: none; transition: none; }
-  .work .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
+  :is(.work, .reel) .slot, .work .slot:has(> .card:active), .reel .slot:has(> .card[data-held]) { transform: none; transition: none; }
+  .reel .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
   .membrane { display: none; }
 }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
@@ -1351,7 +1355,7 @@ body[data-player-full] { overflow: hidden; }
 /* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
    membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
    as the crests leave and comes back; the rail's icons rise in its order (Rail.tsx). */
-.work .slot:has(> .card[data-thud]) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
+.reel .slot:has(> .card[data-thud]) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
 @keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
 .rail[data-arrive] > * { animation: rail-rise 220ms var(--ease) backwards; }
 @keyframes rail-rise { from { opacity: 0; scale: .8; } }
@@ -1361,8 +1365,20 @@ body[data-player-full] { overflow: hidden; }
 /* One transition both ways, never an animation: put away while it still comes, it turns round where it is. */
 @starting-style { .app:not([data-focus]) .rail { opacity: 0; translate: 0 12px; } }
 .app:not([data-focus]) .rail[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .work .slot:has(> .card[data-thud]) { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
-/* The turn as the settings show it (Leaves.tsx): each work a leaf laid on the last; paper folds its corner over with its print showing through. */
+@media (prefers-reduced-motion: reduce) { .reel .slot:has(> .card[data-thud]) { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
+/* The reel (Reel.tsx): the work chosen in the grid over the whole screen, out of its card and back into it; the header is away, and its ✕ is
+   Focus's own. */
+.reel { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--deep); transform-origin: 0 0; }
+.reel .slot { position: absolute; inset: 0; display: block; background: var(--tint); }
+.reel .card { border-radius: 0; touch-action: none; }
+.reel .leaves:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -4px; }
+.reel :is(.leaf:not([data-rel="0"]) .still-on) { display: none; }
+.slot:has(> .card-live[data-drawn]) > .still-on { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
+@media (prefers-reduced-motion: reduce) { .slot > .still-on { display: none; } }
+/* Focus lifts its foot clear of its page's words (Pages.tsx); here nothing is lifted, and the ways lead up and down. */
+.app[data-reel]:not([data-focus]) :is(.focus-exit, .place) { translate: none; }
+.app[data-reel]:not([data-focus]) .place-way svg { rotate: 90deg; }
+/* The turn (Leaves.tsx), in the reel and as the settings show it: each work a leaf laid on the last; paper folds its corner over with its print showing through. */
 .leaves { position: absolute; inset: 0; outline: none; touch-action: none; overscroll-behavior: none; }
 .leaf { position: absolute; inset: 0; background: var(--deep); will-change: transform, clip-path; }
 .leaf-shade { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }

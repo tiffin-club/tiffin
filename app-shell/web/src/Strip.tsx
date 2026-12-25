@@ -1,46 +1,47 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { isShot } from './ready.js';
 import { Dots } from './icons.js';
-import { feel } from './feel.js';
-import { durationOf, reachOf, type Tap } from './wave.js';
-import { ARMED, depthOf, GIVE_AT, growOf, type Held, liftUnheard, pressOf, shrinkOf } from './shield.js';
-import { hold, ripple, type Hold } from './membrane.js';
+import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
-import { InPlace } from './InPlace.js';
-import { mayLoad, pressedOn } from './inplace.js';
+import { InPlace, useNear } from './InPlace.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
-import type { Magazine } from './magazine.js';
+import { workOf, type Magazine } from './magazine.js';
+import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
 
-/** The press's depth (--p), on the work's picture: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
-const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
-
+/** The header's place at the grid's top (styles.css). */
+const headOf = (el: HTMLElement): number => parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
 /** How many works are drawn at first, and how many more each time the end comes near. */
 const FEW = 8, MORE = 10;
 /** The scroll has come to rest: only then does another work play, so nothing heavy starts under the finger. */
 const RESTS_MS = 140;
 /** A page's way back into its card. */
-const HOME_MS = 320;
+const HOME_MS = 320, HOME = { duration: HOME_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' };
+/** Farther than any page is loaded (inplace.ts liveOf): behind the reel a card is its picture alone. */
+const AWAY = 9;
 
 /**
  * The Lounge (feed.ts): the works in rows under the header, up and down, without an end (magazine.ts). Each is its picture, with
- * its name and its maker under it and nothing over it; the one scrolled to plays, muted and untouched. A quick tap, or the
- * dots by its name, brings up the work's rail (App.tsx); a slow press, let go, breaks through the shield into Focus (shield.ts).
+ * its name and its maker under it and nothing over it; the one scrolled to plays, muted and untouched. A tap on one opens the
+ * reel on it (Reel.tsx), out of its card and over the whole screen; left, the reel goes back into the card of the work it stood on.
  */
 export const Strip = forwardRef<HTMLDivElement, {
   /** Someone else played this page of the person's since they last opened it (strip.ts isNews): its card is lit. */
   news: (p: PageInfo) => boolean;
   /** What the Lounge shows while it holds nothing (First.tsx). */
   empty?: ReactNode;
-  /** Broke through the shield: the page in Focus; `torn`, it comes up from behind the torn membrane (membrane.ts). */
-  onOpen: (id: string, shelf: Shelf['id'], torn?: boolean) => void;
-  /** A quick tap, Enter or the dots: the work's rail, beside it; a tap says where, so the rail rises in its wave's order. */
-  onMenu: (id: string, shelf: Shelf['id'], tap?: Tap, picture?: HTMLElement) => void;
+  /** The dots by a name: what can be done with the work. */
+  onMenu: (id: string) => void;
+  /** The work the reel stands on, by its key; none, the grid. */
+  reel: string | null;
+  onReel: (key: string) => void;
+  /** What the reel needs of its own (Reel.tsx). */
+  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'picked' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
   /** A work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */
@@ -49,21 +50,17 @@ export const Strip = forwardRef<HTMLDivElement, {
   quiet?: boolean;
   /** The app has just opened: the first work comes up from its own colour (opened.ts). */
   opening?: boolean;
-  /** The work whose rail is up: the others stand back. */
-  picked?: string;
-  /** The page in Focus: when it is left, the Lounge has it in sight. */
+  /** The page in Focus, opened from no reel: when it is left, the Lounge has it in sight. */
   playing?: string;
   /** The work that plays now. */
-  onStage?: (id: string) => void;
+  onStage: (id: string) => void;
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, onOpen, onMenu, since, onMaker, magazines, quiet = false, opening = false, picked, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
-  // Where each card near the screen stands, as it says itself: a work loads once all nearer ones stand (inplace.ts mayLoad).
-  const near = useRef(new Map<unknown, { staged: number; stands: boolean }>()), [upTo, setUpTo] = useState(0);
-  const said = useCallback((card: unknown, at: { staged: number; stands: boolean } | null): void => { if (at) near.current.set(card, at); else near.current.delete(card); setUpTo(mayLoad(near.current.values())); }, []);
+  const [upTo, said] = useNear();
   const [count, setCount] = useState(FEW), shown = magazines.slice(0, count);
   /** How far each work is from playing, by its key; the first plays until the rows have been measured. */
   const [stages, setStages] = useState<ReadonlyMap<string, number> | null>(null);
@@ -88,7 +85,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   const goBack = (slot: HTMLElement | undefined): void => {
     const page = slot?.querySelector<HTMLElement>('.card-live'); if (!slot || !page || still.current) return;
     slot.setAttribute('data-back', '');
-    page.animate(shrinkOf(heldOf(slot), box.current!.clientWidth, page.offsetWidth), { duration: HOME_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' }).finished.catch(() => undefined).then(() => slot.removeAttribute('data-back'));
+    page.animate(shrinkOf(heldOf(slot), box.current!.clientWidth, page.offsetWidth), HOME).finished.catch(() => undefined).then(() => slot.removeAttribute('data-back'));
   };
   const keys = shown.map((m) => m.key).join(' '), now = useRef(shown); now.current = shown;
   /** What plays, once the scroll rests; and more works drawn before the end comes into sight. */
@@ -114,105 +111,55 @@ export const Strip = forwardRef<HTMLDivElement, {
     if (playing) { if (!was.current) place(); was.current = playing; return; }
     const id = was.current, el = box.current; was.current = undefined;
     if (!id || !el) return;
-    const i = magazines.findIndex((m) => m.chapters[m.at]?.id === id), on = pictures().filter((e) => e.firstElementChild?.getAttribute('data-page') === id);
+    const i = magazines.findIndex((m) => workOf(m).id === id), on = pictures().filter((e) => e.firstElementChild?.getAttribute('data-page') === id);
     if (on.some((e) => e.offsetTop < el.scrollTop + el.clientHeight && e.offsetTop + e.offsetHeight > el.scrollTop)) { goBack(on.find((e) => e.querySelector('.card-live'))); return; }
     if (i < 0) return;
     if (i >= count) setCount(i + MORE);
     requestAnimationFrame(() => pictures()[i]?.scrollIntoView({ block: 'center' }));
   }, [playing]);
-  // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
-  const press = useRef<{ el: HTMLElement; pid: number; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; skin: Hold } | null>(null);
-  const end = (keep = false): void => {
-    const q = press.current; if (!q) return;
-    cancelAnimationFrame(q.frame); press.current = null;
-    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0); }
-  };
-  useEffect(() => () => end(), []);
-  useEffect(() => (quiet ? undefined : stageKeys()), [quiet]);
-  const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    end();
-    const el = e.currentTarget, r = el.getBoundingClientRect();
-    // Where the finger is: the work sinks about it.
-    el.parentElement?.style.setProperty('--sx', `${e.clientX - r.left}px`); el.parentElement?.style.setProperty('--sy', `${e.clientY - r.top}px`);
-    depthOn(el, 0);
-    el.setAttribute('data-held', '');
-    const skin = still.current ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
-    const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, skin };
-    press.current = q;
-    const t0 = performance.now();
-    let gave = false;
-    const tick = (now: number): void => {
-      if (press.current !== q) return;
-      const ms = now - t0;
-      const p = depthOf(ms);
-      depthOn(el, p); skin.depth(p);
-      if (!gave && ms >= GIVE_AT) { gave = true; feel('give'); }
-      if (pressOf(ms, q.moved, false) === 'focus') {
-        // Armed: the card sinks one step more and ticks, and waits. Nothing opens under a finger still down; one that moves now
-        // was scrolling all along (owner 12-23: a swipe after a rest went into Focus).
-        el.setAttribute('data-armed', ''); depthOn(el, ARMED); feel('give');
-        return;
-      }
-      q.frame = requestAnimationFrame(tick);
-    };
-    q.frame = requestAnimationFrame(tick);
-  };
-  const move = (e: Press<HTMLButtonElement>): void => {
-    const q = press.current; if (!q) return;
-    q.moved = Math.max(q.moved, Math.hypot(e.clientX - q.x, e.clientY - q.y));
-    if (pressOf(0, q.moved, false) === 'none') end();
-  };
-  /** The quick tap's ripple (wave.ts, drawn by membrane.ts): from the finger out to the far corner; the card gives a little as it leaves. */
-  const wave = (el: HTMLElement, cx: number, cy: number): void => {
-    const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
-    if (!still.current) {
-      ripple(el, x, y, reach);
-      el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
-      window.setTimeout(() => el.removeAttribute('data-thud'), durationOf(reach));
+  // The reel over the grid, and, left, on its way back into the card of the work it stood on.
+  const sheet = useRef<HTMLDivElement>(null), out = useRef<Step[] | null>(null), [last, setLast] = useState(reel), [home, setHome] = useState<string | null>(null);
+  if (last !== reel) { setLast(reel); setHome(reel ? null : last); }
+  const over = reel ?? home, held = quiet || over !== null;
+  const open = (key: string, slot: HTMLElement): void => { out.current = growOf(heldOf(slot), box.current!.clientWidth); onReel(key); };
+  const going = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!home) {
+      // The keyboard is back on the card the reel went into.
+      const i = magazines.findIndex((m) => m.key === going.current); going.current = null;
+      if (i >= 0 && !reel) pictures()[i]?.querySelector<HTMLElement>('.card')?.focus({ preventScroll: true });
+      return;
     }
-  };
-  const up = (e: Press<HTMLButtonElement>): void => {
-    const q = press.current; if (!q) return;
-    const did = pressOf(e.timeStamp - q.t0, q.moved, true);
-    end(did === 'focus');
-    if (did === 'focus') {
-      // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
-      if (e.pointerType === 'touch') liftUnheard(q.el);
-      feel('breach'); q.skin.tear(growOf(heldOf(q.el.parentElement!), box.current!.clientWidth));
-      q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0);
-      onOpen(q.id, q.shelf, !still.current);
-    } else if (did === 'menu') {
-      // The tap that puts the rail away sends no ripple: it ran on for a second after the rail had gone (12-23).
-      if (picked !== q.id) wave(q.el, e.clientX, e.clientY);
-      onMenu(q.id, q.shelf, { x: e.clientX, y: e.clientY }, q.el);
-    }
-  };
-  /** Which card the rail was called from: the same work comes round again further on. */
-  const called = useRef<string | undefined>(undefined);
+    if (going.current === home) return;
+    const el = box.current!, i = magazines.findIndex((m) => m.key === home), done = (): void => setHome((h) => (h === home ? null : h));
+    if (i >= count) { setCount(i + MORE); return; }
+    const slot = pictures()[i];
+    if (!slot) { done(); return; }
+    going.current = home;
+    if (slot.offsetTop < el.scrollTop + headOf(el) || slot.offsetTop + slot.offsetHeight > el.scrollTop + el.clientHeight) slot.scrollIntoView({ block: 'center' });
+    if (still.current || !sheet.current) { done(); return; }
+    void sheet.current.animate(growOf(heldOf(slot), el.clientWidth).reverse(), { ...HOME, fill: 'forwards' }).finished.catch(() => undefined).then(done);
+  }, [home, count]);
+  useEffect(() => (held ? undefined : stageKeys()), [held]);
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
-    const p = m.chapters[m.at] ?? m.chapters[0]!, lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since, on = picked === p.id && (called.current ?? m.key) === m.key;
+    const p = workOf(m), lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since;
     const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
-    const menu = (e: HTMLElement): void => { const slot = e.closest('.work')!.querySelector<HTMLElement>('.slot')!; pressedOn(slot); called.current = m.key; onMenu(p.id, 'lounge', undefined, slot); };
-    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-picked={on ? '' : undefined}>
+    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined}>
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-          onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); called.current = m.key; down(e, p.id, 'lounge'); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={(e) => { if (e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
-          onContextMenu={(e) => e.preventDefault()}
-          // A finger's press ends by its move or its lift, never by a leave, and only the pressing pointer's own leave counts: when
-          // the page playing over the card (InPlace.tsx) changes what lies under the point, the browser moves another pointer's
-          // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
-          // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
-          onClick={(e) => { if (e.detail === 0) menu(e.currentTarget); }}></button>
-        <Staged.Provider value={far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
+          onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
+        <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
       <div className="work-say">
         <div className="work-words"><b>{p.title}</b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
-        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-expanded={on} data-of={p.id} onClick={(e) => menu(e.currentTarget)}><Dots /></button>
+        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>
       </div>
     </article>;
   };
-  return <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-picked={picked ? '' : undefined}>
-    {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
-  </div>;
+  return <>
+    <div className="strip" ref={box} data-opening={opening ? '' : undefined} inert={over !== null}>
+      {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
+    </div>
+    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={magazines} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
+  </>;
 });

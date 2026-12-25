@@ -71,20 +71,23 @@ describe('the bridge lets the page keep everything in focus', () => {
 
 describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('a slow press on a card, in the Lounge or the Profile, is the way in: the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen=\{\(id, b, torn\) => setFocused\(\{ line: b, id, torn \}\)\}/);
+  it('a slow press on the work in the reel is the way in, and a tap in the grid only opens the reel: the page comes on stage in Focus, never entering for the person', () => {
+    expect(app).toMatch(/onOpen: \(id, torn\) => setFocused\(\{ line: 'lounge', id, torn \}\)/);
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/onClick=\{\(e\) => open\(m\.key, e\.currentTarget\.parentElement!\)\}/);
     // That a page is a game leads nobody in: it only puts a grip at the game's top edge in Focus (12-23).
     expect(app).toMatch(/onPlay=\{\(id\) => setGames\(/);
     expect(app.match(/onPlay=/g)).toHaveLength(1);
   });
-  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {
-    expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocused\(null\)\}/);
+  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it; the reel under it is left the same three ways, one step later', () => {
+    expect(app).toMatch(/aria-label="Close" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
+    expect(app).toMatch(/if \(reeling\) return backCloses\(\(\) => setReel\(null\)\)/);
+    expect(app).toMatch(/if \(!reeling \|\| focus \|\| profile \|\| railUp \|\| sheet\.current\) return false; setReel\(null\); return true;/);
     expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
   });
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
-    expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
   });
