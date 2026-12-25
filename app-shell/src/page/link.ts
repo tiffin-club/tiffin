@@ -91,8 +91,8 @@ export async function filesOpenToAll(env: LinkEnv, page: { id: string; link_gen:
 }
 
 /** Where a page asks for its files as it plays: under its files key unless it is in the Lounge (or without the secret), then under its files' stamp. */
-export async function filesAt(env: LinkEnv & { DB: D1Database }, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<string> {
+export async function filesAt(env: LinkEnv & { DB: D1Database }, page: { id: string; link_gen: number; lounge_at: number | null; /** Where it was read already. */ stamp?: string | null }): Promise<string> {
   const k = page.lounge_at === null ? await filesKey(env, page.id, page.link_gen) : null;
-  const stamp = await filesStamp(env.DB, page.id);
+  const stamp = page.stamp !== undefined ? page.stamp : await filesStamp(env.DB, page.id);
   return `/play/${page.id}/${k ? `~${k}/` : ''}${stamp ? `~v${stamp}/` : ''}`;
 }

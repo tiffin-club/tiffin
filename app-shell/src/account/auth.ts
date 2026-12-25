@@ -26,7 +26,9 @@ export const TOPICS = ['sports', 'music', 'film', 'games', 'tech', 'science', 'f
 
 export const cookieOf = (req: Request, name: string): string | null => (req.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + name + '=([A-Za-z0-9_-]{16,80})'))?.[1] ?? null;
 export const bake = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
-const hash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
+const hash = (token: string): Promise<string> => sessionHash(token);
+/** A session as it is kept: its token's SHA-256. */
+export const sessionHash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
   const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   for (const c of cookies) h.append('set-cookie', c);
