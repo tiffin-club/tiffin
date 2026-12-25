@@ -3,7 +3,7 @@ import { bake, personOf, SESS } from './auth.js';
 import { randomId } from './google.js';
 import { dropTerms } from '../page/terms.js';
 import { forgetPages } from '../page/bundle.js';
-import { forgetSquirrel } from '../squirrel/routes.js';
+import { forgetSquirrel } from '../squirrel/forget.js';
 import { audit } from '../admin/audit.js';
 
 /*
@@ -81,7 +81,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
     await dropOwn();
     // The pages made for them, bundles and all (src/page/bundle.ts), then what their tiffins hold.
     if (env.R2) await forgetPages({ DB: db, R2: env.R2 }, p.id);
-    // What they dropped in for their journal, files and rows (src/squirrel/routes.ts).
+    // What they dropped in for their journal, files and rows (src/squirrel/forget.ts).
     await forgetSquirrel({ DB: db, R2: env.R2 }, p.id);
     await db.batch([
       db.prepare('DELETE FROM alignment WHERE track_id IN (SELECT id FROM tracks WHERE person_id = ?)').bind(p.id),

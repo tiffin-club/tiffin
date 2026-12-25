@@ -6,7 +6,7 @@
  */
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
-import { DARK_NAME } from './dark.js';
+import { DARK_NAME } from './shots.js';
 
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;

@@ -9,11 +9,9 @@
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
+import { DARK_NAME } from './shots.js';
 import { COVER_MS, COVER_NAME, filesOf, inFocusBox, SETTLED_MS, type CoversEnv } from './covers.js';
 
-export const DARK_NAME = 'tiffin-front-dark.jpg';
-/** A picture tiffin shot of the page: never one of the maker's files. */
-export const houseShot = (name: string): boolean => name === COVER_NAME || name === DARK_NAME;
 /** Pages looked at in one tick, and shot at most: most follow no phone and cost a read. */
 export const LOOKED_PER_TICK = 60, DARK_PER_TICK = 6;
 

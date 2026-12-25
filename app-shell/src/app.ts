@@ -1,0 +1,215 @@
+import { subscriptions } from './page/subscriptions.js';
+import { preflight, twinCors } from './page/twin-cors.js';
+import { maintainDue, maintainers } from './page/maintainer.js';
+import { purgeVersions } from './page/versions.js';
+import { purgeTrash } from './page/trash.js';
+import { checkPage, checksDue, isLook, type LookMsg } from './page/checks.js';
+import { isView, keepViews, type ViewMsg } from './page/views.js';
+import { THREE_DIR } from './play/three.js';
+import { once } from './run/lease.js';
+import { settle } from './run/retry.js';
+import { metered, type MeterEnv } from './make/meter.js';
+import { tracks } from './track/track.js';
+import { pages } from './page/bundle.js';
+import { feed } from './page/feed.js';
+import { saving } from './page/saved.js';
+import { tiffins } from './track/align.js';
+import type { RunMsg, RunsEnv } from './run/runs.js';
+import { beat, isBeat, beatOf, looksAnswer, type BeatMsg } from './beat/beat.js';
+import { FONT_DIR } from './play/fonts.js';
+import { KIT_CSS_PATH, KIT_JS_PATH } from './play/microkit.js';
+import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
+import { sharedShell } from './page/share.js';
+import { canSee, secretMissing } from './page/link.js';
+import { siblingsOf, twin, type GateEnv } from './gate.js';
+import { account, personOf, type AccountEnv } from './account/auth.js';
+import type { TalkEnv } from './model/talk.js';
+import { forgetOld } from './model/lines.js';
+import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
+import { backfillPrints, movePrints } from './page/origin.js';
+import { weighDue } from './page/weight.js';
+import { coverMissing, firstMissing } from './page/covers.js';
+import { SHARE_TARGET } from './connector/filein.js';
+import { connector } from './connector/routes.js';
+import type { MoreTools } from './connector/more.js';
+import { finishWith, mayStill } from './connector/mcp.js';
+import { runDrop } from './connector/uploads.js';
+import { isDrop, type DropMsg } from './connector/drop.js';
+import { youtube } from './out/youtube.js';
+import { marks } from './marks/marks.js';
+import { signals } from './marks/signals.js';
+import type { SquirrelEnv } from './squirrel/routes.js';
+import { reports } from './page/report.js';
+import { comments } from './marks/comments.js';
+import { profile } from './account/profile.js';
+import type { HearEnv } from './hear/hear.js';
+import { tuned } from './admin/settings.js';
+
+/*
+ * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
+ * plays, and what the app asks for.
+ */
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en', share_target: SHARE_TARGET,
+  // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
+  icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
+
+/** The hardening every public tiffin worker carries. Pages are framed by the app, so they skip the framing deny. */
+const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains; preload' };
+const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
+
+/** What the queues carry. */
+type Told = RunMsg | BeatMsg | DropMsg | LookMsg | ViewMsg;
+
+/** What the worker is given. Production sets none of the staging names. */
+export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv { /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+
+/** A static file of the app with the public hardening; the hashed build files are kept for a year. */
+async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
+  const r = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: 'GET' }));
+  const h = new Headers(r.headers);
+  for (const [k, v] of Object.entries({ ...PUBLIC, ...extra })) h.set(k, v);
+  // The page kit is not hashed: an hour, so a change to it reaches pages soon.
+  if (path.startsWith('/assets/') && r.ok) h.set('cache-control', path === KIT_JS_PATH || path === KIT_CSS_PATH ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
+  // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
+  if (path.startsWith('/sounds/') && r.ok) h.set('cache-control', 'public, max-age=3600');
+  // Named by its content (vite.config.ts): a changed look.js is a new address.
+  if (path === '/look.js' && r.ok && /^\?v=[0-9a-f]{10}$/.test(new URL(request.url).search)) h.set('cache-control', 'public, max-age=31536000, immutable');
+  // A page plays with no origin, so it reads the typefaces it is given (src/play/fonts.ts) across origins.
+  // three.js is imported as a module by a page with no origin, which asks across origins (src/play/three.ts).
+  if ((path.startsWith(FONT_DIR) || path.startsWith(THREE_DIR)) && r.ok) { h.set('access-control-allow-origin', '*'); h.set('cross-origin-resource-policy', 'cross-origin'); }
+  return new Response(r.body, { status: r.status, headers: h });
+}
+
+/** The Worker's three ends, as Cloudflare calls them. */
+export interface AppWorker {
+  fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response>;
+  scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void>;
+  queue(batch: MessageBatch<Told>, env: Env): Promise<void>;
+}
+/** What a place adds to the core; staging and production add nothing (src/core.ts), Hermes adds the experiments (src/worker.ts). */
+export interface More {
+  /** Tools for the connector (src/connector/more.ts). */ tools?: readonly MoreTools[];
+  /** Its own addresses; null for anything else. */ routes?(request: Request, env: Env): Promise<Response | null>;
+  /** What it does on the clock's tick. */ clock?(env: Env, ctx: ExecutionContext): void;
+  /** One run off the queue, acknowledged or tried again by it. */ run?(env: Env, m: Message<RunMsg>): Promise<void>;
+}
+
+/** The app's Worker: the core, and what a place adds to it. It imports no experiment, so a place that adds none carries none (tests/core.test.ts). */
+export function appOf(more: More = {}): { handle: (request: Request, env: Env) => Promise<Response>; worker: AppWorker } {
+  const here = (env: Env): Env => (more.tools ? { ...env, MORE: more.tools } : env);
+
+  async function handle(request: Request, env: Env): Promise<Response> {
+    env = here(env);
+    const url = new URL(request.url);
+    // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately and
+    // its looks are answered (src/beat/beat.ts).
+    // It answers anyone, so it never says how it beat, nor the C-Side day.
+    if (url.pathname === '/api/health') {
+      // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
+      const beat = env.DB ? await beatOf(env.DB) : null, seen = env.DB ? await looksAnswer(env.DB) : true, missing = await secretMissing(env);
+      return Response.json({ ok: !missing && seen && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    }
+    // The app origin keeps no /admin, /admin/app.js or /api/admin: they answer 404 to everyone, signed in or not.
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
+      return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
+    if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
+    const plays = url.pathname.startsWith('/play/');
+    const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
+      // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
+      ?? (await more.routes?.(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
+    if (answered) {
+      for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
+      return answered;
+    }
+    if (plays) return new Response('Not found', { status: 404 });
+    // What a program asks for and is not here is said to be missing, never answered with the app's page.
+    if (url.pathname.startsWith('/api/')) return Response.json({ error: 'NOT_FOUND' }, { status: 404, headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    if (url.pathname.startsWith('/hermes/') || url.pathname.startsWith('/claude/')) return new Response('Not found', { status: 404, headers: PUBLIC });
+    // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
+    if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
+    if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
+    if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
+    const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
+    // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
+    if (!url.searchParams.has('p') || !shell.ok) return shell;
+    const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
+      async (row) => canSee(env, row, env.DB ? (await personOf(request, env.DB))?.id ?? null : null, url.searchParams.get('k')), url.searchParams.get('k'));
+    if (!named) return shell;
+    const h = new Headers(shell.headers);
+    h.delete('etag'); h.delete('content-length');
+    return new Response(named, { status: 200, headers: h });
+  }
+
+  const worker = {
+    async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+      env = metered(await tuned(env));
+      // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
+      if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      return twin(twinCors(request, env, preflight(request, env) ?? await handle(request, env)), env);
+    },
+    /** The clock's tick (wrangler.toml triggers): what tiffin does for its pages on its own, then what the place adds. */
+    async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+      env = metered(await tuned(env));
+      // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
+      if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
+      // The talk is kept 30 days (src/model/lines.ts).
+      if (env.DB) ctx.waitUntil(forgetOld(env.DB));
+      // Each job below takes a lease first (src/run/lease.ts): one still running from the last tick is not started beside itself.
+      const db = env.DB;
+      // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.
+      if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); if (!c.left && !c.down) await firstMissing(env); return c; }).then((c) => {
+        if (c && (c.shot.length || c.failed.length || c.down)) console.log(JSON.stringify({ event: 'covers', shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
+      }));
+      // Pages that wait for a look are played, oldest first (src/page/checks.ts).
+      if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
+      // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
+      // A page 30 days in the Trash is erased (src/page/trash.ts).
+      // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
+      if (db && env.R2) ctx.waitUntil(once(db, 'prints-move', () => movePrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_moved', prints: n })); }));
+      // What pages weigh, where it was never read or they changed since (src/page/weight.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'weigh', () => weighDue({ DB: db, R2: env.R2! })).then(() => undefined));
+      if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
+      // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
+      if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));
+      more.clock?.(env, ctx);
+    },
+    /** The queues' consumer. A beat that fails is not retried: the next tick beats again, and health says the beat is late. */
+    async queue(batch: MessageBatch<Told>, env: Env): Promise<void> {
+      // Views come many at once, and are written at once (src/page/views.ts): all of them, or all again later.
+      const views = batch.messages.map((m) => m.body).filter(isView);
+      if (views.length && env.DB) {
+        const db = env.DB, attempts = Math.max(...batch.messages.map((m) => m.attempts ?? 1));
+        await settle({ body: null, attempts, ack: () => batch.ackAll(), retry: (o) => batch.retryAll(o) }, { views: views.length }, () => keepViews(db, views));
+        return;
+      }
+      env = metered(await tuned(env));
+      for (const m of batch.messages) {
+        if (isBeat(m.body)) { try { await beat(env); } catch (e) { console.error(JSON.stringify({ level: 'error', event: 'beat_failed', message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); } m.ack(); continue; }
+        // A file a person put on an upload's own page: its call is made here (src/connector/drop.ts).
+        if (isDrop(m.body)) { if (env.R2) { const at = here(env); await runDrop(env.R2, m.body, finishWith(at), Date.now(), env.DB ? mayStill(at) : undefined); } m.ack(); continue; }
+        // A page that waits for its look (src/page/checks.ts): its row says when it is tried again, and the clock reads the row
+        // too, so a message lost here is only later.
+        if (isLook(m.body)) {
+          const page = m.body.look;
+          let again: number | null = null;
+          await settle({ body: m.body, attempts: m.attempts, ack: () => (again === null ? m.ack() : m.retry({ delaySeconds: again })), retry: (o) => m.retry(o) }, { look: page }, async () => {
+            const went = await checkPage(env, page);
+            // The box did not answer: back when the row says. A wait for the next day is the clock's.
+            if (went.state === 'waiting' && went.next - Date.now() < 3600_000) again = Math.max(1, Math.ceil((went.next - Date.now()) / 1000));
+          });
+          continue;
+        }
+        if (isView(m.body)) { m.ack(); continue; } // no database here
+        if (more.run) { await more.run(env, m as Message<RunMsg>); continue; }
+        // A run asked for where nothing makes them.
+        console.error(JSON.stringify({ level: 'warn', event: 'run.no_role', run: m.body.run }));
+        m.ack();
+      }
+    },
+  } satisfies AppWorker;
+  return { handle, worker };
+}

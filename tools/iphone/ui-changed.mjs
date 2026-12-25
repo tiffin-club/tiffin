@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 /** A path is UI when it is one of these, or inside one of these folders. */
 const FILES = new Set([
   'app-shell/src/shell.ts', // the shell's CSP and permissions: what the app may frame
-  'app-shell/src/worker.ts', // serves the shell and the assets, and their headers
+  'app-shell/src/app.ts', // serves the shell and the assets, and their headers
+  'app-shell/src/core.ts',
+  'app-shell/src/worker.ts',
   'app-shell/src/weather/weather.ts', // the house weather page, a signup's first screen
   'app-shell/src/model/visual.ts', // the frame a model's page plays in
   'app-shell/scripts/build-bridge.mjs', // these two write what the phone loads

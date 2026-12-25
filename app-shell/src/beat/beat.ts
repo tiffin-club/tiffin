@@ -1,12 +1,10 @@
-import { placeOf, readWeather, type Fetch } from '../weather/weather.js';
-
 /*
- * The beat (the daily weather work as the system's health check). Each keeper tick (wrangler.toml, every
- * 30 min) hands one beat to the runs queue; the beat reads the weather at Seoul from MET Norway and writes what it got.
- * A fresh, ok beat means the cron fires, the queue delivers, a source answers and D1 takes a write. It calls no model,
- * so it says nothing of the model rails. /api/health tells anyone whether it beat, and no more.
+ * The beat: the system's health check. Each tick of the clock (wrangler.toml, every 30 min) hands one beat to the runs queue,
+ * which writes that it came. A fresh beat means the clock ticks, the queue delivers and D1 takes a write. It asks nothing of
+ * the outside: a source that does not answer is not tiffin being down. /api/health tells anyone whether it beat, and no more.
  */
 export interface BeatEnv { DB?: D1Database; RELEASE?: string }
+/** Named for what it once read; the row's name is the one kept in the database. */
 export interface BeatMsg { readonly beat: 'weather' }
 export interface Beat { ok: boolean; code: string; at: number | null; release: string | null }
 /** Two ticks missed and a little more: past this the beat is not ok. */
@@ -14,12 +12,9 @@ export const BEAT_STALE_MS = 75 * 60_000;
 
 export const isBeat = (m: unknown): m is BeatMsg => typeof m === 'object' && m !== null && (m as BeatMsg).beat === 'weather';
 
-export async function beat(env: BeatEnv, get: Fetch = fetch, now = Date.now()): Promise<boolean> {
-  if (!env.DB) return false;
-  const w = await readWeather(placeOf('KR'), get, true);
-  await env.DB.prepare('INSERT INTO beats (name, ok, code, release, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, code = excluded.code, release = excluded.release, at = excluded.at')
-    .bind('weather', w ? 1 : 0, w ? '' : 'SOURCE', env.RELEASE ?? null, now).run();
-  return Boolean(w);
+export async function beat(env: BeatEnv, now = Date.now()): Promise<void> {
+  await env.DB?.prepare('INSERT INTO beats (name, ok, code, release, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, code = excluded.code, release = excluded.release, at = excluded.at')
+    .bind('weather', 1, '', env.RELEASE ?? null, now).run();
 }
 
 export async function beatOf(db: D1Database, now = Date.now()): Promise<Beat> {

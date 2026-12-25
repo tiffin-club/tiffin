@@ -9,7 +9,7 @@ describe('Hermes Agent’s picture', () => {
     expect(src('HermesMark.tsx')).toContain('src="/hermes.png"');
   });
   it('is served by the worker (a file the worker does not list is a broken picture)', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/const MARKS = new Set\([^)]*'\/hermes\.png'/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/const MARKS = new Set\([^)]*'\/hermes\.png'/);
   });
   it('is on the connect sheet and in the profile', () => {
     const app = src('App.tsx'), pf = src('Profile.tsx');

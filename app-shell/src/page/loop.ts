@@ -21,9 +21,9 @@ import { playFor } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
 import type { MeterEnv } from '../make/meter.js';
 import { COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
+import { LOOP_FILE } from './shots.js';
 import { animated } from './webp.js';
 
-export const LOOP_FILE = '~loop.webp';
 /** The loop's size: the card's 3:4 from the top of the screen, as `background: center top / cover` lays the cover. */
 export const LOOP_W = 240, LOOP_H = 320;
 /** Twenty frames an eighth of a second apart, and four more that fade into the first ones. */
