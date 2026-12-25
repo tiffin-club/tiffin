@@ -30,6 +30,7 @@ import { Connect } from './Connect.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
+import { RemixAsk } from './RemixAsk.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf, todayFirst } from './magazine.js';
@@ -708,7 +709,10 @@ export function App(): JSX.Element {
   useEffect(() => { if (!paused) { setPausedOn(null); setCamera(null); } }, [paused]);
   // The camera over it (Camera.tsx), where the page on stage says how it can be looked at; 'going', the work runs meanwhile.
   const [camera, setCamera] = useState<'held' | 'going' | null>(null), [lens, setLens] = useState<{ id: string; lens: Lens | null } | null>(null), lensNow = lens && lens.id === page?.id ? lens.lens : null;
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor) || sheetOf;
+  /** The page its maker is asked about: whether others may remix it. */
+  const [askRemix, setAskRemix] = useState<string | null>(null);
+  const shutAsk = useCallback(() => setAskRemix(null), []);
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || askRemix) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -755,10 +759,11 @@ export function App(): JSX.Element {
     const was = isIn(p), waited = isWaiting(p);
     const to = !was && !waited;
     setSent((s) => ({ ...s, [p.id]: to })); setWaits((s) => ({ ...s, [p.id]: false }));
-    void api.loungePage(p.id, to).then((r) => {
+    void api.loungePage(p.id, to, true).then((r) => {
       if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
       if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color }); }
+      if (r.askRemix) setAskRemix(p.id);
       if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
       setFresh((f) => f + 1);
     });
@@ -997,6 +1002,7 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async () => { setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
+    {askRemix && <RemixAsk onAllow={() => void api.allowRemix(askRemix, true).catch(() => notify({ title: 'That did not go through' }))} onClose={shutAsk} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player />

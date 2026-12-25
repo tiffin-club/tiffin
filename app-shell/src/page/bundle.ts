@@ -61,7 +61,7 @@ import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
 import { madeFrom, madeWithOf, metaOf, recordChanger, recordGate, recordReported, reportedOf, type MadeWith } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
-import { allowRemix, remixPage, startersOf } from './remix.js';
+import { allowRemix, askRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
 import { CARD_FILE, cardOf } from './card.js';
@@ -1508,7 +1508,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const v = can({ kind: 'person', person: p.id }, 'lounge', row);
     if (!v.ok) return json({ error: v.error }, v.status);
     // It is played for everyone there once its look has passed, and goes by itself when it does (src/page/checks.ts).
-    if (on) return json({ ok: true, ...(await wishLounge(store, id)) });
+    if (on) {
+      const went = await wishLounge(store, id), ask = went.lounge !== 'no' && plainObject(body) && body.ask === true && await askRemix(env.DB, id);
+      return json({ ok: true, ...went, ...(ask ? { askRemix: true } : {}) });
+    }
     await toLounge(env.DB, id, false);
     return json({ ok: true, lounge: 'out' });
   }

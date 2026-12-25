@@ -23,9 +23,13 @@ export const remixAllowed = async (db: D1Database, id: string): Promise<boolean>
 
 /** The maker says whether others may remix a page of theirs, said of the original. False for a page that is not theirs. */
 export async function allowRemix(db: D1Database, person: string, id: string, on: boolean): Promise<boolean> {
-  const r = await db.prepare("UPDATE pages SET remix_ok = ? WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(on ? 1 : 0, await originalOf(db, id), person).run();
+  const r = await db.prepare("UPDATE pages SET remix_ok = ?1, remix_asked_at = COALESCE(remix_asked_at, ?4) WHERE id = ?2 AND made_by = ?3 AND origin != 'journal'").bind(on ? 1 : 0, await originalOf(db, id), person, Date.now()).run();
   return (r.meta.changes ?? 0) > 0;
 }
+
+/** Whether to ask the maker now if others may remix the page: once for each page, as it first goes to the Lounge, and never where they have said. */
+export const askRemix = async (db: D1Database, id: string, now = Date.now()): Promise<boolean> =>
+  Boolean(await db.prepare("UPDATE pages SET remix_asked_at = ? WHERE id = ? AND remix_ok = 0 AND remix_asked_at IS NULL AND origin != 'journal' RETURNING id").bind(now, await originalOf(db, id)).first());
 
 export interface Starter { id: string; title: string; tiffin: string; color: string; cover?: string }
 
