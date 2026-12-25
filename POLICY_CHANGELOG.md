@@ -4,19 +4,6 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
-<<<<<<< Updated upstream
-## 2026-12-24: a field for a password, a code or a card takes no typing while a page plays
-
-**Why.** The check for a fake sign-in reads a page's text when it is uploaded (S3). A page that writes the word in two
-halves passed it, took what a person typed, and sent it out in the link it asked the app to open (measured on a local copy).
-
-**What changes.** Nothing in what refuses an upload. While a page plays, the bridge (`app-shell/src/play/bridge.client.js`,
-Credentials) lets nothing be typed or pasted into a field that takes a password, a one-time code or a card number or its
-security code: by its type, by what it asks the browser to fill, or by hiding what is typed. The page hears none of those
-keys. A sign-in or checkout screen drawn as a design still passes the check and still shows; its field only stays empty.
-
-**Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
-=======
 ## 2026-12-25: a page holds 30 MB, by every way a file reaches it
 
 **Why.** The 30 MB was counted for a page sent whole. An update counted only the files it sent, not those the page keeps,
@@ -28,7 +15,18 @@ the page with the files it keeps would pass 30 MB (`app-shell/src/page/bundle.ts
 `app-shell/tests/asset-put-gates.test.ts`). The guide no longer tells an agent that one file may be 64 MB.
 
 **Effect.** From now on. A page already past 30 MB plays as before and is still changed, while its files do not grow.
->>>>>>> Stashed changes
+
+## 2026-12-24: a field for a password, a code or a card takes no typing while a page plays
+
+**Why.** The check for a fake sign-in reads a page's text when it is uploaded (S3). A page that writes the word in two
+halves passed it, took what a person typed, and sent it out in the link it asked the app to open (measured on a local copy).
+
+**What changes.** Nothing in what refuses an upload. While a page plays, the bridge (`app-shell/src/play/bridge.client.js`,
+Credentials) lets nothing be typed or pasted into a field that takes a password, a one-time code or a card number or its
+security code: by its type, by what it asks the browser to fill, or by hiding what is typed. The page hears none of those
+keys. A sign-in or checkout screen drawn as a design still passes the check and still shows; its field only stays empty.
+
+**Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
 
 ## 2026-12-24: a page Hermes sends says its model and thinking level too
 
@@ -291,6 +289,7 @@ link to `http://medicaldecathlon.com/` (`DEAD_TAP`).
 
 **Effect.** The gate refuses no page it let through before. Still refused: a link that is not https or http, a page
 that reaches any server as it plays. Pages already up are unchanged.
+
 ## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
 
 **Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was
@@ -364,6 +363,7 @@ visit (`app-shell/src/play/store.client.js`), added before it plays and before t
 visit and nothing reaches a server. Where the browser allows them, nothing is touched.
 
 **Effect.** No page is refused by this; a page that threw only because it was denied storage no longer throws in the look.
+
 ## 2026-12-21: a page's own files may be named with folders
 
 **Why.** A built web app names its files with folders (`img/pic.jpg`, `sub/data.json`, `assets/index-a1.js`). tiffin
