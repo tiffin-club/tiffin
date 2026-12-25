@@ -39,6 +39,12 @@ describe('the app\'s side of the devices', () => {
     p.d.hold(true); expect(p.on()).toBe(0); p.sight(false); p.d.hold(false); await soon(); expect(p.on()).toBe(0);
     p.sight(true); await soon(); expect(p.on()).toBe(1); expect(p.got).toEqual([]);
   });
+  it('ends with the document that asked: loaded again or gone, nothing is left on, and a late goodbye ends nothing of the next', async () => {
+    const p = phone(); p.d.play('pg_a'); p.want(); await soon();
+    p.d.heard({ doc: 'b' }); expect(p.on()).toBe(0); p.want(true, 'b'); await soon(); expect(p.on()).toBe(1);
+    p.d.heard({ doc: 'a', of: 'gone' }); expect(p.on()).toBe(1); p.d.heard({ doc: 'b', of: 'gone' }); expect(p.on()).toBe(0);
+    p.sight(false); p.sight(true); await soon(); expect(p.on()).toBe(0);
+  });
   it('leaves nothing on for the next page, out of Focus, or for the same page loaded again', async () => {
     const p = phone(); p.d.play('pg_a'); p.want(); await soon();
     p.d.play('pg_b'); await soon(); expect(p.on()).toBe(0);
@@ -136,7 +142,7 @@ describe('the page\'s side of the devices', () => {
     const old = page({ maxTouchPoints: 0 }); expect(['wakeLock', 'sensors'].map(old.supports)).toEqual([false, false]); expect(old.wake).toBeUndefined();
   });
   it('gives the page its sentinel wherever it plays, and asks the app in Focus alone, each time it begins', async () => {
-    const p = page(), s = await p.wake.request('screen'); expect([s.type, s.released, p.said.length]).toEqual(['screen', false, 0]);
+    const p = page(), s = await p.wake.request('screen'); expect([s.type, s.released, p.said]).toEqual(['screen', false, [{ tiffin: 'device', doc: p.said[0]!.doc }]]);
     p.focus(); expect(p.said.at(-1)).toMatchObject({ tiffin: 'device', of: 'awake', on: true, doc: expect.stringMatching(/^\w+$/) });
     p.focus(false); p.focus(); expect(p.said.at(-1)).toMatchObject({ on: true });
     await expect(p.wake.request('system')).rejects.toMatchObject({ name: 'TypeError' });
@@ -160,7 +166,7 @@ describe('the page\'s side of sharing and copying', () => {
   const own: string[] = [], give = () => page({ maxTouchPoints: 5, share: async () => { own.push('share'); }, canShare: () => false, clipboard: { writeText: async () => { own.push('copy'); } } });
   const file = (type = 'image/png', size = 4) => Object.assign(new Blob([new Uint8Array(size)], { type }), { name: 'card.png' });
   it('uses the browser\'s own names, by the app in Focus and by the browser itself out of it', async () => {
-    const p = give(); await p.nav.share({ text: 'a' }); await p.nav.clipboard.writeText('a'); expect([own, p.said]).toEqual([['share', 'copy'], []]);
+    const p = give(); await p.nav.share({ text: 'a' }); await p.nav.clipboard.writeText('a'); expect([own, p.said.length]).toEqual([['share', 'copy'], 1]);
     p.focus(); const s = p.nav.share({ title: 'T', url: '?p=1' }); expect(p.said.at(-1)).toMatchObject({ of: 'share', title: 'T', url: 'https://app.tiffin.club/play/pg_a?p=1' });
     p.app({ tiffin: 'device', n: p.said.at(-1)!.n, ok: true }, {}); p.app({ tiffin: 'device', n: p.said.at(-1)!.n, ok: true }); expect(await s).toBeUndefined();
     const c = p.nav.clipboard.writeText(42); expect(p.said.at(-1)).toMatchObject({ of: 'copy', text: '42' });

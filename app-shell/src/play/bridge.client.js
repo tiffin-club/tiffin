@@ -1184,6 +1184,9 @@
     clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
   };
   function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
+  // A document says that it began, and that it goes: what the one before it had held on is not this one's.
+  say({ tiffin: "device", doc: DOC });
+  ADD.call(window, "pagehide", function(e) { if (!e.persisted) say({ tiffin: "device", doc: DOC, of: "gone" }); });
   // What is done once, in a tap, is asked with a number and answered with it: {tiffin:'device', doc, of, n, ...} and {n, ok, error}.
   // There is no time limit: the phone's share sheet stands for as long as the person looks at it.
   var acts = {}, act = 0;
