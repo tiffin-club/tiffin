@@ -27,7 +27,8 @@ Read again 2026-12-18 for §0 and §1, quoted where a line rests on them (from A
 The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each step: what they see, what their finger does.
 
 1. **Open tiffin.** Always the Lounge: its featured page (the newest they have not read) fills the screen under the header,
-   then every page in big cards as they scroll. Nothing there plays.
+   then one work a turn, up and down. The work on screen plays in its card, muted, and takes no touch (owner 12-21, `inplace.ts`);
+   the next two are loaded and held (12-23), and on a wide screen the one before too. With reduced motion each is its picture.
 2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
    A page that just came for them stands first in Mine (12-24, `MineLead.tsx`): it fills the stage, playing, over the shelves'
@@ -82,13 +83,13 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
-| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. No page is loaded on it. | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
+| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the pill, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
 | **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club, the person's own page, 12-22) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, or `/`. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
-- **The strip is looked at, Focus is played.** The owner's rule: the home is for choosing, a page is played inside Focus.
-  So the strip plays nothing, and a tap on a card is the way in, as a gallery opens a photo with a tap.
+- **The Lounge is looked at, Focus is touched.** The home is for choosing: a work plays there by itself, one at a time (owner
+  12-21, D6), and no finger or key reaches it. It is used in Focus alone, and a press on its card is the way in (§0.3).
 - **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode." The ways out are a
   button (`✕`, where a full-screen view keeps its close), a pull down (as a sheet is pulled down), a key and the system back.
   The pull begins only at the top edge, so a page that steers with a drag down keeps it.
