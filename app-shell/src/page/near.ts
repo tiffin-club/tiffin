@@ -12,7 +12,7 @@ export const near = (request: Request, db: D1Database): D1Database =>
   typeof db.withSession !== 'function' || new RegExp(`(?:^|;\\s*)${WROTE}=1`).test(request.headers.get('cookie') ?? '') ? db : db.withSession('first-unconstrained') as unknown as D1Database;
 
 /** What the app says of its own accord while a page plays: no change a person made. */
-const TOLD = /^\/api\/(?:signals$|pages\/[^/]+\/(?:seen|live)$)/;
+const TOLD = /^\/api\/(?:signals$|pages\/[^/]+\/(?:seen|view)$)/;
 
 /** Marks the answer to a change someone made. */
 export function wrote(request: Request, answer: Response): void {

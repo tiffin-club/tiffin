@@ -40,7 +40,7 @@ describe('a change is marked', () => {
     expect(said('/api/pages/pg_a', 'DELETE')).not.toBeNull();
   });
   it('not when the app only tells, reads, or was refused', () => {
-    for (const p of ['/api/signals', '/api/pages/pg_a/seen', '/mcp']) expect(said(p), p).toBeNull();
+    for (const p of ['/api/signals', '/api/pages/pg_a/seen', '/api/pages/pg_a/view', '/mcp']) expect(said(p), p).toBeNull();
     expect(said('/api/feed', 'GET')).toBeNull(); expect(said('/api/mark', 'POST', 401)).toBeNull();
   });
   it('and no one is shown the Lounge as it was before', () => { expect(near(get('/api/feed', 'tf_wrote=1'), { withSession: () => { throw new Error('a copy was read'); } } as never)).toBeTruthy(); });
