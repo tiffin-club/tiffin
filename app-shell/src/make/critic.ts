@@ -26,8 +26,8 @@ export const CRITIC_ROUNDS = 2;
  * heaviest 3D look took 65 s on the box's size (2 vCPU), and a box may wait 30 s to start (2026-12-19: at 75 s the
  * look of a 3D page still ran over on staging). */
 export const CSIDE_MS = 120_000;
-/** What a box asleep may take to wake, left out of the time a page is given. */
-export const WAKES_MS = 40_000;
+/** What a box asleep may take to wake and to be sent the page (cside/src/index.ts: 30 s for the box, 30 for its port), left out of the time a page is given. */
+export const WAKES_MS = 60_000;
 /** How long a page still one colour is left to draw before its last shot (frontOf). */
 export const LATE_MS = 30_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. Two looks and a fix. */
