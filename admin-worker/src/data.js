@@ -173,19 +173,21 @@ export const HELD_AT = 3;
 
 export async function reviewOf(db, r2) {
   const [reportRows, appeals, uploads] = await Promise.all([
-    db.prepare('SELECT r.page_id, r.reason, r.note, r.at, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ' + OPEN + ' ORDER BY r.at DESC LIMIT 500').all(),
+    db.prepare('SELECT r.page_id, r.reason, r.note, r.at, r.reporter, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ' + OPEN + ' ORDER BY r.at DESC LIMIT 500').all(),
     db.prepare("SELECT d.page_id AS page, p.title, d.reason, d.by, d.appeal_note AS note, d.appeal_at AS at FROM page_decisions d LEFT JOIN pages p ON p.id = d.page_id WHERE d.appeal_state = 'waiting' ORDER BY d.appeal_at LIMIT 100").all(),
     db.prepare("SELECT sha, person_id AS person, code, says, note, at FROM upload_appeals WHERE state = 'waiting' ORDER BY at LIMIT 100").all(),
   ]);
-  const by = new Map();
+  // Held or stopped now: counted in signed-in people, as the app counts (app-shell/src/page/report.ts COUNTED).
+  const by = new Map(), people = new Map(), stopped = new Set();
   for (const r of reportRows.results ?? []) {
     const q = by.get(r.page_id) ?? { page: r.page_id, title: r.title ?? null, owner: r.made_by ?? null, up: r.disabled_at === null, reports: 0, reasons: {}, notes: [], last: r.at, held: false };
     q.reports++;
     q.reasons[r.reason] = (q.reasons[r.reason] ?? 0) + 1;
+    if (!String(r.reporter ?? '').startsWith('v:')) { people.set(r.page_id, (people.get(r.page_id) ?? 0) + 1); if (r.reason === 'child') stopped.add(r.page_id); }
     if (r.note && q.notes.length < 5) q.notes.push(r.note);
     by.set(r.page_id, q);
   }
-  const queue = [...by.values()].map((q) => ({ ...q, held: q.reports >= HELD_AT || !!q.reasons.child }))
+  const queue = [...by.values()].map((q) => ({ ...q, held: (people.get(q.page) ?? 0) >= HELD_AT || stopped.has(q.page) }))
     .sort((a, b) => Number(!!b.reasons.child) - Number(!!a.reasons.child) || b.reports - a.reports || a.last - b.last);
 
   const sent = await Promise.all((uploads.results ?? []).map(async (u) => {

@@ -16,6 +16,20 @@ the page with the files it keeps would pass 30 MB (`app-shell/src/page/bundle.ts
 
 **Effect.** From now on. A page already past 30 MB plays as before and is still changed, while its files do not grow.
 
+## 2026-12-24: a report holds or stops a page only when a signed-in person sent it
+
+**Why.** A report by nobody signed in costs nothing to send: its daily limit is kept in a cookie the sender can leave out.
+One such request, about a child, stopped any Lounge page for everyone and its owner too, and three of any reason held a
+page out of the Lounge (attack test 2026-12-24, on a local copy).
+
+**What changes.** A page is held out of the Lounge by three signed-in people's open reports, and stopped at once by one
+signed-in person's report that a child is endangered (`app-shell/src/page/report.ts` `COUNTED`, `HELD`, `childHeld`;
+`app-shell/tests/report-anon.test.ts`). A report by nobody signed in is still taken and still read by the people who
+review, a child's safety first in their queue; until one of them decides, it changes nothing a visitor sees.
+
+**Effect.** From now on, for every page whenever it was uploaded: a page held or stopped only by such reports plays again
+and returns to the Lounge, and its reports stay in the queue. What the gate refuses is unchanged.
+
 ## 2026-12-24: a field for a password, a code or a card takes no typing while a page plays
 
 **Why.** The check for a fake sign-in reads a page's text when it is uploaded (S3). A page that writes the word in two
