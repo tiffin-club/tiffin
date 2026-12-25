@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { connector } from '../src/connector/routes.js';
 import { d1 } from './d1.js';
@@ -17,7 +18,7 @@ async function world(more: object = {}) {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run('p' + p, p + '@x.y', p);
     raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha('session-token-p' + p), 'p' + p, Date.now() + 9e9);
   }
-  const env = { DB: db, APP_ORIGIN: O, ...more };
+  const env = { MORE, DB: db, APP_ORIGIN: O, ...more };
   const go = async (path: string, method: string, headers: Record<string, string>, body?: unknown): Promise<Response> => (await connector(new Request(O + path, { method, headers, ...(body === undefined ? {} : { body: body instanceof URLSearchParams ? body : JSON.stringify(body) }) }), env as never))!;
   const as = (p: string | null, more: Record<string, string> = {}) => ({ 'x-tiffin': '1', ...(p ? { cookie: 'tf_sess=session-token-p' + p } : {}), ...more });
   const code = async (p = 'A'): Promise<string> => ((await (await go('/api/connectors/pair', 'POST', as(p))).json()) as { code: string }).code;

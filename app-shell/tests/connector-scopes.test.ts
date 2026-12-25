@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { stated } from './floor.js';
 import { mcp } from '../src/connector/mcp.js';
@@ -21,7 +22,7 @@ async function world(scope: string | null) {
   const T = 't'.repeat(32);
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', 'pA', 'c_1', ?, ?)").run(await sha(T), Date.now() + 3_600_000, scope);
   return async (name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError?: boolean }> => {
-    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), { DB: db, APP_ORIGIN: ORIGIN } as never);
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), { MORE, DB: db, APP_ORIGIN: ORIGIN } as never);
     const j = (await r.json()) as { result: { content: { text: string }[]; isError?: boolean } };
     return { text: j.result.content[0]!.text, isError: j.result.isError };
   };
@@ -45,7 +46,7 @@ async function connecting(scope = 'pages:create pages:edit datasets', datasets =
   const { db, raw } = d1(), BACK = 'https://agent.example/cb', V = 'v'.repeat(64);
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('pA', 'a@x', 'A', '', 0)").run();
   raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(await sha('s'.repeat(32)), 'pA', Date.now() + 1e9);
-  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(datasets ? { DATASETS: 'on' } : {}) } as never;
+  const env = { MORE, DB: db, APP_ORIGIN: ORIGIN, ...(datasets ? { DATASETS: 'on' } : {}) } as never;
   const hit = async (path: string, form?: string[][], more = {}): Promise<Response> => (await connector(new Request(ORIGIN + path, { headers: { cookie: 'tf_sess=' + 's'.repeat(32), ...more }, ...(form ? { method: 'POST', body: new URLSearchParams(form) } : {}) }), env))!;
   const reg = await (await connector(new Request(ORIGIN + '/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: 'Muse', redirect_uris: [BACK] }) }), env))!.json() as { client_id: string };
   const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: BACK, code_challenge: await challengeOf(V), code_challenge_method: 'S256', state: 's', scope, resource: ORIGIN + '/mcp' });

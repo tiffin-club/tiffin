@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PIECE } from '../src/page/source.js';
@@ -33,7 +34,7 @@ async function world() {
   for (const p of ['pA', 'pB']) raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_gpt', 'ChatGPT', '[]', 0)").run();
   for (const [t, p, scope] of [[GPT, 'pA', 'pages:create'], [EDITS, 'pA', 'pages:create pages:edit'], [OTHER, 'pB', null]] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES (?, 'access', ?, 'c_gpt', ?, ?)").run(await sha(t), p, Date.now() + 3_600_000, scope);
-  const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: Buffer.alloc(32, 7).toString('base64') };
+  const env = { MORE, DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: Buffer.alloc(32, 7).toString('base64') };
   const call = async (name: string, args: Record<string, unknown>, token = GPT) => {
     const has = OLD[name];
     if (!has || Object.keys(args).some((k) => !has.args.includes(k)) || has.required.some((k) => !(k in args))) throw new Error(`an old list cannot send ${name}(${Object.keys(args)})`);
