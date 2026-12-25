@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { captionOf, lies, RAIL_UP_MAX, railAt, wordsOf } from '../web/src/safe.js';
+import { lies, RAIL_UP_MAX, railAt, wordsOf } from '../web/src/safe.js';
 
 /*
  * CONTENT_BOUNDARY.md "What the platform owes the page" (review 12-23): what the app draws over a page never lies on the
@@ -22,7 +22,7 @@ describe('the rail in Focus stands clear of the page\'s controls', () => {
   });
   it('where nowhere is free it keeps its place, on a ground of its own', () => {
     expect(railAt(rail, Array.from({ length: 30 }, (_, i) => ({ x: 20, y: 200 + i * 20, w: 350, h: 18 })))).toEqual({ up: 0, over: true });
-    expect(read('web/src/styles.css')).toMatch(/\.rail\[data-over\] \{[^}]*background:/);
+    expect(read('web/src/styles.css')).toMatch(/:is\(\.rail\[data-over\], \.app:not\(\[data-focus\]\) \.rail\) \{[^}]*background:/);
   });
 });
 
@@ -35,33 +35,19 @@ describe('the rail that could only stand on the page\'s own controls', () => {
   });
 });
 
-describe('a Lounge card\'s name makes room for the page', () => {
-  it('goes whole where it lies on the page\'s words, alone where the page says it, else stays', () => {
-    expect(captionOf([caption], [{ x: 16, y: 770, w: 100, h: 20 }], false)).toBe('all');
-    expect(captionOf([caption], [{ x: 16, y: 100, w: 100, h: 60 }], true)).toBe('name');
-    expect(captionOf([caption], [{ x: 16, y: 100, w: 100, h: 60 }], false)).toBe('stays');
+describe('a Lounge card lies under nothing of the app\'s', () => {
+  it('has its name, its maker and its menu under it, never over it', () => {
+    const strip = read('web/src/Strip.tsx'), slot = strip.slice(strip.indexOf('<div className="slot"'), strip.indexOf('<div className="work-say">'));
+    expect(slot).not.toMatch(/p\.title\}<|p\.maker|card-shade|Walker/);
+    expect(strip.slice(strip.indexOf('<div className="work-say">'))).toMatch(/\{p\.title\}[\s\S]*\{p\.maker\.name\}[\s\S]*Actions for/);
     expect(lies(caption, [{ x: 20, y: 740, w: 200, h: 20 }])).toBe(false);
   });
-  it('never says a name beside the page saying it: that one goes at once, while a caption that goes whole is read first', () => {
-    const fx = read('web/src/InPlace.tsx');
-    expect(fx).toMatch(/if \(own === 'all' && !read && slot\.dataset\.own !== 'stays'\) return;\s+slot\.dataset\.own = own;/);
-  });
-  it('is measured by its letters, so a page\'s button in the middle of a wide screen leaves a short name where it is', () => {
-    const wide = { x: 20, y: 716, w: 1172, h: 56 }, letters = { x: 20, y: 736, w: 226, h: 28 }, button = { x: 594, y: 722, w: 92, h: 44 };
-    expect(captionOf([wide], [button], false)).toBe('all');
-    expect(captionOf([letters], [button], false)).toBe('stays');
-    expect(read('web/src/styles.css')).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\]::after, \.card-shade \{[^}]*mask-image: linear-gradient\(90deg, #000 320px, transparent 620px\)/);
-    const fx = read('web/src/InPlace.tsx');
-    expect(fx.slice(fx.indexOf('function marksIn'), fx.indexOf('export function InPlace'))).toMatch(/createTreeWalker\(mark, NodeFilter\.SHOW_TEXT\)[\s\S]*getClientRects\(\)/);
+  it('ends at the header, which has a place of its own', () => {
+    expect(read('web/src/styles.css')).toMatch(/\.strip::before \{ content: ''; position: sticky; z-index: 4; top: 0; display: block; height: calc\(var\(--safe-top\) \+ var\(--head\)\); background: var\(--deep\); \}/);
   });
   it('takes only boxes of numbers from the page', () => {
     expect(wordsOf([[1, 2, 3, 4], ['1', 2, 3, 4], [Number.NaN, 0, 1, 1], null, [5, 6]], 10, 20)).toEqual([{ x: 11, y: 22, w: 3, h: 4 }]);
     expect(wordsOf('no')).toEqual([]);
-  });
-  it('comes back with the card\'s rail, and a maker reached by the keyboard is never hidden', () => {
-    const css = read('web/src/styles.css');
-    expect(css).toMatch(/\[data-own='all'\]:is\(:not\(\[data-picked\]\), \[data-leaving\]\) :is\(\.card-name, \.card-maker:not\(:focus-visible\)\)/);
-    expect(read('web/src/Strip.tsx')).toMatch(/data-picked=\{picked === p\.id \? '' : undefined\}/);
   });
 });
 

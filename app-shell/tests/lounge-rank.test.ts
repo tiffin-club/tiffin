@@ -78,15 +78,4 @@ describe('Mine shows what is remembered, and a drag forgets it', () => {
     const s: Sigs = { n1: sig('n1', 0.1), n2: sig('n2', -2), n3: sig('n3', 4) };
     expect(rememberedOf(pages, s, NOW).map((p) => p.id)).toEqual(['n3', 'n2']);
   });
-  it('drags a remembered card sideways past the line to forget it, here and on the server', () => {
-    const strip = read('../web/src/Strip.tsx');
-    expect(strip).toMatch(/export const AWAY = 96;/);
-    expect(strip).toMatch(/q\.shelf === 'remembered'[\s\S]*?drag\.current = \{/);
-    expect(strip).toMatch(/Math\.abs\(g\.dx\) >= AWAY && onForget[\s\S]*?onForget\(g\.id\)/);
-    const app = read('../web/src/App.tsx');
-    expect(app).toMatch(/\{ id: 'remembered', label: 'Remembered', pages: rememberedOf\(line, sigs, Date\.now\(\)\) \}/);
-    expect(app).toMatch(/const forget = \(id: string\): void => \{[\s\S]*?api\.forgetSignal\(id\)/);
-    // Mine shows the person's tiffins as covers now (owner 12-20); the remembered works stay forgettable where a strip lists them.
-    expect(app).toMatch(/<MineCovers covers=\{covers\}/);
-  });
 });

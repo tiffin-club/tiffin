@@ -27,7 +27,9 @@ describe('light mode', () => {
   });
 
   it('keeps what sits over a page, a clip or a camera on the dark set', () => {
-    for (const sel of ['.header', '.notice', '.pcurtain', '.visual']) expect(darkRule, sel).toContain(sel);
+    for (const sel of ['.notice', '.pcurtain', '.visual']) expect(darkRule, sel).toContain(sel);
+    // The header lies over no page and wears the ground's own, but over a link that does not open, which is dark in both.
+    expect(darkRule.replace(".header:has(.tabs[data-tab='none'])", '')).not.toContain('.header');
   });
 
   it('paints the opening and the status bar for both', () => {

@@ -20,11 +20,10 @@ describe('a Mine card', () => {
 /* A phone's picture in the Lounge on a wide screen (owner 12-21, 1905 by 915): filling the width blew it up five times. */
 describe('the work on the Lounge\'s screen', () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('stands whole on its colour from 720 px, the turning sheet\'s print with it, and fills a phone', () => {
+  it('fills its card from its top, as the page itself does, and on a wide screen lies out of focus under the first', () => {
     expect(css).toMatch(/\.card \{[^}]*background: var\(--tint\) center top \/ cover no-repeat;/);
-    expect(css).toMatch(/@media \(min-width: 720px\) \{ \.slot\[data-hero\] \.card, \.leaf-back \{ background-size: contain; background-position: center; \} \}/);
     // Where works play it only holds the place until the page has drawn: out of focus, with no phone's shape to change (owner 12-23).
-    expect(css).toMatch(/@media \(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.leaf-back \{ background-size: cover; \}\n  \.slot\[data-hero\] > \.card, \.pages \.wait \{ background-size: 0 0; overflow: hidden; \}\n  :is\([^)]*\)[^{]*::before \{[^}]*background-size: cover;[^}]*filter: blur\(48px\); \}/);
+    expect(css).toMatch(/\.slot\[data-lead\] > \.card, \.pages \.wait \{ background-size: 0 0; overflow: hidden; \}\n  :is\([^{]*::before \{[^}]*background-size: cover;[^}]*filter: blur\(48px\); \}/);
     expect(readFileSync(new URL('../web/src/membrane.ts', import.meta.url), 'utf8')).toMatch(/\.card-live\[data-drawn\]'\) \|\| softIn\(el\) \? el\.parentElement : null/);
     // Said inline it would win over the rule above.
     expect(cardLook({ color: '#1b2a4a', cover: '/a.jpg' })).not.toHaveProperty('backgroundSize');

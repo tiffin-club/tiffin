@@ -39,13 +39,13 @@ async function run(weights) {
   const base = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch();
   try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage();
-    const ON = '.leaves[data-way="down"] > .leaf[data-rel="0"] .slot', which = () => page.evaluate((q) => document.querySelector(q + ' .card')?.dataset.page, ON);
+    const ON = '.work[data-plays] .slot', which = () => page.evaluate((q) => document.querySelector(q + ' .card')?.dataset.page, ON);
     await page.goto(base + '/'); await page.waitForSelector(ON + ' .card', { state: 'attached' });
     const order = [];
     const stands = async () => { const t = Date.now(); await page.waitForSelector(ON + ' .card-live[data-drawn]', { state: 'attached', timeout: 45_000 }); order.push(IDS.indexOf(await which())); return Date.now() - t; };
     const first = await stands();
-    // On at once, four works on, past a heavy one: the one reached must have the line to itself again, though a heavy one is next.
-    await page.focus('.leaves[data-way="down"]'); for (let k = 0; k < 4; k++) { await page.keyboard.press('ArrowDown'); await sleep(120); }
+    // On at once to the next row: the work reached must have the line to itself again, though a heavy one is beside it and another next.
+    await page.evaluate(() => document.querySelectorAll('.slot')[2].scrollIntoView({ block: 'center' })); await page.waitForFunction((q) => document.querySelector(q) !== document.querySelector('.slot'), ON);
     const second = await stands();
     return { first, second, order, asked };
   } finally { await browser.close(); clearInterval(tick); server.closeAllConnections(); server.close(); }

@@ -60,11 +60,11 @@ describe('a page with no picture is never an empty frame', () => {
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;script&gt;alert(1)');
   });
-  it('on the stage and in the Lounge he walks on it until the work stands, then fades where he is, no larger', () => {
+  it('in Focus he walks on it until the work stands, then fades where he is, no larger', () => {
     const css = src('src/styles.css');
-    for (const f of ['Pages', 'Strip']) expect(src(`src/${f}.tsx`)).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Walker on=\{groundUnder\(\w+\)\} \/>/);
+    expect(src('src/Pages.tsx')).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Walker on=\{groundUnder\(\w+\)\} \/>/);
     expect(src('src/Pages.tsx')).toMatch(/className="still-on"[^\n]*data-gone=\{swap\?\.id === current\.id \|\| up \? '' : undefined\}/);
-    expect(css).toMatch(/:is\(\.still-on\[data-gone\], \.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
+    expect(css).toMatch(/\n\.still-on\[data-gone\] \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
     expect(css).toMatch(/\.still-on \{ position: absolute;[^}]*card-late 300ms var\(--ease\) 4s backwards; \}/);
     expect(css).not.toMatch(/\.walker \{[^}]*(?:transform|scale)/); expect(src('index.html')).not.toMatch(/data-(?:bare|walks)\]\.gone/);
   });
@@ -78,7 +78,7 @@ describe('a page with no picture is never an empty frame', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/background: url\(\.\/walk\.webp\) 0 0 \/ 1300% 100% no-repeat; animation: walk 1125ms steps\(13\) infinite;/);
     expect(css).toMatch(/@keyframes walk \{ to \{ background-position-x: 108\.3333%; \} \}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.walker::after \{ animation: none; background-position-x: [\d.]+%; \} \.slot > \.still-on \{ display: none; \} \}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.walker::after \{ animation: none; background-position-x: [\d.]+%; \} \}/);
   });
 });
 
@@ -92,9 +92,8 @@ describe('on a wide screen a phone\'s shot never stands for a wide page', () => 
     expect(css).toMatch(/\.still-on \{ right: auto; bottom: auto; left: 50%; top: 46%;[^}]*animation-delay: 300ms; \}/);
     expect(css).not.toMatch(/aspect-ratio: 390 \/ 844; translate: -50%/);
   });
-  it('in the Lounge the same, but only where the work itself comes up', () => {
-    const css = src('src/styles.css');
-    expect(css).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-hero\]\[data-shot\] > \.card \{ background-image: none !important; \}/);
+  it('in the Lounge the first work, the stage drawn small, has its picture out of focus until its page stands', () => {
+    expect(src('src/styles.css')).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-lead\] > \.card, \.pages \.wait \{ background-size: 0 0; overflow: hidden; \}\n  :is\(\.slot\[data-lead\]:not\(\[data-bare\]\) > \.card,/);
   });
   it('by its link: the same, and it fades, for a lid lifts only where the picture is the page\'s own shape', async () => {
     const shot = await by('tiffin-front.jpg'), art = await by('cover.jpg');
@@ -120,7 +119,7 @@ describe('a page that says it is still loading keeps its picture', () => {
     const css = src('src/styles.css');
     expect(css).toMatch(/\.still-on \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 16px\);[^}]*animation: card-late 300ms var\(--ease\) 4s backwards;/);
     expect(css).toMatch(/\.still-on > \.walker \{ --h: 72px; \}/);
-    expect(css).toMatch(/\.slot:has\(> \.card-live\[data-drawn\]\) > \.still-on\) \{ opacity: 0; visibility: hidden;/);
+    expect(css).toMatch(/\.still-on\[data-gone\] \{ opacity: 0; visibility: hidden;/);
   });
   it('tiffin\'s own shot of the page stands still, a picture its maker chose comes nearer', () => {
     expect(isShot('/play/pg_1/assets/tiffin-front.jpg')).toBe(true); expect(isShot('/play/pg_1/assets/tiffin-front.jpg?k=1')).toBe(true);

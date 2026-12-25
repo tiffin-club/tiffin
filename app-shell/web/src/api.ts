@@ -101,7 +101,6 @@ export const api = {
     return r?.ok ? (((await r.json().catch(() => ({}))) as { signals?: Sig[] }).signals ?? []) : null;
   },
   sendSignals: (list: Sig[]): Promise<boolean> => (list.length ? post<{ ok?: number }>('/api/signals', { signals: list.slice(0, 50) }).then((r) => Boolean(r.ok), () => false) : Promise.resolve(true)),
-  forgetSignal: async (page: string | null): Promise<boolean> => (await fetch('/api/signals' + (page ? '?page=' + encodeURIComponent(page) : ''), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   /** The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts pinOf). */
   pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
   /** Follow the maker of a Lounge work, or stop (src/page/maker.ts followOf). */

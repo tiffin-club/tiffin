@@ -48,8 +48,8 @@ try {
   // What each page says, and whether it is said by a page that is not the one on stage (`away`).
   await app.addInitScript(() => addEventListener('message', (e) => { const inplace = (window.__inplace ??= new WeakSet()); for (const f of document.querySelectorAll('.card-live')) if (f.contentWindow) inplace.add(f.contentWindow); if (e.source && inplace.has(e.source) && document.querySelector('.card-live[data-focus]')?.contentWindow !== e.source) return; if (e.data && e.data.tiffin) window.__seen({ ...e.data, away: document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]')?.contentWindow !== e.source }); }));
   await app.goto(BASE + '/');
-  // The home (owner 2026-12-20, final): the Lounge first, every time; its featured page (the newest not yet read) full screen
-  // first, one work full screen at a time and a sideways swipe to the next; nothing plays. The pill, and only the pill, turns the cube to Mine.
+  // The home (owner 2026-12-20, final): the Lounge first, every time; the newest not yet read is its first work, the
+  // others in rows under it. The pill, and only the pill, turns the cube to Mine.
   const ON = '.player-stage ';
   /** The page in Focus: Focus's own frame, or the card's frame grown into Focus, the same page going on (#907). */
   const FOCUSED = (t) => `.player-stage iframe[title="${t}"], .card-live[data-focus][title="${t}"]`;
@@ -57,8 +57,8 @@ try {
     await pg.locator('.header').getByRole('button', { name }).click();
     await pg.waitForFunction((f) => document.querySelector(`.face[data-face="${f}"]`)?.hasAttribute('data-on'), face, { timeout: 4000 }).catch(() => fail(`the pill did not turn to ${name}`));
   };
-  await app.locator('.face[data-face="lounge"][data-on] .shelf[data-shelf="featured"] [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on its featured page'));
-  await app.locator('.shelf[data-shelf="lounge"] [data-page="ridge"]').first().waitFor({ state: 'attached' });
+  await app.locator('.face[data-face="lounge"][data-on] .work:first-child [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on the newest page not yet read'));
+  await app.locator('.work:not(:first-child) .card').first().waitFor({ state: 'attached' });
   // M1 (D6, owner 12-21): the card on screen plays its page in place, muted and untouchable; the press stays the card's.
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
@@ -66,28 +66,25 @@ try {
   // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
   if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
-  // The Lounge (magazine.ts): one work a turn, up and down, by paper unless chosen otherwise, and it has no end. A turn
-  // across (the wheel, as a swipe) moves nothing there, and never turns the cube to Mine.
+  // The Lounge scrolls up and down, and has no end (magazine.ts). A wheel or a swipe across moves nothing there, and never turns the cube to Mine.
   {
-    const DOWN = '.face[data-face="lounge"] .strip[data-pager] > .leaves[data-way="down"]';
-    const at = () => app.locator(DOWN).evaluate((s) => Number(s.dataset.at)).catch(() => fail('the Lounge is not a pager'));
-    if ((await app.locator(DOWN).getAttribute('data-turn')) !== 'paper') fail('the Lounge does not turn by paper by default');
-    const b = await app.locator(DOWN).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await app.mouse.wheel(b.width, 0); await app.waitForTimeout(1200);
-    if ((await at()) !== 0) fail(`a turn across moved along the Lounge (${await at()})`);
-    if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a turn across turned the cube');
-    await app.waitForTimeout(500); await app.mouse.wheel(0, b.height); await app.waitForTimeout(1400);
-    if ((await at()) !== 1) fail('a turn down did not go on to the next work: the Lounge ended');
-    await app.waitForTimeout(500); await app.mouse.wheel(0, -b.height); await app.waitForTimeout(1400);
+    const STRIP = '.face[data-face="lounge"] .strip', at = () => app.locator(STRIP).evaluate((s) => Math.round(s.scrollTop)), left = () => app.locator(STRIP).evaluate((s) => s.scrollHeight - s.scrollTop - s.clientHeight);
+    const b = await app.locator(STRIP).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await app.mouse.wheel(b.width, 0); await app.waitForTimeout(600);
+    if ((await at()) !== 0) fail(`a wheel across moved the Lounge (${await at()})`);
+    if (!(await app.evaluate(() => document.querySelector('.face[data-face="lounge"]').hasAttribute('data-on')))) fail('a wheel across turned the cube');
+    for (let k = 0; k < 3; k++) { await app.mouse.wheel(0, b.height); await app.waitForTimeout(400); }
+    if ((await at()) < b.height * 1.5 || (await left()) < b.height / 2) fail(`the Lounge ended: at ${await at()}, ${await left()} px left`);
+    await app.locator(STRIP).evaluate((s) => { s.scrollTop = 0; }); await app.waitForTimeout(1200);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
   // The shield (shield.ts): a 120 ms tap gives under the finger and brings up the card's rail; a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
-  const FIRST = '.shelf[data-shelf="featured"] [data-page="first"]';
+  const FIRST = '.work:first-child [data-page="first"]';
   {
     const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
     await app.waitForTimeout(100);
-    const gave = await app.evaluate((sel) => { const c = document.querySelector(sel); return c.hasAttribute('data-held') && getComputedStyle(c).transform !== 'none'; }, FIRST);
+    const gave = await app.evaluate((sel) => { const c = document.querySelector(sel); return c.hasAttribute('data-held') && getComputedStyle(c.parentElement).transform !== 'none'; }, FIRST);
     await app.waitForTimeout(20); await app.mouse.up();
     if (!gave) fail('a quick tap showed no give within 100 ms');
   }

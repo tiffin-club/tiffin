@@ -19,12 +19,12 @@ describe('the keys, with no mouse', () => {
   it('the Lounge\'s turn is a Tab stop', () => {
     expect(leaves).toMatch(/data-at=\{at\} tabIndex=\{0\}/);
   });
-  it('the Lounge just opened, where nothing has the keyboard, turns by the same keys (review 12-23)', () => {
-    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/pager && !quiet \? stageKeys\(\) : undefined/);
+  it('the Lounge just opened, where nothing has the keyboard, scrolls by the same keys (review 12-23)', () => {
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/quiet \? undefined : stageKeys\(\)/);
     const fx = readFileSync(new URL('../web/src/stageKeys.ts', import.meta.url), 'utf8');
     // Only a key nobody has: one on a card, a button or in a field is its own.
     expect(fx).toMatch(/e\.target !== document\.body \|\| e\.defaultPrevented/);
-    expect(fx).toMatch(/keyStep\('y', e\.key\)/);
+    for (const k of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', "' '", 'Home', 'End']) expect(fx).toContain(`${k}: `);
   });
   // Owner 12-23: "화살표 움직이는 게임인데 다음 화면넘어가고": the page holds the keys in Focus, and a plain arrow turns nothing there.
   it('in Focus only Ctrl or Cmd with ← → turns to the next work', () => {

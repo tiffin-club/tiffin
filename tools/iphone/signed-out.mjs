@@ -41,12 +41,11 @@ async function read(page) {
   return page.evaluate(() => {
     const shut = document.querySelector('.shut');
     const lit = document.querySelector('.tabs button[aria-current]');
-    const thumb = document.querySelector('.tabs .thumb');
     const behind = shut?.querySelector('.shut-behind');
     const bg = behind ? getComputedStyle(behind).backgroundImage : 'none';
     return {
       shut: shut ? shut.getAttribute('data-why') : null,
-      lit: lit && thumb && getComputedStyle(thumb).opacity !== '0' ? lit.textContent : null,
+      lit: lit ? lit.textContent : null,
       behind: bg !== 'none' && bg !== '',
       signIns: document.querySelectorAll('.locked-in').length,
       playing: !!document.querySelector('.face[data-face="lounge"][data-on] .slot, .face[data-face="lounge"][data-on] [role="region"]'),

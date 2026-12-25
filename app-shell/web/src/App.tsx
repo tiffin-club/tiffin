@@ -254,6 +254,9 @@ export function App(): JSX.Element {
   const [column, setColumn] = useState<false | 'read' | 'write'>(false);
   /** The Lounge's work on stage (InPlace.tsx). */
   const [stand, setStand] = useState<string | null>(null);
+  /** The Lounge's work whose rail asked for its comments beside the stage: theirs until the column shuts. */
+  const [talked, setTalked] = useState<string | null>(null);
+  useEffect(() => { if (!column) setTalked(null); }, [column]);
   /** The work the address brought them back to, until they turn from it; and whether they have turned at all. */
   const stay = useRef(stoodAt ?? sharedPage), firstStand = useRef<string | null>(null), turned = useRef(stoodAt !== null);
   if (stand && firstStand.current === null) firstStand.current = stand;
@@ -269,6 +272,8 @@ export function App(): JSX.Element {
   const [railUp, setRailUp] = useState(false);
   /** Where the quick tap was: the rail rises in its ripple's order (wave.ts). */
   const [tap, setTap] = useState<Tap | null>(null);
+  /** The picture of the work whose rail is up: the rail stands at its edge (Rail.tsx). */
+  const by = useRef<HTMLElement | null>(null);
   /** The rail has left the screen: put away, it takes RAIL_OUT_MS to go, still on its page (12-23: it went in one frame). */
   const [railGone, setRailGone] = useState(true);
   useEffect(() => {
@@ -279,16 +284,16 @@ export function App(): JSX.Element {
   const railOn = railUp || !railGone;
   useEffect(() => { if (!more && !railOn && !said) setPick(null); }, [more, railOn, said]);
   /** A quick tap: the card's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
-  const tapped = (id: string, shelf: Bay['id'], at?: Tap): void => {
+  const tapped = (id: string, shelf: Bay['id'], at?: Tap, picture?: HTMLElement): void => {
     if (railUp && pick?.id === id) { setRailUp(false); return; }
-    setPick({ id, shelf }); setTap(at ?? null); setRailUp(true); feel('rail');
+    by.current = picture ?? null; setPick({ id, shelf }); setTap(at ?? null); setRailUp(true); feel('rail');
   };
   // The rail goes away with a touch anywhere but on it or its card, a swipe or scroll along the shelves, Escape, or a turn of the cube.
   useEffect(() => {
     if (!railUp) return;
     const away = (e: Event): void => {
       const el = e.target as Element | null;
-      if (el?.closest?.('.rail') || (pick && el?.closest?.(`.card[data-page="${pick.id}"]`))) return;
+      if (el?.closest?.('.rail') || (pick && el?.closest?.(`.card[data-page="${pick.id}"], [data-of="${pick.id}"]`))) return;
       setRailUp(false);
     };
     const scrolled = (e: Event): void => { if ((e.target as Element | null)?.closest?.('.strip')) setRailUp(false); };
@@ -683,8 +688,6 @@ export function App(): JSX.Element {
   }, [shown?.id]);
   /** A like or a save adds to the page's signal. */
   const signal = (id: string, add: number): void => { const now = Date.now(); setSigs((g) => ({ ...g, [id]: signalAfter(g[id], id, add, now, new Date(now).getHours()) })); };
-  /** Dragged off Mine's remembered shelf: the page's signal is forgotten here and on the server. */
-  const forget = (id: string): void => { setSigs((g) => (g[id] ? { ...g, [id]: { ...g[id]!, w: 0, w_at: null, h: null } } : g)); if (me?.person) void api.forgetSignal(id); };
   // Opened, the person's page has its plays seen: its card is no longer lit.
   useEffect(() => { if (page?.used) setSeen((s) => sawUsed(s, page)); }, [page?.id]);
   /** The person's own page in Focus, where the place has agents: Hermes can be asked to change it. */
@@ -729,15 +732,14 @@ export function App(): JSX.Element {
     const undo = backCloses(() => setFocused(null));
     return () => { removeEventListener('keydown', esc, true); undo(); };
   }, [focus]);
-  // Mine stands on the app's own ground (styles.css, data-floor), and so does a Lounge with no work yet; a work on stage is
-  // behind the header, under its shade. The page in Focus gives the band its colour.
+  // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus gives the band its colour.
   const showing = focus;
   useEffect(() => {
     const r = document.documentElement;
-    r.toggleAttribute('data-floor', !showing && !(tab === 'lounge' && stand));
+    r.toggleAttribute('data-floor', !showing && !closed);
     if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
     else if (page?.color) tone(page.color);
-  }, [showing, page?.id, tab, stand]);
+  }, [showing, closed, page?.id]);
   const [shared, setShared] = useState<string | null>(null);
   const share = async (): Promise<void> => {
     if (!page) return;
@@ -902,9 +904,9 @@ export function App(): JSX.Element {
   const commentable = page && (page.id.startsWith('pg_') ? inLounge : on === 'lounge');
   const countOf = (p: PageInfo): number => counts[p.id] ?? p.comments ?? 0;
   const turnColumn = (): void => { setCurtain('closed'); setColumn((c) => (c ? false : 'read')); };
-  const talk = page && commentable ? { count: countOf(page), onOpen: () => (panel ? turnColumn() : setSaid(true)) } : undefined;
-  /** The work the column beside the stage is about: Focus's, or the Lounge's on stage; none on Mine. */
-  const about = closed ? undefined : focused ? (commentable ? page : undefined) : tab === 'lounge' ? lounge.find((p) => p.id === stand) : undefined;
+  const talk = page && commentable ? { count: countOf(page), onOpen: () => { if (!panel) setSaid(true); else if (focused || (column && about?.id === page.id)) turnColumn(); else { setTalked(page.id); setCurtain('closed'); setColumn('read'); setRailUp(false); } } } : undefined;
+  /** The work the column beside the stage is about: Focus's, or in the Lounge the one whose rail asked for it, else the one that plays; none on Mine. */
+  const about = closed ? undefined : focused ? (commentable ? page : undefined) : tab === 'lounge' ? lounge.find((p) => p.id === (talked ?? stand)) : undefined;
   const beside = Boolean(panel && column && about && curtain === 'closed' && !profile && !maker);
   shut.current = () => { if (beside) setColumn(false); return beside; };
   slash.current = () => { if (!about) return false; setColumn('write'); document.querySelector<HTMLInputElement>('.comments input')?.focus(); return true; };
@@ -916,9 +918,9 @@ export function App(): JSX.Element {
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
-          {/* The Lounge, first: its featured page full screen, then every page in big cards. A slow press on one breaks through into Focus. */}
+          {/* The Lounge, first: its works in rows, the one scrolled to playing. A slow press on one breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} pager opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} turn={pageTurn} magazines={endlessMags} onTurn={() => { setRailUp(false); setOpening(false); }} since={since} picked={railOn ? pick?.id : undefined} leaving={!railUp} onMaker={setMaker} featured={featured} onStage={setStand} shelves={shelves} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
+            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} magazines={endlessMags} since={since} picked={railUp ? pick?.id : undefined} playing={focused ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onOpen={(id, b, torn) => setFocused({ line: b, id, torn })} onMenu={tapped}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>
@@ -964,7 +966,7 @@ export function App(): JSX.Element {
         publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
         onShare={page.journal ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
-        onMore={() => setMore(true)} arrive={tap} />}
+        onMore={() => setMore(true)} arrive={tap} by={by.current} />}
       {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
       {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
       <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>

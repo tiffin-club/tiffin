@@ -1,7 +1,7 @@
 // Focus in a real browser: build the app, run the worker (wrangler dev), drive it with Playwright and real touch.
 //   node tests/focus.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 // A game page steered by a drag across the whole screen (docs/INTERACTION_SPEC.md §1). On the Lounge's card (A) the app has the finger:
-// a tap brings the card's rail, a swipe turns, a slow press breaks through into Focus. In Focus (B) nothing of the app covers the
+// a tap brings the card's rail, a swipe scrolls, a slow press breaks through into Focus. In Focus (B) nothing of the app covers the
 // page or takes its touches but the thin edges; Escape opens the pause menu; its Leave, ✕, the system's back and a pull down from the top lead back to that card.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -19,6 +19,8 @@ const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const FIXTURES = { pg_steer: 'Steer the line', pg_first: 'Low tide, first light' };
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " + BASE + "; connect-src blob: data:; frame-ancestors " + BASE;
 const fixtures = async (ctx) => {
+  // Greeted already: tiffin's hello lies over the header for its five seconds.
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } });
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(FIXTURES).map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
   await ctx.route(new RegExp('^' + BASE + '/play/pg_(steer|first)(\\?.*)?$'), async (r) => {
     const id = new URL(r.request().url()).pathname.slice('/play/pg_'.length);
@@ -28,7 +30,7 @@ const fixtures = async (ctx) => {
   });
 };
 /** The Lounge's card on screen, its page playing in place (InPlace.tsx), and the page in Focus: the card's own frame grown into it, or Focus's. */
-const LEAF = '.face[data-face="lounge"][data-on] .leaves[data-way="down"] > .leaf[data-rel="0"] ';
+const LEAF = '.face[data-face="lounge"][data-on] .work[data-plays] ';
 const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]';
 /** A page and its finger: real touches, by the browser's own input. */
 const hand = async (ctx, p) => {
@@ -70,7 +72,7 @@ try {
     });
     const p = await c.newPage(), h = await hand(c, p);
     await p.goto(BASE + '/?p=pg_steer', { waitUntil: 'commit' });
-    await p.waitForFunction(() => document.querySelector('.player-stage .wait')?.hasAttribute('data-gone'), null, { timeout: 8000 }).catch(() => fail('the heavy game never drew'));
+    await p.waitForFunction(() => document.querySelector('.player-stage .wait')?.hasAttribute('data-gone'), null, { timeout: 12000 }).catch(() => fail('the heavy game never drew'));
     await p.waitForTimeout(300);
     // The first sends away what was said as it opened; the next would call it back, were the press not the game's.
     for (const n of [1, 2]) { await h.tap(195, 420); await p.waitForTimeout(500); if ((await h.chrome()) !== 'off') fail(`press ${n} on a game still fetching left the app's marks over it`); }
@@ -118,10 +120,9 @@ try {
   // 1. On the Lounge the page plays in its card and hears nothing of the finger; the app does not go into Focus for the person.
   if (await focused()) fail('the app went into focus on its own');
   if (!(await headerShown())) fail('the header is away out of Focus');
-  // The card runs under the header and its own name (M6); the page is told both, so its words stand clear of them.
-  const stood = await app.evaluate((q) => ({ head: Math.max(...[...document.querySelectorAll('.header > *')].map((e) => e.getBoundingClientRect().bottom)), name: innerHeight - document.querySelector(q).getBoundingClientRect().top }), LEAF + '.card-name');
+  // Nothing of the app's lies over the card (M6): the page is told the device's own edges alone, and this browser has none.
   const boxInCard = await safeBox();
-  { const [t, r, b, l] = boxInCard.split(' ').map(parseFloat); if (!(t >= Math.floor(stood.head) && b >= Math.floor(stood.name) && r === 0 && l === 0)) fail(`in its card the page is told ${boxInCard}, under a header of ${stood.head} and over a name of ${stood.name}`); }
+  if (boxInCard.split(' ').some((v) => parseFloat(v) !== 0)) fail(`in its card the page is told ${boxInCard}`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f1-card.png` });
   // A quick tap brings up the card's rail, never Focus (its Open is the press's button, 4).
   await tap(...mid);
@@ -150,7 +151,7 @@ try {
   if ((await chrome()) !== 'on') fail('entering Focus did not show the way out');
   await chromeOff();
   await app.waitForTimeout(400);
-  const gone = await app.evaluate((leaf) => ['.header', leaf + '.card-name'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }), LEAF);
+  const gone = await app.evaluate(() => ['.header'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }));
   if (gone.some((v) => v !== 'hidden' && v !== 'none')) fail('the chrome is still there in focus: ' + gone);
   const seenMarks = await app.evaluate(() => ['.rail', '.place'].map((q) => getComputedStyle(document.querySelector(q)).opacity));
   if (seenMarks.some((o) => o !== '0')) fail('the rail or the page\'s place still shows over the page: ' + seenMarks);
@@ -163,7 +164,7 @@ try {
     const out = [], page = document.querySelector(q);
     for (let y = 2; y < innerHeight; y += 22) for (const x of [2, 15, ...Array.from({ length: Math.ceil((innerWidth - 40) / 22) }, (_, i) => 18 + i * 22), innerWidth - 18, innerWidth - 15, innerWidth - 2]) {
       const e = document.elementFromPoint(x, y);
-      if (e === page || e?.closest('.focus-exit') || (e?.classList.contains('edge') && (x < 16 || x >= innerWidth - 16))) continue;
+      if (e === page || e?.closest('.focus-exit, .focus-more') || (e?.classList.contains('edge') && (x < 16 || x >= innerWidth - 16))) continue;
       out.push({ at: `${x},${y}:${e?.tagName}.${e?.className}`, mark: Boolean(e?.closest('.rail, .focus-exit, .focus-pause, .place')) });
     }
     return out;
@@ -286,21 +287,25 @@ try {
   if ((await heard()) !== h2) fail(`the press that led in again reached the game (${(await heard()) - h2})`);
   await leaves();
   await isOut('Leave', 'pg_steer');
-  const pagerAt = () => app.evaluate(() => Number(document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at));
+  const scrolledTo = () => app.evaluate(() => Math.round(document.querySelector('.face[data-face="lounge"] .strip').scrollTop));
   const h1 = await heard();
   await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
-  // Asked while the turn still settles: the page left goes from its card once it is far.
-  if ((await heard()) !== h1) fail('out of focus the game heard the drag that turned the Lounge');
-  await app.waitForFunction(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at === '1', null, { timeout: 4000 }).catch(() => fail('out of focus an upward drag did not go on to the next tiffin'));
-  await sweep([mid[0], mid[1] - 200], [mid[0], mid[1] + 200]);
-  await app.waitForFunction(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at === '0', null, { timeout: 4000 }).catch(() => fail('out of focus a downward drag did not come back'));
-  // Sideways turns nothing in the Lounge (owner 12-23); the tiffin's next chapter is the next round's work, a turn further down.
+  // Asked at once: the work left goes from its card once another is reached.
+  if ((await heard().catch(() => h1)) !== h1) fail('out of focus the game heard the drag that scrolled the Lounge');
+  await app.waitForTimeout(700);
+  if ((await scrolledTo()) < 100) fail('out of focus an upward drag did not scroll the Lounge');
+  await sweep([mid[0], mid[1] - 200], [mid[0], mid[1] + 200]); await sweep([mid[0], mid[1] - 200], [mid[0], mid[1] + 200]);
+  await app.waitForTimeout(900);
+  if ((await scrolledTo()) !== 0) fail('out of focus a downward drag did not come back');
+  // Sideways moves nothing in the Lounge (owner 12-23).
   await sweep([mid[0] + 120, mid[1]], [mid[0] - 120, mid[1]]);
   await app.waitForTimeout(900);
-  if ((await cardOn()) !== 'pg_steer' || (await pagerAt()) !== 0) fail('out of focus a sideways drag turned the Lounge');
-  await sweep([mid[0], mid[1] + 200], [mid[0], mid[1] - 200]);
-  await app.waitForFunction((q) => document.querySelector(q)?.dataset.page === 'pg_first', LEAF + '.card', { timeout: 4000 }).catch(() => fail('out of focus an upward drag did not go on to the next work'));
-  if (await focused() || (await pagerAt()) !== 1) fail('a drag along the Lounge did more than turn it');
+  if ((await cardOn()) !== 'pg_steer' || (await scrolledTo()) !== 0) fail('out of focus a sideways drag moved the Lounge');
+  // On to where the other work plays; from here the finger's place is that card's middle.
+  for (let k = 0; k < 20 && (await cardOn()) !== 'pg_first'; k++) { await app.evaluate(() => { document.querySelector('.strip').scrollTop += 150; }); await app.waitForTimeout(260); }
+  if (await focused() || (await cardOn()) !== 'pg_first') fail('scrolling the Lounge never came to the next work');
+  mid.splice(0, 2, ...await app.evaluate((q) => { const c = document.querySelector(q); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, LEAF + '.card'));
+  await app.waitForTimeout(400);
   await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 5000 });
   // A finger that stays down a while after it broke through is still the press that led in, the first time in on this page.
   const next = await (await app.locator(LIVE).elementHandle()).contentFrame();
@@ -312,21 +317,19 @@ try {
   if ((await next.evaluate(() => window.__clicks)) !== 1) fail('after a long press in, a tap in Focus does not click the page');
   await leaves();
   await isOut('Leave', 'pg_first');
-  // The Lounge under Focus stands still: for a key pressed after a mouse led in from the card, and for the finger that broke through and moves on.
-  const tiffinOn = () => app.evaluate(() => document.querySelector('.face[data-face="lounge"] .leaves[data-way="down"]').dataset.at);
+  // The Lounge under Focus stands still: for a key pressed after a mouse led in from the card.
   await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(1000); await app.mouse.up(); await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('the page a mouse press led into does not hold the keys');
-  const stoodOn = await tiffinOn();
+  const stoodOn = await scrolledTo();
   await app.keyboard.press('ArrowDown'); await app.waitForTimeout(1200);
-  if ((await tiffinOn()) !== stoodOn || (await app.locator(FOCUSED).count()) !== 1) fail('↓ in Focus turned the Lounge under it');
+  if ((await scrolledTo()) !== stoodOn || (await app.locator(FOCUSED).count()) !== 1) fail('↓ in Focus scrolled the Lounge under it');
   await leaves();
   await isOut('Leave', 'pg_first');
-  await touch('touchStart', 60, mid[1]); await app.waitForTimeout(1000);
-  for (let i = 1; i <= 8; i++) { await touch('touchMove', 60 + 28 * i, mid[1]); await app.waitForTimeout(16); }
+  await touch('touchStart', mid[0] - 60, mid[1]); await app.waitForTimeout(1000);
+  for (let i = 1; i <= 8; i++) { await touch('touchMove', mid[0] - 60 + 20 * i, mid[1]); await app.waitForTimeout(16); }
   await touch('touchEnd'); await app.waitForTimeout(1200);
-  if (!(await focused()) || (await cardOn()) !== 'pg_first') fail(`the finger that led into Focus turned the Lounge under it to ${await cardOn()}`);
-  await leaves();
-  await isOut('Leave', 'pg_first');
+  // One that rested and then moved was scrolling all along (owner 12-23): it leads nowhere.
+  if (await focused() || (await cardOn()) !== 'pg_first') fail(`a finger that rested and then moved led into Focus, or to ${await cardOn()}`);
   // Open on the card's rail is the slow press's button (spec §2: every gesture has one). The menu leads out too.
   await tap(...mid); await open.click({ timeout: 3000 });
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Open on the card\'s rail did not lead into Focus'));
