@@ -36,8 +36,8 @@ describe('the shield\'s timing', () => {
 
 describe('how it looks and answers', () => {
   it('gives at once: the card sinks as one body within 90 ms of the press, and springs back in 240 ms', () => {
-    expect(css).toMatch(/\.work \.slot:has\(> \.card\[data-held\]\) \{ transform: scale\(calc\(\.985 - \.03 \* var\(--p, 0\)\)\); transition-duration: 90ms; \}/);
-    expect(css).toMatch(/\.work \.slot \{ transform-origin: [^}]*transition: transform 240ms cubic-bezier\(\.22, 1, \.36, 1\)/);
+    expect(css).toMatch(/\.reel \.slot:has\(> \.card\[data-held\]\) \{ transform: scale\(calc\(1 - \.055 \* var\(--p, 0\)\)\); transition-duration: 90ms; \}/);
+    expect(css).toMatch(/\.reel \.slot \{ transform-origin: [^}]*transition: transform 240ms cubic-bezier\(\.22, 1, \.36, 1\)/);
   });
   it('near the end the membrane is drawn in toward the finger, so the picture bends into it, not only brightens', () => {
     expect(pullOf(depthOf(HOLD_MS / 3))).toBe(0);
@@ -72,36 +72,36 @@ describe('how it looks and answers', () => {
   it('the hand hears it begin to give, once, on the way: never on a quick tap', () => {
     expect(depthOf(GIVE_AT)).toBeCloseTo(PULL_FROM, 1);
     expect(GIVE_AT).toBeGreaterThan(120);
-    expect(read('Strip.tsx')).toMatch(/if \(!gave && ms >= GIVE_AT\) \{ gave = true; feel\('give'\); \}/);
+    expect(read('Reel.tsx')).toMatch(/if \(!gave && ms >= GIVE_AT\) \{ gave = true; feel\('give'\); \}/);
   });
   it('Focus is under the hole at once and comes up from behind it, a little larger and soft, settling sharp', () => {
-    expect(read('Strip.tsx')).toMatch(/onOpen\(q\.id, q\.shelf, !still\.current\);/);
+    expect(read('Reel.tsx')).toMatch(/onOpen\(q\.id, !still\.current\);/);
     expect(read('App.tsx')).toMatch(/<div className="player-stage" data-torn=\{focused\.torn \? '' : undefined\}>/);
     expect(css).toMatch(/@keyframes player-torn \{ from \{ scale: 1\.04; filter: blur\(10px\); \} to \{ scale: 1; filter: none; \} \}/);
     expect(css).toMatch(/\.membrane\[data-screen\] \{ position: fixed; z-index: 60;/);
   });
   it('writes the depth every frame and the press is the card\'s own, with no selection or callout', () => {
-    const strip = read('Strip.tsx');
-    expect(strip).toMatch(/const p = depthOf\(ms\);\n      depthOn\(el, p\); skin\.depth\(p\);/);
-    expect(strip).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
-    expect(css).toMatch(/\.work \.card \{[^}]*-webkit-touch-callout: none; user-select: none;/);
+    const reel = read('Reel.tsx');
+    expect(reel).toMatch(/const p = depthOf\(ms\);\n      depthOn\(el, p\); skin\.depth\(p\);/);
+    expect(reel).toMatch(/onContextMenu=\{\(e\) => e\.preventDefault\(\)\}/);
+    expect(css).toMatch(/:is\(\.work, \.reel\) \.card \{[^}]*-webkit-touch-callout: none; user-select: none;/);
   });
   it('the finger that broke through is the card\'s until it lifts: its lift makes no click on the page now under it (12-22: held a second, it clicked it)', () => {
-    expect(read('Strip.tsx')).toMatch(/if \(e\.pointerType === 'touch'\) liftUnheard\(q\.el\);\n      feel\('breach'\); q\.skin\.tear\(/);
+    expect(read('Reel.tsx')).toMatch(/if \(e\.pointerType === 'touch'\) liftUnheard\(q\.el\);\n      feel\('breach'\); q\.skin\.tear\(/);
     const el = new EventTarget(), lift = (): boolean => el.dispatchEvent(new Event('touchend', { cancelable: true }));
     liftUnheard(el);
     expect(lift()).toBe(false);
     // That one lift only: the next touch is its own.
     expect(lift()).toBe(true);
   });
-  it('has a key: Enter or Space brings up the card\'s rail, and the rail\'s Open opens the page', () => {
-    expect(read('Strip.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) menu\(e\.currentTarget\); \}\}/);
+  it('has a key: Enter or Space brings up the work\'s rail, and the rail\'s Open opens the page', () => {
+    expect(read('Reel.tsx')).toMatch(/onClick=\{\(e\) => \{ if \(e\.detail === 0\) \{ pressedOn\(e\.currentTarget\.parentElement\); onMenu\(p\.id\); \} \}\}/);
     expect(read('App.tsx')).toMatch(/onOpen=\{\(\) => \{ const q = pick; setRailUp\(false\); setFocused\(\{ line: q\.shelf, id: q\.id \}\); \}\}/);
   });
   it('honours reduced motion: no sink, no tear, a plain veil that deepens', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n  \.work \.slot, \.work \.slot:has\(> \.card\[data-held\]\) \{ transform: none; transition: none; \}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n  :is\(\.work, \.reel\) \.slot, \.work \.slot:has\(> \.card:active\), \.reel \.slot:has\(> \.card\[data-held\]\) \{ transform: none; transition: none; \}/);
   });
   it('names no film or brand in the code', () => {
-    expect(read('shield.ts') + read('Strip.tsx') + read('membrane.ts')).not.toMatch(/dune|arrakis|atreides/i);
+    expect(read('shield.ts') + read('Reel.tsx') + read('membrane.ts')).not.toMatch(/dune|arrakis|atreides/i);
   });
 });

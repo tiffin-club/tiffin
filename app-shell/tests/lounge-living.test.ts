@@ -27,7 +27,7 @@ describe('the Lounge, living', () => {
   it('breathes only a work changed since the person last looked, and never on a first visit', () => {
     expect(lookedOf(null)).toBe(Number.POSITIVE_INFINITY);
     expect(lookedOf('1797744000000')).toBe(1797744000000);
-    expect(read('../web/src/Strip.tsx')).toMatch(/breath = since !== undefined && \(p\.changed \?\? 0\) > since,/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/breath = since !== undefined && \(p\.changed \?\? 0\) > since;/);
     const css = read('../web/src/styles.css');
     expect(css).toMatch(/\.slot\[data-breath\] \.card \{ animation: card-breath 5s ease-in-out infinite; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.slot\[data-breath\] \.card \{ animation: none; \} \}/);

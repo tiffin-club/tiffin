@@ -30,7 +30,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    sight below it, and the rest in rows with no end (two across on a phone, three on a tablet, five on a computer; `feed.ts`).
    It scrolls, up and down. Where the scroll rests one work plays in its card, muted, and takes no touch (owner 12-21, `inplace.ts`); one of
    each of the next two rows is loaded and held. With reduced motion each is its picture. Its name, its maker and `⋯` stand under a
-   work and the header has a place of its own: nothing of the app's lies over a work. `⋯`, or a quick tap, brings up its rail at its picture's edge.
+   work and the header has a place of its own: nothing of the app's lies over a work. `⋯` opens its menu at the foot, with the rail's own actions
+   first; no rail stands in the grid, and a finger that rests there does no more than a tap (owner 12-25).
 2. **Go to their own.** Only the header's Lounge and Mine turn the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
    The person's picture, at the right, opens the page of the person and their works: Mine, Favorites and Liked, six cards of each, a
@@ -44,7 +45,12 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place, with the others of its group around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
-3. **Open a page.** A slow press on a card, in the Lounge or the Profile, that breaks through its shield (held about 700 ms until the card sinks a step, entering as the finger lifts; moving first only scrolls, and a quick tap opens the card's menu): the page takes the whole screen, in Focus.
+3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still muted and
+   untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
+   header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel; the same tap,
+   a turn or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
+   **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
+   the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. While the rail is away a faint `⋯`
    beside `✕` brings it, so a page that keeps its taps (a game, a wall of buttons) never hides it for good (owner 12-23). `✕` stays at the top right, and the rail
    beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
@@ -73,6 +79,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
      two fingers) is a game. A press lands on what is seen under it. Held by `tests/camera.test.ts` and `tests/camera.e2e.mjs`.
 6. **Leave.** `✕`, a pull down from the page's top edge, the menu's Leave or the system back all lead to one place, with the work just
    left in sight there. Nothing ends it on its own.
+   - Opened from the reel: the reel, on that work; Focus gone on to another tiffin's leaves the reel on that one.
    - Opened from a shelf: that shelf, where they were.
    - Opened from none (a link, a reload, the Profile's list; owner 12-23): where the work lives (`leave.ts`). Their own work is in
      Mine, though the Lounge shows it too: a tiffin of several is laid out with that chapter ringed, a tiffin of one has its cover
@@ -82,17 +89,19 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 
 ---
 
-## 1. The Stage has two states (A ↔ B)
+## 1. The Stage's states (A → the reel → B)
 
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
-| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it out of Focus (owner 12-19). | The default. |
+| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it in the grid (owner 12-19). | The default. |
+| **A · The reel** (12-25) | **The app.** One work fills the screen and plays, muted and untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; the rail and the work's place on a tap. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
 | **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club, the person's own page, 12-22) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, or `/`. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - **The Lounge is looked at, Focus is touched.** The home is for choosing: a work plays there by itself, one at a time (owner
-  12-21, D6), and no finger or key reaches it. It is used in Focus alone, and a press on its card is the way in (§0.3).
+  12-21, D6), and no finger or key reaches it. The reel is for watching one after another (12-25). A work is used in Focus alone, and a slow press
+  through the reel's work is the way in (§0.3).
 - **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode." The ways out are a
   button (`✕`, where a full-screen view keeps its close), a pull down (as a sheet is pulled down), a key and the system back.
   The pull begins only at the top edge, so a page that steers with a drag down keeps it.
@@ -120,9 +129,10 @@ and so does the thing's own button. The topmost first:
 | The profile | A page of it: the profile. The profile: the home. |
 | The camera | The pause menu it was opened from. |
 | The pause menu | The page, going on from where it stood. |
-| **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
+| **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to the reel it was opened from, or to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
 | A shut stage (a link that does not open) | The Lounge. |
-| A card's rail | The card. |
+| The reel's rail | The reel, on that work. |
+| The reel | The grid, that work in sight. |
 | A tiffin or a shelf laid out in Mine | Mine's shelves, where they were. |
 | The Lounge, Mine's shelves | Nothing: this is the ground. |
 

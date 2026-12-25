@@ -13,6 +13,8 @@ import { sameDay } from './dates.js';
 export type Chapter = { id: string; tiffin: string; tr?: string; made?: number; feat?: { cat?: string; kind?: string } };
 /** One tiffin as the Lounge turns it: its chapters, first to latest, and the one it opens on. */
 export type Magazine<P extends Chapter = Chapter> = { key: string; tr: string; chapters: P[]; at: number };
+/** The chapter a magazine stands on in the Lounge. */
+export const workOf = <P extends Chapter>(m: Magazine<P>): P => m.chapters[m.at] ?? m.chapters[0]!;
 
 /** Which tiffin a page is a chapter of: its tiffin's id, or its subject where the feed gave no id. */
 export const tiffinOf = (p: Chapter): string => p.tr ?? `s:${p.tiffin}`;

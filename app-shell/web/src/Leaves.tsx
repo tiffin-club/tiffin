@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type WheelEvent } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
 import { leafPose, letGo, restOf, stayOn } from './leaf.js';
 import { SLOP } from './shield.js';
@@ -6,7 +6,7 @@ import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
 import { beyondOf } from './beyond.js';
 import { stagedOf } from './inplace.js';
 
-/** How far the work inside is from the screen (inplace.ts): 0 on it. A card reads it to play in place (Strip.tsx). */
+/** How far the work inside is from the screen (inplace.ts): 0 on it. A card reads it to play in place (InPlace.tsx). */
 export const Staged = createContext(0);
 
 /*
@@ -23,6 +23,8 @@ export const Staged = createContext(0);
 
 /** One work: its id, how its card looks (its picture or colour, for the paper's back), and the card itself. */
 export type Leaf = { id: string; look: CSSProperties; node: ReactNode };
+/** A turn asked for from outside: one work on (1) or back (-1), by a button; or straight to a work, with no turn. */
+export type Hand = { go: (d: 1 | -1) => void; to: (id: string) => void };
 
 /** How much of a drag the first or last work gives: the end is felt, not told. */
 const GIVE = .16;
@@ -33,7 +35,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks). */
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
-export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnly = false, covered = false }: {
+export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0, play = 0, axisOnly = false, covered = false }: {
   /** Something lies over it (Focus, a sheet, the curtain): no key, wheel or finger still down from before turns it. */
   covered?: boolean;
   leaves: Leaf[]; turn: Turning; way: Way;
@@ -44,6 +46,9 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   play?: number;
   /** A turn has begun under the finger, or the wheel or a key turned: what stands over a card goes (App.tsx, the card's rail). */
   onMove?: () => void;
+  /** The work on stage, as it comes on. */
+  onAt?: (id: string) => void;
+  hand?: RefObject<Hand | null>;
   start?: number;
 }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
@@ -95,13 +100,16 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     frame.current = requestAnimationFrame(step);
   };
   /** One work on (1) or back (-1); at the first or last, the little a finger gets there, and back. */
-  const go = (d: 1 | -1, v?: number): void => {
-    onMove?.();
+  const go = (d: 1 | -1): void => {
     const can = d === 1 ? atRef.current < n - 1 : atRef.current > 0;
-    if (can) { settle(d, v); return; }
+    if (can) { settle(d); return; }
     if (still.current) return;
     put(d * GIVE * .5); window.setTimeout(() => settle(0), 140);
   };
+  const turnOn = (d: 1 | -1): void => { onMove?.(); go(d); };
+  if (asks) asks.current = { go, to: (id) => { const i = ids.indexOf(id); if (i < 0) return; cancelAnimationFrame(frame.current); atRef.current = i; setAt(i); put(0); } };
+  const on = ids[at];
+  useEffect(() => { if (on !== undefined) onAt?.(on); }, [on]);
   // The hand: a drag along the way turns; across it, or a short one, leaves the card's own press alone (shield.ts).
   const hand = useRef<{ x: number; y: number; s0: number; lock: boolean | null; last: number; t: number; v: number; id: number } | null>(null);
   const down = (e: Press<HTMLDivElement>): void => {
@@ -141,14 +149,14 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
   // The finger that broke through into Focus is still down on the card: what it does next turns nothing under it.
   useLayoutEffect(() => { if (covered && hand.current) { hand.current = null; settle(0); } }, [covered]);
   const played0 = useRef(play);
-  useEffect(() => { if (play === played0.current) return; played0.current = play; go(atRef.current < n - 1 ? 1 : -1); }, [play]);
+  useEffect(() => { if (play === played0.current) return; played0.current = play; turnOn(atRef.current < n - 1 ? 1 : -1); }, [play]);
   const wheel = useRef(wheeler());
   const onWheel = (e: WheelEvent<HTMLDivElement>): void => {
     if (covered) return;
     if (axisOnly && (way === 'across') !== (Math.abs(e.deltaX) > Math.abs(e.deltaY))) return;
     const d = way === 'across' && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const st = wheel.current(d, e.timeStamp);
-    if (st) go(st);
+    if (st) turnOn(st);
   };
   const key = (e: Key<HTMLDivElement>): void => {
     if (covered || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -159,14 +167,14 @@ export function Leaves({ leaves, turn, way, onMove, start = 0, play = 0, axisOnl
     // way hands the key to the turn around it: past the last chapter, → goes on to the next tiffin.
     if (axisOnly && way === 'across' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && beyondOf(d, atRef.current, n)) { native.tiffinBeyond = d; return; }
     if (axisOnly && (way === 'across') !== (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      if (native.tiffinBeyond) { e.preventDefault(); go(native.tiffinBeyond); return; }
+      if (native.tiffinBeyond) { e.preventDefault(); turnOn(native.tiffinBeyond); return; }
       // The other way's key: the turn inside the work on stage takes it, once (it marks it taken, so it does not come back here).
       if (e.nativeEvent.defaultPrevented) return;
       const inner = box.current?.querySelector<HTMLElement>(':scope > .leaf[data-rel="0"] .leaves');
       if (inner && inner !== e.target) inner.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
       return;
     }
-    e.preventDefault(); go(d);
+    e.preventDefault(); turnOn(d);
   };
   const { w, h } = size;
   const shown: JSX.Element[] = [];

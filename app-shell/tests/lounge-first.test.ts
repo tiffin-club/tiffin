@@ -65,16 +65,16 @@ describe('the cube between them', () => {
     // The sixth only leaves Living where the place has none (living.ts).
     expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
   });
-  it("a card's quick-tap menu holds the card's own rows alone", () => {
+  it("a card's dots open a menu with what the rail holds and the rest of its rows, for no rail stands in the grid", () => {
     const more = read('More.tsx');
-    expect(more).toMatch(/\{head\}[\s\S]*?\{from !== 'card' && <>[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
+    expect(more).toMatch(/\{head\}[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
   });
   it('loads the work on screen alone until it has drawn, on a first visit too, where no Lounge was kept to open on (review 12-23)', () => {
     const strip = read('Strip.tsx');
     // How far a page may load is read from what each card says of itself, and starts at the one on screen (tests/two-ahead.test.ts).
-    expect(strip).toMatch(/\[upTo, setUpTo\] = useState\(0\)/);
-    expect(strip).toMatch(/upTo=\{upTo\} onNear=\{said\}/);
-    expect(strip).toMatch(/setUpTo\(mayLoad\(near\.current\.values\(\)\)\)/);
+    expect(read('InPlace.tsx')).toMatch(/\[upTo, setUpTo\] = useState\(0\)/);
+    for (const f of [strip, read('Reel.tsx')]) { expect(f).toMatch(/\[upTo, said\] = useNear\(\)/); expect(f).toMatch(/upTo=\{upTo\} onNear=\{said\}/); }
+    expect(read('InPlace.tsx')).toMatch(/setUpTo\(mayLoad\(near\.current\.values\(\)\)\)/);
   });
   it('scrolls the Lounge under the header, without an end, and names the other face Mine', () => {
     expect(read('App.tsx')).toMatch(/<Strip key=\{home\} opening=\{opening\} quiet=\{[^}]*\} magazines=\{endlessMags\}/);

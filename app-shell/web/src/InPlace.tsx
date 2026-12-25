@@ -1,12 +1,18 @@
-import { useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, liveOf, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, liveOf, mayLoad, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
 
 const WIDE = '(min-width: 720px)';
 const onWide = (f: () => void): (() => void) => { const m = matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+
+/** Where each card near the screen stands, as it says itself (`onNear`), and how far from the screen one may begin to load: a work loads once all nearer ones stand (inplace.ts mayLoad). */
+export function useNear(): [number, (card: unknown, at: { staged: number; stands: boolean } | null) => void] {
+  const near = useRef(new Map<unknown, { staged: number; stands: boolean }>()), [upTo, setUpTo] = useState(0);
+  return [upTo, useCallback((card, at) => { if (at) near.current.set(card, at); else near.current.delete(card); setUpTo(mayLoad(near.current.values())); }, [])];
+}
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
@@ -15,7 +21,7 @@ const onWide = (f: () => void): (() => void) => { const m = matchMedia(WIDE); m.
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onNear, onStage }: { p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -28,7 +34,9 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage }: { p: PageInfo; 
   const run = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
   useEffect(() => { begun.current = run !== null; }, [run]);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [drawn, setDrawn] = useState(false);
+  const [drawn, setDrawn] = useState(false), [top, setTop] = useState<string | null>(null);
+  // From the work's own colour, until the page says what it is at the top.
+  useEffect(() => { if (staged === 0 && !quiet) onTone?.(top ?? p.color); }, [staged, quiet, top]);
   // Loaded, and saying nothing for a while (it failed, or it is no page): it holds back no other.
   const [gaveWay, setGaveWay] = useState(false), [loaded, setLoaded] = useState(false);
   useEffect(() => { if (!run) { setLoaded(false); setGaveWay(false); } else if (loaded && !stood) { const t = window.setTimeout(() => setGaveWay(true), GIVES_WAY_MS); return () => clearTimeout(t); } }, [run, loaded, stood]);
@@ -55,10 +63,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage }: { p: PageInfo; 
   useEffect(() => {
     if (!run) return;
     const on = (e: MessageEvent): void => {
-      const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
+      const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown; c?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       if (m.tiffin === 'ready') setDrawn(true);
       else if (m.tiffin === 'settled') setStood(true);
+      else if (m.tiffin === 'tone' && typeof m.c === 'string') setTop(m.c);
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
     addEventListener('message', on);

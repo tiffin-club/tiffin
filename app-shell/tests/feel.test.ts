@@ -31,11 +31,14 @@ describe('what the hand feels', () => {
   });
 });
 
-describe('a quick tap on a card brings up its rail', () => {
+describe('a quick tap in the reel brings up its work\'s rail', () => {
   const app = read('App.tsx');
   it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
-    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    by\.current = picture \?\? null; setPick\(\{ id, shelf \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
-    expect(app.match(/onMenu=\{tapped\}/g)).toHaveLength(1);
+    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf: 'lounge' \}\); setTap\(at \?\? null\); setRailUp\(true\); feel\(.rail.\);/);
+    expect(app.match(/onRail: tapped/g)).toHaveLength(1);
+    // The grid has none: its dots open the menu (owner 12-25: "액션 레일이 떠가지고 그것도 이상하고").
+    expect(app).toMatch(/onMenu=\{\(id\) => \{ setPick\(\{ id, shelf: 'lounge' \}\); setMore\(true\); \}\}/);
+    expect(read('Strip.tsx')).not.toMatch(/tapped|setRailUp|ripple|membrane/);
   });
   it('it is the Focus rail itself, with Open where Turn over stands, and no dark list of rows', () => {
     expect(app).toMatch(/\{!focus && railOn && pick && page && !closed && <Rail key=\{pick\.id\} leaving=\{!railUp\} page=\{page\}/);
@@ -52,12 +55,13 @@ describe('a quick tap on a card brings up its rail', () => {
     // An entrance that holds its last frame keeps a later fade from ever starting.
     expect(css).not.toMatch(/animation: rail-(in|rise)[^;]* (both|forwards)/);
   });
-  it('a touch elsewhere, a swipe along the shelves, Escape, Focus or the pill put it away', () => {
-    expect(app).toMatch(/addEventListener\('pointerdown', away, true\); addEventListener\('scroll', scrolled, true\)/);
+  it('a touch elsewhere, a turn, Escape, Focus, the way out or the pill put it away', () => {
+    expect(app).toMatch(/addEventListener\('pointerdown', away, true\); addEventListener\('keydown', key\)/);
+    expect(app).toMatch(/onMove: \(\) => setRailUp\(false\)/);
     expect(app).toMatch(/useEffect\(\(\) => \{ if \(focused \|\| more \|\| said\) setRailUp\(false\); \}/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab\]\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setRailUp\(false\); \}, \[tab, reel === null\]\);/);
   });
   it('the shield tears with its own heavy beat, as the hole opens', () => {
-    expect(read('Strip.tsx')).toMatch(/feel\('breach'\); q\.skin\.tear\(/);
+    expect(read('Reel.tsx')).toMatch(/feel\('breach'\); q\.skin\.tear\(/);
   });
 });

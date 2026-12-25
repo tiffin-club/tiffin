@@ -21,9 +21,10 @@ describe('Focus\'s rail, and the short menu behind its ⋯', () => {
   });
   it('no longer puts Previous, Next, Like or Copy link in the menu', () => {
     expect(app).not.toMatch(/>Previous<|>Next</);
-    // Neither ⋯ carries rows of its own: a card's quick tap brings up the rail itself (owner 2026-12-20, feel.test.ts).
-    expect(app).not.toMatch(/head=\{/);
-    expect(more).not.toMatch(/Copy link|onCopy|>Share</);
+    // Only the grid's ⋯ carries the rail's own rows: no rail stands there (owner 12-25). Beside a rail the menu has none of them.
+    expect(app).toMatch(/const onGrid = !focus && !reeling;/);
+    expect(app).toMatch(/<More from=\{onGrid \? 'card' : undefined\} head=\{onGrid \? <CardRows /);
+    expect(more.slice(more.indexOf('export function More('))).not.toMatch(/Copy link|onCopy|>Share<|'Like'/);
   });
   it('Escape closes the menu, and only the menu', () => {
     expect(more).toMatch(/e\.key === 'Escape'\) \{ e\.stopPropagation\(\); onClose\(\); \}/);

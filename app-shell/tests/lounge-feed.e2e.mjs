@@ -1,5 +1,6 @@
-// The Lounge as it is used, at four sizes, dark and light: nothing of the app's over a work, one work playing where the person
-// has scrolled to, and a slow press that takes that very page into Focus and back to where it was.
+// The Lounge as it is used, at four sizes, dark and light: a grid with nothing of the app's over a work and one work playing
+// where the person has scrolled to; a tap that opens the reel, the work over the whole screen and the next a swipe up; a slow
+// press there that takes that very page into Focus; and the way back, one level at a time, to the grid on the work left.
 //   node tests/lounge-feed.e2e.mjs [dist] [--shots=dir]
 // It serves the built app (vite build) and light fixture pages from the test itself.
 import { createRequire } from 'node:module';
@@ -83,19 +84,65 @@ async function run(W, H, look) {
   if (mid.n !== 1 || mid.id === undefined || mid.at < 100) fail(`scrolled, ${mid.n} play at ${mid.at}`);
   if (mid.seen < .55) fail(`the work that plays is ${mid.seen} in sight`);
 
-  // A slow press takes that page into Focus as it stands, over the whole screen, and the way out leads to where it was.
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const loads = asked.length, was = await app.evaluateHandle((q) => document.querySelector(q), LIVE);
-  await touch('touchStart', mid.x, mid.y); await sleep(950); await touch('touchEnd');
-  await app.waitForFunction(() => { const r = document.querySelector('.card-live[data-focus]')?.getBoundingClientRect(); return r && r.x === 0 && r.width === innerWidth; }, null, { timeout: 2500 }).catch(() => {});
+  const tap = async (x, y, ms = 60) => { await touch('touchStart', x, y); await sleep(ms); await touch('touchEnd'); };
+  const sweep = async (y0, y1, x = W / 2) => { await touch('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await touch('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(16); } await touch('touchEnd'); };
+  const IN = '.reel .leaf[data-rel="0"] ', reel = () => app.evaluate((q) => { const c = document.querySelector(q + '.card'), r = c?.getBoundingClientRect(); return c && { id: c.dataset.page, box: [r.x, r.y, r.width, r.height].map(Math.round).join(), rail: Boolean(document.querySelector('.rail')), header: getComputedStyle(document.querySelector('.header')).visibility, focus: document.querySelector('.app').hasAttribute('data-focus'), grid: document.querySelectorAll('.work .card-live').length }; }, IN);
+  const playsIn = (when) => app.waitForSelector(IN + '.card-live[data-drawn]', { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the reel's work does not play`));
+
+  // A finger that scrolls the grid opens nothing, nor does one that rests on a work: no rail, no Focus.
+  await sweep(H * .7, H * .5); await sleep(700);
+  if (await reel()) fail('a scroll opened the reel');
+  await app.evaluate((y) => { document.querySelector('.strip').scrollTop = y; }, mid.at); await sleep(600);
+
+  // A tap opens the reel on that work, over the whole screen, with nothing of the app's over it but the way out.
+  await tap(mid.x, mid.y); await sleep(700); await playsIn('opened by a tap');
+  const opened = await reel();
+  if (!opened || opened.id !== mid.id || opened.box !== `0,0,${W},${H}` || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
+  await shot('3-reel');
+
+  // A swipe up is the next work, down the one before, and a rested finger that swipes only turns.
+  await sweep(H * .75, H * .25); await sleep(700); const second = await reel();
+  if (!second || second.id === mid.id || second.focus || second.rail) fail(`a swipe up came to ${JSON.stringify(second)}`);
+  await playsIn('turned'); await shot('4-next');
+  await touch('touchStart', W / 2, H * .3); await sleep(900); for (let k = 1; k <= 8; k++) { await touch('touchMove', W / 2, H * (.3 + .06 * k)); await sleep(16); } await touch('touchEnd'); await sleep(700);
+  if ((await reel())?.id !== mid.id || (await reel())?.focus) fail(`a swipe down after a rest came to ${JSON.stringify(await reel())}`);
+  await app.keyboard.press('ArrowDown'); await sleep(700);
+  if ((await reel())?.id !== second?.id) fail('the down key did not turn to the next work');
+  await playsIn('back on the second');
+
+  // A quick tap brings the work's rail at the screen's edge, and its place, whose ways turn too and keep the rail; Escape puts them away alone.
+  await tap(W / 2, H * .4); await sleep(500); await shot('5-rail');
+  const rail = await app.evaluate(() => { const r = document.querySelector('.rail')?.getBoundingClientRect(), p = document.querySelector('.place')?.getBoundingClientRect(); return r && { in: r.top >= 0 && r.bottom <= innerHeight, edge: Math.round(innerWidth - r.right), place: Boolean(p), apart: !p || p.right <= r.left || p.bottom <= r.top || p.top >= r.bottom }; });
+  if (!rail || !rail.in || rail.edge > 20 || !rail.place || !rail.apart) fail(`the reel's rail: ${JSON.stringify(rail)}`);
+  await app.locator('.place-way[data-step="1"]').click(); await sleep(700);
+  if ((await reel())?.id === second?.id || !(await reel())?.rail) fail(`the way on led to ${JSON.stringify(await reel())}`);
+  await app.locator('.place-way[data-step="-1"]').click(); await sleep(700);
+  await app.keyboard.press('Escape'); await sleep(500);
+  if ((await reel())?.rail || (await reel())?.id !== second?.id) fail(`Escape over the rail left ${JSON.stringify(await reel())}`);
+
+  // A slow press breaks through into Focus on that very page, and the way out leads to the reel, then to the grid on that work.
+  await playsIn('before the press');
+  const loads = asked.length, was = await app.evaluateHandle((q) => document.querySelector(q), IN + '.card-live');
+  await tap(W / 2, H * .5, 950); await sleep(900);
   const full = await app.evaluate(([f]) => { const on = document.querySelector('.card-live[data-focus]'), r = on?.getBoundingClientRect(); return { same: on === f, box: r ? [r.x, r.y, r.width, r.height].map(Math.round).join() : 'none', top: document.elementFromPoint(innerWidth / 2, innerHeight / 3) === on }; }, [was]);
-  if (!full.same || !full.top || full.box !== `0,0,${W},${H}`) fail(`Focus did not go on with the card's page over the screen: ${JSON.stringify(full)}`);
-  if (asked.slice(loads).includes(mid.id)) fail('Focus loaded the page again');
-  await shot('3-focus');
-  await app.keyboard.press('Escape'); await app.getByRole('button', { name: 'Leave' }).click(); await sleep(900);
-  const back = await plays(), kept = await app.evaluate(([f]) => f.isConnected && !f.hasAttribute('data-focus'), [was]);
-  if (back.at !== mid.at || back.id !== mid.id || !kept) fail(`out of Focus the Lounge stands at ${back.at} on ${back.id}, not ${mid.at} on ${mid.id}${kept ? '' : ', with another frame'}`);
-  await clear('back from Focus'); await shot('4-back');
+  if (!full.same || !full.top || full.box !== `0,0,${W},${H}`) fail(`Focus did not go on with the reel's page over the screen: ${JSON.stringify(full)}`);
+  if (asked.slice(loads).includes(second?.id)) fail('Focus loaded the page again');
+  await shot('6-focus');
+  await app.evaluate(() => history.back()); await sleep(600);
+  const out = await reel(), kept = await app.evaluate(([f]) => f.isConnected && !f.hasAttribute('data-focus'), [was]);
+  if (!out || out.focus || out.id !== second?.id || !kept) fail(`out of Focus the reel stands on ${JSON.stringify(out)}${kept ? '' : ', with another frame'}`);
+  await app.locator('.focus-exit').click(); await sleep(900); await live('back in the grid');
+  const back = await plays(), there = await app.evaluate((id) => [...document.querySelectorAll('.work .card')].filter((c) => c.dataset.page === id).some((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), second?.id);
+  if (await reel() || !there || await app.locator('.rail').count()) fail(`out of the reel the grid does not have ${second?.id} in sight`);
+  await clear('back from the reel'); await shot('7-back');
+
+  // Each way out is one step of the history, given back: the system's back leads out of the reel and leaves the app where it is.
+  const steps = await app.evaluate(() => document.querySelector('.work .card').click()); void steps; await sleep(500);
+  if (!(await reel())) fail('a click did not open the reel');
+  await app.evaluate(() => history.back()); await sleep(700);
+  if (await reel()) fail('the system\'s back did not lead out of the reel');
+  await app.evaluate((y) => { document.querySelector('.strip').scrollTop = y; }, back.at); await sleep(500);
 
   // A key nobody has scrolls it; Home leads to the first.
   await app.evaluate(() => document.activeElement?.blur()); await app.keyboard.press('PageDown'); await sleep(900);
@@ -103,14 +150,22 @@ async function run(W, H, look) {
   await app.keyboard.press('Home'); await sleep(1400);
   if ((await plays()).at !== 0) fail('Home did not lead to the first work');
 
-  // The dots by a name bring up that work's rail, at its picture's edge and on the screen whole; the same again puts it away.
+  // The dots by a name open that work's menu at the foot, with what the rail holds; nothing stands over a work.
   const dots = app.locator('.work-more').nth(1), size = await dots.boundingBox();
   if (size.width < 44 || size.height < 44) fail(`the dots are ${size.width} by ${size.height}`);
-  await dots.scrollIntoViewIfNeeded(); await sleep(300); await dots.click(); await sleep(500); await shot('5-rail');
-  const rail = await app.evaluate(() => { const r = document.querySelector('.rail')?.getBoundingClientRect(), s = document.querySelectorAll('.slot')[1].getBoundingClientRect(); return r && { in: r.top >= 56 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0, by: Math.round(s.right - r.right), first: getComputedStyle(document.querySelector('.work')).opacity }; });
-  if (!rail || !rail.in || Math.abs(rail.by) > 16 || rail.first === '1') fail(`the rail of the second work: ${JSON.stringify(rail)}`);
-  await dots.click(); await sleep(500);
-  if (await app.locator('.rail').count()) fail('the dots again did not put the rail away');
+  await dots.click(); await sleep(500); await shot('8-menu');
+  const rows = await app.evaluate(() => [...document.querySelectorAll('.more-menu .row')].map((r) => r.textContent.trim()));
+  if (await app.locator('.rail').count() || !rows.some((r) => /^Like/.test(r)) || !rows.includes('Share') || !rows.includes('Favorite')) fail(`the menu of the second work: ${rows.join(', ')}`);
+  await app.keyboard.press('Escape'); await sleep(400);
+  if (await app.locator('.more-menu').count()) fail('Escape did not close the menu');
+  // Signed out, its Like asks for one sign-in in the menu's place, and its Comments open; each is left by one Escape, to the grid.
+  for (const [row, up] of [[/^Like/, '.like-sign'], [/^Comments/, '.comments']]) {
+    await dots.click(); await sleep(400); await app.locator('.more-menu .row').filter({ hasText: row }).click(); await sleep(800);
+    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.more-menu:not(.like-sign)')) }), up);
+    if (!over.up || over.menu) fail(`${row} in the menu led to ${JSON.stringify(over)}`);
+    await app.keyboard.press('Escape'); await app.locator(up).waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail(`Escape did not close ${up}`));
+    if (await reel() || !(await app.locator('.header .tabs').isVisible())) fail(`Escape over ${up} did not lead to the grid`);
+  }
   await ctx.close();
 }
 

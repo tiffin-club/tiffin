@@ -71,8 +71,8 @@ describe('how it is drawn', () => {
   });
   it('gives the whole work a little as the crests leave, and brings it back', () => {
     expect(css).toMatch(/@keyframes card-thud \{ 0% \{ scale: 1; \} 30% \{ scale: \.985; \} 100% \{ scale: 1; \} \}/);
-    expect(read('Strip.tsx')).toMatch(/if \(picked !== q\.id\) wave\(q\.el, e\.clientX, e\.clientY\);\n\s*onMenu\(q\.id, q\.shelf, \{ x: e\.clientX, y: e\.clientY \}, q\.el\);/);
-    expect(read('Strip.tsx')).toMatch(/ripple\(el, x, y, reach\);/);
+    expect(read('Reel.tsx')).toMatch(/if \(picked !== q\.id\) wave\(q\.el, e\.clientX, e\.clientY\);\n\s*onMenu\(q\.id, \{ x: e\.clientX, y: e\.clientY \}\);/);
+    expect(read('Reel.tsx')).toMatch(/ripple\(el, x, y, reach\);/);
   });
   it('raises the rail\'s icons in that order, set before the first paint', () => {
     expect(read('Rail.tsx')).toMatch(/useLayoutEffect\([\s\S]*?risesOf\(arrive, [\s\S]*?c\.style\.animationDelay = `\$\{rises\[i\]\}ms`/);

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Close, Copy, Down, Eye, Flag, Hide, Info, Keep, Star, Trash, Fork, Check } from './icons.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Heart, Hide, Info, Keep, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
+import { forkLabel } from './fork.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { categoryName } from './category.js';
 import { madeWith } from './modelname.js';
@@ -145,9 +146,24 @@ export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, on
   </>;
 }
 
+/** What the rail holds, as rows: the grid's `⋯` has no rail beside it, and nothing of the app's may stand over a work there. */
+export function CardRows({ page, liked, onLike, said, onFork, publish, onShare }: { page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
+  const likes = page.likes + (liked ? 1 : 0), count = (n: number): JSX.Element | null => (n > 0 ? <span className="row-tail">{n.toLocaleString('en-US')}</span> : null);
+  return <>
+    <small className="made-by">{page.title}</small>
+    <div className="rows">
+      <button className="row tap" type="button" aria-pressed={liked} onClick={onLike}><span className="row-mark"><Heart on={liked} size={20} /></span>{liked ? 'Liked' : 'Like'}{count(likes)}</button>
+      {said && <button className="row tap" type="button" onClick={said.onOpen}><span className="row-mark"><Bubble size={20} /></span>Comments{count(said.count)}</button>}
+      {onFork && <button className="row tap" type="button" onClick={onFork}><span className="row-mark"><Fork size={20} /></span>{forkLabel()}</button>}
+      {publish && <button className="row tap" type="button" aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><span className="row-mark"><Publish on={publish.on} waits={publish.waits} size={20} /></span>{publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'}</button>}
+      {onShare && <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>}
+    </div>
+  </>;
+}
+
 export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living }: {
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
-  /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
+  /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
   /** A page its owner hid from Mine is back there (D3). */ onShown?: () => void;
@@ -214,8 +230,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         <DetailsView d={details} cat={categoryName(page.feat?.cat)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
-      {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
-      {from !== 'card' && <><div className="rows">
+      <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
@@ -229,7 +244,6 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         {onToMine && <ToMineRow onToMine={() => onToMine(Boolean(own.hidden))} />}
         {onDelete && <DeleteRow onDelete={onDelete} />}
       </div>}
-      </>}
       </>}
     </div>
   </>;

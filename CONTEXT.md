@@ -360,6 +360,12 @@ The shelf of pages their owners chose to post there, open to anyone. Posting is 
 nothing goes there by default. Its owner moves it back to Mine, or deletes it, from its ⋯ in the Lounge itself.
 _Avoid_: Discover, explore
 
+**Reel**:
+The Lounge played one work at a time over the whole screen, up and down, entered by a tap on a card of its grid
+(`Reel.tsx`). The works play there and are not touched; a slow press through one leads into Focus, and the way out leads
+back to the grid.
+_Avoid_: feed, Shorts, player
+
 **Template**:
 A page whose maker lets others remix it. A person makes it their own with Remix in its Details, or their agent does with
 `copy_template`: a new page of theirs, which says where it came from. Their agent may read its code too, with
