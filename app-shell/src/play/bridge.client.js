@@ -3,6 +3,106 @@
 // Ported from Campsite's bridge, keeping what playback, the page turn, the one way out (links) and offers need.
 // Left out until a feature here needs them: soundtrack, data and store, touch keys, pointing, blocks.
 (function() {
+  // Credentials: a field for a password, a one-time code or a card takes nothing a person types while the page plays, whatever
+  // the page's text said when it was uploaded (src/make/purpose.ts reads the text; a page writes 'pass' + 'word' past it).
+  // It is one by its type, by what it asks the browser to fill, or by hiding what is typed; once one, always one. It runs
+  // first, on the window, so the page hears none of the keys. The app is told once that someone typed, never what.
+  // A frame the page writes plays without the bridge, so this one function is written into it too.
+  function guard() {
+    var FILLS = /(?:^|\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\s|$)/i, was = new WeakSet(), roots = new WeakMap(), told = false;
+    function masked(el) {
+      try {
+        var s = getComputedStyle(el), v = s.webkitTextSecurity || s.getPropertyValue("-webkit-text-security");
+        return !!v && v !== "none";
+      } catch (_) {
+        return false;
+      }
+    }
+    function credential(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (was.has(el)) return true;
+      var field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+      if (!field && !el.isContentEditable) return false;
+      var is = (el.tagName === "INPUT" && /^password$/i.test(el.getAttribute("type") || el.type || "")) || (field && FILLS.test(el.getAttribute("autocomplete") || "")) || masked(el);
+      if (is) was.add(el);
+      return is;
+    }
+    function hold(el) {
+      if (credential(el) && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && !el.readOnly) el.readOnly = true;
+    }
+    // The field the person is in, through the shadow roots the page made, open or closed.
+    function active() {
+      for (var a = document.activeElement, r; a && (r = a.shadowRoot || roots.get(a)) && r.activeElement; ) a = r.activeElement;
+      return a;
+    }
+    function fieldOf(e) {
+      var t = e.composedPath ? e.composedPath()[0] : e.target, a;
+      return credential(t) ? t : credential(a = active()) ? a : null;
+    }
+    function stop(e) {
+      var f = fieldOf(e);
+      if (!f || ((e.type === "keydown" || e.type === "keyup") && (e.key === "Tab" || e.key === "Escape"))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hold(f);
+      if (!told) {
+        told = true;
+        try {
+          parent.postMessage({ tiffin: "credential" }, "*");
+        } catch (_) {
+        }
+      }
+    }
+    ["keydown", "keypress", "keyup", "beforeinput", "paste", "drop", "compositionstart"].forEach(function(k) { addEventListener(k, stop, true); });
+    // What reached it another way (the browser filling it, an input method): gone before the page reads it.
+    ["input", "change"].forEach(function(k) {
+      addEventListener(k, function(e) {
+        var f = fieldOf(e);
+        if (!f) return;
+        e.stopImmediatePropagation();
+        if (f.tagName === "INPUT" || f.tagName === "TEXTAREA") f.value = "";
+        else f.textContent = "";
+        hold(f);
+      }, true);
+    });
+    var CLOSE = "<\/script>", WRITTEN = "<script>(" + guard + ")()" + CLOSE;
+    function frame(el) {
+      var d = el.getAttribute("srcdoc");
+      if (d != null && d.indexOf(WRITTEN) !== 0) el.srcdoc = WRITTEN + d;
+    }
+    function seen(el) {
+      if (!el || el.nodeType !== 1) return;
+      if (el.tagName === "IFRAME") frame(el);
+      else hold(el);
+    }
+    function sweep(root) {
+      try {
+        Array.prototype.forEach.call(root.querySelectorAll("input,textarea,iframe"), seen);
+      } catch (_) {
+      }
+    }
+    function watch(root) {
+      try {
+        new MutationObserver(function(ms) {
+          for (var i = 0; i < ms.length; i++) {
+            if (ms[i].type === "attributes") seen(ms[i].target);
+            else Array.prototype.forEach.call(ms[i].addedNodes, function(n) { seen(n); if (n.nodeType === 1) sweep(n); });
+          }
+        }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["type", "autocomplete", "readonly", "srcdoc"] });
+      } catch (_) {
+      }
+    }
+    watch(document);
+    var attach = Element.prototype.attachShadow;
+    if (attach) Element.prototype.attachShadow = function(o) {
+      var r = attach.call(this, o);
+      roots.set(this, r);
+      watch(r);
+      return r;
+    };
+  }
+  guard();
+
   // Where the app's own marks lie over the page, in pixels (?tfsafe=top,right,bottom,left from the app, and later
   // {tiffin:'safe', top, right, bottom, left}): the safe box a page keeps its controls in, as var(--tf-safe-top|right|bottom|left).
   // --tf-top stays, equal to the top: pages made before the box read it. A page reads them with its own fallbacks; with none given, nothing is set.
