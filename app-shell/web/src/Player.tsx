@@ -40,7 +40,7 @@ function sc(w: Window, method: string, value?: string): void {
 /** Its curtain, or its link's sheet, lies over whatever is on screen: Escape is its own (docs/INTERACTION_SPEC.md §1.1). */
 export const playerUp = (): boolean => document.body.hasAttribute('data-player-open') || document.querySelector('.out') !== null;
 
-export function Player(): JSX.Element | null {
+export function Player({ onUp }: { /** It lies over the screen, or no more. */ onUp?: (up: boolean) => void } = {}): JSX.Element | null {
   const [media, setMedia] = useState<Media | null>(null);
   const [link, setLink] = useState<string | null>(null);
   // mini: the small window floating over the app; corner: where it stands; move: the finger carrying it, in pixels.
@@ -124,6 +124,8 @@ export function Player(): JSX.Element | null {
     addEventListener('message', heard); addEventListener('message', played); addEventListener(OUT, asked);
     return () => { removeEventListener('message', heard); removeEventListener('message', played); removeEventListener(OUT, asked); };
   }, [media]);
+  const open = Boolean((media && !mini) || link);
+  useEffect(() => { onUp?.(open); }, [open]);
   // Like the agent curtain, the app steps down under the player by the curtain's height.
   useEffect(() => {
     const root = document.documentElement;

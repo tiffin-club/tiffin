@@ -111,6 +111,7 @@ export function phoneRelay(phone: Phone, post: (m: object) => void, link: () => 
     anew: forget,
     heard(m) {
       if (page === null) return;
+      if (m.of === 'gone') { if (m.doc === doc) forget(); return; }
       if (m.doc !== doc) { forget(); doc = m.doc; }
       if (isAct(m.of) && typeof m.n === 'number') { once(m.of, m); return; }
       // Nothing where the person asked for less motion, as with the app's own feels.

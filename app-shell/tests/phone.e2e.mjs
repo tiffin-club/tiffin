@@ -37,9 +37,10 @@ async function phone(sheet = 'sent') {
     const ask = navigator.wakeLock.request.bind(navigator.wakeLock); window.__locks = [];
     navigator.wakeLock.request = async (t) => { const l = await ask(t); window.__locks.push(l); return l; };
   });
+  let quiet = false;
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: [['pg_dev', 'What the phone has'], ['pg_none', 'Asks for nothing']].map(([id, title]) => ({ id, title, tiffin: 'Fixtures', color: '#14261F', likes: 0 })) } }));
   await ctx.route(new RegExp('^' + BASE + '/play/pg_(dev|none)(\\?.*)?$'), (r) => r.fulfill({
-    body: readFileSync(new URL('./fixtures/pages/phone.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`),
+    body: readFileSync(new URL('./fixtures/pages/phone.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace("if (tiffin.supports('wakeLock'))", (m) => (quiet ? 'if (false)' : m)),
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX },
   }));
   const app = await ctx.newPage(), cdp = await ctx.newCDPSession(app);
@@ -48,6 +49,8 @@ async function phone(sheet = 'sent') {
   const frame = async (q) => { await app.locator(q).first().waitFor({ timeout: 10000 }); return (await app.locator(q).first().elementHandle()).contentFrame(); };
   return {
     ctx, app, tap: (x, y) => hold(x, y, 60),
+    /** From its next load on, the page asks for no lock. */
+    quiet() { quiet = true; },
     /** From the Lounge's reel, by the slow press: Focus takes the work's own frame. */
     async card() {
       await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await hold(195, 422, 60); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
@@ -89,7 +92,17 @@ try {
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
-  // 6. A buzz is the app's to play, held short, and it stops as the menu opens; the frame's own never sounds.
+  // 6. A page that loads itself again without asking keeps nothing on, and a link's sheet over it takes the lock till it is closed.
+  {
+    const p = await phone(), f = await p.link('pg_dev');
+    await p.app.evaluate(() => { window.open = () => null; });   // as a phone that lets nothing open by itself
+    await f.evaluate(() => parent.postMessage({ tiffin: 'open', url: 'https://example.com/' }, '*')); await p.app.locator('.out').waitFor({ timeout: 3000 }).catch(() => fail('no link sheet'));
+    await p.app.waitForTimeout(200); if (await on(p.app) !== 0) fail('a lock was held under the link\'s sheet');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.out').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(300); if (await on(p.app) !== 1) fail('no lock after the link\'s sheet');
+    p.quiet(); await f.evaluate(() => { location.reload(); }).catch(() => {}); await p.app.waitForTimeout(1500); if (await on(p.app) !== 0) fail('a page loaded again kept the lock of the one before');
+    await p.ctx.close();
+  }
+  // 7. A buzz is the app's to play, held short, and it stops as the menu opens; the frame's own never sounds.
   {
     const p = await phone(), f = await p.link('pg_dev'); await p.app.evaluate(() => { window.__felt.length = 0; });
     if (await f.evaluate(() => navigator.vibrate([900, 900, 50])) !== true) fail('the page was told it could not vibrate');
@@ -98,7 +111,7 @@ try {
     if (felt !== '[[[200,900,50],[0]],[]]') fail(`the hand felt ${felt}`);
     await p.ctx.close();
   }
-  // 7. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
+  // 8. A score card drawn in the tap goes to the share sheet as a picture with the page's own link; a copy reaches the clipboard; a closed sheet is said.
   for (const [sheet, answer] of [['sent', 'share done'], ['closed', 'share AbortError']]) {
     const p = await phone(sheet), f = await p.link('pg_dev');
     const press = async (id) => { const b = await (await f.locator(id).elementHandle()).boundingBox(); await p.tap(b.x + b.width / 2, b.y + b.height / 2); await p.app.waitForTimeout(500); return f.evaluate(() => window.__said); };
