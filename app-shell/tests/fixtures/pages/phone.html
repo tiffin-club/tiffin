@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tiffin-mode" content="play">
+<title>What the phone has</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14261F; color: #F7F5EF; font: 16px system-ui; overflow: hidden; touch-action: none; }
+  #lamp { position: absolute; left: 50%; top: 40%; width: 120px; height: 120px; margin: -60px; border-radius: 60px; background: #2A4438; }
+  #lamp[data-on] { background: #FFE3B0; }
+</style>
+</head>
+<body>
+<div id="lamp"></div>
+<script>
+  // As pages out there have it: the browser's own names, asked for where the page is told they are there.
+  window.__has = {}; ['wakeLock', 'sensors', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
+  var lamp = document.getElementById('lamp');
+  if (tiffin.supports('wakeLock')) navigator.wakeLock.request('screen').then(function (s) {
+    window.__lock = s; lamp.dataset.on = '';
+    s.addEventListener('release', function () { delete lamp.dataset.on; });
+  });
+</script>
+</body>
+</html>

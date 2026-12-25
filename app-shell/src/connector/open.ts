@@ -61,7 +61,7 @@ ${list([MAGAZINE, TAGGED])}
 ${list(Object.values(up))}
 
 ## Also in the page
-${list([page.kept, page.played, page.tilt, page.sound])}
+${list([page.kept, page.played, page.tilt, page.phone, page.sound])}
 `;
 }
 

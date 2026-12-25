@@ -1172,6 +1172,51 @@
     x.code = code;
     return x;
   }
+  // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
+  // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
+  // document wants held on, again as Focus begins; {tiffin:'device', of, off:true} says the phone let it go or would not.
+  // tiffin.supports(name) says whether this phone and browser have it at all, from the page's first line; never whether the person said yes.
+  var DOC = Math.random().toString(36).slice(2), has = {
+    sensors: typeof DeviceOrientationEvent === "function" && navigator.maxTouchPoints > 0,
+    wakeLock: !!navigator.wakeLock
+  };
+  function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
+  // The screen kept on: a sentinel is the page's at once, wherever it plays, and is made real in Focus. As in a browser one from
+  // before the app was put away gives way to the next the page asks for; one it does not ask for again goes on by itself.
+  (function() {
+    var kept = [], old = false;
+    function tell() { if (focused) say({ tiffin: "device", doc: DOC, of: "awake", on: kept.length > 0 }); }
+    function letGo(list) {
+      kept = kept.filter(function(s) { return list.indexOf(s) < 0; });
+      list.forEach(function(s) {
+        Object.defineProperty(s, "released", { configurable: true, enumerable: true, value: true });
+        s.dispatchEvent(new Event("release"));
+      });
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) tell();
+      else if (d.tiffin === "device" && d.of === "awake" && d.off === true) letGo(kept);
+    });
+    if (!has.wakeLock) return;
+    document.addEventListener("visibilitychange", function() { if (document.hidden) old = true; });
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, enumerable: true, value: { request: function(type) {
+      if (type !== undefined && type !== "screen") return Promise.reject(new TypeError("The wake lock type is not 'screen'"));
+      if (old) letGo(kept);
+      old = false;
+      var s = new EventTarget(), f = null;
+      Object.defineProperties(s, {
+        type: { enumerable: true, value: "screen" },
+        released: { configurable: true, enumerable: true, value: false },
+        onrelease: { configurable: true, enumerable: true, get: function() { return f; }, set: function(v) { f = typeof v === "function" ? v : null; } },
+        release: { value: function() { if (kept.indexOf(s) >= 0) { letGo([s]); if (!kept.length) tell(); } return Promise.resolve(); } }
+      });
+      s.addEventListener("release", function(e) { if (f) f.call(s, e); });
+      if (kept.push(s) === 1) tell();
+      return Promise.resolve(s);
+    } } });
+  })();
   // Sensors: a frame with no origin is given none, so the app hears them and sends them here (web/src/sensors.ts), in Focus and
   // while the page listens: {tiffin:'sensors', want, ask} says which it listens for, {tiffin:'sensor', kind, v} is one reading. The
   // page gets the standard events, by a listener or by on<event>, and where the browser asks the person first (an iPhone), its
@@ -1407,6 +1452,7 @@
       mood = m.slice(0, 16);
       say({ tiffin: "ambience", mood: mood });
     },
+    supports: supports,
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
     feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },

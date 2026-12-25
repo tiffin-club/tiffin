@@ -44,6 +44,11 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      for them now: said in a tap, where the browser asks (an iPhone). The app hears the sensors, as a frame with
  *                      no origin is given none, and sends {tiffin:'sensor', kind, v}, at most 60 a second, to the page played in
  *                      Focus alone; {tiffin:'sensors', state} is the person's answer. The page hears the standard events (web/src/sensors.ts).
+ *   'device', doc, of, on
+ *                      in Focus, what of the phone the page wants held on: 'awake', the screen (navigator.wakeLock). `doc` names the
+ *                      document that asked, and a new one in the same frame is given nothing of the last one's. The app turns it on
+ *                      while nothing covers the page and answers {tiffin:'device', of, off:true} when the phone would not, or let
+ *                      it go (web/src/phone.ts). tiffin.supports(name) is the bridge's own answer.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
