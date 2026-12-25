@@ -4,6 +4,8 @@
  */
 export const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
 
+// By hand: `toLocaleDateString` makes a formatter for each call, and Mine names a day on every card each time it draws.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 'Today', 'Yesterday', else the date ('Dec 21', with the year where it is another's). */
 export function dayName(at: number, now = Date.now()): string {
   if (sameDay(at, now)) return 'Today';
@@ -11,5 +13,5 @@ export function dayName(at: number, now = Date.now()): string {
   back.setDate(back.getDate() - 1);
   if (sameDay(at, back.getTime())) return 'Yesterday';
   const d = new Date(at);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
 }

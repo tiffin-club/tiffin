@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
 import { aroundOf, cardOf, dotsOf, gridOf, inOrder, shelvesOf, wallOf } from '../web/src/shelves.js';
@@ -35,6 +35,11 @@ describe('Mine by upload day', () => {
     expect(dayName(noon - DAY, noon)).toBe('Yesterday');
     expect(dayName(noon - 2 * DAY, noon)).toBe('Dec 21');
     expect(dayName(new Date(2025, 0, 5).getTime(), noon)).toBe('Jan 5, 2025');
+    // Every card of Mine names its day at each drawing: a formatter made for each held a tap for a quarter of a second.
+    const made = vi.spyOn(Date.prototype, 'toLocaleDateString');
+    dayName(noon - 3 * DAY, noon);
+    expect(made).not.toHaveBeenCalled();
+    made.mockRestore();
   });
   it('says each one\'s day under its name, and no day or shelf over a card', () => {
     expect(read('MineCovers.tsx').match(/day: dayName\(c\.latest\)/g)).toHaveLength(2);
