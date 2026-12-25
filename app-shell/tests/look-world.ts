@@ -17,7 +17,7 @@ crypto.subtle.digest = (...a) => { hashing++; return digest(...a).finally(() => 
 const still = ((real) => async () => { do await new Promise<void>((r) => { real(r, 2); }); while (hashing); })(setTimeout);
 export const fakeClock = (): void => { vi.useFakeTimers({ now: Date.UTC(2026, 11, 19, 20), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); };
 
-export interface Box { phone: number; rest: number; errors?: string[]; late?: string; down?: boolean }
+export interface Box { phone: number; rest: number; errors?: string[]; late?: string; /** No page is answered; `heavy`: none but an empty one. */ down?: boolean | 'heavy' }
 /** The JSON of a look's request: whole, or behind its length where the page's files follow raw (src/make/box.ts). */
 const head = async (b: string | ReadableStream<Uint8Array>): Promise<string> => {
   if (typeof b === 'string') return b;
@@ -39,8 +39,10 @@ export function world(b: Box, more: Record<string, unknown> = {}) {
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
   } as unknown as R2Bucket;
   const CSIDE = { fetch: async (_u: string, init: { body: string | ReadableStream<Uint8Array> }) => {
-    n.calls++;
     const loads = (JSON.parse(await head(init.body)) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads, phone = loads[0]!.steps.length === PHONE.steps.length;
+    // The empty page the system's health is asked with (src/page/checks.ts), which takes the box no time.
+    if (!loads[0]!.steps.length) return b.down === true ? new Response('', { status: 504 }) : Response.json({ outs: [{ ok: true, outputs: [], errors: [] }] });
+    n.calls++;
     await new Promise((r) => setTimeout(r, phone ? b.phone : b.rest));
     if (b.down) return new Response('', { status: 504 });
     const SAME: Record<string, unknown> = { p1: PIC, p2: PIC + 'B', p3: PIC + 'C', p4: PIC + 'D', frames: 5 };

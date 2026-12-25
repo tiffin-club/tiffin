@@ -2,7 +2,7 @@ import type { Devices } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
 import type { MeterEnv } from '../make/meter.js';
-import { lookBeat } from '../beat/beat.js';
+import { lookBeat, looksSilent } from '../beat/beat.js';
 import { landNext } from './bundle.js';
 import { COVER_NAME, filesOf, putFront } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
@@ -123,8 +123,20 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   return settle(env, page, row, seen);
 }
 
-/** Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at before, or one not played for its maker's day, says nothing of it. */
-const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked); };
+/** Whether the browser opens an empty page: what tells a browser that is silent from a page too heavy for it. */
+const opensEmpty = async (env: ChecksEnv): Promise<boolean> => {
+  try {
+    const r = await env.CSIDE!.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': 'application/json', 'x-box': 'beat' }, signal: AbortSignal.timeout(40_000),
+      body: JSON.stringify({ page: '<!doctype html><title>tiffin</title>', loads: [{ viewport: { width: 390, height: 844 }, settleMs: 0, steps: [] }] }) });
+    return r.ok && ((await r.json()) as { outs?: { ok?: boolean }[] }).outs?.[0]?.ok === true;
+  } catch { return false; }
+};
+
+/**
+ * Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at
+ * before, or one not played for its maker's day, says nothing of it; one that got no answer says so only if an empty page gets none either.
+ */
+const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked || (await opensEmpty(env))); };
 
 /** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
 async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
@@ -177,6 +189,8 @@ export async function checkOf(db: D1Database, page: string): Promise<{ state: Ch
 export async function checksDue(env: ChecksEnv, n = env.LOOKS ? SENT_PER_TICK : DUE_PER_TICK, now = Date.now()): Promise<{ looked: string[]; left: number }> {
   const out = { looked: [] as string[], left: 0 };
   if (!env.DB || !env.R2 || !env.CSIDE) return out;
+  // Silent when last asked, and perhaps no page asks again: the clock asks, so the system is well again as soon as the browser is.
+  if (await looksSilent(env.DB)) await lookBeat(env, await opensEmpty(env));
   const rows = (await env.DB.prepare("SELECT c.page_id AS id FROM page_checks c JOIN pages p ON p.id = c.page_id WHERE c.state = 'waiting' AND c.next_at <= ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY c.next_at ASC LIMIT ?")
     .bind(now, n + 1).all<{ id: string }>()).results ?? [];
   out.left = Math.max(0, rows.length - n);
