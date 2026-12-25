@@ -54,8 +54,8 @@ export function appMark(app: string, back: string): string {
 }
 
 const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f10;color:#ededed;font:15px/22px -apple-system,system-ui,sans-serif;padding:24px}
-main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
-.pair{display:flex;align-items:center;gap:12px;margin-bottom:8px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
+main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+.pair{display:flex;align-items:center;gap:12px;margin-bottom:4px}.disc{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;background:#19191b;box-shadow:inset 0 0 0 1px rgba(237,237,237,.08);color:#ededed}
 .disc img{width:32px;height:auto}.wire{width:40px;height:2px;border-radius:1px;background:rgba(237,237,237,.16)}.wire.on{background:#ededed}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em}p{margin:0;color:#a1a1a6}p,label span,h1{text-wrap:pretty}h1,p b{overflow-wrap:anywhere}
 fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}.may{padding:8px 0 4px;font-size:13px}
@@ -81,28 +81,28 @@ const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
 /** Each thing an app may be let do, as the person reads it on the consent screen (A2); each can be left unticked. */
 const CAN: Record<string, string> = {
-  'pages:create': 'Put web apps it makes into your Mine, seen by no one else until you share a link',
-  'pages:edit': 'Change pages of yours and the data they show, under the same link',
-  'pages:trash': 'Move pages of yours to the Trash, and bring them back',
-  datasets: 'Keep data for your pages and change it',
+  'pages:create': 'Add private pages to your Mine',
+  'pages:edit': 'Change your pages, shared ones too',
+  'pages:trash': 'Move your pages to the Trash and back',
+  datasets: 'Keep and change data for your pages',
   journal: 'Read and draft your journal',
-  comments: 'Comment on works in the Lounge, for everyone to read, under your name',
+  comments: 'Comment in the Lounge, publicly, as you',
 };
 
 export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean }): Response {
-  // An app we cannot tell from its callback is named by its host, the name it gave itself is said to be only that, and
-  // where its answers go is said in full: on a shared host the path is what tells whose it is.
-  const known = knownApp(p.back), host = hostOf(p.back);
-  let goes = host;
+  // An app we cannot tell from its callback is headed as that, the name it gave itself is said to be only that, and where
+  // its answers go is said once, in full: on a shared host the path is what tells whose it is.
+  const known = knownApp(p.back);
+  let goes = hostOf(p.back);
   if (!known) try { const u = new URL(p.back); goes = u.host + (u.pathname === '/' ? '' : u.pathname); } catch { /* as given */ }
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.back)}</span><span class="wire"></span>${TIFFIN}</div>
-<h1>${p.none ? 'Nothing was ticked' : `${esc(known ? known.name : host)} wants to upload to your tiffin`}</h1>${known ? '' : `
-<p class="who">Unverified app · named “${esc(p.app)}” by whoever registered it</p>`}
-<p>Answers go back to <b>${esc(goes)}</b>.</p>
+<h1>${p.none ? 'Nothing was ticked' : `${known ? esc(known.name) : 'An unverified app'} wants to upload to your tiffin`}</h1>${known ? '' : `
+<p class="who">It calls itself “${esc(p.app)}”</p>`}
+<p class="who">Answers go back to <b>${esc(goes)}</b></p>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
 <fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(CAN[x]!)}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`)).join('')}
-<p class="always">It always sees your tiffins and the pages in them. Switch it off or disconnect it at any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
+<p class="always">It always sees your tiffins and the pages in them. Stop it any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these</button><button class="look" name="decision" value="look">Let it only look</button>' : '<button class="allow" name="decision" value="allow">Allow</button>'}<button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }
 
@@ -115,7 +115,7 @@ const SEEN_S = 1;
 export function connectedPage(app: string, back: URL, /** The callback as the app registered it; `back` is that with the code. */ registered: string = back.origin + back.pathname): Response {
   return page('Connected', `<div class="pair" role="img" aria-label="Connected"><span class="disc">${appMark(app, registered)}</span><span class="wire on"></span>${TIFFIN}</div>
 <h1>Connected</h1>
-<a class="go" href="${esc(back.toString())}">Return to ${esc(appName(registered))}</a>`, [], { refresh: `${SEEN_S};url=${back.toString()}` });
+<a class="go" href="${esc(back.toString())}">Return to ${esc(knownApp(registered)?.name ?? 'the app')}</a>`, [], { refresh: `${SEEN_S};url=${back.toString()}` });
 }
 
 const GOOGLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285F4"/><path d="M12 21.5c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21.5z" fill="#34A853"/><path d="M6.7 13.8a5.7 5.7 0 0 1 0-3.6V7.7H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#FBBC05"/><path d="M12 6.3c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335"/></svg>';
