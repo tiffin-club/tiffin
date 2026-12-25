@@ -133,7 +133,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `holding/` — Worker `tiffin-web`
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
-- `cside/` — Worker `tiffin-cside`: C-Side, the browser brought from Campsite (a Container, staging only, reached by the app's binding)
+- `cside/` — Workers `tiffin-cside` (staging) and `tiffin-cside-production`: C-Side, the browser brought from Campsite (a Container, reached by the app's binding)
 - `brand/` — wordmark assets
 - `tools/sound/` — `ingest-suno.mjs`: a sheet of sounds (one WAV) split, levelled and placed in `app-shell/web/public/sounds/`, and the catalog's `PRESENT` updated
 - `tools/mcp-doctor/` — the connector asked step by step by the official MCP client: `node tools/mcp-doctor/run.mjs --base <origin>`. Run it first when someone's AI app has no tiffin tools; their own app's side is `/mcp/doctor`
