@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { api } from './api.js';
 import { Connect, McpLogo } from './Connect.js';
 import { Connections, mayOf } from './Connections.js';
-import { Command } from './HermesConnect.js';
+import { Command } from './Command.js';
 import { copySoon } from './copy-soon.js';
 
 /*
@@ -27,7 +27,8 @@ export const settings = (url: string): [string, string][] => ([
 ] as const).map(([name, tiffin]) => [name, JSON.stringify({ mcpServers: { tiffin } }, null, 2)]);
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Linkup(): JSX.Element {
+/** `google`: where the place has an agent to talk with, what that agent reads is connected here too. */
+export function Linkup({ google = false }: { google?: boolean } = {}): JSX.Element {
   const [tab, setTab] = useState<Tab>('chat');
   const [line, setLine] = useState<{ text: string; until: number } | null>(null);
   const [left, setLeft] = useState(0);
@@ -72,6 +73,6 @@ export function Linkup(): JSX.Element {
         {!line && <Connect />}
       </> : settings(url).map(([name, json]) => <section key={name} className="setting" aria-label={name}><h3>{name}</h3><Command text={json} mark={<></>} /></section>)}
     </div>
-    <Connections came={came} />
+    <Connections came={came} google={google} />
   </div>;
 }

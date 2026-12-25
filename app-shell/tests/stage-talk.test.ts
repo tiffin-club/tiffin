@@ -32,7 +32,7 @@ describe('the talk over a page', () => {
     expect(read('StageTalk.tsx')).toMatch(/if \(at === null\) \{ setGoing\(null\); onFail\(\); return; \}/);
   });
   it('is read as the page comes to Focus, so the curtain comes down with its words on it', () => {
-    expect(read('App.tsx')).toMatch(/if \(mayTalk && page && hermes\) readAhead\(page\.id, hermes\.seats\.length > 0\);/);
+    expect(read('App.tsx')).toMatch(/if \(mayTalk && page && hermes\) void extras\(\)\.then\(\(x\) => x\.readAhead\(page\.id, hermes\.seats\.length > 0\)\);/);
   });
   it('undoes what plays by the change before it, and says which change was taken away', () => {
     const did = change(3, { by: 'hermes', line: 'Night blue sky' }), undone = change(4, { via: 'restore', line: LINES.back(2) });

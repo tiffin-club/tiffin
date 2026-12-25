@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, feed, type Cover, type HermesView, type Marks, type Me, type PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { type Card, Face } from './CoverGrid.js';
 import { HermesMark } from './HermesMark.js';
-import { HermesConnect } from './HermesConnect.js';
-import { Plugins } from './Plugins.js';
+import { HermesPage, Plugins, Tokens } from './later.js';
 import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
@@ -37,8 +36,6 @@ const CHEVRON = <svg {...I} className="pf-chev"><path d="M9 5l7 7-7 7" /></svg>;
 const OUT = <svg {...I} className="pf-chev"><path d="M7 17L17 7M9 7h8v8" /></svg>;
 const PENCIL = <svg {...I} width={14} height={14} className="pf-chev"><path d="M4 20l1-4L16 5l3 3L8 19z" /></svg>;
 const CHECK = <svg {...I} width={18} height={18} strokeWidth={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;
-const COPY = <svg {...I} width={16} height={16}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
 
 /** A square photo, small: what the server keeps (src/account/profile.ts). */
 async function squarePhoto(file: File): Promise<Blob> {
@@ -139,7 +136,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
         </section>}
 
-        {person && <section className="pf-sec settings-journal">
+        {person && p.me.agents && <section className="pf-sec settings-journal">
           <h2>Journal</h2>
           <div className="pf-group">
             <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.page) p.onJournal(j.page); }, () => p.onSay('That did not go through'))} />
@@ -190,16 +187,18 @@ export function Profile(p: ProfileProps): JSX.Element {
           <Tones />
         </section>}
       </>}
-      {page === 'journal' && <Tokens onSay={p.onSay} />}
       {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
         <TurnPicker on={p.turning} ko={p.ko} onPick={p.onTurning} />
       </section>}
-      {page === 'apps' && <Linkup />}
-      {page === 'plugins' && <Plugins hermes={p.hermes} onHermes={() => setPage('hermes')} />}
+      {page === 'apps' && <Linkup google={p.me.agents} />}
       {page === 'trash' && <Trash onBack={() => void p.onChanged()} />}
       {page === 'hidden' && <Hidden onShown={p.onMineChanged} />}
       {page === 'templates' && <Templates onRemixed={p.onJournal} onSay={p.onSay} />}
-      {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
+      <Suspense fallback={null}>
+        {page === 'journal' && <Tokens onSay={p.onSay} />}
+        {page === 'plugins' && <Plugins hermes={p.hermes} onHermes={() => setPage('hermes')} />}
+        {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
+      </Suspense>
     </div>
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
       <div className="pf-sheet" role="alertdialog" aria-labelledby="pf-wipe">
@@ -208,21 +207,6 @@ export function Profile(p: ProfileProps): JSX.Element {
         <button className="tap pf-cancel" type="button" onClick={() => setConfirm(false)}>Cancel</button>
       </div></>}
   </div>;
-}
-
-/*
- * The person's Hermes Agents (src/hermes/gateway.ts): each machine connected, lit while it is listening, and the way to
- * let one go, and the way to connect one: here alone, never in a tiffin's talk (owner spec 2026-12-13, HermesConnect.tsx).
- */
-function HermesPage({ hermes, onOff, link, onSeated }: { hermes: HermesView | null; onOff: (name: string) => Promise<void>; link?: ProfileProps['link']; onSeated: () => void }): JSX.Element {
-  return <>
-    {Boolean(hermes?.seats.length) && <div className="pf-group">
-      {hermes!.seats.map((s) => <div key={s.name} className="pf-row"><span className="hm-av"><HermesMark size={36} /><i data-on={s.live || undefined} aria-label={s.live ? 'listening' : 'away'} /></span><span className="pf-label">{seatName(s.name)}</span>
-        <span className="pf-val">{s.live ? 'Listening' : 'Away'}</span>
-        <button className="tap pf-off" type="button" onClick={() => void onOff(s.name)}>Disconnect</button></div>)}
-    </div>}
-    <HermesConnect link={link} onSeated={onSeated} />
-  </>;
 }
 
 /** Works as cards, in rows. Null: a card's place, until it comes. */
@@ -288,36 +272,3 @@ function Account({ me, onChanged, onSay }: { me: NonNullable<Me['person']>; onCh
   </div>;
 }
 
-/**
- * The tokens a shortcut, a vault script or an agent drops things into the journal with (src/squirrel/tokens.ts): each
- * shown once when made, with a copy; stopped for good with Stop. Five at most.
- */
-function Tokens({ onSay }: { onSay: (title: string) => void }): JSX.Element {
-  const [list, setList] = useState<{ id: string; name: string; lastSeenAt: number | null }[] | null>(null);
-  const [made, setMade] = useState<{ id: string; name: string; token: string } | null>(null);
-  const [name, setName] = useState('');
-  const load = (): void => { void api.ingestTokens().then(setList, () => setList([])); };
-  useEffect(load, []);
-  const mint = async (): Promise<void> => {
-    const r = await api.mintToken(name.trim() || 'Shortcut').catch(() => ({ error: 'OFFLINE' }));
-    if ('error' in r) { onSay(r.error === 'TOKEN_LIMIT' ? 'Five tokens is the most' : 'That did not go through'); return; }
-    setMade({ id: r.id, name: r.name, token: r.token }); setName(''); load();
-  };
-  return <>
-    {made && <div className="pf-group pf-token" aria-live="polite">
-      <div className="pf-row"><span className="pf-label">{made.name}</span></div>
-      <code className="pf-code">{made.token}</code>
-      <button className="tap pf-row" type="button" onClick={() => void navigator.clipboard?.writeText(made.token).then(() => onSay('Copied'), () => undefined)}>{COPY}<span className="pf-label">Copy</span></button>
-    </div>}
-    <div className="pf-group">
-      {(list ?? []).map((t) => <div key={t.id} className="pf-row"><span className="pf-label">{t.name || 'Token'}</span>
-        <span className="pf-val">{t.lastSeenAt ? new Date(t.lastSeenAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</span>
-        <button className="tap pf-off" type="button" onClick={() => void api.stopToken(t.id).then(() => { if (made && made.id === t.id) setMade(null); load(); })}>Stop</button></div>)}
-      {(list?.length ?? 0) < 5 && <form className="pf-row" onSubmit={(e) => { e.preventDefault(); void mint(); }}>
-        <span className="pf-disc pf-plus">{PLUS}</span>
-        <input className="pf-input" aria-label="Token name" placeholder="New token" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="tap pf-make" type="submit">Create token</button>
-      </form>}
-    </div>
-  </>;
-}

@@ -1,7 +1,7 @@
 import { useState, type JSX } from 'react';
 import type { HermesView } from './api.js';
 import { face } from './Connections.js';
-import { Command } from './HermesConnect.js';
+import { Command } from './Command.js';
 import { HermesMark } from './HermesMark.js';
 import { Check } from './icons.js';
 import { PLUGINS, type Plugin } from './plugins.js';
