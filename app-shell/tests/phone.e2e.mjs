@@ -183,7 +183,7 @@ try {
     const own = await f.evaluate(() => MediaDevices.prototype.getUserMedia.call(navigator.mediaDevices, { video: true, audio: true }).then(() => 'given', (e) => e.name)); if (own === 'given') fail('the frame has the camera itself');
     await p.press(f, '#see'); await ask.waitFor({ timeout: 2000 }); await is('', 'before the person said so'); await p.app.waitForTimeout(700); await shot(p.app, 'sense-1-camera');
     await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(700); await is('video', 'after a yes to the camera'); if (await moves() !== '640 moves') fail(`the page sees: ${await moves()}`);
-    await p.press(f, '#hear'); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(700); await shot(p.app, 'sense-2-mic');
+    await p.press(f, '#hear'); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(700); await shot(p.app, 'sense-2-mic'); await is('video', 'while the microphone is asked for');
     await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(1800); await is('audio,video', 'after a yes to the microphone');
     const heard = await f.evaluate(() => [Object.keys(window.__heard).sort().join(), window.__heard.bands.length, window.__loud]); if (heard[0] !== 'bands,level' || heard[1] !== 32 || !(heard[2] > 0)) fail(`the page hears ${JSON.stringify(heard)}`);
     if (await lit.count() !== 2) fail('two are on and the app does not say so'); await shot(p.app, 'sense-3-lit');
