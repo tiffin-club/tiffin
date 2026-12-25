@@ -29,7 +29,7 @@ import { usePlaying } from './Preview.js';
 const ASK = 'Group my tiffins on tiffin for me: read them all with my_tiffins, decide yourself which belong together, and put every one in a group with group_tiffins.';
 const COPIED_MS = 2400;
 
-export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, empty }: {
+export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, empty, upload }: {
   covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -47,6 +47,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   empty?: ReactNode;
+  /** Puts a file of theirs in Mine; none signed out. */
+  upload?: ReactNode;
 }): JSX.Element {
   const shelves = useMemo(() => shelvesOf(covers), [covers]), groups = useMemo(() => boardsIn(covers), [covers]);
   /** What is laid out as a grid of cards: every one of them, or one board, by its key. */
@@ -125,14 +127,14 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
     {covers.length || given.length ? <div className="mshelves" ref={setFloor} inert={over}>
-      {find}
+      {find}{upload}
       {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
       {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
       {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
         : wall && <section className="mshelf" aria-label="Mine" style={{ gridTemplateColumns: `repeat(${wall.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${wall.rows}, minmax(0, ${cardOf(room.w - 24, wall.cols, WALL_UNDER)}px))` }}>
           {list.slice(0, holds).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
         </section>}
-    </div> : <>{asked === null && empty}{find}</>}
+    </div> : <>{asked === null && empty}{find}{!over && upload}</>}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
     {sent && <Grid works name="Received" {...marked(received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) })))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}

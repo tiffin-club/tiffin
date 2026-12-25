@@ -15,7 +15,7 @@ import { tiffins } from './track/align.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { making, runMake } from './page/make.js';
 import { end, runOf, type Kind, type Row, type RunMsg, type RunsEnv } from './run/runs.js';
-import { beat, isBeat, beatOf, type BeatMsg } from './beat/beat.js';
+import { beat, isBeat, beatOf, looksAnswer, type BeatMsg } from './beat/beat.js';
 import { withBridge } from './play/bridge.js';
 import { FONT_DIR } from './play/fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './play/microkit.js';
@@ -32,9 +32,11 @@ import { stores } from './store/routes.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { backfillPrints, movePrints } from './page/origin.js';
+import { weighDue } from './page/weight.js';
 import { coverMissing, firstMissing } from './page/covers.js';
 import { darkMissing } from './page/dark.js';
 import { loopsMissing } from './page/loop.js';
+import { SHARE_TARGET } from './connector/filein.js';
 import { connector } from './connector/routes.js';
 import { finishWith, mayStill } from './connector/mcp.js';
 import { missesTick, noteOf, noting } from './connector/misses.js';
@@ -63,7 +65,7 @@ import { tuned } from './admin/settings.js';
 const HOUSE = 'Weather';
 const WEATHER_COLOR = '#59677A';
 
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en',
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en', share_target: SHARE_TARGET,
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
@@ -101,12 +103,13 @@ async function asset(request: Request, env: Env, path: string, extra: Record<str
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately (src/beat/beat.ts).
+  // Always 200 with the release (the release workflows read it), and ok: whether the system beat lately and
+  // its looks are answered (src/beat/beat.ts).
   // It answers anyone, so it never says how it beat, nor the C-Side day.
   if (url.pathname === '/api/health') {
     // Production without VAULT_SECRET is not ok, and says so: the release does not promote onto it (S3, release.yml).
-    const beat = env.DB ? await beatOf(env.DB) : null, missing = await secretMissing(env);
-    return Response.json({ ok: !missing && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
+    const beat = env.DB ? await beatOf(env.DB) : null, seen = env.DB ? await looksAnswer(env.DB) : true, missing = await secretMissing(env);
+    return Response.json({ ok: !missing && seen && (beat ? beat.ok : true), ...(missing ? { code: 'SECRET_MISSING' } : {}), release: env.RELEASE ?? null }, { headers: { 'cache-control': 'no-store', ...PUBLIC } });
   }
   // The app origin keeps no /admin, /admin/app.js or /api/admin: they answer 404 to everyone, signed in or not.
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
@@ -219,6 +222,8 @@ export default {
     // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
     if (db && env.R2) ctx.waitUntil(once(db, 'prints-move', () => movePrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_moved', prints: n })); }));
+    // What pages weigh, where it was never read or they changed since (src/page/weight.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'weigh', () => weighDue({ DB: db, R2: env.R2! })).then(() => undefined));
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     // Uploads that did not go up are kept 30 days, and one never finished is kept as that (src/connector/misses.ts).
     if (db) ctx.waitUntil(once(db, 'misses', () => missesTick({ DB: db, R2: env.R2 })));

@@ -2,6 +2,7 @@ import type { Devices } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
 import type { MeterEnv } from '../make/meter.js';
+import { lookBeat } from '../beat/beat.js';
 import { landNext } from './bundle.js';
 import { COVER_NAME, filesOf } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
@@ -92,6 +93,7 @@ const grant = (db: D1Database, page: string, now: number) => db.batch([
 export async function keepLooking(env: ChecksEnv & { WAIT?: (p: Promise<unknown>) => void }, page: string, o: { seen: Played | null; rest: Promise<Played> | null; lounge?: boolean; next?: string }): Promise<void> {
   const ask = await askCheck(env.DB!, page, { tries: 1, wait: OWN_MS, lounge: o.lounge, ...(o.next ? { next: o.next } : {}) });
   const end = async (seen: Played): Promise<void> => {
+    await heard(env, seen);
     const went = await settle(env, page, ask, seen);
     if (went.state === 'waiting' && went.next - Date.now() < 3600_000) await sendLook(env, page, Math.ceil((went.next - Date.now()) / 1000));
   };
@@ -116,8 +118,13 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   if (!html) { await db.prepare('DELETE FROM page_checks WHERE page_id = ? AND at = ?').bind(page, row.at).run(); return IDLE; }
   // A person saw it on a phone: their word is the look.
   if (row.eye) return settle(env, page, row, { faults: row.eye === 'fails' ? [{ code: 'LOOK' as const, at: 'phone', says: 'a person at tiffin opened it on a phone and it did not play' }] : [], looked: true, gates: { ...verdictOf({ html, look: null }), g2: row.eye === 'fails' ? 'fail' : 'pass' } });
-  return settle(env, page, row, await played(env, row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 }));
+  const seen = await played(env, row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
+  await heard(env, seen);
+  return settle(env, page, row, seen);
 }
+
+/** Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at before, or one not played for its maker's day, says nothing of it. */
+const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked); };
 
 /** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
 async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
