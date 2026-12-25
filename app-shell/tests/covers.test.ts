@@ -19,6 +19,7 @@ function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
     keys,
     get: async (k: string) => (keys.has(k) ? obj(k) : null),
     put: async (k: string, v: string | Uint8Array) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); },
+    delete: async (k: string) => { keys.delete(k); },
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }),
   } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
 }
@@ -203,13 +204,6 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     const w = world();
     w.page('pg_old', null);
     expect(await coverMissing({ DB: w.db, R2: w.r2 }, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
-  });
-
-  it('one clock for staging and Hermes: Hermes, on the same data and the same box, keeps none of its own', () => {
-    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    const block = (env: string) => toml.slice(toml.indexOf(`[env.${env}]`), toml.indexOf('\n[', toml.indexOf(`[env.${env}]`) + 1));
-    expect(block('staging')).toMatch(/triggers = \{ crons = \["\*\/30 \* \* \* \*"\] \}/);
-    expect(block('hermes')).toMatch(/triggers = \{ crons = \[\] \}/);
   });
 
   it('runs on every tick of the clock where C-Side is bound', () => {

@@ -216,11 +216,7 @@ try {
   await app.waitForTimeout(300);
   if (new URL(app.url()).searchParams.get('p') !== null) fail('the strip kept a page in its address: ' + app.url());
 
-  // 5. Opened by itself, a page is sent to the app.
-  const alone = await ctx.newPage();
-  await alone.goto(BASE + '/play/weather');
-  if (new URL(alone.url()).pathname !== '/') fail('page played on its own at ' + alone.url());
-  // 6. A bundled page (src/page/bundle.ts): published, it is in Mine; it plays with its data from the first frame and
+  // 5. A bundled page (src/page/bundle.ts): published, it is in Mine; it plays with its data from the first frame and
   //    its own picture, keeps what the person did through the bridge and the app, takes their feedback, and takes new
   //    data without being made again.
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -237,6 +233,11 @@ try {
     return j('/api/pages', 'POST', { title: 'Banff, this week', html, subject: 'Banff trip', assets: [{ name: 'dot.png', base64: png }], cover: 'dot.png', data: { lakes: 3 } });
   }, { html: HTML, png: PNG });
   if (!made?.id) fail('publish: ' + JSON.stringify(made));
+  // Opened by itself, a page is sent to the app.
+  const alone = await ctx.newPage();
+  await alone.goto(BASE + '/play/' + made.id);
+  if (new URL(alone.url()).pathname !== '/') fail('page played on its own at ' + alone.url());
+  await alone.close();
   await ctx.unroute(BASE + '/api/feed*'); // the real feed from here: the published page is in it
   // Live (src/page/live.ts, web/src/live.ts): the page said tiffin.live, so on stage the app asks for its moving values and
   // the bridge lays them over its data. The answer stands in for a live pipe's.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { d1 } from './d1.js';
-import { COVER_NAME, SETTLED_MS, type CoversEnv } from '../src/page/covers.js';
+import { COVER_NAME, putFront, SETTLED_MS, type CoversEnv } from '../src/page/covers.js';
 import { asDark, darkMissing, followsPhone } from '../src/page/dark.js';
 import { DARK_NAME, houseShot } from '../src/page/shots.js';
 import { sharedShell } from '../src/page/share.js';
@@ -50,6 +50,16 @@ describe('a page that follows the phone is shot as a dark phone shows it too', (
     w.keys.set('pages/pg_a/index.html', new TextEncoder().encode('<html><body>y</body></html>')); w.raw.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').run(T, 'pg_a');
     await darkMissing(w.env, 6, T + SETTLED_MS + 1);
     expect(w.keys.has(`pages/pg_a/assets/${DARK_NAME}`)).toBe(false);
+  });
+  it('goes when a new front takes the first one\'s place, so no dark phone is shown the screen before', async () => {
+    const w = world(); w.page('pg_a', FOLLOWS); await darkMissing(w.env, 6, T);
+    expect(w.keys.has(`pages/pg_a/assets/${DARK_NAME}`)).toBe(true);
+    await putFront(w.env.R2!, 'pg_a', new Uint8Array([1]));
+    expect(w.keys.has(`pages/pg_a/assets/${DARK_NAME}`)).toBe(false); expect(w.keys.has(`pages/pg_a/assets/${COVER_NAME}`)).toBe(true);
+  });
+  it('is shot only for the pages of the place that shoots it', async () => {
+    const w = world(); w.page('pg_core', FOLLOWS); w.page('pg_own', FOLLOWS); w.raw.exec("UPDATE pages SET place = 'hermes' WHERE id = 'pg_own'");
+    expect(await darkMissing({ ...w.env, PLACE: 'hermes' }, 6, T)).toEqual({ shot: ['pg_own'], failed: [] });
   });
   it('waits for a box that is down, and leaves a page that fails twice with its one shot', async () => {
     const down = world(() => new Response('starting', { status: 503 })); down.page('pg_a', FOLLOWS);

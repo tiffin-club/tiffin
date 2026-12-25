@@ -13,7 +13,7 @@ Accepted 2026-12-08.
 ## hermes.tiffin.club
 
 Added 2026-12-09. `app-shell` `[env.hermes]`: the staging commit and staging's D1/R2, its own runs queue
-(`tiffin-runs-hermes`), its own looks and views queues (`tiffin-looks-hermes`, `tiffin-views-hermes`), no cron (staging's keeper keeps the same tiffins). `release.yml` deploys it after staging.
+(`tiffin-runs-hermes`), its own looks and views queues (`tiffin-looks-hermes`, `tiffin-views-hermes`), a clock that does its own work alone (staging's keeps the data the two share). `release.yml` deploys it after staging.
 
 tiffin is a gateway for a person's own Hermes Agent (`app-shell/src/hermes/gateway.ts`, ported from Campsite #306/#309):
 
@@ -30,7 +30,7 @@ tiffin is a gateway for a person's own Hermes Agent (`app-shell/src/hermes/gatew
 
 - **What each may touch.** A row made on Hermes has `place = 'hermes'`; staging's is `''`. A page, a tiffin or a run of the
   other place answers `NOT_FOUND`, in the app, by MCP and to a Hermes seat (`app-shell/src/page/place.ts`). Staging's
-  clock alone keeps both; Hermes has no cron. Migrations run on staging only.
+  clock keeps what the two share; Hermes's does only what the whole app adds, on its own rows. Migrations run on staging only.
 - **Sessions are each host's own.** `tf_sess` never has a `Domain`: a cookie of `tiffin.club` would go to production and
   the marketing home too. To take a person across, `POST /api/auth/handoff {"to":"https://hermes.tiffin.club"}` answers a
   URL good once, for 60 seconds, on that host alone, which signs them in there (`app-shell/src/account/auth.ts`).

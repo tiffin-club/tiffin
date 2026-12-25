@@ -4,6 +4,7 @@ import { claudeFiles } from './claude/serve.js';
 import { hear } from './hear/hear.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
+import { houseOn } from './model/rails/house.js';
 import { rails } from './model/talk.js';
 import { visualFrame } from './model/visual.js';
 import { loungeSince } from './page/bundle.js';
@@ -100,7 +101,9 @@ function clock(env: Env, ctx: ExecutionContext): void {
     if (r && (r.d.shot.length || r.d.failed.length || r.d.down)) console.log(JSON.stringify({ event: 'dark_fronts', ...r.d }));
     if (r?.l && (r.l.made.length || r.l.still.length || r.l.failed.length || r.l.down)) console.log(JSON.stringify({ event: 'loops', ...r.l }));
   }));
-  // tiffin's own agent keeps the tiffins due (src/keep/keeper.ts): each as a run where there is a queue, here and now without.
+  // tiffin's own agent keeps the tiffins due (src/keep/keeper.ts), where it has a model to keep them with: each as a run where
+  // there is a queue, here and now without.
+  if (!houseOn(env)) return;
   if (env.RUNS) ctx.waitUntil(once(db, 'keep', () => queueDue(env)).then((sent) => { if (sent?.length) console.log(JSON.stringify({ event: 'keep_queued', runs: sent })); }));
   else ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
 }
