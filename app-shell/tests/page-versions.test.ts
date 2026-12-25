@@ -146,13 +146,13 @@ describe('a page\'s versions', () => {
     for (let i = 2; i <= 12; i++) await w.one('update_page', { id, html: floorPage(`<p>v${i}</p>`), change_description: 'v' + i });
     expect(w.blobs(id)).toHaveLength(11);
     await purgeVersions(w.env as never);
-    expect(w.raw.prepare('SELECT MIN(version) AS lo, COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ lo: 3, n: 10 });
-    // v3..v11 are kept apart; v1, v2 are gone; v12 is the page itself.
-    expect(w.blobs(id)).toHaveLength(9);
+    expect(w.raw.prepare('SELECT MIN(version) AS lo, COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ lo: 1, n: 11 });
+    // The first and v3..v11 are kept apart; v2 is gone; v12 is the page itself.
+    expect(w.blobs(id)).toHaveLength(10);
     const old = Date.now() + 40 * 86_400_000;
     await purgeVersions(w.env as never, old);
-    expect(w.raw.prepare('SELECT version FROM page_versions WHERE page_id = ?').all(id)).toEqual([{ version: 12 }]);
-    expect(w.blobs(id)).toHaveLength(0);
+    expect(w.raw.prepare('SELECT version FROM page_versions WHERE page_id = ?').all(id)).toEqual([{ version: 1 }, { version: 12 }]);
+    expect(w.blobs(id)).toHaveLength(1);
     expect(w.html(id)).toContain('v12');
   });
 

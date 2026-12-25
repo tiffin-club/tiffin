@@ -9,7 +9,7 @@ import { WIN, type Heard } from './talked.js';
 /** One change to a page as it was told, version or not (src/page/changes.ts ChangeRow). */
 export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
-export type PageVersion = { /** The change that made it (src/page/changes.ts); none from before changes were kept. */ change_id?: number | null; version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
+export type PageVersion = { /** The change that made it (src/page/changes.ts); none from before changes were kept. */ change_id?: number | null; version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; /** Its maker keeps it past the clock. */ kept: boolean; /** The page as it then was. */ picture?: string };
 
 /** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
 export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
@@ -229,6 +229,7 @@ export const api = {
   keptAs: async (page: string): Promise<Kept | null> => { const r = await fetch(`/api/pages/${page}/maintainer`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as Kept : null; },
   bringBack: (page: string, to: { version: number } | { data_sha: string }): Promise<number | null> => post<{ error?: string; updatedAt?: number }>(`/api/pages/${page}/restore`, to).then((r) => (r.error ? null : r.updatedAt ?? Date.now()), () => null),
   /** Its owner brings an earlier version back, as a new one. */
+  keepVersion: (page: string, version: number, on: boolean): Promise<unknown> => post(`/api/pages/${page}/versions/${version}/keep`, { on }).catch(() => null),
   restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
   link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),

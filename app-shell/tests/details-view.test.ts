@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DetailsView } from '../web/src/More.js';
+import { DetailsView, FirstAndNow } from '../web/src/More.js';
+import type { PageVersion } from '../web/src/api.js';
 
 /* A page's Details (the upload pivot, D6): its owner sees views, people and the link; anyone else neither. */
 describe('Details', () => {
@@ -69,5 +70,15 @@ describe('Details of what a page sells and who is in it', () => {
     const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null, commerce: { product: 'Linen shirt', price: 120, currency: 'USD', url: 'https://shop.example.com/linen' }, provenance: { sponsor: 'Loom House', attribution: 'Photographs: Loom House', disclosure: 'Links earn a commission' } };
     expect(renderToStaticMarkup(createElement(DetailsView, { d }))).toMatch(/Sponsored by <span>Loom House<\/span>.*Links earn a commission.*Linen shirt · \$120 · <a href="https:\/\/shop\.example\.com\/linen" target="_blank" rel="[^"]*nofollow[^"]*">shop\.example\.com<\/a>.*Credits · Photographs: Loom House/);
     expect(renderToStaticMarkup(createElement(DetailsView, { d: { ...d, commerce: undefined, provenance: undefined } }))).not.toMatch(/Sponsored|Credits/);
+  });
+});
+
+/* Its maker sees the page as it first was beside the page now (tests/first-look.test.ts keeps the pictures). */
+describe('first and now, in Details', () => {
+  const v = (version: number, picture?: string): PageVersion => ({ version, title: 'T', by: 'person', via: 'http', message: null, at: 0, files: 0, current: false, kept: false, ...(picture ? { picture } : {}) });
+  const show = (list: PageVersion[]): string => renderToStaticMarkup(createElement(FirstAndNow, { list }));
+  it('stand side by side once the page has changed and both have a picture', () => {
+    expect(show([v(3, '/now'), v(2), v(1, '/first')])).toMatch(/src="\/first".*First.*src="\/now".*Now/);
+    expect([show([v(1, '/now')]), show([v(2, '/now'), v(1)])]).toEqual(['', '']);
   });
 });

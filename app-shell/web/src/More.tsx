@@ -48,24 +48,36 @@ const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin'
  * A page's changes (P0-2), its owner's alone: newest first, who made each and its line. The one playing is a filled dot, the
  * others a ring; bringing one back takes two taps, as stopping a link does, and is a new change itself, so nothing is lost.
  */
-export function Changes({ list, onRestore, going: was = null }: { list: PageVersion[]; onRestore: (version: number) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
+export function Changes({ list, onRestore, onKeep, going: was = null }: { list: PageVersion[]; onRestore: (version: number) => void; /** Keeps one past the clock; the first always is. */ onKeep?: (version: number, on: boolean) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
   const [armed, setArmed] = useState<number | null>(null);
   // A way back takes a few seconds on the server: the row chosen fills at once, and the list answers when it is in.
   const [going, setGoing] = useState<number | null>(was);
   useEffect(() => setGoing(was), [list]);
   useEffect(() => { if (armed === null) return; const t = setTimeout(() => setArmed(null), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   return <div className="rows changes" aria-busy={going !== null || undefined}>
-    {list.map((v) => {
+    {list.map((v, i) => {
       const line = v.message ?? (v.version === 1 ? 'Uploaded' : 'Changed');
       const on = armed === v.version, now = going === null ? v.current : going === v.version;
-      return <button key={v.version} className="row tap" type="button" disabled={v.current || going !== null} data-current={now || undefined} data-armed={on ? '' : undefined}
+      const row = <button className="row tap" type="button" disabled={v.current || going !== null} data-current={now || undefined} data-armed={on ? '' : undefined}
         aria-label={on ? `Bring back version ${v.version}` : `Version ${v.version}: ${line}, by ${whoOf(v.by)}${v.current ? ', playing now' : ''}`}
         onClick={() => { if (!on) setArmed(v.version); else { setArmed(null); setGoing(v.version); onRestore(v.version); } }}>
         <span className="row-mark"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="7" fill={now ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" /></svg></span>
         <b className="change-line">{line}</b><span>{whoOf(v.by)} · {ago(v.at)}</span>
       </button>;
+      return <div key={v.version} className="change">{row}{onKeep && (i < list.length - 1
+        ? <button className="change-keep tap" type="button" aria-pressed={v.kept} aria-label={`Keep version ${v.version}`} onClick={() => onKeep(v.version, !v.kept)}><Keep on={v.kept} /></button>
+        : <span className="change-keep" />)}</div>;
     })}
   </div>;
+}
+
+/** The page as it first was beside the page now, once it has changed: its maker's alone, as its changes are. */
+export function FirstAndNow({ list }: { list: PageVersion[] }): JSX.Element | null {
+  const now = list[0], first = list[list.length - 1];
+  const [gone, setGone] = useState(false);
+  if (gone || list.length < 2 || !now?.picture || !first?.picture) return null;
+  return <div className="first-now">{([['First', first], ['Now', now]] as const).map(([word, v]) =>
+    <figure key={word}><img src={v.picture} alt="" onError={() => setGone(true)} /><figcaption><b>{word}</b> {new Date(v.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</figcaption></figure>)}</div>;
 }
 
 /** A price as a reader in the United States reads it, whole where it has no cents; a code no browser knows is said as it is. */
@@ -86,7 +98,7 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllowRemix, onRemix }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
+export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   // The copy being made ('') or made (its id): the row's own shape says which.
   const [copy, setCopy] = useState<string | null>(null);
@@ -115,7 +127,7 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore, onAllow
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
-    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
+    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><FirstAndNow list={changes} /><Changes list={changes} onRestore={onRestore} onKeep={onKeep} /></>}
     {((d.link && onLink) || exportFrom) && <div className="rows">
       {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
@@ -176,6 +188,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
     if (!r) return;
     for (const f of document.querySelectorAll<HTMLIFrameElement>(`iframe[src^="/play/${page.id}?"]`)) f.src = f.src;
   }); };
+  const keep = (version: number, on: boolean): void => { setChanges((l) => l?.map((v) => (v.version === version ? { ...v, kept: on } : v))); void api.keepVersion(page.id, version, on).then((r) => { if (!r) void api.versions(page.id).then(setChanges); }); };
   // Report opens the reasons in the menu's place; a reason sends it (report.ts REASONS). The list itself sends nothing.
   const [reasons, setReasons] = useState(false);
   const report = (): void => setReasons(true);
@@ -196,7 +209,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
+        <DetailsView d={details} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}

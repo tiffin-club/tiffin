@@ -12,6 +12,7 @@ import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
 import type { LookFile } from '../make/box.js';
 import { TEST_DOMAIN } from '../gate.js';
+import { bytesOf, keepShot, versionsOf } from './versions.js';
 
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
 export interface Covered { shot: string[]; failed: string[]; left: number; down?: string }
@@ -110,6 +111,41 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     await r2.put(`pages/${id}/assets/${COVER_NAME}`, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
     done.shot.push(id);
+  }
+  return done;
+}
+
+/** First versions shot in one tick, for pages changed before their pictures were kept. */
+export const FIRSTS_PER_TICK = 5;
+/** Shoots a page's first version where tiffin's picture of it was not kept, for its maker to see beside the page now (web/src/More.tsx). */
+export async function firstMissing(env: CoversEnv): Promise<Covered> {
+  const done: Covered = { shot: [], failed: [], left: 0 };
+  if (!env.CSIDE || !env.DB || !env.R2) return done;
+  const db = env.DB, r2 = env.R2;
+  const rows = (await db.prepare(`SELECT v.page_id AS id FROM page_versions v JOIN pages p ON p.id = v.page_id LEFT JOIN people pe ON pe.id = p.made_by
+    WHERE p.cover = ? AND v.shot IS NULL AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND v.version = (SELECT MIN(version) FROM page_versions w WHERE w.page_id = v.page_id)
+      AND EXISTS (SELECT 1 FROM page_versions w WHERE w.page_id = v.page_id AND w.html_sha != v.html_sha) AND COALESCE(pe.email, '') NOT LIKE ? ORDER BY p.updated_at DESC LIMIT ?`)
+    .bind(COVER_NAME, '%@' + TEST_DOMAIN, FIRSTS_PER_TICK).all<{ id: string }>()).results ?? [];
+  for (const { id } of rows) {
+    const all = await versionsOf(db, id), now = all[0]!, first = all[all.length - 1]!;
+    const html = await (await bytesOf(r2, id, 'index.html', first.html, now))?.text();
+    const files: (LookFile & { read: () => Promise<Uint8Array> })[] = [];
+    let bytes = 0;
+    for (const [name, f] of Object.entries(first.files)) {
+      const o = await bytesOf(r2, id, 'assets/' + name, f, now), b = o ? new Uint8Array(await o.arrayBuffer()) : null;
+      if (!b || (bytes += b.byteLength) > FILES_BYTES) break;
+      files.push({ name, size: b.byteLength, ...(o!.httpMetadata?.contentType ? { type: o!.httpMetadata.contentType } : {}), read: async () => b });
+    }
+    let front: string | null = null;
+    try { front = html ? await frontOf(env, 'covers', inFocusBox(html), files, COVER_MS) : null; } catch (e) {
+      done.down = (e as Error).message;
+      if (!/timeout/i.test(done.down)) { done.left = 1; return done; }
+    }
+    if (front) { await keepShot({ DB: db, R2: r2 }, id, first.html, Uint8Array.from(atob(front), (c) => c.charCodeAt(0))); done.shot.push(id); continue; }
+    // Tried once: a first version that cannot be shot is not tried again.
+    await db.prepare("UPDATE page_versions SET shot = '' WHERE page_id = ? AND version = ?").bind(id, first.version).run();
+    done.failed.push(id);
+    return done;
   }
   return done;
 }
