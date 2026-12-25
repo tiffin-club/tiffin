@@ -52,30 +52,28 @@ const where = (exact: boolean): Turn => async ({ navigator }, lost, give) => {
   }, (e) => { if (e.code === 1) lost(); else void give({ error: e.code }); }, { enableHighAccuracy: exact, maximumAge: exact ? 0 : 600_000 });
   return () => geolocation.clearWatch(id);
 };
-/** A stream with one track; the phone may end it by itself. */
-async function streamOf({ navigator }: Phone, what: object, lost: () => void): Promise<{ stream: Stream; stop: () => void }> {
+/** Opens what the phone sees or hears with, and gives the way to shut it; the phone may end it by itself. Where `use` throws, it is shut again. */
+async function opened({ navigator }: Phone, what: object, lost: () => void, use: (stream: Stream) => () => void): Promise<() => void> {
   if (!navigator.mediaDevices) throw new Error('no media devices');
   const stream = await navigator.mediaDevices.getUserMedia(what), all = stream.getTracks();
+  const stop = (): void => all.forEach((t) => { t.removeEventListener('ended', lost); t.stop(); });
   all.forEach((t) => t.addEventListener('ended', lost));
-  return { stream, stop: () => all.forEach((t) => { t.removeEventListener('ended', lost); t.stop(); }) };
+  try { const done = use(stream); return () => { stop(); done(); }; } catch (no) { stop(); throw no; }
 }
 const TURNS = {
-  camera: async (phone, lost, give, how) => {
-    const { stream, stop } = await streamOf(phone, { audio: false, video: { facingMode: how.facing === 'environment' ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } }, lost);
+  camera: (phone, lost, give, how) => opened(phone, { audio: false, video: { facingMode: how.facing === 'environment' ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } }, lost, (stream) => {
     const eye = phone.senses.eyeOf(stream);
     let shut = false;
     // One picture is on its way at a time: a page slower than the camera misses some, and none pile up.
-    void (async () => { for (;;) { const frame = await eye.next().catch(() => null); if (!frame) return; if (shut) { frame.close(); return; } await give({ frame }, [frame]); } })();
-    return () => { shut = true; stop(); eye.close(); };
-  },
+    void (async () => { for (;;) { const frame = await eye.next().catch(() => null); if (shut) { frame?.close(); return; } if (!frame) { lost(); return; } await give({ frame }, [frame]); } })();
+    return () => { shut = true; eye.close(); };
+  }),
   mic: async (phone, lost, give) => {
     const e = phone.senses.ear();
     pageHears(true);
     const close = (): void => { e.close(); pageHears(false); };
     try {
-      const { stream, stop } = await streamOf(phone, { video: false, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }, lost);
-      e.open(stream, (heard) => void give({ heard }));
-      return () => { stop(); close(); };
+      return await opened(phone, { video: false, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }, lost, (stream) => { e.open(stream, (heard) => void give({ heard })); return close; });
     } catch (no) { close(); throw no; }
   },
   awake: async ({ navigator }, lost) => {

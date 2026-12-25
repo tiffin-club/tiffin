@@ -298,11 +298,11 @@ describe('the page\'s side of where the person is', () => {
 });
 
 /** A phone with a camera and a microphone. `shoot` is the camera's next picture, `sound` what the microphone hears. */
-function studio(refuse = false) {
+function studio(refuse = false, broken: object = {}) {
   const asked: any[] = [], tracks: (EventTarget & { live: boolean })[] = [], calls: string[] = []; let next: ((p: object | null) => void) | undefined, give: ((h: Heard) => void) | undefined, eyes = 0, ears = 0;
   const senses = {
     eyeOf: () => { eyes++; return { next: () => new Promise((r) => { next = r; }), close: () => { eyes--; next?.(null); } }; },
-    ear: () => { calls.push('ear'); ears++; return { open: (_: unknown, g: typeof give) => { give = g; }, close: () => { ears--; give = undefined; } }; },
+    ear: () => { calls.push('ear'); ears++; return { open: (_: unknown, g: typeof give) => { give = g; }, close: () => { ears--; give = undefined; } }; }, ...broken,
   };
   const getUserMedia = async (what: any) => { calls.push('ask'); asked.push(what); if (refuse) throw new Error('no'); const t = Object.assign(new EventTarget(), { live: true, stop: () => { t.live = false; } }); tracks.push(t); return { getTracks: () => [t] }; };
   const p = phone(undefined, { mediaDevices: { getUserMedia }, senses }); p.d.play('pg_a');
@@ -334,6 +334,13 @@ describe('the camera and the microphone', () => {
   });
   it('shuts a picture that comes after the camera was let go', async () => {
     const p = studio(); p.ask('camera'); p.d.answer('camera', true); await soon(); const late = p.shoot(); p.d.hold(true); await late; expect(p.live()).toEqual([0, 0, 0]);
+  });
+  it('are let go where the app itself cannot see or hear them', async () => {
+    const no = () => { throw new Error('no'); };
+    for (const [of, broken] of [['camera', { eyeOf: no }], ['camera', { eyeOf: () => ({ next: () => Promise.reject(new Error('no')), close: () => undefined }) }], ['mic', { ear: () => ({ open: no, close: () => undefined }) }]] as const) {
+      const p = studio(false, broken); p.ask(of); p.d.answer(of, true); await soon(); await soon();
+      expect([p.tracks.length, p.live()[0], p.got.at(-1), p.shown()!.on]).toEqual([1, 0, { tiffin: 'device', of, off: true }, []]);
+    }
   });
   it('turns the camera round as the page asks, without asking the person again', async () => {
     const p = studio(); p.ask('camera', { facing: 'user' }); p.d.answer('camera', true); await soon(); p.ask('camera', { facing: 'user' }); expect(p.asked).toHaveLength(1);
