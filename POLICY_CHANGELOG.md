@@ -4,6 +4,7 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+<<<<<<< Updated upstream
 ## 2026-12-24: a field for a password, a code or a card takes no typing while a page plays
 
 **Why.** The check for a fake sign-in reads a page's text when it is uploaded (S3). A page that writes the word in two
@@ -15,6 +16,19 @@ security code: by its type, by what it asks the browser to fill, or by hiding wh
 keys. A sign-in or checkout screen drawn as a design still passes the check and still shows; its field only stays empty.
 
 **Effect.** Every page as it plays, those already up too. No page is refused, taken down or changed by it.
+=======
+## 2026-12-25: a page holds 30 MB, by every way a file reaches it
+
+**Why.** The 30 MB was counted for a page sent whole. An update counted only the files it sent, not those the page keeps,
+and a file put on its own was held to 64 MB by itself. Two pages stand past 30 MB this way (42 MB and 33 MB), and a page
+past what tiffin's own browser takes was kept without being played.
+
+**What changes.** An update, and a file put on its own, are refused (ASSET_TOO_BIG, with how to make files smaller) where
+the page with the files it keeps would pass 30 MB (`app-shell/src/page/bundle.ts` `tooHeavy`;
+`app-shell/tests/asset-put-gates.test.ts`). The guide no longer tells an agent that one file may be 64 MB.
+
+**Effect.** From now on. A page already past 30 MB plays as before and is still changed, while its files do not grow.
+>>>>>>> Stashed changes
 
 ## 2026-12-24: a page Hermes sends says its model and thinking level too
 

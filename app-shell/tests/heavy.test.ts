@@ -84,10 +84,10 @@ describe('a heavy interactive page goes in whole', () => {
   it('a larger file goes up on its own, streamed by its owner, and no one else may add to the page', async () => {
     const w = await world();
     const m = (await (await w.go('/api/pages', { method: 'POST', json: { subject: 'Knot', title: 'Knot field', html: scene(10) } })).json()) as { id: string };
-    const big = new Uint8Array(40 * MB);
+    const big = new Uint8Array(25 * MB);
     const r = await w.go(`/api/pages/${m.id}/assets/city.glb`, { method: 'PUT', body: big, headers: { 'content-length': String(big.length) } });
     expect(r.status).toBe(200);
-    expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.bytes.length).toBe(40 * MB);
+    expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.bytes.length).toBe(25 * MB);
     expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.type).toBe('model/gltf-binary');
     expect((await w.go(`/api/pages/${m.id}/assets/x.html`, { method: 'PUT', body: 'x', headers: { 'content-length': '1' } })).status).toBe(400);
     const other = await world();

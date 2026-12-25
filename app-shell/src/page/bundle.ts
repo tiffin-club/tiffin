@@ -31,7 +31,7 @@ import { withSound } from '../play/sound.js';
 import { withWorkers } from '../play/workers.js';
 import { playHeaders, privateHost } from '../play/serve.js';
 import { publicGet, readUpTo } from '../safety/get.js';
-import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
+import { COMPRESS, PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from './limits.js';
 import type { Fetch } from '../store/read.js';
 import { ANY_PLACE, placeOf, type InPlace } from './place.js';
 import { say, tiffinFor } from '../track/align.js';
@@ -92,8 +92,6 @@ const MAX_HTML = PAGE_HTML_MAX;
 /** A page's data, apart from its html. */
 const MAX_DATA = 6 * 1024 * 1024;
 const MAX_ASSET = PAGE_ASSET_MAX;
-/** A file sent on its own (PUT .../assets/<name>), streamed to R2 without being held in memory: a city model, a long clip. */
-const MAX_STREAM = 64 * 1024 * 1024;
 const MAX_ASSETS = PAGE_FILES_MAX;
 /** A text file sent on its own is read whole to be checked: its scripts and styles, past this, are refused. */
 const MAX_TEXT_PUT = 16 * 1024 * 1024;
@@ -195,6 +193,24 @@ async function keptBeside(r2: R2Bucket, id: string, sent: readonly Asset[]): Pro
     return o ? { name: f.name, type: kindOf(f.name) ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) } : null;
   }))).filter((a) => a !== null);
 }
+
+/**
+ * Whether files about to go onto a page would take it past PAGE_ALL_MAX with those it keeps. A page already past it (from
+ * before every way in counted them all, 2026-12-25) is still changed, while its files do not grow.
+ */
+async function tooHeavy(r2: R2Bucket, id: string, html: number | null, sent: readonly { name: string; size: number }[]): Promise<boolean> {
+  const under = key(id, 'assets/'), had = new Map<string, number>();
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix: under, ...(cursor ? { cursor } : {}) });
+    for (const o of l.objects) if (!houseShot(o.key.slice(under.length))) had.set(o.key.slice(under.length), o.size);
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
+  }
+  const sum = (m: Map<string, number>): number => [...m.values()].reduce((n, s) => n + s, 0);
+  const now = (await r2.head(key(id, 'index.html')))?.size ?? 0, before = sum(had);
+  for (const f of sent) had.set(f.name, f.size);
+  return sum(had) + (html ?? now) > PAGE_ALL_MAX && (before + now <= PAGE_ALL_MAX || sum(had) > before);
+}
+
 /**
  * A link to an http:// address made https:// (owner 12-21: a credit link to http:// refused a whole page). A page leaves
  * only by https (src/play/bridge.ts), so an http link would do nothing; most sites answer both. Said back to its maker.
@@ -499,6 +515,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const { assets } = brought;
   const along = from ? await carried(env, from, html, assets) : { assets: [], left: [] };
   assets.push(...along.assets);
+  if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
   if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];
@@ -1241,7 +1258,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const type = kindOf(up[2]), file = fileOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
     if (!type) return json({ error: 'BAD_ASSET' }, 400);
     if (!request.body || !(size > 0)) return json({ error: 'BAD_ASSET' }, 400);
-    if (size > MAX_STREAM) return json({ error: 'ASSET_TOO_BIG' }, 413);
+    if (await tooHeavy(env.R2, up[1]!, null, [{ name: file!, size }])) return json({ error: 'ASSET_TOO_BIG', fix: COMPRESS }, 413);
     const have = await env.R2.list({ prefix: key(up[1]!, 'assets/') });
     if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + file))) return json({ error: 'BAD_ASSET' }, 400);
     // A file a page reads as text (a script, a style, its data) is held to the same S1 hygiene and S3 purpose as one sent
