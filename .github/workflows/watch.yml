@@ -1,0 +1,21 @@
+name: watch
+run-name: The hosts say they are ok
+# Every half hour each host is asked whether it is ok (/api/health): its clock beats and the browser that looks at pages
+# answers (app-shell/src/beat/beat.ts). A run that fails is told by GitHub, as any failed scheduled run is. Reads only.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ok:
+    if: github.repository == 'tiffin-club/tiffin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for h in staging hermes; do
+            for i in 1 2 3; do OK=$(curl -fsS --max-time 20 "https://$h.tiffin.club/api/health" | jq -r .ok) && [ "$OK" = true ] && break; sleep 20; done
+            [ "$OK" = true ] || { echo "::error::$h.tiffin.club is not ok"; BAD=1; }
+          done
+          [ -z "$BAD" ]

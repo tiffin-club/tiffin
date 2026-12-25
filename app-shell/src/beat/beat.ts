@@ -28,3 +28,19 @@ export async function beatOf(db: D1Database, now = Date.now()): Promise<Beat> {
   if (now - r.at > BEAT_STALE_MS) return { ok: false, code: 'STALE', at: r.at, release: r.release };
   return { ok: r.ok === 1, code: r.code, at: r.at, release: r.release };
 }
+
+/** The browser that looks at pages (src/page/checks.ts) may go this long without an answer before the system is not ok. */
+export const LOOKS_SILENT_MS = 10 * 60_000;
+
+/** What a look came to: an answer, or none. The row's time is the last answer's, or the first look's that got none. */
+export async function lookBeat(env: BeatEnv, answered: boolean, now = Date.now()): Promise<void> {
+  await env.DB?.prepare(`INSERT INTO beats (name, ok, code, release, at) VALUES ('looks', ?1, ?2, ?3, ?4)
+    ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, code = excluded.code, release = excluded.release, at = CASE excluded.ok WHEN 1 THEN excluded.at ELSE at END`)
+    .bind(answered ? 1 : 0, answered ? '' : 'NO_ANSWER', env.RELEASE ?? null, now).run().catch(() => undefined);
+}
+
+/** Whether looks are answered: not so once one got no answer and none has been answered for LOOKS_SILENT_MS. */
+export async function looksAnswer(db: D1Database, now = Date.now()): Promise<boolean> {
+  const r = await db.prepare("SELECT ok, at FROM beats WHERE name = 'looks'").first<{ ok: number; at: number }>();
+  return !r || r.ok === 1 || now - r.at <= LOOKS_SILENT_MS;
+}
