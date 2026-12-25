@@ -1,13 +1,13 @@
 import { sameDay } from './dates.js';
 
 /*
- * Mine as three shelves (the Mine redesign, C2), worked out once when the covers come, so a cover played stays on its
- * shelf until the next visit. DOM-free, with its own types (a test of it must not pull in api.ts).
- * By upload, latest first (owner 12-23: "올리다 보니까 그게 없구만"). One tiffin stands on one shelf (P1-7, audit 12-21):
- * first, every tiffin with a chapter of the latest upload day, under that day's name ('Today');
+ * What stands in Mine, and in what order, worked out once when the covers come, so a cover played stays in its
+ * place until the next visit. DOM-free, with its own types (a test of it must not pull in api.ts).
+ * By upload, latest first (owner 12-23: "올리다 보니까 그게 없구만"). One tiffin stands in one place (P1-7, audit 12-21):
+ * first, every tiffin with a chapter of the latest upload day;
  * Continue: of the rest, a tiffin they began and did not finish;
- * All: every other tiffin, each day's first one marked with its date (MineCovers.tsx).
- * Over them stands the lead, where there is one (`leadOf`); it is on no shelf while it leads.
+ * All: every other tiffin. The three make one line (`inOrder`), with no name of their own on screen.
+ * Over them stands the lead, where there is one (`leadOf`); it stands nowhere else while it leads.
  */
 type Shelved = { tr: string; count: number; seen: number; latest: number };
 
@@ -62,14 +62,16 @@ const ROOMY = 600;
 const CARD_MAX = 410;
 /** Where whole rows nearly fill the height, their pictures give up a little of their foot (at the most about a sixth) so that they do. */
 const SQUEEZE = 1.18;
+/** A phone's few lines are a larger step each: a little more, so a small one holds three: a quarter of a picture's foot at the most, as on 375 by 667. */
+const SQUEEZE_PHONE = 1.24;
 
 /**
  * A grid, as many whole cards as fit the box (P1-8): three across on a phone, more on a wide screen, each card the
  * shelves' shape (a face 0.7 as wide as tall, what stands under it `under` px), and as many rows as fit whole. Where all
  * `n` of them fit in fewer across, they stand larger; where they do not, a wide screen takes the size that leaves it least empty.
  */
-export function gridOf(w: number, h: number, n = Infinity, under = 30): { cols: number; rows: number } {
-  const wide = w >= 720, room = wide ? h * SQUEEZE : h;
+export function gridOf(w: number, h: number, n = Infinity, under = WALL_UNDER): { cols: number; rows: number } {
+  const wide = w >= 720, room = h * (wide ? SQUEEZE : SQUEEZE_PHONE);
   const across = (card: number): number => Math.max(2, Math.floor((w + GAP) / (card + GAP)));
   const fit = (cols: number): number => Math.floor((room + GAP) / (cardOf(w, cols, under) + GAP));
   const most = across(wide ? 160 : 108);
@@ -110,36 +112,36 @@ export function aroundOf(w: number, h: number, n: number, others: number): Aroun
   return null;
 }
 
-/** What stands over and under a picture on the wall: its shelf's name or its day, and its own name. */
-export const WALL_UNDER = 48;
+/** What stands under a picture on the wall: its name on two lines, its day and how many it holds, and the air over them. */
+export const WALL_UNDER = 60;
 
 /**
- * Mine with room to spare (owner 12-24): its three shelves on one wall of cards of one size, line after line, as many as fill
- * the screen. Where all `n` fit larger, they stand larger. Null on a phone, which keeps its shelves.
+ * Mine as one wall (owner 12-24, 12-25 "유튜브 틱톡급 ui"): cards of one size, line after line, as many as fill the screen, on a
+ * phone three across. The first stands two cards wide and two tall (`big`), unless the lead already stands over them all.
+ * Where all `n` fit larger, they stand larger. `holds`: how many tiffins that is.
  */
-export function wallOf(w: number, h: number, n: number): { cols: number; rows: number } | null {
-  if (w < ROOMY) return null;
+export interface Wall { cols: number; rows: number; big: boolean; holds: number }
+export function wallOf(w: number, h: number, n: number, lead = false): Wall {
+  const phone = w < ROOMY, least = phone ? 100 : 148, most = phone ? 160 : 220, squeeze = phone ? SQUEEZE_PHONE : SQUEEZE;
   const wide = (cols: number): number => (w - (cols - 1) * GAP) / cols, tall = (cols: number): number => cardOf(w, cols, WALL_UNDER) + GAP;
-  const fit = (cols: number): number => Math.floor((h * SQUEEZE + GAP) / tall(cols));
-  let best = { cols: Math.max(2, Math.floor((w + GAP) / (160 + GAP))), rows: 1 }, least = Infinity;
-  for (let cols = 2; wide(cols) >= 148; cols++) {
+  const fit = (cols: number): number => Math.floor((h * squeeze + GAP) / tall(cols));
+  const as = (cols: number, rows: number): Wall => { const big = !lead && rows > 1; return { cols, rows, big, holds: cols * rows - (big ? 3 : 0) }; };
+  let best = as(Math.max(2, Math.floor((w + GAP) / (most + GAP))), 1), empty = Infinity;
+  for (let cols = 2; wide(cols) >= least; cols++) {
     if (wide(cols) > 280 || !fit(cols)) continue;
-    if (cols * fit(cols) >= n) return { cols, rows: fit(cols) };
+    const wall = as(cols, fit(cols));
+    if (wall.holds >= n) return wall;
     const left = Math.max(0, h + GAP - fit(cols) * tall(cols));
-    if (wide(cols) <= 220 && left < least - GAP) { least = left; best = { cols, rows: fit(cols) }; }
+    if (wide(cols) <= most && left < empty - GAP) { empty = left; best = wall; }
   }
   return best;
 }
 
-/** How many of its cards each shelf shows on a wall of `cells`: All has a line at the least, Continue at the most half a line
- *  while the others have cards for the rest, and the latest day what is left of that; then All, and Continue, whatever is still empty. */
-export function sharesOf(cells: number, cols: number, [recent, going, all]: readonly [number, number, number]): [number, number, number] {
-  const least = Math.min(all, cols);
-  let g = Math.min(going, Math.floor(cols / 2), Math.max(0, cells - least));
-  const r = Math.min(recent, cells - least - g);
-  const a = Math.min(all, cells - r - g);
-  g = Math.min(going, cells - r - a);
-  return [r, g, a];
+/** The three in one line: the latest day, those begun, all the rest. However many the latest day brings, two of those begun
+ *  stand among the first `holds`, on the wall. */
+export function inOrder<C>({ recent, going, all }: { recent: readonly C[]; going: readonly C[]; all: readonly C[] }, holds: number): C[] {
+  const k = Math.max(1, holds - Math.min(going.length, 2));
+  return [...recent.slice(0, k), ...going, ...recent.slice(k), ...all];
 }
 
 /** The page dots shown, [from, to): as many as fit one line, the page at among them, kept near the middle as pages turn. */
