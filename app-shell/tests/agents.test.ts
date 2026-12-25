@@ -36,6 +36,11 @@ describe('the connection screen', () => {
     expect(tapOf({ id: 'claude', state: 'off' }, 'https://staging.tiffin.club/mcp')).toEqual({
       open: 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent('https://staging.tiffin.club/mcp'), copy: null,
     });
+    // Gemini's own add window, filled in: its home page, where it used to open, says nothing of a connector.
+    expect(tapOf({ id: 'gemini', state: 'off' }, 'https://staging.tiffin.club/mcp')).toEqual({
+      open: 'https://gemini.google.com/customize/connectors?mcp_url=' + encodeURIComponent('https://staging.tiffin.club/mcp'), copy: null,
+    });
+    expect(tapOf({ id: 'gemini', state: 'on' }, 'https://x/mcp')).toEqual({ open: 'https://gemini.google.com/app', copy: null });
     expect(tapOf({ id: 'grok', state: 'fix' }, 'https://x/mcp')).toEqual({ open: 'https://grok.com/connectors', copy: 'https://x/mcp' });
     expect(tapOf({ id: 'chatgpt', state: 'on' }, 'https://x/mcp')).toEqual({ open: 'https://chatgpt.com/', copy: null });
     expect(tapOf({ id: 'hermes', state: 'on' }, 'https://x/mcp')).toBeNull();

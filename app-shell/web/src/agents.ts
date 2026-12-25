@@ -4,9 +4,10 @@
  * fixed, so a row's state is its mark and never its place. Hermes connects from its own machine (a QR), so it shows only
  * once seated. Nothing that served tiffin's own agent (reading a Google account, running on a ChatGPT plan) is a row.
  *
- * Where each app adds a custom connector, as Campsite checked them against each one's documentation: only Claude takes the
- * address from a link (its add-connector form opens filled in, on the phone too); ChatGPT adds custom servers on the web
- * only; Gemini in its web app's settings; Grok at grok.com/connectors. For those the address is copied on the way.
+ * Where each app adds a custom connector: Claude and Gemini take the address from a link, and their add-connector form
+ * opens filled in (Claude's on the phone too; Gemini's is the address its own form keeps, seen in its web app 12-25 and in
+ * no document of Google's, and without `mcp_url` it is still the page where one is added). ChatGPT adds custom servers on
+ * the web only; Grok at grok.com/connectors. For those two the address is copied on the way.
  */
 /**
  * The first words, written in a connected Claude's composer for the person to finish and send: claude.ai/new takes them as
@@ -18,7 +19,8 @@ export const AGENT_LINKS: AgentLink[] = [
   { id: 'claude', name: 'Claude', seen: /claude/i, chat: 'https://claude.ai/new?q=' + encodeURIComponent(FIRST),
     add: (u) => 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent(u) },
   { id: 'chatgpt', name: 'ChatGPT', seen: /chatgpt|openai/i, chat: 'https://chatgpt.com/', add: () => 'https://chatgpt.com/plugins?no_universal_links=1', copy: true },
-  { id: 'gemini', name: 'Gemini', seen: /gemini|google/i, chat: 'https://gemini.google.com/app', add: () => 'https://gemini.google.com/app', copy: true },
+  { id: 'gemini', name: 'Gemini', seen: /gemini|google/i, chat: 'https://gemini.google.com/app',
+    add: (u) => 'https://gemini.google.com/customize/connectors?mcp_url=' + encodeURIComponent(u) },
   { id: 'grok', name: 'Grok', seen: /grok|xai/i, chat: 'https://grok.com/', add: () => 'https://grok.com/connectors', copy: true },
 ];
 
