@@ -41,6 +41,6 @@ describe('every work in hand stands once', () => {
 it('the field keeps its own arrows, and Escape leaves it', () => {
   const grid = readFileSync(new URL('../web/src/CoverGrid.tsx', import.meta.url), 'utf8');
   const keys = grid.slice(grid.indexOf('const key = (e: KeyboardEvent)'));
-  expect(keys.indexOf("e.key === 'Escape'")).toBeLessThan(keys.indexOf('e.target === field.current'));
-  expect(keys.indexOf('e.target === field.current')).toBeLessThan(keys.indexOf("e.key === 'ArrowRight'"));
+  expect(keys).toMatch(/\(e\.key !== 'ArrowRight' && e\.key !== 'ArrowLeft'\) \|\| \(field\?\.current && e\.target === field\.current\)\) return;/);
+  expect(keys).toMatch(/if \(e\.key === 'Escape'\) \{ e\.stopImmediatePropagation\(\); onBack\(\); \}/);
 });

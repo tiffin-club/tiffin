@@ -277,7 +277,7 @@ try {
   const all2 = cover.locator('.cover-all');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();
-  const laid = app.locator('.mgrid .cover');
+  const laid = app.locator('.mgrid-page > .cover');
   await laid.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('the tiffin did not lay its chapters out'));
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
   await laid.filter({ hasText: 'Banff, next week' }).click();

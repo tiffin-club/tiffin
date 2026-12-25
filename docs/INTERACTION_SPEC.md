@@ -31,15 +31,14 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    the next two are loaded and held (12-23), and on a wide screen the one before too. With reduced motion each is its picture.
 2. **Go to their own.** Only the header's Lounge/Profile pill turns the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
-   A page that just came for them stands first in Mine (12-24, `MineLead.tsx`): it fills the stage, playing, over the shelves'
-   edge. A tap opens it in Focus, in the same frame; a scroll, or Tab, goes to the shelves, and the scroll rests on one or the
-   other. With none, Mine is its shelves alone, and nothing scrolls down.
-   The shelves are one wall that fills the screen, on a phone too, its first card two wide and two tall; nothing on it scrolls, down or
-   sideways (12-25). With more than it holds, All, a button at its top left, opens every one, a page at a time.
-   The large card plays by itself, and any other while a mouse rests on it 0.3 s, one at a time; never under a finger, nor with reduced
+   Mine is one screen, and nothing on it scrolls down (12-25). Grouped by their agent it is boards of one size (`Boards.tsx`): a cover
+   plays or lays out, a board's name opens the board; more boards than fit are a page beside, by a sweep, a button a page or the
+   arrow keys. Not grouped it is one wall of cards of one size. All, at its top left, opens every one, a page at a time; Ask my agent
+   to group, by the glass, copies the line for their agent.
+   A card plays while a mouse rests on it 0.3 s, one at a time; never by itself or under a finger, nor with reduced
    motion or data saving. A press does what it did: it is an extra, and a key loses nothing by it.
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
-   Mine's place; from 600 px wide, with Mine's other tiffins around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
+   Mine's place, with the others of its group around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
 3. **Open a page.** A slow press on a card, in the Lounge or the Profile, that breaks through its shield (held about 700 ms until the card sinks a step, entering as the finger lifts; moving first only scrolls, and a quick tap opens the card's menu): the page takes the whole screen, in Focus.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. While the rail is away a faint `⋯`

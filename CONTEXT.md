@@ -374,18 +374,24 @@ they saved). A tiffin there is a folder of pages on one subject, never a new uni
 A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
 all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
 looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
-They stand on one wall that fills the screen and never scrolls, on a phone as on a computer: the first two cards wide and tall, the
-rest of one size, each with its day under its name and no name of a shelf over any (`web/src/shelves.ts` `wallOf`, `inOrder`): the latest
-upload day's, those begun, Received, every other one. With more than the wall holds, **All** opens every one, a page at a time.
-The large card plays its page over its own picture, small, silent and out of reach of a press, and with a mouse any card does once it
-rests there, one at a time (`web/src/plays.ts`); none for a person who asked for less motion or less data.
-With room to spare (a tablet, a computer) a tiffin laid out fills the screen with the rest of Mine: its chapters twice as wide and
-tall, or in rows of their own over a line, and the other tiffins in every place left (`web/src/shelves.ts` `aroundOf`).
-Over the wall stands the **lead** (owner 2026-12-24), where there is one: the page that just came for this person, playing,
-the whole stage of it with the wall's edge under it. It is the latest chapter, two days old at the most and not looked at
-yet; a tiffin they have looked into before leads first, then the newest. Seen and not opened, it gives its place to the next at
-the following visit (`web/src/shelves.ts` `leadOf`). Opened, it goes to its place on the wall. No word, dot or count says it is there.
-_Avoid_: On demand, my feed, hero, banner, new
+It is one screen that never scrolls down, and nothing on it stands over the rest: no lead, no large first card (owner 2026-12-25).
+Where the person's agent has grouped their tiffins, Mine is its **boards**, all of one size: **New** (the latest upload day's, five at the
+least), then every **Group** in the agent's order, then **Other**, what stands in none. A board shows its latest covers side by side; a
+cover does what it does anywhere, the board's name opens it whole. More boards than the screen holds are a page beside
+(`web/src/shelves.ts` `boardsIn`, `boardsOf`, `web/src/Boards.tsx`).
+Not grouped, it is one wall of cards of one size, each with its day under its name (`wallOf`, `inOrder`): the latest upload day's, those
+begun, Received, every other one. **All** opens every one, a page at a time. **Ask my agent to group**, there while a tiffin of
+theirs stands in no group, copies the line to give their agent; tiffin sorts nothing by itself, and there is no sorting by hand.
+With a mouse a card plays its page once it rests there, over its own picture, small, silent and out of reach of a press, one at a time
+(`web/src/plays.ts`); none for a person who asked for less motion or less data.
+A tiffin laid out stands its chapters and the others of its group (of all Mine, where it is in none) at one size, a line between the
+two (`web/src/shelves.ts` `aroundOf`, `kinOf`).
+_Avoid_: On demand, my feed, hero, banner
+
+**Group**:
+Tiffins of one person that their own agent put together, under a name it chose, by the connector's `group_tiffins`. A tiffin stands in
+one group or none; a group is only an order in Mine, seen by its person alone, never a unit that is shared (`src/page/groups.ts`).
+_Avoid_: folder, collection, category, album
 
 **Living**:
 The pages a person keeps an eye on, whoever made them, as a contents page: the first one playing, the rest a line each. A page

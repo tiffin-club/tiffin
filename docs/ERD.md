@@ -66,6 +66,8 @@ erDiagram
   people ||--o{ kept_pages : "saved a page (Received)"
   people ||--o{ follows : "follows a maker"
   people ||--o{ saved_tiffins : "saved a tiffin (Mine)"
+  people ||--o{ mine_groups : "their agent grouped Mine"
+  tracks ||--o| mine_groups : "stands in"
   people ||--o{ datasets : "rows their pages read"
   datasets ||--o{ dataset_rows : holds
   people ||--o{ hooks : "an API read with no model"
@@ -148,6 +150,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `kept_pages` | `person_id`, `page_id`, `at`, `gen` | a page a person saved (Save, once "Make it mine"), from the Lounge or by a shared link: it stands in their Mine under Received as the page itself, while it is in the Lounge or, saved by a link, while that link lives; `gen`: the link number it was saved by (`pages.link_gen`), NULL when saved from the Lounge |
 | `follows` | `person_id`, `maker_id`, `at` | a person following a maker (CONTEXT.md Follow), asked by one of the maker's Lounge works: the maker's @name page counts them, and the Lounge brings a followed maker's unread works first for the follower (src/page/maker.ts) |
 | `saved_tiffins` | `person_id`, `track_id`, `at` | a tiffin a person saved from the Lounge: its cover stands in their Mine beside their own tiffins and opens on all its Lounge chapters; it copies nothing |
+| `mine_groups` | `person_id`, `track_id`, `name`, `pos`, `at` | the group of a person's Mine a tiffin stands in, put there by their own agent (`group_tiffins`, src/page/groups.ts): one group a tiffin, its name on each row; `pos` is where the group stands among the others |
 | `handoffs` | `id`, `page_id`, `tiffin_id`, `publisher_id`, `fork_id`, `fork_by`, `person_id`, `url`, `at` | a checkout handoff: a tap on Buy that sent a person to the store's own site (`/go`), kept with the store tiffin, its curator, the fork it came through and whose it is; matched orders are attributed from it, nothing is paid from it |
 | `published` | `id`, `tiffin_id`, `person_id`, `pages`, `lead`, `at` | a publish of a store tiffin: the meter brands are billed from |
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here; `/api/health` reads it |
