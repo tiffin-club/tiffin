@@ -1,6 +1,7 @@
 import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
+import { askCheck } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -698,7 +699,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
-  await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = NULL WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id).run().catch(() => undefined);
+  await env.DB.batch([env.DB.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id), env.DB.prepare('DELETE FROM page_checks WHERE page_id = ?').bind(id)]).catch(() => undefined);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model, u.b.thinking)).catch(() => undefined);
   const k = await linkKey(env, id, was.link_gen);
@@ -1255,8 +1256,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
       await amend(env.DB, up[1]!, prev, file!, await shaOf(bytes));
       // What the gates judged at upload no longer holds for a page whose script changed: it is marked unchecked and its
-      // look is played again by the clock (src/page/due.ts).
-      if (script) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(Date.now(), up[1]!).run();
+      // look is played again (src/page/checks.ts).
+      if (script) { await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(up[1]!).run(); await askCheck(env.DB, up[1]!); }
       const found = contactNotice('', undefined, [{ name: file!, bytes }]);
       return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}`, ...(found ? { notice: found } : {}) });
     }

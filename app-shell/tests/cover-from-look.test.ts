@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { publishPage } from '../src/page/bundle.js';
 import { FLAT_CHARS, PHONE } from '../src/make/critic.js';
 import { COVER_NAME } from '../src/page/covers.js';
-import { lookDue } from '../src/page/due.js';
+import { askCheck, checksDue } from '../src/page/checks.js';
 import { d1 } from './d1.js';
 
 /*
@@ -88,13 +88,14 @@ describe("an upload's cover is the first screen its check shot", () => {
     await Promise.all(w.waits);
     expect(cover(w, (out as { id: string }).id)).toBe('mine.png');
   });
-  it('a page whose check was put off to the next day takes its cover when it is played then', async () => {
+  it('a page that waits for its look takes its cover when it is played', async () => {
     const w = world(), b = box(PIC('Q'), PIC('R'));
     w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_1', 'g_1', 'banff', 'Banff', 1, 1)").run();
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, cover, made_at, updated_at) VALUES ('pg_due', 'tr_1', 'g_1', 'Banff', NULL, 1, 1)").run();
-    w.raw.prepare("INSERT INTO page_meta (page_id, source, look_due, at) VALUES ('pg_due', 'person', 1, 1)").run();
+    w.raw.prepare("INSERT INTO page_meta (page_id, source, at) VALUES ('pg_due', 'person', 1)").run();
     await w.R2.put('pages/pg_due/index.html', GOOD);
-    await lookDue({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE } as never, 4, 10);
+    await askCheck(w.db, 'pg_due', 1);
+    await checksDue({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE } as never, 4, 10);
     expect(cover(w, 'pg_due')).toBe(COVER_NAME);
     expect(w.kept.get(`pages/pg_due/assets/${COVER_NAME}`)).toEqual(bytes(PIC('Q')));
   });

@@ -22,9 +22,8 @@ describe('C-Side box time is counted, and holds nothing back', () => {
     await w.env.CSIDE!.fetch('https://cside/load', as('publish-g_1'));
     await w.env.CSIDE!.fetch('https://cside/load', as('preview-g_1'));
     await w.env.CSIDE!.fetch('https://cside/load', as('covers'));
-    await w.env.CSIDE!.fetch('https://cside/load', as('publish-due'));
     const one = 30 + SLEEP_S;
-    expect([w.row(), w.row('cside:eyes'), w.row('cside:preview'), w.row('cside:covers')]).toEqual([4 * one, 2 * one, one, one]);
+    expect([w.row(), w.row('cside:eyes'), w.row('cside:preview'), w.row('cside:covers')]).toEqual([3 * one, one, one, one]);
     expect(w.row('cside:by:g_1')).toBe(2 * one);
     expect(w.raw.prepare("SELECT count(*) AS n FROM spend WHERE key LIKE 'cside:by:%'").get()).toEqual({ n: 1 });
   });

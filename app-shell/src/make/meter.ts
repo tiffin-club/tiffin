@@ -25,8 +25,8 @@ export function useOf(box: string): Use {
   if (/^(mcp|hermes|pub|publish)-/.test(box)) return 'eyes';
   return 'make';
 }
-/** The person whose call it is, where the box is named for one; none for the clock's. */
-const personOf = (box: string): string | undefined => (box === 'publish-due' ? undefined : /^(?:mcp|hermes|pub|publish|preview)-(.+)$/.exec(box)?.[1]);
+/** The person whose call it is, where the box is named for one; none for the clock's covers. */
+const personOf = (box: string): string | undefined => /^(?:mcp|hermes|pub|publish|preview)-(.+)$/.exec(box)?.[1];
 
 const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
 

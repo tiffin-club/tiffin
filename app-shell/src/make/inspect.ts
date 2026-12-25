@@ -61,7 +61,7 @@ const UNSEEN = {
 const OPEN_IT = '; nothing is known to be wrong with it, so change nothing for this: ask the person to open it on their phone and see that it plays';
 
 /** What `played` found, and how: `reused` when the same upload was looked at before. */
-export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; /** Why it was not played, in words for the agent that sent it. */ unseen?: string; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices; /** What the look measured for the quality read (src/make/reads.ts). */ seen?: UploadSeen }
+export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; /** Why it was not played, in words for the agent that sent it. */ unseen?: string; /** Not played because its maker's day of looks is spent. */ over?: true; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices; /** What the look measured for the quality read (src/make/reads.ts). */ seen?: UploadSeen }
 
 /**
  * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
@@ -75,14 +75,14 @@ export interface Played { /** What the look and the text show of slop on a page 
  * 2. an upload looked at before (the same html and files, src/make/looks.ts) reuses that look and spends none;
  * 3. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person): Promise<Played> {
+export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person, ask: { /** Already counted in the person's day: another try at the same page. */ paid?: boolean } = {}): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
   if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
   if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked, devices: devicesOf(null) };
   const hash = await lookKey(html, files);
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
-  if (env.DB && !(await spendLook(env.DB, person, looksADay(env)))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, devices: devicesOf(null) };
+  if (env.DB && !ask.paid && !(await spendLook(env.DB, person, looksADay(env)))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, over: true, devices: devicesOf(null) };
   const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);

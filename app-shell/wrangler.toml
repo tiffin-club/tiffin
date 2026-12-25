@@ -87,6 +87,18 @@ max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-dlq"
 
+# The looks kept pages wait for (src/page/checks.ts), apart from the runs, so neither waits behind the other.
+[[queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks"
+
+[[queues.consumers]]
+queue = "tiffin-looks"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-dlq"
+
 # staging.tiffin.club runs this same app as the staging twin, on its own data. What each secret is for: STAGING_PASS marks a
 # twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts); GOOGLE_CLIENT_ID and
 # GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
@@ -143,6 +155,17 @@ max_batch_size = 1
 max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-staging-dlq"
+
+[[env.staging.queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-looks-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-staging-dlq"
 
 # hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same commit and on staging's
 # data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs queue makes the runs asked for
@@ -206,3 +229,14 @@ max_batch_size = 1
 max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-hermes-dlq"
+
+[[env.hermes.queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks-hermes"
+
+[[env.hermes.queues.consumers]]
+queue = "tiffin-looks-hermes"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-hermes-dlq"
