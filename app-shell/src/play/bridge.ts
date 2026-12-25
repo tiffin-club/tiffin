@@ -49,6 +49,9 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      document that asked, and a new one in the same frame is given nothing of the last one's. The app turns it on
  *                      while nothing covers the page and answers {tiffin:'device', of, off:true} when the phone would not, or let
  *                      it go (web/src/phone.ts). tiffin.supports(name) is the bridge's own answer.
+ *   'device', doc, n, of: 'share' | 'copy', ...
+ *                      in Focus and in a tap, what the page shares (title, text, url, files as {name, bytes}) or copies (text): the app
+ *                      reads it (web/src/share.ts), does it and answers {tiffin:'device', n, ok, error}, the error by the browser's own name.
  *   'offers'           the page links to https pages: the app may answer {tiffin:'offersof', out, checkout, carts},
  *                      and the bridge takes rows of stores that will not sell out of the page and points the rest at
  *                      their checkout; the page hears 'tiffinoffers'.
