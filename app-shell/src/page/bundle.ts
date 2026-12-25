@@ -14,7 +14,7 @@ import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
 import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
-import { detailsOf, view, VISITOR } from './views.js';
+import { detailsOf, view, VISITOR, type ViewMsg } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { SOURCE_FILE, sourceHtml } from './source.js';
 import { fileOf } from './paths.js';
@@ -83,7 +83,7 @@ import { pinOf } from './maker.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** The looks queue (src/page/checks.ts); without it an upload waits for its whole look. */ LOOKS?: Queue<LookMsg>; /** Seconds an upload waits for the phone's word (src/make/inspect.ts uploadWaitMs). */ UPLOAD_WAIT_S?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; /** Where views wait to be written (views.ts). */ VIEWS?: Queue<ViewMsg>; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** The looks queue (src/page/checks.ts); without it an upload waits for its whole look. */ LOOKS?: Queue<LookMsg>; /** Seconds an upload waits for the phone's word (src/make/inspect.ts uploadWaitMs). */ UPLOAD_WAIT_S?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
@@ -1428,13 +1428,15 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
   if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {
     if (method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-    const row = await rowOf(env.DB, id, here);
-    const viewer = await personOf(request, env.DB);
     const k = url.searchParams.get('k');
-    if (!row || !(await canSee(env, row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
-    if (what === 'details') return json(await detailsOf(store, row, viewer?.id ?? null));
-    const visitor = viewer ? null : cookieOf(request, VISITOR) ?? newVisitor();
-    await view(store, row, viewer?.id ?? 'v:' + visitor, k);
+    if (what === 'details') {
+      const row = await rowOf(env.DB, id, here), viewer = await personOf(request, env.DB);
+      return row && await canSee(env, row, viewer?.id ?? null, k) ? json(await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
+    }
+    const row = await playNow(env.DB, request, id);
+    if (!row || row.gone || row.held || row.place !== here || !(await canSee(env, row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
+    const visitor = row.viewer ? null : cookieOf(request, VISITOR) ?? newVisitor();
+    await view(store, row, row.viewer ?? 'v:' + visitor, k);
     const r = json({ ok: true });
     if (visitor && !cookieOf(request, VISITOR)) r.headers.append('set-cookie', bake(VISITOR, visitor, 365 * 86_400));
     return r;

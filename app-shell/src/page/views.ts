@@ -18,12 +18,30 @@ export const VISITOR = 'tf_v';
 
 type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number; subtitle?: string | null };
 
-/** Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge. */
-export async function view(env: LinkEnv & { DB: D1Database }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
+/** One view, as it waits in the views queue: the page played, by whom, how they came, and when. */
+export interface ViewMsg { readonly view: string; viewer: string; via: 'link' | 'lounge'; at: number }
+export const isView = (m: unknown): m is ViewMsg => typeof m === 'object' && m !== null && typeof (m as ViewMsg).view === 'string';
+
+/**
+ * Counts one view: by whom (a person's id, or 'v:' and the visitor's cookie), and whether it came by the link or the Lounge.
+ * It waits in the queue, to be written with others (keepViews); where there is no queue, or it takes nothing, it is written here.
+ */
+export async function view(env: LinkEnv & { DB: D1Database; VIEWS?: Queue<ViewMsg> }, page: Page, viewer: string, key: string | null, now = Date.now()): Promise<void> {
   if (viewer === page.made_by) return;
-  const via = page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link';
+  const m: ViewMsg = { view: page.id, viewer, via: page.lounge_at !== null && !(key && await linkOpens(env, page, key, now)) ? 'lounge' : 'link', at: now };
+  const sent = env.VIEWS ? await env.VIEWS.send(m).then(() => true, () => false) : false;
+  if (!sent) await keepViews(env.DB, [m]);
+}
+
+/**
+ * Writes views together. A view that comes twice is one, by the table's own key: a person, a page and a day. One whose page or
+ * person was deleted while it waited is not written.
+ */
+export async function keepViews(db: D1Database, views: readonly ViewMsg[]): Promise<void> {
   // Kept on the original, whichever of the two was played (copy.ts).
-  await env.DB.prepare('INSERT INTO page_views (page_id, viewer, day, via, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(await originalOf(env.DB, page.id), viewer, Math.floor(now / DAY), via, now).run();
+  const original = new Map(await Promise.all([...new Set(views.map((v) => v.view))].map(async (id) => [id, await originalOf(db, id)] as const)));
+  await db.batch(views.map((v) => db.prepare(`INSERT INTO page_views (page_id, viewer, day, via, at) SELECT ?1, ?2, ?3, ?4, ?5
+    WHERE EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND (?2 LIKE 'v:%' OR EXISTS (SELECT 1 FROM people WHERE id = ?2)) ON CONFLICT DO NOTHING`).bind(original.get(v.view)!, v.viewer, Math.floor(v.at / DAY), v.via, v.at)));
 }
 
 export interface Details {
