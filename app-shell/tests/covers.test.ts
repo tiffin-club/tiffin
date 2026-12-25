@@ -230,7 +230,7 @@ describe("a store tiffin's cards show the store's own photos", () => {
   });
   it("Mine reads each store and its copies for their pictures", () => {
     const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8'), fork = readFileSync(new URL('../src/store/fork.ts', import.meta.url), 'utf8');
-    expect(routes).toMatch(/const stores = mine \? await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
+    expect(routes).toMatch(/const stores = await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
     expect(routes).toMatch(/pagesOf\(r, stores\[i\]\)/);
     expect(fork).toMatch(/cardPictures\(copies\[k\]!\.s, d\.pieces\)/);
   });
