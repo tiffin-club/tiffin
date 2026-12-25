@@ -34,6 +34,9 @@ export async function lookBeat(env: BeatEnv, answered: boolean, now = Date.now()
     .bind(answered ? 1 : 0, answered ? '' : 'NO_ANSWER', env.RELEASE ?? null, now).run().catch(() => undefined);
 }
 
+/** Whether the last one asked got no answer. */
+export const looksSilent = async (db: D1Database): Promise<boolean> => (await db.prepare("SELECT 1 FROM beats WHERE name = 'looks' AND ok = 0").first()) !== null;
+
 /** Whether looks are answered: not so once one got no answer and none has been answered for LOOKS_SILENT_MS. */
 export async function looksAnswer(db: D1Database, now = Date.now()): Promise<boolean> {
   const r = await db.prepare("SELECT ok, at FROM beats WHERE name = 'looks'").first<{ ok: number; at: number }>();
