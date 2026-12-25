@@ -15,7 +15,7 @@ export type PageVersion = { /** The change that made it (src/page/changes.ts); n
 export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
 /** A page in the Trash (src/page/trash.ts). */
 export type Starter = { id: string; title: string; tiffin: string; color: string; cover?: string };
-export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number };
+export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number; held?: true };
 
 /** src/page/views.ts Details. */
 export interface Details { /** Its one line, as its maker gave it. */ subtitle?: string; saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[]; thinking?: (string | null)[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null }; remixedFrom?: { id: string; title: string; open?: true }; original?: { id: string; title: string }; remix?: true; allowRemix?: boolean; first?: { name: string; at: number }; commerce?: { product: string; price?: number; currency?: string; url?: string }; provenance?: { sponsor?: string; attribution?: string; disclosure?: string } }
@@ -194,7 +194,7 @@ export const api = {
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
-  wipe: () => post<{ ok: boolean }>('/api/delete'),
+  wipe: () => post<{ ok?: true; error?: string }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
   mark: (page: string, kind: keyof Marks, on: boolean, key: string | null = null) => post<{ ok: boolean }>('/api/mark', { page, kind, on, ...(key ? { k: key } : {}) }),
   /** A report with its reason (src/page/report.ts), signed in or not; k is the link it was opened by. */

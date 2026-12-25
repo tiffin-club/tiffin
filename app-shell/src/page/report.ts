@@ -52,6 +52,11 @@ export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} AND ${CO
 export async function childHeld(db: D1Database, page: string): Promise<boolean> {
   return Boolean(await db.prepare(REPORTED_CHILD('?')).bind(page).first());
 }
+/**
+ * SQL for `p.id IN (...)`: pages someone says endanger a child, by a report or a request the law gives a time for
+ * (src/page/legal.ts), that no person has decided yet. Until one has, nobody erases them: not their maker, not the clock.
+ */
+export const UNDECIDED_CHILD = `SELECT r.page_id FROM page_reports r WHERE r.reason = 'child' AND ${COUNTED} AND ${OPEN} UNION SELECT q.page_id FROM legal_requests q WHERE q.kind = 'child' AND q.state = 'open'`;
 /** The question it asks, of a page named by `page` in SQL. */
 export const REPORTED_CHILD = (page: string): string => `SELECT 1 FROM page_reports r WHERE r.page_id = ${page} AND r.reason = 'child' AND ${COUNTED} AND ${OPEN}`;
 /** What plays in its place: tiffin's own words, nothing of the page. */

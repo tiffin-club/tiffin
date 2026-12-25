@@ -14,11 +14,11 @@ export function TrashRow({ page, asking, now, onBack, onAsk, onErase }: { page: 
   const left = daysLeft(page.until, now);
   return <li data-asking={asking || undefined}>
     <span className="conn-face" aria-hidden="true"><i className="trash-swatch" style={{ background: page.color }} /></span>
-    <span className="conn-name">{page.title}<small>{left === 0 ? 'Erased today' : `Erased in ${left} ${left === 1 ? 'day' : 'days'}`}</small></span>
+    <span className="conn-name">{page.title}<small>{page.held ? 'Under review' : left === 0 ? 'Erased today' : `Erased in ${left} ${left === 1 ? 'day' : 'days'}`}</small></span>
     {!asking && <button className="tap drop" type="button" aria-label={`Bring back ${page.title}`} onClick={onBack}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={UNDO} /></svg></button>}
-    <button className="tap drop" type="button" aria-label={asking ? `Delete ${page.title} forever` : `Delete ${page.title} forever…`} onClick={asking ? onErase : onAsk}>
-      {asking ? 'Delete forever' : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={X} /></svg>}</button>
+    {!page.held && <button className="tap drop" type="button" aria-label={asking ? `Delete ${page.title} forever` : `Delete ${page.title} forever…`} onClick={asking ? onErase : onAsk}>
+      {asking ? 'Delete forever' : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={X} /></svg>}</button>}
   </li>;
 }
 

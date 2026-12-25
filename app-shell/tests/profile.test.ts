@@ -83,6 +83,11 @@ describe('a person\'s profile', () => {
     raw.prepare("INSERT INTO hooks (id, person_id, name, kind, dataset_id, source_url, pick_json, into_json, created_at) VALUES ('hk_a', ?, 'feed', 'schedule', 'ds_a', 'https://x.org', '[]', '{}', 0)").run(id);
     raw.prepare("INSERT INTO hook_runs (hook_id, status, at) VALUES ('hk_a', 'changed', 0)").run();
     await go('/api/mark', { page: 'weather', kind: 'like', on: true });
+    // Not while a person is still to decide whether a page of theirs endangers a child.
+    raw.prepare("INSERT INTO page_reports (page_id, reporter, reason, at) VALUES ('pg_a', 'someone', 'child', 5)").run();
+    expect((await go('/api/delete', {})).status).toBe(409);
+    expect(kept.has('pages/pg_a/index.html')).toBe(true);
+    raw.prepare("INSERT INTO page_decisions (page_id, decision, reason, by, at) VALUES ('pg_a', 'keep', 'fine', 'desk', 6)").run();
     expect((await go('/api/delete', {})).status).toBe(200);
     expect(await me()).toBeNull();
     for (const t of ['people', 'sessions', 'marks', 'tracks', 'pages', 'page_state', 'page_seen', 'alignment', 'datasets', 'dataset_rows', 'hooks', 'hook_runs']) expect((raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
