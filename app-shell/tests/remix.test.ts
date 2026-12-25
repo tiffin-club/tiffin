@@ -81,6 +81,20 @@ describe('a template', () => {
     expect(k.remixedFrom).toEqual({ id: src, title: 'Tide clock' });
   });
 
+  it('carries the credits of the work it was made from, hand after hand, and nothing else said beside it', async () => {
+    const w = await world(), attribution = 'Recordings: iNaturalist (CC BY)';
+    const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>'), provenance: { attribution, sponsor: 'Loom House', disclosure: 'Paid for by Loom House' }, commerce: { product: 'Clock' }, for_whom: 'someone at sea' }));
+    await allowRemix(w.env.DB, 'p1', src, true);
+    await shareCopy(w.env, 'p1', src);
+    const mine = (await w.two(`/api/pages/${await copyIdOf(src)}/remix`, 'POST')).body.id as string;
+    expect((await w.two(`/api/pages/${mine}/details`)).body).toMatchObject({ provenance: { attribution } });
+    expect(w.raw.prepare('SELECT commerce, provenance, for_whom FROM page_terms WHERE page_id = ?').get(mine)).toEqual({ commerce: null, provenance: JSON.stringify({ attribution }), for_whom: null });
+    await allowRemix(w.env.DB, 'p2', mine, true);
+    await shareCopy(w.env, 'p2', mine);
+    const next = idOf(await w.one('copy_template', { page: await copyIdOf(mine) }));
+    expect(w.raw.prepare('SELECT provenance FROM page_terms WHERE page_id = ?').get(next)).toEqual({ provenance: JSON.stringify({ attribution }) });
+  });
+
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {
     const w = await world();
     const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>') }));

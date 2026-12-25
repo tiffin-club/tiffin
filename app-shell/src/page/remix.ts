@@ -4,6 +4,7 @@ import { featRead } from './feat.js';
 import { originalOf } from './copy.js';
 import { canSee, type LinkEnv } from './link.js';
 import { HELD } from './report.js';
+import { shownTerms } from './terms.js';
 import { rowOf } from './bundle.js';
 import type { Fetch } from '../track/sources.js';
 
@@ -74,12 +75,12 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     for (const o of l.objects) { const f = await env.R2.get(o.key); if (f) assets.push({ name: o.key.slice(`pages/${id}/assets/`.length), base64: base64(await f.arrayBuffer()) }); }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  const f = featRead(s.feat);
+  const f = featRead(s.feat), credits = (await shownTerms(env.DB, id)).provenance?.attribution;
   const [out, status] = await publishPage(env, person, {
     subject: s.subject, title: s.title, ...(s.subtitle ? { subtitle: s.subtitle } : {}), color: s.color, html: await html.text(), assets,
     ...(data ? { data: JSON.parse(await data.text()) as unknown } : {}), ...(s.cover && assets.some((a) => a.name === s.cover) ? { cover: s.cover } : {}),
     ...(f?.cat ? { category: f.cat } : {}), ...(f?.tags ? { tags: f.tags } : {}), ...(f?.aud ? { audience: f.aud } : {}), ...(s.datasets ? { datasets: JSON.parse(s.datasets) as unknown } : {}),
-    change_description: `Remixed from ${s.title}`,
+    ...(credits ? { provenance: { attribution: credits } } : {}), change_description: `Remixed from ${s.title}`,
   }, get, 'person', undefined, await originalOf(env.DB, id));
   if ('error' in out) return [out, status];
   await env.DB.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').bind(await originalOf(env.DB, id), out.id).run();
