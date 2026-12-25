@@ -57,7 +57,7 @@ export async function filesOf(r2: R2Bucket, id: string): Promise<(LookFile & { r
   for (let cursor: string | undefined, more = true; more;) {
     const l = await r2.list({ prefix: under, include: ['httpMetadata'], ...(cursor ? { cursor } : {}) });
     for (const o of l.objects) {
-      if (/^look-/.test(o.key.split('/').pop()!)) continue;
+      if (/^(?:look-|tiffin-front)/.test(o.key.split('/').pop()!)) continue;
       if ((bytes += o.size) > FILES_BYTES) return out;
       const type = o.httpMetadata?.contentType;
       out.push({ name: o.key.slice(under.length), size: o.size, ...(type ? { type } : {}), read: async () => {

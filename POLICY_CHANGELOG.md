@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a new page is up once the phone has played it, and at the latest after 25 seconds
+
+**Why.** An upload was answered only once every screen had been played. A slow work took over a minute, longer than many
+AI apps wait, so its link was lost and it was sent again.
+
+**What changes.** A new page is refused, as before, where the phone shows within 25 seconds that it never plays. Past
+that, and for the tablet and web screens, the page is up and its link works while it is still being played; `page_status`
+says what was found. A page that fails this later look keeps its link. One asked for the Lounge as it was uploaded goes
+there once its look has passed (`app-shell/src/page/checks.ts`; `app-shell/tests/upload-soon.test.ts`). A change to a page
+is still played whole before it takes the old one's place.
+
+**Effect.** From now on. Nothing already up is played again for this.
+
 ## 2026-12-25: a page is played before it goes up at any size a page may be
 
 **Why.** A page past about 17 MB went up without being played: its files were sent to tiffin's browser a third bigger

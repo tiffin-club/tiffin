@@ -56,12 +56,12 @@ export const playedBy = (_by: string): Hold => 'block';
  */
 const UNSEEN = {
   person: 'kept without being played first: this person\'s pages were played as often as they may be in one day',
-  silent: 'kept without being played first: tiffin\'s own browser gave no answer for it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone)',
+  silent: 'kept without being played first: tiffin\'s own browser gave no answer for it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). tiffin tries it again by itself, and page_status says how it went',
 };
 const OPEN_IT = '; nothing is known to be wrong with it, so change nothing for this: ask the person to open it on their phone and see that it plays';
 
 /** What `played` found, and how: `reused` when the same upload was looked at before. */
-export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; /** Why it was not played, in words for the agent that sent it. */ unseen?: string; /** Not played because its maker's day of looks is spent. */ over?: true; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices; /** What the look measured for the quality read (src/make/reads.ts). */ seen?: UploadSeen }
+export interface Played { /** What the look and the text show of slop on a page it let through (src/make/polish.ts), for the quiet return. */ polish?: Polish[]; /** The phone's frames this look shot (JPEG, base64), for the agent; never kept with a look. */ shots?: string[]; faults: Fault[]; looked: boolean; gates: Gates; /** Why it was not played, in words for the agent that sent it. */ unseen?: string; /** Not played because its maker's day of looks is spent. */ over?: true; /** It plays on the phone; the other screens have not answered. */ partial?: true; reused?: boolean; /** The first screen the look shot (critic.ts coverOf); never kept with a reused look. */ card?: string; /** Where it has problems on phone, tablet and web, for the agent that sent it (src/make/devices.ts). */ devices?: Devices; /** What the look measured for the quality read (src/make/reads.ts). */ seen?: UploadSeen }
 
 /**
  * The page played on the phone screens in C-Side, as the house's own are (no model is asked), and judged by the five
@@ -75,7 +75,7 @@ export interface Played { /** What the look and the text show of slop on a page 
  * 2. an upload looked at before (the same html and files, src/make/looks.ts) reuses that look and spends none;
  * 3. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person, ask: { /** Already counted in the person's day: another try at the same page. */ paid?: boolean } = {}): Promise<Played> {
+export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person, ask: { /** Already counted in the person's day: another try at the same page. */ paid?: boolean; /** Told what the phone saw where it plays, before the other screens are played. */ phone?: (p: Played) => void } = {}): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
   if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
   if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked, devices: devicesOf(null) };
@@ -83,24 +83,43 @@ export async function played(env: CSideEnv & MeterEnv, person: string, html: str
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
   if (env.DB && !ask.paid && !(await spendLook(env.DB, person, looksADay(env)))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, over: true, devices: devicesOf(null) };
-  const holds = keepable;
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
-  const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => holds(verdictOf({ html, look: phone }), phone) }) ?? await smokeAt(env, box, html, files);
-  const gates = verdictOf({ html, look });
-  if (!look) return { faults: [], looked: false, gates, unseen: UNSEEN.silent + OPEN_IT, devices: devicesOf(null) };
-  const devices = devicesOf(look), seen = uploadSeen(look);
-  // The gates decide; the agent is told what each gate said and everything else the look found, so it fixes it in one round.
-  // Every page is held to what never plays (verdict.ts keepable), whoever made it, and to nothing more.
-  let out: Played;
-  if (holds(gates, look)) out = { faults: [], looked: !look.smoke, gates, devices, ...(seen ? { seen } : {}), ...(look.smoke ? {} : { polish: polishOf(html, files, look) }) };
-  else {
-    const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
-    // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
-    const line = oneLine(look) ?? gates.says[0];
-    out = { faults: told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: !look.smoke, gates: line ? { ...gates, repair: { line, tried: false, changed: null } } : gates, devices, ...(seen ? { seen } : {}) };
-  }
+  const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => keepable(verdictOf({ html, look: phone }), phone), phone: (phone) => ask.phone?.(judged(html, files, phone)) }) ?? await smokeAt(env, box, html, files);
+  if (!look) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.silent + OPEN_IT, devices: devicesOf(null) };
+  const { card, shots, ...out } = judged(html, files, look);
   // A look that played is kept for the next upload of the same files; not the smoke, nor a pass seen on the phone alone.
-  if (!look.smoke && !(look.screens === 1 && !out.faults.length)) await keepLook(env.DB, hash, out);
-  const shots = [look.front, look.back].filter((x): x is string => typeof x === 'string');
-  return { ...out, ...(look.card ? { card: look.card } : {}), ...(shots.length ? { shots } : {}) };
+  if (!look.smoke && !out.partial) await keepLook(env.DB, hash, out);
+  return { ...out, ...(card ? { card } : {}), ...(shots ? { shots } : {}) };
+}
+
+/**
+ * What one look says of a page. The gates decide; the agent is told what each gate said and everything else the look
+ * found, so it fixes it in one round. Every page is held to what never plays (verdict.ts keepable), whoever made it, and
+ * to nothing more.
+ */
+function judged(html: string, files: readonly LookFile[], look: Look): Played {
+  const gates = verdictOf({ html, look }), seen = uploadSeen(look), shots = [look.front, look.back].filter((x): x is string => typeof x === 'string');
+  const shown = { looked: !look.smoke, devices: devicesOf(look), ...(seen ? { seen } : {}), ...(look.card ? { card: look.card } : {}), ...(shots.length ? { shots } : {}) };
+  if (keepable(gates, look)) return { faults: [], gates, ...shown, ...(look.smoke ? {} : { polish: polishOf(html, files, look) }), ...(look.screens === 1 ? { partial: true as const } : {}) };
+  const found = machineFaults(look), told = [...gates.says.filter((x) => !found.includes(x)), ...found];
+  // The one line to fix first, as the house's own repair is given it (src/make/critic.ts oneLine): the agent fixes it and sends again.
+  const line = oneLine(look) ?? gates.says[0];
+  return { faults: told.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), gates: line ? { ...gates, repair: { line, tried: false, changed: null } } : gates, ...shown };
+}
+
+/** The seconds an upload waits for the phone's word before it is answered (the `upload_wait_s` setting); 0: it waits for the whole look. */
+export const UPLOAD_WAIT_S = 25;
+export const uploadWaitMs = (env: { UPLOAD_WAIT_S?: string }): number => 1000 * (/^\d+$/.test(env.UPLOAD_WAIT_S ?? '') ? Number(env.UPLOAD_WAIT_S) : UPLOAD_WAIT_S);
+
+/**
+ * `played`, answered as soon as the phone has said that the page plays, and after `ms` at the latest: `seen` is what is
+ * known by then (null: nothing yet), `rest` the look still going, where it is.
+ */
+export async function playedSoon(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], ms: number): Promise<{ seen: Played | null; rest: Promise<Played> | null }> {
+  let phone!: (p: Played) => void, timer: ReturnType<typeof setTimeout> | undefined;
+  const first = new Promise<Played>((r) => { phone = r; }), late = new Promise<void>((r) => { timer = setTimeout(r, ms); });
+  const whole = played(env, person, html, files, undefined, { phone });
+  try {
+    return await Promise.race([whole.then((seen) => ({ seen, rest: null })), first.then((seen) => ({ seen, rest: whole })), late.then(() => ({ seen: null, rest: whole }))]);
+  } finally { clearTimeout(timer); }
 }

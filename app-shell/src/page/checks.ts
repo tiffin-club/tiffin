@@ -1,4 +1,5 @@
-import { played } from '../make/inspect.js';
+import type { Devices } from '../make/devices.js';
+import { played, type Played } from '../make/inspect.js';
 import type { MeterEnv } from '../make/meter.js';
 import { COVER_NAME, filesOf } from './covers.js';
 import { recordGate } from './meta.js';
@@ -11,7 +12,7 @@ import { recordGate } from './meta.js';
  * the gates are kept on the page's meta, for its maker. A page no box answers for is tried again, each time later, and
  * then stands as `stuck`.
  */
-export interface ChecksEnv extends MeterEnv { R2?: R2Bucket; LOOKS_PER_DAY?: string }
+export interface ChecksEnv extends MeterEnv { R2?: R2Bucket; LOOKS_PER_DAY?: string; LOOKS?: Queue<LookMsg> }
 export type CheckState = 'waiting' | 'passed' | 'failed' | 'stuck';
 /** The queue's word to look at a page. */
 export interface LookMsg { readonly look: string }
@@ -21,15 +22,54 @@ export const isLook = (m: unknown): m is LookMsg => typeof m === 'object' && m !
 export const RETRY_MS = [60_000, 5 * 60_000, 25 * 60_000] as const;
 /** How long one try holds its page: the phone, the other screens and the smoke, each to its own limit (src/make/critic.ts). */
 export const HOLD_MS = 6 * 60_000;
-/** The most pages one tick plays, one after another. */
-export const DUE_PER_TICK = 12;
+/** The most pages one tick plays, one after another, and the most it hands to the queue. */
+export const DUE_PER_TICK = 12, SENT_PER_TICK = 100;
 /** No look is started this long after the tick began: the tick's lease is 15 minutes (src/run/lease.ts). */
 export const DUE_TICK_MS = 10 * 60_000;
 
-/** Asks for a look at a page as it stands now; one asked before, of the page as it was, is let go of. */
-export async function askCheck(db: D1Database, page: string, now = Date.now()): Promise<void> {
-  await db.prepare("INSERT INTO page_checks (page_id, state, next_at, at) VALUES (?1, 'waiting', ?2, ?2) ON CONFLICT(page_id) DO UPDATE SET state = 'waiting', tries = 0, next_at = excluded.next_at, paid = 0, at = MAX(excluded.at, page_checks.at + 1)")
-    .bind(page, now).run();
+/** How long an upload's own look has to end after the upload was answered (a Worker is kept about 30 s past its answer), and when the queue takes it up if it has not. */
+export const OWN_MS = 40_000, TAKE_UP_S = 45;
+/** Files put one by one are looked at once, this long after the last. */
+export const PUT_S = 20;
+
+/** The ask one try answers: a page changed since has another. */
+interface Ask { at: number; tries: number; paid: number }
+
+/** Asks for a look at a page as it stands now, due in `wait` ms; one asked before, of the page as it was, is let go of, and a wish for the Lounge stays. */
+export async function askCheck(db: D1Database, page: string, o: { wait?: number; tries?: number; lounge?: boolean } = {}, now = Date.now()): Promise<Ask> {
+  const tries = o.tries ?? 0;
+  const r = await db.prepare("INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge) VALUES (?1, 'waiting', ?2, ?3, ?4, ?5, ?6) ON CONFLICT(page_id) DO UPDATE SET state = 'waiting', tries = excluded.tries, next_at = excluded.next_at, paid = excluded.paid, at = MAX(excluded.at, page_checks.at + 1), found = NULL, lounge = MAX(excluded.lounge, page_checks.lounge) RETURNING at")
+    .bind(page, tries, now + (o.wait ?? 0), tries ? 1 : 0, now, o.lounge ? 1 : 0).first<{ at: number }>();
+  return { at: r!.at, tries, paid: tries ? 1 : 0 };
+}
+
+/** Sends the queue's word, where there is a queue; the clock reads the rows either way. */
+export const sendLook = (env: ChecksEnv, page: string, delaySeconds: number): Promise<void> =>
+  Promise.resolve().then(() => env.LOOKS?.send({ look: page }, { delaySeconds })).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'looks.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
+
+/** A page whose change was played whole before it was kept: an ask of the page as it was is over, and a wish for the Lounge is granted. */
+export async function passedNow(db: D1Database, page: string, now = Date.now()): Promise<void> {
+  if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
+}
+/** The Lounge, where the page's maker asked for it: once, and never for a page gone since. */
+const grant = (db: D1Database, page: string, now: number) => db.batch([
+  db.prepare('UPDATE pages SET lounge_at = ?2 WHERE id = ?1 AND lounge_at IS NULL AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)').bind(page, now),
+  db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page),
+]);
+
+/**
+ * A page just kept, before its whole look is in. `rest` is the upload's own look, still going: it may end after the
+ * answer, and the queue takes the page up where it does not. With no `rest`, `seen` is what that look came to, unplayed.
+ */
+export async function keepLooking(env: ChecksEnv & { WAIT?: (p: Promise<unknown>) => void }, page: string, o: { seen: Played | null; rest: Promise<Played> | null; lounge?: boolean }): Promise<void> {
+  const ask = await askCheck(env.DB!, page, { tries: 1, wait: OWN_MS, lounge: o.lounge });
+  const end = async (seen: Played): Promise<void> => {
+    const went = await settle(env, page, ask, seen);
+    if (went.state === 'waiting' && went.next - Date.now() < 3600_000) await sendLook(env, page, Math.ceil((went.next - Date.now()) / 1000));
+  };
+  if (!o.rest) return o.seen ? end(o.seen) : undefined;
+  await sendLook(env, page, TAKE_UP_S);
+  env.WAIT?.(o.rest.then(end).catch((e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'page.look_rest', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }))));
 }
 
 /** What one try came to: the state it left and, still waiting, when it is tried next; `idle` where there was nothing to play (done, held by another try, or not due). */
@@ -42,41 +82,56 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   if (!db || !r2 || !env.CSIDE) return IDLE;
   // Taken for this try alone: the same page asked for twice at once is played once.
   const row = await db.prepare("UPDATE page_checks SET tries = tries + 1, next_at = ?2 WHERE page_id = ?1 AND state = 'waiting' AND next_at <= ?3 AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING tries, paid, at, (SELECT made_by FROM pages WHERE id = ?1) AS person")
-    .bind(page, now + HOLD_MS, now).first<{ tries: number; paid: number; at: number; person: string }>();
+    .bind(page, now + HOLD_MS, now).first<Ask & { person: string }>();
   if (!row) return IDLE;
-  /** Written only while the row is still this try's: a page changed as it was played has asked again. */
-  const settle = async (state: CheckState, next = now, paid = row.paid, tries = row.tries): Promise<boolean> =>
-    (await db.prepare('UPDATE page_checks SET state = ?, next_at = ?, paid = ?, tries = ? WHERE page_id = ? AND at = ? AND tries = ? RETURNING page_id').bind(state, next, paid, tries, page, row.at, row.tries).first()) !== null;
   const html = await (await r2.get(`pages/${page}/index.html`))?.text();
   if (!html) { await db.prepare('DELETE FROM page_checks WHERE page_id = ? AND at = ?').bind(page, row.at).run(); return IDLE; }
-  const seen = await played(env, row.person, html, await filesOf(r2, page), undefined, { paid: row.paid === 1 });
+  return settle(env, page, row, await played(env, row.person, html, await filesOf(r2, page), undefined, { paid: row.paid === 1 }));
+}
+
+/** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
+async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
+  const db = env.DB!, r2 = env.R2!, now = Date.now();
+  const write = async (state: CheckState, next: number, paid: number, tries: number): Promise<boolean> =>
+    (await db.prepare("UPDATE page_checks SET state = ?, next_at = ?, paid = ?, tries = ?, found = ? WHERE page_id = ? AND at = ? AND tries = ? AND state = 'waiting' RETURNING page_id")
+      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries).first()) !== null;
   // Its maker's day is spent: it waits for the next one, and this was no try.
   if (seen.over) {
     const next = (Math.floor(now / 86_400_000) + 1) * 86_400_000;
-    return (await settle('waiting', next, 0, row.tries - 1)) ? { state: 'waiting', next } : IDLE;
+    return (await write('waiting', next, 0, ask.tries - 1)) ? { state: 'waiting', next } : IDLE;
   }
-  const wait = RETRY_MS[row.tries - 1];
-  const state: CheckState = seen.faults.length ? 'failed' : seen.looked ? 'passed' : wait === undefined ? 'stuck' : 'waiting';
-  const next = Date.now() + (wait ?? 0);
-  if (!(await settle(state, next, 1))) return IDLE;
-  if (state === 'waiting') return { state, next };
-  await recordGate(db, page, seen.gates, now).catch(() => undefined);
-  await db.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(seen.looked ? null : 1, page).run();
+  // Played on the phone alone is played again for the other screens, and stands as it is once the tries are done.
+  const wait = RETRY_MS[ask.tries - 1], whole = seen.looked && !seen.partial;
+  const state: CheckState = seen.faults.length ? 'failed' : whole ? 'passed' : wait !== undefined ? 'waiting' : seen.looked ? 'passed' : 'stuck';
+  const next = now + (wait ?? 0);
+  if (!(await write(state, next, 1, ask.tries))) return IDLE;
   // The first screen this look shot is its cover, where it has none.
   if (seen.card && !(await db.prepare('SELECT cover FROM pages WHERE id = ?').bind(page).first<{ cover: string | null }>())?.cover) {
     await r2.put(`pages/${page}/assets/${COVER_NAME}`, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND cover IS NULL').bind(COVER_NAME, page).run();
   }
+  if (state === 'waiting') return { state, next };
+  await recordGate(db, page, seen.gates, now).catch(() => undefined);
+  await db.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(seen.looked ? null : 1, page).run();
+  if (state !== 'failed') await grant(db, page, now);
   return { state };
 }
 
-/** The clock's turn: the pages due, oldest first, as many as fit in its time. */
-export async function checksDue(env: ChecksEnv, n = DUE_PER_TICK, now = Date.now()): Promise<{ looked: string[]; left: number }> {
+interface Found { says: string[]; devices?: Devices }
+/** How a page's look stands, for its maker; null where it waits for none and none was asked. */
+export async function checkOf(db: D1Database, page: string): Promise<{ state: CheckState; lounge: boolean; next: number } & Found | null> {
+  const r = await db.prepare('SELECT state, next_at, found, lounge FROM page_checks WHERE page_id = ?').bind(page).first<{ state: CheckState; next_at: number; found: string | null; lounge: number }>();
+  return r ? { state: r.state, next: r.next_at, lounge: r.lounge === 1, ...(r.found ? JSON.parse(r.found) as Found : { says: [] }) } : null;
+}
+
+/** The clock's turn: the pages due, oldest first, handed to the queue; with none, played here, as many as fit in its time. */
+export async function checksDue(env: ChecksEnv, n = env.LOOKS ? SENT_PER_TICK : DUE_PER_TICK, now = Date.now()): Promise<{ looked: string[]; left: number }> {
   const out = { looked: [] as string[], left: 0 };
   if (!env.DB || !env.R2 || !env.CSIDE) return out;
   const rows = (await env.DB.prepare("SELECT c.page_id AS id FROM page_checks c JOIN pages p ON p.id = c.page_id WHERE c.state = 'waiting' AND c.next_at <= ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL ORDER BY c.next_at ASC LIMIT ?")
     .bind(now, n + 1).all<{ id: string }>()).results ?? [];
   out.left = Math.max(0, rows.length - n);
+  if (env.LOOKS) { for (const r of rows.slice(0, n)) await sendLook(env, r.id, 0); return out; }
   const until = Date.now() + DUE_TICK_MS;
   for (const [i, r] of rows.slice(0, n).entries()) {
     if (Date.now() > until) { out.left = rows.length - i; break; }

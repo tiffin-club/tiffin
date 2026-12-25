@@ -94,7 +94,7 @@ describe("an upload's cover is the first screen its check shot", () => {
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, cover, made_at, updated_at) VALUES ('pg_due', 'tr_1', 'g_1', 'Banff', NULL, 1, 1)").run();
     w.raw.prepare("INSERT INTO page_meta (page_id, source, at) VALUES ('pg_due', 'person', 1)").run();
     await w.R2.put('pages/pg_due/index.html', GOOD);
-    await askCheck(w.db, 'pg_due', 1);
+    await askCheck(w.db, 'pg_due', {}, 1);
     await checksDue({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE } as never, 4, 10);
     expect(cover(w, 'pg_due')).toBe(COVER_NAME);
     expect(w.kept.get(`pages/pg_due/assets/${COVER_NAME}`)).toEqual(bytes(PIC('Q')));

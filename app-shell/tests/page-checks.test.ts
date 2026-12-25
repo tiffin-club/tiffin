@@ -14,7 +14,7 @@ beforeEach(() => { vi.useFakeTimers({ now: T, toFake: ['Date'] }); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** A box that answers, throws what `errors` says on the phone, or is down; `during` runs as it plays the phone. */
-function box(o: { errors?: string[]; down?: boolean; during?: () => Promise<void>; ms?: number } = {}) {
+function box(o: { errors?: string[]; down?: boolean; during?: () => Promise<unknown>; ms?: number } = {}) {
   const n = { calls: 0 };
   const fetch = async (_u: string, init: { body: string }) => {
     n.calls++; pass(o.ms ?? 1000);
@@ -93,7 +93,7 @@ describe('a page that waits for its look', () => {
     const w = world(), id = await w.page();
     const b = box({ errors: ['old is not defined'], during: async () => { await updatePage({ DB: w.db, R2: w.R2, CSIDE: box().CSIDE } as never, 'g_1', id, { html: GOOD.replace('Front', 'New') }, fetch, 'person'); } });
     expect(await checkPage(w.env(b), id)).toEqual({ state: 'idle' });
-    expect(w.row(id)).toBeUndefined();
+    expect(w.row(id)!.state).toBe('passed');
     expect(JSON.parse(w.meta(id).gate!)).toMatchObject({ g2: 'pass' });
     // A file put in its place asks again: the row is the newer ask's.
     const two = await w.page('Two');
