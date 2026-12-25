@@ -39,7 +39,7 @@ import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
 import { shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
+import { alongTiffin, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close, Halt, More as Ellipsis } from './icons.js';
@@ -580,7 +580,7 @@ export function App(): JSX.Element {
     setLooked((s) => (s.has(id) ? s : new Set(s).add(id)));
     if (!tr || !hasChapters(many)) return;
     let live = true;
-    void chaptersIn(tr).then((s) => { if (!s) return; if (live) setWhole(s); setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id })); });
+    void chaptersIn(tr).then((s) => { if (!s) return; if (live) { setWhole(s); setFocused((f) => f && alongTiffin<PageInfo, Focused>(f, s.chapters)); } setLeft((l) => new Map(l).set(tr, { chapters: s.chapters, id })); });
     return () => { live = false; };
   // A link's work is on stage before the covers that say its tiffin has more.
   }, [focused !== null, page?.id, hasChapters(many)]);
