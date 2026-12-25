@@ -94,7 +94,8 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   }
   const visitor = person ? null : cookieOf(request, VISITOR) ?? newVisitor();
   const reporter = person ? person.id : 'v:' + visitor;
-  const net = await networkOf(request);
+  // A network's day is its visitors': many people share one address, and what they send never keeps a signed-in person from reporting.
+  const net = person ? null : await networkOf(request);
   if ((await count(db, 'report:' + reporter)) > REPORTS_A_DAY || (net && (await count(db, 'reportnet:' + net)) > REPORTS_A_NETWORK)) return json({ error: 'REPORT_LIMIT' }, 429);
   const note = clean(b.note, NOTE_MAX) || null;
   await db.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, reporter, reason, note, Date.now()).run();
