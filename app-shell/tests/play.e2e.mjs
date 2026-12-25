@@ -90,6 +90,11 @@ try {
     if (!at.whole || at.rail || at.focus) fail('the reel opened as ' + JSON.stringify(at));
     await pg.locator('.reel .leaf[data-rel="0"] .card-live[data-drawn]').waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the reel\'s work does not play'));
   };
+  /** The page itself, as it plays, to the screen's every edge: on the home screen the window is reported shorter than it is. */
+  const fills = async (pg, when) => {
+    const at = await pg.evaluate(() => { const f = (document.querySelector('.card-live[data-focus]') ?? document.querySelector('.reel .leaf[data-rel="0"] .card-live')).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return [f, a].map((r) => [r.x, r.y, r.width, r.height].map(Math.round).join()); });
+    if (at[0] !== at[1]) fail(`${when} the page is ${at[0]} on a screen of ${at[1]}`);
+  };
   await reel(app);
   {
     const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
@@ -342,8 +347,9 @@ try {
   // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
   const b0 = await band();
   if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
-  await reel(ph); await press(ph, FIRST, 1000);
+  await reel(ph); await fills(ph, 'on the home screen, in the reel,'); await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
+  await fills(ph, 'on the home screen, in Focus,');
   const b1 = await band();
   if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
   await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }

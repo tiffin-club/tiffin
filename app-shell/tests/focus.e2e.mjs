@@ -364,6 +364,11 @@ try {
   await app.waitForTimeout(1000);
   await sweep([386, mid[1]], [120, mid[1]]); await named('pg_first', 'a sweep from the right edge');
   if (!(await focused())) fail('a turn led out of focus');
+  // Entered by a link there is no reel under it: the way out is the grid, with that work in sight.
+  await app.goto(BASE + '/?p=pg_first'); await app.locator(FOCUSED).waitFor({ timeout: 10000 }).catch(() => fail('a link did not open its work in Focus')); await app.waitForTimeout(900);
+  await reveal(); await app.locator('.focus-exit').click(); await app.waitForTimeout(1200);
+  const linked = await app.evaluate(() => ({ focus: document.querySelector('.app').hasAttribute('data-focus'), reel: Boolean(document.querySelector('.reel')), sight: [...document.querySelectorAll('.work .card[data-page="pg_first"]')].some((c) => { const r = c.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }) }));
+  if (linked.focus || linked.reel || !linked.sight || !(await headerShown())) fail(`out of a link's work: ${JSON.stringify(linked)}`);
   await ctx.close();
 
   // 5. The marks fit on the simulated iPhone classes, in light and dark. The Lounge's page (the tallest rail: comments and a fork too): its card's

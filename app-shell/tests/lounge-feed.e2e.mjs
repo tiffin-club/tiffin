@@ -158,6 +158,14 @@ async function run(W, H, look) {
   if (await app.locator('.rail').count() || !rows.some((r) => /^Like/.test(r)) || !rows.includes('Share') || !rows.includes('Favorite')) fail(`the menu of the second work: ${rows.join(', ')}`);
   await app.keyboard.press('Escape'); await sleep(400);
   if (await app.locator('.more-menu').count()) fail('Escape did not close the menu');
+  // Signed out, its Like asks for one sign-in in the menu's place, and its Comments open; each is left by one Escape, to the grid.
+  for (const [row, up] of [[/^Like/, '.like-sign'], [/^Comments/, '.comments']]) {
+    await dots.click(); await sleep(400); await app.locator('.more-menu .row').filter({ hasText: row }).click(); await sleep(800);
+    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.more-menu:not(.like-sign)')) }), up);
+    if (!over.up || over.menu) fail(`${row} in the menu led to ${JSON.stringify(over)}`);
+    await app.keyboard.press('Escape'); await app.locator(up).waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail(`Escape did not close ${up}`));
+    if (await reel() || !(await app.locator('.header .tabs').isVisible())) fail(`Escape over ${up} did not lead to the grid`);
+  }
   await ctx.close();
 }
 

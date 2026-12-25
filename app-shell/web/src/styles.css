@@ -1373,6 +1373,8 @@ body[data-player-full] { overflow: hidden; }
 .reel { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--deep); transform-origin: 0 0; }
 .reel .slot { position: absolute; inset: 0; display: block; background: var(--tint); }
 .reel .card { border-radius: 0; touch-action: none; }
+/* The slot is the whole screen; on the home screen the window is reported shorter than it is, and 100dvh with it. */
+.reel .card-live { height: 100%; }
 .reel .leaves:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: -4px; }
 .reel :is(.leaf:not([data-rel="0"]) .still-on) { display: none; }
 .slot:has(> .card-live[data-drawn]) > .still-on { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
