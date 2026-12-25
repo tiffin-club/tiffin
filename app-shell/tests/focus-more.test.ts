@@ -15,7 +15,7 @@ describe('the ⋯ beside Focus’s ✕', () => {
   });
   it('is there only while the rail is away: hidden by default, faint when the chrome is off or a rail over words waits for a tap', () => {
     expect(css).toMatch(/^\.focus-more \{[^}]*width: 44px; height: 44px;[^}]*opacity: 0; visibility: hidden; pointer-events: none;/m);
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-more\[data-on\], \.app\[data-focus\]:not\(\[data-called\]\):has\(\.rail\[data-over\]\) \.focus-more\[data-on\] \{ opacity: \.5; visibility: visible; pointer-events: auto;/);
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-more\[data-on\], \.app\[data-focus\]:not\(\[data-called\]\):has\(\.rail\[data-over\]\):not\(:has\(\.place:not\(\[data-short='none'\]\)\)\) \.focus-more\[data-on\] \{ opacity: \.5; visibility: visible; pointer-events: auto;/);
   });
   it('stands beside the ✕, and goes with it under the pause menu, the More menu and a scene below', () => {
     expect(css).toMatch(/^\.focus-more \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 20px\); left: calc\(max\(12px, calc\(env\(safe-area-inset-left\) \+ 4px\)\) \+ 48px\);/m);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
-import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
+import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
 import { sentTo } from './box.js';
@@ -13,12 +13,13 @@ const FLAT = '/9j/' + 'A'.repeat(3600);
 const T = 1_800_000_000_000;
 
 function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
-  const keys = new Map<string, Uint8Array>();
-  const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: { contentType: k.endsWith('.png') ? 'image/png' : undefined } }; };
+  const keys = new Map<string, Uint8Array>(), told = new Map<string, Record<string, string>>();
+  const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: { contentType: k.endsWith('.png') ? 'image/png' : undefined }, customMetadata: told.get(k) }; };
   return {
     keys,
     get: async (k: string) => (keys.has(k) ? obj(k) : null),
-    put: async (k: string, v: string | Uint8Array) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); },
+    head: async (k: string) => (keys.has(k) ? obj(k) : null),
+    put: async (k: string, v: string | Uint8Array, o?: { customMetadata?: Record<string, string> }) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); if (o?.customMetadata) told.set(k, o.customMetadata); else told.delete(k); },
     delete: async (k: string) => { keys.delete(k); },
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }),
   } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
@@ -249,5 +250,37 @@ describe('the covers clock', () => {
     expect(COVERS_PER_TICK).toBeGreaterThanOrEqual(30);
     // A tick still ends inside the lease that keeps two ticks from running at once (src/run/lease.ts): 30 s a page at most.
     expect(COVERS_PER_TICK * 30_000).toBeLessThanOrEqual(15 * 60_000);
+  });
+});
+
+// Owner 12-25: a page in Focus has the whole width. A picture shot before stood beside the rail's strip, and would widen as the page opens.
+describe('a picture shot beside the rail\'s strip is shot once more, at the whole width', () => {
+  const old = (w: ReturnType<typeof world>, id: string, reads: boolean) => {
+    w.page(id, COVER_NAME);
+    void w.r2.put(`pages/${id}/index.html`, `<html><head><style>${reads ? 'main{padding-right:var(--tf-safe-right,0px)}' : ''}</style></head><body><b>${id}</b></body></html>`);
+    void w.r2.put(`pages/${id}/assets/${COVER_NAME}`, 'narrow');
+  };
+  const kept = (w: ReturnType<typeof world>, id: string) => w.r2.keys.get(`pages/${id}/assets/${COVER_NAME}`)!.length;
+
+  it('only where the page reads that edge, and once', async () => {
+    const w = world(), e = eyes(), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_reads', true); old(w, 'pg_not', false); w.page('pg_theirs', 'cover.jpg');
+    expect(await widen(env, T)).toEqual({ shot: ['pg_reads'], failed: [], left: 0 });
+    expect(kept(w, 'pg_reads')).toBeGreaterThan(1000); expect(kept(w, 'pg_not')).toBe('narrow'.length);
+    expect(e.asked[0]!.html).toContain('--tf-safe-right:0px');
+    expect((await widen(env, T + 1)).shot).toEqual([]); expect(e.asked).toHaveLength(1);
+  });
+  it('never one shot at the whole width already', async () => {
+    const w = world(), e = eyes(), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_new', true); w.raw.prepare("UPDATE pages SET cover = NULL WHERE id = 'pg_new'").run();
+    expect((await coverMissing(env, 12, T)).shot).toEqual(['pg_new']);
+    expect((await widen(env, T)).shot).toEqual([]); expect(e.asked).toHaveLength(1);
+  });
+  it('and where the shot fails the picture it had stays', async () => {
+    const w = world(), e = eyes(['pg_heavy']), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_heavy', true);
+    expect(await widen(env, T)).toEqual({ shot: [], failed: ['pg_heavy'], left: 0 });
+    expect(kept(w, 'pg_heavy')).toBe('narrow'.length); expect(w.cover('pg_heavy')).toBe(COVER_NAME);
+    expect((await widen(env, T + 1)).failed).toEqual([]);
   });
 });

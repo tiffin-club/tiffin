@@ -3,7 +3,7 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
-import { COVER_NAME, coverNow, putFront, shotByTiffin } from './covers.js';
+import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
@@ -611,7 +611,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The card's picture where the maker gave none: the first screen the check just shot, kept now with the page (critic.ts
   // coverOf). No box is woken again for it: a page the check shot blank (3D with no GPU) is left to the clock (covers.ts).
   const pic = cover ?? (card ? COVER_NAME : null);
-  if (pic !== cover) await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(card!), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
+  if (pic !== cover) await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(card!), (c) => c.charCodeAt(0)), FRONT_AS);
   await Promise.all([
     ...assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),

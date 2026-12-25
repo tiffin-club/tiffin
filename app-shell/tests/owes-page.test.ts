@@ -32,6 +32,10 @@ describe('the rail that could only stand on the page\'s own controls', () => {
     expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\);/);
     expect(app).toMatch(/useEffect\(\(\) => \{ setCalled\(false\); \}, \[focus, page\?\.tr\]\)/);
     expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.rail\[data-over\]:not\(:focus-within\) \{ opacity: 0; pointer-events: none; \}/);
+    // The pause button too (owner 12-25: the page has the whole width, so its top right corner may hold the page's words).
+    expect(read('web/src/Pages.tsx')).toMatch(/halt\.style\.setProperty\('--pause-down', to\.down \+ 'px'\); halt\.toggleAttribute\('data-over', to\.over\);/);
+    expect(read('web/src/styles.css')).toMatch(/^\.focus-pause \{[^}]*translate: 0 var\(--pause-down, 0px\);/m);
+    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.focus-pause\[data-over\]:not\(:focus-visible\) \{ opacity: 0; pointer-events: none; \}/);
   });
 });
 

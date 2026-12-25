@@ -37,18 +37,20 @@ export const COVER_NAME = 'tiffin-front.jpg';
 /** The names tiffin's covers had before: with no box (look-front), then at 6 s, the back of a page that tells on (front-focus,
  *  KINETIC ZERO). Shot again, a few a tick. A name an uploader chose is never one of them. */
 export const OLD_COVERS = ['look-front.jpg', 'front-focus.jpg'] as const;
+/** How a front is kept, with the box it was shot in: the whole width (FOCUS_BOX), which one from before does not say (widen). */
+export const FRONT_AS = { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { box: 'wide' } };
 /** Puts a front tiffin shot as the page's cover. The one a dark phone was shown is of the screen before, so it goes: the clock
  *  shoots it again where it does (dark.ts), and this one answers for both until then. */
 export const putFront = async (r2: R2Bucket, id: string, front: Uint8Array): Promise<void> => {
-  await Promise.all([r2.put(`pages/${id}/assets/${COVER_NAME}`, front, { httpMetadata: { contentType: 'image/jpeg' } }), r2.delete(`pages/${id}/assets/${DARK_NAME}`)]);
+  await Promise.all([r2.put(`pages/${id}/assets/${COVER_NAME}`, front, FRONT_AS), r2.delete(`pages/${id}/assets/${DARK_NAME}`)]);
 };
 /** A cover tiffin shot (or none yet): shot again when the page's first screen changes; any other name is the uploader's and stays. */
 export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
- * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the rail on the right, the
- * way out at the foot on the left and the air above it (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
+ * The box Focus tells a page on a phone (web/src/Pages.tsx measure): the island at the top, the way
+ * out at the foot on the left and the air above it, and the whole width (owner 12-20: "왜 화면이 전채에서 작아지는가": the card and Focus must be the same work).
  */
-export const FOCUS_BOX = { top: 59, right: 56, bottom: 110, left: 0 } as const;
+export const FOCUS_BOX = { top: 59, right: 0, bottom: 110, left: 0 } as const;
 /** A page's html, told the Focus box from its first frame, as the bridge tells it in the app. */
 export function inFocusBox(html: string): string {
   const b = FOCUS_BOX, css = `<style data-tiffin="box">:root{--tf-safe-top:${b.top}px;--tf-safe-right:${b.right}px;--tf-safe-bottom:${b.bottom}px;--tf-safe-left:${b.left}px;--tf-top:${b.top}px}</style>`;
@@ -154,6 +156,38 @@ export async function firstMissing(env: CoversEnv, at = Date.now()): Promise<Cov
     await db.prepare("UPDATE page_versions SET shot = '' WHERE page_id = ? AND version = ?").bind(id, first.version).run();
     done.failed.push(id);
     return done;
+  }
+  return done;
+}
+
+/** Pages looked at in one tick by `widen`, and shot. */
+const WIDEN_LOOKED = 60, WIDEN_SHOT = 10;
+/**
+ * A picture shot while Focus kept the rail's strip clear is shot once more, so the page opens in its picture's very place: only
+ * where the page itself reads that edge (the rest stand the same in both), and once. Where the shot fails its picture stays.
+ */
+export async function widen(env: CoversEnv, at = Date.now()): Promise<Covered> {
+  const done: Covered = { shot: [], failed: [], left: 0 };
+  if (!env.CSIDE || !env.DB || !env.R2) return done;
+  const db = env.DB, r2 = env.R2, seen = (id: string, s = FOREVER_S): Promise<void> => hold(db, 'wide:' + id, 1, s, at);
+  const rows = (await db.prepare(`SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE p.cover = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND COALESCE(pe.email, '') NOT LIKE ?
+      AND NOT EXISTS (SELECT 1 FROM held h WHERE h.key = 'wide:' || p.id AND h.expires_at > ?) ORDER BY p.updated_at DESC LIMIT ?`)
+    .bind(COVER_NAME, '%@' + TEST_DOMAIN, at, WIDEN_LOOKED).all<{ id: string }>()).results ?? [];
+  for (const { id } of rows) {
+    if (done.shot.length >= WIDEN_SHOT) break;
+    const wide = (await r2.head(`pages/${id}/assets/${COVER_NAME}`))?.customMetadata?.box === FRONT_AS.customMetadata.box;
+    const html = wide ? undefined : await (await r2.get(`pages/${id}/index.html`))?.text();
+    if (!html?.includes('--tf-safe-right')) { await seen(id); continue; }
+    let front: string | null = null;
+    try { front = await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS); } catch (e) {
+      // The box did not answer, or not in time: the page waits a day, so it never stands before the others tick after tick.
+      done.down = (e as Error).message; done.failed.push(id); await seen(id, SLOW_S);
+      return done;
+    }
+    await seen(id);
+    if (!front) { done.failed.push(id); return done; }
+    await putFront(r2, id, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)));
+    done.shot.push(id);
   }
   return done;
 }

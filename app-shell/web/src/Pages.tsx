@@ -5,7 +5,7 @@ import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.j
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
-import { boxOf, FOOT_AIR, footAt, footClear, railAt, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
+import { boxOf, FOOT_AIR, footAt, footClear, pauseAt, railAt, safeQuery, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
 import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
@@ -309,8 +309,7 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     localStorage.setItem(HERE, at); setHere(at);
   }, () => undefined, { maximumAge: 30 * 60_000, timeout: 15_000 });
   // The box the page keeps its controls in (safe.ts boxOf): the page runs under the whole screen, and the box is what the app
-  // draws over it now, measured (the header, the rail, the foot, the tiffins; in focus the one button back; stepped back, what
-  // is left). A page loads told the box of the mode it lands in (?tfsafe=); every later change goes by message, since a changed
+  // draws over it now, measured (the header, the rail, the foot, the tiffins; in focus the one button back). A page loads told the box of the mode it lands in (?tfsafe=); every later change goes by message, since a changed
   // address would load it again.
   const [insets] = useState(deviceInsets);
   const measure = (): Safe | null => {
@@ -326,8 +325,9 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
-    // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only, so the page keeps its width.
-    if (focusRef.current) { add(app.querySelector('.focus-exit'), 'bottom', FOOT_AIR); add(app.querySelector('.rail')); }
+    // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only. The rail comes over the page and goes, so it
+    // takes no width, there or away (owner 12-25): it stands clear of the page's words by itself (safe.ts railAt), and the page never moves for it.
+    if (focusRef.current) add(app.querySelector('.focus-exit'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.width, at.height, focusRef.current ? insets : { ...insets, top: 0 });
@@ -347,6 +347,11 @@ export function Pages({ axis, pages, at, onAt, covered, paused = false, looked =
     // Not even so: it waits for the tap, as the rail does.
     if (place?.hasAttribute('data-short') && !footClear([stand()[foot.indexOf(place)]!], [up[foot.indexOf(place)]!], words)) place.setAttribute('data-short', 'none');
     foot.forEach((e, i) => { e.style.setProperty('--foot-up', up[i] + 'px'); if (e.classList.contains('focus-exit')) more?.style.setProperty('--foot-up', up[i] + 'px'); });
+    const halt = app.querySelector<HTMLElement>('.focus-pause');
+    if (halt) {
+      const to = pauseAt({ x: halt.offsetLeft, y: halt.offsetTop, w: halt.offsetWidth, h: halt.offsetHeight }, words);
+      halt.style.setProperty('--pause-down', to.down + 'px'); halt.toggleAttribute('data-over', to.over);
+    }
     const rail = app.querySelector<HTMLElement>('.rail');
     if (!rail) return;
     const to = railAt({ x: rail.offsetLeft, y: rail.offsetTop, w: rail.offsetWidth, h: rail.offsetHeight }, words);

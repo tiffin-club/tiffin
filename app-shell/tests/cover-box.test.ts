@@ -7,9 +7,12 @@ import { FOCUS_BOX, inFocusBox, shotByTiffin } from '../src/page/covers.js';
  * item 5: "썸네일은 업로드 때 첫 화면을 찍어 만듭니다").
  */
 describe('the card\'s picture', () => {
-  it('is shot told the Focus box: island on top, the rail on the right, the way out at the foot', () => {
-    expect(FOCUS_BOX).toEqual({ top: 59, right: 56, bottom: 110, left: 0 });
-    expect(inFocusBox('<html><head><title>x</title></head></html>')).toMatch(/^<html><head><style data-tiffin="box">:root\{--tf-safe-top:59px;--tf-safe-right:56px;--tf-safe-bottom:110px;--tf-safe-left:0px;--tf-top:59px\}<\/style><title>/);
+  it('is shot told the Focus box: island on top, the way out at the foot, and the whole width', () => {
+    expect(FOCUS_BOX).toEqual({ top: 59, right: 0, bottom: 110, left: 0 });
+    expect(inFocusBox('<html><head><title>x</title></head></html>')).toMatch(/^<html><head><style data-tiffin="box">:root\{--tf-safe-top:59px;--tf-safe-right:0px;--tf-safe-bottom:110px;--tf-safe-left:0px;--tf-top:59px\}<\/style><title>/);
+  });
+  it('and a card of Mine that plays is told the same box as its picture', () => {
+    expect(readFileSync(new URL('../web/src/Preview.tsx', import.meta.url), 'utf8')).toContain(`const SHOT_BOX = { top: ${FOCUS_BOX.top}, right: ${FOCUS_BOX.right}, bottom: ${FOCUS_BOX.bottom}, left: ${FOCUS_BOX.left} };`);
   });
   it('is the shot the upload check took, or shot right after upload where no check played it, and older covers are shot again in the box', () => {
     expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && !asks && wait && env\.CSIDE\) wait\(coverNow\(/);
