@@ -106,10 +106,10 @@ describe('every played page', () => {
 
   it('through playable(), which every uploaded page plays through', async () => {
     const { playable } = await import('../src/page/bundle.js');
-    const R2 = { get: async (k: string) => (k.endsWith('index.html') ? { text: async () => '<html><head><script>x()</script></head><body></body></html>' } : null) };
+    const R2 = { get: async (k: string) => (k.endsWith('index.html') ? { text: async () => '<html><head><script>itsOwnScript()</script></head><body></body></html>' } : null) };
     const DB = { prepare: () => ({ bind: () => ({ first: async () => null }) }) };
     const shown = await playable({ DB, R2 } as never, 'pg_x', null, '/play/pg_x/');
     expect(shown!.html).toContain(WORKERS_CLIENT);
-    expect(shown!.html.indexOf(WORKERS_CLIENT)).toBeLessThan(shown!.html.indexOf('x()'));
+    expect(shown!.html.indexOf(WORKERS_CLIENT)).toBeLessThan(shown!.html.indexOf('itsOwnScript()'));
   });
 });

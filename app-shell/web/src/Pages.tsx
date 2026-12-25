@@ -362,7 +362,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const halt = app.querySelector<HTMLElement>('.focus-pause'), lit = app.querySelector<HTMLElement>('.phone-lit');
     if (halt) {
       const x = lit?.offsetLeft ?? halt.offsetLeft, to = pauseAt({ x, y: halt.offsetTop, w: halt.offsetLeft + halt.offsetWidth - x, h: halt.offsetHeight }, words);
-      for (const e of [halt, lit]) e?.style.setProperty('--pause-down', to.down + 'px'); halt.toggleAttribute('data-over', to.over);
+      halt.style.setProperty('--pause-down', to.down + 'px'); halt.toggleAttribute('data-over', to.over);
+      lit?.style.setProperty('--pause-down', to.down + 'px');
     }
     const rail = app.querySelector<HTMLElement>('.rail');
     if (!rail) return;
