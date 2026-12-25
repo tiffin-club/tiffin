@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { missesTick, keepMiss, MISSES_A_DAY, MISSES_DAYS, reasonOf } from '../src/connector/misses.js';
+import { profile } from '../src/account/profile.js';
+import { keepMiss, missesTick, MISSES_A_DAY, MISSES_DAYS, noteOf, noting, reasonOf } from '../src/connector/misses.js';
 import { finishWith, mayStill, mcp, SAID as WORDS } from '../src/connector/mcp.js';
-import { noteOf, noting } from '../src/connector/misses.js';
 import { switchApp } from '../src/connector/oauth.js';
 import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';
@@ -142,8 +141,14 @@ describe('how many are kept', () => {
     await missesTick({ DB: w.db }, now);
     expect(w.rows().map((r) => r.at)).toEqual([now - DAY]);
   });
-  it('goes with the account', () => {
-    expect(readFileSync(new URL('../src/account/profile.ts', import.meta.url), 'utf8')).toMatch(/'upload_misses'[^\n]*DELETE FROM \$\{t\} WHERE person_id = \?/);
+  it('goes with the account', async () => {
+    const w = await world();
+    w.raw.prepare("INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, 'p1', ?)").run(await sha('session-token-p1'), Date.now() + HOUR);
+    await keepMiss(w.env, { person: 'p1', tool: 'put_url', reason: 'TOO_MANY' });
+    await keepMiss(w.env, { person: 'p2', tool: 'put_url', reason: 'TOO_MANY' });
+    const r = await profile(new Request(ORIGIN + '/api/delete', { method: 'POST', headers: { cookie: 'tf_sess=session-token-p1', 'x-tiffin': '1', 'content-type': 'application/json' }, body: '{}' }), { DB: w.db });
+    expect(r!.status).toBe(200);
+    expect(w.rows().map((x) => x.person_id)).toEqual(['p2']);
   });
 });
 

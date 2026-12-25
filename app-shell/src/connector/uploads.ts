@@ -159,23 +159,23 @@ export async function putUpload(request: Request, r2: R2Bucket, id: string, now 
   // The app's hand, and the app is gone or off: no file is read. Disconnected for good, the upload is let go with it;
   // switched off, it waits out its day, for the person may switch the app back on.
   const still = await lets(may, person, up.meta), sent = Number(request.headers.get('content-length') ?? 0);
-  const not = async (reason: string, size?: number): Promise<void> => note?.(person, up.meta.app, reason, size);
+  const refused = async (reason: string, size?: number): Promise<void> => note?.(person, up.meta.app, reason, size);
   if (still !== 'may') {
-    await not('APP_NOT_CONNECTED', sent || undefined);
+    await refused('APP_NOT_CONNECTED', sent || undefined);
     if (still === 'gone') await dropUploads(r2, person, [id]);
     return Response.json(NOT_CONNECTED, { status: 403 });
   }
   // By the upload, not the address: one page's many files may come from one sandbox, and many people's sandboxes share one.
-  if (limit && !(await limit.limit({ key: id })).success) { await not('TOO_MANY', sent || undefined); return Response.json({ error: 'TOO_MANY' }, { status: 429, headers: { 'retry-after': '60' } }); }
+  if (limit && !(await limit.limit({ key: id })).success) { await refused('TOO_MANY', sent || undefined); return Response.json({ error: 'TOO_MANY' }, { status: 429, headers: { 'retry-after': '60' } }); }
   // The person's own browser sends it (src/connector/drop.ts): one file at a time, its call made apart from this request.
   const drop = request.headers.get('x-tiffin-drop') === '1';
   if (drop && (await wentOf(r2, id, key, now))?.state === 'playing') return Response.json({ upload_id: id, state: 'playing' });
   const max = maxOf(up.meta.kind);
-  if (sent > max) { await not('UPLOAD_TOO_BIG', sent); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
+  if (sent > max) { await refused('UPLOAD_TOO_BIG', sent); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
   // A body that says no length (curl -T -) is read no further than the most it may be.
   const { bytes, whole } = await readUpTo(request, max);
-  if (!whole) { await not('UPLOAD_TOO_BIG'); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
-  if (!bytes.length) { await not('UPLOAD_EMPTY', 0); return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 }); }
+  if (!whole) { await refused('UPLOAD_TOO_BIG'); return Response.json({ error: 'UPLOAD_TOO_BIG', max, fix: COMPRESS }, { status: 413 }); }
+  if (!bytes.length) { await refused('UPLOAD_EMPTY', 0); return Response.json({ error: 'UPLOAD_EMPTY' }, { status: 400 }); }
   const prefix = ROOT(person) + id + '/';
   const parts = (await keys(r2, prefix)).filter((o) => PART.test(o.key)).map((o) => o.key);
   for (let i = 0; i < parts.length; i += 1000) await r2.delete(parts.slice(i, i + 1000));
