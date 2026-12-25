@@ -72,10 +72,17 @@ const holdThen = async (db: D1Database, device: string, then: string | null): Pr
 };
 
 /**
+ * Someone with one Google account is signed in with no list to choose from (owner 2026-12-25). After signing out, a sign-in
+ * that did not finish, or an account not let in, the next one from this browser shows the list: they may want another.
+ */
+const chooseNext = (db: D1Database, device: string): Promise<void> => hold(db, 'choose:' + device, true, SESSION_S);
+
+/**
  * A sign-in on the way somewhere that does not finish comes back there, saying why (a page, owner 12-18; an AI app's request
  * or the doctor, 12-24), never to the app's front. The address is left held, for a second try.
  */
 const unfinished = async (db: D1Database, env: AccountEnv, device: string | null, query: string): Promise<Response> => {
+  if (device) await chooseNext(db, device);
   const then = device ? await held<string>(db, 'then:' + device) : null;
   return then && THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}${then.includes('?') ? '&' : '?'}${query}`, 'cache-control': 'no-store' } }) : back(env, query);
 };
@@ -159,7 +166,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     await holdThen(db, device, url.searchParams.get('then'));
     const state = randomId(24), nonce = randomId(24), verifier = randomId(48);
     await hold(db, 'oauth:' + state, { verifier, nonce, device } satisfies Pending, OAUTH_S);
-    const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier) }), 'cache-control': 'no-store' });
+    const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier), choose: (await take(db, 'choose:' + device)) !== null }), 'cache-control': 'no-store' });
     for (const c of minted) h.append('set-cookie', c);
     return new Response(null, { status: 302, headers: h });
   }
@@ -251,6 +258,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/logout' && request.method === 'POST') {
     const token = cookieOf(request, SESS);
     if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(token)).run();
+    if (had) await chooseNext(db, had);
     return json({ ok: true }, 200, [bake(SESS, '', 0)]);
   }
   return json({ error: 'NOT_FOUND' }, 404);
@@ -273,6 +281,7 @@ async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, dev
   // Who signs in to a twin is the owner's list, or asked and was let in.
   if (!(await letsIn(db, env, claims.email))) {
     // Where they were going stays held (then:), so once approved the same way in lands there.
+    await chooseNext(db, device);
     await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, ASK_S);
     return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/auth/invite`, 'cache-control': 'no-store' } });
   }
