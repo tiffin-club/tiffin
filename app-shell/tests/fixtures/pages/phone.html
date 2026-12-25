@@ -9,16 +9,18 @@
   html, body { margin: 0; height: 100%; background: #14261F; color: #F7F5EF; font: 16px system-ui; overflow: hidden; touch-action: none; }
   #lamp { position: absolute; left: 50%; top: 40%; width: 120px; height: 120px; margin: -60px; border-radius: 60px; background: #2A4438; }
   #lamp[data-on] { background: #FFE3B0; }
+  #seen { position: absolute; left: 50%; top: 40%; width: 112px; height: 112px; margin: -56px; border-radius: 56px; object-fit: cover; }
+  #see, #hear { bottom: calc(max(24px, var(--tf-safe-bottom, 150px)) + 144px); } #see { left: 24px; } #hear { right: 24px; }
   button { position: absolute; bottom: max(24px, var(--tf-safe-bottom, 150px)); width: 120px; height: 56px; border: 0; border-radius: 28px; background: #F7F5EF; color: #14261F; font: 600 17px system-ui; }
   #share { left: 24px; } #copy { right: 24px; }
   #near, #exact { bottom: calc(max(24px, var(--tf-safe-bottom, 150px)) + 72px); } #near { left: 24px; } #exact { right: 24px; }
 </style>
 </head>
 <body>
-<div id="lamp"></div><button id="share" type="button">Share</button><button id="copy" type="button">Copy</button><button id="near" type="button">Near me</button><button id="exact" type="button">Walk</button>
+<div id="lamp"></div><video id="seen" muted playsinline></video><button id="see" type="button">Mirror</button><button id="hear" type="button">Blow</button><button id="share" type="button">Share</button><button id="copy" type="button">Copy</button><button id="near" type="button">Near me</button><button id="exact" type="button">Walk</button>
 <script>
   // As pages out there have it: the browser's own names, asked for where the page is told they are there.
-  window.__has = {}; ['wakeLock', 'sensors', 'share', 'clipboard', 'geolocation', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
+  window.__has = {}; ['wakeLock', 'sensors', 'share', 'clipboard', 'geolocation', 'camera', 'microphone', 'bluetooth'].forEach(function (n) { __has[n] = tiffin.supports(n); });
   var lamp = document.getElementById('lamp');
   if (tiffin.supports('wakeLock')) navigator.wakeLock.request('screen').then(function (s) {
     window.__lock = s; lamp.dataset.on = '';
@@ -39,6 +41,17 @@
   window.__at = [];
   function where(exact) { return function () { navigator.geolocation.watchPosition(function (p) { __at.push([p.coords.latitude, p.coords.longitude, p.coords.accuracy]); }, function (e) { __at.push(e.code); }, { enableHighAccuracy: exact }); }; }
   document.getElementById('near').onclick = where(false); document.getElementById('exact').onclick = where(true);
+  // A mirror, and a lamp a breath makes larger.
+  document.getElementById('see').onclick = function () {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }).then(function (s) {
+      var v = document.getElementById('seen'), t = s.getVideoTracks()[0]; window.__track = t; v.srcObject = s; v.play();
+      t.addEventListener('ended', function () { v.srcObject = null; });
+    }, function (e) { window.__said = 'see ' + e.name; });
+  };
+  document.getElementById('hear').onclick = function () {
+    window.__loud = 0;
+    tiffin.hear(function (h) { window.__heard = h; if (h) { __loud = Math.max(__loud, h.level); lamp.style.transform = 'scale(' + (1 + h.level) + ')'; } });
+  };
 </script>
 </body>
 </html>

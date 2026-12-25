@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SILENT, SOUND_CLIENT, withSound } from '../src/play/sound.js';
-import { pageSound } from '../web/src/sound/session.js';
+import { pageHears, pageSound } from '../web/src/sound/session.js';
 
 /*
  * A page's own sound on an iPhone (2026-12-21). iOS mutes Web Audio with the ring/silent switch, and not <audio>/<video>.
@@ -143,6 +143,8 @@ describe('the app, while the page on stage sounds', () => {
     pageSound(false, nav);
     expect((nav as unknown as { audioSession: { type: string } }).audioSession.type).toBe('auto');
     expect(() => pageSound(true, {} as Navigator)).not.toThrow();
+    // While the page hears the microphone it does both, whatever it sounds meanwhile, and what it was before after.
+    const type = () => (nav as unknown as { audioSession: { type: string } }).audioSession.type; pageSound(false, nav); pageHears(true, nav); pageSound(true, nav); expect(type()).toBe('play-and-record'); pageHears(true, nav); pageHears(false, nav); expect(type()).toBe('play-and-record'); pageHears(false, nav); expect(type()).toBe('playback'); pageSound(false, nav);
   });
 
   it('hears it only from the page on stage, and lets go as the stage changes', () => {

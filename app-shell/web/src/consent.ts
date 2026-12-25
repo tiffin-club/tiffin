@@ -2,7 +2,7 @@
  * What a person let a page have of the phone, page by page. A yes is for the page as it was when they said it: a new version
  * asks again. A yes to where they are is kept on this device; any other yes, and every no, lasts till the app is closed.
  */
-export type Asked = 'near' | 'exact';
+export type Asked = 'near' | 'exact' | 'camera' | 'mic';
 /** The page that asks: `v` is the version its frame plays; without one nothing is kept past the app. */
 export type Who = { id: string; v: string | null };
 type Kept = Record<string, { v: string; yes: string[] }>;

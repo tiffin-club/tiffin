@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { FRAME } from '../src/connector/frame.js';
 import { answers } from '../web/src/consent.js';
+import { BANDS, heardOf, type Heard } from '../web/src/heard.js';
 import { phoneRelay, type Phone, type Shown } from '../web/src/phone.js';
 import { PICTURES_BYTES, PICTURES_MAX, WORDS_MAX, type Shared } from '../web/src/share.js';
 
@@ -14,7 +15,7 @@ const LINK = 'https://app.tiffin.club/?p=pg_a';
 const soon = () => new Promise((r) => setTimeout(r));
 const disk = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 /** A phone whose screen locks are counted. `lock`: what the browser says to each ask. */
-function phone(lock: (() => Promise<void>) | null = async () => undefined, more: object = {}, kept: { who?: { id: string; v: string | null }; store?: ReturnType<typeof disk>; said?: Map<string, boolean> } = {}) {
+function phone(lock: (() => Promise<void>) | null = async () => undefined, more: Record<string, unknown> = {}, kept: { who?: { id: string; v: string | null }; store?: ReturnType<typeof disk>; said?: Map<string, boolean> } = {}) {
   const seen = Object.assign(new EventTarget(), { hidden: false }), locks: (EventTarget & { on: boolean })[] = [], got: Record<string, unknown>[] = [], clock = { now: 0, calm: false };
   const { who, store, said } = { who: { id: 'pg_a', v: '1' as string | null }, store: disk(), said: new Map<string, boolean>(), ...kept }, shown: Shown[] = [];
   const request = async () => {
@@ -22,7 +23,7 @@ function phone(lock: (() => Promise<void>) | null = async () => undefined, more:
     const l = Object.assign(new EventTarget(), { on: true, release: async () => { if (l.on) { l.on = false; l.dispatchEvent(new Event('release')); } } });
     locks.push(l); return l;
   };
-  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more }, performance: { now: () => clock.now }, matchMedia: () => ({ matches: clock.calm }) } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => ({ link: LINK, who }), (s) => shown.push(s), answers(() => store, said));
+  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more }, senses: more.senses, performance: { now: () => clock.now }, matchMedia: () => ({ matches: clock.calm }) } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => ({ link: LINK, who }), (s) => shown.push(s), answers(() => store, said));
   return {
     d, got, locks, clock, who, shown: () => shown.at(-1), on: () => locks.filter((l) => l.on).length,
     sight: (yes: boolean) => { seen.hidden = !yes; seen.dispatchEvent(new Event('visibilitychange')); }, hide: () => { seen.hidden = true; },
@@ -126,17 +127,18 @@ describe('what a page shares and copies', () => {
 });
 
 /** The bridge's own part, run on a window of its own. */
-function page(navigator: Record<string, unknown> = { wakeLock: {}, maxTouchPoints: 5 }) {
+function page(navigator: Record<string, unknown> = { wakeLock: {}, maxTouchPoints: 5 }, canvas: () => object = () => ({})) {
   const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
-  const part = src.slice(src.indexOf('  // Devices: what a frame'), src.indexOf('  // Sensors: a frame')) + '\n;this.supports = supports;';
-  const window = new EventTarget(), document = Object.assign(new EventTarget(), { hidden: false, baseURI: 'https://app.tiffin.club/play/pg_a' }), parent = {}, said: Record<string, unknown>[] = [];
+  const part = src.slice(src.indexOf('  // Devices: what a frame'), src.indexOf('  // Sensors: a frame')) + '\n;this.supports = supports; this.hear = function(f) { return hears(f); };';
+  const window = new EventTarget(), document = Object.assign(new EventTarget(), { hidden: false, baseURI: 'https://app.tiffin.club/play/pg_a', createElement: canvas }), parent = {}, said: Record<string, unknown>[] = [];
   class Navigator {}
   if (navigator.vibrate) { Object.assign(Navigator.prototype, { vibrate: navigator.vibrate }); delete navigator.vibrate; }
   Object.setPrototypeOf(navigator, Navigator.prototype);
-  const ctx: Record<string, any> = { Navigator, window, document, parent, navigator, EventTarget, Event, Blob, URL, DOMException, setTimeout, clearTimeout, location: { origin: 'https://app.tiffin.club' }, DeviceOrientationEvent: class {}, ADD: EventTarget.prototype.addEventListener, say: (m: object) => said.push(m as Record<string, unknown>), focused: false };
+  class HTMLCanvasElement { captureStream() {} }
+  const ctx: Record<string, any> = { HTMLCanvasElement, Navigator, window, document, parent, navigator, EventTarget, Event, Blob, URL, DOMException, setTimeout, clearTimeout, location: { origin: 'https://app.tiffin.club' }, DeviceOrientationEvent: class {}, ADD: EventTarget.prototype.addEventListener, say: (m: object) => said.push(m as Record<string, unknown>), focused: false };
   runInNewContext(part, ctx);
   const app = (data: object, source: unknown = parent) => { window.dispatchEvent(Object.assign(new Event('message'), { data, source })); };
-  return { said, app, supports: ctx.supports as (n: string) => boolean, wake: navigator.wakeLock as any, nav: navigator as any, focus: (on = true) => { ctx.focused = on; app({ tiffin: 'inside', on }); }, away: () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); document.hidden = false; document.dispatchEvent(new Event('visibilitychange')); } };
+  return { said, app, hear: ctx.hear as (f: (h: unknown) => void) => () => void, supports: ctx.supports as (n: string) => boolean, wake: navigator.wakeLock as any, nav: navigator as any, focus: (on = true) => { ctx.focused = on; app({ tiffin: 'inside', on }); }, away: () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); document.hidden = false; document.dispatchEvent(new Event('visibilitychange')); } };
 }
 
 describe('the page\'s side of the devices', () => {
@@ -295,8 +297,83 @@ describe('the page\'s side of where the person is', () => {
   });
 });
 
+/** A phone with a camera and a microphone. `shoot` is the camera's next picture, `sound` what the microphone hears. */
+function studio(refuse = false) {
+  const asked: any[] = [], tracks: (EventTarget & { live: boolean })[] = [], calls: string[] = []; let next: ((p: object | null) => void) | undefined, give: ((h: Heard) => void) | undefined, eyes = 0, ears = 0;
+  const senses = {
+    eyeOf: () => { eyes++; return { next: () => new Promise((r) => { next = r; }), close: () => { eyes--; next?.(null); } }; },
+    ear: () => { calls.push('ear'); ears++; return { open: (_: unknown, g: typeof give) => { give = g; }, close: () => { ears--; give = undefined; } }; },
+  };
+  const getUserMedia = async (what: any) => { calls.push('ask'); asked.push(what); if (refuse) throw new Error('no'); const t = Object.assign(new EventTarget(), { live: true, stop: () => { t.live = false; } }); tracks.push(t); return { getTracks: () => [t] }; };
+  const p = phone(undefined, { mediaDevices: { getUserMedia }, senses }); p.d.play('pg_a');
+  return { ...p, asked, tracks, calls, live: () => [tracks.filter((t) => t.live).length, eyes, ears], ask: (of: string, m: object = {}) => p.d.heard({ doc: 'a', of, on: true, ...m }), frames: () => p.got.filter((m) => m.frame).length,
+    shoot: async () => { const f = { shut: false, close: () => { f.shut = true; } }; next?.(f); await soon(); return f; }, sound: (h: Heard) => give?.(h) };
+}
+
+describe('the camera and the microphone', () => {
+  it('are asked of the person first, each on its own, and of the phone in that same tap', async () => {
+    const p = studio(); p.ask('camera', { facing: 'environment' }); p.ask('mic'); expect([p.shown(), p.asked]).toEqual([{ ask: 'camera', on: [] }, []]);
+    p.d.answer('camera', true); expect(p.asked).toHaveLength(1); expect(p.asked[0]).toMatchObject({ audio: false, video: { facingMode: 'environment' } }); expect(p.shown()).toEqual({ ask: 'mic', on: ['camera'] });
+    p.d.answer('mic', true); expect(p.calls).toEqual(['ask', 'ear', 'ask']); expect(p.asked[1]).toMatchObject({ video: false }); await soon(); expect([p.live(), p.shown()!.on]).toEqual([[2, 1, 1], ['camera', 'mic']]);
+  });
+  it('gives pictures one at a time, the next once the page took the last', async () => {
+    const p = studio(); p.ask('camera'); p.d.answer('camera', true); await soon(); const got = () => p.d.heard({ doc: 'a', of: 'camera', got: true });
+    await p.shoot(); await p.shoot(); expect(p.frames()).toBe(1); got(); await soon(); await p.shoot(); expect(p.frames()).toBe(2);
+  });
+  it('gives of the microphone how loud and how high it is, and no sound', async () => {
+    const p = studio(); p.ask('mic'); p.d.answer('mic', true); await soon(); p.sound({ level: .5, bands: [1, 0] }); expect(p.got.at(-1)).toEqual({ tiffin: 'device', of: 'mic', heard: { level: .5, bands: [1, 0] } });
+    const h = heardOf(new Uint8Array(1024).fill(255), 24000, new Float32Array(2048).fill(.1)); expect([h.level, h.bands]).toEqual([.4, Array(BANDS).fill(1)]);
+    const low = new Uint8Array(1024); low[4] = 255; const b = heardOf(low, 24000, new Float32Array(0)); expect([b.level, b.bands.indexOf(1) >= 0, b.bands.lastIndexOf(1) < BANDS / 2]).toEqual([0, true, true]);
+    expect(heardOf(new Uint8Array(1024), 24000, new Float32Array(2048)).bands.every((x) => x === 0)).toBe(true);
+  });
+  it('are let go under a menu, out of sight, on the next page and as the page loads again, however late the phone gives them', async () => {
+    const p = studio(); p.ask('camera'); p.ask('mic'); p.d.answer('camera', true); p.d.answer('mic', true); await soon();
+    p.d.hold(true); expect([p.live(), p.shown()!.on]).toEqual([[0, 0, 0], []]); p.d.hold(false); await soon(); expect(p.live()).toEqual([2, 1, 1]);
+    p.sight(false); expect(p.live()).toEqual([0, 0, 0]); p.sight(true); p.d.hold(true); await soon(); expect(p.live()).toEqual([0, 0, 0]); p.d.hold(false); await soon();
+    p.d.heard({ doc: 'b' }); expect(p.live()).toEqual([0, 0, 0]); p.d.heard({ doc: 'b', of: 'camera', on: true }); p.d.play('pg_b'); await soon(); expect(p.live()).toEqual([0, 0, 0]);
+  });
+  it('shuts a picture that comes after the camera was let go', async () => {
+    const p = studio(); p.ask('camera'); p.d.answer('camera', true); await soon(); const late = p.shoot(); p.d.hold(true); await late; expect(p.live()).toEqual([0, 0, 0]);
+  });
+  it('turns the camera round as the page asks, without asking the person again', async () => {
+    const p = studio(); p.ask('camera', { facing: 'user' }); p.d.answer('camera', true); await soon(); p.ask('camera', { facing: 'user' }); expect(p.asked).toHaveLength(1);
+    p.ask('camera', { facing: 'environment' }); await soon(); expect([p.live()[0], p.asked[1].video.facingMode, p.shown()!.ask]).toEqual([1, 'environment', null]);
+  });
+  it('tells the page where the person, the phone or the other end says no, and keeps no yes past the app', async () => {
+    const OFF = { tiffin: 'device', of: 'camera', off: true }, a = studio(); a.ask('camera'); a.d.answer('camera', false); expect([a.got.at(-1), a.asked]).toEqual([OFF, []]);
+    const b = studio(true); b.ask('camera'); b.d.answer('camera', true); await soon(); expect([b.got.at(-1), b.shown()!.on]).toEqual([OFF, []]); b.ask('mic'); b.d.answer('mic', true); await soon(); expect(b.live()).toEqual([0, 0, 0]);
+    const c = studio(); c.ask('camera'); c.d.answer('camera', true); await soon(); c.tracks[0]!.dispatchEvent(new Event('ended')); expect([c.got.at(-1), c.live()]).toEqual([OFF, [0, 0, 0]]);
+    const store = disk(), had = (said: Map<string, boolean>) => { const p = phone(undefined, {}, { store, said }); p.d.play('pg_a'); p.d.heard({ doc: 'a', of: 'camera', on: true }); return p; };
+    const said = new Map<string, boolean>(); had(said).d.answer('camera', true); expect([had(said).shown()?.ask ?? null, had(new Map()).shown()!.ask]).toEqual([null, 'camera']);
+  });
+});
+
+describe('the page\'s side of the camera and the microphone', () => {
+  /** A canvas that gives a stream of one track, as a browser's does. */
+  const give = () => {
+    const drawn: object[] = [], tracks: any[] = [], canvas = () => ({ width: 0, height: 0, getContext: () => ({ drawImage: (f: object) => drawn.push(f) }), captureStream: () => { const t = Object.assign(new EventTarget(), { readyState: 'live', stop() { this.readyState = 'ended'; } }); tracks.push(t); return { getVideoTracks: () => [t] }; } });
+    const p = page({ mediaDevices: { getUserMedia: async () => 'its own' } }, canvas), frame = () => { const f = { width: 640, height: 480, shut: false, close: () => { f.shut = true; } }; p.app({ tiffin: 'device', of: 'camera', frame: f }); return f; };
+    return { ...p, cam: (o: object) => p.nav.mediaDevices.getUserMedia(o) as Promise<any>, drawn, tracks, frame, last: () => p.said.at(-1), of: (of: string, m: object) => p.app({ tiffin: 'device', of, ...m }) };
+  };
+  it('gives a stream once there is a picture, says each was taken, and lets the camera go as its track is stopped', async () => {
+    const p = give(); expect(['camera', 'microphone'].map(p.supports)).toEqual([true, true]); const s = p.cam({ video: { facingMode: { ideal: 'environment' } } }); expect(p.said).toHaveLength(1);
+    p.focus(); expect(p.last()).toMatchObject({ of: 'camera', on: true, facing: 'environment' }); const f = p.frame(); expect([f.shut, p.last()]).toMatchObject([true, { of: 'camera', got: true }]);
+    const t = (await s).getVideoTracks()[0]; p.frame(); expect([p.drawn.length, p.tracks.length]).toEqual([2, 1]); t.stop(); expect([t.readyState, p.last()]).toMatchObject(['ended', { of: 'camera', on: false }]);
+  });
+  it('refuses the sound, and hears a no as the browser says it, before a picture and after', async () => {
+    const p = give(); p.focus(); await expect(p.cam({ audio: true, video: true })).rejects.toMatchObject({ name: 'NotSupportedError' }); expect(await p.cam({})).toBe('its own');
+    const no = p.cam({ video: true }); expect(p.last()).toMatchObject({ facing: 'user' }); p.of('camera', { off: true }); await expect(no).rejects.toMatchObject({ name: 'NotAllowedError' });
+    const s = p.cam({ video: true }); p.frame(); const t = (await s).getVideoTracks()[0]; let ended = 0; t.addEventListener('ended', () => ended++); p.of('camera', { off: true }); expect([ended, t.readyState]).toEqual([1, 'ended']);
+  });
+  it('tells how loud it is to each who listens, till the last has gone or the answer is no', () => {
+    const p = give(), a: any[] = [], b: any[] = []; const stop = p.hear((h: any) => a.push(h)); p.focus(); expect(p.last()).toMatchObject({ of: 'mic', on: true }); p.hear((h: any) => b.push(h)); p.of('mic', { heard: { level: 1 } }); stop(); p.of('mic', { heard: { level: 2 } });
+    expect([a, b]).toEqual([[{ level: 1 }], [{ level: 1 }, { level: 2 }]]); p.of('mic', { off: true }); expect(b.at(-1)).toBeNull(); const again = p.hear(() => undefined); expect(p.last()).toMatchObject({ on: true }); again(); again(); expect(p.last()).toMatchObject({ of: 'mic', on: false });
+    expect(['camera', 'microphone'].map(page().supports)).toEqual([false, false]);
+  });
+});
+
 it('no page is given a device by its frame, and an agent is told how to ask', () => {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
   for (const f of ['../web/src/Pages.tsx', '../web/src/InPlace.tsx']) expect(read(f)).not.toMatch(/allow="[^"]*(?:screen-wake-lock|camera|microphone|geolocation|web-share|clipboard)/);
-  expect(FRAME.in_the_page.phone).toMatch(/tiffin\.supports\(name\).*wakeLock.*no iPhone vibrates.*geolocation.*about a kilometre/);
+  expect(FRAME.in_the_page.phone).toMatch(/tiffin\.supports\(name\).*wakeLock.*no iPhone vibrates.*geolocation.*about a kilometre.*tiffin\.hear\(fn\).*the sound itself is never given/);
 });

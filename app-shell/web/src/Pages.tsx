@@ -22,6 +22,7 @@ import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 import { phoneRelay, type Phone, type PhoneRelay, type Shown } from './phone.js';
 import type { Who } from './consent.js';
+import { SENSES } from './senses.js';
 import { linkOf } from './stand.js';
 import { sensorRelay } from './sensors.js';
 
@@ -256,18 +257,18 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
-  const tell = (m: object): void => { win()?.postMessage(m, '*'); };
+  const tell = (m: object, hand: Transferable[] = []): void => { win()?.postMessage(m, '*', hand); };
   const tellRef = useRef(tell); tellRef.current = tell;
   /** The phone's tilt and motion, for the page played in Focus while nothing is over it (sensors.ts). */
   const [sensors] = useState(() => sensorRelay(window, (m) => tellRef.current(m)));
   useLayoutEffect(() => { sensors.hold(covered || paused); }, [covered, paused]);
   useLayoutEffect(() => { sensors.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  /** What of the phone that page may have: the screen kept awake, a buzz in the hand, what it shares or copies in a tap, and, once the person says yes, where they are (phone.ts). */
+  /** What of the phone that page may have: the screen kept awake, a buzz in the hand, what it shares or copies in a tap, and, once the person says yes, where they are, the camera and the microphone (phone.ts). */
   const linkRef = useRef(''); linkRef.current = current ? linkOf(location.origin, current) : '';
   // The version is the one its frame plays, which a list just read may already be past.
   const whoRef = useRef((): Who => ({ id: '', v: null })); whoRef.current = () => ({ id: current?.id ?? '', v: current ? new URL(frames.current[current.id]?.src || location.href).searchParams.get('v') : null });
   const phoneRef = useRef(onPhone); phoneRef.current = onPhone;
-  const [phone] = useState(() => phoneRelay(window as unknown as Phone, (m) => tellRef.current(m), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
+  const [phone] = useState(() => phoneRelay({ document, navigator, performance, localStorage, matchMedia: (q: string) => matchMedia(q), senses: SENSES } as unknown as Phone, (m, hand) => tellRef.current(m, hand as Transferable[]), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
   useLayoutEffect(() => { phone.hold(covered || paused || under); }, [covered, paused, under]);
   useLayoutEffect(() => { phone.play(focus && current ? current.id : null); }, [focus, current?.id]);
   useEffect(() => () => { sensors.play(null); phone.play(null); }, []);
