@@ -3,6 +3,8 @@
 Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it (Claude, ChatGPT,
 Codex, Hermes), a web app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
 and one link plays it for anyone. tiffin runs no agent of its own for this: it keeps what agents make, and passes it on.
+It is neutral to who or what made a work, and it is where a work goes on from one person to the next: a **Branch** is a whole
+work of its own, and whether the maker of the first one takes anything back from it is theirs alone to choose.
 
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
 Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
