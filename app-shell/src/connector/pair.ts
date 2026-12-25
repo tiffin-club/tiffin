@@ -10,7 +10,7 @@ import { grant, nameOf, sha, type Scope } from './oauth.js';
  * the person allows on the doctor's page.
  */
 const LIVES_MS = 5 * 60_000;
-/** What a paired agent may do; Profile > AI apps says it beside the line (web/src/Linkup.tsx PAIRS). */
+/** What a paired agent may do; the button that makes the line says it (web/src/PasteAgent.tsx PAIRS). */
 export const PAIRED: readonly Scope[] = ['pages:create', 'pages:edit', 'comments'];
 const CODE = /^tf_pair_[A-Za-z0-9_-]{40,64}$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -30,7 +30,7 @@ export async function makePair(request: Request, db: D1Database, person: string,
   return json({ code, expires_at, prompt: lineOf(origin, code, /^ko\b/i.test(request.headers.get('accept-language') ?? '')) });
 }
 
-/** Whether a code of theirs still waits for its agent: the screen that shows it lets go once it is taken (web/src/Linkup.tsx). */
+/** Whether a code of theirs still waits for its agent: the screen that shows it lets go once it is taken (web/src/PasteAgent.tsx). */
 export async function waits(db: D1Database, person: string, now = Date.now()): Promise<Response> {
   return json({ waits: Boolean(await db.prepare('SELECT 1 FROM app_pairs WHERE person_id = ? AND used_at IS NULL AND expires_at > ?').bind(person, now).first()) });
 }

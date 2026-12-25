@@ -1021,6 +1021,7 @@ body[data-player-full] { overflow: hidden; }
    screen while every other Profile page was centred. Only its block margins are its own. */
 .linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
 .pf-seg button[aria-selected='true'] { background: var(--t1); color: var(--on-t1); }
+/* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. */
 .pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: var(--raised); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
 .pair:active { transform: scale(.98); }
 .pair > svg { flex: none; }
@@ -1033,6 +1034,7 @@ body[data-player-full] { overflow: hidden; }
 .pair-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
 .pair-ring circle { fill: none; stroke: var(--accent); stroke-width: 2; transition: stroke-dasharray 1s linear; }
 .pair-line { margin: 8px 0 0; padding: 12px 20px; border-radius: var(--r-m); background: var(--card); color: var(--t2); font: var(--fs-2)/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-line; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; animation: rise 240ms var(--ease) both; }
+.curtain .pair-line { background: var(--raised); }
 .pair-said { padding: 4px 20px 0; font-size: var(--fs-2); line-height: 20px; color: var(--t2); }
 .pair-said:empty { padding: 0; }
 .setting + .setting { margin-top: 16px; }

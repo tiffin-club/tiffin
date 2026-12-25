@@ -1,0 +1,82 @@
+// Paste to any agent in the curtain, Connect your agents, in a real browser over the real worker (web/src/PasteAgent.tsx): only a person
+// signed in has it, only a tap makes a code, an agent that hands the code in is seen to be in, and a folded curtain asks nothing more.
+//   node tests/paste-agent.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+import { execSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = 8983, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
+execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
+const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: 'ignore', detached: true });
+const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
+const fail = (m) => { throw new Error(m); };
+const browser = await chromium.launch();
+const SIZES = [['phone', 390, 844], ['small', 320, 568], ['se', 375, 667], ['duo', 669, 951], ['tablet', 820, 1180], ['desktop', 1440, 900]];
+const DESK = SIZES.at(-1);
+
+const codeIn = (text) => /tf_pair_[A-Za-z0-9_-]+/.exec(text)?.[0] ?? '';
+/** The agent, elsewhere, does what the line says. */
+const hand = async (code, tag, client_name) => { const r = await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name }) }); if (!r.ok) fail(`${tag}: the code on screen was refused, ${r.status}`); };
+
+async function at([name, width, height], signed, look = 'dark') {
+  const tag = `${name}-${signed ? 'in' : 'out'}-${look}`, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
+  // No clipboard: the line on screen is all there is.
+  await ctx.addInitScript((look) => { try { localStorage.setItem('tiffin.greeted', '1'); localStorage.setItem('tiffin.look', look); } catch { /* a sandboxed page has none */ } Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); }, look);
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000);
+  const calls = []; p.on('request', (r) => { if (new URL(r.url()).pathname === '/api/connectors/pair') calls.push(r.method()); });
+  const shot = (n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/paste-${tag}-${n}.png` }) : undefined);
+  // Before the page is opened: its own first calls would each be given a device, and the sign-in begun on another.
+  if (signed) for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) { const r = await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data }); if (!r.ok()) fail(`${tag}: not signed in, ${path} ${r.status()}`); }
+  await p.goto(BASE + '/');
+  const box = p.locator('.curtain-body'), pair = box.locator('.pair'), open = async () => { await p.locator('.header [aria-label="Connect your agents"]').click(); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500); };
+  /** Nothing runs out of the curtain sideways, and no two of its parts lie on each other. */
+  const whole = async (when) => { const bad = await p.evaluate(() => {
+    const c = document.querySelector('.curtain-body'), t = c.querySelector('.talk'), b = c.getBoundingClientRect(), out = [];
+    if (document.documentElement.scrollWidth > innerWidth || t.scrollWidth > t.clientWidth) out.push('it scrolls sideways');
+    const parts = ['.curtain-top', '.choices', '.pair', '.pair-line', '.mcp-row', '.mcp-url', '.grip'].map((s) => [s, c.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r?.height);
+    for (const [s, r] of parts) if (s !== '.mcp-row' && (r.left < b.left - 1 || r.right > b.right + 1)) out.push(`${s} runs out`);
+    if (t.scrollHeight <= t.clientHeight + 1) for (let i = 1; i < parts.length; i++) if (parts[i][1].top < parts[i - 1][1].bottom - 1 && parts[i - 1][0] !== '.curtain-top') out.push(`${parts[i][0]} lies on ${parts[i - 1][0]}`);
+    return out; }); if (bad.length) fail(`${tag}, ${when}: ${bad.join(', ')}`); };
+
+  await open(); await whole('open'); await shot('open');
+  if (!signed) {
+    if (await pair.count()) fail(`${tag}: signed out, a code is offered`);
+    if (!(await box.locator('.mcp-url').count()) || !(await box.locator('.choices .btn').count())) fail(`${tag}: signed out, the way in is gone`);
+    if (calls.length) fail(`${tag}: signed out, the pairing address was asked`);
+    await ctx.close(); return;
+  }
+  if (await pair.locator('small').textContent() !== 'Add · Edit · Comment') fail(`${tag}: what it lets an agent do is not said`);
+  if (calls.length) fail(`${tag}: a code was made or asked for with no tap`);
+  await pair.click(); const said = box.locator('p.pair-line'); await said.waitFor(); await p.waitForTimeout(400);
+  const text = await said.innerText(), code = codeIn(text);
+  if (calls.filter((c) => c === 'POST').length !== 1 || !code || !text.includes('/mcp/skill')) fail(`${tag}: one tap gave ${calls} and "${text}"`);
+  if (await box.locator('.mcp').count()) fail(`${tag}: the dial stands under the line`);
+  await whole('with the line'); await shot('line');
+
+  await hand(code, tag, 'Pickle');
+  await said.waitFor({ state: 'detached' }); await box.locator('.mcp').waitFor();
+  if (await box.locator('.pair-said').textContent() !== 'Connected') fail(`${tag}: an agent came in and nothing says so`);
+  await whole('connected'); await shot('connected');
+
+  // Folded with a line on it, it lets go of the line and asks no more.
+  await pair.click(); await said.waitFor(); await p.keyboard.press('Escape'); await p.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' });
+  const n = calls.length; await p.waitForTimeout(5000);
+  if (calls.length !== n || await said.count()) fail(`${tag}: folded, it still ${calls.length !== n ? 'asks' : 'holds the code'}`);
+
+  // Profile > AI apps has the same one. A line left on the panel beside the stage is let go of under it, and the agent's row comes by itself.
+  await open(); if (width > 900) { await pair.click(); await said.waitFor(); } else { await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
+  await p.locator('.header [aria-label="You"]').click(); await p.getByRole('button', { name: 'Settings' }).click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
+  const apps = p.locator('.linkup'); await apps.locator('.pair').click(); await apps.locator('.pair-line').waitFor();
+  if (await p.locator('.pair-line').count() !== 1) fail(`${tag}: two lines are on the page, and one code is dead`);
+  await p.waitForTimeout(400); await shot('profile');
+  if (await apps.locator('.conns li', { hasText: 'Muse' }).count()) fail(`${tag}: an agent is listed before it came`);
+  await hand(codeIn(await apps.locator('.pair-line').innerText()), tag, 'Muse');
+  await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await shot('profile-connected');
+  await ctx.close();
+}
+try {
+  await up();
+  await Promise.all([at(SIZES[0], false), at(DESK, false), ...SIZES.map((s) => at(s, true))]);
+  await Promise.all([at(SIZES[0], true, 'light'), at(DESK, true, 'light')]);
+  console.log('paste ok: signed in alone, one code a tap, an agent seen to come in, nothing asked once folded');
+} finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

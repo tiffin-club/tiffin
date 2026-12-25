@@ -28,6 +28,7 @@ import { Wheels } from './Wheels.js';
 import { Tones } from './Tones.js';
 import { currentLook } from './look.js';
 import { Connect } from './Connect.js';
+import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
@@ -439,8 +440,8 @@ export function App(): JSX.Element {
   }, [me?.person, turns]);
 
   /*
-   * The curtain is the connection screen (owner 2026-12-19, PRODUCT.md "No agent of our own"): signed in, it is the dial of agents
-   * that turns on its own (Connect.tsx, owner 2026-12-20: the turning picture over the list). Before that it holds only what an account needs: Google (or the
+   * The curtain is the connection screen (owner 2026-12-19, PRODUCT.md "No agent of our own"): signed in, it is the line to paste to any agent
+   * (PasteAgent.tsx) over the dial of agents that turns on its own (Connect.tsx, owner 2026-12-20: the turning picture over the list). Before that it holds only what an account needs: Google (or the
    * test sign-in), the birth date (theirs to skip), the agreement, and in the dark look its tone. Each answer is a tap or a
    * roll, never a form to fill; every step has the way back at the curtain's top left.
    */
@@ -461,9 +462,11 @@ export function App(): JSX.Element {
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
-      home: { lines: [], body: <Connect /> },
+      // Signed in, an agent the dial does not name joins here too, by a pasted line. Signed out there is no one to make a code for.
+      // Under the Profile it is out of sight as when folded: a code made there takes the place of the one here (src/connector/pair.ts makePair).
+      home: { lines: [], body: me?.person ? <PasteAgent on={curtain === 'open' && !profile}><Connect /></PasteAgent> : <Connect /> },
     };
-  }, [me, bring]);
+  }, [me, bring, curtain, profile]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).
   // What only the agent version shows is fetched as soon as it is known to be one, so it is there when it is opened.
   useEffect(() => { if (agents) void extras(); }, [agents]);

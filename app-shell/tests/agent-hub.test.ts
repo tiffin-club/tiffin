@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAIRED } from '../src/connector/pair.js';
 
 const web = (f: string): Promise<unknown> => import(/* @vite-ignore */ new URL('../web/src/' + f, import.meta.url).href);
-const { clock, Linkup, PAIRS, settings } = (await web('Linkup.tsx')) as { clock: (s: number) => string; Linkup: () => null; PAIRS: string[]; settings: (url: string) => [string, string][] };
+const { Linkup, settings } = (await web('Linkup.tsx')) as { Linkup: () => null; settings: (url: string) => [string, string][] };
+const { clock, PAIRS } = (await web('PasteAgent.tsx')) as { clock: (s: number) => string; PAIRS: string[] };
 const { copySoon } = (await web('copy-soon.ts')) as { copySoon: (t: Promise<string>, clip: unknown) => Promise<boolean> };
 
 /* Profile > AI apps (owner 2026-12-24): one tap and one paste for a chat, one setting for an editor. */
