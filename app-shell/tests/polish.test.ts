@@ -121,6 +121,18 @@ describe('the quiet return (src/make/polish.ts)', () => {
     }
   });
 
+  // Owner 12-25: a page that keeps an empty strip for the app's rail. One off centre on purpose is kept, with a line why.
+  it('a page beside an empty strip is sent back once, with where and how, and kept with keep_as_is', async () => {
+    const strip = [{ kind: 'LEANS_LEFT', selector: 'div.app', px: '72px empty down the right side, 14px at the left: all of it ends at x 318', css: 'padding-right:72px' }];
+    const w = await world(MOVING(strip)), text = (await w.call({ title: 'Night shift', html: POSTER })).content[0]!.text!;
+    expect(text).toMatch(/^Not kept yet\.[\s\S]*- LEANS_LEFT: on the phone the page stood to the left, with 72px empty down the right side[^\n]*\(at div\.app\): give the right side the room the left has[^\n]*keep it/);
+    expect(text).toMatch(/- phone, iPhone 16 front: LEANS_LEFT at div\.app/);
+    expect(w.pages()).toBe(0);
+    const meant = await world(MOVING(strip));
+    expect((await meant.call({ title: 'Night shift', html: POSTER, keep_as_is: 'the margin is the composition' })).content[0]!.text).toMatch(/pg_[a-z0-9]+/);
+    expect(meant.pages()).toBe(1);
+  });
+
   it('what the phone measured of the words sends it back too, and says where', async () => {
     const w = await world(MOVING([{ kind: 'WORD_BROKEN', selector: 'p', px: '4 Korean words cut over two lines: 기록이, 산책로가, 하는', css: '' }, { kind: 'TEXT_WALL', selector: 'body', px: '423 characters of words on one screen', css: '' }]));
     const text = (await w.call({ title: 'Daily pieces', html: POSTER })).content[0]!.text!;

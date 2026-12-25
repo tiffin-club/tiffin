@@ -1,5 +1,6 @@
 import { FIX_SAYS, fatal, VIEWPORTS, WIDE, WIDE_NAME, WIDE_SPAN_MIN, type Look } from './critic.js';
 import type { Defect } from './geometry.js';
+import { LEANS, LEANS_FIX } from './lean.js';
 import { OWN_PLAYS } from './verdict.js';
 
 /*
@@ -44,7 +45,7 @@ const AXIS: Record<string, Axis> = {
   TEXT_WALL: 'point', EMPTY_SCREEN: 'framing', OFF_SCREEN: 'framing', H_OVERFLOW: 'framing', V_OVERFLOW: 'framing',
   IMG_CROPPED: 'framing', CHROME: 'framing', ELSEWHERE: 'framing', TEXT_OVERLAP: 'craft', TEXT_CLIPPED: 'craft',
   WORD_BROKEN: 'craft', LOW_CONTRAST: 'craft', IMG_BROKEN: 'craft', CANVAS_SCALE: 'craft', GLASS: 'craft',
-  CANVAS_BLANK: 'alive', CANVAS_FLAT: 'alive',
+  CANVAS_BLANK: 'alive', CANVAS_FLAT: 'alive', [LEANS]: 'framing',
 };
 /** How to fix the defects FIX_SAYS has no line for. */
 const MORE_SAYS: Record<string, string> = {
@@ -53,6 +54,7 @@ const MORE_SAYS: Record<string, string> = {
   IMG_CROPPED: 'show the picture whole where most of it is cut: object-fit: contain, or a box with the picture\'s own aspect ratio at this width',
   LOW_CONTRAST: 'lay a scrim under the words, or give them a shadow, so they stand 3:1 or more against the picture behind them',
   WORD_BROKEN: 'set word-break: keep-all with overflow-wrap: break-word on its text',
+  [LEANS]: LEANS_FIX,
   TEXT_WALL: 'say less on one screen: keep the point, and move the rest behind a tap, a turn or a scroll inside the card',
 };
 /** On a screen wider than the phone the same defect is fixed for that width. */

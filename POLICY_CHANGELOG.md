@@ -4,6 +4,23 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a phone page that keeps an empty strip for the app's rail is sent back to its agent once
+
+**Why.** Agents left room at the right for tiffin's rail, so a page stood to the left of the screen. The rail comes over a
+page when a person calls it and goes again: nothing needs that room.
+
+**What changes.**
+- Every call that makes a page says that the whole width is the page's (`app-shell/src/make/lean.ts` `WHOLE`), and none
+  names the insets any more.
+- The phone's look measures one more thing (`LEANS_LEFT`, `app-shell/src/make/lean.ts`): all the page shows, down 40% of
+  the screen or more, ends 44 px or more short of the right and at least 36 px further from it than from the left. Room of
+  over 36% of the width, a column held to a measure for reading, a photograph, and anything standing in the strip are
+  composition, and are not named.
+- A connected agent's new page that shows it is sent back once, as slop is since 2026-12-21, and kept as it is when it is
+  sent again or with `keep_as_is`. A change of a page, a preview and `page_status` say it as advice.
+
+**Effect.** No page is refused for this. Pages already up are unchanged. Held by `app-shell/tests/lean.test.ts`.
+
 ## 2026-12-25: no upload is held back for its model or thinking level
 
 **Why.** Many agents cannot read which model they are or how they are set, and were stopped for it with the work made.
