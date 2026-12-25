@@ -7,8 +7,9 @@ import { audit } from '../admin/audit.js';
  * Reporting a page, the review queue and the appeal (docs/UPLOAD_CHECK.md, Reports, review, appeal). Anyone a page plays
  * for reports it with a reason, signed in or not, once a page, a few a day. Reports land in one queue in /admin, worked
  * by people: keep the page, or take it down (pages.disabled_at) with a reason. Until someone decides, a page with three
- * open reports is held out of the Lounge and plays by its link alone; one with a report that a child is endangered plays
- * nowhere (childHeld). Its
+ * open reports by signed-in people is held out of the Lounge and plays by its link alone; one a signed-in person reported
+ * as endangering a child plays nowhere (childHeld). A report by nobody signed in is read by the same people and by itself
+ * holds and stops nothing (COUNTED). Its
  * owner reads the decision and appeals once, through their agent (page_status); another person reads the appeal where
  * /admin has one. A change to what is refused or taken down is written in POLICY_CHANGELOG.md.
  */
@@ -35,16 +36,21 @@ const PAGE = /^(?:weather|[tf]-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?|pg_[a-z0-9]{12,32}
 
 /** Reports a decision has not answered yet: those after the page's last decision. */
 const OPEN = 'r.at > COALESCE((SELECT MAX(d.at) FROM page_decisions d WHERE d.page_id = r.page_id), 0)';
+/**
+ * The reports that act before a person decides: a signed-in person's. A visitor's ('v:' and a cookie anyone leaves out)
+ * cost nothing to send, so one request stopped any page for everyone and three hid it (attack test 12-24).
+ */
+const COUNTED = "r.reporter NOT LIKE 'v:%'";
 /** SQL for `p.id NOT IN (...)`: pages held out of the Lounge while their reports wait for a person. */
-export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} GROUP BY r.page_id HAVING COUNT(*) >= ${HELD_AT} OR SUM(r.reason = 'child') > 0`;
+export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} AND ${COUNTED} GROUP BY r.page_id HAVING COUNT(*) >= ${HELD_AT} OR SUM(r.reason = 'child') > 0`;
 
 /**
- * A page someone reported as endangering a child stops playing at once, everywhere and for everyone, its owner too, until
+ * A page a signed-in person reported as endangering a child stops playing at once, everywhere and for everyone, its owner too, until
  * a person decides (review 12-21, S10). Nothing of it is deleted: a decision to keep it plays it again. The legal report
  * and matching against known material are not here: they wait on the owner's legal review.
  */
 export async function childHeld(db: D1Database, page: string): Promise<boolean> {
-  return Boolean(await db.prepare(`SELECT 1 FROM page_reports r WHERE r.page_id = ? AND r.reason = 'child' AND ${OPEN}`).bind(page).first());
+  return Boolean(await db.prepare(`SELECT 1 FROM page_reports r WHERE r.page_id = ? AND r.reason = 'child' AND ${COUNTED} AND ${OPEN}`).bind(page).first());
 }
 /** What plays in its place: tiffin's own words, nothing of the page. */
 export const UNDER_REVIEW = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Under review</title></head><body style="margin:0;height:100dvh;display:grid;place-items:center;background:#111;color:#ddd;font:16px/1.4 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><p>This page is under review and does not play for now.</p></body></html>';
@@ -83,7 +89,7 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   const note = clean(b.note, NOTE_MAX) || null;
   await db.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(page, reporter, reason, note, Date.now()).run();
   // A child's safety stops the page at once (childHeld): that it did is written down (A3), the reporter by their id alone.
-  if (reason === 'child') await audit(db, { actor: 'system', action: 'report.child_held', target: page, after: { reporter } });
+  if (reason === 'child' && person) await audit(db, { actor: 'system', action: 'report.child_held', target: page, after: { reporter } });
   // A signed-in person's report is also their mark, so the menu shows it sent wherever they open the page (src/marks/marks.ts).
   if (person) await db.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, ?, 'report', ?) ON CONFLICT DO NOTHING").bind(page, person.id, Date.now()).run();
   const r = json({ ok: true });
@@ -91,19 +97,20 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   return r;
 }
 
-export interface Queued { page: string; title: string | null; owner: string | null; up: boolean; reports: number; reasons: Partial<Record<Reason, number>>; notes: string[]; last: number; held: boolean }
+export interface Queued { page: string; title: string | null; owner: string | null; up: boolean; reports: number; reasons: Partial<Record<Reason, number>>; notes: string[]; last: number; /** Held or stopped now, by its signed-in reporters (COUNTED). */ held: boolean }
 /** The review queue: pages with reports no decision has answered, a child's safety first, then the most reported. */
 export async function queueOf(db: D1Database): Promise<Queued[]> {
-  const rows = (await db.prepare(`SELECT r.page_id, r.reason, r.note, r.at, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ${OPEN} ORDER BY r.at DESC LIMIT 500`)
-    .all<{ page_id: string; reason: Reason; note: string | null; at: number; title: string | null; made_by: string | null; disabled_at: number | null }>()).results;
-  const by = new Map<string, Queued>();
+  const rows = (await db.prepare(`SELECT r.page_id, r.reason, r.note, r.at, ${COUNTED} AS counted, p.title, p.made_by, p.disabled_at FROM page_reports r LEFT JOIN pages p ON p.id = r.page_id WHERE ${OPEN} ORDER BY r.at DESC LIMIT 500`)
+    .all<{ page_id: string; reason: Reason; note: string | null; at: number; counted: number; title: string | null; made_by: string | null; disabled_at: number | null }>()).results;
+  const by = new Map<string, Queued>(), people = new Map<string, number>(), stopped = new Set<string>();
   for (const r of rows) {
     const q = by.get(r.page_id) ?? { page: r.page_id, title: r.title, owner: r.made_by, up: r.disabled_at === null, reports: 0, reasons: {}, notes: [], last: r.at, held: false };
     q.reports++; q.reasons[r.reason] = (q.reasons[r.reason] ?? 0) + 1;
+    if (r.counted) { people.set(r.page_id, (people.get(r.page_id) ?? 0) + 1); if (r.reason === 'child') stopped.add(r.page_id); }
     if (r.note && q.notes.length < 5) q.notes.push(r.note);
     by.set(r.page_id, q);
   }
-  const all = [...by.values()].map((q) => ({ ...q, held: q.reports >= HELD_AT || !!q.reasons.child }));
+  const all = [...by.values()].map((q) => ({ ...q, held: (people.get(q.page) ?? 0) >= HELD_AT || stopped.has(q.page) }));
   return all.sort((a, b) => Number(!!b.reasons.child) - Number(!!a.reasons.child) || b.reports - a.reports || a.last - b.last);
 }
 
