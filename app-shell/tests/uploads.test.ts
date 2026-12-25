@@ -49,7 +49,7 @@ describe('a page sent in chunks', () => {
     const w = await world();
     const tools = await w.list();
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['start_page_upload', 'append_page_chunk']));
-    expect(tools.find((t) => t.name === 'publish_page')!.inputSchema.required).toEqual(['title', 'model', 'thinking']);
+    expect(tools.find((t) => t.name === 'publish_page')!.inputSchema.required).toEqual(['title']);
   });
 
   it('answers each piece with its own sha256 and the sha256 of all pieces so far, and keeps a newline that ends a piece', async () => {

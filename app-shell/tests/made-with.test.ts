@@ -44,33 +44,32 @@ async function world() {
 }
 
 describe('the model an agent says it is', () => {
-  it('is required by publish_page and update_page, with its thinking level (owner 2026-12-24)', async () => {
+  it('is asked for by publish_page and update_page, and required by neither (owner 2026-12-25)', async () => {
     const w = await world(), { tools } = await w.rpc('tools/list', {});
     for (const name of ['publish_page', 'update_page']) {
       const { properties, required } = tools.find((t) => t.name === name)!.inputSchema;
       for (const k of ['model', 'thinking']) {
-        expect(properties[k], name).toMatchObject({ type: 'string', description: expect.stringMatching(/^Required\..*"unknown" is not taken.*ask the person; never guess/) });
-        expect(required, name).toContain(k);
+        expect(properties[k], name).toMatchObject({ type: 'string', description: expect.stringMatching(/leave it out/) });
+        expect(required, name).not.toContain(k);
       }
     }
   });
-  it('keeps nothing from an upload that does not say both, and says what to send', async () => {
-    const w = await world();
-    const send = async (name: string, o: Record<string, unknown>) => w.rpc('tools/call', { name, arguments: { subject: 'Tide tables', title: 'Low tide', html: floorPage('<p>x</p>'), ...o } });
-    for (const [said, lacks] of [[{}, 'model or thinking'], [{ model: 'gpt-5' }, 'thinking'], [{ thinking: 'high' }, 'model'], [{ model: 'ChatGPT', thinking: 'high' }, 'model'], [{ model: '<b>x</b>', thinking: 'high' }, 'model'],
-      // "unknown" and its like say nothing, by argument or in the head; so does the uploading app's name.
-      [{ model: 'unknown', thinking: 'unknown' }, 'model or thinking'], [{ model: 'Unknown model', thinking: 'high' }, 'model'], [{ model: 'gpt-5', thinking: 'default' }, 'thinking'], [{ model: 'n/a', thinking: 'high' }, 'model'],
-      [{ html: floorPage('<p>x</p>', '<script type="application/json" id="tiffin-made-with">{"model":"unknown","thinking":"unknown"}</script>') }, 'model or thinking']] as const) {
-      const r = await send('publish_page', said);
-      expect(r.isError, lacks).toBe(true);
-      expect(r.content[0]!.text).toContain(`does not say its ${lacks}.`);
-      expect(r.content[0]!.text).toMatch(/"unknown" is not taken.*ask the person.*never guess.*tiffin-made-with.*refresh tiffin/s);
+  it('holds back no upload that does not say it, and keeps only what was said', async () => {
+    const w = await world(), head = '<script type="application/json" id="tiffin-made-with">{"model":"unknown","thinking":"unknown"}</script>';
+    for (const [said, models, thinking] of [[{}, [], null], [{ model: 'unknown', thinking: 'unknown' }, [], null], [{ model: 'ChatGPT', thinking: 'high' }, [], null], [{ model: '<b>x</b>', thinking: 'high' }, [], null],
+      [{ meta: { model: 'unknown', turns: 2 } }, [], null], [{ html: floorPage('<p>head</p>', head) }, [], null], [{ model: 'gpt-5' }, ['gpt-5'], null], [{ model: 'gpt-5', thinking: 'unknown' }, ['gpt-5'], null], [{ thinking: 'high' }, [], null]] as const) {
+      const id = await w.publish(said);
+      expect([w.models(id), w.row(id).thinking], JSON.stringify(said)).toEqual([models, thinking]);
     }
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
     const id = await w.publish({ model: 'gpt-5', thinking: 'high' });
-    const r = await send('update_page', { id, change_description: 'Another line' });
-    expect(r.isError).toBe(true);
-    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions').get()).toEqual({ n: 1 });
+    await w.update(id, {});
+    await w.update(id, { model: 'unknown', thinking: 'unknown' });
+    expect([w.models(id), w.thinking(id)]).toEqual([['gpt-5'], ['high']]);
+  });
+  it('is not asked again by an upload\'s then', async () => {
+    const w = await world();
+    const r = await w.rpc('tools/call', { name: 'start_page_upload', arguments: { kind: 'html', then: { tool: 'publish_page', arguments: { subject: 'Tide tables', title: 'Low tide' } } } });
+    expect(r.isError, r.content[0]!.text).toBeFalsy();
   });
   it('takes "none" as a level, a number, meta.model, and the page\'s head from an app with an older list', async () => {
     const w = await world();

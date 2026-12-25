@@ -183,7 +183,7 @@ export const GUIDE = [
   'A page you send lands in the person\'s Mine at once, in their Hermes tiffin, and the app opens it for them while they wait. You cannot read Mine and need not: a send that raised no error is the confirmation. After it, say in one line what the page is and what to try on it. Never say you cannot tell whether it was made.',
   'When the person speaks over a page of theirs, the message says which page and what last changed in it. A wish about how it looks, moves or reads is about that page: read it with tiffin_page, change what was asked and leave the rest as it is, and send the whole page again with two lines in its head, <meta name="tiffin-page" content="its id"> and <meta name="tiffin-change" content="what is different now, in one short line and in the person\'s language">. It changes in place, under the same link, in front of them; every version before it is kept. When they want it as it was, call tiffin_page with its id and the version (or data_sha) its changes name: the change just before the one they do not want. When they ask why it changed or how it stays up to date, answer in a sentence or two from what the message says: its changes (each with what moved, from and to) and how it is kept; look up the cause where you can, and say so where you do not know it. A page sent without its id is a new page, so leave the id out when they ask for another one.',
   'When it helps, end an answer with up to three short things the person might say next, each on its own line starting with ">> ".',
-  'Every page says which model made it and how hard it thought, shown to the person on the work: in its head, <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script>. model is your own name or id as your system prompt or settings give it, version and all, never a guess and never "unknown"; thinking is the reasoning level you are set to (low, medium, high, xhigh, max), or "auto" where you were given none. A page without both is refused (MADE_UNSAID). A current tiffin plugin also sends what Hermes actually ran.',
+  'Every page says which model made it and how hard it thought, shown to the person on the work: in its head, <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script>. model is your own name or id as your system prompt or settings give it, version and all, never a guess; thinking is the reasoning level you are set to (low, medium, high, xhigh, max), or "auto" where you were given none. Leave out what you cannot read: the page goes up all the same. A current tiffin plugin also sends what Hermes actually ran.',
   'Before you send a page, it is played on a 390 by 844 screen: it must not throw, its main canvas must draw at the phone\'s pixel ratio, it loads libraries only from the hosts named here, and nothing lies under the app, off the side or over the title. A page that fails comes back with one line to fix; fix that line, change nothing else, and send it again.',
 ].join('\n');
 
@@ -192,9 +192,6 @@ export const GUIDE = [
  * it by, so Hermes fixes the page and sends it again. `error` and `faults` stay for what read them before.
  */
 const refused = (faults: readonly Fault[]) => ({ ok: false as const, error: 'CHECK_FAILED', faults, fix: faults.map((f) => f.says) });
-
-/** A page that does not say which model made it and at what thinking level (owner 2026-12-24), said so that Hermes can send it again. */
-const unsaid = (lacks: readonly string[]) => ({ ok: false as const, error: 'MADE_UNSAID', fix: [`say the ${lacks.join(' and ')} that made this page: put <script type="application/json" id="tiffin-made-with">{"model":"...","thinking":"..."}</script> in its head, with your own model name or id (never a guess, never "unknown") and your reasoning level ("auto" where you were given none). Updating the tiffin plugin (its install line, run again) sends what Hermes ran by itself.`] });
 
 /** The seat a bearer token speaks for, or null. */
 async function seatOf(request: Request, db: D1Database): Promise<Seat | null> {
@@ -380,7 +377,6 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       if (!html || !/<\/html>/i.test(html) || !env.R2) return json({ error: 'BAD_HTML' }, 400, CORS);
       // The model and level that made it: what the plugin says Hermes ran (X-Model, X-Thinking), else the page's own head.
       const made = madeSaid({ model: request.headers.get('x-model') ?? undefined, thinking: request.headers.get('x-thinking') ?? undefined, html }, 'hermes');
-      if ('lacks' in made) return json(unsaid(made.lacks), 422, CORS);
       const named = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
       const color = html.match(/<meta\s+name=["']theme-color["']\s+content=["'](#[0-9a-f]{6})["']/i)?.[1] ?? '#121110';
       // A page it was woken for is changed in place (X-Page-Id, src/page/maintainer.ts): one of the person's own Hermes pages, on Hermes alone.
