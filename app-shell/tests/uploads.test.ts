@@ -157,7 +157,8 @@ describe('a page sent in chunks', () => {
     await w.mine('append_page_chunk', { upload_id: page, index: 0, chunk: floorPage() });
     expect(said(await w.mine('publish_page', { subject: 'S', title: 'T', html: floorPage(), assets: [{ name: 'a.png', upload_id: page }] }))).toContain('not a file');
     expect((await w.mine('publish_page', { subject: 'S', title: 'T', html: floorPage(), upload_id: page })).isError).toBe(true);
-    expect((await w.mine('publish_page', { subject: 'S', title: 'T' })).isError).toBe(true);
+    // With no page at all it is a link for the person's own hand (tests/link-instead.test.ts).
+    expect((await w.mine('publish_page', { subject: 'S', title: 'T' })).isError).toBeFalsy();
     expect((await w.mine('append_page_chunk', { upload_id: asset, index: 1, chunk: 'not base64!' })).isError).toBe(true);
   });
 
@@ -188,7 +189,7 @@ describe('a file sent whole to its put_url', () => {
     const start = await w.mine('start_page_upload', { kind: 'html' });
     const up = idOf(start), url = putOf(start);
     expect(url).toMatch(new RegExp(`^${ORIGIN}/mcp/upload/${up}\\?k=[A-Za-z0-9_-]{32,}$`));
-    expect(said(start)).toContain('curl');
+    expect(said(start)).toContain('curl -sS --fail-with-body -T <file>');
     const r = await w.put(url, bytes);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ upload_id: up, bytes: bytes.length, sha256: await sha256(bytes) });

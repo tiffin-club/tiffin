@@ -44,7 +44,8 @@ _Avoid_: archive, package
 
 **Drop**:
 An upload's file sent by the person themself, where their agent's code sandbox cannot reach tiffin: the upload's put_url
-opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). Connecting
+opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). publish_page
+called without the page answers that link too, never a refusal. Connecting
 tiffin is all a person ever sets up; no setting of their AI app is asked of them.
 _Avoid_: manual upload, import
 
