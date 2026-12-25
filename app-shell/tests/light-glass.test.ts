@@ -47,4 +47,10 @@ describe('the app’s glass is one material that takes the page’s light', () =
   it('its marks turn graphite on a light page: the tabs and Focus’s ✕', () => {
     expect(block(':root[data-light-page] .focus-exit i')).toMatch(/color: #1c1c1e/);
   });
+
+  it('keeps the rail\'s icons white wherever the rail stands on its dark plate, a light work or not', () => {
+    const plate = css.match(/^(.*\.rail.*) \{[^}]*background: rgba\(22, 22, 24, \.68\);[^}]*\}$/m)?.[1];
+    expect(plate).toBe(":is(.rail[data-over], .app:not([data-focus]) .rail)");
+    expect(css).toContain(`:root[data-light-page] ${plate} :is(button, span) { color: #fff; }`);
+  });
 });

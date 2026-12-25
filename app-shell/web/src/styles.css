@@ -1305,7 +1305,7 @@ body[data-player-full] { overflow: hidden; }
 /* The rail beside the page in Focus (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons on the
    page's own light, white on a dark page and graphite on a light one; from a tablet's width up it stands on the app's glass. */
 :is(.rail[data-over], .app:not([data-focus]) .rail) { border-radius: var(--r-l); background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
-:root[data-light-page] .rail[data-over] :is(button, span) { color: #fff; }
+:root[data-light-page] :is(.rail[data-over], .app:not([data-focus]) .rail) :is(button, span) { color: #fff; }
 /* Come by itself, it says what the work is and who made it (Place.tsx) and the way out: the rail, where it could only stand on
    the page's own controls, waits for the tap that calls it. */
 .app[data-focus]:not([data-called]) .rail[data-over]:not(:focus-within) { opacity: 0; pointer-events: none; }
