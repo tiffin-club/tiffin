@@ -1,6 +1,7 @@
 import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
+import { askCheck, checkOf, keepLooking, passedNow, PUT_S, sendLook, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -36,7 +37,7 @@ import type { Fetch } from '../store/read.js';
 import { ANY_PLACE, placeOf, type InPlace } from './place.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
-import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
+import { heldBy, inspect, played, playedBy, playedSoon, uploadWaitMs, type Played } from '../make/inspect.js';
 import { POLISH_S, type Polish } from '../make/polish.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
@@ -48,7 +49,7 @@ import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, HELD, UNDER_REVIEW } from './report.js';
-import type { Gates } from '../make/verdict.js';
+import { verdictOf, type Gates } from '../make/verdict.js';
 import { devicesOf, type Devices } from '../make/devices.js';
 import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/reads.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
@@ -80,11 +81,11 @@ import { pinOf } from './maker.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** The looks queue (src/page/checks.ts); without it an upload waits for its whole look. */ LOOKS?: Queue<LookMsg>; /** Seconds an upload waits for the phone's word (src/make/inspect.ts uploadWaitMs). */ UPLOAD_WAIT_S?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** Its look is still to come: the phone has not answered, the other screens have not, or no box did and it is tried later (src/page/checks.ts). */ checking?: 'phone' | 'screens' | 'later'; /** Goes to the Lounge once its look passes. */ lounge_asked?: true; /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -532,20 +533,28 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
-  let unchecked = false, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
+  let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
   // A page past what one page may carry (from before every way in counted, 2026-12-25) is more than this can read at once.
   if (!stay) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
-    const seen = await played(env, personId, html, [...assets, ...stay]);
+    // A new page is answered once the phone has said it plays, and its look goes on after the answer (src/page/checks.ts);
+    // a change waits for the whole look, since it is written over the page people play. What of the request has a queue to
+    // take the look up, and a time after its answer, may go first.
+    const first = was || !(by === 'person' || by.startsWith('app:')) || !env.LOOKS || !(env as { WAIT?: unknown }).WAIT ? 0 : uploadWaitMs(env);
+    const got = first ? await playedSoon(env, personId, html, assets, first) : { seen: await played(env, personId, html, [...assets, ...stay]), rest: null };
+    rest = got.rest;
+    rest?.catch(() => undefined);
+    const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
+    if (env.CSIDE && (rest || !seen.looked || seen.partial)) asks = { seen: got.seen };
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
     measured = seen.seen;
     advice = [...(seen.unseen ? [seen.unseen] : []), ...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
-    judged = seen.gates;
+    judged = got.seen ? seen.gates : null;
     if (seen.polish) polished = seen.polish;
     polishShots = seen.shots;
     shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, personId, html) : undefined);
@@ -572,8 +581,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (typeof b.remix === 'boolean') await allowRemix(env.DB, personId, was.id, b.remix);
     if (print) await keepPrint(env.DB, was.id, print, Date.now(), likeOf);
     if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
-    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card });
+    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card, whole: !asks });
     await keepTerms(env.DB, was.id, terms, Date.now());
+    if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest: null });
     return [{ ...out, ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
   }
 
@@ -604,25 +614,29 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
   await kept(env.DB, tiffin.id, by, now);
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine.
-  const lounge = b.lounge === true;
+  // One whose look is still to come goes there once it passes.
+  const wish = b.lounge === true, lounge = wish && !asks;
   if (lounge) await toLounge(env.DB, id, true, now);
   // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-  if (!pic && !shot && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (!pic && !shot && !asks && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model, b.thinking), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
+  if (asks) await keepLooking(env, id, { seen: asks.seen, rest, lounge: wish });
   await drop();
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
 export async function toLounge(db: D1Database, id: string, on: boolean, now = Date.now()): Promise<void> {
   await db.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? now : null, id).run();
+  // Taken back, a wish still waiting for the page's look goes too (src/page/checks.ts).
+  if (!on) await db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(id).run();
 }
 
 /** How long an upload being checked holds its content for itself: a check runs up to a few minutes. */
@@ -647,7 +661,7 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
     WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.origin != 'share' AND v.html_sha = ?3 AND v.data_sha = ?4
     ${whole ? '' : 'AND p.track_id = ?5 AND p.title = ?6 AND v.by = ?7'} ORDER BY (p.track_id = ?5 AND p.title = ?6) DESC, p.made_at DESC`)
     .bind(personId, placeOf(env), htmlSha, dataSha, track, title, ...(whole ? [] : [by])).all<Row & { link_gen: number; files: string }>()).results.find((r) => same(JSON.parse(r.files) as Files, files));
-  if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), ...(up.lounge_at !== null ? { lounge: true } : {}), again: 'up' };
+  if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), ...(up.lounge_at !== null ? { lounge: true } : {}), ...((await checkOf(env.DB, up.id))?.state === 'waiting' ? { checking: 'screens' as const } : {}), again: 'up' };
   const claim = `pending/${personId}/${await shaOf([placeOf(env), ...(whole ? [] : [by, track, title]), htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
   const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean; track?: string; title?: string }>() : null)).catch(() => null);
   if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: held.track ?? track, made_by: personId, title: held.title ?? title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id, held.hidden ? -1 : 1)), again: 'checking' };
@@ -664,7 +678,7 @@ export type Changed = { html: true; files: number; data: boolean; title: boolean
  * old html until everything the new one names is there. Files it had and did not send stay. Its Lounge copy keeps what
  * was shared, its data aside (patchData): the owner shares again to bring the copy up to date.
  */
-async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; judged: Gates | null; coverGiven: boolean; shot?: boolean; card?: string }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
+async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; judged: Gates | null; coverGiven: boolean; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
   const id = was.id, now = Math.max(Date.now(), was.updated_at + 1);
   // What it is now is kept first (P0-2): the bytes of every file this update overwrites, once.
   const prev = await current(env, was);
@@ -698,7 +712,8 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
-  await env.DB.prepare('UPDATE page_meta SET unchecked = ?, look_due = NULL WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id).run().catch(() => undefined);
+  await env.DB.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id).run().catch(() => undefined);
+  if (u.whole) await passedNow(env.DB, id);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model, u.b.thinking)).catch(() => undefined);
   const k = await linkKey(env, id, was.link_gen);
@@ -771,6 +786,8 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
     record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
     kept(env.DB, row.track_id, by, now),
   ]);
+  // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
+  if (got.length && env.CSIDE) { await askCheck(env.DB, id); await sendLook(env, id, 0); }
   return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
 }
 
@@ -1255,8 +1272,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
       await amend(env.DB, up[1]!, prev, file!, await shaOf(bytes));
       // What the gates judged at upload no longer holds for a page whose script changed: it is marked unchecked and its
-      // look is played again by the clock (src/page/due.ts).
-      if (script) await env.DB.prepare('UPDATE page_meta SET unchecked = 1, look_due = ? WHERE page_id = ?').bind(Date.now(), up[1]!).run();
+      // look is played again (src/page/checks.ts).
+      if (script) { await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(up[1]!).run(); await askCheck(env.DB, up[1]!, { wait: PUT_S * 1000 }); await sendLook(env, up[1]!, PUT_S + 1); }
       const found = contactNotice('', undefined, [{ name: file!, bytes }]);
       return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}`, ...(found ? { notice: found } : {}) });
     }

@@ -19,6 +19,7 @@ export const KNOBS: readonly Knob[] = [
   { key: 'pages_per_day', env: 'PAGES_PER_DAY', kind: 'int', min: 1, max: 1000 },
   { key: 'uploads_per_day', env: 'UPLOADS_PER_DAY', kind: 'int', min: 1, max: 1000 },
   { key: 'looks_per_day', env: 'LOOKS_PER_DAY', kind: 'int', min: 1, max: 10_000 },
+  { key: 'upload_wait_s', env: 'UPLOAD_WAIT_S', kind: 'int', min: 0, max: 60 },
   { key: 'tts_micros_per_char', env: 'TTS_MICROS_PER_CHAR', kind: 'int', min: 1, max: 10_000 },
   { key: 'tts_month_micros', env: 'TTS_MONTH_MICROS', kind: 'int', min: 0, max: 1_000_000_000 },
   { key: 'squirrel_items_max', env: 'SQUIRREL_ITEMS_MAX', kind: 'int', min: 1, max: 60 },

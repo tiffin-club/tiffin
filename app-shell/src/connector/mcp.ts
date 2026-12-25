@@ -7,6 +7,7 @@ import { isExemplar, seenAt, studyLines } from './exemplars.js';
 import { remixPage } from '../page/remix.js';
 import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
 import { appealDecision, statusOf } from '../page/report.js';
+import { checkOf } from '../page/checks.js';
 import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
@@ -92,7 +93,25 @@ const noticed = (o: object): string => { const n = (o as { notice?: string }).no
 /** The same answer for an agent whose app reads structuredContent: the page, its link, and what to fix, by screen. */
 const shaped = (o: { id: string; title: string; link?: string; appUrl?: string; advice?: string[] }): Record<string, unknown> => {
   const d = devicesIn(o), q = qualityIn(o);
-  return { page: o.id, title: o.title, link: o.link ?? o.appUrl ?? null, kept: true, ...((o as { notice?: string }).notice ? { notice: (o as { notice?: string }).notice } : {}), ...((o as { private?: boolean }).private ? { private: true } : {}), ...(o.advice?.length ? { advice: o.advice } : {}), ...(d ? { devices: d } : {}), ...(q ? { quality: q } : {}) };
+  return { page: o.id, title: o.title, link: o.link ?? o.appUrl ?? null, kept: true, ...((o as { notice?: string }).notice ? { notice: (o as { notice?: string }).notice } : {}), ...((o as { private?: boolean }).private ? { private: true } : {}), ...((o as { checking?: string }).checking ? { checking: (o as { checking?: string }).checking } : {}), ...((o as { lounge_asked?: true }).lounge_asked ? { lounge_asked: true } : {}), ...(o.advice?.length ? { advice: o.advice } : {}), ...(d ? { devices: d } : {}), ...(q ? { quality: q } : {}) };
+};
+/** What is still to come of a page's look (src/page/checks.ts), and of its place in the Lounge. */
+const checkingSaid = (o: object): string => {
+  const { checking, lounge_asked } = o as { checking?: 'phone' | 'screens' | 'later'; lounge_asked?: true };
+  const said = checking === 'phone' ? 'Its check is still going: tiffin is playing it on phone, tablet and web screens. Call page_status with this id in a minute for what it found; until then do not say it was checked.'
+    : checking === 'screens' ? 'It plays on the phone. tiffin is still playing it on the tablet and web screens: page_status with this id has what they show in about half a minute.'
+      : checking === 'later' ? 'tiffin plays it again by itself later: page_status with this id says how it went.' : '';
+  return `${said ? '\n' + said : ''}${lounge_asked ? '\nIt is not in the Lounge yet: it goes there by itself once its check passes.' : ''}`;
+};
+/** A page's look as page_status says it; nothing where none was asked. */
+const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
+  if (!c) return '';
+  const lounge = c.lounge ? ' It goes to the Lounge by itself once it passes.' : '';
+  const found = `${c.says.length ? '\n' + c.says.map((x) => '- ' + x).join('\n') : ''}${c.devices ? '\n' + devicesSaid(c.devices) : ''}`;
+  return c.state === 'waiting' ? `\nIts check is not done: tiffin is playing it on phone, tablet and web screens, or plays it again soon. Call page_status again in a minute.${lounge}`
+    : c.state === 'passed' ? `\nIt was played on phone, tablet and web screens and it plays.${found}`
+      : c.state === 'failed' ? `\nIts check found that it does not play as it should. Its link still works. Fix it and send it with update_page:${found}${lounge}`
+        : '\ntiffin\'s own browser could not play it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). Nothing is known to be wrong with it: ask the person to open it on their phone and see that it plays.';
 };
 /** A refusal, with what the look found by screen where it played. */
 const refusedWith = (out: object, lines: string[]): unknown => {
@@ -462,9 +481,9 @@ const TOOLS = [
   },
   {
     name: 'page_status',
-    description: 'Whether one of the person\'s pages is up, or was taken down after people reported it, with the rule it broke. A page taken down can be appealed once: give appeal, one line from the person on why it should come back, and a person at tiffin reads it. Call it again later for the answer.',
+    description: 'Whether one of the person\'s pages is up and what tiffin\'s check of it found on phone, tablet and web screens, where the check was still going when it went up; or whether it was taken down after people reported it, with the rule it broke. A page taken down can be appealed once: give appeal, one line from the person on why it should come back, and a person at tiffin reads it. Call it again later for the answer.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, appeal: { type: 'string', description: 'Only for a page taken down, and only when the person asks: their one line on why it should come back, at most 500 characters' } }, required: ['id'], additionalProperties: false },
-    annotations: { title: 'Page status and appeal', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { title: 'Page status, check and appeal', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   {
     name: 'alignment',
@@ -770,9 +789,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
-      ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.`
+      ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.${checkingSaid(out)}`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `up to date: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
     return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
   }
@@ -1106,7 +1125,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           const st = await statusOf(env.DB!, who.person, id);
           if ('error' in st) return ok(m.id, text(SAID.NOT_FOUND!, true));
-          return ok(m.id, text(st.up ? `${id} is up.` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
+          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
           const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env)) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
