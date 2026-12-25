@@ -3,7 +3,7 @@
 function ecoStage(canvas, draw, { hz = 30, dpr = 2, still = 1.2 } = {}) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0, last = 0, t = calm ? still : 0, w = 0, h = 0, px = 1, held = false;
-  const poke = (dt = 0) => { if (w && h) draw({ t, dt, w, h, px }); };
+  const poke = (dt = 0) => { if (calm) t += dt; if (w && h) draw({ t, dt, w, h, px }); };
   const fit = () => {
     px = Math.min(window.devicePixelRatio || 1, dpr); w = canvas.clientWidth; h = canvas.clientHeight;
     canvas.width = Math.max(1, Math.round(w * px)); canvas.height = Math.max(1, Math.round(h * px)); poke();
@@ -19,7 +19,7 @@ function ecoStage(canvas, draw, { hz = 30, dpr = 2, still = 1.2 } = {}) {
   const seen = new ResizeObserver(fit); seen.observe(canvas);
   document.addEventListener('visibilitychange', run); addEventListener('tiffinhold', hold); addEventListener('tiffinresume', on);
   run();
-  // calm: the person asked for less motion, so only poke() draws. Call it from a touch.
+  // calm: the person asked for less motion, so only poke() draws: call it from a touch, and with the seconds gone by where something still has to happen in time.
   return { calm, poke, stop() { cancelAnimationFrame(raf); seen.disconnect(); document.removeEventListener('visibilitychange', run); removeEventListener('tiffinhold', hold); removeEventListener('tiffinresume', on); } };
 }
 // A fixed pool: nothing is allocated while it plays. add() takes the oldest place when it is full.

@@ -411,7 +411,7 @@
     "createVfx(canvas).add('blast', x, y, size, t) from the touch; draw(t, w, h) in ecoStage: 30 frames a second, pixel ratio at most 2 (what tiffin asks of a largest canvas), still when hidden. A bolt lands at x, y and is size tall.",
     "blast, bolt and hit live under 1.2 seconds, and at most twelve at once. mist is one full screen draw behind everything.",
     "createVfx answers null without WebGL2: the page stays whole without it.",
-    "Under reduced motion ecoStage draws one still frame; mark the touch with colour in its place."
+    "Under reduced motion ecoStage draws only when poked: mark the touch with colour, and poke with the seconds gone by where something still has to happen in time."
    ]
   },
   {
