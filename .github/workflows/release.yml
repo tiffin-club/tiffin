@@ -1,7 +1,8 @@
 name: tiffin release
 run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
 # Campsite's release, for tiffin: every merge to main goes to staging.tiffin.club; production
-# (app.tiffin.club, and tiffin.club) is a promotion of the one commit named, once staging has passed it, started by hand.
+# (app.tiffin.club) is a promotion of the one commit named, once staging has passed it, started by hand. The home page,
+# tiffin.club, goes out on its own (home.yml).
 on:
   push:
     branches: [main]
@@ -173,10 +174,6 @@ jobs:
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
           echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: tiffin.club with production
-        if: env.TARGET == 'production'
-        working-directory: holding
-        run: npx wrangler@4 deploy
       # The queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
       - name: Queues retry and keep what fails
         continue-on-error: true
