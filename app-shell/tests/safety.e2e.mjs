@@ -121,7 +121,12 @@ try {
   holds('a plain field takes what is typed', /hunter2/.test(await type('#q'))); const typed = await type('#p'); holds('a field for a password takes nothing', typed === '', typed);
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/safety.png` });
 } catch (e) { holds('it ran to its end', false, e.stack); } finally {
-  for (const p of people) { const r = await p.ask('/api/delete', 'POST', {}); holds('an account deleted is gone', r.status === 200 && !(await p.ask('/api/me')).json?.person, `${r.status} ${r.text.slice(0, 160)}`); }
+  for (const [i, p] of people.entries()) {
+    const r = await p.ask('/api/delete', 'POST', {}), there = (await p.ask('/api/me')).json?.person;
+    // The first one's page was reported about a child here: nothing of theirs goes until a person has decided.
+    if (HERE && i === 0) holds('an account with a page under review is not deleted', r.status === 409 && there, `${r.status}`);
+    else holds('an account deleted is gone', r.status === 200 && !there, `${r.status} ${r.text.slice(0, 160)}`);
+  }
   await browser.close(); if (dev) process.kill(-dev.pid);
 }
 console.log(wrong.length ? `safety: ${wrong.length} not refused` : 'safety: all refused'); process.exit(wrong.length ? 1 : 0);
