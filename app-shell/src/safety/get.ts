@@ -4,6 +4,9 @@ import { privateHost } from './hosts.js';
  * One door to an address somebody else named: a page's file, a store, an article (security audit 12-23). An address
  * checked as public may still lead anywhere, so each redirect is checked before it is followed; a server that stalls is
  * let go; and a body is read only as far as it may be kept, whatever length it says or leaves unsaid.
+ * What is checked here is the name. A public name that resolves to a private, loopback or link-local address is refused by
+ * the platform itself, at every fetch of a deployed Worker (530: developers.cloudflare.com/workers/runtime-apis/fetch,
+ * "Outbound fetch() IP protections"), so there is no gap between a check of ours and the fetch.
  */
 export type Get = (url: string, init?: RequestInit) => Promise<Response>;
 const HOPS = 5;
