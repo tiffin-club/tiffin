@@ -19,6 +19,7 @@ function bucket() {
   const r2 = {
     put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? v : enc(String(v))); return {}; },
     get: async (k: string) => { const o = kept.get(k); return o ? { size: o.byteLength, httpMetadata: {}, arrayBuffer: async () => o.buffer.slice(o.byteOffset, o.byteOffset + o.byteLength), text: async () => dec(o), body: new Blob([o]).stream() } : null; },
+    head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.length } : null),
     list: async (o: { prefix: string }) => ({ objects: [...kept.entries()].filter(([k]) => k.startsWith(o.prefix)).map(([key, v]) => ({ key, size: v.byteLength })), truncated: false }),
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   } as unknown as R2Bucket;

@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a page holds 30 MB, by every way a file reaches it
+
+**Why.** The 30 MB was counted for a page sent whole. An update counted only the files it sent, not those the page keeps,
+and a file put on its own was held to 64 MB by itself. Two pages stand past 30 MB this way (42 MB and 33 MB), and a page
+past what tiffin's own browser takes was kept without being played.
+
+**What changes.** An update, and a file put on its own, are refused (ASSET_TOO_BIG, with how to make files smaller) where
+the page with the files it keeps would pass 30 MB (`app-shell/src/page/bundle.ts` `tooHeavy`;
+`app-shell/tests/asset-put-gates.test.ts`). The guide no longer tells an agent that one file may be 64 MB.
+
+**Effect.** From now on. A page already past 30 MB plays as before and is still changed, while its files do not grow.
+
 ## 2026-12-24: a report holds or stops a page only when a signed-in person sent it
 
 **Why.** A report by nobody signed in costs nothing to send: its daily limit is kept in a cookie the sender can leave out.
@@ -291,6 +303,7 @@ link to `http://medicaldecathlon.com/` (`DEAD_TAP`).
 
 **Effect.** The gate refuses no page it let through before. Still refused: a link that is not https or http, a page
 that reaches any server as it plays. Pages already up are unchanged.
+
 ## 2026-12-21: a look put off by the day's budget is played as soon as the day has room
 
 **Why.** A look put off by the day's C-Side budget was played only from the next UTC day. By then, that day's share was
@@ -364,6 +377,7 @@ visit (`app-shell/src/play/store.client.js`), added before it plays and before t
 visit and nothing reaches a server. Where the browser allows them, nothing is touched.
 
 **Effect.** No page is refused by this; a page that threw only because it was denied storage no longer throws in the look.
+
 ## 2026-12-21: a page's own files may be named with folders
 
 **Why.** A built web app names its files with folders (`img/pic.jpg`, `sub/data.json`, `assets/index-a1.js`). tiffin
