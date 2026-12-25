@@ -45,7 +45,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { dropTerms, keepTerms, termsOf } from './terms.js';
-import { copyFault, dropPrints, earlier, keepPrint, printOf, madeOf, type Print } from './origin.js';
+import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
@@ -514,7 +514,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // private one it is only noted, since saying so would say that page exists. tiffin's own makes are not printed.
   const print = by === 'tiffin' ? null : printOf(madeOf(html, assets, newData ? data : null));
   const root = parent ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
-  const match = print ? await earlier(env.DB, personId, placeOf(env), print, was?.id ?? null, root) : null;
+  const match = print ? await earlier(env, personId, placeOf(env), print, was?.id ?? null, root) : null;
   if (match?.public) {
     const said = await appealed(env, personId, copyFault(match), html + '\n' + scripts.join('\n'), b.appeal);
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: [{ ...copyFault(match), ...(said === 'sent' || said === 'waiting' ? { says: 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' } : {}) }] }, 422];
@@ -628,7 +628,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
   const dataSha = await revise(env, id, data, by, now);
   if (b.remix === true) await allowRemix(env.DB, personId, id, true);
-  if (print) await keepPrint(env.DB, id, print, now, likeOf);
+  if (print) await keepPrint(env, id, print, now, likeOf);
   await keepTerms(env.DB, id, terms, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: LINES.publish(title), dataSha });
@@ -701,7 +701,7 @@ const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.
 /** Puts a change in the page's place. */
 async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, c: Change, body: { html: string; sent: string; assets: readonly Asset[]; data: string | null }, j: Judged): ReturnType<typeof changed> {
   if (c.remix !== undefined) await allowRemix(env.DB, was.made_by, was.id, c.remix);
-  if (c.print) await keepPrint(env.DB, was.id, c.print, Date.now(), c.likeOf ?? null);
+  if (c.print) await keepPrint(env, was.id, c.print, Date.now(), c.likeOf ?? null);
   if (c.reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(c.reads.length ? JSON.stringify(c.reads) : null, was.id).run();
   const out = await changed(env, was, { ...c, ...body, ...j });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
@@ -1161,13 +1161,8 @@ export async function pagesIn(db: D1Database, personId: string, trackId: string,
 /** Every file of one page in R2, its versions of data with them. */
 async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
   await dropNext(r2, id);
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await r2.list({ prefix: `vers/${id}/`, ...(cursor ? { cursor } : {}) });
-    if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-  }
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await r2.list({ prefix: `pages/${id}/`, ...(cursor ? { cursor } : {}) });
+  for (const prefix of [`vers/${id}/`, `pages/${id}/`, printsOf(id)]) for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix, ...(cursor ? { cursor } : {}) });
     if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
