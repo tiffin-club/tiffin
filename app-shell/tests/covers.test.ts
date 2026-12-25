@@ -139,8 +139,21 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(e.asked[0]!.files.filter((f) => f.name.startsWith('sheet-'))).toHaveLength(29);
   });
 
-  it('a box is given the time a cold start takes', () => {
+  it('a page too heavy for its second screen keeps the picture of its first', async () => {
+    const w = world(), front = '/9j/' + 'A'.repeat(8000);
+    w.page('pg_heavy', null);
+    // As the box does (cside/box/server.mjs): told when to stop, it answers with what it has by then; told nothing, the page holds it past its time.
+    const CSIDE = { fetch: async (_: string, init: RequestInit) => {
+      const [load] = (await sentTo(init)).loads as { maxMs?: number }[];
+      if (!(load!.maxMs! > 60_000 && load!.maxMs! < COVER_MS)) throw new Error('The operation was aborted due to timeout');
+      return Response.json({ outs: [{ ok: true, cut: true, outputs: [true, front, null, null] }] });
+    } };
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_heavy'], failed: [], left: 0 });
+  });
+
+  it('a box is given the time a cold start takes, and less than the pool lets a load take', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
+    expect(COVER_MS).toBeLessThan(Number(/LOAD_MS = ([\d_]+)/.exec(readFileSync(new URL('../../cside/src/pool.ts', import.meta.url), 'utf8'))![1]!.replaceAll('_', '')));
     expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS\)/);
   });
 
