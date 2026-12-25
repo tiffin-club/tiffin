@@ -18,7 +18,8 @@ describe('connecting a Hermes lives in Profile → Hermes, not in the talk', () 
     expect(curtain).not.toMatch(/command\??:/);
   });
   it('Profile → Hermes carries the whole connection', () => {
-    expect(profile).toMatch(/<HermesConnect\b/);
+    expect(profile).toMatch(/<HermesPage\b/);
+    expect(readFileSync(new URL('../web/src/Extras.tsx', import.meta.url), 'utf8')).toMatch(/<HermesConnect\b/);
     const sheet = readFileSync(new URL('../web/src/HermesConnect.tsx', import.meta.url), 'utf8');
     expect(sheet).toMatch(/install\.sh/);
     expect(sheet).toMatch(/<Scan\b/);

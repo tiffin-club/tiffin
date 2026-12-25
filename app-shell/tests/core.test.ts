@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { build as viteBuild } from 'vite';
 import { describe, expect, it } from 'vitest';
 import core, { handle } from '../src/core.js';
 import { handle as whole } from '../src/worker.js';
@@ -46,4 +47,15 @@ describe('the core', () => {
     expect(done).toEqual(['ack', 'ack']);
     expect(await (await core.fetch(new Request(O + '/api/health'), e)).json()).toEqual({ ok: true, release: null });
   });
+});
+
+describe('the app\'s page', () => {
+  it('keeps what only the agent version shows in a file of its own, out of the first one', async () => {
+    const out = (await viteBuild({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, logLevel: 'silent', build: { write: false } })) as { output: { type: string; isEntry?: boolean; modules?: Record<string, { renderedLength: number }> }[] };
+    const chunks = out.output.filter((o) => o.type === 'chunk'), drawn = (c: (typeof chunks)[number]) => Object.entries(c.modules ?? {}).filter(([, m]) => m.renderedLength > 0).map(([f]) => f.split('/').pop()!);
+    const own = ['Extras.tsx', 'StageTalk.tsx', 'HermesConnect.tsx', 'Plugins.tsx', 'Living.tsx'];
+    expect(chunks.filter((c) => c.isEntry)).toHaveLength(1);
+    expect(drawn(chunks.find((c) => c.isEntry)!).filter((f) => own.includes(f))).toEqual([]);
+    expect(own.filter((f) => !chunks.some((c) => !c.isEntry && drawn(c).includes(f)))).toEqual([]);
+  }, 30_000);
 });

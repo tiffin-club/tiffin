@@ -42,18 +42,18 @@ export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp
 }
 
 /** `came`: one more each time an agent has come in (Linkup.tsx), for the list to be read again. */
-export function Connections({ came = 0 }: { came?: number } = {}): JSX.Element | null {
+export function Connections({ came = 0, google = false }: { came?: number; google?: boolean } = {}): JSX.Element | null {
   const [list, setList] = useState<Connection[]>([]);
   const [apps, setApps] = useState<AiApp[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
   // A question left unanswered goes back to the switch, as a swiped row closes again.
   useEffect(() => { if (!asking) return; const t = window.setTimeout(() => setAsking(null), 4000); return () => clearTimeout(t); }, [asking]);
   useEffect(() => {
-    const read = (): void => { if (document.visibilityState === 'visible') { void api.connections().then(setList); void api.apps().then(setApps); } };
+    const read = (): void => { if (document.visibilityState === 'visible') { if (google) void api.connections().then(setList); void api.apps().then(setApps); } };
     read();
     document.addEventListener('visibilitychange', read);
     return () => document.removeEventListener('visibilitychange', read);
-  }, [came]);
+  }, [came, google]);
   const flip = (c: Connection): void => {
     setList((l) => l.map((x) => (x.id === c.id ? { ...x, on: !c.on } : x)));
     void api.switchConnection(c.id, !c.on).then((r) => setList(r.connections), () => setList((l) => l.map((x) => (x.id === c.id ? c : x))));

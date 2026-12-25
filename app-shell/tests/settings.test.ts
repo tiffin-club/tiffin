@@ -72,6 +72,8 @@ describe('settings, in four groups', () => {
   it('on staging, the product without agents, the first group is Your agents, with no Hermes (owner 2026-12-21)', () => {
     at(settings, "<h2>{p.me.agents ? 'Agent & Gateway' : 'Your agents'}</h2>");
     expect(settings).toMatch(/\{p\.me\.agents && <Row [^\n]*label="Hermes"/);
+    // Nor the journal, whose tools and addresses are the agent version's alone.
+    expect(settings).toMatch(/\{person && p\.me\.agents && <section className="pf-sec settings-journal">/);
     expect(settings).toMatch(/\n\s*<Row label="AI apps"/);
   });
   it('has no ChatGPT plan: running tiffin\'s own agent on a person\'s plan is not a row (agents.ts), and no host sets it up', () => {

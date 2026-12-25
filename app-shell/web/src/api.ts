@@ -56,7 +56,6 @@ export interface Track { id: string; subject: string; field: string | null; cade
 export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
-export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
@@ -240,7 +239,6 @@ export const api = {
   reportComment: (id: string) => post<Thread>('/api/comment/report', { id }),
   voteComment: (id: string, vote: 'up' | 'down' | 'none') => post<Thread>('/api/comment/vote', { id, vote }),
   deleteComment: async (id: string): Promise<Thread> => { const r = await fetch('/api/comment?id=' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('comment ' + r.status); return r.json() as Promise<Thread>; },
-  rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */

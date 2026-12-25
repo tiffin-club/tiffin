@@ -1,5 +1,5 @@
 import type { ReportReason } from './report.js';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { onTake, takenNow } from './inplace.js';
 import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
@@ -15,7 +15,7 @@ import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opene
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo, type Rail as Rails } from './api.js';
+import { api, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
 import { More } from './More.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleLike, googleStart, likeBack, liking } from './fork.js';
 import { LikeSignIn } from './LikeSignIn.js';
@@ -34,8 +34,7 @@ import { RemixAsk } from './RemixAsk.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, followedFirst, magazinesOf, todayFirst } from './magazine.js';
-import { Living } from './Living.js';
-import { readAhead, StageTalk } from './StageTalk.js';
+import { extras, Living, StageTalk } from './later.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
 import { copySoon } from './copy-soon.js';
@@ -311,7 +310,6 @@ export function App(): JSX.Element {
   const [faces, setFaces] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   // Turn over's pressed state, held while a turn is in the air (turn.ts pressedOf, #469).
   const [spun, setSpun] = useState<boolean | null>(null);
-  const [rail, setRail] = useState<Rails | null>(null);
   // The person's own Hermes (src/hermes/gateway.ts): its seats, and a QR waiting for their yes.
   const [hermes, setHermes] = useState<HermesView | null>(null);
   const [linking, setLinking] = useState<{ link: string; host: string; code: string } | null>(null);
@@ -464,7 +462,8 @@ export function App(): JSX.Element {
     };
   }, [me, bring]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).
-  useEffect(() => { if (me?.person) void api.rail().then(setRail); else setRail(null); }, [me?.person?.email]);
+  // What only the agent version shows is fetched as soon as it is known to be one, so it is there when it is opened.
+  useEffect(() => { if (agents) void extras(); }, [agents]);
   useEffect(() => { if (agents) void api.hermes().then(setHermes); else setHermes(null); }, [agents, me?.person?.email, curtain]);
   // A QR waiting for a yes is asked first, once someone is signed in.
   useEffect(() => {
@@ -694,7 +693,7 @@ export function App(): JSX.Element {
   const mayTalk = Boolean(agents && focus && page?.id.startsWith('pg_') && !page.journal && mine.some((p) => p.id === page.id && !p.kept));
   const talking = over && curtain === 'open', talkNow = useRef(false); talkNow.current = talking;
   mayTalkNow.current = mayTalk;
-  useEffect(() => { if (mayTalk && page && hermes) readAhead(page.id, hermes.seats.length > 0); }, [mayTalk, page?.id, hermes === null]);
+  useEffect(() => { if (mayTalk && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [mayTalk, page?.id, hermes === null]);
   const talkOver = (): void => { setOver(true); setCurtain('open'); };
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
   // Over the person's own page, where the place has agents, it comes down to talk with Hermes about that page (StageTalk.tsx): Focus stays, playing.
@@ -924,8 +923,8 @@ export function App(): JSX.Element {
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>
-            {tab === 'living' && <Living kept={living} awake={!focused && (curtain === 'closed' || panel > 0) && !profile} onOpen={(line, id) => setFocused({ line, id, living: true })} own={mine.filter((p) => !p.kept)} onKeep={(p) => keepIn(p, true)}
-              empty={loaded && <First busy={false} onGo={() => begin('home')} ko={ko} />} />}
+            {tab === 'living' && <Suspense fallback={null}><Living kept={living} awake={!focused && (curtain === 'closed' || panel > 0) && !profile} onOpen={(line, id) => setFocused({ line, id, living: true })} own={mine.filter((p) => !p.kept)} onKeep={(p) => keepIn(p, true)}
+              empty={loaded && <First busy={false} onGo={() => begin('home')} ko={ko} />} /></Suspense>}
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
@@ -977,8 +976,8 @@ export function App(): JSX.Element {
       {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: <StageTalk page={page} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={() => notify({ title: 'That did not go through' })}
-        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: <Suspense fallback={null}><StageTalk page={page} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={() => notify({ title: 'That did not go through' })}
+        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
