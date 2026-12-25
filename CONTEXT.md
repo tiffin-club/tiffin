@@ -319,6 +319,11 @@ data, a pipe's refill, brought back, made better by tiffin). A version can be br
 change and no version, and its data alone can be brought back by its hash (src/page/changes.ts).
 _Avoid_: log, event, activity
 
+**Handle**:
+One version of a page in one line, `pg_x@3`, that its maker copies from the page's Details and hands to an agent of theirs
+(src/page/node.ts). It holds no key, so it opens nothing to anyone else.
+_Avoid_: link (that plays the page for whoever has it), node, permalink
+
 **Subscription**:
 A page a person fixed to look at again, theirs or anyone's they may see: what last changed in it, in one line, when, and
 whether they have looked since (src/page/subscriptions.ts). It moves nothing into Mine and tells its maker nothing.

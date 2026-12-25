@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type PageInfo, type PageVersion } from './api.js';
 import { Bubble, Close, Copy, Down, Eye, Flag, Heart, Hide, Info, Keep, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
+import { copySoon } from './copy-soon.js';
 import { forkLabel } from './fork.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { categoryName } from './category.js';
@@ -50,7 +51,7 @@ const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin'
  * A page's changes (P0-2), its owner's alone: newest first, who made each and its line. The one playing is a filled dot, the
  * others a ring; bringing one back takes two taps, as stopping a link does, and is a new change itself, so nothing is lost.
  */
-export function Changes({ list, onRestore, onKeep, going: was = null }: { list: PageVersion[]; onRestore: (version: number) => void; /** Keeps one past the clock; the first always is. */ onKeep?: (version: number, on: boolean) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
+export function Changes({ list, page, onRestore, onKeep, going: was = null }: { list: PageVersion[]; /** Its id: each version then has its line to copy. */ page?: string; onRestore: (version: number) => void; /** Keeps one past the clock; the first always is. */ onKeep?: (version: number, on: boolean) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
   const [armed, setArmed] = useState<number | null>(null);
   // A way back takes a few seconds on the server: the row chosen fills at once, and the list answers when it is in.
   const [going, setGoing] = useState<number | null>(was);
@@ -66,11 +67,18 @@ export function Changes({ list, onRestore, onKeep, going: was = null }: { list: 
         <span className="row-mark"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="7" fill={now ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" /></svg></span>
         <b className="change-line">{line}</b><span>{whoOf(v.by)} · {ago(v.at)}</span>
       </button>;
-      return <div key={v.version} className="change">{row}{onKeep && (i < list.length - 1
+      return <div key={v.version} className="change">{row}{page && <CopyLine line={`${page}@${v.version}`} />}{onKeep && (i < list.length - 1
         ? <button className="change-keep tap" type="button" aria-pressed={v.kept} aria-label={`Keep version ${v.version}`} onClick={() => onKeep(v.version, !v.kept)}><Keep on={v.kept} /></button>
         : <span className="change-keep" />)}</div>;
     })}
   </div>;
+}
+
+/** One version in a line for an agent (src/page/node.ts): the page's id and the number, never its key. Its mark is a tick once it is copied. */
+function CopyLine({ line }: { line: string }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(false), 1600); return () => clearTimeout(t); }, [copied]);
+  return <button className="change-copy tap" type="button" data-copied={copied || undefined} aria-label={copied ? 'Copied' : `Copy ${line}`} onClick={() => void copySoon(Promise.resolve(`tiffin ${line}`)).then(setCopied)}>{copied ? <Check /> : <Copy />}</button>;
 }
 
 /** The page as it first was beside the page now, once it has changed: its maker's alone, as its changes are. */
@@ -100,7 +108,7 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
+export function DetailsView({ d, page, cat, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** Its id. */ page?: string; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   // The copy being made ('') or made (its id): the row's own shape says which.
   const [copy, setCopy] = useState<string | null>(null);
@@ -130,7 +138,7 @@ export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, on
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
-    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><FirstAndNow list={changes} /><Changes list={changes} onRestore={onRestore} onKeep={onKeep} /></>}
+    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><FirstAndNow list={changes} /><Changes list={changes} page={page} onRestore={onRestore} onKeep={onKeep} /></>}
     {((d.link && onLink) || exportFrom) && <div className="rows">
       {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
@@ -227,7 +235,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} cat={categoryName(page.feat?.cat)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
+        <DetailsView d={details} page={page.id} cat={categoryName(page.feat?.cat)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       <div className="rows">

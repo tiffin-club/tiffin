@@ -101,7 +101,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
  * the Lounge, its maker (both may go to it); and, by name alone as before, anyone while its Lounge copy is up, and someone
  * who saved it by its live link.
  */
-async function sourceFor(db: D1Database, page: string, asker: string | null): Promise<Details['remixedFrom'] | null> {
+export async function sourceFor(db: D1Database, page: string, asker: string | null): Promise<Details['remixedFrom'] | null> {
   const src = await db.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at, s.link_gen FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page).first<{ id: string; title: string; made_by: string; lounge_at: number | null; link_gen: number }>();
   if (!src) return null;
   if (src.lounge_at !== null || src.made_by === asker) return { id: src.id, title: src.title, open: true };

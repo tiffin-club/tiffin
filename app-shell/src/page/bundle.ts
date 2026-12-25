@@ -794,7 +794,7 @@ async function keepNow(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, now:
   if (o) await keepShot(env, row.id, now.html, await o.arrayBuffer());
 }
 /** The picture `historyOf` names for a version: the one its maker gave, else tiffin's. */
-async function pictureOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, version: number): Promise<{ type: string; body: ArrayBuffer } | null> {
+export async function pictureOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, version: number): Promise<{ type: string; body: ArrayBuffer } | null> {
   const [now, v] = await Promise.all([current(env, row), versionOf(env.DB, row.id, version)]);
   if (!v) return null;
   const given = v.cover ? v.files[v.cover] : undefined, isNow = v.version === now.version;
