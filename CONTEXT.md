@@ -48,6 +48,12 @@ opened in a browser is one place for the file, and it goes up from there by itse
 tiffin is all a person ever sets up; no setting of their AI app is asked of them.
 _Avoid_: manual upload, import
 
+**File in**:
+A page's file (its html, or a built app's zip) put in Mine by the person's own hand, with no agent and no form: chosen in
+Mine, or shared to tiffin from another app on an Android phone where tiffin is installed. It passes the same gate as an
+agent's upload and is named by its own title (src/connector/filein.ts).
+_Avoid_: import, attach
+
 **Pairing line**:
 A line a person pastes to an agent that can fetch an address and cannot open a sign-in page or hold an MCP setting (Pickle,
 Hermes, a plain chat): where to read tiffin, and a one-time code that lives five minutes. The code buys the agent the keys

@@ -37,6 +37,9 @@ import { Living } from './Living.js';
 import { readAhead, StageTalk } from './StageTalk.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
+import { copySoon } from './copy-soon.js';
+import { UploadButton } from './UploadButton.js';
+import { refusal, useUpload } from './upload.js';
 import { kinOf, shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
 import { alongTiffin, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
@@ -87,8 +90,8 @@ const stoodAt = loungeAt(location.search);
 const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
 /** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
 const arriving = namesPage(sharedPage) ? arrive(sharedPage, sharedKey) : null;
-const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google') };
-if (arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? addressOf(sharedPage, 'page', sharedKey) : '/');
+const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google'), /** Another app's file did not come in (src/connector/filein.ts): why. */ share: query.get('share') };
+if (arrival.share || arrival.join || arrival.ok || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? addressOf(sharedPage, 'page', sharedKey) : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
 const LINK = 'hermes-link';
 {
@@ -472,6 +475,8 @@ export function App(): JSX.Element {
       if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
+      if (arrival.share) notify({ title: refusal(arrival.share) });
+      if (arrival.share && !m.person) { begin('hello'); return; }
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
@@ -841,6 +846,17 @@ export function App(): JSX.Element {
     setFocused({ line: [p], id: p.id, mine: true, coming: c.count > 1 });
     if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f?.coming && f.id === p.id ? { line: lineWith<PageInfo>(p, s?.chapters), id: p.id, mine: true } : f)));
   };
+  /** A file they put up themself (upload.ts): once up it stands in Mine, a tap away; sent back, why is a tap away, for the agent that made it. */
+  const uploading = useUpload((w) => {
+    if (w.state === 'refused') { notify({ title: refusal(w.error) }); return; }
+    if (w.state === 'back') { notify({ title: 'It came back', line: 'Copy why', ms: 10_000, onTap: () => void copySoon(Promise.resolve(w.said)) }); return; }
+    setFresh((f) => f + 1);
+    void mineTiffins().then((all) => {
+      setCovers(all);
+      const id = new URL(w.link, location.origin).searchParams.get('p'), c = all.find((x) => x.id === id || x.line?.some((l) => l.id === id));
+      notify({ title: c?.subject ?? 'It is up', line: 'Play', color: c?.color, ms: 8000, onTap: () => (c ? playCover(c) : location.assign(w.link)) });
+    });
+  });
   // Past a tiffin's end in Mine: straight back to where the person came in from, or on to the tiffin beside it, in the order
   // the shelves stood in as Focus opened (what is played moves no shelf under it): one of its group, where their agent grouped them.
   const trail = useMemo(() => { const s = shelvesOf(covers); return [...s.recent, ...s.going, ...s.all].map((c) => c.tr); }, [focus]);
@@ -907,6 +923,7 @@ export function App(): JSX.Element {
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             <MineCovers covers={covers} received={mine.filter((p) => p.kept && p.key)} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+              upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>

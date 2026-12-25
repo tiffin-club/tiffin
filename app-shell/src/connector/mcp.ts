@@ -12,6 +12,7 @@ import { storeUrl, type Fetch } from '../store/read.js';
 import { makeTiffin, publishTiffin, spendMake, type StoreEnv } from '../store/routes.js';
 import { keepTrack } from '../track/track.js';
 import { keepAway, keepStep, type Step } from './doctor.js';
+import { namedBy } from './filein.js';
 import { appMay, bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
@@ -770,6 +771,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
     const given: Record<string, unknown> = { ...up.args, ...made };
+    // A file the person put up themself says its own name, and is a tiffin of that name (src/connector/filein.ts).
+    if (name === 'publish_page' && by === 'person' && given.title === undefined) { given.title = namedBy(String(given.html ?? ''), String(given.file ?? '')); given.subject ??= given.title; }
     // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).
     const pipe = name === 'publish_page' ? await pipeAsked(at, person, by, given, get) : null;
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
