@@ -1,0 +1,17 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tiffin",
+  "displayName": "tiffin",
+  "version": "0.1.0",
+  "description": "Upload the web apps you make with Antigravity to tiffin, where one link plays them for anyone, from this computer or a remote agent.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Put this on tiffin",
+    "Check the bundles in this folder for tiffin, and publish nothing yet",
+    "Upload every bundle in upload_manifest.json to my tiffin"
+  ],
+  "author": { "name": "tiffin.club", "url": "https://tiffin.club" },
+  "homepage": "https://tiffin.club",
+  "license": "Proprietary",
+  "keywords": ["tiffin", "publish", "share", "html", "web app"]
+}

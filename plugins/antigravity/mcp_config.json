@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tiffin": {
+      "serverUrl": "https://staging.tiffin.club/mcp",
+      "timeoutSeconds": 300
+    }
+  }
+}
