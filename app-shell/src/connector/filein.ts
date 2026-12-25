@@ -2,7 +2,7 @@ import { personOf } from '../account/auth.js';
 import { COMPRESS, PAGE_ALL_MAX, PAGE_HTML_MAX } from '../page/limits.js';
 import { readUpTo } from '../safety/get.js';
 import { keepWent, type State } from './drop.js';
-import { keepWhole, runDrop, startUpload, type DropQueue, type Finish, type Kind, type Limit } from './uploads.js';
+import { keepWhole, dropsOf, runDrop, startUpload, type Finish, type Kind, type Limit } from './uploads.js';
 
 /*
  * A page's file put up by the person with no agent in between (owner 2026-12-25): chosen in Mine, or shared to tiffin from
@@ -39,10 +39,10 @@ export function namedBy(html: string, file: string, now = Date.now()): string {
   return [...name].slice(0, 80).join('').trim();
 }
 
-interface Env { DB?: D1Database; R2?: R2Bucket; UPLOAD_LIMIT?: Limit; RUNS?: unknown }
+interface Env { DB?: D1Database; R2?: R2Bucket; UPLOAD_LIMIT?: Limit; RUNS?: unknown; WAIT?: (p: Promise<unknown>) => void }
 type Refused = 'EMPTY' | 'TOO_BIG' | 'NOT_A_PAGE' | 'TOO_MANY';
 
-/** The file kept and its call put on the queue; answers the address its going up is read at. */
+/** The file kept and its call handed on; answers the address its going up is read at. */
 async function takeIn(env: Env & { R2: R2Bucket }, person: string, bytes: Uint8Array, name: string, finish: Finish): Promise<{ at: string } | { error: Refused }> {
   if (!bytes.length) return { error: 'EMPTY' };
   const kind = kindIn(bytes);
@@ -53,7 +53,7 @@ async function takeIn(env: Env & { R2: R2Bucket }, person: string, bytes: Uint8A
   if ('error' in up) throw new Error(up.error);
   await keepWhole(env.R2, person, up.id, bytes);
   await keepWent(env.R2, up.id, up.hash, { state: 'playing', at: now } satisfies State);
-  const queue = env.RUNS as DropQueue | undefined;
+  const queue = dropsOf(env, finish);
   if (queue) await queue.send({ drop: up.id, person }); else await runDrop(env.R2, { drop: up.id, person }, finish, now);
   return { at: `/mcp/upload/${up.id}?k=${up.key}` };
 }
