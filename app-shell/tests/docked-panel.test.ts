@@ -23,6 +23,11 @@ describe('the agents\' panel beside the stage', () => {
     expect(curtain).toMatch(/docked && last\?\.step === 'home' \? <b>\{chromeWords\(ko\)\.ask\}<\/b>/);
     expect(css).toMatch(/html\[data-posture='medium'\] \.grip, html\[data-posture='expanded'\] \.grip \{ display: none; \}/);
   });
+  it('is as tall as what it holds, as the comments beside it are, and never past the foot of the screen', () => {
+    const body = /html\[data-posture='expanded'\] \.curtain-body \{([^}]*)\}/.exec(css)?.[1] ?? '', say = /^\.comments\[data-docked\] \{([^}]*)\}/m.exec(css)?.[1] ?? '', most = 'max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);';
+    for (const r of [body, say]) { expect(r).toContain(most); expect(r).toContain('border-radius: var(--r-l);'); expect(r).not.toMatch(/(?<!max-)height: 100%/); }
+    expect(css).toMatch(/^\.comments\[data-docked\] \.c-list \{ flex: 0 1 auto;/m);
+  });
   // On an upright tablet the wordmark sat to the left of the dial under it: the row undid its column's own centring.
   it('keeps its head in the middle of its column', () => {
     expect(css).toMatch(/^\.curtain-top \{[^}]*padding: 0 calc\(var\(--gutter\) - 12px\); \}/m);

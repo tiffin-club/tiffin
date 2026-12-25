@@ -305,7 +305,7 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
    there keeps the page's own colour and the lip comes down below it (the top over the header changed colour). */
 .curtain:not([data-state='open']) { clip-path: inset(calc(100% - 52px) -50px -50px -50px); }
 .curtain > * { pointer-events: auto; }
-.curtain[data-state='closed'] { transform: translateY(calc(-100% - 8px)) scaleX(.88); transition-duration: 220ms; }
+.curtain[data-state='closed'] { transform: translateY(calc(-100% - var(--out, 8px))) scaleX(.88); transition-duration: 220ms; }
 .curtain[data-state='closed'] > * { pointer-events: none; }
 /* Leaning in (gentler): only its lip shows, with the grip breathing in the accent; no words, a small push.
    Full width: a narrower lip let the page show through at both sides. */
@@ -345,10 +345,10 @@ html[data-posture='compact'] .app:has(.curtain[data-meet]) .scene { visibility: 
 /*
  * Docked (posture.ts): with room beside a phone-wide stage, the talk is a panel in the right column instead of a curtain across
  * the top. It still drops from the top of that column, as the umbrella does, and the stage narrows to what is left and stays
- * alive: no push down, no dimming, no cover. The panel is set off by its shadow, not a line.
+ * alive: no push down, no dimming, no cover. The panel is a card as tall as what it holds, down to the screen's foot at the most.
  */
-html[data-posture='medium'] .curtain, html[data-posture='expanded'] .curtain { left: auto; right: 0; bottom: 0; width: var(--panel); }
-html[data-posture='medium'] .curtain-body, html[data-posture='expanded'] .curtain-body { height: 100%; max-height: none; box-shadow: -12px 0 32px rgba(0, 0, 0, .18); }
+html[data-posture='medium'] .curtain, html[data-posture='expanded'] .curtain { left: auto; right: 12px; top: calc(var(--safe-top) + 8px); width: calc(var(--panel) - 20px); --out: calc(var(--safe-top) + 16px); }
+html[data-posture='medium'] .curtain-body, html[data-posture='expanded'] .curtain-body { padding: 4px 0 12px; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px); box-sizing: border-box; border-radius: var(--r-l); box-shadow: 0 8px 32px rgba(0, 0, 0, .18); }
 html[data-posture='medium'] .canopy, html[data-posture='expanded'] .canopy { display: none; }
 /* Folded, it is gone: the header's button opens it (owner 12-22: the agents are not the main thing here), and its own ✕, at its head, folds it. No grip: there is nothing to pull. */
 html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display: none; }
@@ -852,11 +852,11 @@ body[data-player-full] { overflow: hidden; }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
 /* Beside the stage (posture.ts), a column and not a sheet: the work goes on at its left, nothing dims, and it stays while the
    works turn. The same place and shadow as the agents' panel, which takes its turn in it. */
-.comments[data-docked] { z-index: 20; left: auto; right: 0; top: 0; width: var(--panel); height: auto; padding-top: calc(var(--safe-top) + 4px); transform: none; border-radius: 0; box-shadow: -12px 0 32px rgba(0, 0, 0, .18); animation: column-in 240ms var(--ease) both; }
+.comments[data-docked] { z-index: 20; left: auto; right: 12px; top: calc(var(--safe-top) + 8px); bottom: auto; width: calc(var(--panel) - 20px); height: auto; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px); box-sizing: border-box; padding-top: 4px; transform: none; border-radius: var(--r-l); box-shadow: 0 8px 32px rgba(0, 0, 0, .18); animation: column-in 240ms var(--ease) both; }
 @keyframes column-in { from { opacity: 0; transform: translateX(12px); } }
 .comments[data-docked] .c-head { padding-top: 0; min-height: 44px; }
 .comments[data-docked] .c-compose { padding: 12px 20px; box-shadow: none; }
-.comments[data-docked] .c-list { padding-bottom: calc(var(--safe-bottom) + 20px); }
+.comments[data-docked] .c-list { flex: 0 1 auto; padding-bottom: 20px; }
 .c-of { flex: none; margin: 0; padding: 0 20px; font-size: var(--fs-2); line-height: 20px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 20px; font-size: var(--fs-5); flex: none; }
 .c-head b { font-weight: 700; }
