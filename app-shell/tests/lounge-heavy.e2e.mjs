@@ -1,0 +1,59 @@
+// The Lounge on a thin line: how soon the work on screen stands, with light works beside it and with one of 30 MB.
+//   node tests/lounge-heavy.e2e.mjs [dist] [--report]
+// The built app and its pages come over real HTTP from this test, all through one line of LINE bytes a second, so what loads
+// beside the work on screen takes from it. Each work holds back its loader until its own file is in.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const DIST = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? fileURLToPath(new URL('../dist', import.meta.url)), REPORT = process.argv.includes('--report');
+const { bridgeModule } = await import('../scripts/build-bridge.mjs');
+const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
+const LINE = 2_000_000, OWN = 2_000_000, HEAVY = 30_000_000, IDS = [0, 1, 2, 3, 4, 5].map((i) => `pg_heavy0000000${i}`);
+const TYPES = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/json', woff2: 'font/woff2', png: 'image/png' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** One run: the works' weights, in order. How long the first, and the next one turned to at once, took to stand. */
+async function run(weights) {
+  const lines = new Set(), asked = [];
+  // The line: every 20 ms its bytes are shared by whoever is waiting for some.
+  const tick = setInterval(() => { const each = Math.floor(LINE / 50 / Math.max(1, lines.size)); for (const l of lines) { const n = Math.min(each, l.left); if (!l.res.write(Buffer.alloc(n))) { /* the socket holds it */ } l.left -= n; if (!l.left) { lines.delete(l); l.res.end(); } } }, 20);
+  const server = createServer((q, res) => {
+    const u = new URL(q.url, 'http://x'), m = /^\/play\/(pg_\w+)(\/file\.bin)?$/.exec(u.pathname), i = m ? IDS.indexOf(m[1]) : -1;
+    const json = (b, s = 200) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); };
+    if (m?.[2]) { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': weights[i], 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); const l = { res, left: weights[i] }; lines.add(l); res.on('close', () => lines.delete(l)); return; }
+    if (m) {
+      asked.push(i); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': 'sandbox allow-scripts allow-pointer-lock' });
+      return res.end(`<!doctype html><html><head><script>${BRIDGE}</script><meta name="viewport" content="width=device-width"><style>html,body{margin:0;height:100%;background:hsl(${i * 60} 50% 30%)}</style></head><body><p style="color:#fff">Work ${i}</p><script>fetch('http://'+${JSON.stringify(q.headers.host)}+'/play/${IDS[i]}/file.bin').then(function(r){return r.arrayBuffer()})</script></body></html>`);
+    }
+    if (u.pathname === '/api/feed') return json({ pages: u.searchParams.get('tab') === 'mine' ? [] : IDS.map((id, k) => ({ id, title: `Work ${k}`, tiffin: `Tiffin ${k}`, tr: `tr_${k}`, made: 1e12 - k, changed: 1e12 - k, color: '#445566', likes: 0, bytes: weights[k] })) });
+    if (u.pathname === '/api/connectors') return json({ apps: [] });
+    if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/')) return json({ error: 'NOT_FOUND' }, 404);
+    const f = join(DIST, u.pathname === '/' ? 'index.html' : u.pathname);
+    if (!existsSync(f)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] ?? 'application/octet-stream' }); res.end(readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage();
+    const ON = '.leaves[data-way="down"] > .leaf[data-rel="0"] .slot', which = () => page.evaluate((q) => document.querySelector(q + ' .card')?.dataset.page, ON);
+    await page.goto(base + '/'); await page.waitForSelector(ON + ' .card', { state: 'attached' });
+    const order = [];
+    const stands = async () => { const t = Date.now(); await page.waitForSelector(ON + ' .card-live[data-drawn]', { state: 'attached', timeout: 45_000 }); order.push(IDS.indexOf(await which())); return Date.now() - t; };
+    const first = await stands();
+    // On at once, four works on, past a heavy one: the one reached must have the line to itself again, though a heavy one is next.
+    await page.focus('.leaves[data-way="down"]'); for (let k = 0; k < 4; k++) { await page.keyboard.press('ArrowDown'); await sleep(120); }
+    const second = await stands();
+    return { first, second, order, asked };
+  } finally { await browser.close(); clearInterval(tick); server.closeAllConnections(); server.close(); }
+}
+
+const light = IDS.map(() => OWN), beside = [OWN, HEAVY, OWN, HEAVY, OWN, HEAVY];
+const [alone, heavy] = await Promise.all([run(light), run(beside)]);
+console.log(JSON.stringify({ alone, heavy }));
+const faults = [];
+for (const k of ['first', 'second']) if (heavy[k] > alone[k] * 1.1 + 150) faults.push(`${k}: ${heavy[k]} ms beside a work of 30 MB, ${alone[k]} ms beside light ones`);
+if (faults.length) { console.log(faults.join('\n')); if (!REPORT) process.exit(1); }

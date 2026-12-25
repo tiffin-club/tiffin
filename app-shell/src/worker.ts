@@ -32,6 +32,7 @@ import { stores } from './store/routes.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { keepForks } from './store/fork.js';
 import { backfillPrints, movePrints } from './page/origin.js';
+import { weighDue } from './page/weight.js';
 import { coverMissing, firstMissing } from './page/covers.js';
 import { darkMissing } from './page/dark.js';
 import { loopsMissing } from './page/loop.js';
@@ -218,6 +219,8 @@ export default {
     // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
     if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
     if (db && env.R2) ctx.waitUntil(once(db, 'prints-move', () => movePrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_moved', prints: n })); }));
+    // What pages weigh, where it was never read or they changed since (src/page/weight.ts).
+    if (db && env.R2) ctx.waitUntil(once(db, 'weigh', () => weighDue({ DB: db, R2: env.R2! })).then(() => undefined));
     if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
     // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
     if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));

@@ -8,6 +8,7 @@ import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
+import { filesWeight } from './weight.js';
 import { shownTerms, type Commerce, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
@@ -89,13 +90,8 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     || (asker !== null && src.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first()))));
   const from = src && named ? { id: src.id, title: src.title, ...(goes ? { open: true as const } : {}) } : null;
   const original = asker === page.made_by && ids[0] !== page.id ? await env.DB.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null;
-  let count = 0, bytes = 0;
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await env.R2.list({ prefix: `pages/${page.id}/`, ...(cursor ? { cursor } : {}) });
-    for (const o of l.objects) if (o.key === `pages/${page.id}/index.html` || o.key.startsWith(`pages/${page.id}/assets/`)) { count++; bytes += o.size ?? 0; }
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-  }
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files: { n: count, bytes }, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
+  const files = await filesWeight(env.R2, page.id);
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...(await shownTerms(env.DB, page.id)) };
   const open = await remixAllowed(env.DB, page.id);
   const first = await env.DB.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>();
   if (first?.name) out.first = { name: first.name, at: first.at };
