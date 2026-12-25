@@ -4,26 +4,47 @@
  */
 
 /** At most this many boxes run at once (wrangler.toml max_instances): whatever the app names its box, it lands on one of these. */
-export const POOL = 3;
+export const POOL = 24;
+/**
+ * One caller's loads take this many boxes. Past that they take a free box only while more than SPARE are free, and
+ * otherwise share the caller's own, so one caller that sends without end never takes the boxes the others need.
+ */
+export const EACH = 6, SPARE = 8;
+/** A box is warm this long after its last load (index.ts sleepAfter). */
+export const WARM_MS = 10_000;
+/** A box up this long is given no new load while another is free, so it sleeps and starts afresh before MAX_LIFE_MS. */
+export const TIRED_MS = 8 * 60_000;
 
-/** The box a name lands on, the same box for the same name, so the loads of one make keep one warm box. */
-export function poolOf(name: string, n = POOL): string {
-  let h = 2166136261;
-  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
-  return `cside-${(h >>> 0) % n}`;
-}
+/** What the pool knows of one box: the loads on it, the name that used it last, when its last load ended, and since when it is up. */
+export interface Slot { loads: { id: string; who: string; until: number }[]; name?: string; ended?: number; up?: number }
+export type Slots = Record<string, Slot>;
+
+/** Who a box name is for: the person, whatever they ask of the box (`publish-g_1`, `preview-g_1`), or the name itself. */
+export const whoOf = (name: string): string => name.replace(/^(?:mcp|hermes|pub|publish|preview|audit)-/, '');
 
 /**
- * The box to use for a name: its own while that has seconds left today, else the next of the pool that has. With none
- * left, its own, which says so. The day's most is the same: BOX_DAY_S a box, POOL boxes.
+ * The box a load goes to. A free one: the box this name just used, so an upload's second load finds its box warm; else any
+ * warm one; else one asleep. With none free for this caller, the one with the fewest loads. A load that never says it
+ * ended lapses after the longest a load may run.
  */
-export async function boxFor(name: string, spent: (box: string) => Promise<boolean>, n = POOL): Promise<string> {
-  const own = poolOf(name, n), first = Number(own.slice('cside-'.length));
-  for (let i = 0; i < n; i++) {
-    const box = `cside-${(first + i) % n}`;
-    if (!(await spent(box))) return box;
-  }
-  return own;
+export function take(slots: Slots, name: string, id: string, now: number, n = POOL): { slots: Slots; box: string; shared: boolean } {
+  const who = whoOf(name), next: Slots = {};
+  for (let i = 0; i < n; i++) { const s = slots[`cside-${i}`]; next[`cside-${i}`] = { ...s, loads: (s?.loads ?? []).filter((l) => l.until > now) }; }
+  const all = Object.keys(next), free = all.filter((b) => !next[b]!.loads.length), mine = all.filter((b) => next[b]!.loads.some((l) => l.who === who));
+  const warm = (s: Slot): boolean => s.ended !== undefined && now - s.ended < WARM_MS;
+  const rank = (b: string): number => { const s = next[b]!; return !warm(s) ? 2 : now - (s.up ?? now) > TIRED_MS ? 3 : s.name === name ? 0 : 1; };
+  const own = mine.length < EACH || free.length > SPARE;
+  const least = (bs: string[], of: (b: string) => number): string => bs.reduce((a, b) => (of(b) < of(a) ? b : a));
+  const box = own && free.length ? least(free, rank) : least(mine.length >= EACH ? mine : all, (b) => next[b]!.loads.length);
+  const s = next[box]!, shared = s.loads.length > 0;
+  next[box] = { ...s, name, up: shared || warm(s) ? s.up ?? now : now, loads: [...s.loads, { id, who, until: now + LOAD_MS + WARM_MS }] };
+  return { slots: next, box, shared };
+}
+
+/** A load ended: its box is free again, and warm where it still stands. */
+export function give(slots: Slots, box: string, id: string, stands: boolean, now: number): Slots {
+  const s = slots[box];
+  return s ? { ...slots, [box]: { ...s, loads: s.loads.filter((l) => l.id !== id), ended: stands ? now : undefined } } : slots;
 }
 
 /** The longest one request may hold a box: the app's longest wait (a look on a cold box, 40 s of the app's 150 s budget
@@ -67,15 +88,16 @@ export class Guard {
 
 /*
  * The last nets: nothing above may rely on the container library's own
- * alarm. A watchdog (index.ts scheduled) looks at every box of the pool and kills one that has run too long or sits idle,
- * and each box keeps the seconds it really ran today, and will not start past its share.
+ * alarm. A watchdog (index.ts scheduled) looks at every box of the pool and kills one that has run too long or sits idle.
+ * Each box keeps the seconds it ran today and the seconds it worked, and one that ran far past its work is said (`idles`).
  */
 /** No box runs longer than this in one go, whatever it is doing; a make's loads start a fresh one. */
 export const MAX_LIFE_MS = 15 * 60_000;
 /** A running box with no load for this long is killed by the watchdog (its own sleep should have taken it at 10 s). */
 export const IDLE_KILL_MS = 2 * 60_000;
-/** The seconds one box may run in a UTC day; the pool's three run at most 24 hours. */
-export const BOX_DAY_S = 28_800;
+/** A box whose day ran this much longer than its loads, and over four times as long, stays up for nothing. */
+export const IDLE_DAY_S = 3600;
+export const idles = (ran: number, worked: number): boolean => ran - worked > IDLE_DAY_S && ran > 4 * worked;
 
 export interface BoxState { running: boolean; startedAt?: number; activeAt?: number; busy: number }
 
