@@ -1,0 +1,66 @@
+import { createHash } from 'node:crypto';
+import { vi } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { PHONE } from '../src/make/critic.js';
+import { pages, publishPage } from '../src/page/bundle.js';
+import { d1 } from './d1.js';
+
+/* A place with a box and a looks queue, on a faked clock: `phone` and `rest` are how long the box takes for the phone and for the other screens. */
+export const ORIGIN = 'https://staging.tiffin.club';
+const T = 'a'.repeat(32), COOKIE = 'tok1tok1tok1tok1', PIC = '/9j/' + 'A'.repeat(8000);
+export const html = (word = 'Front', script = ''): string => `<!doctype html><html><head><title>Banff</title></head><body><section class="face front"><h1>${word}</h1></section><section class="face back"><a href="https://example.com">s</a></section><script>window.tiffinTime=function(t,d){}${script}</script></body></html>`;
+/** Real time for what is not on the faked clock (hashing, the test's D1) to come to rest between two steps of it. */
+const still = ((real) => () => new Promise<void>((r) => { real(r, 2); }))(setTimeout);
+export const fakeClock = (): void => { vi.useFakeTimers({ now: Date.UTC(2026, 11, 19, 20), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); };
+
+export interface Box { phone: number; rest: number; errors?: string[]; late?: string; down?: boolean }
+/** The JSON of a look's request: whole, or behind its length where the page's files follow raw (src/make/box.ts). */
+const head = async (b: string | ReadableStream<Uint8Array>): Promise<string> => {
+  if (typeof b === 'string') return b;
+  const all = await new Response(b).arrayBuffer();
+  return new TextDecoder().decode(new Uint8Array(all, 4, new DataView(all).getUint32(0)));
+};
+export function world(b: Box, more: Record<string, unknown> = {}) {
+  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), waits: Promise<unknown>[] = [], sent: { look: string; delay?: number }[] = [], n = { calls: 0 };
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+  raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_1', 'c_1', ?)").run(createHash('sha256').update(T).digest('hex'), Date.now() + 90 * 86_400_000);
+  raw.prepare("INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, 'g_1', ?)").run(createHash('sha256').update(COOKIE).digest('hex'), Date.now() + 90 * 86_400_000);
+  const text = (k: string): string => new TextDecoder().decode(kept.get(k));
+  const R2 = {
+    put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v as ArrayBuffer)); return {}; },
+    get: async (k: string) => (kept.has(k) ? { text: async () => text(k), json: async () => JSON.parse(text(k)), arrayBuffer: async () => kept.get(k)!.slice().buffer, body: new Blob([kept.get(k)!.slice()]).stream(), size: kept.get(k)!.length, httpMetadata: {} } : null),
+    head: async (k: string) => (kept.has(k) ? {} : null),
+    delete: async (k: string | string[]) => { for (const one of [k].flat()) kept.delete(one); },
+    list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
+  } as unknown as R2Bucket;
+  const CSIDE = { fetch: async (_u: string, init: { body: string | ReadableStream<Uint8Array> }) => {
+    n.calls++;
+    const loads = (JSON.parse(await head(init.body)) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads, phone = loads[0]!.steps.length === PHONE.steps.length;
+    await new Promise((r) => setTimeout(r, phone ? b.phone : b.rest));
+    if (b.down) return new Response('', { status: 504 });
+    const SAME: Record<string, unknown> = { p1: PIC, p2: PIC + 'B', p3: PIC + 'C', p4: PIC + 'D', frames: 5 };
+    // What only another screen shows: a blank canvas on it, which never plays.
+    const blank = b.late ? [{ kind: b.late, selector: 'canvas', px: '100% blank', css: '' }] : [];
+    return Response.json({ outs: loads.map(() => (phone ? { ok: true, outputs: PHONE.names.map((k) => SAME[k] ?? null), errors: b.errors ?? [] } : { ok: true, outputs: [true, blank, true, []] })) });
+  } } as unknown as Fetcher;
+  const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, WAIT: (p: Promise<unknown>) => { waits.push(p); }, LOOKS: { send: async (m: { look: string }, o?: { delaySeconds?: number }) => { sent.push({ look: m.look, delay: o?.delaySeconds }); } }, ...more } as never;
+  /** Runs `work` on the faked clock: what it answered and after how long. */
+  const timed = async <R>(work: () => Promise<R>): Promise<{ out: R; ms: number }> => {
+    const t0 = Date.now(); let ms = -1;
+    const p = work().then((out) => { ms = Date.now() - t0; return out; });
+    for (let i = 0; i < 400 && ms < 0; i++) { await still(); await vi.advanceTimersByTimeAsync(500); }
+    return { out: await p, ms };
+  };
+  const put = (extra: Record<string, unknown> = {}, by = 'person') => timed(() => publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: html(), ...extra }, fetch, by));
+  const call = (name: string, args: Record<string, unknown>) => timed(async () => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()) as { result: { isError?: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> } }).result);
+  /** The app's own API and what a page plays: its maker's, or with `who` null someone signed out. */
+  const web = async (path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}, who: 'maker' | null = 'maker'): Promise<Response> =>
+    (await pages(new Request(ORIGIN + path, { ...init, headers: { 'x-tiffin': '1', ...(init.body ? { 'content-length': String(init.body.length) } : {}), ...(who ? { cookie: 'tf_sess=' + COOKIE } : {}), ...init.headers } }), env))!;
+  const row = (id: string) => raw.prepare('SELECT state, tries, paid, lounge FROM page_checks WHERE page_id = ?').get(id) as { state: string; tries: number; paid: number; lounge: number } | undefined;
+  const page = (id: string) => raw.prepare('SELECT lounge_at, cover FROM pages WHERE id = ?').get(id) as { lounge_at: number | null; cover: string | null };
+  const count = (t: string): number => (raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
+  /** The rest of every look that goes on after an answer. */
+  const rest = () => timed(async () => { await Promise.all(waits.splice(0)); });
+  return { db, raw, env, kept, sent, n, b, put, call, web, text, row, page, count, rest, timed, looks: () => (raw.prepare("SELECT n FROM spend WHERE key = 'look:g_1'").get() as { n: number }).n };
+}

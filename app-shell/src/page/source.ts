@@ -1,6 +1,7 @@
 import { MADE_BLOCK } from './meta.js';
 import { childHeld } from './report.js';
 import { filesAt, type LinkEnv } from './link.js';
+import { nextFile, nextFiles, nextOf } from './next.js';
 import { fileOf } from './paths.js';
 import { kindOf, liftInline, rooted, type Row } from './bundle.js';
 
@@ -30,8 +31,8 @@ export interface Source {
 }
 
 /** The page's html as update_page takes it back. */
-export async function sourceHtml(r2: R2Bucket, id: string): Promise<string | null> {
-  const o = (await r2.get(`pages/${id}/sent.html`)) ?? (await r2.get(`pages/${id}/index.html`));
+export async function sourceHtml(r2: R2Bucket, id: string, next: string | null = null): Promise<string | null> {
+  const o = (await nextFile(r2, id, next, 'sent.html')) ?? (await nextFile(r2, id, next, 'index.html'));
   // Who made it is said anew by whoever changes it: the block is not handed on (meta.ts MADE_BLOCK).
   return o ? liftInline(rooted(await o.text())).html.replace(MADE_BLOCK, '') : null;
 }
@@ -41,13 +42,15 @@ const readable = (type: string | null): boolean => !!type && (/^text\//.test(typ
 /** One piece of a page's html, of one of its text files, or of its data. The caller has checked whose page it is. */
 export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin: string, file?: string, offset = 0): Promise<Source | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET'; url?: string }> {
   if (await childHeld(env.DB, row.id)) return { error: 'NOT_FOUND' };
-  const at = origin + (await filesAt(env, row)), own = `pages/${row.id}/`;
-  const data = (await (await env.R2.get(own + 'data.json'))?.text()) ?? 'null';
+  // A change that waits for its look, or did not pass, is what the next change is made upon (src/page/next.ts).
+  const next = (await nextOf(env.DB, row.id))?.name ?? null;
+  const at = origin + (await filesAt(env, row)) + (next ? `~n${next}/` : '');
+  const data = (await (await nextFile(env.R2, row.id, next, 'data.json'))?.text()) ?? 'null';
   let whole: string | null;
-  if (!file) whole = await sourceHtml(env.R2, row.id);
+  if (!file) whole = await sourceHtml(env.R2, row.id, next);
   else if (file === DATA) whole = data;
   else {
-    const path = fileOf(file), o = path ? await env.R2.get(`${own}assets/${path}`) : null;
+    const path = fileOf(file), o = path ? await nextFile(env.R2, row.id, next, `assets/${path}`) : null;
     if (!o) return { error: 'NO_FILE' };
     if (!readable(kindOf(path))) return { error: 'NOT_TEXT', url: `${at}assets/${path}` };
     whole = await o.text();
@@ -57,12 +60,7 @@ export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin
   let to = Math.min(whole.length, offset + PIECE);
   // Never between the two halves of one character.
   if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
-  const files: Source['files'] = [];
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await env.R2.list({ prefix: own + 'assets/', ...(cursor ? { cursor } : {}) });
-    for (const o of l.objects) { const path = o.key.slice((own + 'assets/').length); files.push({ path, bytes: o.size }); }
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-  }
+  const files = await nextFiles(env.R2, row.id, next);
   return { title: row.title, url: at + SOURCE_FILE, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', text: whole.slice(offset, to), from: offset, to, of: whole.length };
 }
 

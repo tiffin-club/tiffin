@@ -1,7 +1,8 @@
 import { featOf, featRead, type Feat } from './feat.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
-import { askCheck, checkOf, keepLooking, passedNow, PUT_S, sendLook, type LookMsg } from './checks.js';
+import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEXT_PATH, putNext, readNext } from './next.js';
+import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
 import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -43,7 +44,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { dropTerms, keepTerms, termsOf } from './terms.js';
-import { copyFault, dropPrints, earlier, keepPrint, printOf, madeOf } from './origin.js';
+import { copyFault, dropPrints, earlier, keepPrint, printOf, madeOf, type Print } from './origin.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
@@ -85,7 +86,7 @@ export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { /** Its look is still to come: the phone has not answered, the other screens have not, or no box did and it is tried later (src/page/checks.ts). */ checking?: 'phone' | 'screens' | 'later'; /** Goes to the Lounge once its look passes. */ lounge_asked?: true; /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** Its look is still to come: the phone has not answered, the other screens have not, or no box did and it is tried later (src/page/checks.ts). */ checking?: 'phone' | 'screens' | 'later'; /** Goes to the Lounge once its look passes. */ lounge_asked?: true; /** A change kept apart until its look passes (src/page/next.ts). */ held?: true; /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -455,9 +456,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The tiffin of a page already found in this place is taken as it is: one from before tracks.place may say another.
   const tiffin = await tiffinFor(env.DB, personId, takeTrack ? { id: takeTrack } : b.tiffin !== undefined ? { id: b.tiffin } : { subject: b.subject, field: b.field }, takeTrack ? ANY_PLACE : placeOf(env), env);
   if ('error' in tiffin) return tiffin.error === 'TIFFIN_LIMIT' ? [tiffin, 429] : [tiffin.error === 'NOT_FOUND' ? { error: 'NO_TIFFIN' } : { error: 'BAD_TIFFIN' }, 400];
-  const title = was && b.title === undefined ? was.title : text(b.title, 80);
+  // A change still kept apart is what this one is made upon (src/page/next.ts): what it says, its data and its files stay, but for what this one sends.
+  const apart = was ? await nextOf(env.DB, was.id) : null, prior = apart ? await readNext<Change>(env.R2, was!.id, apart.name) : null;
+  const of = was && prior ? { ...was, title: prior.change.title, subtitle: prior.change.subtitle, cover: prior.change.cover, color: prior.change.color } : was;
+  const title = of && b.title === undefined ? of.title : text(b.title, 80);
   if (!title) return [{ error: 'BAD_TITLE' }, 400];
-  const subtitle = b.subtitle === undefined || b.subtitle === null ? was?.subtitle ?? null : text(b.subtitle, 120);
+  const subtitle = b.subtitle === undefined || b.subtitle === null ? of?.subtitle ?? null : text(b.subtitle, 120);
   if (b.subtitle !== undefined && b.subtitle !== null && !subtitle) return [{ error: 'BAD_SUBTITLE' }, 400];
   // The datasets it reads (P1-1): left as they were when an update does not name them.
   const reads = datasetsOn(env) ? bindingOf(b.datasets) : undefined;
@@ -467,10 +471,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
-  const cover = b.cover === undefined || b.cover === null ? was?.cover ?? null : fileOf(b.cover) ?? String(b.cover);
+  const cover = b.cover === undefined || b.cover === null ? of?.cover ?? null : fileOf(b.cover) ?? String(b.cover);
   // An update may name a file the page already has as its cover.
-  if (cover !== null && !names.includes(cover) && !(was && (cover === was.cover || await env.R2.head(key(was.id, 'assets/' + cover))))) return [{ error: 'BAD_COVER' }, 400];
-  const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : was?.color ?? '#121110';
+  if (cover !== null && !names.includes(cover) && !prior?.assets.some((a) => a.name === cover) && !(was && (cover === was.cover || await env.R2.head(key(was.id, 'assets/' + cover))))) return [{ error: 'BAD_COVER' }, 400];
+  const color = typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : of?.color ?? '#121110';
   // An update sent no data keeps the data the page has.
   const newData = !was || b.data !== undefined;
   const data = newData ? JSON.stringify(withoutKit(withoutFresh(b.data ?? null))) : '';
@@ -492,7 +496,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if ('error' in brought) return [brought, 400];
   const { assets } = brought;
   const along = from ? await carried(env, from, html, assets) : { assets: [], left: [] };
-  assets.push(...along.assets);
+  assets.push(...along.assets, ...(prior?.assets ?? []).filter((a) => !houseShot(a.name) && !assets.some((x) => x.name === a.name)));
   if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
@@ -541,10 +545,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!stay) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
     // A new page is answered once the phone has said it plays, and its look goes on after the answer (src/page/checks.ts);
-    // a change waits for the whole look, since it is written over the page people play. What of the request has a queue to
+    // a change is kept apart where that look must pass first (below). What of the request has a queue to
     // take the look up, and a time after its answer, may go first.
-    const first = was || !(by === 'person' || by.startsWith('app:')) || !env.LOOKS || !(env as { WAIT?: unknown }).WAIT ? 0 : uploadWaitMs(env);
-    const got = first ? await playedSoon(env, personId, html, assets, first) : { seen: await played(env, personId, html, [...assets, ...stay]), rest: null };
+    const first = !(by === 'person' || by.startsWith('app:')) || !env.LOOKS || !(env as { WAIT?: unknown }).WAIT ? 0 : uploadWaitMs(env);
+    const got = first ? await playedSoon(env, personId, html, [...assets, ...stay], first) : { seen: await played(env, personId, html, [...assets, ...stay]), rest: null };
     rest = got.rest;
     rest?.catch(() => undefined);
     const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
@@ -576,15 +580,29 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : await dataOf(env.R2, was!.id), measured) } : {};
+  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {};
   if (was) {
-    if (typeof b.remix === 'boolean') await allowRemix(env.DB, personId, was.id, b.remix);
-    if (print) await keepPrint(env.DB, was.id, print, Date.now(), likeOf);
-    if (reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(reads.length ? JSON.stringify(reads) : null, was.id).run();
-    const out = await changed(env, was, { title, subtitle, cover, color, html, sent: b.html as string, assets, data: newData ? data : null, b, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, unchecked, judged, coverGiven: b.cover !== undefined && b.cover !== null, shot, card, whole: !asks });
-    await keepTerms(env.DB, was.id, terms, Date.now());
-    if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest: null });
-    return [{ ...out, ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) }, 200];
+    const { category, tags, audience, meta, model, thinking } = b;
+    const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
+      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking }) }, terms: { ...prior?.change.terms, ...terms }, ...(typeof b.remix === 'boolean' ? { remix: b.remix } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
+    const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
+    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
+    // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
+    // Until then the page plays as it was, for all but its maker.
+    if (asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))) {
+      const name = nextName();
+      await putNext(env.R2, was.id, name, change, body);
+      await keepLooking(env, was.id, { seen: asks.seen, rest, next: name });
+      if (apart) await dropNext(env.R2, was.id, apart.name);
+      const k = await linkKey(env, was.id, was.link_gen), changed: Changed = { html: true, files: assets.length, data: body.data !== null, title: title !== was.title };
+      return [{ ...manifestOf(was, env.APP_ORIGIN ?? ''), title, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${was.id}&k=${k}` } : {}), changed, held: true, ...said }, 200];
+    }
+    // One still kept apart is let go of first, so a look that ends now does not put it over this.
+    if (apart) await askCheck(env.DB, was.id, { wait: OWN_MS });
+    const out = await landChange(env, was, change, body, { unchecked, judged, shot, card, whole: !asks });
+    if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest });
+    if (apart) await dropNext(env.R2, was.id, apart.name);
+    return [{ ...out, ...said }, 200];
   }
 
   const id = fresh?.id ?? newId(), now = Date.now();
@@ -670,6 +688,32 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
   return { id, claim };
 }
 
+/** What a change says of a page beside its files: what is kept with it while it stands apart (src/page/next.ts). */
+interface Change {
+  title: string; subtitle: string | null; cover: string | null; color: string; by: string; message: string | null; coverGiven: boolean;
+  b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
+}
+interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean }
+const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+/** Puts a change in the page's place. */
+async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, c: Change, body: { html: string; sent: string; assets: readonly Asset[]; data: string | null }, j: Judged): ReturnType<typeof changed> {
+  if (c.remix !== undefined) await allowRemix(env.DB, was.made_by, was.id, c.remix);
+  if (c.print) await keepPrint(env.DB, was.id, c.print, Date.now(), c.likeOf ?? null);
+  if (c.reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(c.reads.length ? JSON.stringify(c.reads) : null, was.id).run();
+  const out = await changed(env, was, { ...c, ...body, ...j });
+  await keepTerms(env.DB, was.id, c.terms, Date.now());
+  return out;
+}
+
+/** A change kept apart takes the page's place, once its look is in (src/page/checks.ts). */
+export async function landNext(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, id: string, name: string, seen: Played): Promise<void> {
+  const [was, next] = await Promise.all([rowOf(env.DB, id, ANY_PLACE), readNext<Change>(env.R2, id, name)]);
+  if (!was || !next) return;
+  // Its row is the check's to write: this is what it says of the look, not that the look is over.
+  await landChange(env, was, next.change, next, { unchecked: !seen.looked, judged: seen.gates, shot: seen.looked, card: seen.card, whole: false });
+}
+
 /** What an update changed, said back to the agent that sent it. */
 export type Changed = { html: true; files: number; data: boolean; title: boolean };
 
@@ -678,7 +722,7 @@ export type Changed = { html: true; files: number; data: boolean; title: boolean
  * old html until everything the new one names is there. Files it had and did not send stay. Its Lounge copy keeps what
  * was shared, its data aside (patchData): the owner shares again to bring the copy up to date.
  */
-async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; unchecked: boolean; judged: Gates | null; coverGiven: boolean; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean }): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
+async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, u: { title: string; subtitle: string | null; cover: string | null; color: string; html: string; sent: string; assets: readonly Asset[]; data: string | null; b: Record<string, unknown>; by: string; message: string | null; coverGiven: boolean } & Judged): Promise<Manifest & { changed: Changed; link?: string; version: number }> {
   const id = was.id, now = Math.max(Date.now(), was.updated_at + 1);
   // What it is now is kept first (P0-2): the bytes of every file this update overwrites, once.
   const prev = await current(env, was);
@@ -749,7 +793,12 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   if (!v) return [{ error: 'NO_VERSION' }, 404];
   const k = await linkKey(env, id, row.link_gen);
   const answer = (r: Row, version: number): Manifest & { version: number; link?: string } => ({ ...manifestOf(r, env.APP_ORIGIN ?? ''), version, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) });
-  if (v.version === now0.version) return [answer(row, v.version), 200];
+  // Going back leaves a change that has not taken the page's place too.
+  const apart = await nextOf(env.DB, id), leave = async (): Promise<void> => {
+    if (env.CSIDE) { await askCheck(env.DB, id); await sendLook(env, id, 0); }
+    if (apart) await dropNext(env.R2, id, apart.name);
+  };
+  if (v.version === now0.version) { if (apart) await leave(); return [answer(row, v.version), 200]; }
   const want: [string, string][] = [
     ...(v.html !== now0.html ? [['index.html', v.html] as [string, string]] : []),
     ...(v.sent && v.sent !== now0.sent ? [['sent.html', v.sent] as [string, string]] : []),
@@ -766,6 +815,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   if (v.data && v.data !== now0.data && data === null) return [{ error: 'VERSION_GONE' }, 410];
   const named = (path: string): string | null | undefined => (path === 'index.html' ? now0.html : path === 'sent.html' ? now0.sent : now0.files[path.slice(7)]);
   await Promise.all([...got.map((g) => keepBefore(env.R2, id, g.path, named(g.path))), !v.sent && now0.sent ? keepBefore(env.R2, id, 'sent.html', now0.sent) : null]);
+  if (apart) await askCheck(env.DB, id, { wait: OWN_MS });
   const now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),
@@ -787,7 +837,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
     kept(env.DB, row.track_id, by, now),
   ]);
   // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
-  if (got.length && env.CSIDE) { await askCheck(env.DB, id); await sendLook(env, id, 0); }
+  if (got.length || apart) await leave();
   return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
 }
 
@@ -806,7 +856,7 @@ async function revise(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, id: string, dat
 /** A file put to a page after it went up (a large one, one at a time) joins its current version rather than making one. */
 const amend = (db: D1Database, page: string, v: Version, name: string, id: string): Promise<unknown> =>
   db.prepare('UPDATE page_versions SET files = ? WHERE page_id = ? AND version = ?').bind(JSON.stringify({ ...v.files, [name]: id }), page, v.version).run();
-const filesOfAssets = async (assets: Asset[]): Promise<Files> => Object.fromEntries(await Promise.all(assets.filter((a) => !houseShot(a.name)).map(async (a) => [a.name, await shaOf(a.bytes)] as const)));
+const filesOfAssets = async (assets: readonly Asset[]): Promise<Files> => Object.fromEntries(await Promise.all(assets.filter((a) => !houseShot(a.name)).map(async (a) => [a.name, await shaOf(a.bytes)] as const)));
 
 /** Markup in a data string: the page draws text, so a tag, a handler or a script link in its data is never kept. */
 export const MARKUP = /<(?:script|iframe|img|svg|object|embed|style|link)\b|<\/[a-z][a-z0-9]*\s*>|<[a-z][a-z0-9]*\s[^>]*=[^>]*>|\bjavascript:/i;
@@ -830,11 +880,22 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   if (json.length > MAX_DATA) return [{ error: 'BAD_DATA' }, 400];
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
-  const was = await dataOf(env.R2, id);
+  // Data sent while a change with data of its own waits for its look goes with that change; a scheduled refill is of the page as it plays.
+  const apart = SCHEDULED.has(by) ? null : await nextOf(env.DB, id), own = apart ? nextData(id, apart.name) : null, along = own !== null && await env.R2.head(own) !== null;
+  const into = along && apart!.state === 'waiting' ? apart!.name : null;
+  const was = await dataOf(env.R2, id, into);
   const faults = [...privateFaults(data, SCHEDULED.has(by) ? was : undefined), ...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
   if (faults.length) return [{ error: 'CHECK_FAILED', faults }, 422];
+  if (into) {
+    await env.R2.put(own!, json, { httpMetadata: { contentType: 'application/json' } });
+    // Landed meanwhile, it is the page's data that is sent.
+    if ((await nextOf(env.DB, id))?.name === into) { const k = await linkKey(env, id, row.link_gen); return [{ ...manifestOf(row, env.APP_ORIGIN ?? ''), held: true, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) }, 200]; }
+    await env.R2.delete(own!);
+  }
   const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
+  // The newest data is this, and no longer that of a change that did not pass.
+  if (along && !into) await env.R2.delete(own!);
   const now = Math.max(Date.now(), row.updated_at + 1);
   await env.DB.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').bind(now, id).run();
   const sha = await revise(env, id, json, by, now);
@@ -930,8 +991,8 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string): Promise<{ html: string; data: unknown } | null> {
-  const [html, kept] = await Promise.all([env.R2.get(key(id, 'index.html')), dataOf(env.R2, id)]);
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null): Promise<{ html: string; data: unknown } | null> {
+  const [html, kept] = await Promise.all([nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
   const row = await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
@@ -964,8 +1025,8 @@ export async function ownRow(db: D1Database, id: string, person: string, place: 
   return row && row.made_by === person ? { id: row.id, title: row.title } : null;
 }
 
-async function dataOf(r2: R2Bucket, id: string): Promise<unknown> {
-  const o = await r2.get(key(id, 'data.json'));
+async function dataOf(r2: R2Bucket, id: string, next: string | null = null): Promise<unknown> {
+  const o = await nextFile(r2, id, next, 'data.json');
   return o ? JSON.parse(await o.text()) : null;
 }
 const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -1074,6 +1135,7 @@ export async function pagesIn(db: D1Database, personId: string, trackId: string,
  */
 /** Every file of one page in R2, its versions of data with them. */
 async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
+  await dropNext(r2, id);
   for (let cursor: string | undefined, more = true; more;) {
     const l = await r2.list({ prefix: `vers/${id}/`, ...(cursor ? { cursor } : {}) });
     if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
@@ -1177,7 +1239,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const keyed = play[2].match(/^~([A-Za-z0-9_-]{22})\/(.+)$/);
       // The stamp of the page's files, in its base (link.ts filesAt), only makes another address of another file.
       const asIs = keyed ? keyed[2]! : play[2], stamped = asIs.match(/^~v([0-9a-f]{10})\/(.+)$/);
-      const file = stamped ? stamped[2]! : asIs;
+      const plain = stamped ? stamped[2]! : asIs, apart = plain.match(NEXT_PATH), file = apart ? apart[2]! : plain;
       const open = await filesOpenToAll(env, row);
       if (keyed ? !(await filesOpen(env, row, keyed[1]!)) : !open && !(await filesFor(store, row, request, url))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
       // The picture its link carries (card.ts); where it cannot be made, its cover, by the same key.
@@ -1195,14 +1257,16 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       }
       // The page's html as its maker's agent may send it again (source.ts), as text: whoever has this address plays the page.
       if (file === SOURCE_FILE) {
-        const html = await sourceHtml(env.R2, id);
+        const html = await sourceHtml(env.R2, id, apart?.[1] ?? null);
         return html === null ? new Response('Not found', { status: 404 }) : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" } });
       }
       const type = kindOf(file);
       // In ranges where asked: Safari plays a video only from a server that answers them.
       // A page that looks the same on every phone has one shot (dark.ts): it answers for both.
       const one = fileOf(file) === DARK_NAME && !(await env.R2.head(key(id, 'assets/' + DARK_NAME))) ? COVER_NAME : fileOf(file);
-      const at = key(id, 'assets/' + one), since = request.headers.get('if-range');
+      // A file of a change its maker is shown; what the change does not hold is the page's (src/page/next.ts).
+      const own = apart && one ? nextAsset(id, apart[1]!, one) : null;
+      const at = own && await env.R2.head(own) ? own : key(id, 'assets/' + one), since = request.headers.get('if-range');
       let asked = request.headers.has('range');
       let o = type ? await env.R2.get(at, asked ? { range: request.headers } : {}) : null;
       // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.
@@ -1210,7 +1274,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
       // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
       // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
-      const lasting = open && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === await filesStamp(env.DB, id);
+      const lasting = open && !apart && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === await filesStamp(env.DB, id);
       const headers = new Headers({
         // Else a short while, then asked again by its ETag: a cover in a feed; a private page's file, in the asker's own browser, so a stopped link ends soon.
         'content-type': type!, 'cache-control': lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=600`, ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
@@ -1231,7 +1295,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!(await canSee(env, row, viewer?.id ?? null, k))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(store, row));
+    // Its maker sees a change that waits for its look; everyone else, the page as it was.
+    const waits = viewer?.id === row.made_by ? await nextOf(env.DB, id) : null, next = waits?.state === 'waiting' ? waits.name : null;
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewer?.id ?? null, await filesAt(store, row) + (next ? `~n${next}/` : ''), next);
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
@@ -1249,9 +1315,18 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const type = kindOf(up[2]), file = fileOf(up[2]), size = Number(request.headers.get('content-length') ?? 0);
     if (!type) return json({ error: 'BAD_ASSET' }, 400);
     if (!request.body || !(size > 0)) return json({ error: 'BAD_ASSET' }, 400);
-    if (await tooHeavy(env.R2, up[1]!, null, [{ name: file!, size }])) return json({ error: 'ASSET_TOO_BIG', fix: COMPRESS }, 413);
-    const have = await env.R2.list({ prefix: key(up[1]!, 'assets/') });
-    if (have.objects.length >= MAX_ASSETS && !have.objects.some((o) => o.key === key(up[1]!, 'assets/' + file))) return json({ error: 'BAD_ASSET' }, 400);
+    // A file joins the change kept apart, where the page has one (src/page/next.ts), and what the page is with it is looked at anew.
+    const id = up[1]!, apart = await nextOf(env.DB, id);
+    const beside = apart ? await namesOf(env.R2, nextAsset(id, apart.name, '')) : [];
+    if (await tooHeavy(env.R2, id, null, [...beside.map((f) => ({ name: f.path, size: f.bytes })), { name: file!, size }])) return json({ error: 'ASSET_TOO_BIG', fix: COMPRESS }, 413);
+    const have = new Set([...(await namesOf(env.R2, key(id, 'assets/'))), ...beside].map((f) => f.path));
+    if (have.size >= MAX_ASSETS && !have.has(file!)) return json({ error: 'BAD_ASSET' }, 400);
+    const joins = async (name: string, body: Uint8Array | ReadableStream): Promise<Response> => {
+      await askCheck(env.DB!, id, { wait: PUT_S * 1000, next: name });
+      await env.R2!.put(nextAsset(id, name, file!), body, { httpMetadata: { contentType: type } });
+      await sendLook(env, id, PUT_S + 1);
+      return json({ ok: true, held: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${id}/assets/${file}` });
+    };
     // A file a page reads as text (a script, a style, its data) is held to the same S1 hygiene and S3 purpose as one sent
     // with the page, so a page that passed its upload cannot be turned into a fake sign-in afterwards (red-team 12-21).
     // Pictures, sound, video and models stream through: none of them runs.
@@ -1263,11 +1338,19 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       if (clean.refuse.length) return json({ error: 'CHECK_FAILED', faults: clean.refuse }, 422);
       const script = /\.m?js$/i.test(file!);
       if (script) {
-        const html = (await (await env.R2.get(key(up[1]!, 'index.html')))?.text()) ?? '';
+        const html = (await (await nextFile(env.R2, id, apart?.name ?? null, 'index.html'))?.text()) ?? '';
         const code = new TextDecoder().decode(bytes), meant = purpose(html, [code]);
         if (meant.length && (await appealed({ DB: env.DB, R2: env.R2 }, p.id, meant[0]!, html + '\n' + code, undefined)) !== 'allowed') return json({ error: 'CHECK_FAILED', faults: meant }, 422);
       }
+      if (apart) return joins(apart.name, bytes);
       const prev = await current({ DB: env.DB, R2: env.R2 }, row);
+      // A script of a work in the Lounge is a change of it, which waits for its look as any other does. Files put side by side join one.
+      if (script && row.lounge_at !== null && env.LOOKS && env.CSIDE) {
+        const name = (await shaOf([row.made_by, id, prev.version].join('\n'))).slice(0, 20), at = await Promise.all(['index.html', 'sent.html'].map(async (f) => (await (await env.R2!.get(key(id, f)))?.text()) ?? null));
+        const change: Change = { title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: 'person', message: null, coverGiven: !shotByTiffin(row.cover), b: {}, terms: {} };
+        await putNext(env.R2, id, name, change, { html: at[0] ?? '', sent: at[1] ?? at[0] ?? '', data: null, assets: [] });
+        return joins(name, bytes);
+      }
       await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
       await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
       await amend(env.DB, up[1]!, prev, file!, await shaOf(bytes));
@@ -1280,6 +1363,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // A picture is read whole, to take out where it was taken; anything else streams through.
     let body: ReadableStream | Uint8Array = request.body;
     if (type.startsWith('image/')) { body = new Uint8Array(await request.arrayBuffer()); stripGps(body); }
+    if (apart) return joins(apart.name, body);
     const prev = await current({ DB: env.DB, R2: env.R2 }, row);
     await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
     const put = await env.R2.put(key(up[1]!, 'assets/' + file), body, { httpMetadata: { contentType: type } });
