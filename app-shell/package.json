@@ -53,5 +53,10 @@
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
+  },
+  "overrides": {
+    "domutils": "^4.1.0",
+    "undici": "^7.30.1",
+    "ws": "^8.22.3"
   }
 }
