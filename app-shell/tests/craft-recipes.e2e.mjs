@@ -34,6 +34,8 @@ let bad = 0; const ok = (name, yes, saw = '') => { if (!yes) bad++; console.log(
 
 const acts = {
   '/four-bars': async (p, at, tap, shot) => {
+    const lit = () => p.evaluate(() => document.querySelector('[data-heard]')?.getAttribute('aria-label')), first = await lit(); await p.waitForFunction((k) => document.querySelector('[data-heard]')?.getAttribute('aria-label') !== k, first, { timeout: 5000 });
+    ok(`${at} shows its phrase on the keys before the first touch, one key at a time`, await p.evaluate(() => document.querySelectorAll('[data-heard]').length) === 1);
     await shot('opens'); await p.click('.go'); await p.waitForTimeout(1200);
     const a = await p.evaluate(() => [transport.beat, performance.now()]); await p.waitForTimeout(800); const b = await p.evaluate(() => [transport.beat, performance.now()]);
     ok(`${at} the loop keeps 92 beats a minute`, Math.abs((b[0] - a[0]) / (b[1] - a[1]) * 60000 - 92) < 6, ((b[0] - a[0]) / (b[1] - a[1]) * 60000).toFixed(1));
@@ -48,13 +50,17 @@ const acts = {
     await p.click('.sets button:nth-child(2)'); ok(`${at} other chords`, await p.textContent('.bars span') === 'C'); await shot('plays');
     await p.evaluate(() => dispatchEvent(new Event('tiffinhold'))); ok(`${at} stops when it is held`, await p.evaluate(() => !transport.playing));
   },
-  '/storm-count': async (p, at, tap, shot, { w, h }) => {
+  '/storm-count': async (p, at, tap, shot, { w, h, said }) => {
     await p.waitForFunction(() => latest); await tap(w * 0.6, h * 0.66); await p.waitForTimeout(60); await shot('strikes'); await p.waitForTimeout(1100); await shot('on its way');
     await p.waitForFunction(() => latest.heard, null, { timeout: 20000 }); const [d, s] = await p.evaluate(() => [latest.d, latest.heard - latest.at]);
     ok(`${at} thunder comes five seconds a mile after the flash`, s >= d * 5 && s - d * 5 < 0.3, `${d.toFixed(2)} mi, ${s.toFixed(2)} s`);
     await p.waitForFunction(() => /^\d\.\d$/.test(far.textContent) && far.textContent === latest.d.toFixed(1)); await shot('heard');
     for (let i = 0; i < 16; i++) await tap(w * (0.1 + 0.05 * i), h * (0.55 + 0.02 * i)); ok(`${at} sixteen touches keep four strikes at most`, await p.evaluate(() => strikes.length) <= 4);
     ok(`${at} draws at half the screen's rate or less`, await p.evaluate(() => new Promise((r) => { let n = 0; const o = vfx.draw; vfx.draw = (...a) => { n++; return o(...a); }; setTimeout(() => r(n / 2), 2000); })) <= 32);
+    // Someone who asked their phone for less motion: nothing drifts, and the thunder still comes.
+    const q = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }); q.on('pageerror', (e) => said.push(e.message)); await q.goto(origin + '/storm-count'); await q.waitForFunction(() => latest);
+    const fell = await q.evaluate(() => rain.y[0]); await q.waitForFunction(() => latest.heard, null, { timeout: 20000 }); const [cd, cs] = await q.evaluate(() => [latest.d, latest.heard - latest.at]);
+    ok(`${at} with less motion the rain stands and the thunder still comes in time`, await q.evaluate(() => rain.y[0]) === fell && cs >= cd * 5 && cs - cd * 5 < 0.5, `${cs.toFixed(2)} s`); await q.close();
   },
   '/bench': async (p, at, tap, shot) => {
     await p.waitForFunction(() => window.three); ok(`${at} cel-ink draws on three.js r${await p.evaluate(() => three)}`, await p.evaluate(() => celError) === 0);
@@ -74,7 +80,7 @@ await Promise.all(Object.keys(pages).flatMap((path) => [[390, 844], [1440, 900]]
   const phone = w < 900, p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone }), at = `${path.slice(1)} ${w}x${h}:`, said = [], asked = [];
   p.on('pageerror', (e) => said.push(e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels/.test(m.text())) said.push(m.text()); }); p.on('request', (r) => { if (!r.url().startsWith(origin)) asked.push(r.url()); });
   await p.goto(origin + path);
-  await acts[path](p, at, (x, y) => (phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y)), (n) => p.screenshot({ path: `${out}/${path.slice(1)}-${w}x${h}-${n.replaceAll(' ', '-')}.png` }), { w, h });
+  await acts[path](p, at, (x, y) => (phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y)), (n) => p.screenshot({ path: `${out}/${path.slice(1)}-${w}x${h}-${n.replaceAll(' ', '-')}.png` }), { w, h, said });
   ok(`${at} nothing scrolls`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
   ok(`${at} nothing thrown or warned`, !said.length, said.join(' | ')); ok(`${at} nothing asked of the network`, !asked.length, asked.join(' '));
 })));

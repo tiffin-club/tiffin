@@ -91,10 +91,12 @@ const keys = mountKeys($('.keys'), { min: wide ? 48 : 60, max: wide ? 83 : 76, l
     mine = mine.filter((n) => n.startBeat !== startBeat || n.pitch !== p);
     mine.push({ id: 'p' + made++, pitch: p, velocity: 96, startBeat, durationBeats: Math.max(0.45, Math.min(4, long)), tone: 'keys' }); changed();
   } });
-let lit = '';
+// Until the first touch the keys show the phrase, one after another and without a sound.
+let lit = '', waiting = true; addEventListener('pointerdown', () => { waiting = false; }, { once: true, capture: true }); addEventListener('keydown', () => { waiting = false; }, { once: true, capture: true });
+const phrase = mine.map((n) => n.pitch), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 (function frame() {
   const beat = transport.beat; roll.draw(beat);
-  const now = transport.playing ? soundingAt(clip.notes, beat) : new Set(), name = [...now].join();
+  const now = transport.playing ? soundingAt(clip.notes, beat) : new Set(waiting ? [phrase[calm ? 0 : Math.floor(performance.now() / 520) % phrase.length]] : []), name = [...now].join();
   if (name !== lit) { lit = name; keys.light(now); }
   const bar = transport.playing ? Math.floor(beat / 4) : -1; [...$('.bars').children].forEach((s, i) => s.toggleAttribute('data-now', i === bar));
   requestAnimationFrame(frame);

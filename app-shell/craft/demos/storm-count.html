@@ -32,7 +32,7 @@ const main = document.querySelector('main'), land = document.querySelector('#lan
 const vfx = createVfx(light, { colors: { hot: [1, 0.95, 0.82], warm: [1, 0.55, 0.22], cool: [0.62, 0.74, 1] } });
 const MILE = 5, strikes = [], rain = createPool(260, ['x', 'y', 'z']); // MILE: seconds sound takes over one
 for (let i = 0; i < rain.size; i++) rain.add({ x: Math.random(), y: Math.random(), z: 0.35 + Math.random() * 0.65 });
-let now = 0, W = 1, H = 1, back = null, latest = null, ctx = null;
+let stage = null, now = 0, W = 1, H = 1, back = null, latest = null, ctx = null;
 // The field runs from the reader's feet to six miles off, where the ground meets the sky.
 const rim = () => H * 0.46, NEAR = 0.32;
 const down = (miles) => rim() + (H - rim()) * NEAR / (miles + NEAR), miles = (y) => Math.min(6, Math.max(0.1, NEAR * (H - rim()) / Math.max(1, y - rim()) - NEAR));
@@ -54,19 +54,25 @@ function strike(x, y) {
   const d = miles(y), ground = down(d);
   const s = { x, d, X: across(x, d), y: ground, at: now, heard: 0 }; strikes.push(s); if (strikes.length > 4) strikes.shift(); latest = s;
   if (vfx) { vfx.add('bolt', x, ground, ground + 20, now); vfx.add('hit', x, ground, 8 + 35 / (d + 0.6), now); if (d < 0.8) vfx.add('blast', x, ground - 4, 30 / (d + 0.45), now); }
-  unit.textContent = 'seconds since the flash'; if (stage.calm) stage.poke();
+  unit.textContent = 'seconds since the flash'; if (stage.calm) count();
 }
-/** Near thunder cracks; far thunder has lost its high notes on the way and rolls for longer. */
-function thunder(d) {
+/** With less motion asked for nothing drifts or spreads, but the seconds are still counted and the thunder still comes. */
+let counting = 0;
+function count() {
+  clearInterval(counting); let was = performance.now(); stage.poke();
+  counting = setInterval(() => { const at = performance.now(); stage.poke((at - was) / 1000); was = at; if (strikes.every((s) => s.heard)) clearInterval(counting); }, 100);
+}
+/** Near thunder cracks; far thunder has lost its high notes on the way and rolls for longer. It comes from the side it struck. */
+function thunder(d, side) {
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime, long = 1.6 + d * 0.7, noise = ctx.createBufferSource(), low = ctx.createBiquadFilter(), gain = ctx.createGain(), len = Math.ceil(ctx.sampleRate * long), buffer = ctx.createBuffer(1, len, ctx.sampleRate), out = buffer.getChannelData(0);
   let v = 0; for (let i = 0; i < len; i++) { v = v * 0.97 + (Math.random() * 2 - 1) * 0.24; out[i] = v; }
   noise.buffer = buffer; low.type = 'lowpass'; low.frequency.setValueAtTime(2600 / (1 + d * 3), t); low.frequency.exponentialRampToValueAtTime(70, t + long);
   const loud = 0.9 / (1 + d * 0.55); gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(loud, t + 0.02 + d * 0.06); for (let k = 1; k < 6; k++) gain.gain.linearRampToValueAtTime(loud * (k % 2 ? 0.35 : 0.7) * (1 - k / 7), t + long * k / 7); gain.gain.linearRampToValueAtTime(0, t + long);
-  noise.connect(low); low.connect(gain); gain.connect(ctx.destination); noise.start(t);
+  noise.connect(low); low.connect(gain); const from = ctx.createStereoPanner(); from.pan.value = side; gain.connect(from); from.connect(ctx.destination); noise.start(t);
 }
 function arrive(s) {
-  s.heard = now; thunder(s.d); if (s !== latest) return;
+  s.heard = now; thunder(s.d, Math.max(-0.8, Math.min(0.8, s.x / W * 2 - 1))); if (s !== latest) return;
   scramble(far, s.d.toFixed(1), { from: '0123456789', ms: 500 }); unit.textContent = s.d.toFixed(1) === '1.0' ? 'mile away' : 'miles away';
 }
 function draw({ t, dt, w, h, px }) {
@@ -77,7 +83,7 @@ function draw({ t, dt, w, h, px }) {
     const flash = Math.max(0, 1 - age / 0.5) * (Math.sin(age * 62) > -0.5 ? 1 : 0.35);
     if (flash > 0) { const r = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, Math.max(w, h) * 0.9); r.addColorStop(0, `rgba(255,240,205,${0.75 * flash / (0.8 + s.d * 0.5)})`); r.addColorStop(1, 'rgba(180,200,240,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }
     // The thunder on its way over the ground: a ring round the strike, in true time, its near side coming here.
-    if (!s.heard) for (const [behind, alpha, wide] of [[0, 0.95, 2.5], [0.035, 0.4, 1.5], [0.07, 0.2, 1]]) {
+    if (!s.heard && !stage?.calm) for (const [behind, alpha, wide] of [[0, 0.95, 2.5], [0.035, 0.4, 1.5], [0.07, 0.2, 1]]) {
       const r = reach - behind; if (r <= 0) continue; g.beginPath(); let on = false;
       for (let a = 0; a <= 72; a++) { const A = a / 72 * Math.PI * 2, d = s.d + Math.sin(A) * r; if (d < 0 || d > 6.4) { on = false; continue; } const X = over(s.X + Math.cos(A) * r * 0.9, d), Y = down(d); on ? g.lineTo(X, Y) : g.moveTo(X, Y); on = true; }
       g.strokeStyle = `rgba(240,180,92,${alpha})`; g.lineWidth = wide; g.stroke();
@@ -87,17 +93,17 @@ function draw({ t, dt, w, h, px }) {
   }
   if (latest && !latest.heard) far.textContent = (t - latest.at).toFixed(1);
   g.strokeStyle = 'rgba(226,226,214,.26)'; g.lineWidth = 1; g.beginPath();
-  for (let i = 0; i < rain.size; i++) { const z = rain.z[i]; rain.y[i] += dt * (0.9 + z * 0.9); if (rain.y[i] > 1.05) { rain.y[i] -= 1.1; rain.x[i] = Math.random(); } const x = rain.x[i] * w, y = rain.y[i] * h; g.moveTo(x, y); g.lineTo(x - 2 * z, y + 16 * z); }
+  for (let i = 0; i < rain.size; i++) { const z = rain.z[i]; rain.y[i] += (stage?.calm ? 0 : dt) * (0.9 + z * 0.9); if (rain.y[i] > 1.05) { rain.y[i] -= 1.1; rain.x[i] = Math.random(); } const x = rain.x[i] * w, y = rain.y[i] * h; g.moveTo(x, y); g.lineTo(x - 2 * z, y + 16 * z); }
   g.stroke();
-  if (vfx) vfx.draw(t, w, h, { mist: true });
+  if (vfx) vfx.draw(t, w, h, { mist: !stage?.calm });
 }
-const stage = ecoStage(light, draw);
+stage = ecoStage(light, draw);
 const wake = () => { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') void ctx.resume(); };
 main.addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; wake(); const r = main.getBoundingClientRect(); strike(e.clientX - r.left, e.clientY - r.top); });
 main.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ' || e.repeat || e.target !== main) return; e.preventDefault(); wake(); strike(W * (0.2 + (now * 0.37) % 0.6), rim() + (H - rim()) * (0.1 + (now * 0.23) % 0.7)); });
 // The storm is already there: one strike of its own, half a mile off.
 setTimeout(() => { if (!latest) strike(W * 0.34, down(0.5)); }, 700);
-addEventListener('tiffinhold', () => ctx?.suspend()); addEventListener('tiffinresume', () => ctx?.resume());
+addEventListener('tiffinhold', () => { clearInterval(counting); ctx?.suspend(); }); addEventListener('tiffinresume', () => { ctx?.resume(); if (stage.calm && strikes.some((s) => !s.heard)) count(); });
 </script>
 </body>
 </html>

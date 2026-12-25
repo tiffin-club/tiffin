@@ -9,7 +9,8 @@ const VFX = {
   bolt: { life: 0.55, glsl: `float y=p.y,s=t*9.0+seed,free=min(1.0,(y+1.0)*1.6);
     float path=(0.62*noise(vec2(y*2.5,s*0.4))+0.2*noise(vec2(y*9.0,s))+0.07*noise(vec2(y*39.0,s*1.6)))*free;
     float on=max(step(k,0.3),step(0.0,sin(k*34.0)+0.55))*(1.0-k)*(1.0-smoothstep(0.7,1.0,y)),fork=step(y,0.1)*smoothstep(-0.75,-0.2,y);
-    ink+=hot*band(p.x-path,0.028)*on*2.4; ink+=cool*band(p.x-path,0.2)*on*0.7;
+    float foot=smoothstep(-1.0,-0.7,y);
+    ink+=hot*band(p.x-path,0.006+0.022*foot)*on*(0.7+1.7*foot); ink+=cool*band(p.x-path,0.02+0.18*foot)*on*0.7*smoothstep(-1.0,-0.8,y);
     ink+=cool*band(p.x-path-0.9*(0.1-y)-0.2*noise(vec2(y*11.0,s+7.0)),0.026)*fork*on;` },
   hit: { life: 0.38, glsl: `float g=1.0-pow(1.0-k,4.0);
     ink+=hot*pow(max(0.0,cos(a*4.0+seed)),40.0*(0.4+r))*(1.0-smoothstep(0.1,0.25+0.6*g,r))*(1.0-k)*2.4;

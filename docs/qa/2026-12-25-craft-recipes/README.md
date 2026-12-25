@@ -10,3 +10,4 @@ No iPhone was used.
 | Four bars | sound-transport, sound-theory, piano-roll, piano-keys | 26 KB | `four-bars-390x844.jpg` (opens, plays), `four-bars-1440x900.jpg` |
 | How far is the storm | vfx-layers (eco-stage), touch-effects | 23 KB | `storm-count-390x844.jpg` (strikes, on its way, heard), `storm-count-1440x900.jpg` |
 | The bench | cel-ink on three.js 0.170.0, wipeReveal, pointMark, moveFrom | | `bench-390x844.jpg` |
+- `storm-less-motion-390x844.jpg`: with less motion asked for, before (the light cut flat at the ground) and after.
