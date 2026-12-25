@@ -8,6 +8,7 @@ import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
 import { copyIdOf, groupsOf } from './copy.js';
 import { keptPagesOf } from './saved.js';
+import { near } from './near.js';
 
 /*
  * What the app lists: the Lounge, Mine, what a person marked, a maker's page and a tiffin's chapters. It knows uploaded pages
@@ -52,7 +53,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/maker' && request.method === 'GET') {
     const id = url.searchParams.get('page') ?? '';
     if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
-    const m = await makerOf(env.DB, id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
+    const m = await makerOf(near(request, env.DB), id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
@@ -90,57 +91,60 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const tab = url.searchParams.get('tab'), mine = tab === 'mine';
     // Liked and Favorites (the profile's rows) are the pages the person marked so, newest mark first.
     const marked = tab === 'like' || tab === 'favorite' ? tab : null;
-    const p = mine || marked ? await personOf(request, env.DB) : null;
+    const asking = personOf(request, env.DB), p = mine || marked ? await asking : null;
+    // The Lounge is everyone's, so it is read near the asker while the original says who they are.
+    asking.catch(() => undefined);
+    const db = mine || marked ? env.DB : near(request, env.DB), from = { ...env, DB: db };
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
-    const shelf = !shops ? [] : mine ? (p ? await shops.mine(env, p.id) : []) : await shops.lounge(env, marked ? 200 : 12);
-    const made = [...(p ? [...await keyed(env as LinkEnv & { DB: D1Database }, await ownPages(env.DB, p.id, placeOf(env))), ...await keptPagesOf(env, p.id), ...(shops ? await shops.kept(env, p.id) : [])] : []), ...shelf.flatMap((g) => g.pages)];
+    const shelf = !shops ? [] : mine ? (p ? await shops.mine(from, p.id) : []) : await shops.lounge(from, marked ? 200 : 12);
+    const made = [...(p ? [...await keyed(from, await ownPages(db, p.id, placeOf(env))), ...await keptPagesOf(from, p.id), ...(shops ? await shops.kept(from, p.id) : [])] : []), ...shelf.flatMap((g) => g.pages)];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const since = loungeSince(env);
-    const sent = mine ? [] : await loungePages(env.DB, placeOf(env), since);
+    const sent = mine ? [] : await loungePages(db, placeOf(env), since);
     // A Lounge page from before features were kept is read once now (src/page/feat.ts), a few a time.
-    if (!mine) await fillFeats(env as { DB: D1Database; R2?: R2Bucket }, sent).catch(() => undefined);
+    if (!mine) await fillFeats(from, sent).catch(() => undefined);
     // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
       : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), shelf.filter((g) => g.at >= since)), ...(since ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
-    const takes = mine ? await keyed(env as LinkEnv & { DB: D1Database }, await takesOf(env.DB, pages.map((x) => x.id))) : await takesOf(env.DB, pages.map((x) => x.id));
+    const takes = mine ? await keyed(from, await takesOf(db, pages.map((x) => x.id))) : await takesOf(db, pages.map((x) => x.id));
     if (marked) {
       // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
       const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];
-      const ids = p ? (await env.DB.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
+      const ids = p ? (await db.prepare('SELECT page_id FROM marks WHERE person_id = ? AND kind = ? ORDER BY at DESC').bind(p.id, marked).all<{ page_id: string }>()).results.map((r) => r.page_id) : [];
       // A mark sits on the original; the list may show its copy.
-      const groups = await groupsOf(env.DB, all.map((x) => x.id));
+      const groups = await groupsOf(db, all.map((x) => x.id));
       pages = [...new Set(ids.flatMap((id) => all.filter((x) => groups.get(x.id)!.includes(id))))];
     } else pages = nest(pages, takes);
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
-    const asker = p ?? await personOf(request, env.DB);
+    const asker = await asking;
     // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
     // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
-    const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(env.DB, listed);
+    const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(db, listed);
     const ids = [...new Set([...groups.values()].flat())], pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
-    const counts = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+    const counts = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
-    const said = (await Promise.all(pieces.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+    const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
     const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
     const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: sum(counts, x.id), comments: sum(said, x.id) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
-    const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await env.DB!.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+    const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; at: number }>()).results))).flat().map((r) => [r.page_id, r.at]));
     // Mine shows each of the person's own pages' views and remixes (owner 2026-12-20): the page's and its Lounge copy's (copy.ts) counted together.
     // A remix is someone making it theirs (kept_pages); views are src/page/views.ts's, which never counts the owner.
     const copies = new Map(await Promise.all(own.map(async (id) => [await copyIdOf(id), id] as const)));
     const both = [...own, ...copies.keys()], parts = Array.from({ length: Math.ceil(both.length / 90) }, (_, i) => both.slice(i * 90, i * 90 + 90));
-    const tally = async (table: 'page_views' | 'kept_pages'): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await env.DB!.prepare(`SELECT page_id, COUNT(*) AS n FROM ${table} WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+    const tally = async (table: 'page_views' | 'kept_pages'): Promise<Map<string, number>> => (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM ${table} WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
     const [views, remixes] = own.length ? await Promise.all([tally('page_views'), tally('kept_pages')]) : [new Map<string, number>(), new Map<string, number>()];
     const owned = new Set(own);
     // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
-    const followed = !mine && !marked && asker ? await followedOf(env.DB, asker.id, pages.map((x) => x.id)) : new Set<string>();
+    const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
     return json({ pages: pages.map((x) => ({ ...counted(x), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
   return null;

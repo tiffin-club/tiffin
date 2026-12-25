@@ -27,6 +27,7 @@ import type { TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { backfillPrints, movePrints } from './page/origin.js';
+import { wrote } from './page/near.js';
 import { weighDue } from './page/weight.js';
 import { coverMissing, firstMissing } from './page/covers.js';
 import { SHARE_TARGET } from './connector/filein.js';
@@ -121,6 +122,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       ?? (await more.routes?.(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
       for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
+      wrote(request, answered);
       return answered;
     }
     if (plays) return new Response('Not found', { status: 404 });
