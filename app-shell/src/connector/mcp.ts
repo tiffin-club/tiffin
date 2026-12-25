@@ -780,8 +780,9 @@ export const previewSaid = (v: Preview): { content: unknown[]; structuredContent
 ], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
-export const finishWith = (env: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
-  const r = await pageCall(then.by.startsWith('app:') ? forApp(env, then.by.slice(4)) : env, person, then.by, then.tool, then.args, get, then.app) as { content?: { type?: string; text?: string }[]; isError?: boolean; structuredContent?: { link?: unknown } };
+export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
+  const env = then.by.startsWith('app:') ? forApp(all, then.by.slice(4)) : all;
+  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { type?: string; text?: string }[]; isError?: boolean; structuredContent?: { link?: unknown } };
   const link = r.structuredContent?.link;
   const said = r.content?.map((c) => c.text ?? '').filter(Boolean).join('\n') ?? '';
   // Sent back by the quiet return, the page is not up: curl hears that, and where to see the pictures it cannot carry.
