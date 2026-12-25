@@ -847,9 +847,19 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: 15px; }
 .row[data-done] { opacity: .42; }
 .more-menu .changes { max-height: min(40vh, 260px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.more-menu .changes .row { justify-content: flex-start; }
-.more-menu .changes .change-line { flex: 1; min-width: 0; margin: 6px 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
-.more-menu .changes .row > span:last-child { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.more-menu .changes .row { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-content: center; row-gap: 0; padding-block: 7px; text-align: left; }
+.more-menu .changes .row-mark { grid-row: 1 / 3; }
+.more-menu .change { display: flex; align-items: center; }
+.more-menu .change .row { flex: 1; min-width: 0; padding-right: 4px; }
+.change-keep { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 4px; padding: 0; border: 0; background: none; color: var(--t3); }
+.change-keep[aria-pressed='true'] { color: var(--t1); }
+.first-now { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 16px 10px; }
+.first-now figure { margin: 0; min-width: 0; }
+.first-now img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 12px; }
+.first-now figcaption { margin-top: 6px; color: var(--t2); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.first-now b { color: var(--t1); font-weight: 500; }
+.more-menu .changes .change-line { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
+.more-menu .changes .row > span:last-child { font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .more-menu .changes .row[data-current], .more-menu .changes[aria-busy] .row { opacity: 1; }
 .more-menu .changes .row[data-current] .row-mark { color: var(--accent); }
 .more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }

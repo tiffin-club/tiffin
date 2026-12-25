@@ -16,13 +16,14 @@ export interface Version {
   version: number; title: string; subtitle: string | null; cover: string | null; color: string;
   html: string; sent: string | null; data: string | null; files: Files;
   by: string; via: Via; message: string | null; at: number;
+  /** Its maker keeps it past the clock. */ kept: boolean; /** tiffin's picture of the page as it then was, by content; '' where none could be shot. */ shot: string | null;
 }
 /** What a version is made of: the page as it now stands, and who changed it. */
-export type Next = Omit<Version, 'version' | 'at'>;
+export type Next = Omit<Version, 'version' | 'at' | 'kept' | 'shot'>;
 
-type Row = { version: number; title: string; subtitle: string | null; cover: string | null; color: string; html_sha: string; sent_sha: string | null; data_sha: string | null; files: string; by: string; via: Via; message: string | null; at: number };
-const COLS = 'version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at';
-const fromRow = (r: Row): Version => ({ version: r.version, title: r.title, subtitle: r.subtitle, cover: r.cover, color: r.color, html: r.html_sha, sent: r.sent_sha, data: r.data_sha, files: JSON.parse(r.files) as Files, by: r.by, via: r.via, message: r.message, at: r.at });
+type Row = { version: number; title: string; subtitle: string | null; cover: string | null; color: string; html_sha: string; sent_sha: string | null; data_sha: string | null; files: string; by: string; via: Via; message: string | null; at: number; kept: number; shot: string | null };
+const COLS = 'version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, kept, shot';
+const fromRow = (r: Row): Version => ({ version: r.version, title: r.title, subtitle: r.subtitle, cover: r.cover, color: r.color, html: r.html_sha, sent: r.sent_sha, data: r.data_sha, files: JSON.parse(r.files) as Files, by: r.by, via: r.via, message: r.message, at: r.at, kept: r.kept === 1, shot: r.shot });
 
 export const shaOf = async (b: Uint8Array | string): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', typeof b === 'string' ? new TextEncoder().encode(b) : b)), (x) => x.toString(16).padStart(2, '0')).join('');
@@ -90,7 +91,7 @@ export async function current(env: { DB: D1Database; R2: R2Bucket }, page: { id:
   const data = (await env.DB.prepare('SELECT sha FROM page_revisions WHERE page_id = ? ORDER BY at DESC, id DESC LIMIT 1').bind(page.id).first<{ sha: string }>())?.sha ?? null;
   const v: Next = { title: page.title, subtitle: page.subtitle, cover: page.cover, color: page.color, html, sent, data, files, by: 'tiffin', via: 'system', message: null };
   await record(env.DB, page.id, v, page.updated_at);
-  return { ...v, version: 1, at: page.updated_at };
+  return { ...v, version: 1, at: page.updated_at, kept: false, shot: null };
 }
 
 /** Before pages/{page}/{path} is overwritten or removed: its bytes, named `id` by the current version, are kept once. */
@@ -121,22 +122,33 @@ export async function bytesOf(r2: R2Bucket, page: string, path: string, id: stri
 }
 
 /** Every content id a set of versions names. */
-const named = (vs: Version[]): Set<string> => new Set(vs.flatMap((v) => [v.html, v.sent, ...Object.values(v.files)].filter((x): x is string => Boolean(x))));
+const named = (vs: Version[]): Set<string> => new Set(vs.flatMap((v) => [v.html, v.sent, v.shot, ...Object.values(v.files)].filter((x): x is string => Boolean(x))));
+
+/** Keeps a picture tiffin shot of a page with every version of the html it was shot of that has none yet. */
+export async function keepShot(env: { DB: D1Database; R2: R2Bucket }, page: string, html: string, bytes: ArrayBuffer | Uint8Array): Promise<void> {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), id = await shaOf(b);
+  await env.R2.put(blob(page, id), b, { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB.prepare('UPDATE page_versions SET shot = ? WHERE page_id = ? AND html_sha = ? AND shot IS NULL').bind(id, page, html).run();
+}
+
+/** Its maker keeps a version past the clock, or lets it go as the others do; false where the page has no such version. */
+export const keepVersion = async (db: D1Database, page: string, version: number, on: boolean): Promise<boolean> =>
+  !!(await db.prepare('UPDATE page_versions SET kept = ? WHERE page_id = ? AND version = ? RETURNING version').bind(on ? 1 : 0, page, version).first());
 
 /**
  * The clock's tick: a page keeps its last VERSIONS_KEPT versions, none older than VERSIONS_DAYS, and always its current
- * one; the bytes kept for the rest go, unless a version that stays names them. A few pages a tick.
+ * one, its first (the oldest there is) and those its maker keeps; the bytes kept for the rest go, unless a version that stays names them. A few pages a tick.
  */
 export async function purgeVersions(env: { DB: D1Database; R2: R2Bucket }, now = Date.now()): Promise<{ page: string; dropped: number }[]> {
   await purgeChanges(env.DB, now);
   const before = now - VERSIONS_DAYS * 86_400_000;
-  const pages = ((await env.DB.prepare(`SELECT page_id FROM page_versions v GROUP BY page_id
-    HAVING COUNT(*) > ?1 OR SUM(CASE WHEN at < ?2 AND version < (SELECT MAX(version) FROM page_versions w WHERE w.page_id = v.page_id) THEN 1 ELSE 0 END) > 0 LIMIT ?3`)
+  const pages = ((await env.DB.prepare(`SELECT DISTINCT page_id FROM (SELECT page_id, at, kept, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY version DESC) AS n, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY version) AS up FROM page_versions)
+    WHERE n > 1 AND up > 1 AND kept = 0 AND (n > ?1 OR at < ?2) LIMIT ?3`)
     .bind(VERSIONS_KEPT, before, VERSIONS_PURGE_PAGES).all<{ page_id: string }>()).results ?? []).map((r) => r.page_id);
   const out: { page: string; dropped: number }[] = [];
   for (const page of pages) {
     const all = await versionsOf(env.DB, page);
-    const stay = all.filter((v, i) => i === 0 || (i < VERSIONS_KEPT && v.at >= before));
+    const stay = all.filter((v, i) => i === 0 || i === all.length - 1 || v.kept || (i < VERSIONS_KEPT && v.at >= before));
     const go = all.filter((v) => !stay.includes(v));
     if (!go.length) continue;
     await env.DB.prepare(`DELETE FROM page_versions WHERE page_id = ? AND version IN (${go.map(() => '?').join(',')})`).bind(page, ...go.map((v) => v.version)).run();

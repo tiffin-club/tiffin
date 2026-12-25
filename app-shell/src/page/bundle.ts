@@ -5,7 +5,7 @@ import { dropNext, namesOf, nextAsset, nextData, nextFile, nextName, nextOf, NEX
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, viewOf, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot } from './dark.js';
-import { bytesOf, current, filesStamp, keepBefore, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
+import { bytesOf, current, filesStamp, keepBefore, keepShot, keepVersion, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
@@ -741,6 +741,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   else await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), u.html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
+  await keepNow(env, was, prev);
   const ours = !u.coverGiven && shotByTiffin(u.cover);
   if (ours && u.card) { await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } }); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
@@ -772,11 +773,29 @@ export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
 }
 
 /** A page's versions as its owner reads them, newest first; the current one is the first. */
-export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null }[];
+export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null; kept: boolean; /** The page as it then was, where there is a picture of it. */ picture?: string }[];
 export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row): Promise<History> {
   await current(env, row);
   const made = await changeOfVersions(env.DB, row.id);
-  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
+  const pictured = (v: Version, i: number): boolean => (i === 0 ? row.cover !== null : !!v.shot || (!!v.cover && !!v.files[v.cover]));
+  return (await versionsOf(env.DB, row.id)).map((v, i) => ({ ...(pictured(v, i) ? { picture: `/api/pages/${row.id}/versions/${v.version}/picture${i ? '' : `?at=${row.updated_at}`}` } : {}), kept: v.kept, version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
+}
+
+/** tiffin's picture of the page, before another takes its place, is kept with the version it is of. */
+async function keepNow(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, now: Version): Promise<void> {
+  if (row.cover !== COVER_NAME || now.shot) return;
+  const o = await env.R2.get(key(row.id, 'assets/' + COVER_NAME));
+  if (o) await keepShot(env, row.id, now.html, await o.arrayBuffer());
+}
+/** The picture `historyOf` names for a version: the one its maker gave, else tiffin's. */
+async function pictureOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, version: number): Promise<{ type: string; body: ArrayBuffer } | null> {
+  const [now, v] = await Promise.all([current(env, row), versionOf(env.DB, row.id, version)]);
+  if (!v) return null;
+  const given = v.cover ? v.files[v.cover] : undefined, isNow = v.version === now.version;
+  const name = isNow ? row.cover : given ? v.cover : COVER_NAME, type = kindOf(name), id = given ?? v.shot;
+  if (!name || !type?.startsWith('image/')) return null;
+  const o = isNow ? await env.R2.get(key(row.id, 'assets/' + name)) : id ? await bytesOf(env.R2, row.id, 'assets/' + name, id, now) : null;
+  return o && { type, body: await o.arrayBuffer() };
 }
 
 /**
@@ -817,6 +836,10 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const named = (path: string): string | null | undefined => (path === 'index.html' ? now0.html : path === 'sent.html' ? now0.sent : now0.files[path.slice(7)]);
   await Promise.all([...got.map((g) => keepBefore(env.R2, id, g.path, named(g.path))), !v.sent && now0.sent ? keepBefore(env.R2, id, 'sent.html', now0.sent) : null]);
   if (apart) await askCheck(env.DB, id, { wait: OWN_MS });
+  await keepNow(env, row, now0);
+  // The picture tiffin shot of it then is its picture again.
+  const shot = shotByTiffin(v.cover) && v.shot ? await bytesOf(env.R2, id, 'assets/' + COVER_NAME, v.shot, now0) : null;
+  if (shot) { await env.R2.put(key(id, 'assets/' + COVER_NAME), await shot.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } }); v.cover = COVER_NAME; }
   const now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),
@@ -1216,7 +1239,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix|remixable))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix|remixable))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1519,6 +1542,17 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (what === 'versions' && method === 'GET') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
     return json({ versions: await historyOf(store, row) });
+  }
+  const one = what?.match(/^versions\/(\d+)\/(picture|keep)$/);
+  if (one) {
+    if (row.made_by !== p.id || row.origin === SHARED) return json({ error: 'NOT_YOURS' }, 403);
+    if (one[2] === 'keep' && method === 'POST') return (await keepVersion(env.DB, id, Number(one[1]), plainObject(body) && body.on === true)) ? json({ ok: true }) : json({ error: 'NO_VERSION' }, 404);
+    if (one[2] === 'picture' && method === 'GET') {
+      const o = await pictureOf(store, row, Number(one[1]));
+      if (!o) return json({ error: 'NOT_FOUND' }, 404);
+      // A picture its maker gave may be a drawing with a script in it: opened by itself it runs nothing.
+      return new Response(o.body, { headers: { 'content-type': o.type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
+    }
   }
   // How it is kept alive in place, its owner's alone (src/page/maintainer.ts).
   if (what === 'maintainer' || what === 'maintainer/trigger') {
