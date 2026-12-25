@@ -367,10 +367,16 @@ back to the grid.
 _Avoid_: feed, Shorts, player
 
 **Template**:
-A page whose maker lets others remix it. A person makes it their own with Remix in its Details, or their agent does with
-`copy_template`: a new page of theirs, which says where it came from. Their agent may read its code too, with
+A page whose maker lets others branch it. A person branches it in its Details, or their agent does with
+`copy_template`. Their agent may read its code too, with
 `get_page_source`, never its data or its brief. No other page, in the Lounge or not, is copied or read.
-_Avoid_: starter (in the UI), example, remix (as a noun for the page)
+_Avoid_: starter (in the UI), example
+
+**Branch**:
+A page someone made from another's, by its maker's yes: a copy of their own that grows its own way and names the page it
+came from. It asks nothing of that page and changes nothing in it. A branch may be branched again, and all of them are one
+line. Its credits come with it (`src/page/remix.ts`).
+_Avoid_: remix, clone, version, derivative
 
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and

@@ -103,7 +103,7 @@ export async function earlier(env: Env, person: string, place: string, print: Pr
   return null;
 }
 
-export const copyFault = (m: Match): Fault => ({ code: 'COPY', at: 'the html', says: `this is nearly the same as "${m.title}", which someone else put on tiffin first; remix it where its maker allows that, or, if this work is yours, send it again with appeal, one line on why` });
+export const copyFault = (m: Match): Fault => ({ code: 'COPY', at: 'the html', says: `this is nearly the same as "${m.title}", which someone else put on tiffin first; branch it with copy_template where its maker allows that, or, if this work is yours, send it again with appeal, one line on why` });
 
 /** Keeps a page's print. The same sample as its latest is not kept twice, so a work keeps the time it first appeared. */
 export async function keepPrint(env: Env, page: string, print: Print, at: number, likeOf: string | null = null): Promise<void> {

@@ -422,6 +422,9 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
  */
 export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== null && v !== false && String(v).trim().toLowerCase() !== 'false';
 
+/** Whether others may branch the page, where the upload says; an app that holds an older list of the tools says `remix`. */
+const mayBranch = (b: Record<string, unknown>): boolean | undefined => [b.branch, b.remix].find((v) => typeof v === 'boolean');
+
 /**
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
@@ -586,7 +589,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (was) {
     const { category, tags, audience, meta, model, thinking } = b;
     const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
-      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking }) }, terms: { ...prior?.change.terms, ...terms }, ...(typeof b.remix === 'boolean' ? { remix: b.remix } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
+      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking }) }, terms: { ...prior?.change.terms, ...terms }, ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
@@ -627,7 +630,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
   const dataSha = await revise(env, id, data, by, now);
-  if (b.remix === true) await allowRemix(env.DB, personId, id, true);
+  if (mayBranch(b)) await allowRemix(env.DB, personId, id, true);
   if (print) await keepPrint(env, id, print, now, likeOf);
   await keepTerms(env.DB, id, terms, now);
   // Its history begins (P0-2): version 1, the page as it was put up.

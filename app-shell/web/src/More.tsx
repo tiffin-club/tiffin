@@ -123,7 +123,7 @@ export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, on
       {d.provenance?.disclosure && <small className="made-by">{d.provenance.disclosure}</small>}
       {d.commerce && <small className="made-by">{d.commerce.product}{d.commerce.currency ? ` · ${priceOf(d.commerce.price!, d.commerce.currency)}` : ''}{d.commerce.url ? <> · <a href={d.commerce.url} target="_blank" rel="noopener noreferrer nofollow ugc">{new URL(d.commerce.url).hostname}</a></> : null}</small>}
       {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
-      {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
+      {d.remixedFrom && <small className="made-by">Branched from {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
       {cat && <small className="made-by">{cat}</small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
@@ -136,11 +136,11 @@ export function DetailsView({ d, cat, onLink, exportFrom, changes, onRestore, on
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
     </div>}
     {d.allowRemix !== undefined && onAllowRemix && <div className="rows">
-      <button className="row tap" type="button" aria-pressed={d.allowRemix} onClick={() => onAllowRemix(!d.allowRemix)}><span className="row-mark"><Fork size={20} /></span>Allow remix{d.allowRemix && <span className="row-tail"><Check /></span>}</button>
+      <button className="row tap" type="button" aria-pressed={d.allowRemix} onClick={() => onAllowRemix(!d.allowRemix)}><span className="row-mark"><Fork size={20} /></span>Allow branches{d.allowRemix && <span className="row-tail"><Check /></span>}</button>
     </div>}
     {d.remix && onRemix && <div className="rows">
       {copy ? <a className="row tap" href={`/?p=${copy}`}><span className="row-mark"><Check /></span>In your Mine</a>
-        : <button className="row tap" type="button" disabled={copy === ''} data-done={copy === '' || undefined} onClick={() => { setCopy(''); void onRemix().then(setCopy); }}><span className="row-mark"><Fork size={20} /></span>Remix</button>}
+        : <button className="row tap" type="button" disabled={copy === ''} data-done={copy === '' || undefined} onClick={() => { setCopy(''); void onRemix().then(setCopy); }}><span className="row-mark"><Fork size={20} /></span>Branch</button>}
     </div>}
     {stop && <div className="rows">{stop}</div>}
   </>;
