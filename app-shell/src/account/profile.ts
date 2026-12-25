@@ -3,6 +3,7 @@ import { bake, personOf, SESS } from './auth.js';
 import { randomId } from './google.js';
 import { dropTerms } from '../page/terms.js';
 import { forgetPages } from '../page/bundle.js';
+import { UNDECIDED_CHILD } from '../page/report.js';
 import { forgetSquirrel } from '../squirrel/forget.js';
 import { audit } from '../admin/audit.js';
 
@@ -78,6 +79,8 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
   }
   // Everything tiffin keeps of the person goes, the tiffins kept for them and their pages too; the store tiffins they made stay, as the stores' own, held by no one.
   if (path === '/api/delete' && request.method === 'POST') {
+    // Not while a person is still to decide about a page of theirs for a child's safety (src/page/report.ts).
+    if (await db.prepare(`SELECT 1 FROM pages WHERE made_by = ? AND id IN (${UNDECIDED_CHILD})`).bind(p.id).first()) return json({ error: 'UNDER_REVIEW' }, 409);
     await dropOwn();
     // The pages made for them, bundles and all (src/page/bundle.ts), then what their tiffins hold.
     if (env.R2) await forgetPages({ DB: db, R2: env.R2 }, p.id);

@@ -4,7 +4,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { forgetPages, pages } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
-import { purgeTrash, trashOf } from '../src/page/trash.js';
+import { eraseTrashed, purgeTrash, trashOf } from '../src/page/trash.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
 
@@ -123,6 +123,24 @@ describe('a page\'s Trash', () => {
     await forgetPages(w.env as never, 'p1');
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
   });
+
+  it('keeps a page someone says endangers a child until a person has decided: its maker cannot erase it, nor the clock', async () => {
+    for (const say of [
+      ["INSERT INTO page_reports (page_id, reporter, reason, at) VALUES (?, 'p2', 'child', ?)", "INSERT INTO page_decisions (page_id, decision, reason, by, at) VALUES (?, 'keep', 'fine', 'desk', ?)"],
+      ["INSERT INTO legal_requests (page_id, id, kind, url, says, at, due_at) VALUES (?, 'lr_1', 'child', 'u', 's', ?, 1)", "UPDATE legal_requests SET state = 'refused' WHERE page_id = ? AND at < ?"],
+    ] as const) {
+      const w = await world(), id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Low tide', html: floorPage() })), now = Date.now(), late = now + 31 * 86_400_000;
+      await w.one('delete_page', { id });
+      w.raw.prepare(say[0]).run(id, now);
+      expect(await eraseTrashed(w.env as never, 'p1', id)).toEqual([{ error: 'UNDER_REVIEW' }, 409]);
+      expect(await purgeTrash(w.env as never, late)).toBe(0);
+      expect((await trashOf(w.env as never, 'p1'))[0]).toMatchObject({ id, held: true });
+      expect(w.kept.has(`pages/${id}/index.html`)).toBe(true);
+      w.raw.prepare(say[1]).run(id, now + 1);
+      expect((await trashOf(w.env as never, 'p1'))[0]).not.toHaveProperty('held');
+      expect(await eraseTrashed(w.env as never, 'p1', id)).toEqual([{ ok: true }, 200]);
+    }
+  });
 });
 
 describe('the Trash, on screen', () => {
@@ -139,5 +157,8 @@ describe('the Trash, on screen', () => {
     expect(row(true)).toMatch(/data-asking="true"/);
     expect(row(true)).toMatch(/>Delete forever</);
     expect(row(true)).not.toMatch(/Bring back/);
+    const held = renderToStaticMarkup(createElement(TrashRow, { page: { ...page, held: true }, asking: false, now, onBack: () => undefined, onAsk: () => undefined, onErase: () => undefined }));
+    expect(held).toMatch(/Under review/);
+    expect(held).not.toMatch(/Erased in|forever/);
   });
 });
