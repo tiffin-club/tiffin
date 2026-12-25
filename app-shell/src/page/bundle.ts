@@ -39,7 +39,6 @@ import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/charac
 import { heldBy, inspect, played, playedBy } from '../make/inspect.js';
 import { POLISH_S, type Polish } from '../make/polish.js';
 import { held, hold as holdFor } from '../account/held.js';
-import { LOOK_MAX } from '../make/critic.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { dropTerms, keepTerms, termsOf } from './terms.js';
@@ -147,28 +146,6 @@ export const base64Of = (b: Uint8Array): string => {
  */
 // tiffin's own copy of a Google font (googlefonts.ts GOOGLE_DIR) stays the app's: a page read back and sent again names it.
 export const rooted = (html: string): string => html.replace(/(\s(?:src|href)\s*=\s*["'])\.?\/assets\/(?!fonts\/g\/)/gi, '$1assets/');
-/**
- * The files a page's look is sent (src/make/critic.ts forLook): every file it has, since the look finds each where the
- * page asks for it, from its html or at run time from a script (a fetch, an import, a worker, 'img/' + n + '.jpg').
- * Past what C-Side's box takes in one body (LOOK_MAX), the files the html or its text files name go first, then the
- * others, smallest first, while they fit: a path a script builds at run time ('frames/' + fog + '/' + t + '.jpg') is named
- * nowhere, and its file would be a 404 in the box (Tunnel Tops Sunset, staging 12-21). If the named ones are still too
- * many, the publish keeps the page unchecked.
- */
-export function lookFilesOf(html: string, assets: readonly { name: string; type: string; bytes: Uint8Array }[]): { name: string; type: string; base64: string }[] {
-  const all = assets.map((a) => ({ name: a.name, type: a.type, base64: base64Of(a.bytes) }));
-  let room = LOOK_MAX - html.length - all.reduce((n, f) => n + f.base64.length, 0);
-  if (room >= 0) return all;
-  const texts = [html, ...assets.filter((a) => /\.(m?js|css|json|html?|svg|txt|md|csv|xml)$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes))];
-  const named = all.filter((f) => texts.some((t) => t.includes(f.name.split('/').pop()!)));
-  room = LOOK_MAX - html.length - named.reduce((n, f) => n + f.base64.length, 0);
-  const keep = new Set(named);
-  for (const f of all.filter((f) => !keep.has(f)).sort((a, b) => a.base64.length - b.base64.length)) {
-    if (f.base64.length > room) break;
-    keep.add(f); room -= f.base64.length;
-  }
-  return all.filter((f) => keep.has(f));
-}
 /**
  * The files a page has and an update does not send, which stay on it: the look plays the page with them, as the phone
  * will (12-22: html alone sent to change Living Cutaways, 248 files up, was refused for the script "missing" beside it).
@@ -559,11 +536,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
-  const files = look && stay ? lookFilesOf(html, [...assets, ...stay]) : [];
-  // Past what C-Side's box takes in one body it would be refused unseen (413): kept unchecked, without the call.
-  if (look && (!stay || html.length + files.reduce((n, f) => n + f.base64.length, 0) > LOOK_MAX)) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  // A page past what one page may carry (from before every way in counted, 2026-12-25) is more than this can read at once.
+  if (!stay) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
-    const seen = await played(env, personId, html, files);
+    const seen = await played(env, personId, html, [...assets, ...stay]);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
     measured = seen.seen;

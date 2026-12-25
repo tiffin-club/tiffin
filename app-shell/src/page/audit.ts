@@ -2,7 +2,7 @@ import { lookAt, smokeAt, type Look } from '../make/critic.js';
 import { spendLook } from '../make/held.js';
 import { verdictOf, type Gates } from '../make/verdict.js';
 import { recordGate } from './meta.js';
-import { kindOf, lookFilesOf } from './bundle.js';
+import { kindOf } from './bundle.js';
 import type { CSideEnv } from '../make/capture.js';
 
 /*
@@ -16,13 +16,12 @@ export async function audit(env: CSideEnv & { DB: D1Database; R2: R2Bucket }, pe
   const html = await (await env.R2.get(`pages/${id}/index.html`))?.text();
   if (!html) return { error: 'NOT_FOUND' };
   if (!env.CSIDE || !(await spendLook(env.DB, person))) return { error: 'LOOK_LIMIT' };
-  // Every file it has, at its path, as the publish look sends them (src/page/bundle.ts lookFilesOf).
+  // Every file it has, at its path, as the publish look sends them.
   const listed = (await env.R2.list({ prefix: `pages/${id}/assets/` })).objects;
-  const assets = (await Promise.all(listed.map(async (o) => {
+  const files = (await Promise.all(listed.map(async (o) => {
     const b = await env.R2.get(o.key), name = o.key.slice(`pages/${id}/assets/`.length);
     return b ? { name, type: b.httpMetadata?.contentType ?? kindOf(name) ?? 'application/octet-stream', bytes: new Uint8Array(await b.arrayBuffer()) } : null;
   }))).filter((a) => a !== null);
-  const files = lookFilesOf(html, assets);
   const look: Look | null = await lookAt(env, 'audit-' + person, html, files) ?? await smokeAt(env, 'audit-' + person, html, files);
   // No box answered (C-Side down or out of its time): nothing was measured, so what the page was kept under stays.
   if (!look) return { error: 'NO_EYES' };

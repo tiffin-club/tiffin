@@ -4,6 +4,7 @@ import { d1 } from './d1.js';
 import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
+import { sentTo } from './box.js';
 
 // A shot of a page with something on it, and one of a single colour: a 390×844 JPEG of one colour is under 4 KB
 // (measured on staging 2026-12-21: probe-measure's all-black cover, 2,745 B; the emptiest real page, 4,971 B).
@@ -27,8 +28,8 @@ function eyes(fails: string[] = [], shots: Record<string, [string, string]> = {}
   const asked: { box: string; html: string; files: { name: string; type: string }[]; steps: unknown[] }[] = [];
   return {
     asked,
-    CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
-      const body = JSON.parse(init.body) as { files: { name: string; type: string }[]; loads: { html: string; steps: unknown[] }[] }, box = init.headers['x-box']!, html = body.loads[0]!.html;
+    CSIDE: { fetch: async (_u: string, init: RequestInit & { headers: Record<string, string> }) => {
+      const body = await sentTo(init), box = init.headers['x-box']!, html = body.loads[0]!.html!;
       asked.push({ box, html, files: body.files, steps: body.loads[0]!.steps });
       const own = Object.entries(shots).find(([id]) => html.includes(`>${id}<`))?.[1] ?? [JPEG, JPEG];
       return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, own[0], null, own[1]] }] });
@@ -92,9 +93,10 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     const w = world(), e = eyes();
     w.page('pg_slow', null, T - SETTLED_MS - 1);
     w.page('pg_next', null, T - SETTLED_MS - 2);
-    const box = { fetch: async (u: string, init: { body: string }) => {
-      if (init.body.includes('>pg_slow<')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-      return e.CSIDE.fetch(u, init as never);
+    const box = { fetch: async (u: string, init: RequestInit) => {
+      const [mine, on] = (init.body as ReadableStream<Uint8Array>).tee();
+      if ((await sentTo({ ...init, body: mine })).loads[0]!.html!.includes('>pg_slow<')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return e.CSIDE.fetch(u, { ...init, body: on } as never);
     } } as unknown as Fetcher;
     const env = { DB: w.db, R2: w.r2, CSIDE: box };
     expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: ['pg_slow'], left: 1, down: 'C-Side: The operation was aborted due to timeout' });
@@ -128,15 +130,12 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T + 180_000)).shot).toEqual(['pg_fine']);
   });
 
-  it("a page's files go as base64 and still fit the box's 6 MB body", async () => {
-    const w = world();
+  it('a page of 29 MB is shot with every file it has: its cover is what a person opens', async () => {
+    const w = world(), e = eyes();
     w.page('pg_big', null);
-    await w.r2.put('pages/pg_big/index.html', `<html><head></head><body>${[0, 1, 2, 3, 4, 5].map((i) => `<img src="assets/sheet-${i}.jpg">`).join('')}</body></html>`);
-    for (let i = 0; i < 6; i++) await w.r2.put(`pages/pg_big/assets/sheet-${i}.jpg`, new Uint8Array(800_000));
-    let size = 0;
-    const box = { fetch: async (_u: string, init: { body: string }) => { size = init.body.length; return size > 6_000_000 ? Response.json({ error: 'body too large' }, { status: 413 }) : Response.json({ outs: [{ ok: true, outputs: [null, JPEG] }] }); } } as unknown as Fetcher;
-    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: box }, 12, T)).toEqual({ shot: ['pg_big'], failed: [], left: 0 });
-    expect(size).toBeLessThanOrEqual(6_000_000);
+    for (let i = 0; i < 29; i++) await w.r2.put(`pages/pg_big/assets/sheet-${i}.jpg`, new Uint8Array(1_000_000));
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T)).toEqual({ shot: ['pg_big'], failed: [], left: 0 });
+    expect(e.asked[0]!.files.filter((f) => f.name.startsWith('sheet-'))).toHaveLength(29);
   });
 
   it('a box is given the time a cold start takes', () => {

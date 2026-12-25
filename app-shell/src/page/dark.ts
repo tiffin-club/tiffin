@@ -8,6 +8,7 @@
  */
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
+import type { LookFile } from '../make/box.js';
 import { COVER_MS, COVER_NAME, filesOf, inFocusBox, SETTLED_MS, type CoversEnv } from './covers.js';
 
 export const DARK_NAME = 'tiffin-front-dark.jpg';
@@ -22,18 +23,17 @@ export const followsPhone = (text: string): boolean => text.search(ASKS) >= 0 ||
 /** The same text as a dark phone reads it: what asks for dark holds, what asks for light does not. */
 export const asDark = (text: string): string => text.replace(ASKS, (_, s: string) => (s.toLowerCase() === 'dark' ? '(min-width: 0px)' : '(max-width: 0px)')).replace(BOTH, '$1dark');
 
-type Sent = Awaited<ReturnType<typeof filesOf>>;
 const TEXT = /\.(?:css|js|mjs)$/i;
-const read = (b64: string): string => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-const write = (s: string): string => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(b); };
 
 /** Settles one page's dark front: shot and kept, or none where it looks the same on every phone. Throws where the box did not answer. */
 export async function darkFront(env: CoversEnv, id: string, at: number): Promise<'shot' | 'same' | 'failed'> {
   const db = env.DB!, r2 = env.R2!, name = `pages/${id}/assets/${DARK_NAME}`;
-  const html = (await (await r2.get(`pages/${id}/index.html`))?.text()) ?? '', files: Sent = html ? await filesOf(r2, id) : [];
+  const html = (await (await r2.get(`pages/${id}/index.html`))?.text()) ?? '';
+  // Its styles and scripts are read, as a dark phone's answers are written into them; its other files go to the box as they are.
+  const files = await Promise.all((html ? await filesOf(r2, id) : []).map(async (f) => ({ ...f, text: TEXT.test(f.name) ? new TextDecoder().decode(await f.read()) : null })));
   const done = (): Promise<unknown> => db.prepare('UPDATE pages SET dark_at = ? WHERE id = ? AND updated_at = ?').bind(at, id, at).run();
-  if (!followsPhone(html) && !files.some((f) => TEXT.test(f.name) && followsPhone(read(f.base64)))) { await r2.delete(name); await done(); return 'same'; }
-  const front = await frontOf(env, 'covers', asDark(inFocusBox(html)), files.map((f) => (TEXT.test(f.name) ? { ...f, base64: write(asDark(read(f.base64))) } : f)), COVER_MS);
+  if (!followsPhone(html) && !files.some((f) => f.text !== null && followsPhone(f.text))) { await r2.delete(name); await done(); return 'same'; }
+  const front = await frontOf(env, 'covers', asDark(inFocusBox(html)), files.map(({ text, ...f }): LookFile => (text === null ? f : { name: f.name, type: f.type, bytes: new TextEncoder().encode(asDark(text)) })), COVER_MS);
   if (!front) return 'failed';
   await r2.put(name, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } });
   await done();

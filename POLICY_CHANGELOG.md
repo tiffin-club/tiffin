@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-25: a page is played before it goes up at any size a page may be
+
+**Why.** A page past about 17 MB went up without being played: its files were sent to tiffin's browser a third bigger
+than they are, and the browser refused them. Three of the 32 unplayed pages in the Lounge were kept that way. A look at a page kept
+before, and a cover, were given only the first 5 MB of its files, so a page could look broken there and play well.
+
+**What changes.** Every look, preview and cover is given the page with every file it has, up to the 30 MB a page may hold
+(`app-shell/src/make/box.ts`; `app-shell/tests/box-body.test.ts`, `update-look.test.ts`). What is refused is what was
+refused before; it now also holds for a large page.
+
+**Effect.** From now on. A page already past 30 MB is still kept without being played when it is changed.
+
 ## 2026-12-25: a page holds 30 MB, by every way a file reaches it
 
 **Why.** The 30 MB was counted for a page sent whole. An update counted only the files it sent, not those the page keeps,

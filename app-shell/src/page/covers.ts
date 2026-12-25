@@ -9,6 +9,7 @@
 import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
+import type { LookFile } from '../make/box.js';
 import { TEST_DOMAIN } from '../gate.js';
 
 export interface CoversEnv extends CSideEnv { DB?: D1Database; R2?: R2Bucket }
@@ -23,8 +24,8 @@ export const SETTLED_MS = 5 * 60_000;
 const FAILED_S = 7 * 24 * 3600;
 /** A page the box could not play in COVER_MS (a heavy WebGL page in a box with no GPU) waits a day, so it does not block every tick. */
 const SLOW_S = 24 * 3600;
-/** The most of a page's own files sent with it, as base64, so the request stays well under the box's body limit (cside/box/server.mjs MAX_BODY, 24 MB) with room for the page. */
-const FILES_BYTES = 5_000_000;
+/** The most of a page's own files sent with it: under what the box takes (src/make/box.ts RAW_MAX), with room for the page. */
+const FILES_BYTES = 40_000_000;
 /** A page whose shot failed this many times, a day or a week apart, is not tried again by the clock. */
 export const GIVE_UP_AFTER = 2;
 const FOREVER_S = 100 * 365 * 24 * 3600;
@@ -49,21 +50,23 @@ export function inFocusBox(html: string): string {
 /** A box asleep wakes in up to a minute (cside/src/index.ts), then plays the page for about fifteen seconds. */
 export const COVER_MS = 90_000;
 
-const b64 = (bytes: Uint8Array): string => {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-};
-
-/** The page's own files, as the look inlines them; pictures the look made are not the page's. */
-export async function filesOf(r2: R2Bucket, id: string): Promise<{ name: string; base64: string; type?: string }[]> {
-  const listed = (await r2.list({ prefix: `pages/${id}/assets/` })).objects.filter((o) => !/^look-/.test(o.key.split('/').pop()!));
-  const out: { name: string; base64: string; type?: string }[] = [];
+/** The page's own files as the look takes them, each read from R2 only as it is sent; pictures the look made are not the page's. */
+export async function filesOf(r2: R2Bucket, id: string): Promise<(LookFile & { read: () => Promise<Uint8Array> })[]> {
+  const under = `pages/${id}/assets/`, out: (LookFile & { read: () => Promise<Uint8Array> })[] = [];
   let bytes = 0;
-  for (const o of listed) {
-    if ((bytes += Math.ceil(o.size / 3) * 4) > FILES_BYTES) break;
-    const got = await r2.get(o.key);
-    if (got) out.push({ name: o.key.slice(`pages/${id}/assets/`.length), base64: b64(new Uint8Array(await got.arrayBuffer())), ...(got.httpMetadata?.contentType ? { type: got.httpMetadata.contentType } : {}) });
+  for (let cursor: string | undefined, more = true; more;) {
+    const l = await r2.list({ prefix: under, include: ['httpMetadata'], ...(cursor ? { cursor } : {}) });
+    for (const o of l.objects) {
+      if (/^look-/.test(o.key.split('/').pop()!)) continue;
+      if ((bytes += o.size) > FILES_BYTES) return out;
+      const type = o.httpMetadata?.contentType;
+      out.push({ name: o.key.slice(under.length), size: o.size, ...(type ? { type } : {}), read: async () => {
+        const got = await r2.get(o.key);
+        if (!got) throw new Error(`${o.key} is gone`);
+        return new Uint8Array(await got.arrayBuffer());
+      } });
+    }
+    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
   return out;
 }

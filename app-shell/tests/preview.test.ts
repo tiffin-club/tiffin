@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
 import { d1 } from './d1.js';
+import { sentTo } from './box.js';
 
 /*
  * preview_page (owner 12-22): a page is seen before it goes up, by an agent with no browser of its own, through the same
@@ -27,7 +28,7 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T), Date.now() + 3_600_000);
-  const CSIDE = { fetch: async (_: string, init: RequestInit) => { const b = String(init.body), j = JSON.parse(b) as Sent; sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
+  const CSIDE = { fetch: async (_: string, init: RequestInit) => { const j = await sentTo(init) as unknown as Sent, b = JSON.stringify(j); sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
   const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, CSIDE_DAY_SECONDS: perDay };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;

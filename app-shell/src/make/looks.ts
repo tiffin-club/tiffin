@@ -2,6 +2,7 @@ import type { Fault } from '../track/character.js';
 import type { Gates } from './verdict.js';
 import type { Devices } from './devices.js';
 import type { UploadSeen } from './reads.js';
+import { bytesOf, type LookFile } from './box.js';
 
 /*
  * Never the same look twice (docs/UPLOAD_CHECK.md, least cost): what a look found is kept against a hash of the html,
@@ -16,13 +17,14 @@ export const KEPT_MS = 30 * 24 * 3600_000, REFUSED_MS = 24 * 3600_000;
 
 export interface Looked { faults: Fault[]; looked: boolean; gates: Gates; devices?: Devices; seen?: UploadSeen }
 
-const hex = (b: ArrayBuffer): string => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+const shaOf = async (b: Uint8Array | string): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', (typeof b === 'string' ? new TextEncoder().encode(b) : b) as Uint8Array<ArrayBuffer>)), (x) => x.toString(16).padStart(2, '0')).join('');
 
-/** The upload's hash: the version, the html and each file by name and bytes, in name order. */
-export async function lookKey(html: string, files: readonly { name: string; base64: string }[]): Promise<string> {
-  // 'own' stays in the key, so the looks kept before one standard (12-21) are found again.
-  const parts = [LOOK_VERSION, 'own', html, ...[...files].sort((a, b) => a.name.localeCompare(b.name)).flatMap((f) => [f.name, f.base64])];
-  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\u0000'))));
+/** The upload's hash: the version, the html and each file by name and bytes, in name order. One file is held at a time. */
+export async function lookKey(html: string, files: readonly LookFile[]): Promise<string> {
+  const parts = [LOOK_VERSION, await shaOf(html)];
+  for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name))) parts.push(f.name, await shaOf(await bytesOf(f)));
+  return shaOf(parts.join('\u0000'));
 }
 
 /** What a look found for this hash, while it is still fresh; null when none is kept or it is stale or unreadable. */
