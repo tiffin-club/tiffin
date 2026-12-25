@@ -1,6 +1,6 @@
 /*
- * Google sign-in, ported from Campsite (worker/google.ts): authorization code + PKCE S256, nonce,
- * prompt=select_account; the ID token is checked for its RS256 signature (Google JWKS), issuer, audience, expiry
+ * Google sign-in, ported from Campsite (worker/google.ts): authorization code + PKCE S256, nonce; Google shows only what it
+ * needs to (owner 2026-12-25), and the account list only where `choose` asks for it; the ID token is checked for its RS256 signature (Google JWKS), issuer, audience, expiry
  * (±60 s), nonce and email_verified. Sign-in asks for openid, email and profile only.
  */
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -21,11 +21,11 @@ export async function challengeOf(verifier: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
-export function authorizeUrl(p: { clientId: string; redirectUri: string; state: string; nonce: string; challenge: string }): string {
+export function authorizeUrl(p: { clientId: string; redirectUri: string; state: string; nonce: string; challenge: string; /** Show the account list, even with one account there. */ choose?: boolean }): string {
   const url = new URL(AUTH);
   url.search = new URLSearchParams({
     response_type: 'code', client_id: p.clientId, redirect_uri: p.redirectUri, scope: 'openid email profile',
-    state: p.state, nonce: p.nonce, code_challenge: p.challenge, code_challenge_method: 'S256', prompt: 'select_account',
+    state: p.state, nonce: p.nonce, code_challenge: p.challenge, code_challenge_method: 'S256', ...(p.choose ? { prompt: 'select_account' } : {}),
   }).toString();
   return url.toString();
 }
@@ -35,15 +35,11 @@ export async function exchangeCode(p: { clientId: string; clientSecret: string; 
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000),
     body: new URLSearchParams({ code: p.code, client_id: p.clientId, client_secret: p.clientSecret, redirect_uri: p.redirectUri, grant_type: 'authorization_code', code_verifier: p.verifier }),
   });
-  const json = await response.json().catch(() => null) as { id_token?: string; access_token?: string } | null;
+  const json = await response.json().catch(() => null) as { id_token?: string } | null;
   if (!response.ok || typeof json?.id_token !== 'string') throw new AuthFailure(response.status >= 500 ? 'INTERNAL' : 'TOKEN_INVALID');
-  // Sign-in needs only who it is: the access token goes back to Google at once.
-  if (typeof json.access_token === 'string') await revoke(json.access_token);
+  // Sign-in needs only who it is: the access token is let go here, kept and used nowhere. Not revoked: that ends what the
+  // person agreed to with Google, so Google asked them to agree again at every sign-in.
   return json.id_token;
-}
-
-async function revoke(token: string): Promise<void> {
-  await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }), signal: AbortSignal.timeout(10_000) }).then((r) => r.body?.cancel()).catch(() => undefined);
 }
 
 let cache: { keys: Map<string, CryptoKey>; until: number } | null = null;
