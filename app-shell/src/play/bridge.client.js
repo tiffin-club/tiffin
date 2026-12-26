@@ -336,9 +336,10 @@
   }
   // A scroller that moved a moment ago (the hand just ran it to its end, or it is still gliding) keeps the next touch: a flick
   // that reaches the end must not turn the page on the same breath. Only a scroller under the finger counts.
-  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false;
+  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false, asOpened = true;
   addEventListener("scroll", function(e) {
     var t = e.target;
+    if (asOpened) { asOpened = false; say({ tiffin: "scrolled" }); }
     scrolled.set(t === document ? document.documentElement : t, e.timeStamp);
   }, { passive: true, capture: true });
   function glides(t, now) {

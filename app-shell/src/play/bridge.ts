@@ -22,6 +22,7 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'touch'            the person touched the page; 'mouse' a mouse moved over it (at most twice a second).
  *                      A touch carries `claimed`: it began on what the page claims, so the app keeps a thin edge of the stage to turn it.
  *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
+ *   'scrolled'         something in the page scrolled, said once a document: it no longer stands as it opened.
  *   'away'             in Focus, a press or a key on a page that says it is played: the app's marks go. On such a page a 'tap' is
  *                      said only at its top edge, or for an Escape it keeps for itself, and a 'mouse' anywhere else is `quiet`: it brings nothing.
  *   'hand', on         in Focus, on a page that is played: a finger, a button of the mouse or a key is down on it, or the last one lifted. While one

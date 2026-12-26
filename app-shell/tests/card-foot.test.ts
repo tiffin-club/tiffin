@@ -113,6 +113,19 @@ describe('the foot of a page in a chat', () => {
   });
 });
 
+describe('what an AI noticed', () => {
+  const saw = (f: Foot): (string | undefined)[] => f.ais.map((a) => a.noticed);
+  it('is on that AI’s face with the words of what it would do, until they are said, or put away by the person', async () => {
+    const w = await world(), id = await w.put('Paper boats');
+    await w.ai('notice_page', { id, words: 'Bigger numbers', x: 195, y: 190, width: 390, height: 844 }); await w.ai('notice_page', { id, words: 'Show the wind too' }, 'Aside');
+    const { foot, press } = await w.card(id, {}, 'ChatGPT'); expect(saw(foot!)).toEqual(['Bigger numbers', undefined, 'Show the wind too']);
+    // An AI cannot put one away for them.
+    expect((await w.ai('page_action', { page: id, hide: 'Claude' }, 'ChatGPT')).structuredContent).toEqual({ error: 'PRESS' }); expect(saw((await w.card(id)).foot!)[0]).toBe('Bigger numbers');
+    expect(saw((await w.ai('page_action', { page: id, hide: 'Aside', press }, 'ChatGPT')).structuredContent!.foot!)).toEqual(['Bigger numbers', undefined, undefined]);
+    expect(saw((await w.ai('page_action', { page: id, ask: 'Bigger numbers', to: 'Claude', press }, 'ChatGPT')).structuredContent!.foot!)).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe('what is pressed there', () => {
   it('is the person’s own: an AI that calls the card’s tool without what the card was given keeps, undoes and asks nothing', async () => {
     const w = await world(), id = await w.shared('Paper boats');

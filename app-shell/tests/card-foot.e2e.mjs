@@ -117,6 +117,24 @@ try {
       await d.ctx.close();
     })(),
     (async () => {
+      // What two of their AIs noticed: a mark on each face, and its words on the line to it alone, one press from being said or put away.
+      let ais = [{ ...claude, hears: true, here: true, noticed: 'Thursday is 1.9 m, not 2.9' }, { ...gpt, hears: true }, { ...aside, noticed: 'Show the wind too' }];
+      const at = () => page('day', DAY, 'd.1', { foot: foot({ ais }) }), now = { answers(name, a) {
+        if (name === 'open_page') return { structuredContent: a.have === 'd.1' ? { same: 'd.1', foot: at().foot } : at(), _meta: { 'tiffin/press': 'k' } };
+        ais = ais.map((x) => (x.name === (a.hide ?? a.to) ? { ...x, noticed: undefined, ...(a.ask ? { has: 'asked' } : {}) } : x)); return { structuredContent: { foot: at().foot } };
+      } };
+      const c = await opened(now, { modes: ['inline'], maxHeight: 560 }, { width: 390, height: 844 }), v = c.view, chips = () => v.locator('.strip .chip').allTextContents();
+      await until('their AIs', async () => (await v.locator('.faces button').count()) === 3);
+      same(await v.locator('.faces button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Change it, with Claude, noticed: Thursday is 1.9 m, not 2.9', 'ChatGPT, hears you', 'Aside, waits to be opened, noticed: Show the wind too'], 'who noticed what');
+      await fits(v, 'the row with marks'); await shot(c, 'noticed');
+      await v.locator('.faces button').first().tap(); same(await chips(), ['Thursday is 1.9 m, not 2.9', 'Make the title readable on a phone', 'Hide'], 'what this one noticed, first'); await fits(v, 'the line with a mark'); await shot(c, 'noticed-line');
+      await v.locator('.strip .ai').nth(1).tap(); same(await chips(), ['Make the title readable on a phone'], 'nothing by this one');
+      await v.locator('.strip .ai').nth(2).tap(); same(await chips(), ['Show the wind too', 'Make the title readable on a phone', 'Hide'], 'and by the other');
+      await button(v, 'Show the wind too').tap(); await until('said', async () => c.asked.some((a) => a.ask)); same(c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), [['Show the wind too', 'Aside']], 'to the one that noticed it');
+      await v.locator('.faces button').first().tap(); await button(v, 'Hide what Claude noticed').tap(); await until('hidden', async () => (await chips()).join() === 'Make the title readable on a phone'); same(c.asked.filter((a) => a.hide).map((a) => a.hide), ['Claude'], 'put away once');
+      await c.ctx.close();
+    })(),
+    (async () => {
       // An app that keeps nothing for the card: their yes is given on tiffin. The longest words there are leave every button whole.
       const long = 'The headline now holds on one line at every size and the boat leaves a wake that follows the tide', at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: long, by: aside, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       const now = { answers: (name) => ({ structuredContent: name === 'open_page' ? at : { error: 'PRESS' } }) };

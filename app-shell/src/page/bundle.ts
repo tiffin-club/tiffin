@@ -5,6 +5,7 @@ import { dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, n
 import { asks as asksFor, begin, byItselfOn, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
+import { noticesStay } from '../ask/notice.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
 import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
@@ -762,6 +763,7 @@ export async function landNext(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageE
   // Its row is the check's to write: this is what it says of the look, not that the look is over.
   const out = await landChange(env, was, next.change, { ...next, data }, { unchecked: !look.looked, judged: look.gates, shot: look.looked, card: look.card, whole: false });
   await became(env.DB, id, names, out.version);
+  await noticesStay(env.DB, id, name);
   // The change is up by now: a pipe that could not be set is no reason to take it for one that is not.
   try {
     if (pipe && 'off' in pipe) await dropPipe(env.DB, was.made_by, id, was.track_id);
