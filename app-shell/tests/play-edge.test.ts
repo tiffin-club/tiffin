@@ -95,12 +95,13 @@ describe('the marks read on what plays', () => {
     const ground = Number(/\.app\[data-game\] :is\(\.focus-exit, \.focus-more\) i \{[^}]*background: rgba\(22, 22, 24, ([.\d]+)\)/.exec(css)![1]);
     for (const page of [WHITE, [196, 98, 63], [10, 10, 12]]) expect(ratio(WHITE, mix([22, 22, 24], page, ground))).toBeGreaterThanOrEqual(3);
   });
-  it('at the foot of a dark page, faint as they are, 3:1 on its middle tones', () => {
+  it('at the foot of a dark page, faint as they are, 3:1 on its middle tones and on white', () => {
     const faint = Number(/--faint-mark: ([.\d]+);/.exec(css)![1]);
-    for (const page of [[196, 98, 63], [70, 110, 90], [20, 24, 30]]) {
-      // The glass there: what is under it at .72 of its light, a thin white fill, and the mark in white.
-      const glass = mix(WHITE, page.map((v) => v * .72), .09), mark = mix(WHITE, glass, .92);
-      expect(ratio(mix(mark, page, faint), mix(glass, page, faint))).toBeGreaterThanOrEqual(3);
+    const root = css.slice(css.indexOf(':root {\n  --glass-fill')), fill = Number(/--glass-fill: [^;]*rgba\(255, 255, 255, ([.\d]+)\)\);/.exec(root)![1]), dims = Number(/--glass-filter: [^;]*brightness\(([.\d]+)\)/.exec(root)![1]);
+    for (const page of [WHITE, [196, 98, 63], [70, 110, 90], [20, 24, 30]]) {
+      // The glass there: what is under it at its share of the light, a thin white fill, and the mark in white.
+      const glass = mix(WHITE, page.map((v) => v * dims), fill);
+      expect(ratio(mix(WHITE, glass, .92 * faint), glass)).toBeGreaterThanOrEqual(3);
     }
   });
 });

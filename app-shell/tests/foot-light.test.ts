@@ -54,7 +54,7 @@ describe('the marks at the foot', () => {
   });
   it('wear the glass of that light, the dark one over a dark foot under a light sky', () => {
     const at = ':is(.focus-exit, .focus-say, .focus-ask, .camera)';
-    expect(css).toContain(`:root[data-light-page]:not([data-light-foot]) ${at}, :root[data-light-page]:not([data-light-more]) .focus-more,\n:root {\n  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .14)`);
+    expect(css).toContain(`:root[data-light-page]:not([data-light-foot]) ${at}, :root[data-light-page]:not([data-light-more]) .focus-more,\n:root {\n  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .15)`);
     expect(css).toContain(`:root[data-light-foot] ${at}, :root[data-light-more] .focus-more, :root[data-floor][data-look='light'], :root[data-light-page] {`);
   });
   it('take the top’s light until the page says its foot’s, and again with the next page', () => {
