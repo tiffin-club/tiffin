@@ -40,14 +40,15 @@ try {
   // 1. In Focus: the page under the curtain scrolls as ever; a press on it closes the curtain upward, and presses nothing in it.
   await p.goto(`${BASE}/?p=${made.id}`); await p.locator('.app[data-focus]').waitFor({ timeout: 15000 }); await p.waitForTimeout(2500);
   await play(); await shot('1-curtain');
-  const work = p.frames().find((f) => f.url().includes(made.id)) ?? fail('the page in Focus was not found');
+  // The Lounge behind may play the same page: the one in Focus is asked for by its place.
+  const stage = p.locator('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').first(), work = await (await stage.elementHandle()).contentFrame();
   const page = () => work.evaluate(() => ({ presses: window.presses, y: scrollY, b: document.querySelector('button').getBoundingClientRect().toJSON() }));
   await slide([200, 700], [200, 560]); await p.waitForTimeout(400);
-  if (!((await page()).y > 40)) fail('the page under the curtain did not scroll');
+  if (!((await page()).y > 40)) fail(`the page under the curtain did not scroll: ${JSON.stringify([await page(), await stage.boundingBox(), await p.evaluate(() => { const e = document.elementFromPoint(200, 700); return e?.outerHTML.slice(0, 160); })])}`);
   if (!(await p.locator('body[data-player-open]').count())) fail('a scroll of the page closed the curtain');
   await slide([200, 500], [200, 800]); await p.waitForTimeout(900);
   // Every frame of the way up: how far the curtain's foot is, and where the app under it begins.
-  const button = async () => { const o = await p.locator('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').first().boundingBox(), b = (await page()).b; return [o.x + b.x + b.width / 2, o.y + b.y + b.height / 2]; };
+  const button = async () => { const o = await stage.boundingBox(), b = (await page()).b; return [o.x + b.x + b.width / 2, o.y + b.y + b.height / 2]; };
   const [bx, by] = await button();
   await p.evaluate(() => { window.__way = []; const look = () => { const c = document.querySelector('.pcurtain'), s = document.querySelector('.scene'); if (c && c.dataset.mini === 'false') { window.__way.push([c.getBoundingClientRect().bottom, s.getBoundingClientRect().top]); requestAnimationFrame(look); } }; look(); });
   await tap(bx, by); await p.waitForTimeout(90); await shot('2-closing');
