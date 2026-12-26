@@ -24,7 +24,7 @@ describe('the rail in Focus', () => {
 describe('a Lounge card lies under nothing of the app\'s', () => {
   it('has its name, its maker and its menu under it, never over it', () => {
     const strip = read('web/src/Strip.tsx'), slot = strip.slice(strip.indexOf('<div className="slot"'), strip.indexOf('<div className="work-say">'));
-    expect(slot).not.toMatch(/p\.title\}<|p\.maker|card-shade|Walker/);
+    expect(slot).not.toMatch(/p\.title\}<|p\.maker|card-shade|Passing/);
     expect(strip.slice(strip.indexOf('<div className="work-say">'))).toMatch(/\{p\.title\}[\s\S]*\{p\.maker\.name\}[\s\S]*Actions for/);
     expect(lies(caption, [{ x: 20, y: 740, w: 200, h: 20 }])).toBe(false);
   });

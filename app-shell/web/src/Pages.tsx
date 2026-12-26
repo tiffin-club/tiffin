@@ -16,7 +16,7 @@ import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
 import { pageSound } from './sound/session.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
-import { Walker } from './Walker.js';
+import { Passing } from './Passing.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
@@ -805,7 +805,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
-    {current && <span key={`way-${current.id}`} className="still-on" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || up ? '' : undefined} aria-hidden="true"><Walker on={groundUnder(current)} /></span>}
+    {current && <span key={`way-${current.id}`} className="still-on" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || up ? '' : undefined} aria-hidden="true"><Passing on={groundUnder(current)} /></span>}
     <div className="line" ref={line} />
   </div>;
 }

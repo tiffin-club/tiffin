@@ -24,7 +24,7 @@ export function drawn(said: ReadonlyMap<string, unknown>, id: string, win: unkno
   return win != null && said.get(id) === win;
 }
 
-/** What tiffin walks on while a work is on its way (Walker.ts): its colour, or nothing said where he walks over a picture its maker chose. */
+/** What the light goes over while a work is on its way (Passing.ts): its colour, or nothing said where that is a picture its maker chose. */
 export const groundUnder = (p: { color?: string; cover?: string }): string | undefined => (p.cover && !isShot(p.cover) ? undefined : p.color);
 
 /** The page's own colour and its picture, where it has one: no black box and no words. */
