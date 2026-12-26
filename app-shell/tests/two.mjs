@@ -1,5 +1,5 @@
 // Two people at one work, each with an app of theirs to connect, in a real browser on the real worker (wrangler dev, local D1/R2, its
-// own empty state): Ana on a phone, Ben at a desk. What their AIs call is really called, at /mcp, by the test that uses this
+// own empty state): Ana on a phone, Ben at a desk (SWAP=1: the other way round). What their AIs call is really called, at /mcp, by the test that uses this
 // (ask.e2e.mjs, show.e2e.mjs). SHOTS=<dir> keeps screenshots.
 import { execSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -48,7 +48,9 @@ export async function two(port) {
       quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
       say: async (words) => { await press(); const l = app.getByRole('textbox', { name: /^Say what to change/ }); await l.fill(words); await app.keyboard.press('Enter'); await app.locator('.st-talk').getByText(words, { exact: true }).last().waitFor({ timeout: 6000 }); } };
   };
-  const ana = await person('ana', { viewport: { width: 390, height: 844 }, hasTouch: true }), ben = await person('ben', { viewport: { width: 1440, height: 900 } });
+  const sizes = [{ viewport: { width: 390, height: 844 }, hasTouch: true }, { viewport: { width: 1440, height: 900 } }];
+  if (process.env.SWAP) sizes.reverse();
+  const ana = await person('ana', sizes[0]), ben = await person('ben', sizes[1]);
   const hash = (t) => createHash('sha256').update(t).digest('hex');
   sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0); UPDATE people SET name = 'Ana Bell' WHERE email = '${ana.email}'; UPDATE people SET name = 'Ben Hale' WHERE email = '${ben.email}';`);
   /** Connected as an app is that signed in: the key it calls with, and the one it renews it by. */

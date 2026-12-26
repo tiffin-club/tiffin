@@ -13,9 +13,9 @@ export interface Ask { id: string; page: string; as: string; words: string; at: 
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
 export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[] }
-export type Told = Ask & { title: string; color: string };
+export type Told = Ask & { title: string; color: string; cover?: string };
 /** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
-export type Sent = Told & { of: string; cover?: string };
+export type Sent = Told & { of: string };
 /** Everything the stage speaks of: what they said, and what others showed them. */
 export const allOf = (on: AsksOn): Ask[] => [...on.mine, ...on.shown];
 /** In the order it reached them, the last last. */

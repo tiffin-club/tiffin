@@ -165,12 +165,14 @@ export async function stopAsk(db: D1Database, person: string, id: string, now = 
 }
 
 /** An ask with the work it is about, for the app to say of it anywhere. */
-export type Told = Ask & { title: string; color: string };
+export type Told = Ask & { title: string; color: string; /** Its picture, where the work is theirs or in the Lounge. */ cover?: string };
 /** What the person waits for, what came that has not been on the stage, and what its maker likes since: wherever they are in the app. */
-export async function toldOf(db: D1Database, person: string, place: string): Promise<Told[]> {
-  const rows = (await db.prepare(`SELECT k.*, p.title, p.color FROM asks k JOIN pages p ON p.id = COALESCE(k.made_id, k.page_id) WHERE k.person_id = ? AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL
-    AND (k.state IN ('waiting', 'taken') OR (k.state IN ('done', 'failed') AND k.seen_at IS NULL) OR (k.shown_at IS NOT NULL AND EXISTS (SELECT 1 FROM marks l WHERE l.page_id = k.made_id AND l.person_id = k.shown_to AND l.kind = 'like' AND l.at > k.seen_at))) ORDER BY k.at DESC LIMIT ?`).bind(person, place, OPEN_MAX).all<AskRow & { title: string; color: string }>()).results;
-  return (await withTo(db, rows, rows.map(view))).map((a, i) => ({ ...a, title: rows[i]!.title, color: rows[i]!.color }));
+export async function toldOf(env: Env, person: string): Promise<Told[]> {
+  const rows = (await env.DB.prepare(`SELECT k.*, p.title, p.color, p.cover, p.link_gen, p.lounge_at, p.id AS on_id, p.made_by = k.person_id AS own FROM asks k JOIN pages p ON p.id = COALESCE(k.made_id, k.page_id) WHERE k.person_id = ? AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL
+    AND (k.state IN ('waiting', 'taken') OR (k.state IN ('done', 'failed') AND k.seen_at IS NULL) OR (k.shown_at IS NOT NULL AND EXISTS (SELECT 1 FROM marks l WHERE l.page_id = k.made_id AND l.person_id = k.shown_to AND l.kind = 'like' AND l.at > k.seen_at))) ORDER BY k.at DESC LIMIT ?`).bind(person, placeOf(env), OPEN_MAX).all<AskRow & { title: string; color: string; cover: string | null; link_gen: number; lounge_at: number | null; on_id: string; own: number }>()).results;
+  // The address of a work's files opens them: it is given for what is theirs, or anyone's.
+  const cover = async (r: typeof rows[number]): Promise<{ cover?: string }> => (r.cover && (r.own || r.lounge_at !== null) ? { cover: `${await filesAt(env as LinkEnv & { DB: D1Database }, { id: r.on_id, link_gen: r.link_gen, lounge_at: r.lounge_at })}assets/${r.cover}` } : {});
+  return Promise.all((await withTo(env.DB, rows, rows.map(view))).map(async (a, i) => ({ ...a, title: rows[i]!.title, color: rows[i]!.color, ...await cover(rows[i]!) })));
 }
 /** It has been on the stage in front of them: whoever said it, or the one it was shown to. */
 export const seenAsk = async (db: D1Database, person: string, id: string, now = Date.now()): Promise<Ask | { id: string } | null> => {
@@ -257,7 +259,7 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   if (all ? request.method !== 'GET' : !write && (one || request.method !== 'GET')) return json({ error: 'NOT_FOUND' }, 404);
   if (write && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, env.DB);
-  if (all) { const [mine, shown] = p ? await Promise.all([toldOf(env.DB, p.id, placeOf(env)), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
+  if (all) { const [mine, shown] = p ? await Promise.all([toldOf(at, p.id), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
   if (one) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     const id = one[1]!, act = one[2]!;

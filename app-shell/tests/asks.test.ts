@@ -234,6 +234,12 @@ describe('shown to the maker of the work it was made from', () => {
     w.raw.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, 'Ana', 'like', ?)").run(w.page, Date.now() + 5);
     const [liked] = (await w.ben.app<{ asks: Ask[] }>('/api/asks')).body.asks;
     expect(liked).toMatchObject({ id: w.said.id, to: { liked: true } }); expect(liked!.seen).toBeUndefined();
+    // With the picture of what they made; none of someone else's own page, whose files' address would open it.
+    w.raw.prepare("UPDATE pages SET cover = 'front.jpg' WHERE id IN (?, ?)").run(w.page, w.id);
+    await w.say(w.ben, w.seen, 'And a lighthouse');
+    const now = (await w.ben.app<{ asks: (Ask & { cover?: string })[] }>('/api/asks')).body.asks;
+    expect(now.find((a) => a.id === w.said.id)!.cover).toMatch(new RegExp(`${w.page}.*assets/front\\.jpg$`));
+    const other = now.find((a) => a.words === 'And a lighthouse')!; expect(other.page).toBe(w.id); expect(other.cover).toBeUndefined();
   });
   it('stands in the line of the work for the two of them, by what was said, and in no other', async () => {
     const w = await made(), steps = async (who: typeof w.ana, id: string) => (await who.app<{ nodes: { page_id: string; words?: string; changed: string | null; maker?: string; open?: true }[] }>(`/api/pages/${id}/line`)).body.nodes, of = async (who: typeof w.ana, id: string) => (await steps(who, id)).find((n) => n.page_id === w.page);

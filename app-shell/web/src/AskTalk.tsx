@@ -91,5 +91,5 @@ export function AskTalk({ title, own, on, apps, flip, onSay, onStop, onBack, onS
 /** All that is open, over the dial of agents: which work, what was said to it, and how it stands. */
 export function AskList({ list, ais, onOpen }: { list: readonly Told[]; ais: readonly string[]; onOpen: (a: Told) => void }): JSX.Element | null {
   return list.length === 0 ? null : <ul className="ask-list">{list.map((a) => <li key={a.id}><button className="tap" type="button" onClick={() => onOpen(a)}>
-    <i style={{ background: a.color }} aria-hidden="true" /><span><b>{a.words}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
+    <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b>{a.words}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
 }
