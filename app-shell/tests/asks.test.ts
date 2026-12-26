@@ -235,6 +235,18 @@ describe('shown to the maker of the work it was made from', () => {
     const [liked] = (await w.ben.app<{ asks: Ask[] }>('/api/asks')).body.asks;
     expect(liked).toMatchObject({ id: w.said.id, to: { liked: true } }); expect(liked!.seen).toBeUndefined();
   });
+  it('stands in the line of the work for the two of them, by what was said, and in no other', async () => {
+    const w = await made(), steps = async (who: typeof w.ana, id: string) => (await who.app<{ nodes: { page_id: string; words?: string; changed: string | null; maker?: string; open?: true }[] }>(`/api/pages/${id}/line`)).body.nodes, of = async (who: typeof w.ana, id: string) => (await steps(who, id)).find((n) => n.page_id === w.page);
+    expect(await of(w.ben, w.page)).toMatchObject({ words: 'Snow, and quieter', changed: 'Snow on the harbour' });
+    expect(await of(w.ana, w.id)).toBeUndefined();
+    await w.ben.app(`/api/asks/${w.said.id}/show`, {});
+    expect(await of(w.ana, w.id)).toMatchObject({ maker: 'Ben', words: 'Snow, and quieter', changed: 'Snow on the harbour', open: true });
+    // An AI app is given neither the words of someone else nor their AI's line.
+    const chat = JSON.stringify((await w.ana.ai('open_page', { page: w.id })));
+    expect([chat.includes(w.page), chat.includes('quieter'), chat.includes('Snow on the harbour')]).toEqual([true, false, false]);
+    await w.ben.app(`/api/asks/${w.said.id}/unshow`, {});
+    expect(await of(w.ana, w.id)).toBeUndefined();
+  });
   it('is answered on: the maker says something to it, their AI makes a spin-off of it, and shows it back the same way', async () => {
     const w = await made();
     expect((await w.ana.app(`/api/pages/${w.page}/asks`, { words: 'Fog, at first light' })).status).toBe(404);

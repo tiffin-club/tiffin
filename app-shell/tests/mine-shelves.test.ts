@@ -42,7 +42,7 @@ describe('Mine by upload day', () => {
     made.mockRestore();
   });
   it('says each one\'s day under its name, and no day or shelf over a card', () => {
-    expect(read('MineCovers.tsx').match(/day: dayName\(c\.latest\)/g)).toHaveLength(2);
+    expect(read('MineCovers.tsx').match(/day: (c\.spun \? `Spin-off · \$\{dayName\(c\.latest\)\}` : )?dayName\(c\.latest\)/g)).toHaveLength(2);
     expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name">\{c\.name\}<\/span>\{c\.day && <span className="cover-day">\{c\.day\}<\/span>\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/<h2/);
   });

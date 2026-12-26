@@ -47,9 +47,10 @@ try {
     const row = app.getByRole('button', { name: /^The line of this work, 5 steps/ }); await row.waitFor({ timeout: 6000 });
     check((await row.boundingBox()).height >= 44, `${name}: Details shows the line at rest`); await shot('details');
     await row.click();
-    const view = app.getByRole('dialog', { name: /^The line of/ }), title = () => view.locator('h1').textContent(), says = () => view.locator('.ln-what p').textContent(), on = () => view.locator('[aria-checked=true] b').textContent();
+    const view = app.getByRole('dialog', { name: /^The line of/ }), title = () => view.locator('h1').textContent(), says = () => view.locator('.ln-what p').textContent(), on = () => view.locator('[aria-checked=true]').getAttribute('aria-label').then((l) => /version (\d+)/.exec(l)?.[1]), names = () => view.locator('.ln-map button b').allTextContents();
     await view.waitFor();
     check(await title() === 'The storm from the shore' && await says() === 'Made from How far is the storm, version 2', `${name}: it opens on the work it was opened from, and says what that was made from`);
+    check(JSON.stringify(await names()) === JSON.stringify(['Original', 'The bolt thins to a point where it lands', 'With less motion asked for, the thunder still comes', 'Thunder comes from the side it struck', 'Spin-off']), `${name}: each step is named by what changed in it ${JSON.stringify(await names())}`);
     await shot('line');
     const sizes = await view.evaluate((v) => ({ scroll: [v, ...v.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length, low: v.getBoundingClientRect().bottom <= innerHeight + 1, small: [...v.querySelectorAll('button, a')].filter((e) => { if (getComputedStyle(e).visibility === 'hidden') return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e, '::after'), more = s.content === 'none' ? [0, 0] : [-parseFloat(s.left) - parseFloat(s.right), -parseFloat(s.top) - parseFloat(s.bottom)]; return r.width + more[0] < 44 || r.height + more[1] < 44; }).map((e) => e.className + e.textContent) }));
     check(sizes.scroll === 0 && sizes.low && sizes.small.length === 0, `${name}: one screen, no scroll, whole taps ${JSON.stringify(sizes.small)}`);
@@ -64,7 +65,7 @@ try {
     await view.getByRole('button', { name: 'Spin off from here' }).click();
     await view.getByRole('button', { name: 'Copied for your agent' }).waitFor({ timeout: 4000 });
     const copied = await app.evaluate(() => navigator.clipboard.readText());
-    check(copied === `Make me a spin-off of tiffin ${a}@2, as a new private page` && await view.locator('.ln-next').count() === 1, `${name}: the sentence is copied, and a place waits: ${copied}`);
+    check(copied === `Make me a spin-off of tiffin ${a}@2, as a new private page` && await view.locator('.ln-next').count() === 1, `${name}: the sentence is copied, and a place waits: ${copied} (of ${a}, ${await view.locator(".ln-next").count()})`);
     await shot('waits');
     // The agent it was handed to puts the new work up; nobody touches the screen.
     const c = await make('The storm at sea', 5, { made_from: /pg_[a-z0-9]+@\d+/.exec(copied)[0] });
@@ -75,6 +76,13 @@ try {
     check(await app.locator('.more-menu').count() === 1, `${name}: Escape closes the line alone`);
     await row.or(app.getByRole('button', { name: /^The line of this work/ })).first().click(); await view.waitFor(); await app.goBack(); await view.waitFor({ state: 'detached' });
     check(await app.locator('.more-menu').count() === 1 && errors.length === 0, `${name}: so does the system back ${errors.join('; ')}`);
+    // What plays now is changed as over any work: it comes on the stage, with the line to say it on.
+    await app.getByRole('button', { name: /^The line of this work/ }).first().click(); await view.waitFor();
+    await view.locator('.ln-map button').nth(3).click(); check(await view.getByRole('button', { name: /^Copy/ }).count() === 0, `${name}: no id to copy`);
+    await view.getByRole('button', { name: 'Change it' }).click(); await view.waitFor({ state: 'detached' });
+    await app.locator('.st-ask input').waitFor({ timeout: 8000 }); await shot('change');
+    check(await app.locator('.st-ask input').getAttribute('placeholder') === 'Change this page' && /How far is the storm/.test(await app.locator('.st-talk, .curtain').first().evaluate((e) => (e.closest('.curtain') ?? e).textContent)), `${name}: Change it brings that work up with the line to say it on`);
+    check(errors.length === 0, `${name}: nothing threw ${errors.join('; ')}`);
     await ctx.close();
   }));
 } finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

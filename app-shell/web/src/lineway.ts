@@ -14,6 +14,12 @@ export function layOf(nodes: readonly LineNode[], W: number, H: number, { rows =
   return { w, h, x: (c) => EDGE + c * step, y: (r) => EDGE + r * (h + say), wide: 2 * EDGE + w + step * (cols - 1), deep: 2 * EDGE + rows * (h + say) };
 }
 
+/** How far the word under a picture may stand out past it on each side: into the way between two, and never into the next one's. */
+export const sayOver = ({ w, x }: Lay): number => Math.max(4, Math.min(10, (x(1) - x(0) - w) / 2 - 4));
+
+/** What a step is called under its picture: whose, where it is not the asker's; else what was said, or what changed; else where it stands. */
+export const stepName = (n: LineNode): string => n.maker ?? n.words ?? n.changed ?? (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : `${n.version}`);
+
 /** What a step was made from: the version before it, or for a page's first, the one it left. */
 export function before(nodes: readonly LineNode[], n: LineNode): LineNode | undefined {
   return nodes.find((o) => o.row === n.row && o.col === n.col - 1) ?? nodes.find((o) => o.handle === n.made_from);

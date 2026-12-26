@@ -4,8 +4,8 @@ Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.t
 said under "What it answers", and drawn in the app from a page's Details (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
-A maker sees every version of a work and every work made from it as one picture, taps the one to go on from, and hands it to
-an agent. It is a way to point, not a place to edit: nothing on it is dragged, wired, trimmed or typed.
+A maker sees every version of a work and every work made from it as one picture, each by whose it is or by what was said and changed,
+taps the one to go on from, and says what to change. It is a way to point, not a place to edit: nothing on it is dragged, wired, trimmed or typed.
 
 ![A page's Details, its line, a place that waits, and the new work in it](qa/2026-12-26-line-in-the-app/phone.jpg)
 
@@ -13,8 +13,9 @@ an agent. It is a way to point, not a place to edit: nothing on it is dragged, w
 
 1. A page's Details show its line small, once it has more than one step; a tap opens it. It stands on the version playing now.
 2. A tap on a version, or a finger drawn along the line, shows that version large, with its own words on what changed. The way back to the original is drawn in the accent.
-3. **Spin off from here** copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
-4. The mark beside it copies the Handle alone (`tiffin pg_x@3`), as each row of Changes does today.
+3. Under its picture a step is named: by its maker, where it is someone else's; else by what was said to the work it came of, or what changed; by a number only where neither is known. Chosen, it shows both, a line each. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
+4. **Change it**, on a step that plays now, brings that work up on the stage with the line to say it on, as over any work.
+5. **Spin off from here**, on a version that no longer plays, copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
 
 One screen, with no scroll, from 390 by 844 to 1440 by 900. A page keeps a row; a spin-off's row starts one step after the version it came from.
 
@@ -60,16 +61,18 @@ No new tool, and no new table.
 
 - A person's own pages: every version kept, private ones too, to them alone.
 - Someone else's page in the line: only while it is in the Lounge, as it plays now, by the Lounge's own id and with no version (`version` null, `maker` whose it is). Any other is left out with whatever stands beyond it, and the answer does not say that something was left out.
+- A work its maker showed the asker stands in their line like one in the Lounge, until it is taken back or put away. An AI app's message is given neither its words nor its line of change.
 - The original above a page is told by `sourceFor` and by nothing else, so the line never names a source that Details would not.
 - A Handle holds no key. Whoever pastes someone else's opens nothing by it.
 - Titles and change lines were written by people and their agents: they are shown as text, and go to an agent as data.
 
 ## At its edges
 
+- **A copy nothing was changed in**: no step. It is the work it was copied from, so it has no line of its own and stands in no other until its first change, or until something is made from it.
 - **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline with its number.
 - **An erased original**: the line begins with what was made from it, as Details then name no original either.
 - **Spin-offs turned off later**: those already made stay in the line; no new one starts there for anyone but the maker.
-- **One version alone**: one picture and the same two buttons.
+- **One version alone**: one picture and the same button.
 - **More works than are shown** (24): the way from the first to the one asked for is always there, then the newest; `more` is how many are not.
 - **Less motion asked for**: nothing plays through the line on opening, and a choice changes at once.
 

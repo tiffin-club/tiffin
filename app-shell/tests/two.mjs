@@ -53,7 +53,9 @@ export async function two(port) {
   sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0); UPDATE people SET name = 'Ana Bell' WHERE email = '${ana.email}'; UPDATE people SET name = 'Ben Hale' WHERE email = '${ben.email}';`);
   /** Connected as an app is that signed in: the key it calls with, and the one it renews it by. */
   const connect = (p) => sql(['access', 'refresh'].map((kind) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${hash(kind === 'access' ? p.token : p.token + kind)}', '${kind}', id, 'c_1', ${Date.now() + 3_600_000} FROM people WHERE email = '${p.email}';`).join(' '));
-  const put = async (p, title, html) => (await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html })).id ?? (await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html })).page?.id;
-  return { BASE, browser, sql, ana, ben, connect, put, done };
+  /** A work's own first screen, sent with it as its picture. */
+  const front = async (html) => { const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); await p.setContent(html); const b = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); await p.close(); return { assets: [{ name: 'front.jpg', base64: b }], cover: 'front.jpg' }; };
+  const put = async (p, title, html) => { const r = await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html, ...await front(html) }); return r.id ?? r.page?.id; };
+  return { BASE, browser, sql, ana, ben, connect, put, front, done };
   } catch (e) { await done(); throw e; }
 }
