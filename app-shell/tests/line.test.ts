@@ -36,7 +36,7 @@ async function world() {
     raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(sha(p.repeat(16)), p, Date.now() + 3_600_000);
     raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha(p.repeat(8)), p, Date.now() + 3_600_000);
   }
-  const says = async (who: Who, name: string, args: object) => (((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + who.repeat(16), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content: { text: string }[]; isError?: boolean } }).result);
+  const says = async (who: Who, name: string, args: object) => (((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + who.repeat(16), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content: { text: string }[]; isError?: boolean; structuredContent?: { page: string; made_from?: string[] } } }).result);
   let n = 0;
   const make = async (who: Who, title: string, more: object = {}): Promise<string> => {
     const r = await says(who, 'publish_page', { subject: title, title, html: floorPage(`<p>${title} ${++n}</p>`), ...stated, ...more }), id = /id: (pg_[a-z0-9]+)/.exec(r.content[0]!.text)?.[1];
@@ -52,6 +52,14 @@ async function world() {
 }
 
 describe('the line of a work', () => {
+  it('is told with a new page and each change to it, by the ids its original plays under', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm'), from = [a, await copyIdOf(a)];
+    const put = await w.says('p1', 'publish_page', { subject: 'Shore', title: 'Shore', html: floorPage('<p>shore</p>'), ...stated, made_from: `${a}@1`, private: true });
+    const b = put.structuredContent!.page, up = async (id: string) => (await w.says('p1', 'update_page', { id, html: floorPage('<p>wider</p>'), change_description: 'wider', ...stated })).structuredContent;
+    expect([put.structuredContent, await up(b)]).toEqual([expect.objectContaining({ made_from: from }), expect.objectContaining({ page: b, made_from: from })]);
+    expect(await up(a)).not.toHaveProperty('made_from');
+  });
+
   it('is every version of a page and what was made from it, from the version it came from', async () => {
     const w = await world(), a = await w.make('p1', 'Storm');
     await w.change('p1', a, 'thinner'); await w.change('p1', a, 'louder');

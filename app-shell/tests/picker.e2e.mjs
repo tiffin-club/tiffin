@@ -7,8 +7,8 @@ import { chat, read } from './_host/chat.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const HOME = 'https://tiffin.test';
-const { pickers, PICK_APP_URI } = await read('connector/picker.ts'), { away } = await read('play/away.ts'), { withBridge } = await read('play/bridge.ts');
-const view = pickers(HOME).find((p) => p.uri === PICK_APP_URI);
+const { pickers, PICK_APP_URI } = await read('connector/picker.ts'), { cards, APP_URI } = await read('connector/card.ts'), { away } = await read('play/away.ts'), { withBridge } = await read('play/bridge.ts');
+const view = pickers(HOME).find((p) => p.uri === PICK_APP_URI), card = cards(HOME).find((p) => p.uri === APP_URI);
 const works = [1, 2, 3].map((n) => ({ page: `pg_00000000000${n}`, title: `Work ${n}`, ...(n === 2 ? { template: true } : {}), maker: `maker${n}`, url: `${HOME}/?p=pg_00000000000${n}`, cover: `${HOME}/c${n}.png`, color: '#335577' }));
 const made = (n) => { const at = `${HOME}/play/pg_00000000000${n}/~v0123456789/`; return away(withBridge(`<!doctype html><html><head><base href="${at}"></head><body style="margin:0"><button id="b" style="width:200px;height:80px">0</button><a id="go" href="https://shop.test/">shop</a><img src="own.png"><script>var n=0;b.onclick=function(){b.textContent=++n;tiffin.action({n:n})};document.title='work ${n}';</script></body></html>`), at); };
 const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
@@ -88,6 +88,39 @@ try {
       await until('the message as low as the row', async () => (await c.said('ui/notifications/size-changed')).at(-1).height < 300);
       await c.close();
     })(),
+    (async () => {
+      // What they said of the work on is made while it plays: the page made from it comes up in its place, and so does each change to it.
+      const c = await opened({}), v = c.view, own = {}, asked = [];
+      await c.page.context().exposeFunction('tool', ({ name, arguments: a }) => { asked.push([name, a.page]); if (name === 'page_action') return { structuredContent: { mine: a.set } }; const p = own[a.page]; return p ? { structuredContent: a.have === p.stamp ? { same: a.have } : p } : { isError: true, content: [] }; });
+      const put = async (n, title, html, from) => {
+        own[`pg_00000000000${n}`] = { title, url: `${HOME}/?p=pg_00000000000${n}`, html: made(n).replace('</body>', html + '</body>'), data: null, mine: {}, stamp: html, version: 1 };
+        return chat(c.page.context(), card, { result: { structuredContent: { page: `pg_00000000000${n}`, title, ...(from ? { made_from: from } : {}) } } });
+      };
+      await c.page.reload(); const w = await chat(c.page.context(), view, { result: { structuredContent: { works } } }), r = w.view;
+      await r.getByRole('button', { name: 'Play Work 2' }).click(); await until('the work playing', async () => (await work(r).locator('#b').count()) === 1);
+      await put(7, 'Night 2', '<i id="is">night</i>', ['pg_00000000000a', works[1].page]);
+      const is = (f) => r.frameLocator('#stage iframe >> nth=-1').locator('#is').textContent().then(f);
+      await until('what was made from it, in its place', async () => (await is((t) => t === 'night')) && (await title(r)) === 'Night 2');
+      await until('the one before it gone', async () => (await r.locator('#stage iframe').count()) === 1);
+      await until('the agent told', async () => (await heard(w)).startsWith('The person is watching number 4 (pg_000000000007, a page of their own)'));
+      same([await r.locator('#row li').count(), await r.locator('li[aria-current] .play').getAttribute('aria-label')], [4, 'Play Night 2'], 'its place in the row');
+      await new Promise((x) => setTimeout(x, 400)); await r.frameLocator('#stage iframe').locator('#b').click();
+      await put(7, 'Night 2', '<i id="is">rain</i>', ['pg_00000000000a', works[1].page]);
+      await until('a change to it', () => is((t) => t === 'rain'));
+      // One made from nothing on the stage waits in the row, and the work before is a tap away.
+      await put(8, 'Other', '<i id="is">other</i>');
+      await until('in the row', async () => (await r.locator('#row li').count()) === 5);
+      same([await title(r), await is((t) => t)], ['Night 2', 'rain'], 'what they watch goes on');
+      if (process.env.SHOTS) await w.page.screenshot({ path: process.env.SHOTS + '/came.png' });
+      await r.getByRole('button', { name: 'Play Work 2' }).click(); await until('back to where it came from', async () => (await title(r)) === 'Work 2' && (await work(r).locator('#b').count()) === 1);
+      // The agent brings one up by its id where nothing said that it had come; one that is not theirs keeps the way to tiffin.
+      own.pg_000000000009 = { ...own.pg_000000000008, title: 'Nine', stamp: '9' };
+      await w.ask('tools/call', { name: 'play_in_row', arguments: { to: 'pg_000000000009' } });
+      await until('brought up', async () => (await title(r)) === 'Nine');
+      await w.ask('tools/call', { name: 'play_in_row', arguments: { to: 'pg_00000000000b' } });
+      await until('not theirs', async () => (await r.locator('#out').count()) === 1 && (await r.locator('#stage iframe').count()) === 0);
+      await c.close();
+    })(),
   ]);
-  console.log('picker: a cover plays where it stands, the row goes on under it, the agent hears what is on, and what an app refuses has a way round');
+  console.log('picker: a cover plays where it stands, the row goes on under it, what is made from it comes up in its place, the agent hears what is on, and what an app refuses has a way round');
 } finally { await browser.close(); }

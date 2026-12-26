@@ -4,7 +4,9 @@ import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { findInLounge } from '../page/find.js';
 import { isExemplar, seenAt, studyLines } from './exemplars.js';
+import { copyIdOf } from '../page/copy.js';
 import { openTo, remixPage } from '../page/remix.js';
+import { sourceFor } from '../page/views.js';
 import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
 import { appealDecision, childHeld, statusOf } from '../page/report.js';
 import { checkOf } from '../page/checks.js';
@@ -90,6 +92,11 @@ const devicesIn = (o: object): Devices | undefined => (o as { devices?: Devices 
 const qualityIn = (o: object): UploadQuality | undefined => (o as { quality?: UploadQuality }).quality;
 /** A phone number or an email address in what was sent (src/make/contacts.ts): for the person, not only the agent. */
 const noticed = (o: object): string => { const n = (o as { notice?: string }).notice; return n ? `\nTell the person: ${n}` : ''; };
+/** What a page was made from, for the views that may be playing it (src/connector/card.ts, picker.ts): the original, and its Lounge copy. */
+const fromOf = async (db: D1Database, page: string, person: string): Promise<{ made_from?: string[] }> => {
+  const s = await sourceFor(db, page, person);
+  return s ? { made_from: [s.id, await copyIdOf(s.id)] } : {};
+};
 /** The same answer for an agent whose app reads structuredContent: the page, its link, and what to fix, by screen. */
 const shaped = (o: { id: string; title: string; link?: string; appUrl?: string; advice?: string[] }): Record<string, unknown> => {
   const d = devicesIn(o), q = qualityIn(o);
@@ -721,8 +728,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
-    const piped = await pipe?.(out);
-    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (piped?.said ?? '')) as object), structuredContent: { ...shaped(out), keep: piped?.keep ?? null } });
+    const piped = await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
+    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -757,7 +764,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
     const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? 'to have this data with the change that waits for its check' : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
-    return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
+    const from = await fromOf(env.DB!, out.id, person);
+    return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), ...from, keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, ...from, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
   }
   return text('Unknown tool', true);
 }

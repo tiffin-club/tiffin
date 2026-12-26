@@ -21,7 +21,7 @@ const opened = async (now, gives = {}, size = { width: 1200, height: 860 }, ctx)
   const mine = !ctx; ctx ??= await browser.newContext({ viewport: size, hasTouch: true });
   const asked = now.asked ??= [];
   if (mine) {
-    await ctx.exposeFunction('tool', ({ name, arguments: a }) => { asked.push(name); if (name === 'page_action') return now.mayChange === false ? { isError: true, content: [] } : { structuredContent: { mine: a.set } }; return { structuredContent: a.have === now.page.stamp ? { same: a.have } : now.page }; });
+    await ctx.exposeFunction('tool', ({ name, arguments: a }) => { asked.push(name); if (name === 'page_action') return now.mayChange === false ? { isError: true, content: [] } : { structuredContent: { mine: a.set } }; const p = now[a.page] ?? now.page; return { structuredContent: a.have === p.stamp ? { same: a.have } : p }; });
     await ctx.route(HOME + '/**', (r) => r.fulfill({ status: 404, body: '' }));
   }
   return { ...(await chat(ctx, view, { result: { structuredContent: { page: 'pg_000000000001', title: 'Low tide' } }, ...gives })), ctx, asked };
@@ -59,6 +59,14 @@ try {
       // It takes the page's place under another stamp: nothing is loaded again.
       now.page = { ...NIGHT, stamp: NIGHT.stamp };
       same(await v.locator('#stage iframe').count(), 1, 'still the one');
+      // A page made from it comes up there too; leaving it, the message has its own page again.
+      now.pg_000000000002 = { ...DAY, title: 'High tide', url: `${HOME}/?p=pg_000000000002`, html: scene('#d98f6a', '#6f3b2f', '#ffe9c4', 'dusk'), stamp: 'h.1' };
+      await opened(now, { result: { structuredContent: { page: 'pg_000000000002', title: 'High tide', made_from: ['pg_000000000001'] } } }, undefined, c.ctx);
+      await until('what was made from it', async () => (await is(v)) === 'dusk' && (await v.locator('.name').textContent()) === 'High tide');
+      await until('the agent told of it', async () => (await heard(c)).startsWith('The person is watching pg_000000000002@1,'));
+      await v.getByRole('button', { name: 'Back to the chat' }).click();
+      await until('its own page again', async () => (await is(v)) === 'night' && (await v.locator('.name').textContent()) === 'Low tide');
+      await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('taken up again', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
       // Taken up in the newer message, it is let go here.
       await other.view.getByRole('button', { name: 'Play Low tide' }).click();
       await until('one at a time', async () => (await v.locator('html').getAttribute('data-mode')) === 'inline' && await v.locator('#enter').isVisible());

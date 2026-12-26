@@ -1,6 +1,6 @@
 import { away } from '../play/away.js';
 import { withFloorCsp } from './play.js';
-import { ASK, DRAW, HOST, TELL, domains } from './view.js';
+import { ASK, DRAW, HOST, STAGE, domains } from './view.js';
 import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
 import { changeOf, nextOf } from '../page/next.js';
@@ -26,10 +26,10 @@ import { changeOf, nextOf } from '../page/next.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v2.html';
-export const APP_URI = 'ui://tiffin/page-app-v2.html';
+export const CARD_URI = 'ui://tiffin/page-v3.html';
+export const APP_URI = 'ui://tiffin/page-app-v3.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -37,7 +37,8 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  * The card, one for both apps (picker.ts says why the handshake is made always). In the message the page plays and the chat
  * keeps its drags; a press opens it beside the chat, where the app has room for that, and in the person's hands. While they
  * watch, the agent is told which page and version it is, and a change to it comes up in the same place: the new page loads
- * over the old one, which goes once it is there. It answers the bridge as the app does (Pages.tsx answer): load from what
+ * over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back to its own when
+ * they leave. It answers the bridge as the app does (Pages.tsx answer): load from what
  * open_page gave, action through page_action. Shut, it says only that the page is its maker's.
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -73,7 +74,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 (function () {
   var root = document.documentElement, stage = document.getElementById('stage'), bar = document.getElementById('bar'), way = document.getElementById('enter'), shut = document.getElementById('shut');
   var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false;
-  var id = null, page = null, stamp = '', frame = null, inside = false, timer = 0, until = 0, asking = false, others = null, came = null;
+  var home = null, id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
 ${HOST}  function fit() {
     var h = id ? Math.max(360, Math.min(640, most || 640)) : 1;
     root.style.setProperty('--tall', h + 'px');
@@ -88,8 +89,10 @@ ${ASK}  /** Where the card stands now. Beside the chat it is in the person's han
     if (m === 'inline') leave(); else enter();
     fit();
   }
-${DRAW}${TELL}  function tool(name, args) { return ai() && ai().callTool ? Promise.resolve(ai().callTool(name, args)) : call('tools/call', { name: name, arguments: args }); }
-  function got(r) { return (r && !r.isError && (r.structuredContent || (r.result && r.result.structuredContent))) || null; }
+${DRAW}${STAGE}  function load(of) { return mine(of); }
+  function own() { return true; }
+  /** A page made from this one that did not come leaves this one playing. */
+  function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = true; }
 
   function draw() {
     if (!page) return;
@@ -102,64 +105,39 @@ ${DRAW}${TELL}  function tool(name, args) { return ai() && ai().callTool ? Promi
   }
   /** What is watched, for the agent: said again at each change, the last word standing. */
   function now() {
-    var at = id + (page && page.version ? '@' + page.version : '');
+    var at = page.id + (page.version ? '@' + page.version : '');
     return inside ? 'The person is watching ' + at + ', a page of their own. What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + 'update_page changes it under the same link, and the change comes up where they are watching. publish_page with made_from ' + at + ' makes another from it and leaves this one as it is.'
+      + 'update_page changes it under the same link, and the change comes up where they are watching. publish_page with made_from ' + at + ' makes another from it, which comes up there too, and leaves this one as it is.'
       : 'The person has stopped watching ' + at + '.';
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
   function enter() {
     if (inside || !page) return;
     if (others) others.postMessage(1);
-    inside = true; until = Date.now() + 1200000;
+    inside = true;
     tell({ tiffin: 'inside', on: true });
-    timer = setInterval(function () { if (Date.now() > until) clearInterval(timer); else if (!document.hidden) look(); }, 6000);
-    draw(); aware();
+    keep(); draw(); aware();
   }
   function leave() {
     if (!inside) return;
     inside = false; clearInterval(timer);
     tell({ tiffin: 'inside', on: false });
     draw(); aware();
+    if (id !== home) { id = home; look(); }
   }
   function into() { room('fullscreen'); enter(); if (frame) frame.focus(); }
   function back() { if (mode === 'fullscreen') room('inline'); leave(); way.focus({ preventScroll: true }); }
   way.onclick = into;
 
-  /** The page as it is now, asked for by what is shown already: nothing comes back where nothing changed. */
-  function look() {
-    var of = id;
-    if (asking) return;
-    asking = true;
-    tool('open_page', stamp ? { page: of, have: stamp } : { page: of }).then(function (r) {
-      var p = got(r);
-      if (of !== id) return;
-      if (p && p.same) { stamp = p.same; return; }
-      if (!p || typeof p.html !== 'string') throw r;
-      stamp = p.stamp || ''; put(p);
-    }).catch(function () { if (of === id && !page) { shut.hidden = false; way.hidden = true; } }).then(function () { asking = false; });
-  }
-  function put(p) {
-    var f = document.createElement('iframe'), again = page !== null;
-    page = { title: p.title, url: p.url, version: p.version, said: p.said, data: p.data, mine: p.mine || {} };
-    f.title = p.title; f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock'); f.setAttribute('allow', 'autoplay; fullscreen');
-    f.addEventListener('load', function () { if (frame === f) begin(); });
-    f.srcdoc = p.html; frame = f; stage.append(f);
+  function shown(again) {
     draw();
-    if (again && inside) { until = Date.now() + 1200000; aware(); }
+    if (again && inside) { keep(); aware(); }
     if (!again && mode === 'fullscreen') enter();
   }
-  /** The page is there: it plays, in the person's hands if they are watching, and the one before it goes. */
-  function begin() {
-    var f = frame, held = document.activeElement && document.activeElement !== f && document.activeElement.tagName === 'IFRAME';
-    f.className = 'on'; tell({ tiffin: 'stage', on: true });
-    if (inside) { tell({ tiffin: 'inside', on: true }); if (held) f.focus(); }
-    setTimeout(function () { Array.prototype.slice.call(stage.querySelectorAll('iframe')).forEach(function (o) { if (o !== frame && f === frame) o.remove(); }); }, 320);
-  }
   function show(o) {
-    if (!o || typeof o.page !== 'string' || o.page === id) return;
-    id = o.page; stage.hidden = false; fit();
-    if (came) came.postMessage({ page: id });
+    if (!o || typeof o.page !== 'string' || o.page === home) return;
+    home = id = o.page; stage.hidden = false; fit();
+    if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
   addEventListener('keydown', function (e) { if (inside && e.key === 'Escape') { e.preventDefault(); back(); } });
@@ -167,18 +145,7 @@ ${DRAW}${TELL}  function tool(name, args) { return ai() && ai().callTool ? Promi
     var m = e.data;
     if (!m || typeof m !== 'object') return;
     if (frame && e.source === frame.contentWindow) {
-      if (m.tiffin === 'ready') begin();
-      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:/.test(m.url)) goOut(m.url).catch(function () {});
-      else if (m.tiffin === 'key') { if (m.key === 'Escape' && inside) back(); }
-      else if (m.tiffin === 'ask' && typeof m.n === 'number' && page) {
-        if (m.op === 'load') answer(m, true, { data: page.data, mine: page.mine });
-        else if (m.op === 'action' && m.body && m.body.set && typeof m.body.set === 'object') {
-          // Kept for good where the person let this app change pages, and while it plays where they did not.
-          var to = page, mine = function (p) { to.mine = (p && p.mine) || Object.assign({}, to.mine, m.body.set); answer(m, true, { mine: to.mine }); };
-          tool('page_action', { page: id, set: m.body.set }).then(function (r) { mine(got(r)); }, function () { mine(null); });
-        }
-        else answer(m, false, { error: 'NOT_HERE' });
-      }
+      if (m.tiffin === 'key') { if (m.key === 'Escape' && inside) back(); } else asks(m);
       return;
     }
     if (e.source !== host) return;
@@ -196,12 +163,15 @@ ${DRAW}${TELL}  function tool(name, args) { return ai() && ai().callTool ? Promi
     if (typeof d.maxHeight === 'number') most = Math.round(d.maxHeight);
     stand(c.displayMode);
   }
-  // One work is in the person's hands at a time in a chat, and a card that has just come says which page it is of.
+  // One work is in the person's hands at a time in a chat, and a card that has just come says which page it is of, and what that was made from.
   try {
     others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (inside) { if (mode === 'fullscreen') room('inline'); leave(); } };
-    came = new BroadcastChannel('tiffin-came'); came.onmessage = function (e) { if (inside && e.data && e.data.page === id) look(); };
+    came = new BroadcastChannel('tiffin-came'); came.onmessage = function (e) {
+      var d = e.data;
+      if (inside && d && (d.page === id || (Array.isArray(d.from) && d.from.indexOf(id) >= 0))) { id = d.page; look(); }
+    };
   } catch (e) { others = came = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '2' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '3' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);

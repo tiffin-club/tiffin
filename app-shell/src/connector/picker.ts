@@ -1,4 +1,4 @@
-import { ASK, DRAW, HOST, TELL, domains } from './view.js';
+import { ASK, DRAW, HOST, STAGE, domains } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -19,11 +19,14 @@ import { ASK, DRAW, HOST, TELL, domains } from './view.js';
  * What the person says while they watch is said of what they watch. So the agent is told which work is playing
  * (ui/update-model-context), by its number and id and never by its title, and is given one tool of the view's own to turn
  * to another where they are looking. An app that has neither plays the row all the same.
+ *
+ * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
+ * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v2.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v3.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v3.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v4.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -39,6 +42,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
 .play{display:block;width:100%;text-align:left;border-radius:12px}
 .cover{display:block;width:156px;height:208px;border-radius:12px;object-fit:cover;object-position:top;border:1px solid var(--line);background-clip:padding-box}
+.new{display:grid;place-items:center;background:var(--ink);color:light-dark(#fafafa,#141415);font-size:28px;font-weight:500}
 .name,.maker{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name{margin-top:8px;font-weight:500}
 .maker{font-size:12px;line-height:16px;color:var(--soft);min-height:16px}
@@ -77,8 +81,9 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
 <script>
 (function () {
   var root = document.documentElement, row = document.getElementById('row'), stage = document.getElementById('stage'), bar = document.getElementById('bar');
-  var host = window.parent, next = 1, waiting = {}, shown = null, ready = false, mode = 'inline', offers = [], most = 0;
-  var works = [], cards = [], picked = -1, on = -1, frame = null, page = null, said = null, others = null;
+  var host = window.parent, next = 1, waiting = {}, given = null, ready = false, mode = 'inline', offers = [], most = 0;
+  var works = [], cards = [], picked = -1, on = -1, said = null, others = null, came = null;
+  var id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false;
 ${HOST}  function tall() { return Math.max(360, Math.min(640, most || 640)); }
   function fit() {
     if (on >= 0) root.style.setProperty('--tall', tall() + 'px');
@@ -95,7 +100,7 @@ ${ASK}  /** Where the view stands now. Back in the message (the panel closed, or
   }
 ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.style.background = w.color; return e; }
   function cover(w, cls) {
-    if (!w.cover) return tint(el('span', cls), w);
+    if (!w.cover) return tint(el('span', cls + (cls && w.mine ? ' new' : ''), cls && w.mine ? w.title.slice(0, 1) : ''), w);
     var c = tint(el('img', cls), w); c.alt = ''; c.onerror = function () { c.replaceWith(tint(el('span', cls), w)); }; c.src = w.cover; return c;
   }
   function plus(i) {
@@ -114,69 +119,82 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
     choose(i);
     say('I pick number ' + (i + 1) + ' (' + works[i].page + ')').then(function () { setTimeout(function () { choose(-1); }, 4000); }, function () { choose(-1); });
   }
+  function by(w) { return el('span', 'maker', w.mine ? 'You' : w.maker ? '@' + w.maker : ''); }
   function card(w, i) {
     var li = el('li'), open = press('play', 'Play ' + w.title, cover(w, 'cover'), function () { room('fullscreen'); play(i); }), p = plus(i);
-    open.append(el('span', 'name', w.title), el('span', 'maker', w.maker ? '@' + w.maker : ''));
+    open.append(el('span', 'name', w.title), by(w));
     li.append(open, p.button);
     return { li: li, open: open, plus: p };
   }
 
   /** What is on, for the agent: said again at each change, the last word standing. */
   var seen = [];
-  function name(i) { return 'number ' + (i + 1) + ' (' + works[i].page + (works[i].template ? ', a template' : '') + ')'; }
+  function name(i) { return 'number ' + (i + 1) + ' (' + works[i].page + (works[i].mine ? ', a page of their own' : works[i].template ? ', a template' : '') + ')'; }
   function now() {
     var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
     return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge. " + 'What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
+      + (works[on].mine ? 'update_page changes it under the same link, and the change comes up where they are watching.'
+        : works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say: it comes up where they are watching.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
       : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
   /** The agent's own way to turn the row, for a person who only speaks. */
-  var TURN = { name: 'play_in_row', title: 'Play another work here', description: 'Play a work of this row where the person is watching: next, previous, its number or its page id; or covers, to go back to the row.',
+  var TURN = { name: 'play_in_row', title: 'Play another work here', description: 'Play a work of this row where the person is watching: next, previous, its number or its page id, a page of their own you have just made too; or covers, to go back to the row.',
     inputSchema: { type: 'object', properties: { to: { type: 'string', maxLength: 40, description: 'next, previous, covers, a number such as 3, or pg_...' } }, required: ['to'], additionalProperties: false } };
   function turn(to) {
     to = String(to === undefined ? '' : to).trim().toLowerCase();
     var i = to === 'next' ? on + 1 : to === 'previous' ? on - 1 : /^[0-9]+$/.test(to) ? Number(to) - 1 : works.findIndex(function (w) { return w.page === to; });
-    if (to === 'covers') { if (on >= 0) back(); } else if (works[i]) play(i); else return 'The row has numbers 1 to ' + works.length + '. ' + now();
+    if (to === 'covers') { if (on >= 0) back(); } else if (works[i]) play(i); else if (/^pg_[a-z0-9]+$/.test(to)) join({ page: to, title: 'New' }, true); else return 'The row has numbers 1 to ' + works.length + '. ' + now();
     return now();
   }
 
-${TELL}  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
+${STAGE}  function own() { return !!(works[on] && works[on].mine); }
+  function load(of) { return own() ? mine(of) : fetch(new URL('/mcp/play/' + of, works[on].url).href, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw r; return r.json(); }); }
+  function none() { page = null; frame = null; stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }
+  function shown(again) {
+    if (!own()) return;
+    var w = works[on], c;
+    w.url = page.url; w.title = page.title; title(w);
+    c = card(w, on); c.li.setAttribute('aria-current', 'true'); cards[on].li.replaceWith(c.li); cards[on] = c;
+    keep(); if (again) aware();
+  }
+  /** A page of theirs that has come: into the row, and onto the stage where it was made from what is on it. */
+  function join(w, now) {
+    w.mine = true; works.push(w); cards.push(card(w, works.length - 1)); row.append(cards[works.length - 1].li);
+    if (now) play(works.length - 1);
+  }
+  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
   function elsewhere(w) {
     var b = press('', 'Play ' + w.title + ' on tiffin', 'Play on tiffin', function () {
       if (!b.hasAttribute('data-said')) goOut(w.url).catch(function () { b.setAttribute('data-said', ''); b.textContent = w.url; });
     });
     b.id = 'out'; stage.append(b);
   }
+  function title(w) {
+    var what = el('div', 'what'); what.append(el('span', 'name', w.title), by(w));
+    bar.replaceChildren(what,
+      press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
+      said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
+  }
   function play(i) {
     var w = works[i];
     if (!w || i === on) return;
     if (others) others.postMessage(1);
-    on = i; page = null; frame = null;
+    // A page of theirs has no picture yet: the work before it plays until it is there.
+    var still = cover(w, ''), last = w.mine && frame && document.getElementById('still'); still.id = 'still';
+    clearInterval(timer);
+    on = i; id = w.page; inside = true;
     root.setAttribute('data-playing', ''); stage.hidden = bar.hidden = false;
-    var still = cover(w, ''); still.id = 'still'; stage.replaceChildren(still);
-    said = plus(i); said.set(picked === i);
-    var what = el('div', 'what'); what.append(el('span', 'name', w.title), el('span', 'maker', w.maker ? '@' + w.maker : ''));
-    bar.replaceChildren(what,
-      press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
-      said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
+    if (last) last.replaceWith(still); else { page = null; frame = null; stage.replaceChildren(still); }
+    said = plus(i); said.set(picked === i); title(w);
     cards.forEach(function (c, n) { if (n === i) c.li.setAttribute('aria-current', 'true'); else c.li.removeAttribute('aria-current'); });
     cards[i].li.scrollIntoView({ block: 'nearest', inline: 'center' });
     fit(); aware();
     seen = seen.filter(function (n) { return n !== i; }).concat(i);
-    fetch(new URL('/mcp/play/' + w.page, w.url).href, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (o) {
-      if (works[on] !== w) return;
-      page = { data: o.data, mine: {} };
-      var f = document.createElement('iframe');
-      f.title = w.title; f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock'); f.setAttribute('allow', 'autoplay; fullscreen');
-      f.addEventListener('load', function () { if (frame === f) begin(); });
-      f.srcdoc = o.html; frame = f; stage.append(f);
-    }).catch(function () { if (works[on] === w) elsewhere(w); });
+    look();
   }
-  /** On the stage and in the person's hands, as the app's Focus gives it. */
-  function begin() { frame.className = 'on'; tell({ tiffin: 'stage', on: true }); tell({ tiffin: 'inside', on: true }); }
   function stop() {
-    var was = on; on = -1; page = null; frame = null; said = null;
+    var was = on; on = -1; id = null; page = null; frame = null; said = null; inside = false; clearInterval(timer);
     stage.replaceChildren(); bar.replaceChildren(); stage.hidden = bar.hidden = true;
     root.removeAttribute('data-playing');
     cards.forEach(function (c) { c.li.removeAttribute('aria-current'); });
@@ -189,10 +207,10 @@ ${TELL}  /** The work does not play here: its cover stands, with the way to it o
   function show(o) {
     if (!o || !Array.isArray(o.works)) return;
     var all = JSON.stringify(o.works);
-    if (all === shown) return;
-    shown = all;
+    if (all === given) return;
+    given = all;
     if (on >= 0) stop();
-    works = o.works; cards = works.map(card); picked = -1; seen = [];
+    works = o.works.slice(); cards = works.map(card); picked = -1; seen = [];
     row.removeAttribute('data-picked');
     row.replaceChildren.apply(row, cards.map(function (c) { return c.li; }));
     fit();
@@ -207,15 +225,7 @@ ${TELL}  /** The work does not play here: its cover stands, with the way to it o
     var m = e.data;
     if (!m || typeof m !== 'object') return;
     if (frame && e.source === frame.contentWindow) {
-      if (m.tiffin === 'ready') begin();
-      else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:/.test(m.url)) goOut(m.url).catch(function () {});
-      else if (m.tiffin === 'key') { if (m.key === 'Escape') back(); else if (m.across === true) along(m.key); }
-      else if (m.tiffin === 'ask' && typeof m.n === 'number' && page) {
-        if (m.op === 'load') answer(m, true, { data: page.data, mine: page.mine });
-        // Kept while it plays, for no one is signed in to this row.
-        else if (m.op === 'action' && m.body && m.body.set && typeof m.body.set === 'object') { page.mine = Object.assign({}, page.mine, m.body.set); answer(m, true, { mine: page.mine }); }
-        else answer(m, false, { error: 'NOT_HERE' });
-      }
+      if (m.tiffin === 'key') { if (m.key === 'Escape') back(); else if (m.across === true) along(m.key); } else asks(m);
       return;
     }
     if (e.source !== host) return;
@@ -238,8 +248,16 @@ ${TELL}  /** The work does not play here: its cover stands, with the way to it o
     stand(c.displayMode);
   }
   // One work plays at a time in a chat: a row that starts one asks the others to stop theirs.
-  try { others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (on >= 0) back(); }; } catch (e) { others = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '2' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'], tools: { listChanged: true } } }).then(function (r) {
+  try {
+    others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (on >= 0) back(); };
+    came = new BroadcastChannel('tiffin-came'); came.onmessage = function (e) {
+      var d = e.data;
+      if (on < 0 || !d || typeof d.page !== 'string') return;
+      if (d.page === id) look();
+      else if (!works.some(function (w) { return w.page === d.page; })) join({ page: d.page, title: String(d.title || 'New') }, Array.isArray(d.from) && d.from.indexOf(id) >= 0);
+    };
+  } catch (e) { others = came = null; }
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '3' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'], tools: { listChanged: true } } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);
