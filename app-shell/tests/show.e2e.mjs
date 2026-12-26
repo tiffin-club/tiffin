@@ -17,7 +17,7 @@ try {
   };
 
   // ---- Ana says it over his work; it comes to her alone.
-  await ana.play(harbour); await until(() => ana.says(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter'); await ana.quit();
+  await ana.play(harbour); await until(() => ana.row(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter');
   const snow = await make(ana, harbour, 'Snow harbour', '#DCE6EE', '#1B2B3C', 'Snow falls, the waves slow down');
   await until(async () => (await ana.stage())?.id === snow, 'her spin-off'); await until(async () => await ana.says() === 'Snow falls, the waves slow down', 'what changed'); await ana.shot('r2-came');
   await ben.app.goto(BASE + '/'); await ben.app.waitForTimeout(1200);
@@ -44,7 +44,7 @@ try {
   await ana.app.locator('.tabs').getByRole('button', { name: /^Mine/ }).click(); await ana.app.locator('.mshelves .cover', { hasText: 'Spin-off · Today' }).first().waitFor({ timeout: 6000 }); await ana.app.waitForTimeout(700); await ana.shot('r4-mine'); check(true, 'and Mine says which of hers is a spin-off');
 
   // ---- He answers on hers, in the same way, and shows it back.
-  await ben.say('Keep the snow, light one lamp'); await ben.quit();
+  await ben.say('Keep the snow, light one lamp');
   const lamp = await make(ben, snow, 'Snow and a lamp', '#25364A', '#F6C667', 'One lamp in the snow');
   await until(async () => (await ben.stage())?.id === lamp, 'his answer'); await until(async () => await ben.says() === 'One lamp in the snow', 'what changed'); await ben.shot('r6-answer'); await ben.press('Show Ana'); await ben.app.getByText('Shown to Ana', { exact: true }).first().waitFor({ timeout: 6000 });
   await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); const back = ana.app.getByText('Ben: Keep the snow, light one lamp', { exact: true }).last(); await back.waitFor({ timeout: 12_000 }); await ana.shot('r5-answered');
@@ -57,16 +57,18 @@ try {
     await rail(who, 'More');
     await who.app.getByRole('button', { name: 'Details' }).click(); await who.app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click();
     const view = who.app.getByRole('dialog', { name: /^The line of/ }); await view.waitFor(); await who.shot('r8-line');
-    return { names: await view.locator('.ln-map button b').allTextContents(), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); } };
+    return { names: await view.locator('.ln-map button').evaluateAll((es) => es.map((e) => [e.querySelector('b').textContent, e.getAttribute('aria-label')])), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); } };
   };
   const hers = await line(ana), his = await line(ben);
-  check(JSON.stringify(hers.names) === JSON.stringify(['Ben', 'Snow on the harbour, and quieter', 'Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
-  check(JSON.stringify(his.names) === JSON.stringify(['Original', 'Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
+  // Under its picture a step says its words where they have the room, else which it is (lineway.ts stepIn); called by a screen reader, always its words.
+  const named = (l, want) => l.names.length === want.length && l.names.every(([b, all], i) => (b === want[i] || (b === 'Spin-off' && all.endsWith(want[i]))));
+  check(named(hers, ['Ben', 'Snow on the harbour, and quieter', 'Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
+  check(named(his, ['Original', 'Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
   await hers.close(); await his.close();
 
   // ---- Put away, and taken back.
   await ana.press('After'); await until(async () => (await ana.stage())?.id === lamp, 'his again'); await ana.press(); await ana.app.getByRole('button', { name: 'Hide what Ben made' }).click(); await until(async () => (await ana.j('/api/asks')).shown.length === 0, 'put away'); check(true, 'she can put it away');
-  await ana.play(snow); await until(() => ana.says(), 'her own'); await ana.press(); await ana.app.getByRole('button', { name: 'Take back' }).click(); await until(async () => (await ben.j('/api/asks')).shown.length === 0, 'taken back'); await ana.shot('r7-taken-back');
+  await ana.play(snow); await ana.open(); await ana.shot('r7-past'); await ana.app.getByRole('button', { name: 'What was said before' }).click(); await ana.app.getByRole('button', { name: 'Take back' }).click(); await until(async () => (await ben.j('/api/asks')).shown.length === 0, 'taken back'); await ana.shot('r7-taken-back');
   await ben.app.goto(`${BASE}/?p=${snow}`); await ben.app.waitForTimeout(1500); check((await ben.stage())?.id !== snow, 'and take back what she showed: it opens for him no more');
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw ' + [...ana.errors, ...ben.errors].join('; '));
 } finally { await done(); }

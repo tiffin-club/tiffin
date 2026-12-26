@@ -112,7 +112,8 @@ describe('where it is', () => {
     expect(app).toMatch(/\{says && !paused && !talking && <div className="focus-ask">/);
     expect(app).toMatch(/askPage = focus && !closed && \(!withHermes \|\| ofMine\) && /);
     // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
-    expect(app).toMatch(/const says = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
+    expect(app).toMatch(/const spoken = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
+    expect(app).toMatch(/\{!withHermes && <AiRow /);
     expect(app).toMatch(/<StageTalk page=\{copy \?\? page\} waiting=\{ofMine && <Waiting /);
     expect(more).not.toMatch(/Make a spin-off/);
     expect(more.match(/<AskRow /g)).toHaveLength(2);

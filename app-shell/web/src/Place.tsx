@@ -22,7 +22,7 @@ function Face({ src }: { src: string }): JSX.Element {
  * a work does not say of itself is left out. Above it all, the model and thinking level it was made with (owner 2026-12-24).
  */
 export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false, lined, says }: {
-  /** What may be said to the work, and how that stands (AskTalk.tsx AskSay). */ says?: ReactNode;
+  /** What may be said to the work, and how that stands (AskLine.tsx). */ says?: ReactNode;
   /** The page says its name itself: it is not said again. */ named?: boolean;
   page: PageInfo; /** Opened from Living: what changed in it, where its tiffin's name stands. */ line?: string; /** The page among its tiffin's chapters, from 0 (-1 where it is not yet known), of `n`. */ at: number; n: number;
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;

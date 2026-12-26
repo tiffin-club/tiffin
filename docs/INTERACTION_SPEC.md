@@ -144,6 +144,7 @@ and so does the thing's own button. The topmost first:
 | --- | --- |
 | A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
 | The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |
 | What a page asks of the phone (`PhoneAsk.tsx`) | The page still playing in Focus, with a no. |
 | The curtain | What it came down over. |
 | The profile | A page of it: the profile. The profile: the home. |

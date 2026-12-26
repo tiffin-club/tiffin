@@ -142,7 +142,7 @@ export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, ch
   </>;
 }
 
-/** A person's own work, or one whose maker lets others make spin-offs of it: said to it where it plays (AskTalk.tsx). */
+/** A person's own work, or one whose maker lets others make spin-offs of it: said to it where it plays (AskLine.tsx). */
 const AskRow = ({ onAsk }: { onAsk: () => void }): JSX.Element => <button className="row tap" type="button" onClick={onAsk}><span className="row-mark"><Fork size={20} /></span>Change it</button>;
 
 /** What the rail holds, as rows: the grid's `⋯` has no rail beside it, and nothing of the app's may stand over a work there. */

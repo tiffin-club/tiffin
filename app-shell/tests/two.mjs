@@ -41,12 +41,19 @@ export async function two(port) {
     };
     const shot = async (n) => { if (process.env.SHOTS) { await app.waitForTimeout(700); await app.screenshot({ path: `${process.env.SHOTS}/${name}-${n}.png` }); } };
     const play = async (id) => { await app.goto(`${BASE}/?p=${id}`); await until(async () => (await stage())?.id === id, `${id} on ${name}'s stage`); };
-    /** What the stage says of asks, wherever it says it: beside the ✕, or in the work's place. */
-    const says = () => app.evaluate(() => [...document.querySelectorAll('.ask-say')].filter((e) => { const c = getComputedStyle(e.closest('.focus-ask, .place-says')), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }).map((e) => e.querySelector('span').textContent)[0] ?? null);
-    const press = (label) => app.evaluate((l) => [...document.querySelectorAll('.ask-say')].filter((e) => { const c = getComputedStyle(e.closest('.focus-ask, .place-says')), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }).flatMap((e) => [...e.querySelectorAll('button')]).find((b) => (l ? b.textContent === l : true)).click(), label);
-    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, press, line: app.getByRole('textbox', { name: /^Say what to change/ }), talk: app.locator('.st-talk'),
+    /** What stands at the foot of the work, wherever it stands: beside the ✕, or in the work's place. */
+    const foot = (f, arg) => app.evaluate(([src, x]) => { const on = [...document.querySelectorAll('.focus-ask, .place-says')].find((e) => { const c = getComputedStyle(e), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }); return on ? new Function('on', 'x', `return (${src})(on, x)`)(on, x) : null; }, [f.toString(), arg]);
+    /** What it says of asks; their AIs beside it, each as it is called, and what of it is drawn. */
+    const says = () => foot((on) => on.querySelector('.ask-say span')?.textContent ?? null);
+    const row = () => foot((on) => { const r = on.querySelector('.ais'); return r && [...r.querySelectorAll('button')].map((b) => ({ is: b.getAttribute('aria-label') ?? b.textContent, word: b.querySelector('b')?.textContent, hears: b.hasAttribute('data-hears'), has: b.dataset.has, out: b.hasAttribute('data-out'), w: b.offsetWidth, h: b.offsetHeight })); });
+    /** A way to go from what is said, by its name; with none, the words themselves. */
+    const press = (label) => foot((on, l) => { (l ? [...on.querySelectorAll('.ask-say :is(button, a)')].find((b) => b.textContent === l || b.getAttribute('aria-label') === l) : on.querySelector('.ask-say > button:not(.ask-was)')).click(); return true; }, label);
+    const line = app.getByRole('textbox', { name: /^Say what to change/ }), over = app.locator('.saying');
+    /** To the line, by one of their AIs (the first, unless named). */
+    const open = async (to) => { await until(row, 'the way to say something'); await foot((on, l) => { ([...on.querySelectorAll('.ais button')].find((b) => l && b.title === l) ?? on.querySelector('.ais button')).click(); return true; }, to); await line.waitFor({ timeout: 6000 }); };
+    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, row, press, open, line, over, talk: app.locator('.st-talk'),
       quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
-      say: async (words) => { await press(); const l = app.getByRole('textbox', { name: /^Say what to change/ }); await l.fill(words); await app.keyboard.press('Enter'); await app.locator('.st-talk').getByText(words, { exact: true }).last().waitFor({ timeout: 6000 }); } };
+      say: async (words, to) => { await open(to); await line.fill(words); await app.keyboard.press('Enter'); await over.waitFor({ state: 'detached', timeout: 6000 }); await until(says, 'how what was said stands'); } };
   };
   const sizes = [{ viewport: { width: 390, height: 844 }, hasTouch: true }, { viewport: { width: 1440, height: 900 } }];
   if (process.env.SWAP) sizes.reverse();

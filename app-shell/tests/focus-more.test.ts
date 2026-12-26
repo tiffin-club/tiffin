@@ -25,7 +25,7 @@ describe('the ⋯ beside Focus’s ✕', () => {
   });
   it('rises with the ✕ when the page has words at the foot, with what stands beside it, measured as one mark', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/w: \(end && e\.classList\.contains\('focus-exit'\) \? end\.offsetLeft \+ end\.offsetWidth - e\.offsetLeft : e\.offsetWidth\)/);
-    expect(pages).toMatch(/if \(e\.classList\.contains\('focus-exit'\)\) for \(const m of \[more, says\]\) m\?\.style\.setProperty\('--foot-up', up\[i\] \+ 'px'\);/);
+    expect(pages).toMatch(/w: e\.classList\.contains\('focus-exit'\) && end \? end - e\.offsetLeft : e\.offsetWidth/);
+    expect(pages).toMatch(/if \(e\.classList\.contains\('focus-exit'\)\) for \(const m of \[more, mic, asks\]\) m\?\.style\.setProperty\('--foot-up', up\[i\] \+ 'px'\);/);
   });
 });

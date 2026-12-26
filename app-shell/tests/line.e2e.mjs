@@ -26,6 +26,8 @@ try {
   const people = [];
   for (const [name, o] of SIZES) {
     const ctx = await browser.newContext({ ...o, permissions: ['clipboard-read', 'clipboard-write'] }), app = await ctx.newPage(), token = name.padEnd(32, 'x');
+    // The windows run at once and the machine has one clipboard: what this one copied is read from its own call.
+    await app.addInitScript(() => { const c = navigator.clipboard, w = c.write.bind(c); c.write = (items) => { window.__copied = items[0].getType('text/plain').then((b) => b.text()); return w(items); }; });
     const j = (path, method = 'GET', body) => app.evaluate(async ([p, m, b]) => (await fetch(p, { method: m, headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, ...(b ? { body: JSON.stringify(b) } : {}) })).json().catch(() => null), [path, method, body]);
     await app.goto(BASE + '/'); await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
     people.push({ name, o, ctx, app, token, email: (await j('/api/me')).person.email });
@@ -64,7 +66,7 @@ try {
     await view.locator('.ln-map button').nth(1).click();
     await view.getByRole('button', { name: 'Spin off from here' }).click();
     await view.getByRole('button', { name: 'Copied for your agent' }).waitFor({ timeout: 4000 });
-    const copied = await app.evaluate(() => navigator.clipboard.readText());
+    const copied = await app.evaluate(() => window.__copied);
     check(copied === `Make me a spin-off of tiffin ${a}@2, as a new private page` && await view.locator('.ln-next').count() === 1, `${name}: the sentence is copied, and a place waits: ${copied} (of ${a}, ${await view.locator(".ln-next").count()})`);
     await shot('waits');
     // The agent it was handed to puts the new work up; nobody touches the screen.
@@ -80,8 +82,8 @@ try {
     await app.getByRole('button', { name: /^The line of this work/ }).first().click(); await view.waitFor();
     await view.locator('.ln-map button').nth(3).click(); check(await view.getByRole('button', { name: /^Copy/ }).count() === 0, `${name}: no id to copy`);
     await view.getByRole('button', { name: 'Change it' }).click(); await view.waitFor({ state: 'detached' });
-    await app.locator('.st-ask input').waitFor({ timeout: 8000 }); await shot('change');
-    check(await app.locator('.st-ask input').getAttribute('placeholder') === 'Change this page' && /How far is the storm/.test(await app.locator('.st-talk, .curtain').first().evaluate((e) => (e.closest('.curtain') ?? e).textContent)), `${name}: Change it brings that work up with the line to say it on`);
+    await app.locator('.saying input').waitFor({ timeout: 8000 }); await shot('change');
+    check(/^Change it/.test(await app.locator('.saying input').getAttribute('placeholder')) && /How far is the storm/.test(await app.locator('.saying').getAttribute('aria-label')), `${name}: Change it brings that work up with the line to say it on`);
     check(errors.length === 0, `${name}: nothing threw ${errors.join('; ')}`);
     await ctx.close();
   }));

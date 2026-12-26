@@ -20,7 +20,7 @@ describe('what lies over something closes by Escape and by back', () => {
   });
   it('Focus leaves an Escape to whatever lies over it', () => {
     const over = /sheet\.current = ([^;]*);/.exec(app)![1]!;
-    for (const s of ['more', 'said', 'maker', 'likeFor', 'laidOver']) expect(over).toContain(s);
+    for (const s of ['more', 'said', 'maker', 'likeFor', 'saying', 'laidOver']) expect(over).toContain(s);
     expect(app).toMatch(/e\.key === 'Escape' && !sheet\.current && !playerUp\(\)/);
   });
 });
