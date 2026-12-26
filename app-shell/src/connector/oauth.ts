@@ -5,6 +5,7 @@ import { connectedPage, consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
 import { keepStep } from './doctor.js';
 import { datasetsOn } from '../page/datasets.js';
+import { byItselfOn } from '../page/byitself.js';
 import type { MoreTools } from './more.js';
 
 /*
@@ -15,7 +16,7 @@ import type { MoreTools } from './more.js';
  *   held oreq:  an asking app, 30 min     held ocsrf: the consent form, 30 min     held ocode: a code, 5 min, once
  *   held then:  where a person signing in on the way goes next (src/account/auth.ts)
  */
-export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string; MORE?: readonly MoreTools[] }
+export interface ConnectorEnv { DB?: D1Database; APP_ORIGIN?: string; MORE?: readonly MoreTools[]; LOUNGE_BY_ITSELF?: string; PLACE?: string }
 export const SCOPE = 'tiffins';
 /**
  * What an app may do (security review 12-21, A2), each allowed or not on the consent screen. Reading the person's tiffins
@@ -114,7 +115,7 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     if (said === 'allow' && all.length && !scopes.length) {
       console.log(JSON.stringify({ level: 'warn', event: 'oauth.none_ticked', app: a.app, fields: [...new Set(form?.keys() ?? [])], scopes: given.length }));
       await hold(db, 'oreq:' + c.ask, a, ASK_S);
-      return consent(db, c.ask, a, (await personOf(request, db))!, true);
+      return consent(env, c.ask, a, (await personOf(request, db))!, true);
     }
     const code = randomId(32);
     await hold(db, 'ocode:' + code, { app: a.app, person: c.person, redirect: a.redirect, challenge: a.challenge, scopes } satisfies Code, CODE_S);
@@ -149,14 +150,14 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
     for (const c of set) on.headers.append('set-cookie', c);
     return on;
   }
-  return consent(db, askId, ask, person);
+  return consent(env, askId, ask, person);
 }
 
 /** The consent screen for a held request, its form good once and for this person alone. */
-async function consent(db: D1Database, askId: string, ask: Ask, person: { id: string; email: string }, none = false): Promise<Response> {
+async function consent(env: ConnectorEnv, askId: string, ask: Ask, person: { id: string; email: string }, none = false): Promise<Response> {
   const csrf = randomId(24);
-  await hold(db, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
-  return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none });
+  await hold(env.DB!, 'ocsrf:' + csrf, { ask: askId, person: person.id }, ASK_S);
+  return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none, lounge: byItselfOn(env) });
 }
 
 export interface Keys { access_token: string; token_type: 'Bearer'; expires_in: number; refresh_token: string; scope: string }

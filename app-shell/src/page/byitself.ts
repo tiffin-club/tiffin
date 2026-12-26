@@ -25,6 +25,18 @@ export interface GoMsg { readonly go: string }
 export const isGo = (m: unknown): m is GoMsg => typeof m === 'object' && m !== null && typeof (m as GoMsg).go === 'string';
 
 export const byItselfOn = (env: { LOUNGE_BY_ITSELF?: string; PLACE?: string }): boolean => env.LOUNGE_BY_ITSELF === 'on' && !env.PLACE;
+/**
+ * Where a page goes, as an agent is told it before it uploads: first as it is everywhere, then where works go to the Lounge
+ * by themselves. An agent passes it on as a promise, so every text that says it takes its line from here (`whereSaid`).
+ */
+export const WHERE = {
+  start: ['It goes into their Mine, listed nowhere else, and the answer gives its link:', 'It goes into their Mine, and ten minutes later into the Lounge by itself, where everyone in tiffin can see and play it, unless something in it is somebody\'s own (personal, on publish_page) or the person stops it: never say that nobody else sees it. The answer says which, and gives its link:'],
+  publish: ['and it is not in the Lounge unless they say yes (lounge)', 'and it goes to the Lounge by itself after ten minutes where nothing in it is somebody\'s own (personal)'],
+  handover: ['It arrives in their Mine, listed nowhere; the Lounge is a separate yes of theirs.', 'It arrives in their Mine, and goes to the Lounge by itself after ten minutes where nothing in it is somebody\'s own: look through it and say so with personal, in then too, and tell the person which it is.'],
+  read: ['Mine and answers its link.', 'Mine and answers its link. Say in personal what in it is somebody\'s own: where there is nothing, it goes to the Lounge by itself after ten minutes, where everyone in tiffin can see and play it, and the answer says so for you to pass on.'],
+} as const satisfies Record<string, readonly [string, string]>;
+export const whereSaid = (env: { LOUNGE_BY_ITSELF?: string; PLACE?: string }, text: string): string => (byItselfOn(env) ? Object.values(WHERE).reduce((t, [as, here]) => t.replace(as, () => here), text) : text);
+
 /** From when the work is up, so from when its maker can see it. */
 export const WAIT_MS = 10 * 60_000;
 /** How long one whose check has not passed is tried again, ten minutes at a time. */

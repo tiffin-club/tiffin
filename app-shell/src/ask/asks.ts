@@ -4,6 +4,7 @@ import { originalOf } from '../page/copy.js';
 import { playing } from '../page/line.js';
 import { privateFaults } from '../make/private.js';
 import { canSee, filesAt, linkOpens, type LinkEnv } from '../page/link.js';
+import { fixesOf } from '../page/checks.js';
 import { changeOf, nextOf, shownOf, uponOf } from '../page/next.js';
 import { waitsFor, type Kept } from '../page/confirm.js';
 import { openTo } from '../page/remix.js';
@@ -167,20 +168,28 @@ export async function showAsk(env: Env, person: string, id: string, on: boolean,
 export const putAway = async (db: D1Database, person: string, id: string, now = Date.now()): Promise<boolean> =>
   ((await db.prepare('UPDATE asks SET put_at = ?3 WHERE id = ?1 AND shown_to = ?2 AND shown_at IS NOT NULL AND put_at IS NULL').bind(id, person, now).run()).meta.changes ?? 0) > 0;
 
+/** Which of their AIs put a page up, each at the version it took over from the one before it: the first is whose draft it was, the last whose it is now. */
+const handsAt = async (db: D1Database, page: string): Promise<{ v: number; app: string }[]> =>
+  (await db.prepare("SELECT v, substr(by, 5) AS app FROM (SELECT version AS v, by, LAG(by) OVER (ORDER BY version) AS was FROM page_versions WHERE page_id = ? AND by LIKE 'app:%') WHERE was IS NOT by ORDER BY v").bind(page).all<{ v: number; app: string }>()).results;
+
 /** The asks of a work, for whoever it plays for: the person's own, said to it or that it came of, newest first; who else is at it now; and what others made of it and showed its maker. */
-export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept }> {
+export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept; /** Of their own page: whose hands it has been in, and what tiffin's last look at it found (checks.ts), by code. */ hands?: { v: number; app: string }[]; fixes?: string[] }> {
   if (!asker) return { may: Boolean(await openTo(env, '', page, key)), mine: [], beside: [], shown: [] };
   const id = await originalOf(env.DB, page);
-  const [may, mine, beside, shown, held] = await Promise.all([
+  const [may, mine, beside, shown, own] = await Promise.all([
     askable(env, asker, page, key).then(Boolean),
     env.DB.prepare(`SELECT * FROM asks WHERE person_id = ?1 AND (page_id = ?2 OR made_id = ?2) ORDER BY state IN ('waiting', 'taken') DESC, at DESC, id LIMIT ?3`).bind(asker, id, SHOWN).all<AskRow>(),
     env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture, k.app, k.taken_at AS since, k.person_id = (SELECT made_by FROM pages WHERE id = ?1) AS maker FROM asks k JOIN people a ON a.id = k.person_id
       WHERE k.page_id = ?1 AND k.person_id != ?2 AND k.state = 'taken' AND k.heard_at > ?3 ORDER BY k.taken_at LIMIT ?4`).bind(id, asker, now - QUIET_MS, SHOWN).all<Beside>(),
     sentTo(env, asker, id),
-    rowOf(env.DB, id, placeOf(env)).then((p) => (p?.made_by === asker ? waitsFor(env, p) : null)),
+    rowOf(env.DB, id, placeOf(env)).then(async (p) => {
+      if (p?.made_by !== asker) return {};
+      const [held, hands, fixes] = await Promise.all([waitsFor(env, p), handsAt(env.DB, id), fixesOf(env.DB, id)]);
+      return { ...(held ? { held } : {}), ...(hands.length ? { hands } : {}), ...(fixes.length ? { fixes } : {}) };
+    }),
   ]);
   const rows = mine.results.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
-  return { may, mine: await withTo(env.DB, rows, await kept(env, id, rows)), beside: beside.results, shown, ...(held ? { held } : {}) };
+  return { may, mine: await withTo(env.DB, rows, await kept(env, id, rows)), beside: beside.results, shown, ...own };
 }
 
 /** The person lets it go. What an app is still making is not reached from here; it is told when it next comes with it. */
