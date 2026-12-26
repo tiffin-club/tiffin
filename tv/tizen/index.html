@@ -23,8 +23,17 @@
   </div>
 </main>
 <script>
-  // Hosted Web App: the widget's content is the live page (config.xml <content src="https://staging.tiffin.club/tv"/>), so
-  // this file is only the fallback shown where the remote page does not come in. It sends the set on to the same address.
+  // Tiffin TV for Samsung TV (v2, hosted): config.xml starts at this local index.html (the widget's own privileged
+  // origin); the file opens the live page at https://staging.tiffin.club/tv.
+  // Hosted app: index.html runs on the widget's own (privileged) Tizen origin, the live page on the remote origin,
+  // where window.tizen is not exposed. Register the remote's media/channel/colour keys here first (same list as
+  // web/src/tv/tvKeys.ts TIZEN_REGISTER), then hand the set over to the live page.
+  try {
+    var tv = window.tizen && window.tizen.tvinputdevice;
+    if (tv && tv.registerKey) {
+      ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaRewind', 'MediaFastForward', 'ChannelUp', 'ChannelDown', 'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'].forEach(function (k) { try { tv.registerKey(k); } catch (e) { /* a key this set does not know */ } });
+    }
+  } catch (e) { /* not on a Tizen set: plain browser preview */ }
   setTimeout(function () { location.replace('https://staging.tiffin.club/tv'); }, 60);
   setTimeout(function () { document.getElementById('why').hidden = false; }, 4000);
 </script>
