@@ -110,6 +110,9 @@ export const studyLines = (e: Exemplar, w: Pick<Found, 'url' | 'title'>): string
 /** What the pictures beside the works to study are, said where an app hands its model no text beside structuredContent. */
 export const STUDY_PICTURES = 'The pictures in this answer are the works in study, in its order: each as it opens on a phone, and after a finger. To learn from, not to use as assets.';
 /** What to do with them, before a line of the page is written. */
-export const STUDY_NEXT = 'Look at the pictures. Then tell the person in a line or two what the works do and which of it their page will match or go past, and hold the page to that.';
+export const STUDY_NEXT = 'Look at the pictures. Then tell the person in a line or two what the works do and which of it their page will match or go past, and hold the page to that: preview_page, where it is listed, sets yours beside one of them.';
 /** The same where the pictures are not in the answer. */
 export const STUDY_UNSEEN = STUDY_NEXT.replace('Look at the pictures.', 'Look at each: look_at_page, where it is listed, shows it with its address.');
+
+/** What to do with a preview that stands beside a work: the one fix, then the one question an eye answers. */
+export const BESIDE_NEXT = (first: boolean): string => `${first ? 'Fix the first thing, and only then the rest. Then hold' : 'Hold'} your frames against the last picture, a work from the Lounge: with the names covered, which would a person keep? If it is not yours, say in one line the one thing theirs does that yours does not, change that, and preview again.`;

@@ -19,7 +19,7 @@ describe('an upload by a connected agent', () => {
     expect(up.error).toBe(false);
     expect(up.text).toMatch(/Quality, for you alone \(it refuses nothing\): \d+ of \d+ measured checks passed\./);
     expect(up.text).toContain('- motion: nothing moved');
-    expect(up.text).toContain('- leads_on: it links nowhere');
+    expect(up.text).toContain('fix this first: leads_on: it links nowhere');
     expect(up.structured).toMatchObject({ kept: true, quality: { checks: expect.any(Array) } });
     const id = up.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
     const changed = await w.tool('staging', 'update_page', { id, html: plain('<p>High 06:12</p><a href="https://example.org/tides">Source</a>'), change_description: 'Linked the source' });

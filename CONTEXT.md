@@ -292,7 +292,7 @@ _Avoid_: harness, guide, playbook, recipe
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
-stands beside the agent's own browser, which comes first, and keeps nothing.
+names the one thing to fix first, and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing.
 _Avoid_: draft, dry run
 
 **Gate**:
@@ -403,7 +403,7 @@ _Avoid_: request, prompt, task, job, order, suggestion (that asks something of i
 
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
-what it leaves to go past (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
+what it leaves to go past, and shown to it as a picture (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
 it is offered only while the Lounge lists it.
 _Avoid_: template (which is copied), best practice, reference
 

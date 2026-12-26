@@ -1,8 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
+import { EXEMPLARS } from '../src/connector/exemplars.js';
 import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
 import { d1 } from './d1.js';
 import { sentTo } from './box.js';
@@ -29,7 +30,8 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T), Date.now() + 3_600_000);
   const CSIDE = { fetch: async (_: string, init: RequestInit) => { const j = await sentTo(init) as unknown as Sent, b = JSON.stringify(j); sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
-  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN };
+  const ASSETS = { fetch: async (r: Request) => new Response(readFileSync(new URL('../web/public' + new URL(r.url).pathname, import.meta.url)), { headers: { 'content-type': 'image/jpeg' } }) };
+  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;
   return { raw, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
@@ -66,6 +68,27 @@ describe('preview_page', () => {
     expect(w.sent[0]!.files.map((f) => f.name)).toEqual(['img/a.txt']);
     expect(w.sent[0]!.loads[0]!.maxMs).toBeLessThan(45_000);
     expect(w.boxes).toEqual(['preview-p1']);
+  });
+
+  it('says the one thing to fix first, and sets the page beside the work it was made against', async () => {
+    const w = await world(answers((s) => (String(s.eval).includes('__tiffinDrawn') ? ['20-day average'] : undefined)));
+    const none = await w.call({ html: HTML }) as Said & { structuredContent: { first: string; pictures: string[]; beside?: { page: string }; next?: string } };
+    expect(none.structuredContent.first).toMatch(/^edges: the screen's edge cuts words drawn on the canvas: "20-day average"/);
+    expect(text(none)).toMatch(/^Fix this first: edges: /);
+    // With no work in the Lounge to stand beside, nothing is said of one.
+    expect(none.structuredContent).not.toHaveProperty('beside');
+    for (const [i, e] of EXEMPLARS.slice(0, 5).entries()) {
+      w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, 'p1', ?, 'x', 1, 1)").run('tr_' + i, 'k' + i);
+      w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, color, origin, made_at, updated_at, lounge_at, place, feat) VALUES (?, ?, 'p1', ?, '#123456', 'person', 1, 1, ?, '', '{}')").run(e.page, 'tr_' + i, 'Work ' + i, 1000 + i);
+    }
+    const near = await w.call({ html: HTML.replace('<title>x', '<title>거래량은 터졌는데 가격은 그대로') }) as typeof none, against = await w.call({ html: HTML, against: EXEMPLARS[2]!.page }) as typeof none;
+    expect(near.structuredContent.beside!.page).toBe('pg_2r446i5p5012043k1n');
+    expect(against.structuredContent.beside!.page).toBe(EXEMPLARS[2]!.page);
+    expect(against.content.filter((c) => c.type === 'image')).toHaveLength(4);
+    // Said beside the pictures too, in their order, for an app that hands its model no text.
+    expect(against.structuredContent.pictures).toHaveLength(4);
+    expect(against.structuredContent.pictures.at(-1)).toMatch(/^not yours: Work 2/);
+    expect(against.structuredContent.next).toMatch(/^Fix the first thing.*which would a person keep/);
   });
 
   it('leaves the upload held, so the same upload_id is published after', async () => {
@@ -136,6 +159,15 @@ describe.skipIf(!runnable)('preview_page on the real box', () => {
   afterAll(() => { cside.kill(); });
   const box = (_: Sent, raw: string) => fetch(`http://127.0.0.1:${port}/load`, { method: 'POST', body: raw });
   const page = (script: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;height:100dvh;overflow:hidden;background:#fff}#b{position:absolute;inset:0;touch-action:none}h1{font-size:60px}</style></head><body><div id="b"><h1 id="w">start</h1></div><script>${script}</script></body></html>`;
+
+  it('words on a canvas cut by the edge, and a link that cannot be tapped, are found; whole ones and passing ones are not', async () => {
+    const drawn = (x: string, dead: boolean) => page(`const a=document.createElement('a');a.href='https://example.org/';a.textContent='Source';a.style.cssText='position:absolute;left:20px;top:300px;z-index:2;${dead ? 'pointer-events:none' : ''}';document.body.append(a);
+      const c=document.createElement('canvas');c.width=innerWidth*2;c.height=innerHeight*2;c.style.cssText='position:absolute;inset:0;width:100%;height:100%';document.getElementById('b').append(c);const g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.font='16px sans-serif';let n=0;(function f(){n++;g.clearRect(0,0,innerWidth,innerHeight);g.fillText('Twenty day average',${x},200);requestAnimationFrame(f)})()`);
+    const seen = async (html: string) => { const r = await (await world((_, raw) => box(_, raw))).call({ html, at: [1], touch: [] }) as Said & { structuredContent: { quality: { checks: { name: string; ok: boolean; says: string }[] } } }; return Object.fromEntries(r.structuredContent.quality.checks.map((c) => [c.name, c])); };
+    const bad = await seen(drawn('-30', true)), good = await seen(drawn('30', false)), passing = await seen(drawn('-30-n%60', false));
+    expect(bad.edges!.says).toContain('"Twenty day average"'); expect(bad.leads_on!.says).toMatch(/cannot be tapped \("Source"\)/);
+    expect([good.edges!.ok, good.leads_on!.ok, passing.edges!.ok]).toEqual([true, true, true]);
+  }, 60_000);
 
   it('a page with its own clock is seen at 600 s at once; a real finger draws', async () => {
     const w = await world(box), t0 = Date.now();
