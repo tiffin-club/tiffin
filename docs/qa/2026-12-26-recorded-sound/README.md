@@ -14,3 +14,14 @@ Measured on what each plays, rendered whole with OfflineAudioContext and read wi
 | Peak | 0.53 | 0.95 |
 
 A picture and a meter say nothing of how it sounds: that is for a listener.
+
+# Recorded thunder
+
+`thunder-before-after.jpg`: strikes at 0.3, 1.1 and 4 miles, 0 to 5 kHz over 52 seconds. Above, filtered noise that ends in
+two to four seconds; below, the recordings, over rain.
+
+| Distance | Peak, before | Peak, after | Loudest at, after |
+|---|---|---|---|
+| 0.3 mi | 1.16 (clips) | 0.77 | 0.1 s |
+| 1.1 mi | 0.81 | 0.57 | 2.7 s |
+| 4 mi | 0.36, and 52 dB down above 300 Hz | 0.25, and 30 dB down | 2.1 s |

@@ -34,7 +34,7 @@ window.ready = (async () => { const ctx = new AudioContext(), piano = await crea
 const pages = { '/clair-de-lune': demo('clair-de-lune'), '/keys': KEYS, '/storm-count': demo('storm-count'), '/bench': BENCH };
 const server = createServer((q, a) => {
   if (q.url.startsWith('/three/')) return a.writeHead(200, { 'content-type': 'text/javascript' }).end(readFileSync(new URL(`${three}/${q.url.slice(7)}`, dir)));
-  if (/^\/piano\/\d+\.m4a$/.test(q.url)) return a.writeHead(200, { 'content-type': 'audio/mp4' }).end(readFileSync(new URL('../craft' + q.url, import.meta.url)));
+  if (/^\/(piano|storm)\/\w+\.m4a$/.test(q.url)) return a.writeHead(200, { 'content-type': 'audio/mp4' }).end(readFileSync(new URL('../craft' + q.url, import.meta.url)));
   const p = pages[q.url]; a.writeHead(p ? 200 : 404, { 'content-type': 'text/html' }).end(p ?? '');
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => server.once('listening', ok));

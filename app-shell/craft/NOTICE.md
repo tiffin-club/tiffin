@@ -7,6 +7,10 @@ one of the works below. Those parts keep their own licence. No sample, font, tex
 
 - `piano/`: fifteen notes of the Kawai grand piano of the **Versilian Community Sample Library**, Versilian Studios LLC, CC0-1.0,
   https://github.com/sgossner/VCSL. Changed: each cut to its first seconds, brought to one level and encoded again.
+- `storm/crack.m4a`, `storm/break.m4a`, `storm/rain.m4a`: *Thunder and rain on a veranda* by **ezwa**, PDSounds,
+  https://commons.wikimedia.org/wiki/File:Thunder_and_rain_on_a_v.ogg. Changed: cut, faded and brought to one level.
+- `storm/roll.m4a`, `storm/grumble.m4a`: *Thunder and birds*, 4 July 2014, **Yellowstone National Park**, U.S. National Park
+  Service, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm. Changed: as above, the birds taken out.
 - The notes in `demos/clair-de-lune.html`: Claude Debussy, *Clair de lune*, set by Keith OHara for the **Mutopia Project**
   from the edition of E. Fromont (1905) and placed in the public domain, Mutopia-2010/12/21-1778.
 
