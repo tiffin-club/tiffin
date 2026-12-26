@@ -129,15 +129,17 @@
   // says its own name in large type, told it by the app ({tiffin:'named', title}). Their places only, never what they say.
   var WORDS_MOST = 240, WORDS_TALL = 300, HEADING = 18, wordsAt = 0, called = null;
   function plain(t) { return String(t).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
-  // What stands under a sheet of the page's own is not seen: what is on top there, or what holds it, is a solid ground.
+  // What stands under a sheet of the page's own is not seen: what is on top there, or what holds it, is a solid ground, and no
+  // smaller than what it hides (the knob of a stick lies on its ring).
   function under(el, b) {
     var top = document.elementFromPoint(b[0] + b[2] / 2, b[1] + b[3] / 2);
     for (; top && top !== document.body && !top.contains(el) && !el.contains(top); top = top.parentElement) {
       var c = getComputedStyle(top).backgroundColor, a = /rgba\(.*,\s*([\d.]+)\)/.exec(c);
-      if (c !== "transparent" && (!a || +a[1] > 0.9)) return true;
+      if (c !== "transparent" && (!a || +a[1] > 0.9) && covers(top, b)) return true;
     }
     return false;
   }
+  function covers(el, b) { var r = el.getBoundingClientRect(); return r.width * r.height >= b[2] * b[3]; }
   function words() {
     if ((!focused && called === null) || !document.body) return;
     wordsAt = Date.now();
@@ -160,6 +162,12 @@
       if (add(n.parentElement, range.getClientRects()) && called && parseFloat(getComputedStyle(n.parentElement).fontSize) >= HEADING) large += plain(n.nodeValue);
     }
     document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < WORDS_MOST + 40) add(el, [el.getBoundingClientRect()]); });
+    // And what the page listens to a finger on, words or none (a stick, a pad, a dial): all but what is as large as the page itself.
+    pads = pads.filter(function(p) { return p.deref(); });
+    pads.forEach(function(p) {
+      var el = p.deref(), r = el.isConnected && el.getBoundingClientRect();
+      if (r && r.width * r.height <= innerWidth * h * 0.4 && at.length < WORDS_MOST + 80) add(el, [r]);
+    });
     say({ tiffin: "words", at: at, named: !!called && large.indexOf(called) >= 0 });
   }
   // Once the page stands in Focus, often while the app's marks are up as it opens (a page puts another screen in the first
@@ -175,6 +183,7 @@
   ["pointerdown", "pointermove"].forEach(function(k) {
     addEventListener(k, function() { if (Date.now() - wordsAt > 700) words(); }, { passive: true, capture: true });
   });
+  addEventListener("resize", wordsSoon);
 
   // The app's hold stops the page's own loop too (#570 ③): while held (off the stage, or covered) and once its first frame is
   // drawn, the frames a page asks for wait, and run when it goes on. Not in focus. A page keeping time with tiffinTime keeps its hold and resume.
@@ -351,7 +360,8 @@
   }
   // Focus (the app's {tiffin:'inside', on}): the person plays the page with their hands and the app lets it keep every
   // drag, key, wheel and tap, as for a work that has entered itself (window.tiffinInside, which the page sets and the app never overwrites).
-  var focused = false;
+  // `game`: the app knows it for a game (its category says so), whether or not the page does.
+  var focused = false, game = false;
   // How far down the page a pull out of Focus may begin, and how long after Focus begins a tap is still the way in (a double tap).
   var TOP = 48, SECOND = 450;
   function inside() {
@@ -361,6 +371,7 @@
     if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
     var was = focused;
     focused = e.data.on === true;
+    game = e.data.game === true;
     // A page grown from its card said it is a game before Focus was there to hear it.
     if (focused && !was && document.readyState !== "loading") declare();
   });
@@ -608,7 +619,7 @@
   // of Focus begins too. The device's own inset lies over that edge, so it is counted from under it.
   function played() {
     var m = document.querySelector('meta[name="tiffin-mode"]');
-    return focused && !!m && m.getAttribute("content") === "play";
+    return focused && (game || (!!m && m.getAttribute("content") === "play"));
   }
   function atTop(y) {
     return y < TOP + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tf-safe-top")) || 0);
@@ -619,6 +630,21 @@
   addEventListener("keydown", function(e) {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) say({ tiffin: "away" });
   }, true);
+  // While a finger, a button of the mouse or a key is down on it the whole screen is the game's, and the app's marks take no press; the last
+  // one lifted, it says so, and where its words and controls stand by then, just before the marks come back. One the system lost is let go by the next finger.
+  var held = new Set();
+  function holds(id) { held.add(id); say({ tiffin: "hand", on: true }); }
+  function lets(id) { if (held.delete(id) && !held.size) { say({ tiffin: "hand", on: false }); setTimeout(words, 1400); } }
+  addEventListener("pointerdown", function(e) {
+    if (!played()) return;
+    if (e.isPrimary) held.clear();
+    holds(e.pointerId);
+  }, true);
+  ["pointerup", "pointercancel"].forEach(function(k) { addEventListener(k, function(e) { lets(e.pointerId); }, true); });
+  addEventListener("pointermove", function(e) { if (e.pointerType === "mouse" && !e.buttons) lets(e.pointerId); }, true);
+  addEventListener("keydown", function(e) { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) holds(e.code); }, true);
+  addEventListener("keyup", function(e) { lets(e.code); }, true);
+  addEventListener("blur", function() { held.forEach(lets); });
   // A page that holds the mouse (pointer lock): the browser takes Escape to let it go, and the page never hears the key. It is the
   // menu's all the same, as in a game; the page letting the mouse go itself is not.
   var locked = false, freed = false;
@@ -1137,12 +1163,13 @@
   // Taps on what does nothing in the work: the bridge notes every tap listener the work adds, so it knows.
   var keyed = [], faking = false;
   var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), ADD = EventTarget.prototype.addEventListener;
-  // And every element that listens for a moving finger: a drag on it is the page's (owns).
-  var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet();
+  // And every element that listens for a moving finger: a drag on it is the page's (owns). `pads`: both, for where they stand (words).
+  var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet(), pads = [];
   (function() {
     var add = ADD;
     EventTarget.prototype.addEventListener = function(t, f, o) {
       if (t === "keydown" || t === "keyup") keyed.push(this);
+      if ((MOVES[t] || TAPS[t]) && this.nodeType === 1 && window.WeakRef && !heard.has(this) && !moving.has(this)) pads.push(new WeakRef(this));
       if (MOVES[t] && this !== window && this !== document) try {
         moving.add(this);
       } catch (_) {

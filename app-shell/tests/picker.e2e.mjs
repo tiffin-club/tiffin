@@ -83,6 +83,7 @@ try {
       // An app that will not open a link: the address is there to take.
       await v.getByRole('button', { name: 'Open on tiffin' }).tap();
       await until('the address', async () => (await v.locator('#out').textContent()) === works[0].url);
+      const out = await v.locator('#out').boundingBox(); if (out.y + out.height > room.y + room.height / 2) throw new Error('the address lies on the foot of the work that plays: ' + JSON.stringify(out));
       await v.getByRole('button', { name: 'Back to the covers' }).tap();
       same(await playing(v), null, 'back');
       await until('the message as low as the row', async () => (await c.said('ui/notifications/size-changed')).at(-1).height < 300);

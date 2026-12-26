@@ -105,6 +105,21 @@ export function pauseAt(pause: Rect, words: readonly Rect[]): { down: number; ov
   return { down, over: down === 0 };
 }
 
+/** The room Focus's two marks take over a game, ✕ and the one beside it: a 44 px press each. */
+export const PAIR = { w: 88, h: 44 };
+
+/**
+ * Where that pair stands over a game, whose whole foot is its own: on the top edge, as near its middle as it lies on none of the page's
+ * words and controls; else down a side, no lower than `low`; nowhere where none of it is free. It stays where it `was` while that is free.
+ */
+export function topAt(taken: readonly Rect[], room: { left: number; right: number; top: number; low: number }, was?: { x: number; y: number } | null): { x: number; y: number } | null {
+  const free = (x: number, y: number): boolean => x >= room.left && x + PAIR.w <= room.right && y >= room.top && y <= room.low && !lies({ x, y, ...PAIR }, taken);
+  if (was && free(was.x, was.y)) return was;
+  const mid = Math.round((room.left + room.right - PAIR.w) / 2);
+  for (let d = 0; mid - d >= room.left; d += 4) for (const x of [mid - d, mid + d]) if (free(x, room.top)) return { x, y: room.top };
+  for (let y = room.top + 4; y <= room.low; y += 4) for (const x of [room.left, room.right - PAIR.w]) if (free(x, y)) return { x, y };
+  return null;
+}
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {

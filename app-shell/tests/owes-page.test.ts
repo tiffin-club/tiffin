@@ -62,9 +62,9 @@ describe('the bridge tells whether the page says its own name', () => {
     const nodes = lines.map(([nodeValue, size], i) => ({ nodeValue, parentElement: { tagName: 'P', size, contains: () => false, checkVisibility: () => true }, y: i * 40 }));
     let i = 0, now: { y: number } = { y: 0 };
     runInNewContext(code, {
-      focused: false, parent, innerWidth: 390, innerHeight: 844, setTimeout: (f: () => void) => later.push(f), say: (m: never) => said.push(m),
+      focused: false, pads: [], parent, innerWidth: 390, innerHeight: 844, setTimeout: (f: () => void) => later.push(f), say: (m: never) => said.push(m),
       addEventListener: (t: string, f: (e: unknown) => void) => { if (t === 'message') on.push(f); }, getComputedStyle: (e: { size: number; sheet?: string }) => ({ fontSize: `${e.size}px`, backgroundColor: e.sheet }),
-      document: { body: {}, elementFromPoint: () => (sheet ? { contains: () => false, parentElement: null, size: 0, sheet } : null), querySelectorAll: () => [], createTreeWalker: () => { i = 0; return { nextNode: () => nodes[i++] ?? null }; }, createRange: () => ({ selectNodeContents: (n: { y: number }) => { now = n; }, getClientRects: () => [{ left: 20, top: now.y, right: 220, bottom: now.y + 24, width: 200, height: 24 }] }) },
+      document: { body: {}, elementFromPoint: () => (sheet ? { contains: () => false, parentElement: null, size: 0, sheet, getBoundingClientRect: () => ({ width: 390, height: 844 }) } : null), querySelectorAll: () => [], createTreeWalker: () => { i = 0; return { nextNode: () => nodes[i++] ?? null }; }, createRange: () => ({ selectNodeContents: (n: { y: number }) => { now = n; }, getClientRects: () => [{ left: 20, top: now.y, right: 220, bottom: now.y + 24, width: 200, height: 24 }] }) },
     });
     for (const f of on) f({ source: parent, data: { tiffin: 'named', title } });
     later[0]?.();

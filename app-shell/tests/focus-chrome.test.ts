@@ -62,7 +62,7 @@ describe('a game being played has the screen alone (owner 12-23: "작품설명�
   });
   it('while the marks are away a grip at that edge says where they come from; it takes no touch', () => {
     const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-    expect(app).toContain('games.has(page.id) && <i className="focus-grip" aria-hidden="true" />');
+    expect(app).toContain('{game && !paused && <i className="focus-grip" aria-hidden="true" />}');
     expect(css).toMatch(/\.focus-grip \{[^}]*env\(safe-area-inset-top\)[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-grip \{ opacity: \.8;/);
   });
@@ -97,7 +97,7 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   });
   it('brings it on the page\'s tap or a mouse over the page, in Focus only', () => {
     expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(m\.touch === true\); return; \}/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\) && m\.quiet !== true\) tapRef\.current\?\.\(false\); \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\) && m\.quiet !== true && !\(gameRef\.current && pairAt\.current\)\) tapRef\.current\?\.\(false\); \}/);
   });
   it('hides the rail so it takes no touch, and shows what the keyboard reaches', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail \{ opacity: 0; pointer-events: none;/);
@@ -105,7 +105,7 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   });
   // Owner 12-23: over a game no tap brought ✕, and only the system's back led out.
   it('keeps ✕ in sight and in reach, faded, so there is always a way out', () => {
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: \.5; transition:/);
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: var\(--faint-mark\); transition:/);
     expect(css).not.toMatch(/\.app\[data-chrome='off'\][^{}]*\.focus-exit[^{}]*\{[^}]*pointer-events: none/);
   });
 });

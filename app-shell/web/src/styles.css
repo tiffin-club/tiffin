@@ -18,6 +18,8 @@
   /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
   --leaf: #cfcabd;
   --leaf: #d9d5cb;
+  /* ✕ and what stands beside it while the rail is away: faint, and still 3:1 on what plays (tests/play-edge.test.ts). */
+  --faint-mark: .75;
   --umbrella: 440ms;
   --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
@@ -206,16 +208,16 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
    fades: over a game a tap brings nothing, and the way out was the system's back alone (owner 12-23: "이거 왜 나가는 게 안되냐?
    뒤로 가야지 나가지"). The page is told its box (safe.ts), so it keeps its own controls clear of it. */
 .app[data-chrome='off'] .rail { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
-.app[data-chrome='off'] .focus-exit[data-on] { opacity: .5; transition: opacity 240ms var(--ease); transition-delay: 0s; }
+.app[data-chrome='off'] .focus-exit[data-on] { opacity: var(--faint-mark); transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .rail:focus-within { opacity: 1; pointer-events: auto; }
 .app[data-chrome='off'] .focus-exit[data-on]:focus-visible { opacity: 1; }
 /* The ⋯ beside the ✕ (owner 12-23): the rail's way back where a page keeps its taps. Faint while the rail is away, gone once it is there;
    the work's place stands on the same spot, so while that is up the ⋯ is not. */
-.focus-more { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 48px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-more { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 44px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
-.focus-say { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 48px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease); }
-.app[data-chrome='off'] .focus-say:not(:focus-visible) { opacity: .5; }
-.app:has(.focus-say) .focus-more { margin-left: 48px; }
+.focus-say { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 44px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease); }
+.app[data-chrome='off'] .focus-say:not(:focus-visible) { opacity: var(--faint-mark); }
+.app:has(.focus-say) .focus-more { margin-left: 44px; }
 :is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 :is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
 :root[data-light-page] :is(.focus-more, .focus-say) i { color: #1c1c1e; }
@@ -223,9 +225,9 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
  * What may be said to the work, and how that stands (AskTalk.tsx): in words, beside the ✕ and the ⋯. While the work's place is up it
  * is the place's last row instead, for the two stand on one spot; on a wide screen there is room for both, and it never moves.
  */
-.focus-ask { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 96px); translate: 0 calc(-1 * var(--foot-up, 0px)); max-width: calc(100% - max(12px, calc(env(safe-area-inset-left) + 4px)) - 112px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-ask { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 94px); translate: 0 calc(-1 * var(--foot-up, 0px)); max-width: calc(100% - max(12px, calc(env(safe-area-inset-left) + 4px)) - 110px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .app[data-chrome='off'] .focus-ask, .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-ask { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
-.app[data-chrome='off'] .focus-ask:has([data-is='idle']):not(:has(:focus-visible)) { opacity: .5; }
+.app[data-chrome='off'] .focus-ask:has([data-is='idle']):not(:has(:focus-visible)) { opacity: var(--faint-mark); }
 .ask-say { display: flex; flex-wrap: wrap; min-width: 0; }
 .ask-say button { position: relative; isolation: isolate; min-width: 44px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: var(--fs-2); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .92); touch-action: manipulation; }
 /* What is said keeps room to be read: where the presses beside it leave less, they stand under it. */
@@ -251,7 +253,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
   .app[data-focus] .focus-ask { visibility: visible; pointer-events: auto; opacity: 1; max-width: calc(50% - 188px - 122px - 12px); }
   .place-says { display: none; }
 }
-.app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
+.app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: var(--faint-mark); visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app .focus-more[data-on]:focus-visible { opacity: 1; }
 /* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
    touch; white with a dark edge, so it shows on snow and at night. */
@@ -265,12 +267,29 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-pause[data-on] { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
 .app[data-chrome='off'] .focus-pause[data-on] { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease); transition-delay: 0s; }
 .app[data-chrome='off'] .focus-pause[data-on]:focus-visible { opacity: 1; pointer-events: auto; }
+/* Over a game (App.tsx `game`) the whole foot is the game's, and all of the app's hangs from the top edge (Pages.tsx hang): ✕ and one
+   beside it, ⋯ or, once that is pressed, the pause. While the game is in the hands they are the grip alone and take no press, so none
+   meant for the game lands on them, a second finger's neither; the hands off it, they come back out of the grip (owner 12-23: the way
+   out is always there to be found). On a ground of their own, no blur: it reads over snow and at night, and costs the game no frame. */
+.app[data-game] :is(.focus-exit, .focus-more, .focus-pause) { --from: -22px; top: env(safe-area-inset-top); bottom: auto; left: 50%; right: auto; margin-left: 0; padding-top: 4px; place-items: start center; scale: 1; translate: var(--pair-x, 0px) var(--pair-y, 0px); touch-action: manipulation; transition: opacity 200ms var(--ease), transform 240ms var(--ease), visibility 0s linear 240ms; transition-delay: 0s; }
+.app[data-game] .focus-exit { --from: 22px; margin-left: -44px; }
+.app[data-game] :is(.focus-exit, .focus-more, .focus-pause) i { width: 28px; height: 28px; background: rgba(22, 22, 24, .56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; transition: background-color 120ms var(--ease); }
+.app[data-game] :is(.focus-exit, .focus-more, .focus-pause):active i { background: rgba(22, 22, 24, .8); }
+.app[data-game] { --faint-mark: 1; }
+/* Come back under a finger already on its way to the grip, they take no press for that moment. */
+.app[data-game][data-chrome='off']:not([data-hands]) :is(.focus-exit, .focus-more) { animation: pair-in 320ms; }
+@keyframes pair-in { from, to { pointer-events: none; } }
+.app[data-game][data-chrome='off'][data-hands] :is(.focus-exit, .focus-more)[data-on]:not(:focus-visible), .app[data-game][data-pair-over]:not([data-called]) :is(.focus-exit, .focus-more, .focus-pause)[data-on]:not(:focus-visible), .app[data-game][data-pair-over][data-chrome='off'] :is(.focus-exit, .focus-more)[data-on]:not(:focus-visible) { opacity: 0; pointer-events: none; transform: translateX(var(--from)) scale(.3); }
+.app[data-game][data-chrome='off']:not([data-hands], [data-pair-over]) .focus-grip { opacity: 0; scale: .3 1; }
+/* What stood at the foot in words is the last row of the work's place here, whatever the screen's width, and comes when it is called. */
+.app[data-game] :is(.focus-ask, .focus-say) { display: none; }
+.app[data-game][data-hands] .pages .edge { pointer-events: none; }
 .phone-lit { position: absolute; z-index: 11; translate: 0 var(--pause-down, 0px); top: calc(env(safe-area-inset-top) + 12px); right: calc(max(14px, calc(env(safe-area-inset-right) + 6px)) + 44px); display: flex; transition: translate 240ms var(--ease); animation: lit-in 200ms var(--ease) backwards; }
 .phone-lit button { width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; }
 .phone-lit i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: #fff; color: #1c1c1e; box-shadow: 0 0 0 .5px rgba(28, 28, 30, .16), 0 6px 24px rgba(0, 0, 0, .2); }
 :root[data-light-page] .phone-lit i { background: #1c1c1e; color: #fff; }
 /* It stays when the marks go, and takes the pause's place at the edge. */
-.app[data-chrome='off'] .phone-lit { translate: 44px var(--pause-down, 0px); }
+.app[data-chrome='off'] .phone-lit, .app[data-game] .phone-lit { translate: 44px var(--pause-down, 0px); }
 @keyframes lit-in { from { opacity: 0; } }
 .phone-ask { outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
@@ -338,6 +357,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-chrome='off'] .place { opacity: 0; pointer-events: none; transition-duration: 240ms; }
 .app[data-chrome='off'] .place:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .app[data-focus]:not([data-chrome='off']) .rail { transition: opacity 160ms var(--ease); }
+/* Over a game it hangs under ✕ from the top edge, with the rail beside it. As the game opens it only says what the game is: no press lands on it until it is called. */
+.app[data-game] .place { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; }
+.app[data-game] .place-says { display: block; }
+.app[data-game]:not([data-called]) .place:not(:has(:focus-visible)) { pointer-events: none; }
 @keyframes playing { 0% { scale: 1; } 35% { scale: 1.18; } 100% { scale: 1; } }
 /* The foot, one line of 44 over the page (spec 12-16 ④: the page runs under the whole screen; the app's marks float over it).
    The line of pages (#569): a sweep along it, the arrows at its ends and each dot turn the page the way a key does (Rail.tsx
@@ -643,6 +666,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
   .focus-exit, .focus-more, .focus-say, .focus-ask, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
+  .app[data-game] :is(.focus-exit, .focus-more, .focus-pause) { transition: opacity 120ms linear; transform: none !important; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -1429,6 +1453,17 @@ body[data-player-full] { overflow: hidden; }
 @keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
 @media (min-width: 720px) { .rail { right: 16px; padding: 4px 0; border-radius: var(--r-l); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); } .rail button[data-bare] { margin-bottom: 4px; } }
 @media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }
+/* Over a game: from the top edge down, on a ground of its own, once it is called; on a phone on its side, across. */
+.app[data-game] .rail { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; padding: 0; border-radius: var(--r-l); background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+.app[data-game] .rail :is(button, span) { color: #fff; }
+.app[data-game] .rail button[data-bare] { margin-bottom: 0; }
+.app[data-game] .rail span:empty { display: none; }
+.app[data-game]:not([data-called]) .rail:not(:focus-within) { opacity: 0; pointer-events: none; }
+@media (max-height: 480px) {
+  .app[data-game] .rail { flex-direction: row; }
+  .app[data-game] .rail span { padding-right: 12px; }
+  .app[data-game] .place { right: auto; width: clamp(160px, 100% - 464px, 380px); }
+}
 /* The Lounge and the Profile are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
    and the face shown lie flat, since WebKit paints no page in a face turned in 3D. */
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
