@@ -165,6 +165,16 @@ describe('said to someone else’s work', () => {
     await w.ben.ai('find_capabilities', { about: 'snow' });
     expect((await w.on(w.ana, id)).beside).toHaveLength(1);
   });
+  it('is not kept up by a card left open in its chat: what the card asks by itself is no word from the AI', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), own = await w.put(w.ben, 'Snow globe'), said = await w.say(w.ben, seen, 'Snow');
+    await w.ben.ai('take_ask', { id: said.id });
+    w.raw.prepare('UPDATE asks SET heard_at = heard_at - ?').run(QUIET_MS + 1);
+    const steps = (): unknown => w.raw.prepare("SELECT app_id, step, n FROM app_steps WHERE person_id = 'Ben' ORDER BY app_id, step").all(), before = steps();
+    expect((await w.ben.ai('open_page', { page: own })).isError).toBeUndefined();
+    await w.ben.ai('page_action', { page: own, set: { won: 1 } });
+    expect((await w.on(w.ana, id)).beside).toEqual([]);
+    expect(steps()).toEqual(before);
+  });
 });
 
 describe('an ask', () => {

@@ -1060,6 +1060,8 @@ async function readVersion(env: McpEnv & { DB: D1Database; R2: R2Bucket }, row: 
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
 
+/** The card's own (card.ts): called by what plays in a message, not by the AI. */
+const CARD_TOOLS = new Set(['open_page', 'page_action']);
 /** The tools an app is given here. */
 const listed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself({ ...t, description: whereSaid(env, t.description) }) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
 /** That list, in a word: how many, and a mark that changes when it does, so a kept old one is told from today's (doctor.ts). */
@@ -1364,14 +1366,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
   const told = async (m: Rpc): Promise<unknown | null> => {
-    if (m.method === 'tools/call') await heardFrom(env.DB!, who.person, app);
+    // What a card asks by itself, while it stands open in a message, says nothing of the AI beside it: it has not called.
+    const card = m.method === 'tools/call' && CARD_TOOLS.has(String(m.params?.name));
+    if (m.method === 'tools/call' && !card) await heardFrom(env.DB!, who.person, app);
     const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') { await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); await missed(env, who, m.params, undefined); } throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
     // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
     if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());
     if (m.method === 'tools/list') await step('list', await listStamp(env));
     if (m.method === 'events/list' && out?.result) await step('events');
-    if (m.method === 'tools/call') await (out?.error || out?.result?.isError ? step('bad', lacks.has(m) ? 'scope:' + lacks.get(m) : /^[a-z_]{1,40}$/.test(String(m.params?.name)) ? String(m.params?.name) : 'an unknown tool') : step('done', String(m.params?.name)));
+    if (m.method === 'tools/call' && !card) await (out?.error || out?.result?.isError ? step('bad', lacks.has(m) ? 'scope:' + lacks.get(m) : /^[a-z_]{1,40}$/.test(String(m.params?.name)) ? String(m.params?.name) : 'an unknown tool') : step('done', String(m.params?.name)));
     if (m.method === 'tools/call') await missed(env, who, m.params, out as Parameters<typeof missed>[3], lacks.get(m));
     if (notice && m.method === 'tools/call' && TOLD_IN.has(m.params?.name) && Array.isArray(out?.result?.content)) out.result.content.push({ type: 'text', text: notice.fact });
     return out;
