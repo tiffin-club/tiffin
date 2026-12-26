@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
 import { tellAsk } from '../src/connector/events.js';
+import { connector } from '../src/connector/routes.js';
+import { team } from '../src/connector/team.js';
 import { waitFor } from '../src/connector/wait.js';
 import { mcp } from '../src/connector/mcp.js';
 import { connected, switchApp } from '../src/connector/oauth.js';
@@ -328,5 +330,31 @@ describe('an app with no address of its own waits', () => {
     writeFileSync(join(dir, 'curl'), `#!/bin/sh\nn=$(cat ${dir}/n 2>/dev/null || echo 0); echo $((n+1)) > ${dir}/n\ncase $n in 0) printf '\\n204';; 1) printf '\\n000'; exit 7;; 2) printf 'oops\\n502';; *) printf 'They said "Snow"\\n200';; esac\n`, { mode: 0o755 });
     writeFileSync(join(dir, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
     for (const sh of ['bash', 'sh']) { rmSync(join(dir, 'n'), { force: true }); expect(execFileSync(sh, ['-c', line], { env: { PATH: `${dir}:/usr/bin:/bin` }, timeout: 5000 }).toString()).toBe('They said "Snow"\n'); expect(readFileSync(join(dir, 'n'), 'utf8').trim()).toBe('4'); }
+  });
+});
+
+describe('what is known of each AI of theirs', () => {
+  const of = async (w: Awaited<ReturnType<typeof world>>, name = 'Claude') => (await team(w.db, 'Ana', '')).find((x) => x.name === name)!;
+
+  it('says it is at work only once it took what they said, on which work, and until it is not heard from', async () => {
+    const w = await world(), k = await w.say('Snow');
+    expect((await of(w)).doing).toBeUndefined();
+    await w.ai('take_ask', { id: k.id }, 'Claude');
+    expect((await of(w)).doing).toEqual([{ ask: k.id, page: w.page, as: w.page, title: 'Paper boats', words: 'Snow', since: expect.any(Number) }]);
+    expect((await of(w, 'ChatGPT')).doing).toBeUndefined();
+    w.raw.prepare('UPDATE asks SET heard_at = ?').run(Date.now() - QUIET_MS); expect((await of(w)).doing).toBeUndefined();
+  });
+
+  it('says the last it put up, of what is still there, in its own words', async () => {
+    const w = await world(), k = await w.say('Snow');
+    expect((await of(w)).did).toBeUndefined(); expect((await of(w, 'ChatGPT')).did).toMatchObject({ page: w.page, title: 'Paper boats' });
+    await w.ai('take_ask', { id: k.id }, 'Claude'); await w.ai('update_page', { id: w.page, ask: k.id, html: floorPage('<p>boats in snow</p>'), change_description: 'It snows on the sea' }, 'Claude');
+    expect(await of(w)).toMatchObject({ did: { page: w.page, title: 'Paper boats', said: 'It snows on the sea', at: expect.any(Number) } }); expect((await of(w)).doing).toBeUndefined();
+    w.raw.prepare('UPDATE pages SET deleted_at = 1 WHERE id = ?').run(w.page); expect((await of(w)).did).toBeUndefined();
+  });
+
+  it('is what the app is told of them, and of someone signed out nothing', async () => {
+    const w = await world(), at = async (cookie: string) => (await (await connector(new Request(ORIGIN + '/api/connectors', { headers: { cookie } }), w.env as never))!.json() as { apps: { name: string; did?: object }[] }).apps;
+    expect((await at('tf_sess=cookie-of-Ana-123456')).find((a) => a.name === 'ChatGPT')!.did).toBeDefined(); expect(await at('')).toEqual([]);
   });
 });
