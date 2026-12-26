@@ -11,6 +11,7 @@ import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION, SKILLS } from '../src/connector/tools.js';
 import { DESIGN, EFFECTS, LOOKS } from '../src/connector/design.js';
 import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
+import { CRAFT_LINE } from '../src/connector/craft.js';
 import { CHANGE, CHANGE_MOVES } from '../src/connector/change.js';
 import { FRAME } from '../src/connector/frame.js';
 import { SCROLL, SCROLL_MOVES } from '../src/connector/scroll.js';
@@ -165,6 +166,8 @@ describe('find_capabilities', () => {
       expect(new URL(u).protocol).toBe('https:');
       expect(kindOf('a.' + u.split('.').pop()), u).toMatch(/^audio\/(mp4|mpeg)$/);
     }
+    // What every answer says of craft leads to the recorded instrument, and so does the first recipe for sound.
+    expect(CRAFT_LINE).toMatch(/recorded piano/); expect(SOUNDS.made_as_it_plays).toMatch(/sound-instrument/);
     // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
     for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.scores, SOUNDS.search]) expect(x.license).not.toBe('');
     for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);

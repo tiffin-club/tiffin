@@ -151,7 +151,7 @@
     "References: your own web search, find_in_lounge, and the recipe design-refs. Gives: what the subject's best pages do, in your words.",
     "Plan: one subject, one moment, one thing a finger does. find_capabilities with kind reading and data says where its facts are.",
     "Design: the recipe looks for the name of a look; one typeface pair, one accent, one signature movement.",
-    "Code: one html file is enough for type, SVG, canvas, WebGL, three.js and sound made in the page. Claude Code, Codex or Antigravity build where a page needs a bundler or many files; the built folder goes up as one zip.",
+    "Code: one html file is enough for type, SVG, canvas, WebGL, three.js and sound. Claude Code, Codex or Antigravity build where a page needs a bundler or many files; the built folder goes up as one zip.",
     "Pictures: real ones by find_capabilities with kind pictures; drawn ones from your own image tool, sent as the page's own files.",
     "Film and 3D: Blender on your machine or a rented GPU (Colab) for what a phone cannot draw live, sent as an .mp4 or a .glb.",
     "Going up: play it at 390 by 844 first, then publish_page. The answer gives one link."
@@ -233,7 +233,7 @@
    "offlineSafe": true,
    "threeCompat": "does not use three.js",
    "bundleBudgetKb": 4,
-   "whenToUse": "a loop, a beat, an instrument or anything on the screen that keeps time with sound",
+   "whenToUse": "notes that start on time and a screen that keeps time with them: a piece, a beat, a take",
    "avoidWhen": "the sound is a recording of a real thing: kind sound says where those come from",
    "sourceUrl": "https://github.com/googlecreativelab/agent-skills/tree/main/gemjam/skills/web-audio-synth-transport",
    "code": [
