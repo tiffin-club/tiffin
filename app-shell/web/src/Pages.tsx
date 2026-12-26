@@ -526,7 +526,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
   useEffect(() => { tell({ tiffin: 'pause', on: covered }); }, [covered, at]);
   useEffect(() => { tell({ tiffin: 'still', on: paused && !looked }); }, [paused, looked, at]);
-  // The band under the status bar starts from the page's own colour, so it reads as the page running to the top; the bridge's tone refines it.
+  // The ground behind the page starts from the page's own colour; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
 
   /** A drag or a release, from the page's bridge: the leaf follows the finger, the stage goes sideways with it, or the page slides. */

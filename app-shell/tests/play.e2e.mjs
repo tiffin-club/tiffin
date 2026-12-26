@@ -325,7 +325,7 @@ try {
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
-  //    real bottom edge, and only a flat band in the colour of what is on top lies under the status bar.
+  //    real bottom edge, and only a flat band in the app's own colour lies under the status bar, whatever plays.
   const SCREEN = 874, REPORTED = 812;
   const home = await browser.newContext({ viewport: { width: 402, height: REPORTED }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await fixtures(home);
@@ -333,7 +333,7 @@ try {
   await ph.addInitScript((h) => {
     Object.defineProperty(navigator, 'standalone', { get: () => true });
     Object.defineProperty(screen, 'height', { get: () => h }); Object.defineProperty(screen, 'width', { get: () => 402 });
-    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:62px!important}'; document.head.append(s); });
+    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:82px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
   await ph.locator(CARD).waitFor(); await ph.waitForTimeout(400);
@@ -343,15 +343,18 @@ try {
   const strip = await ph.locator('.face[data-face="lounge"] .strip').boundingBox();
   if (Math.abs(strip.y + strip.height - SCREEN) > 1) fail(`the strip stops short of the bottom edge (${SCREEN - (strip.y + strip.height)} pt)`);
   if (await ph.evaluate(() => window.scrollY) !== 0) fail('the home-screen page scrolled');
-  const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.height, w: r.width, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
-  // In the Lounge the band is the app's own ground; in Focus it takes the page's own colour (the fixtures' #36414F).
+  const band = () => ph.evaluate(() => { const s = document.querySelector('.status-strip'), r = s.getBoundingClientRect(); return { h: r.bottom - 8, w: r.width, theme: document.querySelector('meta[name="theme-color"]').content, bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor }; });
+  // The band ends where the page begins (its last 8 px are for Safari to find, and masked), and is the app's own ground in
+  // the Lounge and in Focus, over a page that says it is #36414F: the same for the browser's bar.
   const b0 = await band();
-  if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg === 'rgb(54, 65, 79)') fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
+  if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg !== 'rgb(15, 15, 16)' || b0.theme !== b0.bg) fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
   await reel(ph); await fills(ph, 'on the home screen, in the reel,'); await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   await fills(ph, 'on the home screen, in Focus,');
   const b1 = await band();
-  if (b1.bg !== b1.page || b1.bg !== 'rgb(54, 65, 79)') fail('in Focus the band is not the page colour: ' + JSON.stringify(b1));
+  const behind = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
+  if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
+  if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(behind)) fail('the ground behind the page is not its colour: ' + behind);
   await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();

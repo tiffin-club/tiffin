@@ -207,19 +207,18 @@ export function App(): JSX.Element {
   const [over, setOver] = useState(false), mayTalkNow = useRef(false), sayNow = useRef<() => void>(() => undefined);
   useViewportHeal();
   const panel = usePosture();
-  // The browser's bar follows body's colour (top.ts): repainted when html's --tone, a curtain, the player or the profile changes it.
+  // The browser's bar follows body's colour (top.ts): repainted when the look, the tone chosen for it or a curtain changes it, never by the page that plays.
   useEffect(() => {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
     const o = new MutationObserver(paint);
-    o.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-player-open', 'data-profile', 'data-maker'] });
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tone'] });
+    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain'] });
     paint();
     return () => o.disconnect();
   }, []);
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
-  useEffect(() => { document.body.toggleAttribute('data-profile', Boolean(profile)); }, [profile]);
-  // The page playing says its colour at the top (bridge, tone): the band under the status bar takes it (Campsite tone.ts, owner 12-01 and 12-09).
+  // The page playing says its colour at the top (bridge, tone): the ground behind it takes it, and what lies over it turns dark on a light one. The top layer does not.
   const tone = useCallback((c: string) => {
     if (!isSolid(c)) return;
     document.documentElement.style.setProperty('--tone', c);
@@ -271,7 +270,6 @@ export function App(): JSX.Element {
   if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
   const [maker, setMaker] = useState<string | null>(null);
-  useEffect(() => { document.body.toggleAttribute('data-maker', Boolean(maker)); }, [maker]);
   // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
   const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
   useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);
@@ -852,7 +850,7 @@ export function App(): JSX.Element {
   const reeling = reel !== null && tab === 'lounge' && !closed && endlessMags.length > 0, reelWork = reeling ? endlessMags.find((m) => m.key === reel) : undefined;
   useEffect(() => { if (reeling) return backCloses(() => setReel(null)); }, [reeling]);
   outOfReel.current = () => { if (!reeling || focus || profile || railUp || sheet.current) return false; setReel(null); return true; };
-  // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus, or in the reel (InPlace.tsx), gives the band its colour.
+  // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus, or in the reel (InPlace.tsx), gives the ground behind it its colour.
   const showing = focus || reeling;
   useEffect(() => {
     const r = document.documentElement;
