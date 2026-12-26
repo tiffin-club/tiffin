@@ -1,4 +1,4 @@
-// Two works put together (CONTEXT.md Ask, src/ask/second.ts): a card with a plus in the line, the works one could mean over it, one press and
+// Two works put together (CONTEXT.md Ask, src/ask/second.ts): a plus in the line, the works one could mean over it, one press and
 // it lies on the corner of the work, one more and an AI of theirs has the two. In a real browser on the real worker (tests/two.mjs).
 //   vite build && node tests/ask-second.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until, work } from './two.mjs';
@@ -13,7 +13,7 @@ try {
 
   // ---- What one has just seen comes first; one press and it is on the work.
   await ana.play(ids['Night harbour']); await ana.play(boats); await ana.open(); await plus.waitFor(); const at = await plus.boundingBox();
-  check(at.width >= 40 && at.height >= 44, 'beside the mark of the AI, a card with a plus ' + JSON.stringify(at)); await ana.shot('1-line');
+  check(at.width >= 44 && at.height >= 44, 'beside the mark of the AI, a plus, with no empty frame round it to be filled ' + JSON.stringify(at)); await ana.shot('1-line');
   await plus.click(); await until(async () => (await names()).length === 3, 'the works'); check((await names())[0] === 'Night harbour', 'what they had on the stage before it is first'); check(!(await names()).includes('Paper boats'), 'the others of theirs are there as cards, and not the one that plays: ' + await names()); await ana.shot('2-works');
   await ana.over.getByRole('button', { name: 'Put “Night harbour” with it' }).click(); const card = ana.over.getByRole('button', { name: 'Take “Night harbour” off' }); await card.waitFor(); await ana.shot('3-on-it');
   const lies = await app.evaluate(() => { const c = document.querySelector('.second').getBoundingClientRect(), s = document.querySelector('.scene > .stage').getBoundingClientRect(), l = document.querySelector('.saying-line').getBoundingClientRect(); return { over: c.left < s.right && c.right > s.left && c.top > s.top + s.height / 2 && c.top < s.bottom, clear: c.bottom <= l.top, in: c.right <= innerWidth }; });
