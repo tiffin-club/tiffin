@@ -213,9 +213,13 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 /* The ⋯ beside the ✕ (owner 12-23): the rail's way back where a page keeps its taps. Faint while the rail is away, gone once it is there;
    the work's place stands on the same spot, so while that is up the ⋯ is not. */
 .focus-more { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 48px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
-.focus-more i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-.focus-more i svg { width: 18px; height: 18px; }
-:root[data-light-page] .focus-more i { color: #1c1c1e; }
+/* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
+.focus-say { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 48px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease); }
+.app[data-chrome='off'] .focus-say:not(:focus-visible) { opacity: .5; }
+.app:has(.focus-say) .focus-more { margin-left: 48px; }
+:is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
+:is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
+:root[data-light-page] :is(.focus-more, .focus-say) i { color: #1c1c1e; }
 .app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app .focus-more[data-on]:focus-visible { opacity: 1; }
 /* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
@@ -241,7 +245,7 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
 .phone-ask b { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
-:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause, .focus-more) { opacity: 0 !important; pointer-events: none !important; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: words over the work as it stands, dimmed and never blurred, for it is still what is looked at. The row chosen is
    told by its mark and its white; the rows stand in the thumb's half of a phone. */
 .pause { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24vh 24px max(24px, var(--safe-bottom)); background: rgba(0, 0, 0, .72); color: #fff; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; animation: fade 160ms var(--ease); }
@@ -585,7 +589,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
   .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
-  .focus-more { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 48px); }
+  :is(.focus-more, .focus-say) { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 48px); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
@@ -594,7 +598,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .focus-more, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
+  .focus-exit, .focus-more, .focus-say, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -813,7 +817,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row:hover { background: rgb(var(--ink) / .06); }
 .more-veil { background: transparent; animation: none; }
 /* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
-:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit, :root:has(.more-menu) .focus-more { opacity: 0; pointer-events: none; }
+:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit, :root:has(.more-menu) :is(.focus-more, .focus-say) { opacity: 0; pointer-events: none; }
 /* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
 .more-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
 .more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: var(--fs-3); line-height: 22px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
@@ -1679,7 +1683,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .focus-exit, .focus-more, .focus-grip) { opacity: 0; pointer-events: none; }
+.scene[data-under] :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-grip) { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
 .st-how { margin: -12px 0 4px; text-align: center; font-size: var(--fs-3); line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
@@ -1708,8 +1712,15 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-ask .hermes-mark { flex: none; }
 .st-ask button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .st-ask button i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-s); background: var(--t1); color: var(--on-t1); }
+/* Hearing: the words as they come, the last three lines of them, and the voice beside them. */
+.st-ask[data-hearing] { height: auto; min-height: 48px; padding: 2px 4px; gap: 4px; }
+.st-ask[data-hearing] p { flex: 1; min-width: 0; max-height: 72px; margin: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; font-size: var(--fs-4); line-height: 24px; overflow-wrap: anywhere; }
+.st-ask button:disabled { opacity: .4; }
+.st-wave { --level: 0; flex: none; height: 24px; display: flex; align-items: center; gap: 4px; }
+.st-wave b { width: 2px; height: 24px; background: currentColor; transform: scaleY(calc(.16 + .84 * var(--level) * var(--at, 1))); transition: transform 120ms var(--ease); }
+.st-wave b:nth-child(odd) { --at: .56; }
 @keyframes st-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .st-talk li { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-talk li { animation: none; } .st-wave b { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .pages iframe[data-coming] { transition: none; } }
 
 /* The line of a work (LineView.tsx): the step chosen, large, over every step joined the way it was made. In Details it is at rest, whole a button. */
