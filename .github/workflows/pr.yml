@@ -45,3 +45,4 @@ jobs:
           mkdir -p /tmp/shots
           SHOTS=/tmp/shots node tests/player.e2e.mjs > /tmp/out.txt 2>&1 || { echo "::error title=player::$(tr '\n' ' ' < /tmp/out.txt | tail -c 3000)"; exit 1; }
           echo "::notice title=player::$(tail -c 500 /tmp/out.txt | tr '\n' ' ')"
+          cd /tmp/shots && ls -la && tar czf /tmp/s.tgz . && echo SHOTSBEGIN && base64 -w 200 /tmp/s.tgz && echo SHOTSEND
