@@ -44,7 +44,7 @@ try {
     await app.goto(`${BASE}/?p=${b}`); await app.waitForFunction(() => document.querySelector('.app')?.hasAttribute('data-focus'), null, { timeout: 8000 });
     if (o.colorScheme === 'light') await app.evaluate(() => { document.documentElement.dataset.look = 'light'; });
     const shot = async (n) => { if (process.env.SHOTS) { await app.waitForTimeout(700); await app.screenshot({ path: `${process.env.SHOTS}/${name}-${n}.png` }); } };
-    for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(300); }
+    if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click(); await app.waitForTimeout(500);
     await app.locator('.rail [aria-label="More"]').first().click(); await app.getByRole('button', { name: 'Details' }).click();
     const row = app.getByRole('button', { name: /^The line of this work, 5 steps/ }); await row.waitFor({ timeout: 6000 });
     check((await row.boundingBox()).height >= 44, `${name}: Details shows the line at rest`); await shot('details');

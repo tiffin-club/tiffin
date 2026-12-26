@@ -54,7 +54,7 @@ const place = (p: object, more: object = {}): string => renderToStaticMarkup(cre
 describe('the foot of Focus says it', () => {
   it('its name, its line and its maker, also for a link to a work with nothing beside it', () => {
     const h = place({ subtitle: 'Fold it.', maker: { name: 'Kiwon', picture: '' } });
-    expect(h).toMatch(/<b>One sheet<\/b><p>Fold it\.<\/p>/);
+    expect(h).toMatch(/<b>One sheet<\/b>[\s\S]*<p class="place-say">Fold it\.<\/p>/);
     expect(h).toMatch(/<button class="place-maker tap"[^>]*>@Kiwon<\/button>/);
     expect(h).not.toMatch(/place-way/);
   });
@@ -62,12 +62,12 @@ describe('the foot of Focus says it', () => {
     expect(place({}).match(/One sheet/g)).toHaveLength(1);
     expect(place({}, { at: 1, n: 4 })).toMatch(/<b>One sheet<\/b><span><span>2\/4<\/span><\/span>/);
     expect(place({ tiffin: 'Paper' })).toMatch(/<em>Paper<\/em>/);
-    expect(place({ maker: { name: 'Kiwon', picture: '' } })).not.toMatch(/<p>/);
+    expect(place({ maker: { name: 'Kiwon', picture: '' } })).not.toMatch(/place-say/);
   });
   it('is counted from when the work is there to be seen, and waits for a tap the first time a link brings someone', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
     expect(app).toMatch(/\{focus && page && !closed && <Place page=\{[^\n]*?toldOf\(page\)\}/);
   });
 });

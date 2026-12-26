@@ -1,5 +1,5 @@
-// What an AI of a person's noticed in their page (web/src/AskLine.tsx Pins, src/ask/notice.ts): its mark stands on the work where it was
-// seen, and nothing of the work changes until its person presses it and says it. On a phone and at a desk, in a real browser on the real
+// What an AI of a person's noticed in their page (web/src/AskLine.tsx Pins, src/ask/notice.ts): a dot on the ⋯ tells of it, and nothing lies on
+// the work until it is set back; there its mark stands where it was seen, and nothing of the work changes until its person presses it and says it. On a phone and at a desk, in a real browser on the real
 // worker (tests/two.mjs).
 //   vite build && node tests/notice.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until } from './two.mjs';
@@ -13,38 +13,42 @@ try {
     const size = p.app.viewportSize(), at = size.width >= 720 ? 'a desk' : 'a phone'; connect(p);
     const page = await put(p, 'Tide this week', tide()), who = `(SELECT id FROM people WHERE email = '${p.email}')`;
     sql(`INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${p.name}-2', 'refresh', id, 'c_2', ${Date.now() + 3_600_000} FROM people WHERE email = '${p.email}'; DELETE FROM page_checks WHERE page_id = '${page}';`);
-    await p.play(page); await until(p.row, 'their AIs'); await p.shot('0-before');
-    const pins = () => p.app.evaluate(() => [...document.querySelectorAll('.pin')].map((e) => { const b = e.getBoundingClientRect(); return { is: e.getAttribute('aria-label'), x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; })), frame = () => p.app.frames().find((f) => f.url().includes(`/play/${page}`));
-    check((await pins()).length === 0, `${at}: nothing noticed, no pin`);
+    await p.play(page); await p.back(); await until(p.way, 'their AIs'); await p.shot('0-before');
+    const pins = () => p.app.evaluate(() => [...document.querySelectorAll('.pin')].map((e) => { const b = e.getBoundingClientRect(); return { is: e.getAttribute('aria-label'), x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; })), told = () => p.app.locator('.focus-more[data-news]').count(), frame = () => p.app.frames().find((f) => f.url().includes(`/play/${page}`));
+    check((await pins()).length === 0 && !(await told()), `${at}: nothing noticed, no pin`);
     // Where the wrong bar is on this very screen, as the AI that played it saw it.
     const thu = await frame().evaluate(() => { const b = document.getElementById('Thu').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + 40) }; });
     const was = await p.j(`/api/pages/${page}/asks`), out = await p.ai('notice_page', { id: `${page}@1`, words: 'Thursday is 1.9 m, not 2.9', ...thu, ...size }); check(/Nothing of the page has changed/.test(out), `${at}: ${out}`);
     // ChatGPT's, of the whole page: no point, so no pin.
     sql(`INSERT INTO noticed (page_id, app, words, seen, at) SELECT id, 'ChatGPT', 'Show the wind too', CAST(updated_at AS TEXT), 2 FROM pages WHERE id = '${page}';`);
-    await p.play(page); const [pin, ...more] = await until(async () => { const x = await pins(); return x.length && x; }, 'the pin');
-    check(pin.is === 'Claude noticed: Thursday is 1.9 m, not 2.9' && !more.length && Math.abs(pin.x - thu.x) <= 1 && Math.abs(pin.y - thu.y) <= 1 && pin.w === 44 && pin.h === 44, `${at}: it stands on the bar it is about: ${JSON.stringify(pin)}`);
-    const row = await until(async () => { const r = await p.row(); return r?.some((a) => /noticed/.test(a.is)) && r; }, 'the row'); check(row.some((a) => a.is === 'ChatGPT, waits to be opened, noticed: Show the wind too'), `${at}: and each face says that its AI noticed something: ${row.map((a) => a.is).join(' | ')}`);
+    await p.play(page); await until(told, 'the dot on the ⋯'); check((await pins()).length === 0, `${at}: a dot on the ⋯ tells of it, and nothing lies on the work`); await p.shot('1-told');
+    // Set back, the point is where the work now draws it.
+    await p.back(); await p.app.waitForFunction(() => document.querySelector('.stage').getAnimations().length === 0); const spot = await p.app.evaluate(({ x, y }) => { const e = document.querySelector('.stage'), b = e.getBoundingClientRect(), s = b.width / e.offsetWidth; return { x: b.left + x * s, y: b.top + y * s }; }, thu);
+    const [pin, ...more] = await until(async () => { const x = await pins(); return x.length && x; }, 'the pin');
+    check(pin.is === 'Claude noticed: Thursday is 1.9 m, not 2.9' && !more.length && Math.abs(pin.x - spot.x) <= 1 && Math.abs(pin.y - spot.y) <= 1 && Math.abs(pin.w - 44) < .5 && Math.abs(pin.h - 44) < .5, `${at}: it stands on the bar it is about: ${JSON.stringify(pin)}`);
+    check((await p.way())?.is.endsWith('Claude noticed: Thursday is 1.9 m, not 2.9. ChatGPT noticed: Show the wind too'), `${at}: and the line tells of both: ${(await p.way())?.is}`);
     check((await p.j(`/api/pages/${page}/asks`)).mine.length === was.mine.length && await frame().evaluate(() => document.querySelectorAll('li')[3].textContent) === 'Thu2.9 m', `${at}: the page is as it was, and nothing was asked of it`); await p.shot('1-pin');
     // Pressed, the line is up to that AI with its words in it: not said yet.
     await p.app.locator('.pin').click(); await p.line.waitFor(); await p.app.waitForTimeout(300);
     check(await p.line.inputValue() === 'Thursday is 1.9 m, not 2.9' && await p.line.getAttribute('placeholder') === 'Change it with Claude' && (await p.j(`/api/pages/${page}/asks`)).mine.length === 0, `${at}: a press on it brings its words to the line, said to no one yet`);
     check((await pins()).length === 1, `${at}: and the pin stays, to show what they are about`); await p.shot('2-line');
     const chips = () => p.over.locator('.saying-chip').allTextContents(); check((await chips()).join() === 'Hide', `${at}: its words are not there twice: ${await chips()}`);
+    check(await p.over.locator('.ai').first().getAttribute('aria-label') === 'ChatGPT, waits to be opened, noticed: Show the wind too', `${at}: the other's face says that it noticed something`);
     await p.over.getByRole('button', { name: /^ChatGPT/ }).click(); check((await chips()).join('|') === 'Show the wind too|Hide' && (await pins()).length === 0, `${at}: turned to the other, what that one noticed is there: ${await chips()}`); await p.shot('3-other');
     // Hidden, it is gone, and does not come back in other words.
     await p.over.getByRole('button', { name: 'Hide what ChatGPT noticed' }).click(); await until(async () => !(await chips()).length, 'hidden'); check((await p.j(`/api/pages/${page}/asks`)).noticed.length === 1, `${at}: hidden, it is gone`);
     await p.app.keyboard.press('Escape'); await p.over.waitFor({ state: 'detached' });
     // The page moved under it: a pin there would point at something else.
-    if (at === 'a phone') { await frame().evaluate(() => { document.body.style.minHeight = '200vh'; scrollTo(0, 120); }); await until(async () => !(await pins()).length, 'scrolled, the pin gone'); check((await p.row()).some((a) => /noticed/.test(a.is)), `${at}: scrolled, the pin is gone and the mark on the face stays`); await p.play(page); await until(async () => (await pins()).length, 'opened again, it is back'); }
+    if (at === 'a phone') { await p.whole(); await frame().evaluate(() => { document.body.style.minHeight = '200vh'; scrollTo(0, 120); }); await p.app.waitForTimeout(300); await p.back(); await p.app.waitForTimeout(300); check((await pins()).length === 0 && /noticed/.test((await p.way()).is), `${at}: scrolled, the pin is gone and the line still tells`); await p.play(page); await p.back(); await until(async () => (await pins()).length, 'opened again, it is back'); }
     // A still press on it is no move of the page; one on a control of its own is.
     const press = (x, y) => (at === 'a phone' ? p.app.touchscreen.tap(x, y) : p.app.mouse.click(x, y)), way = await frame().evaluate(() => { const b = document.createElement('button'); b.textContent = 'In feet'; b.style.cssText = 'position:fixed;top:12px;right:12px;width:96px;height:44px'; b.onclick = () => { document.querySelector('.b').style.height = '20vh'; }; document.body.append(b); const r = b.getBoundingClientRect(); return { x: r.left + 48, y: r.top + 22 }; });
-    await press(40, 40); await p.app.waitForTimeout(900); check((await pins()).length === 1, `${at}: a still press on the page leaves it there`);
-    await press(way.x, way.y); await until(async () => !(await pins()).length, 'a control of the page pressed'); check(true, `${at}: a press on the page's own control, and it is gone`); await p.play(page); await until(async () => (await pins()).length, 'opened again, it is back');
+    await p.whole(); await press(40, 40); await p.app.waitForTimeout(900); check((await pins()).length === 1, `${at}: a still press on the page sets it back, with the pin there`);
+    await p.whole(); await press(way.x, way.y); await p.app.waitForTimeout(900); await p.back(); check((await pins()).length === 0, `${at}: a press on the page's own control, and it is gone`); await p.play(page); await p.back(); await until(async () => (await pins()).length, 'opened again, it is back');
     // On another size of screen the page is laid out otherwise: no pin, and its words are still on the line.
-    await p.app.setViewportSize({ width: size.width, height: Math.round(size.height * .7) }); await until(async () => !(await pins()).length, 'no pin on another screen'); await p.open('Claude'); check((await chips()).join('|') === 'Thursday is 1.9 m, not 2.9|Hide', `${at}: on another size of screen, its words are on the line: ${await chips()}`); await p.shot('4-short');
-    await p.app.keyboard.press('Escape'); await p.over.waitFor({ state: 'detached' }); await p.app.setViewportSize(size); await until(async () => (await pins()).length, 'back on its own size');
+    await p.app.setViewportSize({ width: size.width, height: Math.round(size.height * .7) }); await p.back(); await until(async () => !(await pins()).length, 'no pin on another screen'); await p.open('Claude'); check((await chips()).join('|') === 'Thursday is 1.9 m, not 2.9|Hide', `${at}: on another size of screen, its words are on the line: ${await chips()}`); await p.shot('4-short');
+    await p.app.keyboard.press('Escape'); await p.over.waitFor({ state: 'detached' }); await p.app.setViewportSize(size); await p.app.waitForTimeout(400); await p.back(); await until(async () => (await pins()).length, 'back on its own size');
     // Said: it is an ask as any other, and the mark goes with it. What comes of it is another page, with no mark on it.
-    await p.app.locator('.pin').focus(); await p.app.keyboard.press('Enter'); await p.line.waitFor(); await p.app.keyboard.press('Enter'); await p.over.waitFor({ state: 'detached' }); await until(async () => await p.says() === 'Waiting for Claude', 'said'); check((await pins()).length === 0, `${at}: said, the pin is gone`); await p.shot('5-said');
+    await p.app.locator('.pin').focus(); await p.app.keyboard.press('Enter'); await p.line.waitFor(); await p.app.keyboard.press('Enter'); await p.over.waitFor({ state: 'detached' }); await p.back(); await until(async () => await p.says() === 'Waiting for Claude', 'said'); check((await pins()).length === 0 && !(await p.app.locator('.pin').count()), `${at}: said, the pin is gone`); await p.shot('5-said');
     const ask = (await p.j(`/api/pages/${page}/asks`)).mine[0]; check(ask.words === 'Thursday is 1.9 m, not 2.9' && ask.for === 'Claude', `${at}: to Claude, in its words`);
     await p.ai('take_ask', { id: ask.id }); await p.ai('update_page', { id: page, ask: ask.id, html: tide('<!-- -->').replaceAll('2.9', '1.9').replace('height:87%', 'height:57%'), change_description: 'Thursday reads 1.9 m' });
     await until(async () => await frame()?.evaluate(() => document.querySelectorAll('li')[3]?.textContent).catch(() => null) === 'Thu1.9 m', 'the change'); await p.app.waitForTimeout(500); check((await pins()).length === 0 && !(await p.j(`/api/pages/${page}/asks`)).noticed, `${at}: changed, there is no mark on it`); await p.shot('6-came');

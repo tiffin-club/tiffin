@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOCUS_BOX } from '../src/page/covers.js';
-import { FOOT_AIR, FOOT_LOW, FOOT_UP_MAX, footAt, footClear, footUp } from '../web/src/safe.js';
+import { FOOT_AIR, FOOT_LOW, FOOT_UP_MAX, footAt, footClear, footFree, footUp } from '../web/src/safe.js';
 
 /*
  * Owner 2026-12-22: Focus's ✕ lay on a page's own words ("Rises 4:18"). A page that keeps no safe box (safe.ts) is not
@@ -38,6 +38,13 @@ describe('Focus\'s foot stands clear of what the page says', () => {
     expect(footAt(phone, [{ ...rises, y: 780 }], 844)).toEqual([18, 18]);
     expect(footAt([exit, place], [{ x: 30, y: 826, w: 70, h: 18 }], 900)[1]).toBe(0);
   });
+  it('keeps the two at one height where both have to stand up and both are free there; else each its own', () => {
+    // A row of the page's buttons across the foot, and over the left of it alone a paragraph.
+    const two = [{ x: 12, y: 780, w: 44, h: 44 }, { x: 332, y: 780, w: 44, h: 44 }], row = { x: 24, y: 740, w: 342, h: 90 }, words = { x: 24, y: 620, w: 200, h: 80 };
+    expect(footAt(two, [row], 844)).toEqual([92, 92]);
+    expect(footAt(two, [row, words], 844)).toEqual([212, 212]);
+    expect(footAt(two, [row, words, { x: 340, y: 600, w: 26, h: 20 }], 844)).toEqual([212, 92]);
+  });
   it('and a page that keeps the safe box is told of the air above ✕ too, so its last line never sits on the button', () => {
     expect(read('web/src/Pages.tsx')).toMatch(/add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\)/);
     expect(FOCUS_BOX.bottom).toBe(34 + 20 + 44 + FOOT_AIR);
@@ -55,19 +62,41 @@ describe('the work\'s one line at the foot', () => {
     expect(footClear([full], footAt([full], [card, button], screen), [card, button])).toBe(false);
     expect(footClear([short], footAt([short], [card, button], screen), [card, button])).toBe(true);
   });
-  it('has none at all once the page fills that gap too: the foot waits for the tap, as the rail does', () => {
+  it('has none at all once the page fills that gap too: it waits until the work is set back', () => {
     const more = { x: 12, y: 698, w: 366, h: 64 };
     expect(footClear([short], footAt([short], [card, more, button], screen), [card, more, button])).toBe(false);
-    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/place\?\.hasAttribute\('data-short'\) && !footClear\(\[stand\(\)\[foot\.indexOf\(place\)\]!\], [^\n]*place\.setAttribute\('data-short', 'none'\);/);
-    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app:not\(\[data-called\]\) \.place\[data-short='none'\]:not\(:has\(:focus-visible\)\) \{ opacity: 0; pointer-events: none; \}/);
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/place\.setAttribute\('data-short', ''\); if \(!fits\(\)\) place\.setAttribute\('data-short', 'none'\);/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) \.place\[data-short='none'\]:not\(:has\(:focus-visible\)\) \{ opacity: 0; pointer-events: none; \}/);
   });
   it('is told where the page\'s words are often enough while it is up: no more than 600 ms apart, from .9 s to 4.5 s', () => {
     const at = /\[([\d, ]+)\]\.forEach\(function\(ms\) \{ setTimeout\(function\(\) \{ if \(Date\.now\(\) - wordsAt > 250\) words\(\); \}, ms\); \}\)/.exec(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8'))![1]!.split(',').map(Number).filter((ms) => ms >= 900 && ms <= 4500);
     expect([at[0], at.at(-1)]).toEqual([900, 4500]);
     expect(Math.max(...at.slice(1).map((ms, i) => ms - at[i]!))).toBeLessThanOrEqual(600);
   });
-  it('is left out there until a tap calls the marks', () => {
-    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/if \(place && !footClear\(stand\(\), up, words\)\) \{ place\.setAttribute\('data-short', ''\); up = footAt\(stand\(\), words, app\.offsetHeight\); \}/);
-    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app:not\(\[data-called\]\) \.place\[data-short\] \.place-say:not\(:last-child\) p,/);
+  it('is left out there until the work is set back', () => {
+    expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/place\.removeAttribute\('data-short'\); if \(!fits\(\)\) \{ place\.setAttribute\('data-short', ''\);/);
+    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) \.place\[data-short\] \.place-say \{ display: none; \}/);
+  });
+});
+
+describe('the line is over the work only where the page leaves the foot to it (owner 12-26: it lay on the page\'s own buttons)', () => {
+  // ✕ with the line beside it, and ⋯, on a phone of 402 by 874.
+  const row = { x: 14, y: 806, w: 280, h: 48 }, more = { x: 344, y: 808, w: 44, h: 44 }, at = [row, more];
+  const button = (x: number, y: number) => ({ x, y, w: 88, h: 42 });
+  it('a page with nothing there, or a last line it can sit down under, has room', () => {
+    expect(footFree(at, [{ x: 24, y: 600, w: 340, h: 120 }], 874)).toBe(true);
+    expect(footFree(at, [{ x: 24, y: 784, w: 340, h: 18 }], 874)).toBe(true);
+  });
+  it('one with two rows of its own buttons there has none, though there were a free place higher up', () => {
+    expect(footFree(at, [button(73, 763), button(170, 763), button(268, 763)], 874)).toBe(true);
+    expect(footFree(at, [button(73, 763), button(268, 763), button(73, 812), button(170, 812), button(268, 812)], 874)).toBe(false);
+  });
+  it('then it waits behind the ⋯, which tells of it, and is there with the work set back', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\], \[data-room\]\) :is\(\.focus-ask, \.focus-say\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
+    expect(app).toMatch(/data-room=\{focus && page && !game && roomy === page\.id \? '' : undefined\}/);
+    expect(app).toMatch(/data-news=\{\(\(game \|\| roomy !== page\?\.id\) && turn && turn\.is !== 'idle'\) \|\| \(spoken && !withHermes && ais\?\.some\(\(a\) => a\.noticed\)\) \? '' : undefined\}/);
+    // Found so once, it stays so for that work on that screen: what comes and goes on the page does not make the line come and go.
+    expect(pages).toMatch(/if \(gameRef\.current \|\| !footFree\(stand\(lineEnd\), words, tall\)\) footFull\.current = its;/);
   });
 });

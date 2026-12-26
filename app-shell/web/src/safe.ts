@@ -62,24 +62,21 @@ const FOOT_NEAR = 6;
 /**
  * Where Focus's marks stand for a page's words, as how far up each goes (below nought: down). Most often a last line only
  * brushes them: then all of them sit down together, on one line still, under it. Only where that gives no room does a mark
- * stand up over the words, by itself.
+ * stand up over the words, each by itself, and on one line again where all have to and all are free there.
  */
 export function footAt(marks: readonly Rect[], words: readonly Rect[], height: number): number[] {
   const near = (down: number, room: number): boolean => marks.some((m) => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + down + m.h && w.y + w.h + room > m.y + down));
   if (!near(0, FOOT_NEAR)) return marks.map(() => 0);
   const most = Math.floor(Math.min(...marks.map((m) => height - m.y - m.h)) - FOOT_LOW);
   for (let down = 1; down <= most; down++) if (!near(down, FOOT_NEAR)) return marks.map(() => -down);
-  return marks.map((m) => footUp(m, words));
+  return oneLine(marks, marks.map((m) => footUp(m, words)), words);
 }
 
 /** Whether the marks, each lifted by its `up`, are off every word. */
 export const footClear = (marks: readonly Rect[], up: readonly number[], words: readonly Rect[]): boolean => !marks.some((m, i) => lies({ ...m, y: m.y - (up[i] ?? 0) }, words));
 
-/** How much farther up what is said over the foot's row may stand. */
-export const TURN_UP_MAX = 160;
-
-/** How far up the rail may stand: it is tall, and what it is for is under the thumb. */
-export const RAIL_UP_MAX = 260;
+/** Whether the first of the marks, the row the line stands in, has the foot to itself where they all stand: not lifted over anything of the page's. */
+export const footFree = (marks: readonly Rect[], words: readonly Rect[], height: number): boolean => { const up = footAt(marks, words, height); return up[0]! <= 0 && footClear(marks.slice(0, 1), up, words); };
 
 /** A page's words as it told them (src/play/bridge.client.js `words`), in the screen's own pixels: `x`, `y` where its frame stands. */
 export const wordsOf = (at: unknown, x = 0, y = 0): Rect[] => (Array.isArray(at) ? at : []).slice(0, 300).flatMap((b) => {
@@ -90,22 +87,13 @@ export const wordsOf = (at: unknown, x = 0, y = 0): Rect[] => (Array.isArray(at)
 /** Whether a mark lies on any of these words. */
 export const lies = (m: Rect, words: readonly Rect[]): boolean => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + m.h && w.y + w.h > m.y);
 
-/** Where the rail beside a page stands: up to where it lies on none of its words; where nowhere is free, in its place on a ground of its own (`over`). */
-export function railAt(rail: Rect, words: readonly Rect[]): { up: number; over: boolean } {
-  if (!lies(rail, words)) return { up: 0, over: false };
-  const up = footUp(rail, words, RAIL_UP_MAX);
-  return { up, over: up === 0 };
-}
+/** How far down its corner a lit mark may stand (PhoneAsk.tsx). */
+export const LIT_DOWN_MAX = 120;
 
-/** How far down its corner the pause button may stand. */
-export const PAUSE_DOWN_MAX = 120;
-
-/** Where the pause button stands: in the top right corner, or down to where it lies on none of the page's words (footUp, the other way up); where nowhere is free, in its corner, called (`over`). */
-export function pauseAt(pause: Rect, words: readonly Rect[]): { down: number; over: boolean } {
-  if (!lies(pause, words)) return { down: 0, over: false };
+/** How far down the top right corner a lit mark stands so that it lies on none of the page's words (footUp, the other way up); none where nowhere is free. */
+export function litDown(lit: Rect, words: readonly Rect[]): number {
   const flip = (r: Rect): Rect => ({ ...r, y: -r.y - r.h });
-  const down = footUp(flip(pause), words.map(flip), PAUSE_DOWN_MAX);
-  return { down, over: down === 0 };
+  return footUp(flip(lit), words.map(flip), LIT_DOWN_MAX);
 }
 
 /** The top of the screen, where no mark of the app stands over a game: its scores are there, and the device's own bar. */
@@ -117,11 +105,11 @@ export const TOP_KEPT = 112;
  */
 export const sideUp = (mark: Rect, taken: readonly Rect[], most: number, was = 0): number => (was > 0 && was <= most && !lies({ ...mark, y: mark.y - was }, taken) ? was : footUp(mark, taken, most));
 
-/** Both of them over a game: where each has to go up they stand on one line, the higher one's, while the other is free there too. */
-export function sidesUp(marks: readonly Rect[], taken: readonly Rect[], most: number, was: readonly number[] = []): number[] {
-  const up = marks.map((m, i) => sideUp(m, taken, most, was[i])), high = Math.max(...up);
-  return up.every((u) => u > 0) && marks.every((m) => !lies({ ...m, y: m.y - high }, taken)) ? up.map(() => high) : up;
-}
+/** Where each of the marks has to go up they stand on one line, the highest one's, while all are free there. */
+const oneLine = (marks: readonly Rect[], up: number[], taken: readonly Rect[]): number[] => { const high = Math.max(...up); return up.every((u) => u > 0) && marks.every((m) => !lies({ ...m, y: m.y - high }, taken)) ? up.map(() => high) : up; };
+
+/** Both of them over a game, on one line where they can be. */
+export const sidesUp = (marks: readonly Rect[], taken: readonly Rect[], most: number, was: readonly number[] = []): number[] => oneLine(marks, marks.map((m, i) => sideUp(m, taken, most, was[i])), taken);
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {

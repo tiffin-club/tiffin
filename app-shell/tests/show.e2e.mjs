@@ -8,8 +8,8 @@ const { BASE, sql, ana, ben, connect, put, front, done } = await two(8833);
 try {
   connect(ana); connect(ben);
   const harbour = await put(ben, 'Night harbour', work('Night harbour', '#10243A', '#F3E9D2')); await ben.j(`/api/pages/${harbour}/remixable`, 'POST', { on: true }); sql(`UPDATE pages SET lounge_at = ${Date.now()} WHERE id = '${harbour}'`);
-  /** A press on the rail, which goes away by itself while a work plays. */
-  const rail = async (who, label) => { await who.app.mouse.move(180, 300); await who.app.mouse.move(220, 330); await until(() => who.app.evaluate((l) => { const b = [...document.querySelectorAll(`.rail [aria-label="${l}"]`)].find((x) => x.getBoundingClientRect().width); b?.click(); return Boolean(b); }, label), label); };
+  /** A press on the rail, which stands beside the work once that is set back. */
+  const rail = async (who, label) => { await who.back(); await who.app.locator(`.rail [aria-label="${label}"]`).first().click(); };
   /** What someone asked, made by their AI: the page it came to. */
   const make = async (who, page, title, ground, ink, said) => {
     const [a] = (await who.j(`/api/pages/${page}/asks`)).mine, html = work(title, ground, ink); await who.ai('take_ask', { id: a.id });
@@ -17,7 +17,7 @@ try {
   };
 
   // ---- Ana says it over his work; it comes to her alone.
-  await ana.play(harbour); await until(() => ana.row(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter');
+  await ana.play(harbour); await until(() => ana.way(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter');
   const snow = await make(ana, harbour, 'Snow harbour', '#DCE6EE', '#1B2B3C', 'Snow falls, the waves slow down');
   await until(async () => (await ana.stage())?.id === snow, 'her spin-off'); await until(async () => await ana.says() === 'Snow falls, the waves slow down', 'what changed'); await ana.shot('r2-came');
   await ben.app.goto(BASE + '/'); await ben.app.waitForTimeout(1200);
@@ -36,7 +36,7 @@ try {
   await ben.press('Play'); await until(async () => (await ben.stage())?.id === snow, 'hers on his stage'); await ben.shot('r4-hers');
   await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'who made it, and what changed'); await ben.press('Before'); await until(async () => (await ben.stage())?.id === harbour, 'his own again'); await ben.press('After'); await until(async () => (await ben.stage())?.id === snow, 'and hers');
   check(true, 'one press plays hers, and one more his own beside it');
-  await ben.press(); const row = await ben.talk.textContent(); check(row.includes('Snow on the harbour, and quieter') && row.includes('Snow falls, the waves slow down'), 'who said what, and what changed, stand together'); await ben.shot('r5-who-what'); await ben.quit();
+  await ben.past(); const row = await ben.talk.textContent(); check(row.includes('Snow on the harbour, and quieter') && row.includes('Snow falls, the waves slow down'), 'who said what, and what changed, stand together'); await ben.shot('r5-who-what'); await ben.quit();
 
   // ---- She learns that he saw it, and that he likes it.
   await rail(ben, 'Like');
@@ -57,7 +57,7 @@ try {
     await rail(who, 'More');
     await who.app.getByRole('button', { name: 'Details' }).click(); await who.app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click();
     const view = who.app.getByRole('dialog', { name: /^The line of/ }); await view.waitFor(); await who.shot('r8-line');
-    return { names: await view.locator('.ln-map button').evaluateAll((es) => es.map((e) => [e.querySelector('b').textContent, e.getAttribute('aria-label')])), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); } };
+    return { names: await view.locator('.ln-map button').evaluateAll((es) => es.map((e) => [e.querySelector('b').textContent, e.getAttribute('aria-label')])), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); await who.app.locator('.more-menu').waitFor({ state: 'detached' }); await who.whole(); } };
   };
   const hers = await line(ana), his = await line(ben);
   // Under its picture a step says its words where they have the room, else which it is (lineway.ts stepIn); called by a screen reader, always its words.
@@ -67,8 +67,8 @@ try {
   await hers.close(); await his.close();
 
   // ---- Put away, and taken back.
-  await ana.press('After'); await until(async () => (await ana.stage())?.id === lamp, 'his again'); await ana.press(); await ana.app.getByRole('button', { name: 'Hide what Ben made' }).click(); await until(async () => (await ana.j('/api/asks')).shown.length === 0, 'put away'); check(true, 'she can put it away');
-  await ana.play(snow); await ana.open(); await ana.shot('r7-past'); await ana.app.getByRole('button', { name: 'What was said before' }).click(); await ana.app.getByRole('button', { name: 'Take back' }).click(); await until(async () => (await ben.j('/api/asks')).shown.length === 0, 'taken back'); await ana.shot('r7-taken-back');
+  await ana.press('After'); await until(async () => (await ana.stage())?.id === lamp, 'his again'); await ana.past(); await ana.app.getByRole('button', { name: 'Hide what Ben made' }).click(); await until(async () => (await ana.j('/api/asks')).shown.length === 0, 'put away'); check(true, 'she can put it away');
+  await ana.play(snow); await ana.past(); await ana.shot('r7-past'); await ana.app.getByRole('button', { name: 'Take back' }).click(); await until(async () => (await ben.j('/api/asks')).shown.length === 0, 'taken back'); await ana.shot('r7-taken-back');
   await ben.app.goto(`${BASE}/?p=${snow}`); await ben.app.waitForTimeout(1500); check((await ben.stage())?.id !== snow, 'and take back what she showed: it opens for him no more');
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw ' + [...ana.errors, ...ben.errors].join('; '));
 } finally { await done(); }

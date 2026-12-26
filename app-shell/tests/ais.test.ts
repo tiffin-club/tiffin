@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, fixesOf, handAt, lookSays, offers, passTo, pinsOf, rowOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, fixesOf, handAt, lookSays, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
 import { AXIS } from '../src/make/devices.js';
 import { ADVICE } from '../src/page/checks.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
@@ -25,11 +25,6 @@ describe('who is at the foot of the work', () => {
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T })).toEqual([['Claude Code', 'on']]);
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T }, T + QUIET_MS + 1000)).toEqual([]);
     expect(has({ state: 'done', app: 'Claude' })).toEqual([]);
-  });
-  it('is the ones there is room for, with whom the words go to and those at it among them', () => {
-    const ais = aisOf(APPS, on({ mine: [ask({ state: 'taken', app: 'Aside', taken: T, heard: T })] }), T);
-    expect(rowOf(ais, 4, 'ChatGPT')).toEqual({ row: ais, more: 0 });
-    const r = rowOf(ais, 3, 'ChatGPT'); expect([r.row.map((a) => a.name), r.more]).toEqual([['ChatGPT', 'Aside'], 2]);
   });
 });
 
@@ -123,13 +118,13 @@ describe('what an AI noticed', () => {
     expect(offers(o, { ...a, noticed: n('Claude', 'Mend the words cut in two') }, '')).toHaveLength(3); expect(offers(null, undefined, '')).toEqual([]);
   });
   it('stands on the work where it was seen, on a stage near the size of that screen and nowhere else', () => {
-    const ais: Ai[] = [{ name: 'Claude', hears: false, noticed: n('Claude', 'Bigger numbers', AT) }, { name: 'Aside', hears: false, noticed: n('Aside') }], at = (w: number, h: number, foot = h - 72) => pinsOf(ais, { w, h, foot }).map((p) => [p.app, p.x, p.y]);
+    const ais: Ai[] = [{ name: 'Claude', hears: false, noticed: n('Claude', 'Bigger numbers', AT) }, { name: 'Aside', hears: false, noticed: n('Aside') }], at = (w: number, h: number) => pinsOf(ais, { w, h }).map((p) => [p.app, p.x, p.y]);
     expect(at(390, 844)).toEqual([['Claude', 195, 190]]); expect(at(430, 932)).toEqual([['Claude', 215, 210]]);
-    expect(at(375, 667)).toEqual([]); expect(at(1440, 900)).toEqual([]); expect(at(390, 844, 200)).toEqual([]);
+    expect(at(375, 667)).toEqual([]); expect(at(1440, 900)).toEqual([]);
   });
   it('is whole at an edge, and beside another at the same point', () => {
-    const pin = (name: string, x: number, y: number): Ai => ({ name, hears: false, noticed: n(name, name, { ...AT, x, y }) }), at = (...ais: Ai[]) => pinsOf(ais, { w: 390, h: 844, foot: 772 }).map((p) => [p.x, p.y]);
-    expect(at(pin('Claude', 0, 0), pin('Aside', 390, 300))).toEqual([[22, 22], [368, 300]]);
-    expect(at(pin('Claude', 195, 190), pin('ChatGPT', 200, 196), pin('Aside', 195, 190))).toEqual([[195, 190], [151, 196], [239, 190]]);
+    const pin = (name: string, x: number, y: number): Ai => ({ name, hears: false, noticed: n(name, name, { ...AT, x, y }) }), at = (...ais: Ai[]) => pinsOf(ais, { w: 390, h: 844 }).map((p) => [p.x, p.y]);
+    expect(at(pin('Claude', 0, 0), pin('Aside', 390, 300))).toEqual([[28, 28], [362, 300]]);
+    expect(at(pin('Claude', 195, 190), pin('ChatGPT', 200, 196), pin('Aside', 195, 190))).toEqual([[195, 190], [139, 196], [251, 190]]);
   });
 });

@@ -23,12 +23,12 @@ const CSP = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; scrip
 const watch = () => {
   window.__seen = [];
   addEventListener('pointerup', (e) => {
-    const t0 = performance.now(), run = [], slot = e.target.closest('.slot');
+    const t0 = performance.now(), run = [], slot = e.target.closest('.slot'); // none for the press on the work set back (BackTo.tsx)
     window.__seen.push(run);
     const see = (el) => (el ? Number(getComputedStyle(el).opacity) : 0);
     const look = () => {
       const rail = document.querySelector('.rail'), pill = see(rail);
-      run.push({ t: Math.round(performance.now() - t0), pill, icons: rail ? [...rail.querySelectorAll('button')].map((b) => pill * see(b)) : [], water: Boolean(slot.querySelector('.membrane')) });
+      run.push({ t: Math.round(performance.now() - t0), pill, icons: rail ? [...rail.querySelectorAll('button')].map((b) => pill * see(b)) : [], water: Boolean((slot ?? document).querySelector('.membrane')) });
     };
     look();
     const frame = () => {

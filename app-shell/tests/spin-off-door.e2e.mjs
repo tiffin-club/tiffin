@@ -24,7 +24,7 @@ try {
     const { id } = await j('/api/pages', 'POST', { title: 'Low tide ' + name, subject: 'Tides ' + name, color: '#1F4B5A', html: `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0;height:100vh;display:grid;place-items:center;background:#1F4B5A;color:#fff;font:600 40px system-ui"><p>Low tide ${name}</p></body></html>` });
     await app.goto(`${BASE}/?p=${id}`); await app.waitForFunction(() => document.querySelector('.app')?.hasAttribute('data-focus'), null, { timeout: 8000 });
     const tap = async (label) => {
-      for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(300); }
+      if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click(); await app.waitForTimeout(500);
       await app.locator(`.rail [aria-label="${label}"]`).first().click();
     };
     const turn = app.locator('.notice').getByRole('button', { name: 'Allow spin-offs' }), allowed = async () => (await j(`/api/pages/${id}/details`)).allowRemix;

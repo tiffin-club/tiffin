@@ -25,29 +25,21 @@ export function aiFor(ais: readonly Ai[], apps: readonly App[], on: AsksOn | nul
   return ais.find((a) => a.name === last)?.name ?? [...ais].sort((a, b) => at(b) - at(a))[0]?.name ?? null;
 }
 
-/** The ones there is room for: `first`, those with something of this work, then the rest, in their own order; and how many more there are. */
-export function rowOf(ais: readonly Ai[], room: number, first: string | null): { row: Ai[]; more: number } {
-  if (ais.length <= room) return { row: [...ais], more: 0 };
-  const w = (a: Ai): number => (a.name === first ? 0 : a.has || a.noticed ? 1 : 2), in_ = [...ais].sort((a, b) => w(a) - w(b)).slice(0, room - 1);
-  return { row: ais.filter((a) => in_.includes(a)), more: ais.length - in_.length };
-}
-
-/** A pin and the room it keeps to another, a finger's, in px; and how near in size a stage is to the screen a point was seen on. */
-const PIN = 28, APART = 44, NEAR = .15;
+/** The room a pin keeps to an edge and to another, in px of the page: a finger's, on a work set back a little; and how near in size a stage is to the screen a point was seen on. */
+const PIN = 56, NEAR = .15;
 /**
- * Where what they noticed stands on the work, in px of a stage this wide and this high whose foot is the app's from `foot` down. A point
- * is of the screen it was seen on: on one that is not near that size the page is laid out otherwise, and there, as where the app's own
- * foot is, no pin is drawn. The mark on that AI's face and its words on the line are always there.
+ * Where what they noticed stands on the work, in px of a stage this wide and this high. A point is of the screen it was seen on: on one that
+ * is not near that size the page is laid out otherwise, and there no pin is drawn. The mark on that AI's face and its words on the line are
+ * always there.
  */
-export function pinsOf(ais: readonly Ai[], stage: { w: number; h: number; foot: number }): { app: string; words: string; x: number; y: number }[] {
-  const pins: { app: string; words: string; x: number; y: number }[] = [], near = (a: number, b: number): boolean => Math.abs(a / b - 1) <= NEAR, inside = (v: number, most: number): number => Math.min(Math.max(v, PIN / 2 + 8), most - PIN / 2 - 8);
+export function pinsOf(ais: readonly Ai[], stage: { w: number; h: number }): { app: string; words: string; x: number; y: number }[] {
+  const pins: { app: string; words: string; x: number; y: number }[] = [], near = (a: number, b: number): boolean => Math.abs(a / b - 1) <= NEAR, inside = (v: number, most: number): number => Math.min(Math.max(v, PIN / 2), most - PIN / 2);
   for (const { noticed: n } of ais) {
     if (!n?.at || !near(stage.w, n.at.w) || !near(stage.h, n.at.h)) continue;
     let x = inside((n.at.x / n.at.w) * stage.w, stage.w); const y = inside((n.at.y / n.at.h) * stage.h, stage.h);
-    if (y + PIN / 2 + 8 > stage.foot) continue;
     // Two at one point stand side by side, towards the middle.
-    const step = x > stage.w / 2 ? -APART : APART;
-    for (let by; (by = pins.find((p) => Math.abs(p.x - x) < APART && Math.abs(p.y - y) < APART)); ) x = by.x + step;
+    const step = x > stage.w / 2 ? -PIN : PIN;
+    for (let by; (by = pins.find((p) => Math.abs(p.x - x) < PIN && Math.abs(p.y - y) < PIN)); ) x = by.x + step;
     pins.push({ app: n.app, words: n.words, x: Math.round(x), y: Math.round(y) });
   }
   return pins;

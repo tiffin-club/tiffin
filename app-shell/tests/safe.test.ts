@@ -5,7 +5,7 @@ import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
-import { HEAD, boxOf, pauseAt, safeQuery } from '../web/src/safe.js';
+import { HEAD, boxOf, litDown, safeQuery } from '../web/src/safe.js';
 
 /*
  * The safe box: games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
@@ -39,7 +39,7 @@ describe('the box the app tells a page', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);\n/);
     expect(pages).not.toMatch(/calmRef/);
-    expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
+    expect(pages).toMatch(/return boxOf\(marks, at\.w, at\.h, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.
   it('shows the page\'s own colour round the box, not black', () => {
@@ -60,18 +60,18 @@ describe('the box the app tells a page', () => {
   });
 });
 
-// The page has the whole width in Focus (owner 12-25), so its own words may stand in the corner the pause button keeps.
-describe('the pause button stands clear of the page\'s words', () => {
-  const pause = { x: 332, y: 12, w: 44, h: 44 };
+// The page has the whole width in Focus (owner 12-25), so its own words may stand in the corner a lit mark keeps (PhoneAsk.tsx).
+describe('a lit mark stands clear of the page\'s words', () => {
+  const lit = { x: 332, y: 12, w: 44, h: 44 };
   it('keeps its corner while nothing is there', () => {
-    expect(pauseAt(pause, [{ x: 20, y: 18, w: 120, h: 14 }])).toEqual({ down: 0, over: false });
+    expect(litDown(lit, [{ x: 20, y: 18, w: 120, h: 14 }])).toBe(0);
   });
   it('sits under a score in that corner, with room between, and past what follows it', () => {
-    expect(pauseAt(pause, [{ x: 300, y: 18, w: 70, h: 14 }])).toEqual({ down: 28, over: false });
-    expect(pauseAt(pause, [{ x: 300, y: 18, w: 70, h: 14 }, { x: 300, y: 50, w: 70, h: 20 }])).toEqual({ down: 66, over: false });
+    expect(litDown(lit, [{ x: 300, y: 18, w: 70, h: 14 }])).toBe(28);
+    expect(litDown(lit, [{ x: 300, y: 18, w: 70, h: 14 }, { x: 300, y: 50, w: 70, h: 20 }])).toBe(66);
   });
-  it('waits for the tap that calls it where the page is words all the way down', () => {
-    expect(pauseAt(pause, Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 10 + i * 20, w: 350, h: 18 })))).toEqual({ down: 0, over: true });
+  it('keeps its corner where the page is words all the way down', () => {
+    expect(litDown(lit, Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 10 + i * 20, w: 350, h: 18 })))).toBe(0);
   });
 });
 

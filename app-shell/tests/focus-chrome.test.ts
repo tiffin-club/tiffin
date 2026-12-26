@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * Owner 12-21: "포커스 모드이니만큼 rail이 안보이는게 디폴트라야 하지 않을까요 짧게 톡치면 나오는 걸로? 탈출버튼 포함".
- * In Focus the rail and ✕ are away until a short still tap on the page, and go again a few seconds later, as a video's
- * controls do. The page says the tap (the bridge's 'tap'); the app shows its chrome; CSS hides it while data-chrome="off".
+ * In Focus the rail is away until a short still tap on the page, and since 12-26 the work stands back whole for it, with what is the
+ * app's around it and on none of it (setback.ts). The page says the tap (the bridge's 'tap'); the app calls it back.
  */
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const bridge = read('../src/play/bridge.client.js');
@@ -71,8 +71,9 @@ describe('a game being played has the screen alone (owner 12-23: "작품설명�
     };
     expect(esc(true)).toEqual([{ tiffin: 'tap' }]); expect(esc(false)).toEqual([]); expect(esc(true, false)).toEqual([]);
   });
-  it('the person\'s own work is not described to them, nor a game once it has been played', () => {
-    expect(read('../web/src/App.tsx')).toMatch(/<Place page=\{own \|\| begun === page\.id \? \{ \.\.\.page, subtitle: undefined, maker: undefined \} : toldOf\(page\)\}/);
+  it('the person\'s own work is not described to them, and what is said of a game goes as it is played', () => {
+    expect(read('../web/src/App.tsx')).toMatch(/<Place page=\{own \? \{ \.\.\.page, subtitle: undefined, maker: undefined \} : toldOf\(page\)\}/);
+    expect(read('../web/src/App.tsx')).toMatch(/onAway=\{\(\) => setAround\(null\)\}/);
   });
 });
 
@@ -80,26 +81,35 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   const app = read('../web/src/App.tsx');
   const pages = read('../web/src/Pages.tsx');
   const css = read('../web/src/styles.css');
-  it('marks the app chrome-off in Focus unless a tap brought it or a sheet of the rail is open, and under the pause menu; in the reel while its rail is away', () => {
-    expect(app).toMatch(/data-chrome=\{\(focus \? paused \|\| !chrome : reeling && !railUp\) && !more && !said && !laidOver \? 'off' : undefined\}/);
-    // Entering Focus shows them first; the 3 s timer takes them away (audit 2, P1-8). A link's arrival starts without them.
-    expect(app).toMatch(/useEffect\(\(\) => \{ setChrome\(focus && !came\.current\); playing\.current = null; setBegun\(null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
-    expect(app).toMatch(/setChrome\(false\);\s*\/\/[^\n]*\n\s*t = window\.setTimeout\(gone, CHROME_FOR\);\s*\}, up !== page\?\.id \? CHROME_WAIT : CHROME_FOR\);/);
-    // A finger's tap brings them, and the next puts them away; a mouse over the page only brings them.
-    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\); setChrome\(\(on\) => !\(touch && on\)\); \}\} onAway=\{\(\) => \{ playing\.current = page\.id; setChrome\(false\); \}\}/);
+  it('marks the app chrome-off in Focus unless something is told or the work is called back, and under the pause menu; in the reel while its rail is away', () => {
+    expect(app).toMatch(/data-chrome=\{\(focus \? paused \|\| !around : reeling && !railUp\) && !more && !said && !laidOver \? 'off' : undefined\}/);
+    // Entering Focus tells what it is first; the 3 s timer takes it away (audit 2, P1-8). A link's arrival starts without it.
+    expect(app).toMatch(/useEffect\(\(\) => \{ setAround\(focus && !came\.current \? 'told' : null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
+    expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
-  it('brings it on the page\'s tap or a mouse over the page, in Focus only', () => {
-    expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(m\.touch === true\); return; \}/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) \{ lives\.current\?\.touch\(\); if \(focusRef\.current && e\.source === win\(\) && m\.quiet !== true\) tapRef\.current\?\.\(false\); \}/);
+  it('takes away by itself only what came by itself: called back, the work stays so until they give it the screen again', () => {
+    expect(app).toMatch(/if \(around !== 'told' \|\| more \|\| said \|\| laidOver\) return;/);
+    expect(app).toMatch(/setAround\(\(a\) => \(a === 'told' \? null : a\)\);/);
+    expect(app).toMatch(/<BackTo title=\{page!\.title\} onBack=\{\(\) => setAround\(null\)\}/);
+    expect(app).toMatch(/else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
   });
-  it('hides the rail so it takes no touch, and shows what the keyboard reaches', () => {
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail \{ opacity: 0; pointer-events: none;/);
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail:focus-within \{ opacity: 1; pointer-events: auto; \}/);
+  it('is called on the page\'s tap, in Focus only, and never by a mouse on its way over the page', () => {
+    expect(app).toMatch(/onTap=\{\(\) => call\(\)\}/); expect(app).toMatch(/call = \(e\?: \{ detail: number \}\): void => \{ keyed\.current = e\?\.detail === 0; setAround\('called'\); \};/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(\); return; \}/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) lives\.current\?\.touch\(\);/);
+  });
+  it('hides the rail so neither a touch nor a key lands on it: the ⋯ is the way to it, and leaves the key on the rail\'s own', () => {
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail, \.app\[data-focus\]:not\(\[data-back\]\) \.rail \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    // By a key alone: after a finger or a mouse the arrows are the game's still (focus.e2e.mjs).
+    expect(app).toMatch(/if \(backed && keyed\.current\) document\.querySelector<HTMLElement>\('\.rail > :last-child'\)\?\.focus\(/);
   });
   // Owner 12-23: over a game no tap brought ✕, and only the system's back led out.
   it('keeps ✕ in sight and in reach, faded, so there is always a way out', () => {
-    expect(css).toMatch(/\.app\[data-chrome='off'\] \.focus-exit\[data-on\] \{ opacity: var\(--faint-mark\); transition:/);
+    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) :is\(\.focus-exit, \.focus-more\)\[data-on\]:not\(:hover, :focus-visible\) \{ opacity: var\(--faint-mark\); \}/);
     expect(css).not.toMatch(/\.app\[data-chrome='off'\][^{}]*\.focus-exit[^{}]*\{[^}]*pointer-events: none/);
+  });
+  it('lets no shade of the curtain fall on the work while it is folded away', () => {
+    expect(css).toMatch(/\.curtain\[data-state='closed'\] \.curtain-body \{ box-shadow: none; \}/);
   });
 });

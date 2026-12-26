@@ -77,10 +77,9 @@ describe('the foot of a game is the game\'s', () => {
     expect(app).toMatch(/const game = Boolean\(focus && page && !closed && \(games\.has\(page\.id\) \|\| page\.feat\?\.cat === 'games'\)\);/);
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\);/);
   });
-  it('whatever stands in the foot\'s row is not there over a game: it is the last row of the work\'s place, at any width', () => {
-    expect(css).toMatch(/\.app\[data-game\] :is\(\.focus-ask, \.focus-say\) \{ display: none; \}/);
-    expect(css).toMatch(/\.app\[data-game\] \.place-says \{ display: block; \}/);
-    expect(css.indexOf('.app[data-game] .place-says { display: block; }')).toBeGreaterThan(css.indexOf('  .place-says { display: none; }'));
+  it('whatever stands in the foot\'s row is not there over a game, at any width: it comes once the work is set back', () => {
+    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\], \[data-room\]\) :is\(\.focus-ask, \.focus-say\) \{ opacity: 0; visibility: hidden;/); expect(app).toMatch(/data-room=\{focus && page && !game && /);
+    expect(css).not.toMatch(/place-says/);
   });
   it('and the page is told no box at its foot', () => {
     expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);/);

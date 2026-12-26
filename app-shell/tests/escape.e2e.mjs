@@ -37,7 +37,7 @@ try {
   const bad = [];
   for (const [how, go] of Object.entries(HOW)) await Promise.all(Object.entries(OVER).map(async ([what, [open, is]]) => {
     const p = await guest.newPage(); await p.goto(`${BASE}/?p=${one}`);
-    await p.locator('.app[data-focus] .rail').waitFor({ timeout: 15000 }); await p.waitForTimeout(1200);
+    await p.locator('.app[data-focus] .rail').waitFor({ state: 'attached', timeout: 15000 }); await p.waitForTimeout(1200);
     await open(p); await p.locator(is).first().waitFor({ state: 'attached', timeout: 4000 }).catch(() => fail(`${what} did not open`)); await p.waitForTimeout(500);
     await go(p); await p.waitForTimeout(700);
     if (await p.locator(is).count()) bad.push(`${how} left ${what} up`);

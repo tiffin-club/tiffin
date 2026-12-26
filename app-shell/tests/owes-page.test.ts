@@ -3,39 +3,21 @@ import { runInNewContext } from 'node:vm';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { lies, RAIL_UP_MAX, railAt, wordsOf } from '../web/src/safe.js';
+import { lies, wordsOf } from '../web/src/safe.js';
 
 /*
  * CONTENT_BOUNDARY.md "What the platform owes the page" (review 12-23): what the app draws over a page never lies on the
  * page's own words or controls, and never says its name twice. An empty frame while it loads: empty-frame.test.ts.
  */
 const read = (f: string): string => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-const rail = { x: 330, y: 530, w: 48, h: 240 }, caption = { x: 20, y: 760, w: 282, h: 56 };
+const caption = { x: 20, y: 760, w: 282, h: 56 };
 
-describe('the rail in Focus stands clear of the page\'s controls', () => {
-  it('stays while nothing is under it, and stands above what is', () => {
-    expect(railAt(rail, [{ x: 20, y: 600, w: 200, h: 40 }])).toEqual({ up: 0, over: false });
-    const under = { x: 300, y: 720, w: 80, h: 44 }, to = railAt(rail, [under]);
-    expect(to.over).toBe(false);
-    expect(rail.y - to.up + rail.h).toBeLessThan(under.y);
-    expect(to.up).toBeLessThanOrEqual(RAIL_UP_MAX);
-  });
-  it('where nowhere is free it keeps its place, on a ground of its own', () => {
-    expect(railAt(rail, Array.from({ length: 30 }, (_, i) => ({ x: 20, y: 200 + i * 20, w: 350, h: 18 })))).toEqual({ up: 0, over: true });
-    expect(read('web/src/styles.css')).toMatch(/:is\(\.rail\[data-over\], \.app:not\(\[data-focus\]\) \.rail\) \{[^}]*background:/);
-  });
-});
-
-describe('the rail that could only stand on the page\'s own controls', () => {
-  it('waits for the tap that calls it: as a work opens, what it is and who made it is enough', () => {
-    const app = read('web/src/App.tsx');
-    expect(app).toMatch(/onTap=\{\(touch\) => \{ setBegun\(playing\.current\); setCalled\(true\);/);
-    expect(app).toMatch(/useEffect\(\(\) => \{ setCalled\(false\); \}, \[focus, page\?\.tr\]\)/);
-    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.rail\[data-over\]:not\(:focus-within\) \{ opacity: 0; pointer-events: none; \}/);
-    // The pause button too (owner 12-25: the page has the whole width, so its top right corner may hold the page's words).
-    expect(read('web/src/Pages.tsx')).toMatch(/halt\.style\.setProperty\('--pause-down', to\.down \+ 'px'\); halt\.toggleAttribute\('data-over', to\.over\);/);
-    expect(read('web/src/styles.css')).toMatch(/^\.focus-pause \{[^}]*translate: 0 var\(--pause-down, 0px\);/m);
-    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-called\]\) \.focus-pause\[data-over\]:not\(:focus-visible\) \{ opacity: 0; pointer-events: none; \}/);
+describe('the rail in Focus', () => {
+  it('never comes over the page: it is there once the work is set back, beside it (setback.test.ts)', () => {
+    const css = read('web/src/styles.css');
+    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) \.rail \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-back\] \.focus-pause\[data-on\], \.focus-pause\[data-on\]:focus-visible \{ opacity: 1;/);
+    expect(css).toMatch(/^\.focus-pause \{[^}]*opacity: 0;/m);
   });
 });
 
@@ -91,10 +73,11 @@ describe('Focus does not say a name the page says', () => {
     const at = '../web/src/Place.js', { Place } = await import(at) as { Place: (p: Record<string, unknown>) => ReactElement };
     return renderToStaticMarkup(createElement(Place as never, { page: { id: 'pg_1', title: 'Ashfall', tiffin: 'Ashfall', subtitle: 'A grapple through a burning keep', maker: { name: 'Kiwon' } }, at: -1, n: 1, prev: null, next: null, onTurn: () => {}, onMaker: () => {}, named } as never) as unknown as ReactElement);
   };
-  it('leaves the line and the maker', async () => {
-    expect(await place(false)).toContain('<b>Ashfall</b>');
+  it('leaves the line and the maker over it, and the name for when the work is set back', async () => {
+    expect(await place(false)).not.toContain('data-named');
     const html = await place(true);
-    expect(html).not.toContain('<b>');
+    expect(html).toMatch(/^<nav class="place" data-named=""/);
+    expect(read('web/src/styles.css')).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) \.place\[data-named\] b, [^{]*\{ display: none; \}/);
     expect(html).toContain('A grapple through a burning keep');
     expect(html).toContain('@Kiwon');
   });

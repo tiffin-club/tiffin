@@ -9,11 +9,9 @@ import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
-/** In Focus the rail and ✕ are away until the page is tapped or the mouse moves over it (owner 12-21): bring them before a press. */
-const reveal = async (p) => {
-  for (let i = 0; i < 12 && await p.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await p.mouse.move(150 + i * 7, 300); await p.mouse.move(160 + i * 7, 310); await p.waitForTimeout(550); }
-  await p.waitForTimeout(300);
-};
+/** In Focus the rail and the page's place stand around the page once it is set back, by the ⋯; a press on it gives it the screen again. */
+const reveal = async (p) => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(500); };
+const whole = async (p) => { if (await p.locator('.back-to').count()) await p.locator('.back-to').click(); await p.waitForTimeout(500); };
 // The page runtime keeps pages in local D1/R2 and needs a signed-in person: the staging test sign-in (STAGING_PASS).
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -171,16 +169,13 @@ try {
   // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, on the rail beside it (owner 2026-12-20), turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
-  // A finger's tap brings the rail, and the next puts it away (review 12-23): where that tap put it away, one more brings it.
-  const over = async () => {
-    if (await app.evaluate(() => document.querySelector('.app').getAttribute('data-chrome') === 'off')) { await frame.locator((await turned()) ? '.face.back h2' : '.face.front h1').tap(); await app.waitForTimeout(400); }
-    await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await app.waitForTimeout(400);
-  };
+  const over = async () => { await reveal(app); await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await whole(app); };
   // In Focus the rail and ✕ are away until a short tap on the page brings them, and go again 3 s later (owner 12-21).
   await app.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail('the rail stayed over the page in Focus'));
   await frame.locator('.face.back h2').tap();
-  await app.waitForTimeout(400);
+  await app.waitForTimeout(500);
   if (!(await turned())) fail('a tap on the page turned it');
+  if (!(await app.locator('.app[data-back]').count())) fail('a tap on the page\'s ground did not set it back');
   await over();
   if (await turned()) fail('Turn over on the back did not bring the front');
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('Turn over led out of Focus');

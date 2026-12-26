@@ -41,17 +41,22 @@ export async function two(port) {
     };
     const shot = async (n) => { if (process.env.SHOTS) { await app.waitForTimeout(700); await app.screenshot({ path: `${process.env.SHOTS}/${name}-${n}.png` }); } };
     const play = async (id) => { await app.goto(`${BASE}/?p=${id}`); await until(async () => (await stage())?.id === id, `${id} on ${name}'s stage`); await until(() => app.evaluate(() => { const o = document.getElementById('opening'); return !o || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden'; }), 'the link\'s front lifted off it'); };
-    /** What stands at the foot of the work, wherever it stands: beside the ✕, or in the work's place. */
-    const foot = (f, arg) => app.evaluate(([src, x]) => { const on = [...document.querySelectorAll('.focus-ask, .place-says')].find((e) => { const c = getComputedStyle(e), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }); return on ? new Function('on', 'x', `return (${src})(on, x)`)(on, x) : null; }, [f.toString(), arg]);
-    /** What it says of asks; their AIs beside it, each as it is called, and what of it is drawn. */
-    const says = () => foot((on) => on.querySelector('.ask-say span')?.textContent ?? null);
-    const row = () => foot((on) => { const r = on.querySelector('.ais'); return r && [...r.querySelectorAll('button')].map((b) => ({ is: b.getAttribute('aria-label') ?? b.textContent, word: b.querySelector('b')?.textContent, hears: b.hasAttribute('data-hears'), has: b.dataset.has, out: b.hasAttribute('data-out'), w: b.offsetWidth, h: b.offsetHeight })); });
+    /** The one line at the foot of the work, where it is there. */
+    const foot = (f, arg) => app.evaluate(([src, x]) => { const on = document.querySelector('.focus-ask .ask-bar'), c = on && getComputedStyle(on.parentElement); return on && c.display !== 'none' && c.visibility !== 'hidden' ? new Function('on', 'x', `return (${src})(on, x)`)(on, x) : null; }, [f.toString(), arg]);
+    /** What it says of asks, and of whom by the mark on it; and, with nothing said, whom the next words go to and what it shows. */
+    const says = () => foot((on) => (on.dataset.is === 'idle' ? null : on.querySelector('span[role=status]')?.textContent ?? null));
+    const way = () => foot((on) => { const b = on.dataset.is === 'idle' && on.querySelector('.ask-on'); return b ? { is: b.getAttribute('aria-label'), word: b.querySelector('span')?.textContent ?? null, hears: Boolean(b.querySelector('[data-hears]')), w: b.offsetWidth, h: b.offsetHeight } : null; });
     /** A way to go from what is said, by its name; with none, the words themselves. */
-    const press = (label) => foot((on, l) => { (l ? [...on.querySelectorAll('.ask-say :is(button, a)')].find((b) => b.textContent === l || b.getAttribute('aria-label') === l) : on.querySelector('.ask-say > button:not(.ask-was)')).click(); return true; }, label);
+    const press = (label) => foot((on, l) => { (l ? [...on.querySelectorAll('button, a')].find((b) => b.textContent === l || b.getAttribute('aria-label') === l) : on.querySelector('.ask-on')).click(); return true; }, label);
     const line = app.getByRole('textbox', { name: /^Say what to change/ }), over = app.locator('.saying');
-    /** To the line, by one of their AIs (the first, unless named). */
-    const open = async (to) => { await until(row, 'the way to say something'); await foot((on, l) => { ([...on.querySelectorAll('.ais button')].find((b) => l && b.title === l) ?? on.querySelector('.ais button')).click(); return true; }, to); await line.waitFor({ timeout: 6000 }); };
-    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, row, press, open, line, over, talk: app.locator('.st-talk'),
+    /** To the line, and in it to one of their AIs by its name, where it is another. */
+    const open = async (to) => { await until(() => foot(() => true), 'the way to say something'); await press(); await line.waitFor({ timeout: 6000 }); const other = to && over.locator(`.ai[title="${to}"]`); if (other && await other.count()) await other.click(); };
+    /** What was said to the work and what came of it. */
+    const past = async () => { await open(); await line.fill(''); await over.getByRole('button', { name: 'What was said before' }).click(); await app.locator('.st-talk').waitFor(); };
+    /** The work set back, with what is the app's around it; and the screen given to it again. */
+    const back = async () => { if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click({ timeout: 6000 }); await app.locator('.app[data-back] .rail').waitFor({ timeout: 4000 }); await app.waitForTimeout(500); };
+    const whole = async () => { if (await app.locator('.back-to').count()) await app.locator('.back-to').click(); await app.waitForTimeout(500); };
+    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, way, press, open, past, back, whole, line, over, talk: app.locator('.st-talk'),
       quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
       say: async (words, to) => { await open(to); await line.fill(words); await app.keyboard.press('Enter'); await over.waitFor({ state: 'detached', timeout: 6000 }); await until(says, 'how what was said stands'); } };
   };

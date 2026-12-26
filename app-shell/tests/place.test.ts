@@ -39,15 +39,18 @@ describe('the place in Focus', () => {
     expect(barOf(cs, 'b')).toEqual({ at: 1, n: 4 });
     expect(barOf(cs, 'z')).toEqual({ at: -1, n: 4 });
   });
+  it('stands on no ground of its own: words under the work set back (owner 12-26: the grey panel "도움이 크게 안됨")', () => {
+    const rule = css.slice(css.indexOf('\n.place {'), css.indexOf('}', css.indexOf('\n.place {')));
+    expect(rule).toContain('display: flex'); expect(rule).not.toMatch(/background|backdrop|box-shadow/);
+  });
   it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
     expect(place).toMatch(/const where = line \|\| \(page\.tiffin === page\.title \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
     expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} lined=\{Boolean\(lined\)\} onAll=\{lined \? \(\) => versionsOf\(page\) : hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
   });
-  it('has a button each way, 44 px, and shows the face of another tiffin before it leads there', () => {
-    expect(css).toMatch(/\.place-way \{[^}]*min-width: 44px; height: 44px;/);
-    expect(place).toMatch(/\{to\?\.tiffin\?\.cover && <Face key=\{to\.tiffin\.cover\} src=\{to\.tiffin\.cover\} \/>\}/);
-    // No box stands for a picture that is not here (owner 12-24): hidden until it loads.
-    expect(place).toMatch(/<img src=\{src\} alt="" hidden=\{!here\} onLoad=/);
+  it('has a button each way, 44 px, which says where it leads and shows no picture of it (owner 12-26)', () => {
+    expect(css).toMatch(/\.place-way \{[^}]*width: 44px; height: 44px;/);
+    expect(place).toMatch(/aria-label=\{label\} title=\{to \? label : undefined\}/);
+    expect(place).not.toMatch(/<img/);
   });
   it('comes and goes with the rail: a press of it does not hold it there alone, the keyboard does', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.place \{ opacity: 0; pointer-events: none;/);
@@ -55,8 +58,8 @@ describe('the place in Focus', () => {
     expect(css).not.toMatch(/chapter-bar/);
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
-    expect(app).toMatch(/\}, \[chrome, more, said, laidOver, page\?\.id, up\]\);/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setChrome\(true\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/\}, \[around, more, said, laidOver, page\?\.id, up\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
   });
 });
 

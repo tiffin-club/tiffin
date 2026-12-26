@@ -433,7 +433,7 @@ _Avoid_: approve, accept, confirm, merge, publish, draft
 **Notice**:
 What an AI of a person's saw in a page of theirs, left there with `notice_page` in the words of what it would do, 80 letters at
 most (src/ask/notice.ts). It is a mark and nothing more: the page, its data and its versions stay as they are, and nothing is made
-of it until its person says those words, or their own, to that AI, as any **Ask**. They alone see it: on the work as a pin with
+of it until its person says those words, or their own, to that AI, as any **Ask**. They alone see it: on the work set back, as a pin with
 that AI's mark, where it was seen; as a dot on its face; and as its words on the line to it (web/src/AskLine.tsx, and the last two
 on tiffin's card in a chat). One AI has one on a page, its last. It is there for as long as the page is the one it was seen on,
 and goes with an ask in its words, or one that waits with that AI. **Hide** puts it away, and that AI leaves no other there until the page has changed.
