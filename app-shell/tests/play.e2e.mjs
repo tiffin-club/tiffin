@@ -352,9 +352,9 @@ try {
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   await fills(ph, 'on the home screen, in Focus,');
   const b1 = await band();
-  const behind = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
+  const ground = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
-  if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(behind)) fail('the ground behind the page is not its colour: ' + behind);
+  if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(ground)) fail('the ground behind the page is not its colour: ' + ground);
   await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
