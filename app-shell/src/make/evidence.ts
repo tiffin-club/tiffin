@@ -75,6 +75,6 @@ export function asksOf(code: string, words: string): string[] {
   const made = grown(/Math\.(?:sin|cos|random)\(/), log = /\blog(?:arithm\w*|\s*scale)?\b|로그/i.test(words + '\n' + written(read)) ? null : grown(/Math\.log(?:10|2|1p)?\(/);
   return [
     ...(made ? [`invented: the size of a bar or box comes from ${made.slice(0, 90)}, which is no number the page was given. If a reader could take it for data, draw the real values, or take it out; scenery may stay`] : []),
-    ...(log ? [`scale: a bar grows by a logarithm (${log.slice(0, 90)}) and nothing on the screen says so, so 200 times looks like twice: say it on the scale, or draw it in proportion`] : []),
+    ...(log ? [`scale: a bar grows by a logarithm (${log.slice(0, 90)}) and nothing on the screen says so, so a great difference looks like a small one: say it on the scale, or draw it in proportion`] : []),
   ];
 }

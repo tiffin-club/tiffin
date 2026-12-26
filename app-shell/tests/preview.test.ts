@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { EXEMPLARS } from '../src/connector/exemplars.js';
 import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
@@ -89,6 +89,22 @@ describe('preview_page', () => {
     expect(against.structuredContent.pictures).toHaveLength(4);
     expect(against.structuredContent.pictures.at(-1)).toMatch(/^not yours: Work 2/);
     expect(against.structuredContent.next).toMatch(/^Fix the first thing.*which would a person keep/);
+  });
+
+  it('plays the page in its own typefaces, from where they come from, and waits for them', async () => {
+    const w = await world(answers()), google = 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap', asked: string[] = [];
+    vi.stubGlobal('fetch', async (u: string) => { asked.push(String(u)); return String(u).includes('css2') ? new Response(String(u).includes('Nowhere') ? '' : '@font-face{font-family:x;src:url(https://fonts.gstatic.com/s/x/v1/a.woff2) format("woff2")}', { headers: { 'content-type': 'text/css' } }) : new Response('font'); });
+    try {
+      await w.call({ html: HTML.replace('</head>', `<link rel="stylesheet" href="${google.replace('&', '&amp;')}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nowhere"><style>h1{font-family:"Gowun Batang"}p{font-family:"Bebas Neue",Pretendard,sans-serif}</style></head>`) });
+    } finally { vi.unstubAllGlobals(); }
+    const page = w.sent[0]!.page;
+    expect(page).toContain(google.replace('&', '&amp;'));
+    expect(page).toContain('css2?family=Bebas+Neue');
+    expect(page).toMatch(/cdn\.jsdelivr\.net\/gh\/orioncactus\/pretendard@v1\.3\.9/);
+    // tiffin's own copies are nowhere the box can reach, and what Google did not give stays out.
+    expect(page).not.toMatch(/\/assets\/fonts\/|Nowhere/);
+    expect(JSON.stringify(w.sent[0]!.loads[0]!.steps[0])).toContain('document.fonts.ready');
+    expect(asked.length).toBeGreaterThan(0);
   });
 
   it('leaves the upload held, so the same upload_id is published after', async () => {

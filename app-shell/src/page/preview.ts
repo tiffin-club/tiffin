@@ -13,6 +13,7 @@ import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import type { MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
+import { fontsFromSource } from '../play/googlefonts.js';
 import { looksADay, spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
 
@@ -67,10 +68,13 @@ const ACROSS = `(function(){var e=${TOUCHABLE};if(!e)return [];var b=e.getBoundi
   var x=(Math.max(0,b.left)+Math.min(W,b.right))/2,y=(Math.max(0,b.top)+Math.min(H,b.bottom))/2;return [[Math.max(4,x-70),y],[Math.min(W-4,x+70),Math.min(H-4,y+40)]]})()`;
 const SHOOT = { shot: { qualities: [62, 45, 30], maxChars: 220_000, css: true } };
 
+/** Waits for the typefaces the page asked for, and never long: a page is seen without one that does not come. */
+const FONTS = `Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,4000)})]).then(function(){return document.fonts.size})`;
 /** The one load, its steps each by name. */
 export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { names: string[]; load: Record<string, unknown> } {
   const names: string[] = [], steps: Record<string, unknown>[] = [];
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
+  add('fonts', { eval: FONTS });
   ask.at.forEach((t, i) => { add(`at${i}`, { eval: GOTO(t) }); add(`atshot${i}`, SHOOT); add(`atwords${i}`, { eval: WORDS }); });
   add('cut', { eval: CANVAS_CUT }); add('dead', { eval: DEAD_LINKS });
   add('geometry', { eval: GEOMETRY('front') }); add('voids', { eval: VOIDS }); add('errs', { eval: ERRS });
@@ -168,7 +172,8 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const late = [...hygiene('', brought.assets).refuse, ...purpose(opened.html, scripts), ...(text.g1 === 'fail' || text.g2 === 'fail' ? text.says.map((says) => ({ code: 'LOOK', at: 'html', says })) : [])];
   if (late.length) return { error: 'PREVIEW_REFUSED', faults: late };
   const files = brought.assets;
-  const page = forLook(withInitialData(opened.html, b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS);
+  // Its own typefaces, not a stand-in's: what is seen here is what its maker lays the page out by (12-26).
+  const page = forLook(withInitialData(await fontsFromSource(opened.html, opened.secure.html), b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS);
   if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
