@@ -10,6 +10,17 @@ the people you share its link with. It takes no other right to it.
 
 (Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
 
+## Your work may go to the Lounge by itself
+
+A work your agent puts up for you may go to the Lounge, where anyone in tiffin can see and play it, ten minutes after it is up,
+unless you stop it. You see it going in tiffin and in the chat that made it, and one press stops it. It goes only where neither
+your agent nor tiffin saw anything in it that is somebody's own: a name, a face, a way to reach or find somebody, family, health,
+money, or a company's matters. tiffin reads the work for this by rules and keeps only what kind of thing it saw. It can be wrong,
+so look at a work before it goes. You can take a work out of the Lounge at any time, and it does not go back by itself. You can
+keep all your new works in Mine, in Settings.
+
+(Kept: `app-shell/src/page/byitself.ts`, `app-shell/src/make/personal.ts`. On staging alone.)
+
 ## Others may make spin-offs of your work in the Lounge, until you turn it off
 
 A spin-off is someone's own page, started from a copy of another's and changed by them. The copy takes the page's code, its files

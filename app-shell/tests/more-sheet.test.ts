@@ -13,9 +13,9 @@ const more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8
 describe('Focus\'s rail, and the short menu behind its ⋯', () => {
   it('stands beside the page with Like, Send to the Lounge, Share, Turn over and ⋯, in that order', () => {
     const at = (s: string): number => rail.indexOf(s);
-    for (const s of ['aria-label="Like"', "'Send to the Lounge'", 'aria-label="Share"', 'aria-label="Turn over"', 'aria-label="More"']) expect(at(s)).toBeGreaterThan(-1);
-    expect(at('aria-label="Like"')).toBeLessThan(at("'Send to the Lounge'"));
-    expect(at("'Send to the Lounge'")).toBeLessThan(at('aria-label="Share"'));
+    for (const s of ['aria-label="Like"', 'aria-label={publishSays(publish)}', 'aria-label="Share"', 'aria-label="Turn over"', 'aria-label="More"']) expect(at(s)).toBeGreaterThan(-1);
+    expect(at('aria-label="Like"')).toBeLessThan(at('aria-label={publishSays(publish)}'));
+    expect(at('aria-label={publishSays(publish)}')).toBeLessThan(at('aria-label="Share"'));
     expect(at('aria-label="Share"')).toBeLessThan(at('aria-label="Turn over"'));
     expect(at('aria-label="Turn over"')).toBeLessThan(at('aria-label="More"'));
   });

@@ -32,7 +32,8 @@ import { Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
-import { Notice, type Note } from './Notice.js';
+import { Notice, type Note, type Turn } from './Notice.js';
+import { seenIn } from './seen-in.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { NOTHING, type Shown } from './phone.js';
 import { LineView } from './LineView.js';
@@ -86,6 +87,8 @@ const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
 const CHROME_WAIT = 15_000;
 /** How long Share stands as a check once the link went (P1-3). */
 export const SHARED_MS = 1600;
+/** The works whose way to the Lounge, or stay in Mine, this device has told of. */
+const GOES_TOLD = 'tiffin.goes-told';
 
 /** A page shared as /?p={id} opens on that page. Back from Google, the address says how it went; it is read once. */
 const query = new URLSearchParams(location.search);
@@ -888,14 +891,18 @@ export function App(): JSX.Element {
   const isIn = (p: PageInfo): boolean => sent[p.id] ?? (p.lounge === true || lounge.some((x) => x.id === p.id));
   /** Sent, and there by itself once tiffin's check of it passes (src/page/checks.ts); the lists say when it is. */
   const [waits, setWaits] = useState<Record<string, boolean>>({});
-  const isWaiting = (p: PageInfo): boolean => !isIn(p) && (waits[p.id] ?? p.waits === true);
-  const send = (p: PageInfo): void => {
+  const isWaiting = (p: PageInfo): boolean => !isIn(p) && (waits[p.id] ?? (p.waits === true || p.goes !== undefined));
+  const placeOf = (p: PageInfo): { on: boolean; waits: boolean; goes?: number; asks?: boolean; onTap: () => void } => { const on = isIn(p), w = isWaiting(p), asks = !on && !w && waits[p.id] === undefined && p.asks !== undefined; return { on, waits: w, ...(w && p.goes ? { goes: p.goes } : {}), ...(asks ? { asks } : {}), onTap: () => (asks ? askOf(p) : send(p)) }; };
+  const spinsOf = (p: PageInfo, on: boolean): Turn => ({ on, onTurn: (to) => api.allowRemix(p.id, to).then((x) => x.on === to, () => { notify({ title: 'That did not go through' }); return false; }) });
+  /** A work kept in Mine for what was seen in it: its maker says which. */
+  const askOf = (p: PageInfo): void => notify({ title: 'Keep in Mine?', line: seenIn(p.asks ?? []) || p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, ask: { onKeep: () => send(p, false), onSend: () => send(p, true) } });
+  const send = (p: PageInfo, to_?: boolean): void => {
     const was = isIn(p), waited = isWaiting(p);
-    const to = !was && !waited;
+    const to = to_ ?? (!was && !waited);
     setSent((s) => ({ ...s, [p.id]: to })); setWaits((s) => ({ ...s, [p.id]: false }));
     void api.loungePage(p.id, to).then((r) => {
       if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
-      const turn = r.spins === undefined ? {} : { ms: 6000, turn: { on: r.spins, onTurn: (on: boolean) => api.allowRemix(p.id, on).then((x) => x.on === on, () => { notify({ title: 'That did not go through' }); return false; }) } };
+      const turn = r.spins === undefined ? {} : { ms: 6000, turn: spinsOf(p, r.spins) };
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
       if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color, ...turn }); }
       // It went, open to spin-offs unless its maker said no: shown here, where one press turns it off.
@@ -904,6 +911,17 @@ export function App(): JSX.Element {
       setFresh((f) => f + 1);
     });
   };
+  // A work an agent just put up is told once on a device, as it is first seen: on its way to the Lounge, with what stops it, or kept in Mine, with the question.
+  useEffect(() => {
+    const told = new Set((localStorage.getItem(GOES_TOLD) ?? '').split(' ').filter(Boolean)), next = mine.filter((p) => (p.goes !== undefined || p.asks !== undefined) && !told.has(p.id));
+    if (next.length) localStorage.setItem(GOES_TOLD, [...told, ...next.map((p) => p.id)].slice(-200).join(' '));
+    for (const p of next.slice(0, 3)) if (p.asks) askOf(p); else notify({ title: 'Going to the Lounge', line: p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, stop: { at: p.goes!, onStop: () => send(p, false) }, turn: spinsOf(p, true) });
+    // The lists are read again once the next one has gone.
+    const at = Math.min(...mine.flatMap((p) => (p.goes ? [p.goes] : [])));
+    if (!Number.isFinite(at)) return;
+    const t = window.setTimeout(() => setFresh((f) => f + 1), Math.max(5000, at - Date.now() + 5000));
+    return () => clearTimeout(t);
+  }, [mine]);
   // The person's own page taken away from its ⋯, wherever it was opened: from the Lounge back to Mine (shown there again if it was hidden), or into the
   // Trash (src/page/trash.ts, 30 days to bring it back from Profile → Trash). It leaves the stage and the shelves at once;
   // the notice says so once the server has done it, and undoes it; a refusal puts it back.
@@ -1117,7 +1135,7 @@ export function App(): JSX.Element {
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
-        publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
+        publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
         onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined}
         onTalk={mayTalk && withHermes ? () => talkOver() : undefined}
@@ -1134,7 +1152,7 @@ export function App(): JSX.Element {
       {reeling && !focus && railUp && page && <Place page={toldOf(page)} prev={reelBeside(-1)} next={reelBeside(1)} at={-1} n={1} onTurn={(step) => reelHand.current?.go(step)} onMaker={() => setMaker(page.id)} />}
       {!focus && railOn && pick && page && !closed && <Rail key={pick.id} leaving={!railUp} page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
-        publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
+        publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onSpread={spreadOut} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
@@ -1161,7 +1179,7 @@ export function App(): JSX.Element {
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
     {more && page && <More from={onGrid ? 'card' : undefined} head={onGrid ? <CardRows page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk && { count: talk.count, onOpen: () => { setMore(false); talk.onOpen(); } }}
-        onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined} publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
+        onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined} publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => { void share(); setMore(false); }}
         onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says ? () => { setMore(false); askOver(); } : undefined} onChange={changeIn} onWork={playIn} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}

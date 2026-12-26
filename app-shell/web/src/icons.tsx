@@ -13,6 +13,14 @@ export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="
 export const Dots = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>;
 export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" /></I>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
+/** Going to the Lounge by itself: a ring that fills until it goes (`at`), round what stops it. */
+export const Going = ({ at, size = 26 }: { at: number; size?: number }): JSX.Element =>
+  <svg className="going" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="12" cy="12" r="9.5" opacity=".28" /><circle className="going-on" cx="12" cy="12" r="9.5" pathLength="1" style={{ animationDelay: `${Math.min(0, at - Date.now() - GOES_MS)}ms` }} /><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none" /></svg>;
+/** How long a work waits before it goes by itself (src/page/byitself.ts WAIT_MS). */
+export const GOES_MS = 600_000;
+/** Kept in Mine: the tray, shut. */
+export const Kept = ({ size = 26 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><rect x="6" y="11" width="12" height="9" rx="2" /><path d="M9 11V8a3 3 0 0 1 6 0v3" /></svg>;
 /** Send to the Lounge: up out of the tray; on its way, three dots over it; once it is there, a check in the tray. */
 export const Publish = ({ on, waits, size = 26 }: { on?: boolean; waits?: boolean; size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{on ? <path d="M8 9.5l3 3 5.5-6M5 13v6h14v-6" /> : waits ? <path d="M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6" /> : <path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" />}</svg>;

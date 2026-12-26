@@ -19,7 +19,7 @@ export const shuts = (db: D1Database, id: string): D1PreparedStatement =>
 
 /** Whether others may make spin-offs of a work in the Lounge, or on its way there; null for one that is neither. */
 export async function spinsAt(db: D1Database, id: string): Promise<boolean | null> {
-  const r = await db.prepare(`SELECT remix_ok, remix_asked_at, (NOT (${OUT})) AS shown, EXISTS (SELECT 1 FROM page_checks k WHERE k.page_id = pages.id AND k.lounge = 1) AS going FROM pages WHERE id = ${ORIGINAL}`)
+  const r = await db.prepare(`SELECT remix_ok, remix_asked_at, (NOT (${OUT})) AS shown, (EXISTS (SELECT 1 FROM page_checks k WHERE k.page_id = pages.id AND k.lounge = 1) OR EXISTS (SELECT 1 FROM lounge_auto a WHERE a.page_id = pages.id AND a.state = 'goes')) AS going FROM pages WHERE id = ${ORIGINAL}`)
     .bind(id).first<{ remix_ok: number; remix_asked_at: number | null; shown: number; going: number }>();
   if (!r || !(r.shown || r.going)) return null;
   return r.remix_ok === 1 || (!r.shown && r.remix_asked_at === null);

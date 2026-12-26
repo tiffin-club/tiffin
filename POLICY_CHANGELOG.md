@@ -4,6 +4,22 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-26: on staging, a new work goes to the Lounge by itself
+
+**Why.** A work went to the Lounge only where its maker was asked and said yes, and many were never asked. A work with nothing
+private in it is better met by others, where whoever made it sees it going and can stop it.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), a new work put up by an agent goes to the Lounge ten minutes after
+it is up, where two agree that nothing in it is somebody's own: the agent, in `personal`, and tiffin's own reading of its words,
+data and files (`app-shell/src/make/personal.ts`). Where either saw something, the work stays in Mine and its maker is asked, by
+the kind of thing alone. Where the agent says nothing, it stays in Mine. One press stops it, in the app or on the card in the
+chat, and one stopped or taken out never goes by itself again. One switch in Settings keeps all of a person's new works in Mine.
+A change that brings something of somebody's own into a work that went by itself takes it out before the change is up.
+
+**Effect.** For what an agent puts up on staging from now on. A private page, a page a person puts up themselves and every page
+that is already up are as they were. It refuses nothing, and it is no check for harm: those are as before. Held by
+`app-shell/tests/lounge-by-itself.test.ts` and `app-shell/tests/personal.test.ts`.
+
 ## 2026-12-26: an agent may say what its page was made from
 
 **Why.** Only a copy made by tiffin itself was known as made from another work. A spin-off an agent made and put up as a new

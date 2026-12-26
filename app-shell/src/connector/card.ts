@@ -1,10 +1,12 @@
 import { away } from '../play/away.js';
 import { chatLine, withFloorCsp } from './play.js';
 import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
-import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
+import { keepMine, loungeWord, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
 import type { Line } from '../page/line.js';
 import { spinsAt } from '../page/door.js';
+import { standsOf, type Stands } from '../page/byitself.js';
+import { SEEN } from '../../web/src/seen-in.js';
 import { changeOf, nextOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 
@@ -29,10 +31,10 @@ import { allowRemix } from '../page/remix.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v6.html';
-export const APP_URI = 'ui://tiffin/page-app-v6.html';
+export const CARD_URI = 'ui://tiffin/page-v7.html';
+export const APP_URI = 'ui://tiffin/page-app-v7.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -71,7 +73,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar svg{display:block;width:16px;height:16px}
-#bar #spins svg{width:20px;height:20px}#bar #spins[aria-pressed=true]{color:var(--ink)}
+#bar :is(#spins,#lounge,#keep) svg{width:20px;height:20px}#bar :is(#lounge,#keep){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar #spins[aria-pressed=true]{color:var(--ink)}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
 <script>
@@ -79,7 +81,7 @@ ${LINE_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{tran
   var root = document.documentElement, stage = document.getElementById('stage'), bar = document.getElementById('bar'), way = document.getElementById('enter'), shut = document.getElementById('shut');
   var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false;
   var home = null, id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
-  var over = null, step = null, steps = [], theirs = {}, spins = {};
+  var over = null, step = null, steps = [], theirs = {}, spins = {}, stands = {}, goes = 0;
 ${HOST}  function fit() {
     var h = id ? Math.max(360, Math.min(640, most || 640)) : 1;
     root.style.setProperty('--tall', h + 'px');
@@ -95,7 +97,7 @@ ${ASK}  /** Where the card stands now. Beside the chat it is in the person's han
     fit();
   }
 ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
-  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { var was = spins[of]; spins[of] = p.spins; if (page && page.id === of && was !== p.spins) draw(); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }); }
+  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { var was = spins[of], at = stands[of] && stands[of].lounge; spins[of] = p.spins; standAt(of, p); if (page && page.id === of && (was !== p.spins || at !== p.lounge)) draw(); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }); }
   /** Whether others may make spin-offs of a page of theirs in the Lounge: on, the mark; off, the mark struck through. One press turns it. */
   function spinButton() {
     var of = page.id, on = spins[of];
@@ -107,6 +109,26 @@ ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as
     });
     b.id = 'spins'; b.setAttribute('aria-pressed', String(on)); return b;
   }
+  /** Where a work of theirs that goes to the Lounge by itself stands, and until when. */
+  function standAt(of, o) { stands[of] = o.lounge ? { lounge: o.lounge, at: Date.now() + (o.left || 0), kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000); }
+  function sends(id, label, svg, to) {
+    var of = page.id, b = press('', label, svg, function () {
+      b.disabled = true;
+      tool('page_action', { page: of, lounge: to }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } draw(); var n = document.getElementById('lounge'); if (n) n.focus({ preventScroll: true }); }, draw);
+    });
+    b.id = id; return b;
+  }
+  /** Its place in the Lounge, where it was to go by itself: a ring that fills until it goes, which one press stops; kept in Mine, the two answers to that. */
+  function loungeButtons() {
+    var s = !theirs[page.id] && stands[page.id];
+    if (!s) return [];
+    if (s.lounge === 'goes') { var g = sends('lounge', 'Going to the Lounge. Press to stop', mark('M9.5 9.5h5v5h-5z'), false), ring = g.querySelector('svg'); ring.insertAdjacentHTML('afterbegin', '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'); return [g]; }
+    var up = 'M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6';
+    if (s.lounge === 'asks') return [sends('keep', 'Keep it in Mine', mark('M9 11V8a3 3 0 0 1 6 0v3M8 11h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z'), false), sends('lounge', 'Send it to the Lounge', mark(up), true)];
+    return [s.lounge === 'in' ? sends('lounge', 'In the Lounge. Press to take it out', mark('M8 9.5l3 3 5.5-6M5 13v6h14v-6'), false) : s.lounge === 'waits' ? sends('lounge', 'Going to the Lounge once its check passes. Press to stop', mark('M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6'), false) : sends('lounge', 'Send it to the Lounge', mark(up), true)];
+  }
+  var SEEN = ${JSON.stringify(SEEN)};
+  function saidOf() { var s = !theirs[page.id] && stands[page.id]; return s && s.lounge === 'goes' ? 'Going to the Lounge' : s && s.lounge === 'asks' ? 'Keep? ' + s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : page.said || ''; }
   function own() { return !theirs[page.id]; }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
   /** A page made from this one that did not come leaves this one playing. */
@@ -114,12 +136,12 @@ ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as
 
   function draw() {
     if (!page) return;
-    var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', page.said || ''));
+    var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', saidOf()));
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + page.title);
     bar.hidden = false;
-    bar.replaceChildren(what, spinButton(), lineButton(),
+    bar.replaceChildren.apply(bar, [what].concat(loungeButtons(), [spinButton(), lineButton(),
       press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(page.url).catch(function () {}); }),
-      inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into));
+      inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into)]));
   }
   /** What is watched, for the agent: said again at each change, the last word standing. */
   function now() {
@@ -216,7 +238,7 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
 }
 
 /** How a page of theirs stands towards the Lounge, said again each time it is asked for: `spins`, whether others may make spin-offs of it, where it is there or on its way. */
-export interface Door { spins?: boolean }
+export interface Door extends Stands { spins?: boolean }
 export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -230,7 +252,7 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (!row) return null;
   const apart = await nextOf(env.DB, row.id), next = apart && apart.state !== 'failed' ? apart.name : null;
   const [had, of] = typeof have === 'string' ? have.split('.') : [], is = next ?? String(row.updated_at);
-  const spins = await spinsAt(env.DB, row.id), door: Door = spins === null ? {} : { spins };
+  const [spins, stands] = await Promise.all([spinsAt(env.DB, row.id), standsOf(env.DB, row.id)]), door: Door = { ...(spins === null ? {} : { spins }), ...stands };
   if (of === is) return { same: have as string, ...door };
   // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
   const at = origin + await filesAt(env, row) + (next ? `~n${next}/` : '');
@@ -245,10 +267,17 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */
-export async function pageAction(db: D1Database, person: string, id: unknown, args: { set?: unknown; spins?: unknown }, place: string): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | null> {
-  const row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
+export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown }, place: string): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | null> {
+  const db = env.DB, row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
   if (typeof args.spins === 'boolean') return (await allowRemix(db, person, row.id, args.spins)) ? { spins: args.spins } : null;
+  // Only a work that was to go by itself, or was kept back, has its place in the Lounge on the card (byitself.ts).
+  if (typeof args.lounge === 'boolean') {
+    const was = await standsOf(db, row.id), went = was.lounge ? await loungeWord(env, person, row.id, args.lounge, 'press') : null;
+    if (!went || 'error' in went) return null;
+    const [spins, stands] = await Promise.all([spinsAt(db, row.id), standsOf(db, row.id)]);
+    return { ...(spins === null ? {} : { spins }), ...stands };
+  }
   const out = await keepMine(db, row.id, person, args.set);
   return 'error' in out ? null : out;
 }

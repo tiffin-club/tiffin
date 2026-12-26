@@ -7,6 +7,8 @@ import { findInLounge, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { cameFrom } from '../page/line.js';
+import { autoOf, byItselfOn, kindsSaid } from '../page/byitself.js';
+import { KINDS, type Kind } from '../make/personal.js';
 import { spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
@@ -24,7 +26,7 @@ import { keepMiss, missed } from './misses.js';
 import { namedBy } from './filein.js';
 import { FILM_READ, isFilm } from './film.js';
 import { appMay, bearer, sha, type Scope } from './oauth.js';
-import { askedPrivate, base64Of, historyOf, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage, type Row } from '../page/bundle.js';
+import { askedPrivate, base64Of, historyOf, loungeWord, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage, type Row } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
 import { linkKey } from '../page/link.js';
@@ -185,6 +187,25 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
   const { datasets: _, ...properties } = t.inputSchema.properties;
   return { ...t, inputSchema: { ...t.inputSchema, properties } };
 };
+/** What is somebody's own in a work, as the agent that made it saw (src/page/byitself.ts): listed where works go to the Lounge by themselves. */
+const PERSONAL = { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: `What in it is somebody's own, as you see it: ${Object.entries(KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. Look through its words, its data and its pictures, whoever they are about, the person you work for too. [] says you looked and there is none: a game, an explainer, a drawing, a tool with empty fields, public people and places, names plainly made up. Where you are not sure, name the kind. Left out, it stays in their Mine` };
+const LOUNGE_TOO = { type: 'boolean', description: 'Leave it out as a rule: with personal [], the work goes to the Lounge by itself after ten minutes, where everyone in tiffin can see and play it, and the person can stop it before. true sends it there now: only where the person said yes to that, for this work, knowing what is in it. false keeps it in their Mine for good: where they said they want it to themselves' };
+const byItself = <T extends { name: string; description: string; inputSchema: { properties?: Record<string, unknown> } }>(t: T): T => {
+  if (t.name === 'publish_page') { const { lounge: _, ...rest } = t.inputSchema.properties!; return { ...t, description: t.description.replace('and it is not in the Lounge unless they say yes (lounge)', 'and it goes to the Lounge by itself after ten minutes where nothing in it is somebody\'s own (personal)'), inputSchema: { ...t.inputSchema, properties: { ...rest, personal: PERSONAL, lounge: LOUNGE_TOO } } }; }
+  return t.name === 'update_page' ? { ...t, inputSchema: { ...t.inputSchema, properties: { ...t.inputSchema.properties, personal: { ...PERSONAL, description: 'What your change brings into it that is somebody\'s own, as for publish_page. A work that went to the Lounge by itself comes out again for it, and the person is asked' }, lounge: { type: 'boolean', description: 'Alone with id: false keeps it in their Mine, or takes it out of the Lounge, for good; true sends it there, only on the person\'s yes to this work' } } } } : t;
+};
+/** Where a new work stands towards the Lounge, and what to say to the person (src/page/byitself.ts). */
+const byItselfSaid = (o: object): string => {
+  const { id, by_itself: a } = o as { id: string; by_itself?: { state: 'sent' | 'goes' | 'asks' | 'stopped' | 'stays'; kinds: Kind[]; said: boolean; only_me?: boolean } };
+  if (!a || a.state === 'sent' || a.state === 'stopped') return '';
+  return a.state === 'goes' ? `\nlounge: in ten minutes, by itself. Everyone in tiffin can see and play it there. Tell the person so in a few words. Where they do not want that, one press on the card here or in tiffin stops it, or call update_page with id ${id} and lounge false, and nothing else.`
+    : a.state === 'asks' ? keptSaid(id, a.kinds)
+      : a.only_me ? '\nlounge: no. This person keeps their works in their Mine; they send one themselves, in tiffin.' : '\nlounge: no. It stays in their Mine, as the upload did not say what in it is somebody\'s own (personal).';
+};
+const keptSaid = (id: string, kinds: readonly Kind[]): string => `\nlounge: no. It stays in their Mine: it may hold ${kindsSaid(kinds)}. Ask the person whether to keep it there, saying the kind alone and never the words themselves. To keep it, call update_page with id ${id} and lounge false, and nothing else; only where they say to send it to the Lounge, with lounge true.`;
+/** A change brought something of somebody's own into a work that went by itself: it is out again. */
+const outAgain = (o: object): string => { const { id, asks } = o as { id: string; asks?: Kind[] }; return asks ? keptSaid(id, asks) : ''; };
+const loungeSaid = async (db: D1Database, id: string): Promise<string> => { const a = await autoOf(db, id); return a?.state === 'goes' ? `\nlounge: in ${Math.ceil((a.left ?? 0) / 60_000)} min, by itself; update_page with id ${id} and lounge false stops it.` : a?.state === 'asks' ? keptSaid(id, a.kinds ?? []) : ''; };
 /** The argument that says which ask a page answers. */
 const ASK_ARG = { type: 'string', description: 'Optional: the ask (ak_...) this answers, as take_ask gave it' };
 const SPIN_OFF = { type: 'boolean', description: 'Whether other people may make spin-offs of it: each is a new page of their own that starts from a copy of this one, its code, files and data, and names it; this one never changes. Left out, it is on once the work goes to the Lounge and off anywhere else: say so to the person as you send it there. false turns it off, for good until they say otherwise. true, only on their yes, turns it on for whoever has its link too. With update_page it can go alone with id' };
@@ -317,7 +338,7 @@ const TOOLS = [
     description: 'Put a web app on tiffin for this person: when they say "put this on tiffin" (or upload it, keep it, share it), call this once with its whole html and its own files. To change a page already up, use update_page with its id: it keeps the link. File it by subject; a subject they already keep has its tiffin, so read my_tiffins first and give that tiffin by its id, and make a new tiffin only for a new subject. Where one page keeps up with something that moves, change it with set_page_data and do not publish another. ' + BEST + ' ' + FLOOR + ' ' + BOUNDARY + ' ' + ON_IPHONE + ' It fills its card edge to edge, and it is one chapter of its subject\'s magazine: worth reading, sources linked, alive to the touch. It plays sandboxed: it reaches no server, only its own assets, Google Fonts, and libraries from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. Name each asset by its path beside index.html (loop.mp4, img/pic.jpg) and use that path in the html. A built app of many files goes up as one zip: start_page_upload, kind bundle. A page too large for your call, or a file you cannot send: call this with everything but html, and it answers a link where the person puts the file, which goes up by itself. From a code sandbox, start_page_upload takes it whole. For a public JSON API, give keep and the page stays fed. It goes into their Mine, and the answer gives its link: give it to the person. Whoever has it plays the page, signed in or not, until the person stops it; private true makes no link, and it is not in the Lounge unless they say yes (lounge). The same page sent again makes no second one, so a call that timed out can be sent again. Before your first page, read find_capabilities with kind frame: files, data, fonts, sound and what a chapter is, in full.',
     inputSchema: { type: 'object', properties: {
       tiffin: { type: 'string', description: 'The tiffin it goes into, by id (tr_...); or give subject. A page\'s id (pg_...) here is take_of' },
-      // D1 (owner 12-21): the Lounge stays opt-in; the app asks as it uploads.
+      // D1 (owner 12-21): the app asks as it uploads. Where works go there by themselves (owner 12-26), `byItself` says so instead.
       lounge: { type: 'boolean', description: 'true sends it to the Lounge too, where everyone in tiffin can see and play it. Ask the person first whether it goes to the Lounge, and send true only on their yes; left out or false, it stays in their Mine, private, and they can send it later in tiffin.' },
       spin_off: SPIN_OFF,
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
@@ -474,7 +495,7 @@ const TOOLS = [
   {
     name: 'page_action',
     description: 'The card\'s own: keeps what the person did on their page.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' } }, required: ['page'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' }, lounge: { type: 'boolean', description: 'In place of set: false keeps it in Mine, true sends it to the Lounge' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Keep what I did on my page', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
@@ -782,6 +803,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       if (!(await allowRemix(env.DB!, person, id, args.spin_off))) return text(SAID.NOT_FOUND!, true);
       return text(`${id}: spin-offs are ${args.spin_off ? 'on' : 'off'}.${args.spin_off ? '' : ' Those already made stay with whoever made them.'}`);
     }
+    // Its place in the Lounge, said alone, on the person's word (src/page/byitself.ts).
+    if (byItselfOn(env) && typeof args.lounge === 'boolean' && Object.keys(args).every((k) => ['id', 'lounge', 'personal', 'change_description', 'model', 'thinking'].includes(k))) {
+      const id = String(args.id ?? '').trim(), went = await loungeWord({ ...env, DB: env.DB!, R2: env.R2 }, person, id, args.lounge, 'agent');
+      if ('error' in went) return text(went.error === 'ONLY_ME' ? 'This person keeps their works in their Mine: they send one to the Lounge themselves, in tiffin.' : SAID[went.error] ?? went.error, true);
+      return text(went.lounge === 'out' ? `${id} stays in their Mine. It does not go to the Lounge by itself.` : went.lounge === 'no' ? `${id} is not in the Lounge: its check did not pass.\n${went.says.map((x) => '- ' + x).join('\n')}` : went.lounge === 'in' ? `${id} is in the Lounge, where everyone in tiffin can see and play it.${await spinsSaid(env.DB!, id, true)}` : `${id} goes to the Lounge once its check passes.`);
+    }
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
     const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) : '';
     if (!note) return (text('Say what you changed in change_description, in one line the person would read, and send it again.', true));
@@ -804,7 +831,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     const piped = await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
-    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + await spinsSaid(env.DB!, out.id) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
+    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + outAgain(out) + await spinsSaid(env.DB!, out.id) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -844,7 +871,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.${checkingSaid(out)}`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? 'to have this data with the change that waits for its check' : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? 'to have this data with the change that waits for its check' : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + byItselfSaid(out) + outAgain(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
     const from = await fromOf(env.DB!, out.id, person);
     return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), ...from, keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, ...from, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
@@ -1014,7 +1041,7 @@ async function readVersion(env: McpEnv & { DB: D1Database; R2: R2Bucket }, row: 
 }
 
 /** The tools an app is given here. */
-const listed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
+const listed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself(t) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
 /** That list, in a word: how many, and a mark that changes when it does, so a kept old one is told from today's (doctor.ts). */
 export const listStamp = async (env: McpEnv): Promise<string> => { const l = listed(env); return `${l.length}:${(await sha(JSON.stringify(l))).slice(0, 8)}`; };
 
@@ -1204,10 +1231,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           const st = await statusOf(env.DB!, who.person, id);
           if ('error' in st) return ok(m.id, text(SAID.NOT_FOUND!, true));
-          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
+          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction(env.DB!, who.person, args.page, args, placeOf(env))) : null;
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction({ ...env, DB: env.DB!, R2: env.R2 }, who.person, args.page, args, placeOf(env))) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }
@@ -1260,7 +1287,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // The call came without the page: a link for its person to put the file at, never a refusal (owner 2026-12-25).
         const blank = (v: unknown): boolean => typeof v !== 'string' || !v.trim();
         if (name === 'publish_page' && blank(args.html) && blank(args.upload_id) && env.R2) {
-          const { html: _, upload_id: __, ...rest } = args, then = { tool: 'publish_page', arguments: rest }, lack = lacksOf(then);
+          // The person puts the file there, and the agent has not seen what is in it: its word on that is not taken (byitself.ts).
+          const { html: _, upload_id: __, personal: ___, ...rest } = args, then = { tool: 'publish_page', arguments: rest }, lack = lacksOf(then);
           if (lack.length) return ok(m.id, text(`Call it again with ${lack.join(' and ')}, and with the page as html, or without it for a link its person puts the file at.`, true));
           const r = await startUpload(env.R2, who.person, { kind: 'html', then }, Date.now(), by, who.app);
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));

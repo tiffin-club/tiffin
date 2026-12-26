@@ -3,6 +3,7 @@ import { preflight, twinCors } from './page/twin-cors.js';
 import { maintainDue, maintainers } from './page/maintainer.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
+import { goDue, goNow, isGo, type GoMsg } from './page/byitself.js';
 import { checkPage, checksDue, isLook, type LookMsg } from './page/checks.js';
 import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
@@ -64,7 +65,7 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the queues carry. */
-type Told = RunMsg | BeatMsg | DropMsg | LookMsg | ViewMsg;
+type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg;
 
 /** What the worker is given. Production sets none of the staging names. */
 export interface Env extends GateEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv { /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
@@ -172,6 +173,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       }));
       // Pages that wait for a look are played, oldest first (src/page/checks.ts).
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
+      // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'lounge-due', () => goDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'lounge_by_itself', pages: d.length })); }));
       // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
       // A page 30 days in the Trash is erased (src/page/trash.ts).
@@ -215,6 +218,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
           });
           continue;
         }
+        // A work whose ten minutes are over goes to the Lounge (src/page/byitself.ts); its row is the truth, and the clock reads it too.
+        if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); }); continue; }
         if (isView(m.body)) { m.ack(); continue; } // no database here
         if (more.run) { await more.run(env, m as Message<RunMsg>); continue; }
         // A run asked for where nothing makes them.

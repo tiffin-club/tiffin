@@ -4,6 +4,7 @@ import { verdictOf } from '../make/verdict.js';
 import { forApp, type MeterEnv } from '../make/meter.js';
 import { lookBeat, looksSilent } from '../beat/beat.js';
 import { landNext } from './bundle.js';
+import type { GoMsg } from './byitself.js';
 import { opens } from './door.js';
 import { COVER_NAME, filesOf, putFront } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
@@ -18,7 +19,7 @@ import { recordGate } from './meta.js';
  * then stands as `stuck`: where it is to go to the Lounge, or is a change of a work there, a person at tiffin opens it on a
  * phone (`view`) and says whether it plays (`eye`).
  */
-export interface ChecksEnv extends MeterEnv { R2?: R2Bucket; LOOKS_PER_DAY?: string; LOOKS?: Queue<LookMsg> }
+export interface ChecksEnv extends MeterEnv { R2?: R2Bucket; LOOKS_PER_DAY?: string; LOOKS?: Queue<LookMsg | GoMsg> }
 export type CheckState = 'waiting' | 'passed' | 'failed' | 'stuck';
 /** The queue's word to look at a page. */
 export interface LookMsg { readonly look: string }
