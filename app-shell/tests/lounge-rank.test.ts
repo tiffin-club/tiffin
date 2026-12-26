@@ -27,7 +27,7 @@ describe('features, read once at upload', () => {
   });
   it('is kept with the page at upload and served with the Lounge, filled once for older pages', () => {
     const b = read('../src/page/bundle.ts');
-    expect(b).toMatch(/place, feat(, datasets)?(, link_gen)?\) VALUES[\s\S]*?JSON\.stringify\(featOf\(html, color, about\)\)/);
+    expect(b).toMatch(/place, feat(, datasets)?(, link_gen)?(, remixed_from, remixed_version)?\) VALUES[\s\S]*?JSON\.stringify\(featOf\(html, color, about\)\)/);
     expect(b).toMatch(/featRead\(r\.feat\) \? \{ feat: featRead\(r\.feat\)! \}/);
     expect(read('../src/page/feed.ts')).toMatch(/if \(!mine\) await fillFeats\(/);
   });

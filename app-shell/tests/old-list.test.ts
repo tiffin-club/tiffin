@@ -172,7 +172,7 @@ const SINCE: Record<string, string> = {
   get_page_source: 'tiffin_pages tiffin "pg_..."', 'publish_page.take_of': 'publish_page tiffin "pg_..."',
   update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)', 'publish_page.model': 'publish_page meta.model', 'publish_page.thinking': 'declared in the head (tiffin-made-with)',
   ...Object.fromEntries(['group_tiffins', 'find_capabilities', 'find_in_lounge', 'read_comments', 'comment_page', 'copy_template', 'publish_page.lounge', 'publish_page.upload_id', 'publish_page.category', 'publish_page.tags', 'publish_page.audience',
-    'publish_page.keep_as_is', 'publish_page.appeal', 'publish_page.private', 'publish_page.spin_off', 'publish_page.for_whom', 'publish_page.commerce', 'publish_page.provenance', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
+    'publish_page.keep_as_is', 'publish_page.appeal', 'publish_page.private', 'publish_page.spin_off', 'publish_page.made_from', 'publish_page.for_whom', 'publish_page.commerce', 'publish_page.provenance', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
     'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note'].map((n) => [n, REFRESH])),
 };
 

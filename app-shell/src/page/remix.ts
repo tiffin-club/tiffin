@@ -2,6 +2,7 @@ import { copyMade } from './meta.js';
 import { publishPage, type PageEnv } from './bundle.js';
 import { featRead } from './feat.js';
 import { originalOf } from './copy.js';
+import { playing } from './line.js';
 import { canSee, type LinkEnv } from './link.js';
 import { HELD } from './report.js';
 import { shownTerms } from './terms.js';
@@ -81,9 +82,8 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     ...(data ? { data: JSON.parse(await data.text()) as unknown } : {}), ...(s.cover && assets.some((a) => a.name === s.cover) ? { cover: s.cover } : {}),
     ...(f?.cat ? { category: f.cat } : {}), ...(f?.tags ? { tags: f.tags } : {}), ...(f?.aud ? { audience: f.aud } : {}), ...(s.datasets ? { datasets: JSON.parse(s.datasets) as unknown } : {}),
     ...(credits ? { provenance: { attribution: credits } } : {}), change_description: `Spin-off of ${s.title}`,
-  }, get, 'person', undefined, await originalOf(env.DB, id));
+  }, get, 'person', undefined, await playing(env, id));
   if ('error' in out) return [out, status];
-  await env.DB.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').bind(await originalOf(env.DB, id), out.id).run();
   await copyMade(env.DB, await originalOf(env.DB, id), out.id);
   return [{ id: out.id, title: out.title }, 200];
 }
