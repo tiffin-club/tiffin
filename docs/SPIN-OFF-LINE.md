@@ -40,6 +40,15 @@ A page's own card and the Lounge row (`app-shell/src/connector/view.ts` LINE, `a
 - The agent is told which step the person stands on, so words alone are enough to start from it.
 - The pictures of a person's own versions are asked for with no cookie, each by a key of its own (`pictureKey`, `app-shell/src/page/link.ts`): it opens that one picture, and no longer than the page's link number stands. The key a page's files go by opens none.
 
+## Who may make one
+
+On for a work in the Lounge, until its maker turns it off; off for every other page, until its maker turns it on (`app-shell/src/page/door.ts`).
+
+- **It is said as the work goes up**: on the app's notice, on the page's card in an AI app's message and in the agent's answer. The mark of a spin-off stands there, struck through where it is off, and one press turns it.
+- **A word of the maker's stands**: once they have turned it either way, nothing but they turns it again. Where they never said, it goes off again as the work leaves the Lounge.
+- **A work that was in the Lounge before** (2026-12-26) stays as its maker left it, shared again or changed.
+- `spin_off` of `publish_page` and `update_page` says it with an upload; `update_page` with `id` and `spin_off` alone says it of a page that is up.
+
 ## What it reads
 
 | On screen | Where it is today |

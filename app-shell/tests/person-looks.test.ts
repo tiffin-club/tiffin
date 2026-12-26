@@ -51,7 +51,7 @@ describe('a page asked for the Lounge that no browser could play', () => {
   it('sent there by a tap once it was stuck, waits for them too', async () => {
     const w = world({ phone: 1000, rest: 1000, down: true }), id = ((await w.put()).out[0] as { id: string }).id;
     await tries(w, id);
-    expect(await (await w.web(`/api/pages/${id}/lounge`, { method: 'POST', body: '{}' })).json()).toEqual({ ok: true, lounge: 'waits', person: true });
+    expect(await (await w.web(`/api/pages/${id}/lounge`, { method: 'POST', body: '{}' })).json()).toEqual({ ok: true, lounge: 'waits', person: true, spins: true });
     expect([w.page(id).lounge_at, view(w, id)]).toEqual([null, expect.any(String)]);
   });
 });

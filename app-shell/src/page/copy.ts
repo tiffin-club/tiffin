@@ -5,6 +5,7 @@
  * The copy is the owner's page in the Lounge (origin 'share'): not listed in Mine, refreshed from the page on each share,
  * and gone when the page is deleted. Its files are the page's own, copied (its front, og:image, comes with them).
  */
+import { opens } from './door.js';
 import { LINES, noted, type Change } from './changes.js';
 import { HELD } from './report.js';
 import { current, filesStamp, record, stampOf } from './versions.js';
@@ -86,6 +87,7 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
+  await opens(env.DB, id).run();
   await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from, remixed_version, copy_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET copy_of = excluded.copy_of, title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
     .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from, r.remixed_version, id).run();

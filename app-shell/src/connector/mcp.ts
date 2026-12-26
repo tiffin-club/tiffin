@@ -7,7 +7,8 @@ import { findInLounge, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { cameFrom } from '../page/line.js';
-import { openTo, remixPage } from '../page/remix.js';
+import { spinsAt } from '../page/door.js';
+import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
 import { appealDecision, childHeld, statusOf } from '../page/report.js';
@@ -116,6 +117,11 @@ const checkingSaid = (o: object): string => {
       : checking === 'later' ? 'tiffin plays it again by itself later: page_status with this id says how it went.' : '';
   return `${said ? '\n' + said : ''}${(o as { held?: true }).held ? '\nUntil it passes, the link plays the page as it was; the person alone sees the change, signed in to tiffin. get_page_source reads the change, and another update_page is made upon it.' : ''}${lounge_asked ? '\nIt is not in the Lounge yet: it goes there by itself once its check passes.' : ''}`;
 };
+/** Whether others may make spin-offs of a work in the Lounge or on its way there (src/page/door.ts); nothing for any other. `fresh`: it has just gone. */
+const spinsSaid = async (db: D1Database, id: string, fresh = false): Promise<string> => {
+  const on = await spinsAt(db, id);
+  return on === null ? '' : on ? `\nspin-offs: on. ${fresh ? 'While it is in the Lounge, others may start a work of their own from a copy of it, its code, files and data, and theirs names it. Tell the person so in a few words. ' : ''}Where they do not want that, call update_page with id ${id} and spin_off false, and nothing else.` : '\nspin-offs: off.';
+};
 /** A page's look as page_status says it; nothing where none was asked. */
 const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
   if (!c) return '';
@@ -181,7 +187,7 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
 };
 /** The argument that says which ask a page answers. */
 const ASK_ARG = { type: 'string', description: 'Optional: the ask (ak_...) this answers, as take_ask gave it' };
-const SPIN_OFF = { type: 'boolean', description: 'true lets other people make spin-offs of this page: each is a new page of their own that starts from this one and names it, and this one never changes; the person owns theirs either way. Send it only on their yes. Off when left out.' };
+const SPIN_OFF = { type: 'boolean', description: 'Whether other people may make spin-offs of it: each is a new page of their own that starts from a copy of this one, its code, files and data, and names it; this one never changes. Left out, it is on once the work goes to the Lounge and off anywhere else: say so to the person as you send it there. false turns it off, for good until they say otherwise. true, only on their yes, turns it on for whoever has its link too. With update_page it can go alone with id' };
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
   // Owner 2026-12-22 (CONTEXT.md, Made with): said in meta alone, 28 pages of 192 from Claude named its model, and none of 102 from ChatGPT.
@@ -468,7 +474,7 @@ const TOOLS = [
   {
     name: 'page_action',
     description: 'The card\'s own: keeps what the person did on their page.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' } }, required: ['page', 'set'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Keep what I did on my page', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
@@ -770,6 +776,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
   const args = await inPlace(env, name, asked);
   if (name === 'update_page') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
+    // Whether others may make spin-offs of it, said alone: the page itself is not sent again.
+    if (typeof args.spin_off === 'boolean' && Object.keys(args).every((k) => ['id', 'spin_off', 'change_description', 'model', 'thinking'].includes(k))) {
+      const id = String(args.id ?? '').trim();
+      if (!(await allowRemix(env.DB!, person, id, args.spin_off))) return text(SAID.NOT_FOUND!, true);
+      return text(`${id}: spin-offs are ${args.spin_off ? 'on' : 'off'}.${args.spin_off ? '' : ' Those already made stay with whoever made them.'}`);
+    }
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
     const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) : '';
     if (!note) return (text('Say what you changed in change_description, in one line the person would read, and send it again.', true));
@@ -792,7 +804,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     const piped = await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
-    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
+    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + await spinsSaid(env.DB!, out.id) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -832,7 +844,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.${checkingSaid(out)}`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? 'to have this data with the change that waits for its check' : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? 'to have this data with the change that waits for its check' : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
     const from = await fromOf(env.DB!, out.id, person);
     return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), ...from, keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, ...from, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });
@@ -1192,10 +1204,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           const st = await statusOf(env.DB!, who.person, id);
           if ('error' in st) return ok(m.id, text(SAID.NOT_FOUND!, true));
-          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
+          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction(env.DB!, who.person, args.page, args, placeOf(env))) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }

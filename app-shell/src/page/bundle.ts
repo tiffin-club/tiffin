@@ -63,7 +63,8 @@ import { cameFrom, lineOf, type From } from './line.js';
 import { madeFrom, madeWithOf, metaOf, recordChanger, recordGate, recordReported, reportedOf, type MadeWith } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
-import { allowRemix, askRemix, remixPage, startersOf } from './remix.js';
+import { opens, shuts, spinsAt } from './door.js';
+import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
 import { CARD_FILE, cardOf } from './card.js';
@@ -633,7 +634,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen, remixed_from, remixed_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen, parent?.id ?? null, parent?.version ?? null).run();
   const dataSha = await revise(env, id, data, by, now);
-  if (mayBranch(b)) await allowRemix(env.DB, personId, id, true);
+  // Said either way, it is their word from here on; left out, it goes with the Lounge (door.ts).
+  const may = mayBranch(b);
+  if (may !== undefined) await allowRemix(env.DB, personId, id, may);
   if (print) await keepPrint(env, id, print, now, likeOf);
   await keepTerms(env.DB, id, terms, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
@@ -661,7 +664,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
 export async function toLounge(db: D1Database, id: string, on: boolean, now = Date.now()): Promise<void> {
-  await db.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? now : null, id).run();
+  const put = db.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').bind(on ? now : null, id);
+  await db.batch(on ? [opens(db, id), put] : [put, shuts(db, id)]);
   // Taken back, a wish still waiting for the page's look goes too (src/page/checks.ts).
   if (!on) await db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(id).run();
 }
@@ -1536,8 +1540,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!v.ok) return json({ error: v.error }, v.status);
     // It is played for everyone there once its look has passed, and goes by itself when it does (src/page/checks.ts).
     if (on) {
-      const went = await wishLounge(store, id), ask = went.lounge !== 'no' && plainObject(body) && body.ask === true && await askRemix(env.DB, id);
-      return json({ ok: true, ...went, ...(ask ? { askRemix: true } : {}) });
+      const went = await wishLounge(store, id), spins = went.lounge === 'no' ? null : await spinsAt(env.DB, id);
+      return json({ ok: true, ...went, ...(spins === null ? {} : { spins }) });
     }
     await toLounge(env.DB, id, false);
     return json({ ok: true, lounge: 'out' });

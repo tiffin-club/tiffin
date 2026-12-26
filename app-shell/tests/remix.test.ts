@@ -10,8 +10,8 @@ import { floorPage, stated } from './floor.js';
 
 /*
  * Owner 2026-12-21: a template tiffin picked becomes a person's own page with one tap: its html, files
- * and data copied into a new page of theirs, uploaded through the same gate, saying where it came from. Only a starter:
- * a page in the Lounge that no one at tiffin picked is not copied.
+ * and data copied into a new page of theirs, uploaded through the same gate, saying where it came from. Only one whose
+ * maker lets others: in the Lounge, any that did not say no (tests/spin-off-door.test.ts).
  */
 const ORIGIN = 'https://staging.tiffin.club', T1 = 'a'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -53,12 +53,13 @@ describe('a template', () => {
   it('is copied whole into the person\'s own Mine, saying where it came from, and only where its maker allows it', async () => {
     const w = await world();
     const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p><img src="moon.png" alt="">'), assets: [{ name: 'moon.png', base64: png }], data: { high: '06:10' }, category: 'science' }));
-    // In the Lounge, but not picked: it is not copied.
+    // In the Lounge, and its maker said no: it is not copied, picked by tiffin or not.
+    await allowRemix(w.env.DB, 'p1', src, false);
     await shareCopy(w.env, 'p1', src);
     const lounge = await copyIdOf(src);
     expect((await w.two(`/api/pages/${lounge}/remix`, 'POST')).status).toBe(404);
     expect(await setStarter(w.env.DB, lounge, true)).toEqual({ ok: true });
-    // Picked, and still not copied until its maker allows it; its maker alone may say so.
+    // Its maker alone may say otherwise.
     expect((await w.two(`/api/pages/${lounge}/remix`, 'POST')).status).toBe(404);
     expect((await w.two('/api/pages?in=starters')).body).toEqual({ pages: [] });
     expect((await w.two(`/api/pages/${src}/remixable`, 'POST')).status).toBe(403);
@@ -147,19 +148,5 @@ describe('a template', () => {
     expect((await w.two(`/api/pages/${ids[9]}/remix`, 'POST')).status).toBe(404);
     await setStarter(w.env.DB, ids[8], false);
     expect(((await w.two('/api/pages?in=starters')).body.pages as { title: string }[]).map((p) => p.title)).not.toContain('T8');
-  });
-
-  it('asks its maker about remixes once, as it first goes to the Lounge, and never where they have said', async () => {
-    const w = await world();
-    const page = async (title: string): Promise<string> => { const id = idOf(await w.one('publish_page', { subject: 'Tides', title, html: floorPage(`<p>${title}</p>`) })); w.raw.prepare("UPDATE pages SET made_by = 'p2' WHERE id = ?").run(id); return id; };
-    const send = async (id: string, body: object) => (await w.two(`/api/pages/${id}/lounge`, 'POST', body)).body;
-    const a = await page('A'), b = await page('B');
-    // An undo, or an app that cannot ask, does not use up the one asking.
-    expect(await send(a, { on: true })).toEqual({ ok: true, lounge: 'in' });
-    expect(await send(a, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in', askRemix: true });
-    expect(await send(a, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in' });
-    expect((await w.two(`/api/pages/${a}/details`)).body.allowRemix).toBe(false);
-    await allowRemix(w.env.DB, 'p2', b, false);
-    expect(await send(b, { on: true, ask: true })).toEqual({ ok: true, lounge: 'in' });
   });
 });

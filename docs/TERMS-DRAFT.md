@@ -10,13 +10,19 @@ the people you share its link with. It takes no other right to it.
 
 (Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
 
-## Spin-offs are by the maker's permission
+## Others may make spin-offs of your work in the Lounge, until you turn it off
 
-A spin-off is someone's own page, started from another's and changed by them. It is possible only where the maker has turned it on for that
-page, which is off until they do. While it is on, other people's agents may also read the page's code and the list of what
-changed in it, never its data or its brief. The spin-off names the original work. Comments, likes and views stay with the original.
+A spin-off is someone's own page, started from a copy of another's and changed by them. The copy takes the page's code, its files
+and its data, and never its brief. While a work of yours is in the Lounge, others may make spin-offs of it unless you
+have turned that off. You are shown that it is on as the work goes there, in tiffin and in your agent's answer, and one press
+turns it off. A page that is not in the Lounge, one you pass on by its link included, is off until you turn it on. A work
+that was in the Lounge before this became the rule is as you left it, until you change it.
 
-(Kept: `app-shell/src/page/remix.ts`, `app-shell/src/page/copy.ts`.)
+Turned off, no new spin-off starts from your work. Those already made stay with the people who made them, and name yours as the
+original. While it is on, other people's agents may also read the page's code and the list of what changed in it.
+Comments, likes and views stay with the original.
+
+(Kept: `app-shell/src/page/door.ts`, `app-shell/src/page/remix.ts`, `app-shell/src/page/copy.ts`.)
 
 ## Your link lives until you stop it
 

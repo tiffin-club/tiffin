@@ -35,7 +35,6 @@ import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { NOTHING, type Shown } from './phone.js';
-import { RemixAsk } from './RemixAsk.js';
 import { LineView } from './LineView.js';
 import { lineSoon, type Spread } from './Pile.js';
 import { Pages, type Turner } from './Pages.js';
@@ -837,14 +836,11 @@ export function App(): JSX.Element {
   useEffect(() => { if (!paused) { setPausedOn(null); setCamera(null); } }, [paused]);
   // The camera over it (Camera.tsx), where the page on stage says how it can be looked at; 'going', the work runs meanwhile.
   const [camera, setCamera] = useState<'held' | 'going' | null>(null), [lens, setLens] = useState<{ id: string; lens: Lens | null } | null>(null), lensNow = lens && lens.id === page?.id ? lens.lens : null;
-  /** The page its maker is asked about: whether others may remix it. */
   /** What the page in Focus asks of the phone, and what it has (phone.ts). The ask covers nothing: the page plays on. */
   const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
-  const [askRemix, setAskRemix] = useState<string | null>(null);
-  const shutAsk = useCallback(() => setAskRemix(null), []);
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || askRemix || phone.ask) || sheetOf;
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask) || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -894,11 +890,13 @@ export function App(): JSX.Element {
     const was = isIn(p), waited = isWaiting(p);
     const to = !was && !waited;
     setSent((s) => ({ ...s, [p.id]: to })); setWaits((s) => ({ ...s, [p.id]: false }));
-    void api.loungePage(p.id, to, true).then((r) => {
+    void api.loungePage(p.id, to).then((r) => {
       if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
+      const turn = r.spins === undefined ? {} : { ms: 6000, turn: { on: r.spins, onTurn: (on: boolean) => api.allowRemix(p.id, on).then((x) => x.on === on, () => { notify({ title: 'That did not go through' }); return false; }) } };
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
-      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color }); }
-      if (r.askRemix) setAskRemix(p.id);
+      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color, ...turn }); }
+      // It went, open to spin-offs unless its maker said no: shown here, where one press turns it off.
+      if (r.lounge === 'in' && r.spins !== undefined) notify({ title: 'In the Lounge', line: p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ...turn });
       if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
       setFresh((f) => f + 1);
     });
@@ -1104,7 +1102,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor || askRemix) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -1186,7 +1184,6 @@ export function App(): JSX.Element {
       onSay={(title) => notify({ title })} />}
     {spread && <LineView key={spread.page} line={spread.line} page={spread.page} from={spread.from} onChange={changeIn} onWork={playIn} onClose={() => setSpread(null)} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
-    {askRemix && <RemixAsk onAllow={() => void api.allowRemix(askRemix, true).catch(() => notify({ title: 'That did not go through' }))} onClose={shutAsk} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />

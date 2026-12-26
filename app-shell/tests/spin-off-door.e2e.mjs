@@ -1,6 +1,6 @@
-// A page's maker sends it to the Lounge and is asked, once, whether others may make spin-offs of it, in a real browser on the real worker
+// A page's maker sends it to the Lounge: the notice shows that others may make spin-offs of it, and one press there turns it off, in a real browser on the real worker
 // (wrangler dev, local D1/R2, its own empty state).
-//   vite build && node tests/remix-ask.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+//   vite build && node tests/spin-off-door.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync } from 'node:fs';
@@ -27,16 +27,18 @@ try {
       for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(300); }
       await app.locator(`.rail [aria-label="${label}"]`).first().click();
     };
-    const sheet = app.getByRole('dialog', { name: 'Let others make spin-offs?' }), allowed = async () => (await j(`/api/pages/${id}/details`)).allowRemix;
+    const turn = app.locator('.notice').getByRole('button', { name: 'Allow spin-offs' }), allowed = async () => (await j(`/api/pages/${id}/details`)).allowRemix;
     if (o.colorScheme === 'light') await app.evaluate(() => { document.documentElement.dataset.look = 'light'; });
-    await tap('Send to the Lounge'); await sheet.waitFor({ timeout: 5000 }); await app.waitForTimeout(500);
-    if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
-    const small = await sheet.locator('button').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 44).length);
-    check(small === 0 && await allowed() === false, `${name}: asked as the page goes up, with whole taps, and nothing is allowed yet`);
-    if (name === 'desk') { await app.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); check(await allowed() === false && await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')), 'Escape closes the question alone, and it stays off'); }
-    else { await sheet.getByRole('button', { name: 'Allow spin-offs' }).click(); await sheet.waitFor({ state: 'detached' }); await app.waitForTimeout(400); check(await allowed() === true, 'Allow spin-offs allows it'); }
-    const again = await j(`/api/pages/${id}/lounge`, 'POST', { on: true, ask: true });
-    check(again.askRemix === undefined && errors.length === 0, 'it is not asked again' + errors.join('; '));
+    check(await allowed() === false, `${name}: off while it is theirs alone`);
+    await tap('Send to the Lounge'); await turn.waitFor({ timeout: 5000 }); await app.waitForTimeout(600);
+    if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/${name}-on.png` });
+    const box = await turn.boundingBox();
+    check(await turn.getAttribute('aria-pressed') === 'true' && await allowed() === true && box.width >= 44 && box.height >= 44, `${name}: on in the Lounge, and shown so as it goes up, with a whole tap`);
+    await turn.click(); await app.waitForTimeout(400);
+    if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/${name}-off.png` });
+    check(await turn.getAttribute('aria-pressed') === 'false' && await allowed() === false, `${name}: one press turns it off`);
+    const again = await j(`/api/pages/${id}/lounge`, 'POST', { on: true });
+    check(again.spins === false && errors.length === 0, 'and it stays off ' + errors.join('; '));
     await ctx.close();
   }
 } finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

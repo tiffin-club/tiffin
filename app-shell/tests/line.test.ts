@@ -95,7 +95,7 @@ describe('the line of a work', () => {
     expect(await w.line(null, lc)).toEqual({ at: lc, more: 0, nodes: [[lc, 0, 0, null]] });
     const said = JSON.stringify([(await w.app(null, la + '/line')).body, (await w.app(null, lc + '/line')).body, (await w.app('p1', a + '/line')).body]);
     expect([said.includes(hidden), said.includes('Unshown'), JSON.stringify((await w.app('p2', la + '/line')).body).includes('secret')]).toEqual([false, false, false]);
-    expect((await w.app(null, la + '/line')).body.nodes.map((x) => [x.maker, x.version, x.by, x.open])).toEqual([['Ada', null, undefined, true], ['Bo', null, undefined, undefined]]);
+    expect((await w.app(null, la + '/line')).body.nodes.map((x) => [x.maker, x.version, x.by, x.open])).toEqual([['Ada', null, undefined, true], ['Bo', null, undefined, true]]);
     // The maker of the original sees theirs whole, and the other's leaving the version it came from; its maker sees all of their own.
     await w.change('p1', a, 'later');
     expect((await w.line('p1', a) as { nodes: unknown[] }).nodes).toEqual([[`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${a}@3`, 0, 2, null], [lb, 1, 2, `${a}@2`]]);
@@ -109,6 +109,7 @@ describe('the line of a work', () => {
   it('keeps what a page was made from only where the person may make one from it, and says the same of any other', async () => {
     const w = await world(), a = await w.make('p1', 'Storm');
     await w.change('p1', a, 'second');
+    await allowRemix(w.env.DB, 'p1', a, false);
     await shareCopy(w.env, 'p1', a);
     const la = await copyIdOf(a), tries = async (made_from: string) => (await w.says('p2', 'publish_page', { subject: 'x', title: 'x', html: floorPage('<p>x</p>'), ...stated, made_from }));
     const none = await tries('pg_none');

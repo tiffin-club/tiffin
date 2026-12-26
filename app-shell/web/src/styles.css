@@ -601,6 +601,12 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 body:has(> .notice:not([data-leaving]) > .notice-mark) .header { opacity: 0; }
 body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-events: none; }
 .notice b { display: block; font-weight: 500; font-size: var(--fs-3); line-height: 20px; }
+/* What can be turned on the notice: lit where it is on, its mark struck through where it is off. */
+.notice > span { flex: 1; min-width: 0; }
+.notice:has(.notice-turn) { padding-right: 8px; }
+.notice:has(.notice-turn) > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-turn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t3); transition: background-color 160ms var(--ease), color 160ms var(--ease); }
+.notice-turn[aria-pressed='true'] { background: var(--t1); color: var(--on-t1); }
 .notice span { display: block; font-size: var(--fs-2); line-height: 20px; color: var(--t2); }
 @keyframes notice-in { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.42, .6); border-radius: var(--r-m); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%); } }
 @keyframes notice-out { to { opacity: 0; transform: translate(-50%, -12px) scale(.42, .6); } }
