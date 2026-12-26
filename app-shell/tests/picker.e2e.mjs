@@ -1,5 +1,6 @@
 // The row of covers in an AI app's message, in a real browser: a tap plays the work where the person is, the arrows go along the
-// row, and the way back is the row (src/connector/picker.ts). What an app may refuse is refused in turn.
+// row, and the way back is the row (src/connector/picker.ts). The agent hears what is on and can turn the row itself. What an app
+// may refuse is refused in turn.
 //   node tests/picker.e2e.mjs
 import { createRequire } from 'node:module';
 import { chat, read } from './_host/chat.mjs';
@@ -8,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const HOME = 'https://tiffin.test';
 const { pickers, PICK_APP_URI } = await read('connector/picker.ts'), { away } = await read('play/away.ts'), { withBridge } = await read('play/bridge.ts');
 const view = pickers(HOME).find((p) => p.uri === PICK_APP_URI);
-const works = [1, 2, 3].map((n) => ({ page: `pg_00000000000${n}`, title: `Work ${n}`, maker: `maker${n}`, url: `${HOME}/?p=pg_00000000000${n}`, cover: `${HOME}/c${n}.png`, color: '#335577' }));
+const works = [1, 2, 3].map((n) => ({ page: `pg_00000000000${n}`, title: `Work ${n}`, ...(n === 2 ? { template: true } : {}), maker: `maker${n}`, url: `${HOME}/?p=pg_00000000000${n}`, cover: `${HOME}/c${n}.png`, color: '#335577' }));
 const made = (n) => { const at = `${HOME}/play/pg_00000000000${n}/~v0123456789/`; return away(withBridge(`<!doctype html><html><head><base href="${at}"></head><body style="margin:0"><button id="b" style="width:200px;height:80px">0</button><a id="go" href="https://shop.test/">shop</a><img src="own.png"><script>var n=0;b.onclick=function(){b.textContent=++n;tiffin.action({n:n})};document.title='work ${n}';</script></body></html>`), at); };
 const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
 const until = async (what, f) => { for (let i = 0; i < 80; i++) { if (await f().catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('never came: ' + what); };
@@ -26,6 +27,8 @@ const opened = async (gives, size = { width: 1200, height: 900 }) => {
   });
   return { ...(await chat(ctx, view, { result: { structuredContent: { works } }, ...gives })), asked, close: () => ctx.close() };
 };
+/** What the agent was last told is on. */
+const heard = async (c) => (await c.said('ui/update-model-context')).at(-1)?.content[0].text ?? '';
 const title = (v) => v.locator('#bar .name').textContent(), playing = (v) => v.locator('html').getAttribute('data-playing'), work = (v) => v.frameLocator('#stage iframe');
 try {
   await Promise.all([
@@ -49,6 +52,12 @@ try {
       same(await title(v), 'Work 1', 'the one before');
       await v.getByRole('button', { name: 'Pick Work 1' }).last().click();
       await last(c, 'ui/message', { role: 'user', content: [{ type: 'text', text: 'I pick number 1 (pg_000000000001)' }] }, 'the pick');
+      // The agent hears which is on, by its number and id, and never what its maker wrote; and turns the row for someone who only speaks.
+      await until('what is on, told to the agent', async () => (await heard(c)).startsWith('The person is watching number 1 (pg_000000000001)') && !/Work \d|maker\d/.test(await heard(c)));
+      same((await c.ask('tools/list')).tools.map((t) => t.name), ['play_in_row'], 'the tools of the row');
+      const turned = (await c.ask('tools/call', { name: 'play_in_row', arguments: { to: 'next' } })).content[0].text;
+      same([await title(v), /number 2 \(pg_000000000002, a template\).*copy_template.*Watched before it: number 1 \(pg_000000000001\)\./.test(turned)], ['Work 2', true], 'the agent turned to the next: ' + turned);
+      same([(await c.ask('tools/call', { name: 'play_in_row', arguments: { to: '9' } })).content[0].text.startsWith('The row has numbers 1 to 3.'), await title(v)], [true, 'Work 2'], 'a number the row has not');
       // One that cannot play keeps its cover, and the way to it.
       await v.getByRole('button', { name: 'Play Work 3' }).click();
       await v.getByRole('button', { name: 'Play Work 3 on tiffin' }).click();
@@ -64,7 +73,7 @@ try {
     })(),
     (async () => {
       // An app with no room beside the chat: the work plays in the message, no taller than the app lets it.
-      const c = await opened({ modes: ['inline'], maxHeight: 560, refuseLink: true }, { width: 390, height: 844 }), v = c.view;
+      const c = await opened({ modes: ['inline'], maxHeight: 560, refuseLink: true, refuseContext: true }, { width: 390, height: 844 }), v = c.view;
       await v.getByRole('button', { name: 'Play Work 1' }).tap();
       await until('the work in the message', async () => (await work(v).locator('#b').count()) === 1);
       await until('its height', async () => (await c.said('ui/notifications/size-changed')).at(-1).height === 560);
@@ -80,5 +89,5 @@ try {
       await c.close();
     })(),
   ]);
-  console.log('picker: a cover plays where it stands, the row goes on under it, and what an app refuses has a way round');
+  console.log('picker: a cover plays where it stands, the row goes on under it, the agent hears what is on, and what an app refuses has a way round');
 } finally { await browser.close(); }

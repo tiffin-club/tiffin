@@ -21,6 +21,9 @@ function run(g) {
   const send = (m) => v.contentWindow.postMessage({ jsonrpc: '2.0', ...m }, '*');
   const context = () => ({ theme: g.theme || 'light', displayMode: mode, availableDisplayModes: g.modes, containerDimensions: mode === 'inline' ? { maxWidth: v.clientWidth, maxHeight: g.maxHeight } : { width: v.clientWidth, height: v.clientHeight } });
   window.stand = (to) => { mode = to; v.style.height = ''; document.body.toggleAttribute('data-side', to === 'fullscreen'); send({ method: 'ui/notifications/host-context-changed', params: context() }); };
+  // What the agent asks of the view itself, as an app that offers a view's own tools passes it on.
+  const asked = {}; let n = 0;
+  window.ask = (method, params) => new Promise((done) => { asked['a' + ++n] = done; send({ id: 'a' + n, method, params }); });
   window.give = (result) => send({ method: 'ui/notifications/tool-result', params: result });
   if (g.theme === 'dark') document.body.setAttribute('data-dark', '');
   if (innerWidth < 700) document.body.setAttribute('data-phone', '');
@@ -28,6 +31,7 @@ function run(g) {
   addEventListener('message', (e) => {
     const m = e.data;
     if (e.source !== v.contentWindow || !m || m.jsonrpc !== '2.0') return;
+    if (asked[m.id] && !m.method) { asked[m.id](m.result ?? { error: m.error }); return; }
     said.push(m);
     const ok = (result) => send({ id: m.id, result });
     if (m.method === 'ui/initialize') ok({ protocolVersion: '2026-01-26', hostInfo: { name: 'chat' }, hostCapabilities: g.capabilities || {}, hostContext: context() });
@@ -49,5 +53,5 @@ export async function chat(ctx, view, gives) {
   await page.evaluate(run, { modes: ['inline', 'fullscreen'], maxHeight: 800, ...gives });
   await page.evaluate((src) => { document.getElementById('v').src = src; }, BOX + '/v/view');
   await page.frameLocator('#v').locator('#row li, iframe').first().waitFor({ state: 'attached' });
-  return { page, view: page.frameLocator('#v'), said: (method) => page.evaluate((k) => window.said.filter((m) => m.method === k).map((m) => m.params), method) };
+  return { page, view: page.frameLocator('#v'), ask: (method, params) => page.evaluate(([m, p]) => window.ask(m, p), [method, params]), said: (method) => page.evaluate((k) => window.said.filter((m) => m.method === k).map((m) => m.params), method) };
 }
