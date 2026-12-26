@@ -2,6 +2,7 @@ import { hasPicture } from './polish.js';
 import { onPhone, type Look } from './critic.js';
 import { TEXT_WALL } from './geometry.js';
 import { blockFaults } from './blocks.js';
+import { asksOf, type Evidence } from './evidence.js';
 
 /*
  * What preview_page reads of a page's quality before a person has to (2026-12-24). Two lists, kept apart on purpose.
@@ -13,13 +14,16 @@ import { blockFaults } from './blocks.js';
  * `look_for` is what code cannot tell of a page written freehand (whether a bar starts at zero, whether motion carries
  * data): the agent has its own frames in the same answer and is asked to look, and it is said that nobody measured it.
  *
+ * `asks` are what its code shows that only its maker can answer (src/make/evidence.ts). `first` is the one thing to fix
+ * before the rest (firstOf): a list of ten is where a page is left as it is.
+ *
  * An upload's answer says the same checks, on what its own look measured (uploadQualityOf below).
  *
  * Told to the agent that asked, and to nobody else. It refuses nothing, sends nothing back and is not part of the gate
  * (src/make/verdict.ts) or of the quiet return (src/make/polish.ts).
  */
 export interface QualityCheck { name: string; ok: boolean; says: string }
-export interface Quality { score: { passed: number; of: number }; checks: QualityCheck[]; /** Seen, with no verdict: how dense its fullest screen is. */ density: { characters: number; figures: number }; look_for: string[] }
+export interface Quality { score: { passed: number; of: number }; checks: QualityCheck[]; /** Questions on its own code, each with the line. */ asks: string[]; /** The one thing to fix first; null where nothing was found. */ first: string | null; /** Seen, with no verdict: how dense its fullest screen is. */ density: { characters: number; figures: number }; look_for: string[] }
 
 /** The most type sizes any of the exemplars uses (measured on the eight, 12-24: five to eight in seven of them, 15 in one). */
 export const TYPE_SIZES = 15;
@@ -38,7 +42,7 @@ const wordsOf = (html: string, data: unknown): string => {
 };
 const sizesOf = (html: string): number => new Set([/font-size\s*:\s*([^;}"'!]+)/gi, /\bfont\s*:[^;}"']*?(\d[\w.]*(?:px|rem|em|vw))/gi].flatMap((re) => [...html.matchAll(re)].map((m) => m[1]!.trim().toLowerCase()))).size;
 
-export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean }
+export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean; /** Where the page was played for it. */ evidence?: Evidence }
 
 const RECORDING = /\.(?:mp3|m4a|ogg|wav)$/i;
 /** A recording the page names, its own or by address, in its code or a src; or one written into it, past the few bytes of silence that wake a phone's sound. */
@@ -54,6 +58,8 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const checks: QualityCheck[] = [], add = (name: string, ok: boolean, good: string, bad: string): void => { checks.push({ name, ok, says: ok ? good : bad }); };
   const all = html + '\n' + JSON.stringify(data ?? null), words = [wordsOf(html, data), ...seen.frames.map((f) => f.words)].join('\n');
   if (seen.measured) add('text', !seen.wall, 'no screen seen is a wall of text', `one screen holds ${seen.wall} (a wall from ${TEXT_WALL} characters): say it with a figure, a picture or a clip, or a screen at a time`);
+  const { cut = null, dead = null } = seen.evidence ?? {};
+  if (cut) add('edges', !cut.length, 'the words on its canvas are whole', `the screen's edge cuts words drawn on the canvas: ${cut.map((w) => JSON.stringify(w)).join(', ')}: lay them out from the width the screen has (a strip that a finger pulls past may run on)`);
   const timed = seen.frames.filter((f) => !f.touch).slice(1).filter((f) => f.moved !== null);
   if (timed.length) add('motion', timed.some((f) => f.moved! > 0), 'the screen moves by itself', 'nothing moved between the seconds seen: let a quantity, a sequence or a place arrive in motion');
   const touched = seen.frames.filter((f) => f.touch && f.moved !== null);
@@ -64,7 +70,7 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
   if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
-  add('leads_on', out, 'it links out', 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
+  add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);
   if (n) add('type', n <= TYPE_SIZES, `${n} sizes of type`, `${n} sizes of type are declared, where the strongest works use five to eight: set a scale and keep to it`);
   const basis = BASIS.exec(words);
@@ -74,11 +80,21 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const lacks = blockFaults(data);
   if (lacks) add('components', !lacks.length, 'each declared component has its unit, source and scale', lacks.join('; '));
   const full = seen.frames.reduce((a, f) => (f.words.length > a.length ? f.words : a), '');
+  const asks = asksOf(code, words);
   return {
+    asks, first: firstOf(checks, asks),
     score: { passed: checks.filter((c) => c.ok).length, of: checks.length }, checks,
     density: { characters: full.length, figures: (full.match(/\d[\d.,:]*/g) ?? []).length },
     look_for: LOOK_FOR,
   };
+}
+
+/** In the order they spoil a page: what a person cannot read or use, then what may be untrue, then what is thin. */
+const ORDER = ['text', 'edges', 'touch', 'leads_on', 'unspoken_choice', 'disclosure', 'components', 'asks', 'motion', 'sound', 'type'];
+/** One thing, not a list. Whether a page wants a photograph is its maker's to judge, so `media` is never the first. */
+export function firstOf(checks: readonly QualityCheck[], asks: readonly string[]): string | null {
+  for (const name of ORDER) { const c = checks.find((x) => x.name === name && !x.ok); if (c) return `${c.name}: ${c.says}`; if (name === 'asks' && asks.length) return asks[0]!; }
+  return null;
 }
 
 /**
@@ -99,15 +115,16 @@ export function uploadQualityOf(html: string, files: readonly Sent[], data: unkn
     ...(seen && seen.still !== null ? [frame(null), frame(seen.still ? 0 : 1)] : []),
     ...(seen && seen.answers !== null ? [frame(seen.answers ? 1 : 0, true)] : []),
   ];
-  const { score, checks } = qualityOf(html, files, data, { frames, wall: seen?.wall ?? null, measured: seen?.layout ?? false });
-  return { score, checks };
+  const { score, checks, asks, first } = qualityOf(html, files, data, { frames, wall: seen?.wall ?? null, measured: seen?.layout ?? false });
+  return { score, checks, asks, first };
 }
-export type UploadQuality = Pick<Quality, 'score' | 'checks'>;
+export type UploadQuality = Pick<Quality, 'score' | 'checks' | 'asks' | 'first'>;
 
+const ofRest = (q: UploadQuality): string[] => [...q.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.says}`), ...q.asks].filter((l) => l !== q.first).map((l) => '- ' + l);
 /** An upload's answer, in lines: the score and what to fix. */
 export const uploadSaid = (q: UploadQuality): string => [
   `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.`,
-  ...q.checks.filter((c) => !c.ok).map((c) => `- ${c.name}: ${c.says}`),
+  ...(q.first ? [`Of a page you made, fix this first: ${q.first}`] : []), ...ofRest(q),
 ].join('\n');
 
 /** What only an eye can tell, asked of the agent's own (it has the frames). */
@@ -122,8 +139,8 @@ export const LOOK_FOR: string[] = [
 
 /** The same in lines, what to fix first. */
 export const qualitySaid = (q: Quality): string => [
-  `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.`,
-  ...q.checks.filter((c) => !c.ok).map((c) => `- ${c.name}: ${c.says}`),
+  `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.${ofRest(q).length ? ' After the first:' : ''}`,
+  ...ofRest(q),
   `The fullest screen seen holds ${q.density.characters} characters and ${q.density.figures} figures.`,
   'Not measured, for your own eye on the frames below:', ...q.look_for.map((l) => `- ${l}`),
 ].join('\n');

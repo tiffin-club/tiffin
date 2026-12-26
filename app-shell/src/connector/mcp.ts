@@ -3,8 +3,8 @@ import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
-import { findInLounge } from '../page/find.js';
-import { STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines } from './exemplars.js';
+import { findInLounge, type Found } from '../page/find.js';
+import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { cameFrom } from '../page/line.js';
 import { openTo, remixPage } from '../page/remix.js';
@@ -142,7 +142,7 @@ const refusedWith = (out: object, lines: string[]): unknown => {
  */
 const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make, and passes them on. ' + BEST + ' ' + PHILOSOPHY + ' ' + BEGIN + ' ' + NAME + ' When the person asks to put something on tiffin, upload it with publish_page: its whole html and its own files. An artifact or app that already exists goes up as it is: start_page_upload says how, and how a built app of many files goes as one zip, or a file too large for one call (about 64 KB on claude.ai) goes whole from your code sandbox, never retyped. A film goes up as it is too, and what moves in it can then be made again so that a finger moves it: find_capabilities with kind motion says how. Where you cannot send the page at all, call publish_page without html: it answers a link where the person puts the file. A tiffin is one subject\'s magazine and each page is its next chapter, worth reading and alive to the touch; find_capabilities says where its facts can be read. It goes into their Mine, listed nowhere else, and the answer gives its link: whoever has the link plays it, signed in or not, until the person stops the link in tiffin. set_page_data gives a page new data; to change the page itself, read it with get_page_source and send it with update_page. Every page plays sandboxed: it reaches no server, only its own files and the libraries publish_page names. Most people open tiffin on an iPhone, in Safari\'s engine: it must play there, at a phone\'s size and by touch. Where your session can run a browser (Playwright), play the page there yourself before you publish it, at 390 by 844, look at the frames, and make it again until it is what you meant.';
 /** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
-const SEEN_HERE = ' preview_page plays the page on tiffin\'s own browser and gives you its frames, before anything is published: your eyes where your session has none, and a last look where it has.';
+const SEEN_HERE = ' preview_page plays the page on tiffin\'s own browser and gives you its frames, before anything is published: your eyes where your session has none, and a last look where it has. It names the one thing to fix first, and sets your page beside a work from the Lounge.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -562,7 +562,7 @@ const TOOLS = [
 const EYES = [
   {
     name: 'preview_page',
-    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone; and quality: a score of the checks code can measure (text, motion, touch, media, recorded sound, links, type, a choice left unspoken, a paid link disclosed, any components declared), each that failed by name, and what to look for with your own eye. Fix those before you publish, so the person need not ask. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone.`,
+    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone; and quality: a score of the checks code can measure (text, motion, touch, media, recorded sound, links, type, a choice left unspoken, a paid link disclosed, any components declared), each that failed by name, and what to look for with your own eye; first, the one thing to fix before the rest; and beside your frames a work from the Lounge, to hold yours against. Fix the first, see it again, and publish when yours is the one a person would keep. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
@@ -570,6 +570,7 @@ const EYES = [
       data: { description: 'Its data, any JSON, as publish_page takes it' },
       at: { type: 'array', minItems: 1, maxItems: AT_MOST, items: { type: 'number', minimum: 0, maximum: 3600 }, description: `The seconds to see it at; 1.5 and 6 when left out. A page that listens for tiffinseek (tk.scrub does) is sent to each at once, however late; any other is played for real, up to ${PLAY_MOST} s` },
       touch: { type: 'array', maxItems: TOUCHES_MOST, items: { type: 'array', minItems: 1, maxItems: 24, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' } } }, description: `What a finger does after the last second, in order, each seen after it: a path of [x, y] points on the ${SHOT.width} by ${SHOT.height} screen, one point a tap ([[195, 420]]), more a drag ([[80, 500], [300, 520]]). Left out, one drag across the largest thing that takes touch; [] for none` },
+      against: { type: 'string', maxLength: 40, description: 'Optional: the work you studied that yours is to match or go past, by its page (pg_...) as find_in_lounge named it for study. It comes beside your frames; left out, the one nearest your page does' },
     }, additionalProperties: false },
     annotations: { title: 'Preview a page', readOnlyHint: true, openWorldHint: false },
   },
@@ -840,23 +841,37 @@ const dataSince = async (db: D1Database, page: string): Promise<string> => {
   return refills.length ? '\nIts data alone, refilled since (no version; revert_page with data_sha brings one back):\n' + refills.map((c) => `${new Date(c.at).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${c.line}; data_sha ${c.data_sha}`).join('\n') : '';
 };
 
-/** One frame in a line: when, or what the finger did, and what changed. */
-const frameLine = (f: Frame): string => {
+/** Which frame it is, in a line: when, or what the finger did, and what changed. */
+const frameAt = (f: Frame): string => {
   const p = (q: readonly number[]): string => q.map(Math.round).join(',');
   const what = f.touch ? (f.touch.length === 1 ? `after a tap at ${p(f.touch[0]!)}` : `after a drag from ${p(f.touch[0]!)} to ${p(f.touch.at(-1)!)}`)
     : f.sought ? `${f.at} s, by the page's own clock` : `${f.at} s${f.played !== null && Math.abs(f.played - f.at!) >= 0.5 ? `, seen at ${f.played} s` : ''}`;
-  return `${what}${f.moved === null ? '' : `: ${Math.round(f.moved * 1000) / 10}% of the screen changed`}${f.flat ? '; the screen is one colour' : ''}. Words: ${f.words ? `"${quoted(f.words, 600)}"` : 'none'}`;
+  return `${what}${f.moved === null ? '' : `: ${Math.round(f.moved * 1000) / 10}% of the screen changed`}${f.flat ? '; the screen is one colour' : ''}`;
 };
-/** What a preview says, each picture under its line. */
-export const previewSaid = (v: Preview): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
-  { type: 'text', text: ['Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
+const frameLine = (f: Frame): string => `${frameAt(f)}. Words: ${f.words ? `"${quoted(f.words, 600)}"` : 'none'}`;
+/** The work a page stands beside: the one it was made against, or the nearest the Lounge lists; none where its picture is not here. */
+type Beside = { exemplar: Exemplar; found: Found; shot: { type: 'image'; data: string; mimeType: string } };
+async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin: string, against: unknown, about: string): Promise<Beside | null> {
+  const named = typeof against === 'string' ? isExemplar(against.trim()) : undefined;
+  const { study } = await findInLounge(env, person, origin, (named ? named.fits.join(' ') : about).slice(0, 400));
+  const x = (named && study.find((s) => s.exemplar.page === named.page)) ?? study[0], [shot] = x ? await framesOf(env, origin, x.exemplar.page) : [];
+  return x && shot ? { ...x, shot } : null;
+}
+/** What a preview says, each picture under its line: the one thing to fix first, what was seen, and the work it stands beside. */
+export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
+  { type: 'text', text: [...(v.first ? [`Fix this first: ${v.first}`] : []), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
     v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
     ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : []),
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
-], structuredContent: { kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
+  ...(beside ? [{ type: 'text', text: `Beside yours, as it opens and after a finger, not to use as an asset:\n${studyLines(beside.exemplar, beside.found)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
+], structuredContent: { first: v.first, ...(beside ? { next: BESIDE_NEXT(Boolean(v.first)) } : {}),
+  // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
+  pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, as it opens and after a finger`] : [])],
+  ...(beside ? { beside: { page: beside.exemplar.page, url: beside.found.url, title: beside.found.title, why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } } : {}),
+  kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
@@ -1241,7 +1256,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
           const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
           if ('error' in v) return ok(m.id, text([SAID[v.error] ?? v.error, ...(v.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
-          return ok(m.id, previewSaid(v));
+          const titled = /<title[^>]*>([^<]*)/i.exec(String(up.args.html ?? ''))?.[1] ?? '';
+          return ok(m.id, previewSaid(v, await besideOf({ ...env, DB: env.DB! }, who.person, origin, args.against, `${titled} ${v.frames.map((f) => f.words).join(' ')}`)));
         }
         // An exemplar is seen from its two kept frames: no browser runs, and none of the person's looks is spent (exemplars.ts).
         const studied = name === 'look_at_page' ? exemplarAt(origin, args.url) : undefined;

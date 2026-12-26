@@ -8,6 +8,7 @@ import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
 import { keepable, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
 import { qualityOf, type Quality, type Sent } from '../make/reads.js';
+import { CANVAS_CUT, CANVAS_WORDS, DEAD_LINKS, strings } from '../make/evidence.js';
 import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import type { MeterEnv } from '../make/meter.js';
@@ -34,7 +35,7 @@ export const AT_MOST = 6, TOUCHES_MOST = 4, PLAY_MOST = 20;
 
 type Path = [number, number][];
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean; /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality }
+export interface Preview { frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean; /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality }
 export type PreviewError = { error: string; faults?: { code: string; at: string; says: string }[] };
 
 /** What the agent asked to see, read strictly; null for anything it cannot be. Left out: 1.5 s and 6 s, and one drag. */
@@ -71,6 +72,7 @@ export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { name
   const names: string[] = [], steps: Record<string, unknown>[] = [];
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
   ask.at.forEach((t, i) => { add(`at${i}`, { eval: GOTO(t) }); add(`atshot${i}`, SHOOT); add(`atwords${i}`, { eval: WORDS }); });
+  add('cut', { eval: CANVAS_CUT }); add('dead', { eval: DEAD_LINKS });
   add('geometry', { eval: GEOMETRY('front') }); add('voids', { eval: VOIDS }); add('errs', { eval: ERRS });
   (ask.touch ?? [ACROSS]).forEach((path, i) => {
     add(`touch${i}`, { touch: { path } }); add(`rest${i}`, { eval: `new Promise(function(r){setTimeout(function(){r(${NOW})},350)})` });
@@ -126,8 +128,15 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const once = polishOf(html, files, look).map((p) => p.says);
   // What no screen shows of a 3D page (a view sized once, three from a CDN) is said too, after what the screens found (make/gate.ts).
   const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says)])];
-  const wall = defects.find((d) => d.kind === 'TEXT_WALL'), quality = qualityOf(html, files, data, { frames: frames.map((f) => ({ words: f.words, moved: f.moved, touch: f.touch !== undefined })), wall: wall ? wall.px.replace(/ on one screen$/, '') : null, measured });
-  return { frames, untouchable, measured, quality, cut: o.cut === true, refused: kept ? null : found[0] ?? 'it does not play', once, found: kept ? found : found.slice(1), devices: devicesBeside(moving, measured, others) };
+  const wall = defects.find((d) => d.kind === 'TEXT_WALL'), quality = qualityOf(html, files, data, { frames: frames.map((f) => ({ words: f.words, moved: f.moved, touch: f.touch !== undefined })), wall: wall ? wall.px.replace(/ on one screen$/, '') : null, measured, evidence: { cut: strings(out('cut')), dead: strings(out('dead')) } });
+  const refused = kept ? null : found[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
+  return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, quality, cut: o.cut === true, refused, once, found: kept ? found : found.slice(1), devices };
+}
+
+/** One thing: what stops the page, then what the phone shows broken, then what would send it back once, then what its quality lacks. */
+export function firstFix(refused: string | null, devices: Devices, once: readonly string[], quality: string | null): string | null {
+  const phone = devices.phone.fixes[0];
+  return refused ?? (phone ? `${phone.code}${phone.where ? ` at ${phone.where}` : ''}, ${phone.measured}: ${phone.fix}` : once[0] ?? quality);
 }
 
 /** The phone's look with the tablet's and the web's layout beside it, as the agent reads it by screen. */
@@ -159,7 +168,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   const late = [...hygiene('', brought.assets).refuse, ...purpose(opened.html, scripts), ...(text.g1 === 'fail' || text.g2 === 'fail' ? text.says.map((says) => ({ code: 'LOOK', at: 'html', says })) : [])];
   if (late.length) return { error: 'PREVIEW_REFUSED', faults: late };
   const files = brought.assets;
-  const page = forLook(withInitialData(opened.html, b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN);
+  const page = forLook(withInitialData(opened.html, b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS);
   if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };

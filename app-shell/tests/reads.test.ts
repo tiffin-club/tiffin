@@ -95,7 +95,7 @@ describe('in an upload\'s answer', () => {
     expect([q.score, names(q, true)]).toEqual([{ passed: 7, of: 7 }, ['text', 'motion', 'touch', 'media', 'leads_on', 'type', 'unspoken_choice']]);
     const bad = uploadQualityOf(good, [], null, uploadSeen({ compared: { layout: true, still: true, answers: false }, defects: [{ kind: 'TEXT_WALL', selector: 'body', px: '612 characters on one screen', css: '', at: 'iPhone 16 front' }] }));
     expect(names(bad, false)).toEqual(['text', 'motion', 'touch']);
-    expect(uploadSaid(bad)).toMatch(/4 of 7 measured checks passed[\s\S]*- text: one screen holds 612 characters /);
+    expect(uploadSaid(bad)).toMatch(/4 of 7 measured checks passed[\s\S]*fix this first: text: one screen holds 612 characters [\s\S]*- motion: /);
     expect(uploadSaid(bad)).not.toMatch(/frames below|fullest screen/);
   });
   it('never counts as passed what was not measured: no look, the smoke, or nothing to drag', () => {
