@@ -12,7 +12,7 @@ import { FORMAT, LINKS } from '../src/make/magazine.js';
 import { PLAY } from '../src/make/safe.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
-import { SOUND_NOTE } from '../src/sound/catalog.js';
+import { SOUND_ON } from '../src/sound/catalog.js';
 import { d1 } from './d1.js';
 
 /*
@@ -41,6 +41,7 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text).toContain(BEST);
       expect(text.indexOf(BEST)).toBeLessThan(CUT / 4);
       expect(text).toMatch(/find_capabilities with kind frame/);
+      expect(text).toMatch(/heard as well as seen: voice, music and background sound on by default, from the first tap.*kind sound/);
       expect(text.length, origin).toBeLessThan(CUT);
     }
   });
@@ -97,7 +98,7 @@ describe('find_capabilities, kind frame', () => {
     expect([reading, rendering]).toEqual([undefined, undefined]);
     expect(FRAME.holds).toMatchObject({ plays: FLOOR, card: FORMAT, app: BOUNDARY, links: LINKS });
     expect(FRAME.how_people_read).toEqual({ lines: READS, change: TAKE_AWAY, empty: EMPTY });
-    expect(FRAME.in_the_page).toMatchObject({ played: PLAY, sound: SOUND_NOTE });
+    expect(FRAME.in_the_page).toMatchObject({ played: PLAY, sound: SOUND_ON });
     for (const c of ['__INITIAL_DATA__', 'tiffin.live(', 'tiffin.action(', 'tiffin.load()']) expect(JSON.stringify(FRAME.in_the_page)).toContain(c);
   });
   it('answers what an agent asks before it makes one: how large, in what form, how its data gets in, how it keeps time (12-23)', () => {

@@ -52,6 +52,13 @@ const codeOf = (html: string, files: readonly Sent[]): string => [...[...html.ma
 /** Sound made from nothing: an oscillator, a synth of Tone.js, a buffer filled with noise. */
 const GENERATED = /\bcreateOscillator\s*\(|\bnew\s+OscillatorNode\b|\bcreatePeriodicWave\s*\(|\bTone\.(?:\w*Synth|Oscillator|OmniOscillator|Noise)\b/;
 const madeOfNoise = (code: string): boolean => /\bcreateBufferSource\s*\(|\bnew\s+AudioBufferSourceNode\b/.test(code) && /\bgetChannelData\s*\(|\bcopyToChannel\s*\(/.test(code) && !/\bdecodeAudioData\s*\(/.test(code);
+/** Sound by some other way, which is not judged here: a song or a film, a context fed from who knows where, the phone's own voice, a library's. */
+const SOUNDS_SOMEHOW = /\b(?:webkit)?AudioContext\b|\bnew\s+Audio\b|\bspeechSynthesis\b|\bHowl\b|\bcreateElement\s*\(\s*["'`](?:audio|video)/;
+/** All its code was read, so what is not in it is not in the page: no script file came without its bytes, and none it loads as its own is missing. */
+const readWhole = (html: string, files: readonly Sent[]): boolean => {
+  const js = files.filter((f) => /\.m?js$/i.test(f.name)), had = new Set(js.map((f) => f.name.replace(/^\.?\//, '')));
+  return js.every((f) => f.bytes) && [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)].every((m) => /^(?:https?:)?\/\//i.test(m[1]!) || had.has(m[1]!.replace(/^\.?\//, '').replace(/[?#].*$/, '')));
+};
 export interface Sent { name: string; bytes?: Uint8Array }
 
 export function qualityOf(html: string, files: readonly Sent[], data: unknown, seen: Seen): Quality {
@@ -66,9 +73,10 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   if (touched.length) add('touch', touched.some((f) => f.moved! > 0.002), 'the screen answers a finger', 'a finger changed nothing on the screen');
   const photo = files.some((f) => PHOTO.test(f.name)) || /<(?:img|video|picture)\b|data:image\/(?:jpe?g|png|webp|avif)/i.test(html), video = VIDEO.test(all);
   add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
-  // Sound: what is measured is only whether any of it was recorded, and only of a page that sounds. Data and prose are not read for it.
+  // Sound: whether any of it was recorded, and whether there is any at all (owner 12-26: it is on by default). Data and prose are not read for it.
   const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
   if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
+  else if (!/<(?:audio|video)\b/i.test(html) && !SOUNDS_SOMEHOW.test(code) && readWhole(html, files)) add('sound', false, '', 'it is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
   add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);
@@ -134,6 +142,7 @@ export const LOOK_FOR: string[] = [
   'density: with the words covered, the figures, their order and their size still tell the story',
   'provenance: each picture, clip and quotation is credited, and what is generated says so',
   'sureness: where sources conflict, or a thing is not known, the page shows it',
+  'sound, which no frame shows: in the code, voice, music and place begin with the first tap, with no button to find, and one touch turns them off',
   'against the work you studied: which of the two would you keep',
 ];
 
