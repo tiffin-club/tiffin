@@ -2,7 +2,7 @@ import catalog from '../../craft/catalog.json';
 import { CODE } from './craft.gen.js';
 
 /*
- * Recipes for making a page, as find_capabilities tells them (kind craft): which of eleven open sources and lists each
+ * Recipes for making a page, as find_capabilities tells them (kind craft): which of twelve open sources and lists each
  * comes from, its licence, whether the finished page asks nothing of the network, and, where a recipe is code, the code
  * itself, ready to stand in one html file. The list is craft/catalog.json, which the plugin ships as it is; the code is
  * craft/code. Plain code picks from it: no model, no fetch.
