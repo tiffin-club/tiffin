@@ -29,10 +29,12 @@ export const QUALITY_CHAPTER = {
     'Bars, rings and meters with no scale, or with values nobody measured.',
     'Type with no system: many sizes near one another, spacing that changes from block to block, a small spaced capital label over everything.',
     'An icon or an emoji standing where a photograph of the subject belongs.',
+    'Music of bare electronic tones: a beep for each note, every one as loud as the last, a few bars round and round.',
   ],
   media: [
     'Bring the subject in, so the person need not go and look for it: photographs of the real thing as it is now, a still or a clip, a picture made for the page where none can exist.',
     'Where video is the right next step, link the clip itself: tiffin plays a YouTube link in its own player when it is tapped. Not every page wants one.',
+    'Where a page sounds, it sounds of the real thing: a recorded instrument playing music that goes somewhere, soft and loud, or the place itself. Kind sound and kind craft have both ready.',
     'A picture you generated says so on the page, and never stands as evidence of something that happened.',
   ],
   rights: [

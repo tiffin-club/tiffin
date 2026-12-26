@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PHONE } from '../src/make/critic.js';
 import { twinWorld } from './twin-world.js';
@@ -35,6 +36,15 @@ describe('an upload by a connected agent', () => {
     const changed = await w.tool('staging', 'update_page', { id, html: plain('<p>Table two</p>'), change_description: 'New words' });
     expect(changed.text).toContain('measured checks passed');
     expect(changed.text).not.toContain('- leads_on');
+  });
+
+  it('hears generated tones in a script sent beside the page, keeps it, and is content once an instrument is brought', async () => {
+    const w = await twinWorld(), b64 = (s: string): string => Buffer.from(s).toString('base64');
+    const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide song', html: plain('<script src="song.js"></script>'), assets: [{ name: 'song.js', base64: b64('const c = new AudioContext(), o = c.createOscillator(); o.start();') }] });
+    expect(up.error).toBe(false); expect(up.text).toContain('- sound: every sound in it is generated');
+    const id = up.text.match(/id: (pg_[a-z0-9]+)/)![1]!, note = readFileSync(new URL('../craft/piano/62.m4a', import.meta.url)).toString('base64');
+    const changed = await w.tool('staging', 'update_page', { id, html: plain('<audio src="62.m4a"></audio>'), assets: [{ name: '62.m4a', base64: note }], change_description: 'A piano' });
+    expect(changed.error, changed.text).toBe(false); expect(changed.text).toContain('measured checks passed'); expect(changed.text).not.toContain('- sound:');
   });
 
   it('counts only the page as sent where nothing could play it', async () => {

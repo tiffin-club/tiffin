@@ -33,7 +33,7 @@ export const isAmbience = (v: unknown): v is Ambience => typeof v === 'string' &
  * What a page maker is told of sound: the page's own. The app is silent (tests/sound-off.test.ts), so window.tiffin.sound
  * and window.tiffin.ambience, which older pages call, are heard by nobody and are offered to nobody.
  */
-export const SOUND_NOTE = `Optional sound, never required: a page's sound is its own, music and ambience as much as a tap's. It plays its own recordings (mp3 or m4a among its files, in an <audio> or decoded with fetch and decodeAudioData) or makes sound with Web Audio, from the person's first tap on, and it is heard on an iPhone whose silent switch is on. The page stands whole in silence.`;
+export const SOUND_NOTE = `Optional sound, never required: a page's sound is its own, music and ambience as much as a tap's. It plays its own recordings, a real instrument or a real place (mp3 or m4a among its files, in an <audio> or decoded with fetch and decodeAudioData), and Web Audio shapes them as they play, from the person's first tap on, and it is heard on an iPhone whose silent switch is on. The page stands whole in silence.`;
 
 /** Loudness the ingest tool brings each kind of file to (LUFS), before the engine's own quiet level is applied. */
 export const LUFS = { sfx: -16, ambience: -24 } as const;
