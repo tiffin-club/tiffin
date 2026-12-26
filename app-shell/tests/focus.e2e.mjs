@@ -46,9 +46,9 @@ const hand = async (ctx, p) => {
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
   const chromeOff = (at = '') => p.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail(`${at}the rail and ✕ stayed over the page in Focus`));
-  /** The mouse at the page's top edge brings the rail and ✕ in Focus, as a short tap there does; over a game the ⋯ up there does, once the hands are off it. */
+  /** The mouse at the page's top edge brings the rail and ✕ in Focus, as a short tap there does; over a game its ⋯ does, once the hands are off it. */
   const reveal = async () => {
-    if (await chrome() === 'off' && await p.evaluate(() => document.querySelector('.app').hasAttribute('data-game') && !document.querySelector('.app').hasAttribute('data-pair-over'))) { await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(300); return; }
+    if (await chrome() === 'off' && await p.evaluate(() => document.querySelector('.app').hasAttribute('data-game'))) { await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(300); return; }
     for (let i = 0; i < 12 && await chrome() === 'off'; i++) { await p.mouse.move(150 + i * 7, 20); await p.mouse.move(160 + i * 7, 24); await p.waitForTimeout(550); }
     await p.waitForTimeout(300);
   };
@@ -180,11 +180,11 @@ try {
   const covers = await covering();
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4).map((c) => c.at)}`);
   const safe = await safeBox();
-  // Over a game the box is the device's own alone: the foot is the game's, and the close stands at the top edge, where the game has nothing (owner 12-26).
+  // Over a game the box is the device's own alone: the foot is the game's, and the close stands at its left, up clear of what the game has there, never on its top (owner 12-26).
   // The rail comes over the page and goes, so it takes no width (owner 12-25): the page has the screen from side to side.
   const ex = await app.evaluate(() => { const r = document.querySelector('.focus-exit').getBoundingClientRect(); return { left: r.left, top: r.top }; });
   if (safe.split(' ').some((v) => parseFloat(v) !== 0)) fail(`in focus the game is told ${safe}, and all of the screen is its own`);
-  if (ex.top > 48) fail(`the close stands at ${ex.left},${ex.top}, not at the top edge`);
+  if (ex.left > 26 || ex.top < 112) fail(`the close stands at ${ex.left},${ex.top}, not at the left, below the top`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f2-focus.png` });
 
   // 3. Steering is the page's own: a drag across it reaches it, turns nothing of the app and brings nothing of it up.
@@ -223,15 +223,11 @@ try {
   if ((await heard()) <= h0) fail('a tap in focus did not reach the game');
   if ((await chrome()) !== 'off') fail('a tap in the game brought the app\'s marks over it');
   for (let i = 0; i < 6; i++) { await app.mouse.move(100 + i * 20, 300 + i * 10); await app.waitForTimeout(250); if ((await chrome()) !== 'off') fail('a mouse moving over the game brought the app\'s marks over it'); }
-  // A grip at that edge says so while they are away (owner 12-23: how is the menu brought back?), and goes as they come.
-  const grip = () => app.evaluate(() => { const e = document.querySelector('.focus-grip'), r = e?.getBoundingClientRect(); return e ? { seen: Number(getComputedStyle(e).opacity) > 0.5, x: r.x + r.width / 2, y: r.y + r.height / 2 } : { seen: false }; });
+  // What brings them is the ⋯, once the hands are off the game; a tap at the game's top edge does too.
   await tap(mid[0], mid[1] - 100); await app.waitForTimeout(400);
-  const g = await grip();
-  if (!g.seen || Math.abs(g.x - 195) > 1 || g.y > 48) fail('no grip at the game\'s top edge while the marks are away: ' + JSON.stringify(g));
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f3-grip.png` });
-  await tap(g.x, g.y); await app.waitForTimeout(500);
-  if ((await chrome()) !== 'on') fail('a tap on the grip did not bring the rail and ✕');
-  if ((await grip()).seen) fail('the grip stayed with the marks up');
+  if (await app.evaluate(() => getComputedStyle(document.querySelector('.focus-more')).opacity) !== '0') fail('the ⋯ stays over the game while it is played');
+  await app.locator('.focus-more').click({ timeout: 6000 }); await app.waitForTimeout(500);
+  if ((await chrome()) !== 'on') fail('the ⋯ did not bring the rail and ✕');
   // An Escape the game keeps for itself (its pause) brings them too, and Focus stays.
   await app.keyboard.press('ArrowRight'); await chromeOff();
   await inside.evaluate(() => addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, once: true }));

@@ -108,20 +108,19 @@ export function pauseAt(pause: Rect, words: readonly Rect[]): { down: number; ov
   return { down, over: down === 0 };
 }
 
-/** The room Focus's two marks take over a game, ✕ and the one beside it: a 44 px press each. */
-export const PAIR = { w: 88, h: 44 };
+/** The top of the screen, where no mark of the app stands over a game: its scores are there, and the device's own bar. */
+export const TOP_KEPT = 112;
 
 /**
- * Where that pair stands over a game, whose whole foot is its own: on the top edge, as near its middle as it lies on none of the page's
- * words and controls; else down a side, no lower than `low`; nowhere where none of it is free. It stays where it `was` while that is free.
+ * How far up its side ✕ or ⋯ stands over a game: off all of the game's words and controls, and no higher than `most`. It stays where it `was`
+ * while that is free, so it does not hop as the game's words change.
  */
-export function topAt(taken: readonly Rect[], room: { left: number; right: number; top: number; low: number }, was?: { x: number; y: number } | null): { x: number; y: number } | null {
-  const free = (x: number, y: number): boolean => x >= room.left && x + PAIR.w <= room.right && y >= room.top && y <= room.low && !lies({ x, y, ...PAIR }, taken);
-  if (was && free(was.x, was.y)) return was;
-  const mid = Math.round((room.left + room.right - PAIR.w) / 2);
-  for (let d = 0; mid - d >= room.left; d += 4) for (const x of [mid - d, mid + d]) if (free(x, room.top)) return { x, y: room.top };
-  for (let y = room.top + 4; y <= room.low; y += 4) for (const x of [room.left, room.right - PAIR.w]) if (free(x, y)) return { x, y };
-  return null;
+export const sideUp = (mark: Rect, taken: readonly Rect[], most: number, was = 0): number => (was > 0 && was <= most && !lies({ ...mark, y: mark.y - was }, taken) ? was : footUp(mark, taken, most));
+
+/** Both of them over a game: where each has to go up they stand on one line, the higher one's, while the other is free there too. */
+export function sidesUp(marks: readonly Rect[], taken: readonly Rect[], most: number, was: readonly number[] = []): number[] {
+  const up = marks.map((m, i) => sideUp(m, taken, most, was[i])), high = Math.max(...up);
+  return up.every((u) => u > 0) && marks.every((m) => !lies({ ...m, y: m.y - high }, taken)) ? up.map(() => high) : up;
 }
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */

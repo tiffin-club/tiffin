@@ -35,7 +35,7 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      animation, or what the page says with window.tiffinTime(t, d).
  *   'hold', on         a page that keeps time is held by the app's pause, or goes on.
  *   'play'             the page says it is played with the hands (<meta name="tiffin-mode" content="play">): the app never
- *                      goes in for the person. Said again as Focus begins: the app then marks its top edge with a grip.
+ *                      goes in for the person. Said again as Focus begins.
  *   'live'             the page called tiffin.live(fn): it moves with its API (src/page/live.ts). While it is on the stage
  *                      the app sends {tiffin:'data', set, at}; set is laid over window.__INITIAL_DATA__, then fn(data, {set, at})
  *                      and 'tiffindata' {data, set, at}.
