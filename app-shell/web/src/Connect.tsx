@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { MARKS } from '../../src/connector/marks.js';
 import { arrived } from './arrived.js';
-import { AGENT_LINKS, type AgentLink } from './agents.js';
+import { AGENT_LINKS, markFor, type AgentLink } from './agents.js';
 
 /*
  * Connecting an AI app to tiffin (Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
@@ -19,12 +18,11 @@ export const McpLogo = ({ size = 14 }: { size?: number }): JSX.Element =>
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 const COPY = <svg {...I}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>;
 const DONE = <svg {...I} strokeWidth={1.8}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const mark = (d: string): JSX.Element => <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg>;
+export const mark = (d: string): JSX.Element => <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg>;
 
 /** The apps that take tiffin's address, with their marks (agents.ts holds where each adds a connector). */
 export type Agent = AgentLink & { face: JSX.Element };
-const FACE: Record<string, string> = { claude: MARKS.claude, chatgpt: MARKS.openai, gemini: MARKS.gemini, grok: MARKS.grok };
-export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(FACE[a.id]!) }));
+export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(markFor(a.name)!) }));
 
 /** Fired on the window when an app has just been connected; the talk answers it (App.tsx). */
 export const CONNECTED = 'tiffin:connected';

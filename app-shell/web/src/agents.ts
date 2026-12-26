@@ -9,6 +9,15 @@
  * no document of Google's, and without `mcp_url` it is still the page where one is added). ChatGPT adds custom servers on
  * the web only; Grok at grok.com/connectors. For those two the address is copied on the way.
  */
+import { MARKS } from '../../src/connector/marks.js';
+
+/** The mark an agent wears wherever it is named, by the name it connected with; null for one tiffin has none for. */
+const WEARS: [RegExp, string][] = [
+  [/claude/i, MARKS.claude], [/chatgpt|openai/i, MARKS.openai], [/gemini|antigravity/i, MARKS.gemini], [/grok|xai/i, MARKS.grok],
+  [/\bmuse\b/i, MARKS.muse], [/\bpickle\b/i, MARKS.pickle],
+];
+export const markFor = (name: string): string | null => WEARS.find(([its]) => its.test(name))?.[1] ?? null;
+
 /**
  * The first words, written in a connected Claude's composer for the person to finish and send: claude.ai/new takes them as
  * `q`. The other apps open their new chat as before (ChatGPT sends what its address carries, unfinished).

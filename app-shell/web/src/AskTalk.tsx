@@ -2,13 +2,14 @@ import { useState, type JSX } from 'react';
 import type { AiApp } from './api.js';
 import type { Flip } from './AskLine.js';
 import { backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, toHand, toHear, type Ask, type AsksOn, type Hand, type Kept, type Told } from './asking.js';
-import { AGENTS } from './Connect.js';
+import { markFor } from './agents.js';
+import { mark } from './Connect.js';
 import { Copy } from './icons.js';
 import { ago } from './living.js';
 import { nameOf } from './madeby.js';
 
 /** An app by its mark, or by the first letter of its name where it has none here. */
-export const Face = ({ app }: { app: string }): JSX.Element => { const a = AGENTS.find((x) => x.seen.test(app)); return a ? <i className="ask-face" aria-hidden="true">{a.face}</i> : <i className="ask-face" data-letter="" aria-hidden="true">{app.trim().charAt(0).toUpperCase()}</i>; };
+export const Face = ({ app }: { app: string }): JSX.Element => { const d = markFor(app); return d ? <i className="ask-face" aria-hidden="true">{mark(d)}</i> : <i className="ask-face" data-letter="" aria-hidden="true">{app.trim().charAt(0).toUpperCase()}</i>; };
 
 /** A person, by their picture or the first letter of their name. */
 export const Who = ({ name, picture }: { name: string; picture: string }): JSX.Element => (picture ? <img className="ask-face" src={picture} alt="" referrerPolicy="no-referrer" /> : <i className="ask-face" data-letter="" aria-hidden="true">{name.charAt(0).toUpperCase()}</i>);
