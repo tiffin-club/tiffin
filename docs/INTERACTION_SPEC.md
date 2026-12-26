@@ -64,7 +64,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    goes along them, and what is typed next is said over the one on the stage.
    A press on the work, or Escape, gives it the whole screen again; a sweep along it turns to the next work, as the two buttons do.
    **Say what to change** by pressing the line: it is written in where it stands, on the keys, the work set back above it and playing on. The other AIs, what can be said in
-   one press, and what was said before are in that line.
+   one press, and the works that can be put with it are in that line: one pressed lies on the corner of the work until it is said, and a press on it takes it off. What was said
+   before is a row of its More.
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
    - Hands off it, `✕` and `⋯` alone stand over it, one at each side of the foot, and go up that side clear of the game's

@@ -3,6 +3,7 @@
  * it, VIEWED_AFTER), counted once a person a day and never its owner's own. Someone signed out is a visitor cookie.
  * Its owner alone sees views and people; saves, likes, comments, who uploaded it and its files are anyone's to see.
  */
+import { withIn } from '../ask/second.js';
 import { linkKey, linkOpens, type LinkEnv } from './link.js';
 import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
@@ -57,6 +58,8 @@ export interface Details {
   link?: { on: boolean; key: string | null };
   /** The page it was remixed from (src/page/remix.ts), while that page is up and plays for the asker (or its Lounge copy is up); `open` where the asker may go to it. */
   remixedFrom?: { id: string; title: string; open?: true };
+  /** Other works put together in it (src/ask/second.ts). */
+  with?: { id: string; title: string; open: true }[];
   /** Who first put the work up, and when (origin.ts): the original's, under a copy too. */
   first?: { name: string; at: number };
   /** The asker may remix it: said to everyone but its owner. */
@@ -74,13 +77,14 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
   const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
   const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   // Nothing here waits for anything else here, so all of it is asked at once.
-  const [saved, likes, comments, meta, from, original, files, terms, open, first, v, key] = await Promise.all([
+  const [saved, likes, comments, meta, from, others, original, files, terms, open, first, v, key] = await Promise.all([
     n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id IN (?, ?) AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
     n("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"),
     n('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'),
     // A Lounge copy says what its original was made with.
     metaOf(db, page.made_by, ids[0]),
     sourceFor(db, page.id, asker),
+    withIn(db, ids[0], asker),
     own && ids[0] !== page.id ? db.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null,
     filesWeight(env.R2, page.id),
     shownTerms(db, page.id),
@@ -89,7 +93,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     own ? db.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>() : null,
     own ? linkKey(env, page.id, page.link_gen) : null,
   ]);
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(original ? { original } : {}), ...terms };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(others.length ? { with: others } : {}), ...(original ? { original } : {}), ...terms };
   if (first?.name) out.first = { name: first.name, at: first.at };
   if (!own) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
   return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key } };

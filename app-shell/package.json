@@ -27,6 +27,7 @@
     "e2e:speak": "vite build && node tests/speak.e2e.mjs",
     "e2e:ask": "vite build && node tests/ask.e2e.mjs",
     "e2e:ask-speak": "vite build && node tests/ask-speak.e2e.mjs",
+    "e2e:ask-second": "vite build && node tests/ask-second.e2e.mjs",
     "e2e:ais": "vite build && node tests/ais.e2e.mjs",
     "e2e:notice": "vite build && node tests/notice.e2e.mjs",
     "e2e:show": "vite build && node tests/show.e2e.mjs",
