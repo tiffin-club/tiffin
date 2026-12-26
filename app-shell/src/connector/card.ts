@@ -1,3 +1,4 @@
+import { away } from '../play/away.js';
 import { SCRIPT_HOSTS, playHeaders } from '../play/serve.js';
 import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
@@ -220,10 +221,10 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   const row = typeof id === 'string' ? await ownRow(env.DB, id, person, place) : null;
   if (!row) return null;
   // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
-  const full = await rowOf(env.DB, row.id, place);
-  const played = await playable(env, row.id, person, origin + (full ? await filesAt(env, full) : `/play/${row.id}/`));
+  const full = await rowOf(env.DB, row.id, place), at = origin + (full ? await filesAt(env, full) : `/play/${row.id}/`);
+  const played = await playable(env, row.id, person, at);
   if (!played) return null;
-  return { title: row.title, html: withFloorCsp(played.html, origin, row.id), data: played.data, mine: await mineOf(env.DB, row.id, person) };
+  return { title: row.title, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine: await mineOf(env.DB, row.id, person) };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

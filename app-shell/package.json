@@ -20,6 +20,7 @@
     "e2e:upload": "vite build && node tests/upload.e2e.mjs",
     "e2e:handle": "vite build && node tests/handle.e2e.mjs",
     "e2e:craft": "node tests/craft-recipes.e2e.mjs",
+    "e2e:away": "node tests/away.e2e.mjs",
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:escape": "vite build && node tests/escape.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",

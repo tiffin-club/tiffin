@@ -16,8 +16,10 @@ export function lensModule() { return moduleOf('lens', 'LENS_CLIENT'); }
 export function storeModule() { return moduleOf('store', 'STORE_CLIENT'); }
 /** HTML-in-Canvas where the browser lacks it (src/play/canvas.client.js → canvas.gen.ts, tests/canvas-html.test.ts). */
 export function canvasModule() { return moduleOf('canvas', 'CANVAS_CLIENT'); }
+/** A page played in an AI app's own message (src/play/away.client.js → away.gen.ts, tests/away.test.ts). */
+export function awayModule() { return moduleOf('away', 'AWAY_CLIENT'); }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('canvas.gen.ts'), canvasModule());
-  console.log('src/play/bridge.gen.ts, lens.gen.ts, store.gen.ts and canvas.gen.ts written');
+  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('canvas.gen.ts'), canvasModule()); writeFileSync(at('away.gen.ts'), awayModule());
+  console.log('src/play/bridge.gen.ts, lens.gen.ts, store.gen.ts, canvas.gen.ts and away.gen.ts written');
 }

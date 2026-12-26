@@ -124,7 +124,9 @@ describe('a private page, opened in the chat that made it', () => {
     expect(page.title).toBe('Marble Grand Prix');
     expect(page.mine).toEqual({});
     // Played as /play plays it: its data from the first frame, its files from its own place, the bridge, and the play floor.
-    expect(page.html).toContain(`<base href="${ORIGIN}/play/${card.page}/">`);
+    // The app's frame refuses a <base>: its files are named in full (src/play/away.ts).
+    expect(page.html).toContain(`<script data-at="${ORIGIN}/play/${card.page}/">`);
+    expect(page.html).not.toContain('<base href');
     expect(page.html).toContain('window.__INITIAL_DATA__={"names":["A","B"]');
     expect(page.html).toMatch(/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'none'[^"]*connect-src blob: data:/);
     expect(page.html).toContain('tiffinOnStage');
@@ -133,7 +135,7 @@ describe('a private page, opened in the chat that made it', () => {
     const tune = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble tune', html: floorPage('Tune'), assets: [{ name: 'tune.mp3', base64: 'SUQz' }] } });
     const { page: tuned } = tune.result!.structuredContent as { page: string };
     const played = (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page: tuned } })).result!.structuredContent as { html: string };
-    expect(played.html).toMatch(new RegExp(`<base href="${ORIGIN}/play/${tuned}/~v[0-9a-f]{10}/">`));
+    expect(played.html).toMatch(new RegExp(`<script data-at="${ORIGIN}/play/${tuned}/~v[0-9a-f]{10}/">`));
     expect(played.html).toMatch(new RegExp(`media-src data: blob: ${ORIGIN}/play/${tuned}/[;"]`));
 
     // Someone else's connection, or a page that does not exist, gets the same nothing.
