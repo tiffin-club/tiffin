@@ -17,7 +17,14 @@ The story is seven parts (`STORY.md`), each a page of its own in the same tiffin
 
 A module of `src/` that also stands in `src/partN/` is taken from there. Who is played is `hero.js`: `game.js` asks it at the seams named in `src/hero.js`; part 1's is `null` and the game is Rin's. Files of `assets/` a part does not need are listed in its `assets.json`.
 
-Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's hands do (foam, quill, heart, strap, listening), `foam.js` the foam, `worlds.js` the ferry hall, the drains, the quay, `chapters.js` the beats, `watch.js` the camera for looking on. In tests `window.__byhand = 1` leaves the inputs to the test.
+Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's hands do (foam, quill, heart, strap, listening), `lamp.js` the camera: its flash, who is blinded and the print it leaves, `line.js` the line that keeps someone on their feet alive, `call.js` who is called away by Nera and how they walk, `foam.js` the foam, `worlds.js` the ferry hall, the drains, the quay, `chapters.js` the beats, `watch.js` the camera for looking on. In tests `window.__byhand = 1` leaves the inputs to the test.
+
+### The camera, the line, the call
+
+- `lamp.js`: the light is one frame of `U.uFill` behind him. What he saw stays on the eye (`gfx.keep()`, uniforms `after` and `burn`). `photo(draw)` draws one more frame from his eyes through a longer lens and puts it on paper; a negative `uFill.w` gives that frame's light a shoulder, so that what is near keeps its shape. Who has no heart is not in it. Up to six prints lie on the end card.
+- Who is caught by it: `lost()` moves the blind ones, and `anim.js` has a `blind` clip for the crawler, the spitter and the brute. They strike at whatever is near, their own too.
+- `line.js`: 26 points of rope from his pack to theirs. It mends about 17 a second out of the foam tank, takes the edge off what hits them, and comes out past 9.6 m.
+- `call.js`: `lure(e, [x, z], {woke, lost})` has someone put their gun down and walk out. The flash in their face brings them back. `beckon()` in `chapters.js` chooses who and when.
 
 ### Watching
 
@@ -37,9 +44,10 @@ A part can be looked on at instead of played (`#see` on the title, `V` or the ic
 
 ## Remaking the files
 
-- Models: Blender 5.2 as a Python module, `python tools/blender/<name>.py` (heron, rifle, trooper, vesk, living, creep, gear, nera; for part 2 sprayer, folk, shelter), Cycles on the CPU. Geometry is packed as gzip `.bin`, textures as `_c` colour, `_n` normal, `_o` (occlusion, roughness, light).
+- Models: Blender 5.2 as a Python module, `python tools/blender/<name>.py` (heron, rifle, trooper, vesk, living, creep, gear, nera; for part 2 sprayer, recorder, folk, shelter), Cycles on the CPU. Geometry is packed as gzip `.bin`, textures as `_c` colour, `_n` normal, `_o` (occlusion, roughness, light).
 - Voices: `node tools/voice/lines.mjs [part] > lines.json`, `python tools/voice/speak.py` (Qwen3-TTS), `python tools/voice/check.py` (reads each line back and speaks the wrong ones again), then `python tools/voice/pack.py <folder> . [part]` writes `assets/say_*.mp3` and `src/voices.js` (or the part's own). Delete a line's wav to speak it again.
 - Recorded sound: `python tools/sound/pack.py <masters folder> .` cuts and levels the owner's Suno Pro files into `assets/sfx.mp3`, `assets/music_<chapter>.mp3` and `src/sounds.js` (where each cut begins is in its table). Neither the masters nor the cut files are in git, by the owner's word: the published page has them, and an `update_page` without them leaves them there. Every one lies over a synthesized sound that plays alone when the file is missing (`src/samples.js`).
+- The camera and the line are real recordings too (CC0): `python tools/sound/foley.py <folder of the recordings> .` writes `assets2/foley.mp3` (not in git, as above) and `src/part2/sounds.js`.
 - Size: tiffin takes 30,000,000 bytes, counted unpacked. `python tools/squeeze.py` after a build packs the models tighter without loss and says how much is left.
 - After a bake: `python tools/mend_uv.py <name>...` lays triangles smaller than a texel onto their neighbour's texture (they show as black chips otherwise).
 - The soldier also needs `python tools/tuck.py soldier <soldier_o.webp as baked>` after that, then `python tools/mend_ao.py soldier`: cloth and breastplate end where the shoulder caps begin, so a raised arm pushes nothing through.

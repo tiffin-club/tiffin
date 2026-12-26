@@ -6,3 +6,5 @@ assets/music_*.mp3
 dist2/
 assets2/sfx.mp3
 assets2/music_*.mp3
+# likewise
+assets2/foley.mp3

@@ -581,6 +581,7 @@ function sever(i, t, e, n, s = 1) {
 function hurtFoe(i, t, e, n, s, r = {}) {
   if (i.dead || i.st === 'bur') return;
   if (i.ice) t *= 3;
+  if (i.blind > 0) t *= 1.6;
   let o = i.T;
   t *= e ? e[5] : 1;
   i.hp -= t;
@@ -1155,7 +1156,7 @@ function updateFoes(i) {
       h = null,
       near = c;
     for (let T of squad)
-      if (T.hp > 0 && !T.seat) {
+      if (T.hp > 0 && !T.seat && !T.called) {
         let D = hypot(T.x - e.x, T.z - e.z),
           S = D * (T.role === 'medic' && e.type === 'flyer' ? 0.45 : 1);
         if (S < near * 0.62) {
@@ -1875,7 +1876,8 @@ function lose(e) {
 function hurtMate(t, n) {
   if (t.chew) return t.chew(n);
   if (t.fort) return hurtFort(t, n);
-  if (t.hp <= 0 || t.seat || cine.on) return;
+  if (t.hp <= 0 || t.seat || cine.on || t.called) return;
+  if (t.line) n *= 0.42;
   t.hp -= n * (t.id ? 0.62 : 1);
   if (t.hp <= 0) downMate(t);
   else t.hit = 0.4;
@@ -3110,7 +3112,7 @@ addEventListener('keydown', (i) => {
     if (i.code === 'KeyM') return setQuiet(snd.on && !snd.quiet);
     if (hero && i.code === 'KeyV') return watch(!watching);
     if (watching) {
-      if (!/^(Key[WASDEGTCF]|Arrow|Space|Shift)/.test(i.code)) return;
+      if (!/^(Key[WASDEGTCFQ]|Arrow|Space|Shift)/.test(i.code)) return;
       watch(false);
     }
     if (attract) {
@@ -3125,7 +3127,9 @@ addEventListener('keydown', (i) => {
     if (i.code === 'KeyR') {
       input.rel = 1;
     }
-    if (i.code === 'KeyG' || i.code === 'KeyQ') {
+    if (hero && i.code === 'KeyQ') {
+      input.flash = 1;
+    } else if (i.code === 'KeyG' || i.code === 'KeyQ') {
       input.gren = 1;
     }
     if (i.code === 'KeyT') {
@@ -3451,6 +3455,7 @@ var bindButton = (i, t, e) => {
 bindButton('#bg', () => (input.gren = 1));
 bindButton('#bo', () => (input.stim = 1));
 bindButton('#bs', () => (input.strike = 1));
+if (hero) bindButton('#bl', () => (input.flash = 1));
 bindButton('#pw', () => setZoom(player.zoom ^ 1));
 bindButton('#bd', () => (input.dash = 1));
 bindButton('#ba', toggleScope);
@@ -3554,7 +3559,7 @@ var crowds = {},
   };
 /** a shot is watched, not played */
 function still() {
-  for (let k of ['mx', 'mz', 'lx', 'ly', 'fire', 'ads', 'gren', 'stim', 'dash', 'jump', 'strike', 'sprint', 'rel']) input[k] = 0;
+  for (let k of ['mx', 'mz', 'lx', 'ly', 'fire', 'ads', 'gren', 'stim', 'dash', 'jump', 'strike', 'flash', 'sprint', 'rel']) input[k] = 0;
 }
 function step(i) {
   if (!busy) {
@@ -3609,7 +3614,7 @@ function draw() {
   i.stim.value = player.stim > 0 ? min(1, player.stim * 1.4) : 0;
   i.pulse.value = player.pulse || 0;
   i.tired.value = min(1, player.tired / 1.3) * 0.85;
-  i.visor.value = cine.on || player.tp || (hero && hero.out) ? 0 : 1 - player.ads;
+  i.visor.value = cine.on || player.tp || (hero && (hero.out || hero.shoot)) ? 0 : 1 - player.ads;
   i.mist.value = player.mist;
   markWeak();
   i.hurtDir.value = -(player.hurtDir || 0);
@@ -3618,7 +3623,7 @@ function draw() {
     (clamp(wrapAngle(player.yaw - lastYaw) * 0.42, -0.05, 0.05) + player.shake * 0.004) * (1 - player.ads * 0.7),
     clamp(-(player.pitch - lastPitch) * 0.42, -0.05, 0.05) * (1 - player.ads * 0.7),
   );
-  if (hero && hero.out) i.mv.value.set(0, 0);
+  if (hero && (hero.out || hero.shoot)) i.mv.value.set(0, 0);
   lastYaw = player.yaw;
   lastPitch = player.pitch;
   frustum.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -3717,8 +3722,10 @@ function draw() {
 }
 /** one picture, from wherever it is being looked at */
 function shown(e) {
+  if (hero) hero.photo(draw);
   let back = hero && !attract && hero.stand(e);
   draw();
+  if (hero) hero.burn();
   if (e) drawHud(e);
   if (back) back();
 }

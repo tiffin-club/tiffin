@@ -4,6 +4,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { cine } from '../cine.js';
 import { KIT, cam, crowds, foes, gunScene, input, maskOf, player, world } from '../game.js';
 import { H, chest } from './people.js';
+import { L } from './lamp.js';
 
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 const wrap = (a) => ((((a + PI) % (PI * 2)) + PI * 2) % (PI * 2)) - PI, ease = (x) => ((x = min(1, max(0, x))), x * x * (3 - 2 * x));
@@ -137,17 +138,18 @@ export function stand(dt) {
 /** what his body is doing */
 function step(dt) {
   const b = W.body, v = hypot(player.v.x, player.v.z), fwd = -(player.v.x * sin(player.yaw) + player.v.z * cos(player.yaw));
-  const clip = H.mode ? 'kneel' : H.carry ? 'haul' : v > 5.2 && H.spray <= 0 ? 'run' : v > 0.7 ? 'runfire' : H.spray > 0 ? 'aim' : 'idle', c = crowds.soldier.clips[clip];
+  const clip = L.t >= 0 && !H.mode ? 'flash' : H.mode ? 'kneel' : H.carry ? 'haul' : v > 5.2 && H.spray <= 0 ? 'run' : v > 0.7 ? 'runfire' : H.spray > 0 ? 'aim' : 'idle', c = crowds.soldier.clips[clip];
   if (clip !== b.clip) { b.rB = b.row; b.bl = 1; b.clip = clip; if (!c.loop) b.t = 0; }
   b.bl = max(0, b.bl - dt / 0.2);
   if (H.mode && H.mode.k === 'cpr') b.t = 0.5 * min(1, H.mode.down || 0);
+  else if (clip === 'flash') b.t = min(0.999, L.t / 0.6);
   else if (H.mode) b.t = 0.5 + 0.5 * (H.mode.e.w ? H.mode.e.w.pull : 1);
   else b.t = (b.t + (dt / c.dur) * (c.speed ? min(1.6, max(0.35, v / c.speed)) * (fwd < -0.5 ? -1 : 1) : 1) + 1) % 1;
   b.row = crowds.soldier.row(b.clip, b.t);
 }
 /** Doha himself, when the picture is not through his eyes */
 export function drawSelf() {
-  if (W.k < 0.35 || cine.on || player.dead) return;
+  if (W.k < 0.35 || H.shoot || cine.on || player.dead) return;
   const b = W.body, s = crowds.soldier, y = player.yaw;
   s.add(player.p.x, player.p.y, player.p.z, y, 0, 0, 1, b.row, b.rB, b.bl, 0, maskOf(KIT.medic), -1, 0, 0.4);
 }

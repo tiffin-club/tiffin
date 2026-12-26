@@ -267,6 +267,24 @@ function skitterClips(i) {
         t.feet(a, h, (f, u) => u);
       },
     },
+    // light in all its eyes: low, the head thrown about, one scythe before the face and the other cutting at nothing
+    blind: {
+      n: 44,
+      dur: 1.6,
+      loop: 1,
+      speed: 1.7,
+      f: (a, l) => {
+        let c = l * TAU,
+          k = sinA(c * 7) * 0.09,
+          h = t.body(a, -0.05 + sinA(c * 2) * 0.09, sinA(c) * 0.14, sinA(c + 1) * 0.16, 0.7 + sinA(c * 2 + 1) * 0.06);
+        n(a, h, -0.35 + sinA(c * 2) * 0.3 + k, sinA(c) * 0.75 + k, sinA(c * 2) * 0.35, 0.2 + sinA(c * 2) * 0.12, sinA(c) * 0.2, 0.7 + 0.5 * sinA(c * 9), 0.5);
+        e(a, h, 0.35 + sinA(c * 2 + 0.6) * 0.3, -0.55 + sinA(c * 2) * 0.3, -0.3, -0.12, 0.5 * sinA(c), 0.12);
+        t.feet(a, h, (f, u) => {
+          let [d, m] = gait(l + f.ph, 0.62, 0.55, 0.12);
+          return vec(u.x * 1.15, m, u.z + d);
+        });
+      },
+    },
     emerge: {
       n: 24,
       dur: 0.8,
@@ -463,6 +481,23 @@ function spitterClips(i) {
         t.feet(r, l, (c, h) => h);
       },
     },
+    // the neck wrung from side to side, the mouth open, backing on its legs
+    blind: {
+      n: 44,
+      dur: 1.8,
+      loop: 1,
+      speed: 1.2,
+      f: (r, o) => {
+        let a = o * TAU,
+          k = sinA(a * 7) * 0.06,
+          l = t.body(r, 0.1 + sinA(a * 2) * 0.07, sinA(a) * 0.1, sinA(a + 1) * 0.13, 0.84 + sinA(a * 2) * 0.06, 0, 0.08);
+        e(r, l, 0.25 + sinA(a * 2) * 0.25, sinA(a) * 0.45 + k, 0.3 + sinA(a * 2 + 1) * 0.35, sinA(a - 0.7) * 0.8 + k, 0.55 + 0.3 * sinA(a * 5), 0.1 + 0.08 * sinA(a * 6));
+        t.feet(r, l, (c, h) => {
+          let [f, u] = gait(o + c.ph, 0.62, 0.5, 0.14);
+          return vec(h.x * 1.1, u, h.z + f);
+        });
+      },
+    },
     dieA: {
       n: 42,
       dur: 1.6,
@@ -562,6 +597,23 @@ function bruteClips(i) {
           a = t.body(s, -o * 0.22, sinA(r * 14) * 0.05 * o, o * 0.12 + sinA(r * 9) * 0.04 * o, 1.4 - o * 0.34);
         e(s, a, -o * 0.35 + sinA(r * 11) * 0.1 * o, sinA(r * 8) * 0.35 * o, o * 0.4, 0);
         t.feet(s, a, (l, c) => c);
+      },
+    },
+    // a great head swung low and wide, feeling for what it can no longer see
+    blind: {
+      n: 48,
+      dur: 2.4,
+      loop: 1,
+      speed: 1.1,
+      f: (s, r) => {
+        let o = r * TAU,
+          k = sinA(o * 6) * 0.05,
+          a = t.body(s, -0.08 + sinA(o * 2) * 0.05, sinA(o) * 0.12, sinA(o + 0.8) * 0.09, 1.24 + sinA(o * 2) * 0.07);
+        e(s, a, -0.25 + sinA(o * 2 + 0.6) * 0.3 + k, sinA(o) * 0.6 + k, 0.2 + sinA(o * 2) * 0.2, -sinA(o) * 0.5);
+        t.feet(s, a, (l, c) => {
+          let [d, m] = gait(r + l.ph, 0.68, 0.6, 0.22);
+          return vec(c.x * 1.08, m, c.z + d);
+        });
       },
     },
     dieA: {

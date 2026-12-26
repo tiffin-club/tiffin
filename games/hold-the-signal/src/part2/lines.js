@@ -41,6 +41,9 @@ export const LINES = {
   b14: ['ban', '거의 다 잘랐어. 삼십 초만 버텨', 'Nearly through. Give me thirty seconds'],
   b15: ['haru', '물이 움직여요', "The water's moving"],
   b16: ['ban', '늦어서 미안. 국수 먹느라', 'Sorry I am late. There were noodles'],
+  b17: ['nera', '하루야, 집에 가자', "Haru, let's go home"],
+  b18: ['haru', '엄마 목소리였어요', "It was my mum's voice"],
+  b19: ['doha', '사진엔 네 명뿐이야', 'There are only four in the picture'],
   // 3. the last ship
   c1: ['marta', '마지막 배다. 해가 다 뜨면 못 떠', "Last ship. Once the sun is up it can't leave"],
   c2: ['rin', '선 밖에 셋 남았어. 다 못 데려올 수도 있어', 'Three still outside. We may not get them all'],
@@ -75,6 +78,14 @@ export const LINES = {
   sv1: ['doha', '맥 잡혔어. 다음', 'Got a pulse. Next'],
   sv2: ['doha', '살았어요. 움직이지 마요', "You made it. Don't move"],
   sv3: ['doha', '눈 떠. 그렇지', 'Open your eyes. There you go'],
+  f1: ['doha', '눈 감아!', 'Eyes shut!'],
+  f2: ['rin', '놈들 눈이 멀었어. 지금이야!', "They can't see. Now!"],
+  f3: ['ban', '찍었어? 나 눈 감았는데', 'Did you get me? I blinked'],
+  l1: ['doha', '움직여도 돼. 줄은 내가 볼게', "Keep moving. I've got the line"],
+  n1: ['nera', '이리 와. 안 아파', "Come here. It doesn't hurt"],
+  n2: ['sera', '누가 총을 내렸어. 혼자 걸어 나간다', "Someone's lowered their gun. They're walking out"],
+  n3: ['doha', '나 봐. 불빛 보여?', 'Look at me. See the light?'],
+  n4: ['sori', '누가 불렀는데. 너였어?', 'Someone called me. Was it you?'],
   em: ['doha', '거품이 떨어졌어', "I'm out of foam"],
 };
 /** who is heard in the room and not on the radio */

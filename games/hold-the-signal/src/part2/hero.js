@@ -5,7 +5,7 @@ import { boneGeo, loadCNO, ormMat } from '../world.js';
 import { cine } from '../cine.js';
 import { later } from '../gear.js';
 import { U } from '../render.js';
-import { attract, beat, beatT, cam, chapter, crowds, foes, foesNear, fx, gfx, gun, gunCam, gunHand, gunPoint, gunScene, hurtFoe, input, makeSquad, panOf, player, qsel, quality, radio, raycast, scene, setClip, simming, snd, squad, tip, tipDone, TOUCH, world } from '../game.js';
+import { attract, beat, beatT, cam, chapter, crowds, foes, foesNear, fx, gfx, gun, gunCam, gunHand, gunPoint, gunScene, hurtFoe, input, makeSquad, panOf, player, qsel, quality, radio, raycast, scene, setClip, simming, snd, spawn, squad, tip, tipDone, TOUCH, world } from '../game.js';
 import { KIT } from '../game.js';
 import { NAMES } from './lines.js';
 import { pick, text } from './text.js';
@@ -14,6 +14,9 @@ import { folk as folkPoses, more } from './poses.js';
 import { beginFoam, bootFoam, burst, clearFoam, endFoam, flecks, foamGlow, lay, lump, lumpAt, stepFoam, walls } from './foam.js';
 import { H, bleed, bleeding, chest, clearFolk, dress, drawFolk, folk, freeCot, nextName, now2, patients, pulse, putOn, saved, stepFolk, suffer, wound } from './people.js';
 import { W, drawSelf, hand, stand, turn, watch } from './watch.js';
+import { L as lamp, bootLamp, clearLamp, drawLamp, flash, lost, photo, burn, poseLamp, stepLamp, WAIT } from './lamp.js';
+import { bootLine, clearLine, drawLine, join, stepLine, tie, vein } from './line.js';
+import { called as gone, lure, walkOut } from './call.js';
 import { deep, loadWard, prop, propGeo, quay, shelter } from './worlds.js';
 import { auto as way, people, shipAt } from './chapters.js';
 import { loadChapter } from '../game.js';
@@ -121,12 +124,13 @@ function offer() {
   if (H.mode) return H.mode.k;
   if (H.carry) return 'drop';
   const e = reach();
-  return e ? (e.w.k === 'quill' && e.w.pull < 1 ? 'quill' : e.w.k === 'heart' ? 'cpr' : e.pinned ? null : 'grab') : null;
+  return e ? (e.w.k === 'quill' && e.w.pull < 1 ? 'quill' : e.w.k === 'heart' ? 'cpr' : e.pinned ? null : 'grab') : H.tank > 0.05 && vein() ? 'line' : null;
 }
 function use() {
   const o = offer();
   if (!o) return snd.click(260);
   tipDone('#bo');
+  if (o === 'line') return join(vein());
   if (o === 'drop') { const e = H.carry; H.carry = null; snd.click(700); if (e.put) e.put(); return; }
   const e = reach();
   if (o === 'grab') { H.carry = e; snd.n({ f: 500, f2: 900, d: 0.1, g: 0.2 }); snd.click(620); if (!H.taughtDrop) H.taughtDrop = 1; return; }
@@ -249,10 +253,12 @@ function stepCans(dt) {
 let rig, foreHand, strapHand, press, fluid, strap, stuck, hearts, coil;
 const DYE = 'if(gO.b>.02){ float h=fract(vI.y*3.71); vec3 d=h<.2?vec3(.50,.35,.08):h<.36?vec3(.30,.075,.055):h<.54?vec3(.06,.18,.22):h<.70?vec3(.16,.19,.24):h<.85?vec3(.17,.20,.09):vec3(.40,.36,.29); diffuseColor.rgb=mix(diffuseColor.rgb,d*(.35+1.9*dot(sdc.rgb,vec3(.33)))*(.84+.16*gO.r),gO.b*.96); }';
 async function boot(t) {
-  Object.assign(window.__g, { H, bot, patients, folk: () => folk, wound, walls });
+  Object.assign(window.__g, { H, lamp, tie, lure, spawn, bot, patients, folk: () => folk, wound, walls });
   await t('folk', (J) => soldierClips({ ...J, wear: { 14: 1, 15: 1, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 2, 23: 2, 24: 2, 25: 2, 26: 2, 27: 0, 28: 1 } }, folkPoses), 29, () => Array.from({ length: 29 }, () => v3(0, 0.8, 0)), { max: 26, r: 1.7, cy: 1, glow: 0, rim: 0.26, d0: 8, attach: null, skin2: 1, key: 'folk', tint: DYE });
   bootFoam();
   await loadWard();
+  await bootLamp();
+  bootLine();
   canMat.m = prop('can', 0, 0, 0, 0, null).material;
   const u = await loadBin('foamfp'), o = await loadCNO('foamfp'), hard = ormMat(o, { metal: 0.4, glow: 3 }), skin = ormMat(o, { metal: 0.1, glow: 2 }), k = quality.lodBias ? 1 : 0;
   rig = new Group();
@@ -315,6 +321,7 @@ function outside() {
   cam.updateMatrixWorld();
   rig.visible = foreHand.visible = strapHand.visible = strap.visible = press.visible = gunHand.visible = false;
 }
+const rest = (k) => { rig.position.x += k * 0.05; rig.position.y -= k * 0.05; rig.rotation.z -= k * 0.16; };
 function pose(dt) {
   if (attract && chapter === 1) return outside();
   const L = H.carry ? 1 : 0, m = H.mode;
@@ -326,12 +333,15 @@ function pose(dt) {
   cam.updateMatrixWorld();
   gunHand.visible = false;
   rig.visible = H.low < 0.6;
-  foreHand.visible = H.hold < 0.5;
+  // one hand for the lamp: the other lets the nozzle hang
+  const up = poseLamp(dt);
+  foreHand.visible = H.hold < 0.5 && up < 0.04;
   const s = H.spray > 0 ? 1 : 0, w = now2();
   rig.position.set(0.02 + H.hold * 0.05, -H.low * 0.4 - H.hold * 0.05 + s * range(-0.0012, 0.0012), 0.05 + s * 0.008);
   rig.rotation.set(H.low * 0.7 - H.hold * 0.05, 0.05, H.hold * 0.12);
+  rest(up);
   fluid.scale.z = max(0.02, H.tank);
-  strapHand.visible = H.hold > 0.05;
+  strapHand.visible = H.hold > 0.05 && up < 0.04;
   strapHand.position.set(-0.2, -0.36 - (1 - H.hold) * 0.3 + sin(player.bob * PI) * 0.012, -0.36);
   strapHand.rotation.set(-0.5, 0.35, 0.15);
   strap.visible = !!H.carry && !cine.on;
@@ -389,7 +399,7 @@ function draw() {
     D.set(-0.02, -0.03, -1).applyEuler(turned);
     s.target.position.copy(at).addScaledVector(D, 9);
     s.target.updateMatrixWorld();
-    s.intensity = 74 * eye * (1 - H.ear * 0.5) * (world.lampK ?? 1);
+    s.intensity = 74 * eye * (1 - H.ear * 0.5) * (world.lampK ?? 1) * (H.shoot ? 0.9 : 1 + lamp.lit * 9);
   }
   if (H.low > 0.03 && !cine.on && H.mode) {
     // their own lamp, on what the hands are doing
@@ -397,6 +407,8 @@ function draw() {
     U.uFillC.value.setRGB(1, 0.92, 0.8);
     U.uFill.value.set(c[0] + sin(player.yaw) * 0.5, c[1] + 0.8, c[2] + cos(player.yaw) * 0.5, (H.mode.e.role ? 3 : 1.7) * H.low);
   }
+  drawLamp();
+  drawLine();
   drawSelf();
   press.visible = press.visible && W.k < 0.35;
   beginFoam();
@@ -430,8 +442,11 @@ const ICON = {
   quill: 'M19.500 8.500l-9 9M10.500 13.500v4h4M16 8.500h3.500V12',
   heart: 'M7.500 14.500h3.500l1.500-4 2.500 7 1.500-3h4',
   strap: 'M8.500 18.500h6M12 15.500l7-7M19 12.500v-4h-4',
+  line: 'M7.500 18.500c4.500 0 2.500-8 7-8 3.200 0 2 5.500 6 5.500M18.500 13.500l2.500 2.500-2.500 2.500',
+  lamp: 'M8 12h2.700l1.100-1.800h4.400L17.300 12H20v7.500H8zM14 13.800a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800',
   cot: 'M8 11v7M8 15.500h12v2.500M20 15.500v-1.500a2 2 0 0 0-2-2h-5v3.500',
 }, HAND = {
+  line: 'M9 24.500c7 0 3.500-12.500 10.500-12.500 5 0 2.500 8.500 7 8.500M23.500 17l3.500 3.500-3.500 3.500',
   grab: 'M9.500 25.500h8M13.500 21.500l11-11M24.500 16.500v-6h-6', drop: 'M9.500 25.500h17M18 9.500v11M13.500 16l4.500 4.500 4.500-4.500', quill: 'M25 11L13 23M12 17.500V24h6.500M20.500 11H25v4.500', cpr: 'M8.500 18.500h5l2.500-7 4 13 2.500-6h5', idle: 'M13 19v-6.500a1.500 1.500 0 0 1 3 0V17v-6.500a1.500 1.500 0 0 1 3 0V17v-5a1.500 1.500 0 0 1 3 0v8.500c0 3.500-2 5.500-5 5.500-2.500 0-3.700-1-5-3.500l-2-4c-.6-1.300 1-2.300 2-1z',
 };
 let marks = [], pips = '', handAs = '';
@@ -457,17 +472,30 @@ function hud() {
   $('#hud').classList.toggle('kneel', !!m);
   const o = offer() || 'idle';
   if (o !== handAs) { handAs = o; document.querySelectorAll('#bo path,#tip .bo path').forEach((x) => x.setAttribute('d', HAND[o])); }
-  $('#bo').className = 'ab' + (o === 'idle' ? ' low' : o === 'drop' ? ' foam' : ' rdy');
+  $('#bo').className = 'ab' + (o === 'idle' ? ' low' : o === 'drop' || o === 'line' ? ' foam' : ' rdy');
   $('#bo circle').style.strokeDashoffset = 0;
   $('#bs').className = 'ab' + (H.squadless ? ' none' : H.call > 0 ? '' : ' rdy');
   $('#bs circle').style.strokeDashoffset = 100 - 100 * clamp(1 - H.call / 24);
+  $('#bl').className = 'ab' + (lamp.wait > 0 ? '' : m ? ' low' : ' rdy');
+  $('#bl circle').style.strokeDashoffset = 100 * clamp(lamp.wait / WAIT);
   $('#ba').classList.toggle('rdy', !!input.tog || H.ear > 0.5);
   if (!marks.length) marks = Array.from({ length: 7 }, () => { const d = document.createElement('div'); d.className = 'mate'; d.innerHTML = '<svg viewBox="0 0 28 28"><circle pathLength="100" cx="14" cy="14" r="12"/><path/></svg><b></b>'; $('#hud').insertBefore(d, $('#sub')); return d; });
-  const list = quiet ? [] : patients().filter((e) => !(m && m.e === e) && !e.secret).sort((a, b) => (a.w.cot ? 99 : a.w.t) - (b.w.cot ? 99 : b.w.t));
+  // first whoever is walking out, then the one on the line, then the fallen
+  const near = quiet || m || H.carry ? null : vein(), up = quiet ? [] : gone().concat(tie.e || [], near || []);
+  const list = quiet ? [] : up.concat(patients().filter((e) => !(m && m.e === e) && !e.secret).sort((a, b) => (a.w.cot ? 99 : a.w.t) - (b.w.cot ? 99 : b.w.t)));
   marks.forEach((el, i) => {
     const e = list[i];
     el.e = e;
     if (!e || H.ear > 0.6) return void (el.style.opacity = 0);
+    if (!e.w) {
+      const out = !!e.called, far = place2(el, e.x, e.y + 2.05 * (e.s || 1), e.z), icon = out ? 'lamp' : 'line';
+      if (el.k !== icon) { el.k = icon; el.querySelector('path').setAttribute('d', ICON[icon]); }
+      el.className = 'mate ' + icon + (out ? ' down' : e === tie.e ? ' help' : ' hurt') + (W.on && (out || e === bot.vein) ? ' go' : '');
+      el.querySelector('circle').style.strokeDashoffset = 100 - 100 * clamp(out ? hypot(e.x - e.called.to[0], e.z - e.called.to[1]) / e.called.from : e.hp / 190);
+      el.style.opacity = 1;
+      el.lastElementChild.textContent = out && far < 14 ? called(e) : '';
+      return;
+    }
     const w = e.w, c = chest(e, 1.05), far = place2(el, ...c), wet = now2() < (w.foamed || 0), icon = w.cot ? 'cot' : w.k === 'heart' ? 'heart' : w.k === 'quill' && w.pull < 1 ? 'quill' : w.foam >= 1 ? 'strap' : 'drop';
     if (el.k !== icon) { el.k = icon; el.querySelector('path').setAttribute('d', ICON[icon]); }
     el.className = 'mate ' + icon + (w.cot || wet ? ' help' : w.t / w.max < 0.35 ? ' down' : ' hurt') + (W.on && e === (H.carry || bot.who) ? ' go' : '');
@@ -545,7 +573,7 @@ function idle(dt, c, r) {
 }
 function auto(dt) {
   const I = input;
-  Object.assign(I, { mx: 0, mz: 0, fire: 0, ads: 0, stim: 0, gren: 0, strike: 0, dash: 0, jump: 0, sprint: 0 });
+  Object.assign(I, { mx: 0, mz: 0, fire: 0, ads: 0, stim: 0, gren: 0, strike: 0, flash: 0, dash: 0, jump: 0, sprint: 0 });
   if (cine.on || attract) { bot.vy = bot.vp = bot.wx = bot.wz = 0; return; }
   bot.gx = bot.gz = bot.eyed = 0;
   think(dt);
@@ -566,7 +594,23 @@ function think(dt) {
   const I = input;
   bot.t += dt;
   // stuck behind something: go round it
-  if ((bot.n -= dt) < 0) { bot.n = 0.7; if (bot.go && hypot(player.p.x - bot.x, player.p.z - bot.z) < 0.5) { bot.jam = 0.7; bot.side *= -1; if (!H.carry) I.dash = 1; } bot.x = player.p.x; bot.z = player.p.z; }
+  if ((bot.n -= dt) < 0) {
+    bot.n = 0.7;
+    if (bot.go && hypot(player.p.x - bot.x, player.p.z - bot.z) < 0.5) {
+      // his own foam in the way is broken, not gone round
+      const x = player.p.x + bot.wx, z = player.p.z + bot.wz, c = walls().slice().sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z))[0];
+      if (c && !H.carry && !H.mode && hypot(c.x - x, c.z - z) < 1.3) { bot.brk = c; bot.brkT = 1; }
+      else { bot.jam = 0.7; bot.side *= -1; if (!H.carry) I.dash = 1; }
+    }
+    bot.x = player.p.x;
+    bot.z = player.p.z;
+  }
+  if ((bot.brkT = (bot.brkT || 0) - dt) > 0 && walls().includes(bot.brk)) {
+    const a = look(bot.brk.x, 0.9, bot.brk.z, dt, 30);
+    walk(bot.brk.x, bot.brk.z);
+    if (player.dcd <= 0 && abs(wrap(atan2(player.p.x - bot.brk.x, player.p.z - bot.brk.z) - player.yaw)) < 0.5 && a < 1.2) { I.dash = 1; bot.brkT = 0.15; }
+    return;
+  }
   bot.jam = (bot.jam || 0) - dt;
   bot.go = 0;
   const m = H.mode;
@@ -580,6 +624,20 @@ function think(dt) {
   if (iced && player.dcd <= 0) { look(iced.x, iced.y + 0.8, iced.z, dt, 30); I.dash = 1; return; }
   if (foe && H.tank > 0.06 && (r < 4.4 || !H.carry)) { look(foe.x, foe.y + (foe.type === 'flyer' ? 0 : 0.7), foe.z, dt, 14); I.fire = 1; if (foesHere() > 5 && player.gr >= 1) I.gren = 1; walk(foe.x, foe.z, -0.5); if (r < 3) return; }
   if (foesHere() > 7 && H.call <= 0) I.strike = 1;
+  if (lamp.t < 0 && lamp.wait <= 0) {
+    // enough of them before him, and none with its back turned to the light for nothing
+    let n = 0;
+    const s = sin(player.yaw), c = cos(player.yaw);
+    for (const e of foes) if (!e.dead && !e.ice && !(e.wait > 0) && !(e.blind > 0) && e.st !== 'bur') { const x = e.x - player.p.x, z = e.z - player.p.z, d = hypot(x, z) + 0.01; if (d < 12 && (-x * s - z * c) / d > 0.78) n += e.type === 'brute' ? 3 : e.raid > 0 ? 1.5 : 1; }
+    if (n >= 3) I.flash = 1;
+  }
+  const out = gone().sort((a, b) => hypot(a.x - player.p.x, a.z - player.p.z) - hypot(b.x - player.p.x, b.z - player.p.z))[0];
+  if (out) {
+    const d = hypot(out.x - player.p.x, out.z - player.p.z), a = look(out.x, out.y + 1.5 * (out.s || 1), out.z, dt, 9);
+    if (d > 4.4) { bot.go = 1; walk(out.x, out.z); }
+    if (d < 6.4 && a < 0.2 && lamp.wait <= 0) I.flash = 1;
+    return;
+  }
   if (H.carry) {
     const e = H.carry, c = H.exit || freeCot(player.p.x, player.p.z);
     if (bleeding(e.w)) { I.stim = 1; return; }
@@ -604,6 +662,16 @@ function think(dt) {
     else if (!foam && d < 2.3) I.stim = 1;
     return;
   }
+  // the one who holds on and is not down yet
+  const v = H.tank > 0.3 && !(want && want.first) && !H.asked ? vein(12) : null;
+  bot.vein = v && v.hp < 135 && (!tie.e || (tie.e.hp > 175 && v.hp < 100)) ? v : null;
+  if (bot.vein) {
+    const d = hypot(v.x - player.p.x, v.z - player.p.z);
+    if (!foe || r > 4) look(v.x, v.y + 1.2, v.z, dt, 6);
+    if (d > 2.4) { bot.go = 1; walk(v.x + sin(v.yaw) * 1.6, v.z + cos(v.yaw) * 1.6); }
+    else if (offer() === 'line') I.stim = 1;
+    return;
+  }
   if (!want && !H.asked) {
     let n = null, q = 15;
     for (const e of foes) if (!e.dead && !(e.wait > 0) && e.st !== 'bur') { const d = hypot(e.x - player.p.x, e.z - player.p.z); if (d < q) (q = d), (n = e); }
@@ -615,7 +683,7 @@ function think(dt) {
     const d = hypot(want.x - player.p.x, want.z - player.p.z);
     if (want.ear) I.ads = 1;
     if (!foe && d <= (want.r ?? 2) + 0.4 && !want.fire && !want.ear) return idle(dt, want, want.r ?? 2);
-    if (!foe) { const a = look(want.lookx ?? want.x, want.y ?? 1.4, want.lookz ?? want.z, dt, 5); if (want.fire && d < 6.5 && a < 0.2) I.fire = 1; }
+    if (!foe) { const a = look(want.lookx ?? want.x, want.y ?? 1.4, want.lookz ?? want.z, dt, 5); if (want.fire && d < 6.5 && a < 0.2) I.fire = 1; if (want.flash && a < 0.3 && lamp.wait <= 0) I.flash = 1; }
     if (d > (want.r ?? 2)) { bot.go = 1; walk(want.x, want.z); }
   }
 }
@@ -656,6 +724,9 @@ export const hero = {
     people(i, 0);
   },
   clear(gone) {
+    clearLamp();
+    clearLine();
+    bot.vein = null;
     H.carry = H.mode = H.want = null;
     H.far = -1e9;
     H.spots = [];
@@ -693,12 +764,15 @@ export const hero = {
     else if (!cine.on) {
       if (I.stim) use();
       if (I.gren) toss();
+      if (I.flash) flash();
       if (I.strike && !H.squadless) call();
       if (I.dash && player.dcd <= 0) { H.shove = 0.24; H.shoved = new Set(); }
       if (H.dry && H.tank > 0.08) H.dry = 0;
       if (I.fire && H.tank > 0 && !H.dry) sprayOn(dt);
     }
-    I.stim = I.gren = I.strike = I.rel = 0;
+    I.stim = I.gren = I.strike = I.rel = I.flash = 0;
+    stepLamp(dt);
+    stepLine(dt);
     shove(dt);
     H.tank = min(1, H.tank + (H.spray > 0 ? 0 : dt * 0.022));
     for (const r of H.racks)
@@ -721,7 +795,7 @@ export const hero = {
     if (world.dark && e.type !== 'flyer') world.clamp(e);
     if (e.goo > 0 && !e.ice) e.goo = max(0, e.goo - dt * 0.09);
     if (e.raid) e.raid = max(0, e.raid - dt);
-    if (!(e.ice > 0)) return false;
+    if (!(e.ice > 0)) return lost(e, dt);
     e.ice -= dt;
     e.vx *= exp(-dt * 8);
     e.vz *= exp(-dt * 8);
@@ -730,7 +804,7 @@ export const hero = {
     if (e.ice <= 0) { e.ice = 0; e.goo = 0.4; flecks(e.x, e.y + 0.6, e.z, 6); }
     return !e.dead;
   },
-  prey: () => walls().concat(folk.filter((e) => e.hp > 0 && !e.w && !e.lost && !e.safe && !e.hidden && !e.hollow)),
+  prey: () => walls().concat(folk.filter((e) => e.hp > 0 && !e.w && !e.called && !e.lost && !e.safe && !e.hidden && !e.hollow)),
   post(e, d) {
     if (e.rush > 0) d.set(e.post[0], 0, e.post[1]);
     else if (e.stay) d.set(e.stay[0], 0, e.stay[1]);
@@ -738,6 +812,7 @@ export const hero = {
   fallen(e, dt) {
     e.rush = (e.rush || 0) - dt;
     if (e.lost) { e.y = world.ground(e.x, e.z); return true; }
+    if (e.hp > 0 && !e.w && (e.called || e.woke > 0) && walkOut(e, dt)) return true;
     if (e.hp > 0 && !e.w) return false;
     if (!e.w) wound(e, (H.next && H.next.shift()) || (rand() < 0.62 ? 'cut' : 'grave'));
     suffer(e, dt);
@@ -769,6 +844,8 @@ export const hero = {
     }
   },
   draw,
+  photo,
+  burn,
   W,
   stand,
   tell,
@@ -776,6 +853,8 @@ export const hero = {
   /** nobody has decided for him yet, so each run is its own */
   watch(on) { if (on) { bot.mood = (rand() * 3) | 0; way.choice = rand() < 0.5 ? 'ship' : 'heart'; } bot.told = bot.prey = null; watch(on); },
   get out() { return W.k > 0.35; },
+  /** the frame being drawn is the camera's own, and not what he sees through his visor */
+  get shoot() { return !!H.shoot; },
   assist(dt, firing) {
     if (!TOUCH || attract) return;
     const h = aimAt(), who = h.k === 'who' && bleeding(h.o.w), spot = h.k === 'spot';
@@ -786,10 +865,13 @@ export const hero = {
   end(good) {
     const $ = qsel, all = [...NAMED, ...FOLK].map((n) => (alive(n) ? `<em>${pick(NAMES[n])}</em>` : `<s>${pick(NAMES[n])}</s>`)).join('');
     const rest = story.tags.filter((n) => typeof n === 'string').map((n) => `<s>${n}</s>`).join('');
-    $('#card').innerHTML = `<h2>${text(good ? 'endA' : 'endB')}</h2><p>${all}</p>${rest ? `<p>${rest}</p>` : ''}<ul><li><span>${pick(RANK[rank()])}</span><b>${story.saved}</b></li></ul><button id=ag>${text('again')}</button>`;
+    $('#card').innerHTML = `<h2>${text(good ? 'endA' : 'endB')}</h2><p>${all}</p>${rest ? `<p>${rest}</p>` : ''}<ul><li><span>${pick(RANK[rank()])}</span><b>${story.saved}</b></li></ul><div id=roll></div><button id=ag>${text('again')}</button>`;
+    // what he took on the way, as it was taken
+    $('#roll').style.setProperty('--n', max(3, lamp.prints.length));
+    lamp.prints.forEach((c, i) => { c.style.transform = `rotate(${[-2.5, 1.5, -1, 2.5, -1.5, 1][i % 6]}deg)`; $('#roll').append(c); });
     $('#card').className = 'on end';
     $('#hud').classList.add('done');
     if (document.exitPointerLock) document.exitPointerLock();
-    $('#ag').onclick = (e) => { e.stopPropagation(); $('#card').className = ''; $('#hud').classList.remove('done'); setStory(); loadChapter(1); };
+    $('#ag').onclick = (e) => { e.stopPropagation(); $('#card').className = ''; $('#hud').classList.remove('done'); lamp.prints.length = 0; setStory(); loadChapter(1); };
   },
 };

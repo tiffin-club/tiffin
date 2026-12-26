@@ -4,10 +4,13 @@
     ["(soldier|folk)_n\\.webp", 1536, 82],
     ["(soldier|folk)_o\\.webp", 1024, 86],
     ["(soldier|folk|foamfp)_c\\.webp", 1536, 86],
-    ["foamfp_[no]\\.webp", 1536, 84],
-    ["(gear|ship|ward)_[cno]\\.webp", 1024, 86],
+    ["foamfp_n\\.webp", 1536, 84],
+    ["foamfp_o\\.webp", 1024, 86],
+    ["(gear|ship|ward)_[cn]\\.webp", 1024, 84],
+    ["(gear|ship|ward)_o\\.webp", 768, 84],
+    ["recorder_[cno]\\.webp", 640, 84],
     ["(lurk|sac)_o\\.webp", 512, 86],
     ["(skitter|spitter|brute|flyer|lurk|sac)_[cn]\\.webp", 1024, 76],
-    ["asph_[cn]\\.webp", 1024, 80]
+    ["asph_[cn]\\.webp", 1024, 74]
   ]
 }

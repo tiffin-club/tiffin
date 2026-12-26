@@ -134,7 +134,7 @@ varying vec3 vWP; uniform float uTime,uWet,uNear; uniform vec4 uFill; uniform ve
     r = r.replace(
       '#include <opaque_fragment>',
       `
-      { vec3 fl=uFill.xyz-vWP; float fd2=dot(fl,fl); outgoingLight+=diffuseColor.rgb*uFillC*uFill.w/(1.+fd2*.35)*(.35+.65*max(dot(normalize((viewMatrix*vec4(fl,0.)).xyz),normal),0.)); }
+      { vec3 fl=uFill.xyz-vWP; float fd2=dot(fl,fl); float fw=abs(uFill.w)/(1.+fd2*.35); if(uFill.w<0.) fw/=1.+fw*.8; outgoingLight+=diffuseColor.rgb*uFillC*fw*(.35+.65*max(dot(normalize((viewMatrix*vec4(fl,0.)).xyz),normal),0.)); }
       ${t.out || ''}
       if(any(isnan(outgoingLight))||any(isinf(outgoingLight))) outgoingLight=vec3(0.); outgoingLight=min(outgoingLight,vec3(40.));
       outgoingLight=applyFog(outgoingLight,vWP,cameraPosition);
@@ -287,7 +287,7 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       this.up.blending = AdditiveBlending;
       this.up.transparent = true;
       this.fin = quadMat(
-        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,stim,pulse,tired,fade,ca,sat,scope,power,asp,hurtDir,hurtAmt,shock,contrast,visor,mist; uniform vec2 eye; uniform vec3 fadeC;
+        `varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px,mv; uniform vec4 lift,gain; uniform float exp_,bloom,time,vig,dmg,stim,pulse,tired,fade,ca,sat,scope,power,asp,hurtDir,hurtAmt,shock,contrast,visor,mist; uniform vec2 eye; uniform vec3 fadeC,after; uniform sampler2D burn;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.); }
       float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
       void main(){ vec2 uv=vUv,c=uv-.5; float r2=dot(c*vec2(asp,1.),c*vec2(asp,1.));
@@ -318,6 +318,8 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
          sc=mix(sc,vec3(.012),ln*.86); vec2 a=abs(q); float chev=smoothstep(w*1.8,0.,abs(q.y+a.x*1.15-.0012))*step(a.x,.0105)*step(q.y,.004); float dt=smoothstep(.0034,.0016,rr); sc=mix(sc,vec3(1.,.30,.08),max(chev,dt));
          float sh=smoothstep(R*.55,R*1.02,length(q-eye)); sc*=1.-sh*.82; sc+=vec3(.10,.16,.20)*pow(smoothstep(R*.80,R,rr),3.)*.22*max(0.,dot(normalize(q+1e-5),vec2(-.6,.8)));
          float rim=smoothstep(R+.030,R+.004,rr); vec3 tube=vec3(.010,.011,.012)+vec3(.060,.062,.066)*pow(smoothstep(R+.026,R+.002,rr),4.)*(.35+.65*max(0.,dot(normalize(q+1e-5),vec2(-.5,.86)))); vec3 outc=mix(col*.055,tube,rim); col=mix(col,mix(outc,sc,e),scope); }
+       // what a flash leaves on the eye, fixed to the eye: it burns on, then stands there darker and in the opposite colour
+       if(after.x+after.y+after.z>.002){ vec3 a=texture2D(burn,vUv).rgb; float al=smoothstep(.10,.72,dot(a,vec3(.34))); col=col*mix(vec3(1.),vec3(.26,.42,.46),al*after.y)+vec3(.012,.05,.085)*al*after.y+a*a*vec3(1.,.97,.84)*after.x; col=mix(col,vec3(.97,.99,1.),after.z); }
        col=mix(col,fadeC,fade); col+=(h(uv*917.+time)-.5)*.028; gl_FragColor=vec4(col,1.); }`,
         {
           t: {
@@ -390,6 +392,8 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
           contrast: {
             value: 1.06,
           },
+          after: { value: new Vector3() },
+          burn: { value: null },
         },
       );
       this.u = this.fin.uniforms;
@@ -475,6 +479,21 @@ var stdMat = (i, t) => patchStd(new MeshStandardMaterial(i), t),
       this.q.material = t;
       this.r.setRenderTarget(e);
       this.r.render(this.qs, this.qc);
+    }
+    /** the frame just drawn stays on the eye */
+    keep() {
+      if (!this.held) {
+        this.held = new WebGLRenderTarget(4, 4, { depthBuffer: false });
+        this.press = quadMat('varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float e; void main(){ vec3 c=vec3(0.); for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3)-1.,float(i/3)-1.); c+=min(texture2D(t,vUv+o*px).rgb,vec3(6.)); } c*=e/9.; gl_FragColor=vec4(c/(1.+c),1.); }', { t: { value: null }, px: { value: new Vector2() }, e: { value: 1 } });
+        this.u.burn.value = this.held.texture;
+      }
+      let w = Math.max(2, this.w >> 1), h = Math.max(2, this.h >> 1), u = this.press.uniforms;
+      this.held.setSize(w, h);
+      u.t.value = this.hdr.texture;
+      u.px.value.set(0.7 / w, 0.7 / h);
+      u.e.value = this.u.exp_.value;
+      this.blit(this.press, this.held);
+      this.r.setRenderTarget(null);
     }
     render(t, e, n) {
       let s = this.r;

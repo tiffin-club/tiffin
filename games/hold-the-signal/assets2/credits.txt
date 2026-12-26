@@ -4,4 +4,5 @@ Smithsonian Open Access 3D scans (Psalidognathus, Leptomithrax, Corydalus, Chone
 Blender Studio Human Base Meshes v1.4.1 (the bodies under the soldiers' suits and the people's clothes) - CC0
 Qwen3-TTS-12Hz-0.6B-CustomVoice (voices, generated for this page) - Apache-2.0, (c) Alibaba Cloud Qwen team
 Music (The Drop, City in the Rain, Nerah) and recorded effects (needle and slow, roar, drone, wing stab, dropship thrust, artillery, charge) - Suno Pro, official download
-Creatures, soldiers' kit, foam sprayer, people, ferry hall, drains, dropship, animation, effects and synthesized sound: original work for this page, modelled and baked in Blender
+Camera shutter, flash powder, film winding, catch and blood-flow recordings: Joseph Sardin, BigSoundBank.com - CC0
+Creatures, soldiers' kit, foam sprayer, camera, people, ferry hall, drains, dropship, animation, effects and synthesized sound: original work for this page, modelled and baked in Blender

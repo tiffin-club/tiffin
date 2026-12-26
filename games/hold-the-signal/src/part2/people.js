@@ -2,6 +2,7 @@ import { FOLK, story } from './story.js';
 import { attract, beatT, chapter, crowds, foes, foesNear, fx, getUp, lose, panOf, player, quality, radio, snd, squad, world } from '../game.js';
 import { cine } from '../cine.js';
 import { isKO } from './text.js';
+import { walkOut } from './call.js';
 
 /** Everyone who can be hurt here and everyone who can be brought back. A wound is the same thing on a soldier and on a child:
  *  what it is, how long there is, and what has been done about it so far. */
@@ -61,7 +62,7 @@ export function bleed(c, n = 3, v = 1) {
 export const bleeding = (w) => w.foam < 1 && (w.k === 'cut' || w.k === 'grave' || (w.k === 'quill' && w.pull >= 1));
 
 function hurtFolk(n) {
-  if (this.hp <= 0 || this.safe || cine.on || attract) return;
+  if (this.hp <= 0 || this.safe || this.called || cine.on || attract) return;
   this.hp -= n * 0.55;
   this.fl = 1;
   if (this.hp > 0) return;
@@ -162,6 +163,7 @@ export function stepFolk(dt) {
     else if (e.clip !== 'drag') e.t += (dt / c.dur) * (c.speed ? clamp(hypot(e.vx, e.vz) / c.speed, 0.5, 1.5) : 1);
     if (e.lost) continue;
     if (e.w) { suffer(e, dt); continue; }
+    if ((e.called || e.woke > 0) && walkOut(e, dt)) continue;
     if (e.fixed) { if (e.clip !== e.home) setPose(e, e.home); continue; }
     let to = e.go;
     if (e.follow) { const a = n++ * 1.9 + 0.7, r = 1.9 + n * 0.45, x = player.p.x + sin(player.yaw + a) * r, z = player.p.z + cos(player.yaw + a) * r; to = hypot(x - e.x, z - e.z) > (e.mv ? 0.8 : 2.4) ? [x, z] : null; e.mv = !!to; }
@@ -195,10 +197,11 @@ export function stepFolk(dt) {
 }
 export function drawFolk() {
   for (const e of folk) {
-    if (e.hidden) continue;
+    // the camera sees what is there, and she is not
+    if (e.hidden || (H.shoot && e.hollow)) continue;
     e.row = crowds.folk.row(e.clip, e.t);
     crowds.folk.add(e.x, e.y, e.z, e.yaw, 0, 0, e.s, e.row, e.rB, e.bl, e.fl * 0.4, e.mask, -1, 0, e.sd);
   }
 }
 /** how fast the heart of someone goes; 0 when there is none */
-export const pulse = (e) => (e.hollow || e.lost ? 0 : e.w ? (e.w.k === 'heart' ? 0 : e.w.cot ? 74 : 150 - 95 * (1 - e.w.t / e.w.max)) : e.role ? 92 + e.sd * 22 : e.bpm);
+export const pulse = (e) => (e.hollow || e.lost ? 0 : e.called ? 38 : e.w ? (e.w.k === 'heart' ? 0 : e.w.cot ? 74 : 150 - 95 * (1 - e.w.t / e.w.max)) : e.role ? 92 + e.sd * 22 : e.bpm);

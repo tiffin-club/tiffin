@@ -23,9 +23,10 @@ export class Samples {
   }
   start() {
     if (SOUNDS.file) this.open(SOUNDS.file);
+    if (SOUNDS.more) this.open(SOUNDS.more);
   }
   source(name) {
-    const cut = SOUNDS.at[name], b = this.buf[SOUNDS.file];
+    const cut = SOUNDS.at[name], b = this.buf[(cut && cut[2]) || SOUNDS.file];
     if (!this.s.on || this.s.still || !cut || !b || !b.duration) return null;
     const n = this.s.c.createBufferSource(), v = this.s.c.createGain();
     n.buffer = b;
