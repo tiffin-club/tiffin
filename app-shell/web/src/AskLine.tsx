@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
-import { lookSays, offers, passTo, pinsOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
+import { calledIn, lookSays, offers, passTo, pinsOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
 import { Face, Who } from './AskTalk.js';
 import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Look } from './asking.js';
 import { Check, Close, Copy, Past, Screen, Up } from './icons.js';
@@ -97,7 +97,7 @@ const drafts = new Map<string, string>();
 
 /**
  * The line, over the work: the AI it goes to, the words, and the way to send them; over it the others, one press to turn to one, and what
- * can be said in one press. Nothing covers the work: it plays on, and a press on it puts the line away.
+ * can be said in one press; an AI is called in the words too, by "@" and its name. Nothing covers the work: it plays on, and a press on it puts the line away.
  */
 export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onPass, onPutAway, onPast, onUndo, onClose }: {
   page: string; title: string; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; to: string | null; /** Said before, and to be said again. */ words?: string;
@@ -127,6 +127,8 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, [onClose]);
   useEffect(() => backCloses(onClose), [onClose]);
+  /** One called by its name: the next words go to it, and its name is no part of them. */
+  const called = calledIn(text, ais), turnTo = (name: string, rest: string): void => { setText(rest); onTo(name); field.current?.focus({ preventScroll: true }); };
   const say = async (w: string): Promise<void> => {
     if (!w.trim() || sending) return;
     setSending(true); const ok = await onSay(w.trim(), to); setSending(false);
@@ -135,8 +137,9 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
   const pass = passTo(on, to), ai = ais.find((a) => a.name === to), noticed = ai?.noticed, chips = offers(on, ai, text.trim()), who = to && nameOf(to);
   return <div className="saying" role="dialog" aria-label={`Change ${title}`}>
     <button className="saying-out" type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} />
-    <form ref={foot} onSubmit={(e) => { e.preventDefault(); void say(text); }}>
-      {(ais.length > 1 || pass || onUndo || noticed || chips.length > 0) && <div className="saying-more">
+    <form ref={foot} onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[0]!.name, called.rest); else void say(text); }}>
+      {called ? <div className="saying-more" role="group" aria-label="Your AIs">{called.ais.map((a) => <button key={a.name} className="saying-chip saying-ai tap" type="button" aria-label={calls(a)} onMouseDown={(e) => e.preventDefault()} onClick={() => turnTo(a.name, called.rest)}><span><Face app={a.name} />{nameOf(a.name)}</span></button>)}</div>
+        : (ais.length > 1 || pass || onUndo || noticed || chips.length > 0) && <div className="saying-more">
         {ais.filter((a) => a.name !== to).map((a) => <One key={a.name} a={a} onPick={() => { onTo(a.name); field.current?.focus({ preventScroll: true }); }} />)}
         {pass && to && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void onPass(pass, to)}><span>Give it “{pass.words}”</span></button>}
         {onUndo && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={onUndo}><span>Undo the change</span></button>}
@@ -145,7 +148,7 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
       </div>}
       <div className="saying-line">
         <button className="saying-close tap" type="button" aria-label="Back to the work" onClick={onClose}><i><Close /></i></button>
-        <label>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
+        <label>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={500} onChange={(e) => { const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
           {text.trim() ? <button key="send" className="tap" type="submit" aria-label="Send" disabled={sending} onMouseDown={(e) => e.preventDefault()}><i><Up /></i></button>
             : onPast && <button key="past" className="tap" type="button" aria-label="What was said before" onClick={onPast}><Past /></button>}</label>
       </div>

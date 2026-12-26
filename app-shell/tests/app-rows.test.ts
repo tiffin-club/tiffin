@@ -21,12 +21,21 @@ describe('a connected AI app\'s row', () => {
     expect(html).not.toMatch(/>Disconnect</);
     expect(row(false, false)).toMatch(/data-on="false"/);
   });
-  it('says under its name what it was allowed, a word each; nothing where the server has not said', () => {
-    const may = (m?: string[]): string => renderToStaticMarkup(createElement(AppRow, { app: { name: 'Claude', on: true, may: m }, asking: false, onFlip: noop, onAsk: noop, onDrop: noop }));
-    expect(may(['journal', 'pages:create'])).toContain('<small>Add · Journal</small>');
-    expect(may(['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal', 'comments'])).toContain('<small>Full access</small>');
-    expect(may([])).toContain('<small>View only</small>');
-    expect(may()).not.toContain('<small>');
+  const says = (app: object): string => renderToStaticMarkup(createElement(AppRow, { app: { name: 'Claude', on: true, ...app }, asking: false, onFlip: noop, onAsk: noop, onDrop: noop }));
+  /* Owner 12-26: "연결은 되기는 한걸까 … 불분명 어떤 모델로". What it may do was all a row said; how a word gets to it, when it last came and what it runs on were nowhere. */
+  it('says under its name how what they say gets to it, and when it last called', () => {
+    const all = ['pages:create', 'pages:edit'];
+    expect(says({ may: all })).toContain('<small>You open it</small>'); expect(says({ may: all })).not.toContain('data-live');
+    expect(says({ may: all, hears: 'can' })).toContain('<small>You open it</small>');
+    expect(says({ may: all, hears: 'on', at: Date.now() - 2 * 3_600_000 })).toMatch(/data-live=""[^]*<small>Hears you live<\/small>/);
+    expect(says({ may: all, at: Date.now() - 2 * 3_600_000 })).toContain('<small>You open it · 2h ago</small>'); expect(says({ may: all, at: Date.now() })).toContain('You open it · just now');
+    // It may send no page: there is nothing to say to it.
+    expect(says({ may: ['journal'] })).toContain('<small>Journal</small>'); expect(says({ may: [] })).toContain('<small>View only</small>');
+    expect(says({})).not.toContain('<small>');
+  });
+  it('says the model it last said it was, by its name, and nothing where it said none', () => {
+    expect(says({ may: ['pages:edit'], runs: { model: 'claude-opus-5-6', thinking: 'medium', at: 1 } })).toContain('<small>Opus 5.6 · Medium</small>');
+    expect(says({ may: ['pages:edit'], runs: { model: 'gpt-5.5', at: 1 } })).toContain('<small>GPT-5.5</small>'); expect(says({ may: ['pages:edit'] }).match(/<small>/g)).toHaveLength(1);
   });
   it('asks once more before it disconnects: the button becomes the red word', () => {
     const html = row(true, true);

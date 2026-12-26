@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, fixesOf, handAt, lookSays, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, calledIn, fixesOf, handAt, lookSays, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
 import { AXIS } from '../src/make/devices.js';
 import { ADVICE } from '../src/page/checks.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
@@ -25,6 +25,17 @@ describe('who is at the foot of the work', () => {
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T })).toEqual([['Claude Code', 'on']]);
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T }, T + QUIET_MS + 1000)).toEqual([]);
     expect(has({ state: 'done', app: 'Claude' })).toEqual([]);
+  });
+  /* Owner 12-26: several AIs in one place, given work there. Whom the words go to is said as anyone calls another in a talk. */
+  it('is called in the words, by "@" and how its name begins, and its name is no part of what is asked', () => {
+    const ais = aisOf(APPS, null), of = (t: string) => { const c = calledIn(t, ais); return c && { ais: c.ais.map((a) => a.name), rest: c.rest, sure: c.sure }; };
+    expect(of('@')).toEqual({ ais: ['Claude', 'Claude Code', 'ChatGPT', 'Aside'], rest: '', sure: false });
+    expect(of('Warmer light @ch')).toEqual({ ais: ['ChatGPT'], rest: 'Warmer light ', sure: false }); expect(of('@chatgpt ')).toEqual({ ais: ['ChatGPT'], rest: '', sure: true });
+    // One name begins as another does: it is whole once what follows is no part of the other.
+    expect(of('@claude ')).toEqual({ ais: ['Claude', 'Claude Code'], rest: '', sure: false }); expect(of('@Claude c')!.ais).toEqual(['Claude Code']);
+    expect(of('@Claude warmer')).toEqual({ ais: ['Claude'], rest: 'warmer', sure: true }); expect(of('Snow, @Claude Code by the sea')).toEqual({ ais: ['Claude Code'], rest: 'Snow, by the sea', sure: true });
+    // Nobody of theirs: only what they wrote.
+    for (const t of ['Warmer', 'ana@chat', '@nobody', 'at @ noon', '@ ']) expect(of(t)).toBeNull(); expect(calledIn('@', [])).toBeNull();
   });
 });
 

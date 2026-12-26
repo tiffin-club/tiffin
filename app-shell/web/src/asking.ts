@@ -1,6 +1,7 @@
 import { AGENT_LINKS, type AgentLink } from './agents.js';
 import { ago } from './living.js';
 import { nameOf } from './madeby.js';
+import { modelName, runsOn } from './modelname.js';
 
 /*
  * An ask on the stage (CONTEXT.md Ask, src/ask/asks.ts): what is said of it, and where it is handed to an AI of the person's.
@@ -8,7 +9,7 @@ import { nameOf } from './madeby.js';
  * been heard from since is said to be that. DOM-free.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number | string; check?: 'yours' | 'waits' | 'no'; /** Its name, while it waits for their word and is the one they are shown. */ change?: string }; said?: string; ended?: number; seen?: true;
+export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** What the AI that took it said it runs on (src/ask/asks.ts). */ model?: string; thinking?: string; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number | string; check?: 'yours' | 'waits' | 'no'; /** Its name, while it waits for their word and is the one they are shown. */ change?: string }; said?: string; ended?: number; seen?: true;
   /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
@@ -37,6 +38,8 @@ export const TOLD_MS = 3 * 60_000;
 /** The asks to hand to an AI: what waits and was sent to none, or was not taken; and what one took and went quiet on. */
 export const toHand = (asks: readonly Ask[], now = Date.now()): Ask[] => asks.filter((a) => (a.state === 'waiting' && !(a.told && now - a.told.at < TOLD_MS)) || isQuiet(a, now));
 
+/** Who is at it, or made it: the model it said it is with its thinking level, where it said one; else the AI by its name. */
+export const madeByOf = (a: Ask): string | undefined => runsOn(a.model, a.thinking) ?? (a.app && nameOf(a.app));
 /** What came of it, in the line of the AI that made it. */
 export const cameOf = (a: Ask): string => a.said ?? 'Changed';
 /** What came back from the one it was shown to. */
@@ -48,7 +51,7 @@ export function lineOf(a: Ask, ais: readonly string[] = [], now = Date.now()): s
   const app = a.app ? nameOf(a.app) : 'Your AI';
   switch (a.state) {
     case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : `Waiting for ${a.for ? nameOf(a.for) : forOf(ais)}`;
-    case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${app} is on it`;
+    case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${(a.model && modelName(a.model)) || app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
     case 'stopped': return 'Stopped';

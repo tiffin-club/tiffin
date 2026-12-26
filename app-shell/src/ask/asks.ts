@@ -28,9 +28,9 @@ import { noticedOn, putNotice, type Noticed } from './notice.js';
  * sent it, reads it, takes it or answers it, until the person says it to another.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null }
+interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null; model: string | null; thinking: string | null }
 /** An ask as the person who said it reads it. */
-export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; words: string; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
+export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; /** What the AI that took it said it runs on, and how hard it thinks: its word, never tiffin's. */ model?: string; thinking?: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
   /** Of theirs: the maker of the work it was made from, whom it can be shown to; when it was, and what came back. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to the reader: whose. `seen` is then the reader's. */ by?: { name: string; picture: string } }
 /** Someone else's, under way on the same work: who, and with which AI. Never the words. */
@@ -54,7 +54,7 @@ const idOf = (): string => 'ak_' + [...crypto.getRandomValues(new Uint8Array(12)
 export const isAsk = (v: unknown): v is string => typeof v === 'string' && /^ak_[a-z0-9]{12}$/.test(v.trim());
 const view = (r: AskRow): Ask => ({
   id: r.id, page: r.page_id, as: r.seen_id, words: r.words, at: r.at, state: r.state, ...(r.for_app ? { for: r.for_app } : {}), ...(r.state === 'waiting' && r.told_app && r.told_at ? { told: { app: r.told_app, at: r.told_at } } : {}), ...(r.app ? { app: r.app } : {}), ...(r.taken_at ? { taken: r.taken_at } : {}), ...(r.heard_at ? { heard: r.heard_at } : {}),
-  ...(r.from_version ? { from: r.from_version } : {}), ...(r.made_id ? { made: { page: r.made_id, version: r.made_version } } : {}), ...(r.said ? { said: r.said } : {}), ...(r.ended_at ? { ended: r.ended_at } : {}), ...(r.seen_at ? { seen: true as const } : {}),
+  ...(r.from_version ? { from: r.from_version } : {}), ...(r.model ? { model: r.model, ...(r.thinking ? { thinking: r.thinking } : {}) } : {}), ...(r.made_id ? { made: { page: r.made_id, version: r.made_version } } : {}), ...(r.said ? { said: r.said } : {}), ...(r.ended_at ? { ended: r.ended_at } : {}), ...(r.seen_at ? { seen: true as const } : {}),
 });
 
 /** A work the person may ask something of: their own, or one whose maker lets others make spin-offs of it. Null for any other. */
@@ -204,7 +204,7 @@ export async function stopAsk(db: D1Database, person: string, id: string, now = 
 export async function sayTo(db: D1Database, person: string, id: string, to: unknown, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'NOT_CONNECTED' | 'TAKEN' }> {
   const app = await named(db, person, to);
   if (app === false) return { error: 'NOT_CONNECTED' };
-  const r = await db.prepare(`UPDATE asks SET state = 'waiting', for_app = ?3, app = NULL, taken_at = NULL, heard_at = NULL, told_app = NULL, told_at = NULL WHERE id = ?1 AND person_id = ?2
+  const r = await db.prepare(`UPDATE asks SET state = 'waiting', for_app = ?3, app = NULL, taken_at = NULL, heard_at = NULL, told_app = NULL, told_at = NULL, model = NULL, thinking = NULL WHERE id = ?1 AND person_id = ?2
     AND (state = 'waiting' OR (state = 'taken' AND heard_at <= ?4)) RETURNING *`).bind(id, person, app, now - QUIET_MS).first<AskRow>();
   if (r) return { ask: view(r) };
   return { error: await db.prepare("SELECT 1 FROM asks WHERE id = ? AND person_id = ? AND state = 'taken'").bind(id, person).first() ? 'TAKEN' : 'NOT_FOUND' };
@@ -251,11 +251,13 @@ const others = (r: AskRow, app: string): r is AskRow & { for_app: string } => r.
 /** Another app of theirs is making it, and was heard from lately. */
 const atIt = (r: AskRow, app: string, now: number): boolean => r.state === 'taken' && r.app !== app && (r.heard_at ?? 0) > now - QUIET_MS;
 
+/** The model an app says it is, and its thinking level (src/page/meta.ts madeSaid). */
+export interface RunsOn { model?: string | undefined; thinking?: string | undefined }
 /** Said to another, and to which. */
 export interface Others { error: 'OTHERS'; to: string }
 export interface Taken { ask: Ask; /** The page to read, and to say it was made from. */ page: string; /** The earlier version of it they said it over, while that is kept. */ from: number | null; title: string; own: boolean }
 /** An app of the person's takes it: from here on it is that app's, and what it is about is the work as it plays now, which the app reads next. */
-export async function takeAsk(env: Env, person: string, app: string, id: string, now = Date.now()): Promise<Taken | { error: 'NOT_FOUND' | 'STOPPED' | 'ENDED' | 'SHUT' | 'TAKEN' } | Others> {
+export async function takeAsk(env: Env, person: string, app: string, id: string, on: RunsOn = {}, now = Date.now()): Promise<Taken | { error: 'NOT_FOUND' | 'STOPPED' | 'ENDED' | 'SHUT' | 'TAKEN' } | Others> {
   const r = await env.DB.prepare('SELECT * FROM asks WHERE id = ? AND person_id = ?').bind(id, person).first<AskRow>();
   if (!r) return { error: 'NOT_FOUND' };
   if (r.state !== 'waiting' && r.state !== 'taken') return { error: r.state === 'stopped' ? 'STOPPED' : 'ENDED' };
@@ -265,7 +267,7 @@ export async function takeAsk(env: Env, person: string, app: string, id: string,
   if (!row) { await failAsk(env.DB, person, app, id, 'Its maker no longer lets others make spin-offs of it', now); return { error: 'SHUT' }; }
   // Of their own page the app reads the change that waits, where one does.
   const [of, apart] = await Promise.all([playing(env, r.page_id), row.made_by === person ? nextOf(env.DB, r.page_id) : null]);
-  const t = await env.DB.prepare("UPDATE asks SET state = 'taken', app = ?2, taken_at = CASE WHEN app = ?2 THEN taken_at ELSE ?3 END, heard_at = ?3, version = ?4, apart = ?5 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2) RETURNING *").bind(id, app, now, of.version, apart?.name ?? null).first<AskRow>();
+  const t = await env.DB.prepare("UPDATE asks SET state = 'taken', app = ?2, taken_at = CASE WHEN app = ?2 THEN taken_at ELSE ?3 END, heard_at = ?3, version = ?4, apart = ?5, model = ?6, thinking = ?7 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2) RETURNING *").bind(id, app, now, of.version, apart?.name ?? null, on.model ?? null, on.model ? on.thinking ?? null : null).first<AskRow>();
   const from = t?.from_version && await versionOf(env.DB, r.page_id, t.from_version) ? t.from_version : null;
   return t ? { ask: view(t), page: row.id, from, title: row.title, own: row.made_by === person } : { error: 'STOPPED' };
 }
@@ -309,9 +311,9 @@ export async function movedOn(env: Env, a: Answers): Promise<string | null> {
 }
 
 /** The page is up: the ask came to this. Nothing where the person stopped it meanwhile. */
-export async function arrived(db: D1Database, app: string, a: Answers, made: { page: string; version: number | null; /** The change it is, where that waits. */ next?: string | null; said: string | null }, now = Date.now()): Promise<void> {
-  await db.prepare("UPDATE asks SET state = 'done', app = ?2, taken_at = COALESCE(taken_at, ?6), heard_at = ?6, ended_at = ?6, made_id = ?3, made_version = ?4, made_next = ?7, said = ?5 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2)")
-    .bind(a.id, app, made.page, made.version, made.said ? oneLine(made.said) : null, now, made.next ?? null).run();
+export async function arrived(db: D1Database, app: string, a: Answers, made: { page: string; version: number | null; /** The change it is, where that waits. */ next?: string | null; said: string | null }, on: RunsOn = {}, now = Date.now()): Promise<void> {
+  await db.prepare("UPDATE asks SET state = 'done', app = ?2, model = CASE WHEN ?8 IS NULL AND app = ?2 THEN model ELSE ?8 END, thinking = CASE WHEN ?8 IS NULL AND app = ?2 THEN thinking ELSE ?9 END, taken_at = COALESCE(taken_at, ?6), heard_at = ?6, ended_at = ?6, made_id = ?3, made_version = ?4, made_next = ?7, said = ?5 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2)")
+    .bind(a.id, app, made.page, made.version, made.said ? oneLine(made.said) : null, now, made.next ?? null, on.model ?? null, on.model ? on.thinking ?? null : null).run();
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });

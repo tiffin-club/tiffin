@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, nowOf, paceOf, QUIET_MS, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -18,6 +18,8 @@ describe('an ask in one line', () => {
     expect(lineOf(ask(), ['Aside', 'Claude', 'Grok'])).toBe('Waiting for Aside or 2 more');
     const taken = ask({ state: 'taken', app: 'Claude', taken: T, heard: T });
     expect(lineOf(taken, ['Aside'], T + 60_000)).toBe('Claude is on it');
+    // By the model it said it is, where it said one.
+    expect(lineOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' }, [], T + 60_000)).toBe('Claude Opus 5.6 is on it'); expect(madeByOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' })).toBe('Claude Opus 5.6 · Medium'); expect(madeByOf(taken)).toBe('Claude');
     expect(lineOf(taken, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
     expect(QUIET_MS).toBe(SERVERS);
   });

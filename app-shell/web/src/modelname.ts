@@ -29,7 +29,13 @@ export function modelName(said: string): string | null {
 }
 
 /** A thinking level as a reader reads it. */
-const levelName = (said: string): string => (/^x[- ]?high$/i.test(said) ? 'Extra high' : cap(said));
+export const levelName = (said: string): string => (/^x[- ]?high$/i.test(said) ? 'Extra high' : cap(said));
+
+/** An AI as it said it runs, beside its own mark, where there is little room: "Claude Opus 5.6 · Medium". Null where it named no model. */
+export function runsOn(model: string | undefined, thinking?: string): string | null {
+  const name = model ? modelName(model) : null;
+  return name && [name, ...(thinking ? [levelName(thinking)] : [])].join(' · ');
+}
 
 /**
  * What a page was made with: each model by name, once, the one that made it first, with the thinking level said with it
