@@ -1,3 +1,4 @@
+import { answersOf, arrived, failAsk, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers } from '../ask/asks.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
@@ -5,6 +6,7 @@ import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } fr
 import { findInLounge } from '../page/find.js';
 import { isExemplar, seenAt, studyLines } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
+import { cameFrom } from '../page/line.js';
 import { openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
@@ -173,6 +175,8 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
   const { datasets: _, ...properties } = t.inputSchema.properties;
   return { ...t, inputSchema: { ...t.inputSchema, properties } };
 };
+/** The argument that says which ask a page answers. */
+const ASK_ARG = { type: 'string', description: 'Optional: the ask (ak_...) this answers, as take_ask gave it' };
 const SPIN_OFF = { type: 'boolean', description: 'true lets other people make spin-offs of this page: each is a new page of their own that starts from this one and names it, and this one never changes; the person owns theirs either way. Send it only on their yes. Off when left out.' };
 /** What publish_page and update_page both take, described once. */
 const PUBLISH_PROPS = {
@@ -281,6 +285,15 @@ const TOOLS = [
     annotations: { title: 'Comment on a work', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
+    name: 'take_ask',
+    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id.',
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
+      cannot: { type: 'string', maxLength: 200, description: 'Only where it cannot be made: why, in one line the person reads where they are' },
+    }, additionalProperties: false },
+    annotations: { title: 'What they said to a work', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'copy_template',
     description: 'Make a template the person\'s own: a new page in their Mine with its html, files and data, private, which says where it came from. Call it once they chose one that find_in_lounge marks template, then make it theirs with get_page_source and update_page.',
     inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'The template\'s id, pg_...' } }, required: ['page'], additionalProperties: false },
@@ -299,6 +312,8 @@ const TOOLS = [
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
       made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. It goes with private too' },
+      ask: ASK_ARG,
+      change_description: { type: 'string', maxLength: 200, description: 'With made_from: what is different from the page it was made from, in one line the person would read, such as "Snow on the harbour, and quieter"' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
@@ -350,6 +365,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
+      ask: ASK_ARG,
       html: { type: 'string', description: 'The whole new page, one html document; or give upload_id' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, of kind html or bundle, as for publish_page' },
       assets: PUBLISH_PROPS.assets,
@@ -571,6 +587,38 @@ const EYES = [
   },
 ] as const;
 
+/** What take_ask answers: the person's own words, and where what is made of them goes. */
+async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false): Promise<unknown> {
+  if (!env.R2) return text(SAID.NOT_HERE!, true);
+  if (id === undefined || id === '') {
+    const all = await waitingOf(env.DB, person, placeOf(env));
+    return text(all.length ? `${waits(all)}\nCall this again with an id to take one.` : 'Nothing they said in tiffin waits for an AI.');
+  }
+  if (!isAsk(id)) return text(ASK_SAID.NOT_FOUND, true);
+  const ask = id.trim();
+  if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
+  const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask);
+  if ('error' in t) return text(ASK_SAID[t.error], true);
+  const read = old ? `tiffin_pages, tiffin "${t.page}"` : `get_page_source, id ${t.page}`;
+  const how = t.own
+    ? `It is a page of their own: read it with ${read}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page} and ask ${ask}. What changed goes in change_description, in a line they would read.`}`
+    : `It is someone else's work, whose maker lets others make spin-offs of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
+  return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${t.page} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"\n\n${how}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, own: t.own, words: t.ask.words } };
+}
+const waits = (all: Awaited<ReturnType<typeof waitingOf>>): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}"): "${a.words}"`)].join('\n');
+const ASK_SAID = {
+  NOT_FOUND: 'There is no such ask of this person\'s: take_ask with no id lists what waits.',
+  BAD_ASK: 'There is no such ask of this person\'s on that page: take_ask with no id lists what waits. Leave ask out where there is none.',
+  STOPPED: 'The person stopped this ask in tiffin, so nothing was changed. If they want it after all, they can say so here: then send it with no ask.',
+  ENDED: 'That ask is over: it was made, or could not be. take_ask with no id lists what waits.',
+  SHUT: 'Its maker no longer lets others make spin-offs of that work, so this one cannot be made. They are told, where they said it.',
+} as const;
+/** The ask a page an app sends answers (src/ask/asks.ts), or why it cannot be sent as that. */
+async function answering(env: McpEnv & { DB: D1Database; R2: R2Bucket }, person: string, by: string, page: string | null, named: unknown): Promise<Answers | null | { refused: string }> {
+  const a = by.startsWith('app:') ? await answersOf(env, person, by.slice(4), page, named) : null;
+  return a && 'error' in a ? { refused: ASK_SAID[a.error] } : a;
+}
+
 /** A picture goes back to the agent itself only when it is small enough to read in a tool result. */
 const SMALL = 200_000;
 /** The largest picture of a page's version an answer carries: tiffin's own shots are far under it, a cover its maker gave may not be. */
@@ -719,6 +767,10 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     const made = madeSaid(up.args, sourceOf(by));
+    const ask = await answering(at, person, by, String(args.id ?? '').trim(), args.ask);
+    if (ask && 'refused' in ask) return text(ask.refused, true);
+    const moved = ask && await movedOn(at, ask);
+    if (moved !== null) return text(`Not changed: the page moved on since you took this ask${moved ? ` ("${quoted(moved, 200)}")` : ''}. Read it again with get_page_source, put your change upon it as it is now, and send it again.`, true);
     // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
@@ -726,6 +778,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
+    if (ask) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 'version' in out ? out.version ?? null : null, said: note });
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     const piped = await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
@@ -744,7 +797,13 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // The pipe it asks for, by the keep argument or, where the agent's app lists none, declared in the page's head (sources.ts keepOfHtml).
     const pipe = name === 'publish_page' ? await pipeAsked(at, person, by, given, get) : null;
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
-    const [out] = name === 'publish_page' ? await publishPage(at, person, given, get, by) : await patchData(at, person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
+    // Of a work they asked something of, it is that work's spin-off, from the version the app read, even where its maker has changed it since.
+    const asks = name === 'publish_page' && (given.ask !== undefined || given.made_from !== undefined), named = given.made_from === undefined ? null : await cameFrom(at, person, given.made_from);
+    const ask = asks && (given.made_from === undefined || named) ? await answering(at, person, by, named?.id ?? null, given.ask) : null;
+    if (ask && 'refused' in ask) return text(ask.refused, true);
+    const parent = ask ? named && /@/.test(String(given.made_from)) ? named : (named ?? await cameFrom(at, person, ask.seen)) && { id: ask.page, version: ask.version } : named;
+    if (ask && !parent) return text(ASK_SAID.SHUT, true);
+    const [out] = name === 'publish_page' ? await publishPage(at, person, given, get, by, undefined, parent) : await patchData(at, person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
     if (!('error' in out)) await dropUploads(env.R2, person, up.used);
     // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
     const piped = pipe && !('error' in out) ? await pipe(out) : null;
@@ -757,6 +816,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
+    if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null });
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
@@ -825,6 +885,7 @@ const NEED: Record<string, Scope[]> = {
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
   comment_page: ['comments'],
+  take_ask: ['pages:create', 'pages:edit'],
 };
 const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal', comments: 'comment under their name' };
 
@@ -944,6 +1005,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'tools/call': {
         let name = m.params?.name, args = m.params?.arguments ?? {};
         // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.
+        // An ask answered from such a list: the ask where the tiffin's id goes (src/ask/asks.ts).
+        if (name === 'publish_page' && isAsk(args.tiffin)) { const { tiffin, ...rest } = args; args = { ...rest, ask: tiffin, subject: args.subject ?? args.title }; }
         const change = updateAsked(name, args, app);
         if (change) { name = 'update_page'; args = change; }
         if (name === 'start_page_upload' && args.then && typeof args.then === 'object') {
@@ -984,6 +1047,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
           return ok(m.id, { ...(text([QUOTED, ...lines].join('\n') + toStudy) as object), structuredContent });
         }
+        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot));
         if (name === 'copy_template') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
@@ -1015,7 +1079,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (from >= found.length) return ok(m.id, text(`That is past the end: there are ${found.length}.`, true));
           // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
           const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
-          return ok(m.id, text(found.slice(from, to).join('\n') + rest + BY_PAGE));
+          const said = from ? [] : await waitingOf(env.DB!, who.person, placeOf(env));
+          return ok(m.id, text((said.length ? waits(said) + '\n\n' : '') + found.slice(from, to).join('\n') + rest + BY_PAGE));
         }
         if (name === 'group_tiffins') {
           const groups = groupsIn(args.groups);
@@ -1025,8 +1090,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const left = (out.unknown.length ? `\nNot theirs, left out: ${out.unknown.slice(0, 20).join(', ')}${out.unknown.length > 20 ? ` and ${out.unknown.length - 20} more` : ''}` : '') + (out.loose ? `\n${out.loose} in no group yet: my_tiffins says which.` : '');
           return ok(m.id, { ...(text(`Their Mine opens on these groups:\n${out.groups.map((g) => `${g.name}: ${g.n}`).join('\n')}${left}`) as object), structuredContent: { groups: out.groups, left_out: out.unknown, in_no_group: out.loose } });
         }
-        const asked = name === 'tiffin_pages' ? pageAsked(args.tiffin) : null;
-        if (asked) return ok(m.id, await readBack(env, who, origin, asked.id, asked.file, asked.offset, true));
+        // An ask too, for an app whose list of tools has no take_ask.
+        if (name === 'tiffin_pages' && isAsk(args.tiffin)) return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.tiffin, undefined, true));
+        const of = name === 'tiffin_pages' ? pageAsked(args.tiffin) : null;
+        if (of) return ok(m.id, await readBack(env, who, origin, of.id, of.file, of.offset, true));
         if (name === 'tiffin_pages' || name === 'alignment' || name === 'align') {
           const by = typeof args.tiffin === 'string' && /^tr_/.test(args.tiffin) ? { id: args.tiffin } : { subject: args.tiffin };
           if (name === 'align') {
@@ -1200,6 +1267,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
   const told = async (m: Rpc): Promise<unknown | null> => {
+    if (m.method === 'tools/call') await heardFrom(env.DB!, who.person, app);
     const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') { await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); await missed(env, who, m.params, undefined); } throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
     // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;

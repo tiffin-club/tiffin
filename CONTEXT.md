@@ -386,6 +386,14 @@ them are one line. Its credits come with it (`src/page/remix.ts`). One noun ever
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
+**Ask**:
+What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
+(src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
+taken when an app of theirs calls for it (`take_ask`), and ends made, not made and why, or stopped by the person. Of their own
+page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
+asking. Others who play the work see who is at it, and with which AI, never the words.
+_Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
+
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
 what it leaves to go past (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and

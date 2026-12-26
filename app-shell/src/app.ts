@@ -11,6 +11,7 @@ import { settle } from './run/retry.js';
 import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
+import { asks } from './ask/asks.js';
 import { feed } from './page/feed.js';
 import { saving } from './page/saved.js';
 import { tiffins } from './track/align.js';
@@ -121,7 +122,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
-      ?? (await more.routes?.(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
+      ?? (await more.routes?.(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
       for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
       wrote(request, answered);
