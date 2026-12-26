@@ -29,6 +29,15 @@ A work with others of its line in the Lounge stands on them: their covers come o
 - The pile holds only works that stand in the Lounge, whoever asks: a private spin-off, one shown to its maker alone or one taken back is neither in it nor counted.
 - The reel has the same on its rail. In an AI app's message the Lounge row (`src/connector/picker.ts`) stands works on their piles too, and a press plays the work with its line open.
 
+## In Mine
+
+A tiffin whose pages are all one line is one card there: the latest work of it, on the pile of the others (`mineTiffins`, `app-shell/src/page/chapters.ts`; `pilesOf` asked for its person).
+
+- **The picture** plays the latest, whichever step was looked at last. **The name**, with what comes out from under the picture, opens the line, asked for anew at each press: a work an agent has just sent is on it.
+- One page changed several times has a line and no pile: its name opens it all the same.
+- The pile holds what the line would tell its person: their own, private ones and other takes too, and anyone else's that stands in the Lounge or that its maker showed them.
+- A tiffin with a page that is not of the line is several works, and is laid out as before.
+
 ## In an AI app's message
 
 ![The line in a page's card beside the chat, on a phone, and in the Lounge row](qa/2026-12-26-line-in-the-chat/chat.jpg)

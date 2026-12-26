@@ -1,9 +1,10 @@
 import { type CSSProperties, type JSX, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { chaptersOf, type PageInfo, type Sheet } from './api.js';
+import { chaptersOf, type PageInfo, type Pile, type Sheet } from './api.js';
 import { AROUND_UNDER, aroundOf, cardOf, cutOf, dotsOf, gridOf, WALL_UNDER } from './shelves.js';
 import { faceOf } from './badge.js';
 import { backCloses } from './opener.js';
 import { Back, Find } from './icons.js';
+import { under } from './Pile.js';
 import { Preview } from './Preview.js';
 
 /*
@@ -20,8 +21,10 @@ export type Card = {
   count?: string;
   /** How far into it the person is, 0 to 1: a line under its picture. */
   far?: number;
-  /** The name of a tiffin begun: lays the whole tiffin out, where its picture plays one chapter. */
-  all?: () => void;
+  /** Its name, where its picture plays one page: lays a tiffin begun out, or opens the line of a work, out of where its picture stands. */
+  all?: (from: DOMRect) => void;
+  /** What that opens is its line; the other works in it, whose pictures come out from under this one. */
+  lined?: true; pile?: Pile;
   /** The page its one picture is of: what plays there, while it does (Preview.tsx). */
   page?: PageInfo;
   /** A chapter laid out: not looked at yet, or the one left off. */
@@ -38,9 +41,9 @@ export const mouse = (c: Card, r?: Rests): object => (r && c.page ? { onPointerE
 export type Rests = { plays: boolean; over: (key: string) => void; out: () => void };
 
 export const Face = ({ c, rests }: { c: Card; rests?: Rests }): JSX.Element => c.all
-  ? <div className="cover" style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''} {...mouse(c, rests)}>
+  ? <div className="cover" data-pile={c.pile && Math.min(c.pile.of.length, 2)} style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''} {...mouse(c, rests)}>
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture c={c} plays={rests?.plays} /></button>
-    <button className="cover-all tap" type="button" aria-label={`${c.name}, every chapter`} onClick={c.all}><Tag c={c} /></button>
+    <button className="cover-all tap" type="button" aria-label={`${c.name}, ${c.lined ? 'its versions' : 'every chapter'}`} onClick={(e) => c.all!(e.currentTarget.previousElementSibling!.getBoundingClientRect())}>{c.pile && <span className="work-pile" aria-hidden="true">{under(c.pile)}</span>}<Tag c={c} /></button>
   </div>
   : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go} {...mouse(c, rests)}><Picture c={c} plays={rests?.plays} /><Tag c={c} /></button>;
 

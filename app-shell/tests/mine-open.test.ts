@@ -44,5 +44,8 @@ describe('a cover in Mine', () => {
     expect(leftOn(covers, line.slice(0, 2), 'pg_a2')).toBe(covers);
     expect(leftOn(covers, line, 'pg_a3')).toBe(covers);
     expect(leftOn(covers, line, 'pg_zz')).toBe(covers);
+    // A tiffin that is one line shows its latest, whichever step of it was played.
+    const lined = [{ ...cover('a', 'pg_a3'), count: 1, lined: true as const }];
+    expect(leftOn(lined, line.slice(0, 1), 'pg_a1')).toBe(lined);
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { pages } from '../src/page/bundle.js';
+import { mineTiffins } from '../src/page/chapters.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
 import { COVER_NAME } from '../src/page/covers.js';
 import { feed } from '../src/page/feed.js';
@@ -177,6 +178,45 @@ describe('the line of a work', () => {
     expect(second).toMatch(/update_page with id pg_[a-z0-9]+ and made_from/);
     expect(await up('Storm, again', { made_from: a })).not.toContain('update_page with id');
     expect((await w.says('p1', 'publish_page', { subject: 'Alone', title: 'Alone', html: floorPage('<p>alone</p>'), ...stated })).content[0]!.text).not.toContain('made_from');
+  });
+
+  it('is one work in Mine: a tiffin that is all one line shows its latest on the others, and counts as one', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm', { private: true }), tr = (w.raw.prepare('SELECT track_id AS t FROM pages WHERE id = ?').get(a) as { t: string }).t;
+    const into = { tiffin: tr, subject: undefined, private: true }, mine = async (who: Who = 'p1') => new Map((await mineTiffins(w.env.DB, who)).map((c) => [c.tr, c]));
+    // One page with nothing changed has no line; its first change gives it one, and nothing lies under it.
+    expect((await mine()).get(tr)).not.toHaveProperty('lined');
+    await w.change('p1', a, 'thinner');
+    expect((await mine()).get(tr)).toMatchObject({ id: a, count: 1, lined: true });
+    expect((await mine()).get(tr)).not.toHaveProperty('pile');
+    // A second one, said to be made from nothing: a tiffin of two works, laid out as it was.
+    const b = await w.make('p1', 'Shore', into);
+    expect((await mine()).get(tr)).toMatchObject({ count: 2 });
+    expect((await mine()).get(tr)).not.toHaveProperty('lined');
+    // Said to be made from the first through a take of it, which Mine lists nowhere: all of them are one line, and it is on the pile.
+    const t = await w.make('p1', 'Take', { subject: undefined, take_of: a });
+    await w.says('p1', 'update_page', { id: t, made_from: a }); await w.says('p1', 'update_page', { id: b, made_from: t });
+    const c = (await mine()).get(tr)!;
+    expect(c).toMatchObject({ id: b, title: 'Shore', count: 1, at: 1, lined: true, pile: { n: 2, root: a } });
+    expect([c.faces.map((f) => f.id), c.line.map((f) => f.id), c.pile!.of]).toEqual([[b], [a, b], [{ color: '#121110' }, { color: '#121110' }]]);
+    // The pile holds what the line does: every other work of it, whichever of them is asked.
+    expect(new Set((await w.app('p1', b + '/line')).body.nodes.map((x) => x.page_id)).size).toBe(c.pile!.n + 1);
+    // Seen on an earlier one, it goes on showing the latest.
+    w.raw.prepare('INSERT INTO page_seen (page_id, person_id, items, at) VALUES (?, ?, ?, ?)').run(a, 'p1', '[]', Date.now());
+    expect((await mine()).get(tr)).toMatchObject({ id: b, seen: 0, count: 1 });
+    // A work that is none of the line, and it is a tiffin of several again.
+    await w.make('p1', 'Other', into);
+    expect((await mine()).get(tr)).toMatchObject({ count: 3 });
+    expect((await mine()).get(tr)).not.toHaveProperty('lined');
+  });
+
+  it('stands under a work of theirs in Mine with what others made from it, told only what the line tells', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await allowRemix(w.env.DB, 'p1', a, true); await shareCopy(w.env, 'p1', a);
+    const la = await copyIdOf(a), b = await w.make('p2', 'Shore', { made_from: la }), mine = async (who: Who) => (await mineTiffins(w.env.DB, who))[0]!;
+    // Not in the Lounge, it is told to its maker alone.
+    expect([(await mine('p1')).pile, (await mine('p2')).pile]).toEqual([undefined, { n: 1, root: la, of: [{ color: '#121110' }] }]);
+    await shareCopy(w.env, 'p2', b);
+    expect((await mine('p1')).pile).toEqual({ n: 1, of: [{ color: '#121110' }] });
   });
 
   it('holds the place of a version kept no longer, stands on the page where no version is known, and counts what is too many to show', async () => {
