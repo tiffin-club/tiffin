@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, uploadQualityOf, uploadSaid, uploadSeen, type Seen } from '../src/make/reads.js';
 import { previewLoad, previewOf } from '../src/page/preview.js';
+import { SILENT } from '../src/play/sound.js';
 import { previewSaid } from '../src/connector/mcp.js';
 // @ts-expect-error a plain script with no types
 import { demo } from '../scripts/build-craft.mjs';
@@ -50,6 +51,11 @@ describe('the quality read of a preview', () => {
     expect(says(good + beeps + '<audio src="harp.mp3"></audio>', [{ name: 'harp.mp3' }])?.ok).toBe(true);
     expect(says(good + '<script>fetch("https://cdn.jsdelivr.net/gh/a/b/harp.m4a"); ctx.createOscillator()</script>')?.ok).toBe(true);
     expect(says(good + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>')?.ok).toBe(true);
+    expect(says(good + '<script>fetch(base + n + ".mp3"); ctx.createOscillator()</script>')?.ok).toBe(true);
+    expect(says(good + `<script>a = new Audio("data:audio/mpeg;base64,${'A'.repeat(5000)}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
+    // The silence that wakes a phone's sound is no recording.
+    expect(says(good + beeps + `<script>new Audio("${SILENT}").play()</script>`)?.ok).toBe(false);
+    expect(says(good + `<audio src="${SILENT}"></audio>`)).toBeUndefined();
     // A silent page is not measured for it, and a word in its text is no sound.
     expect(says(good)).toBeUndefined(); expect(says(good + '<p>createOscillator is a method</p>')).toBeUndefined();
     expect(says(good + '<video src="a.mp4" muted></video>', [{ name: 'a.mp4' }])).toBeUndefined();

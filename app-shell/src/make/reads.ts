@@ -41,8 +41,8 @@ const sizesOf = (html: string): number => new Set([/font-size\s*:\s*([^;}"'!]+)/
 export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean }
 
 const RECORDING = /\.(?:mp3|m4a|ogg|wav)$/i;
-/** A recording the page names, its own or by address, in its code or a src. */
-const NAMES_ONE = /[\w)}\]-]\.(?:mp3|m4a|ogg|wav)\b|data:audio\/(?:mpeg|mp4|ogg|wav|x-m4a|aac)/i;
+/** A recording the page names, its own or by address, in its code or a src; or one written into it, past the few bytes of silence that wake a phone's sound. */
+const NAMES_ONE = /[\w)}\]'"`-]\.(?:mp3|m4a|ogg|wav)\b|data:audio\/[\w.+-]+;base64,[\w+/]{4000}/i;
 /** The page's own code: its inline scripts, and the script files that came with it. */
 const codeOf = (html: string, files: readonly Sent[]): string => [...[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]!), ...files.filter((f) => f.bytes && /\.m?js$/i.test(f.name)).map((f) => new TextDecoder().decode(f.bytes))].join('\n');
 /** Sound made from nothing: an oscillator, a synth of Tone.js, a buffer filled with noise. */
@@ -62,7 +62,7 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
   // Sound: what is measured is only whether any of it was recorded, and only of a page that sounds. Data and prose are not read for it.
   const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
-  if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds');
+  if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
   add('leads_on', out, 'it links out', 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);
