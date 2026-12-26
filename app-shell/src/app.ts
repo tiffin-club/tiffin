@@ -21,6 +21,10 @@ import { beat, isBeat, beatOf, looksAnswer, type BeatMsg } from './beat/beat.js'
 import { FONT_DIR } from './play/fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './play/microkit.js';
 import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
+// Hearing is part of the app's own origin now, not an agent-version experiment alone: Tiffin TV at /tv speaks (web/src/tv/useVoice.ts →
+// web/src/hearing.ts → this route). With no ELEVENLABS_API_KEY or HEAR_DAY_SECONDS set it answers 404 NOT_HERE (src/hear/hear.ts), so
+// production, which sets neither, carries it dark; staging sets the day and hold.
+import { hear } from './hear/hear.js';
 import { sharedShell } from './page/share.js';
 import { canSee, secretMissing } from './page/link.js';
 import { siblingsOf, twin, type GateEnv } from './gate.js';
@@ -124,7 +128,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
-      ?? (await more.routes?.(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
+      ?? (await more.routes?.(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
       for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
       wrote(request, answered);
@@ -137,6 +141,13 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
     if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
     if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
+    // Tiffin TV (web/tv.html → dist/tv.html, web/src/tv/): its own lean-back shell, under the app's same policy (the sandboxed
+    // pages it frames are still this origin's alone; nothing of the CSP is loosened). /tv and everything under it (/tv/pair) are
+    // the shell's own routes, read by the client. Asked for as /tv, which the assets binding serves as tv.html (html_handling).
+    if (url.pathname === '/tv' || url.pathname.startsWith('/tv/')) {
+      const tv = await asset(request, env, '/tv', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(url.origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
+      return tv.ok ? tv : new Response('Not found', { status: 404, headers: { ...PUBLIC, 'cache-control': 'no-store' } });
+    }
     if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
     const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
     // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.

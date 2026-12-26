@@ -1,7 +1,6 @@
 import { countryOf } from './account/age.js';
 import { appOf, type Env } from './app.js';
 import { claudeFiles } from './claude/serve.js';
-import { hear } from './hear/hear.js';
 import { gateway, hermesFiles } from './hermes/gateway.js';
 import { keepDue, queueDue, runKeep } from './keep/keeper.js';
 import { houseOn } from './model/rails/house.js';
@@ -36,7 +35,7 @@ export const MORE = [journalTools, storeTools] as const;
 
 async function routes(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  const answered = (await rails(request, env)) ?? (await making(request, env)) ?? (await squirrel(request, env)) ?? (await gateway(request, env)) ?? (await hear(request, env))
+  const answered = (await rails(request, env)) ?? (await making(request, env)) ?? (await squirrel(request, env)) ?? (await gateway(request, env))
     ?? (await stores(request, env, [{ id: 'weather', title: placeOf(countryOf(request)).name, color: WEATHER_COLOR, tiffin: HOUSE, likes: 0 }]));
   if (answered) return answered;
   if (url.pathname === '/play/weather') {
