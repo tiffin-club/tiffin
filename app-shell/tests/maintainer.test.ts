@@ -4,6 +4,7 @@ import { ANSWER_MS, maintainDue, maintainers } from '../src/page/maintainer.js';
 import worker, { type Env } from '../src/worker.js';
 import { floorPage } from './floor.js';
 import { seat, twinWorld, type At, type TwinWorld } from './twin-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-22: a page is kept alive in place. Its pipe moves its data with no model; its owner's own agent changes the
@@ -143,10 +144,10 @@ describe('the clock', () => {
     const w = await world(), p = await w.page('staging', 'Brent', 'Brent', { data, keep });
     await maintainDue({ DB: w.db }); expect((await set(w, p.id))[1].last_error).toBeNull();
     await set(w, p.id, { mode: 'both' });
-    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>x</p>'), change_description: 'x', keep: { off: true } });
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>x</p>'), change_description: 'x', keep: { off: true } }); await pressKeep(w.envOf('staging'), p.id);
     await maintainDue({ DB: w.db });
     expect((await set(w, p.id))[1]).toMatchObject({ mode: 'both', keep: null, last_error: 'NO_PIPE' });
-    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>y</p>'), change_description: 'y', keep });
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>y</p>'), change_description: 'y', keep }); await pressKeep(w.envOf('staging'), p.id);
     expect((await set(w, p.id))[1]).toMatchObject({ keep: { url: A }, last_error: null });
   });
 });

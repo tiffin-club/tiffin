@@ -12,6 +12,7 @@ import { allowRemix } from '../src/page/remix.js';
 import { trashPage } from '../src/page/trash.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * The line of a work (docs/SPIN-OFF-LINE.md): what was made from what, and from which version, read from what tiffin keeps.
@@ -48,7 +49,7 @@ async function world() {
     raw.prepare('UPDATE pages SET made_at = ? WHERE id = ?').run(n, id);
     return id;
   };
-  const change = async (who: Who, id: string, what: string) => { const r = await says(who, 'update_page', { id, html: floorPage(`<p>${what} ${++n}</p>`), change_description: what, ...stated }); if (r.isError) throw new Error(r.content[0]!.text); };
+  const change = async (who: Who, id: string, what: string) => { const r = await says(who, 'update_page', { id, html: floorPage(`<p>${what} ${++n}</p>`), change_description: what, ...stated }); if (r.isError) throw new Error(r.content[0]!.text); await pressKeep(env, id); };
   const app = async (who: Who | null, path: string, method = 'GET') => { const r = (await pages(new Request(ORIGIN + '/api/pages/' + path, { method, headers: { ...(who ? { cookie: 'tf_sess=' + who.repeat(8) } : {}), 'x-tiffin': '1' } }), env as never))!; return { status: r.status, body: await r.json() as { at: string | null; nodes: LineNode[]; more: number } & Record<string, unknown> }; };
   /** The line as one row of words a node: what it is, where it stands and what it came from. */
   const line = async (who: Who | null, id: string) => { const { status, body } = await app(who, id + '/line'); return status === 200 ? { at: body.at, more: body.more, nodes: body.nodes.map((x) => [x.handle, x.row, x.col, x.made_from]) } : status; };

@@ -8,11 +8,13 @@ import { nameOf } from './madeby.js';
  * been heard from since is said to be that. DOM-free.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
+export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number | string; check?: 'yours' | 'waits' | 'no'; /** Its name, while it waits for their word and is the one they are shown. */ change?: string }; said?: string; ended?: number; seen?: true;
   /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
-export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[] }
+/** A change of their own page that they alone see until they keep it, whoever sent it (src/page/confirm.ts): its name, what it says, whose it is, and what it is seen against. */
+export interface Kept { change: string; said?: string; app?: string; before: number | string; ready: boolean }
+export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept }
 export type Told = Ask & { title: string; color: string; cover?: string };
 /** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
 export type Sent = Told & { of: string };
@@ -58,7 +60,7 @@ export const nowOf = (mine: readonly Ask[], news: ReadonlySet<string>): Ask | nu
 /** Who else is at the work now. */
 export const besideLine = (b: readonly Beside[]): string => (b.length > 1 ? `${b[0]!.name} and ${b.length - 1} more are at it` : b[0]!.maker ? `${b[0]!.name} is changing it` : `${b[0]!.name} is making a spin-off`);
 /** Who sees what came, where that is not everyone it plays for. */
-export const heldLine = (a: Ask): string => (a.made?.check === 'waits' ? 'Yours alone until its check passes' : a.made?.check === 'no' ? 'Yours alone: its check did not pass' : '');
+export const heldLine = (a: Ask): string => (a.made?.check === 'yours' ? 'Yours alone until you keep it' : a.made?.check === 'waits' ? 'Yours alone until its check passes' : a.made?.check === 'no' ? 'Yours alone: its check did not pass' : '');
 
 /** What the person's AI is told, whole: they said it already, here. All that waits goes at once. */
 export const handed = (asks: readonly Ask[]): string => `Take ask ${asks.map((a) => `${a.id} from tiffin: "${a.words}"`).join(', then ask ')}`;

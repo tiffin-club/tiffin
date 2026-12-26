@@ -3,6 +3,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { d1 } from './d1.js';
 import { floorPage, SAID, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * One approval for one page (owner 12-21: claude.ai asked to allow start_page_upload, then asked again for update_page).
@@ -37,7 +38,7 @@ async function world() {
   const rpc = async (method: string, params: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }) }), env as never)).json() as Out).result;
   const mine = (name: string, args: unknown) => rpc('tools/call', { name, arguments: stated(name, args) });
   const put = (url: string, body: Uint8Array) => connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } }), env as never).then((r) => r!);
-  return { mine, put, kept, tools: async () => (await rpc('tools/list', {})).tools! };
+  return { env, mine, put, kept, tools: async () => (await rpc('tools/list', {})).tools! };
 }
 const said = (r: Out['result']): string => r.content![0]!.text!;
 const pageOf = (t: string): string => t.match(/id: (pg_[a-z0-9]+)/)![1]!;
@@ -77,7 +78,7 @@ describe('an upload that publishes itself when its file arrives', () => {
     const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
     const out = (await (await w.put(putOf(start), jpg)).json()) as Put;
     expect(out.then, JSON.stringify(out)).toMatchObject({ tool: 'update_page', ok: true });
-    expect(out.then!.said).toMatch(/changed under the same link/);
+    expect(out.then!.said).toMatch(/they alone see it until they press Keep/); await pressKeep(w.env, id);
     expect(w.kept.get(`pages/${id}/assets/cover.jpg`)).toEqual(jpg);
   });
 

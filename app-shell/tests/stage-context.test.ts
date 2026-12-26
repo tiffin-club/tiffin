@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { floorPage } from './floor.js';
 import { seat, twinWorld, type At, type TwinWorld } from './twin-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * What is said over a page of the person's is about that page: their Hermes is told which one it is and what last changed
@@ -16,7 +17,7 @@ const read = async (w: TwinWorld, id: string, more = '', at: At = 'hermes', pers
 describe('what is said over a page', () => {
   it('reaches Hermes with that page, its version and its last changes; what is said at Home names none', async () => {
     const w = await twinWorld(), p = await w.page('hermes', 'Harbor', 'Harbor tide', { data: { now: 1 } });
-    await w.tool('hermes', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'The evening tide added' });
+    await w.tool('hermes', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'The evening tide added' }); await pressKeep(w.envOf('hermes'), p.id);
     say(w, 1, 'Make it dusk', p.id, p.tiffin); say(w, 2, 'Good morning', null, null);
     const [over, home] = await heard(w);
     expect(over).toMatchObject({ text: 'Make it dusk', page: { id: p.id, title: 'Harbor tide', version: 2 } });

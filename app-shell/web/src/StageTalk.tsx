@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type HermesLine, type HermesView, type PageChange, type PageInfo, type PageVersion } from './api.js';
 import { Brolly } from './Brolly.js';
 import { doingOf, hasGoneQuiet } from './hermes.js';
@@ -57,8 +57,8 @@ const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin'
  *
  * It can be spoken to (hearing.ts): the words stand in the line as they come, and go when the person has gone quiet.
  */
-export function StageTalk({ page, hermes, onSpin, behind = false, awake, hears, hear, onAsked, onFresh, onConnect, onOpen, onFail }: {
-  /** What the talk is about. */ page: PageInfo; hermes: HermesView | null;
+export function StageTalk({ page, hermes, waiting, onSpin, behind = false, awake, hears, hear, onAsked, onFresh, onConnect, onOpen, onFail }: {
+  /** What the talk is about. */ page: PageInfo; hermes: HermesView | null; /** A change of it that waits for their word (AskTalk.tsx). */ waiting?: ReactNode;
   /** The page is someone else's: makes the person's own from it, or null where that did not go through. */ onSpin?: () => Promise<string | null>;
   /** The page is theirs, and the stage still plays the work it was made from. */ behind?: boolean;
   /** The curtain is down over the page. */ awake: boolean; /** This place can hear. */ hears: boolean; /** Set by the press that opened it to speak, and taken once. */ hear: { current: boolean };
@@ -164,6 +164,7 @@ export function StageTalk({ page, hermes, onSpin, behind = false, awake, hears, 
               {b.why && seated && !asked && last === b && <button className="st-act tap" type="button" onClick={() => void say('Why did this change?')}>Why</button>}
               {b.way && <button className="st-act tap" type="button" disabled={going !== null} aria-label={`${b.now ? 'Undo' : 'Bring back'}: ${b.text}`} onClick={() => back(b)}>{b.now ? 'Undo' : 'Bring back'}</button>}</>}
       </li>)}
+      {waiting}
       {asked && <li key="doing" data-is="doing">{!quiet && <Brolly />}<p>{doing}</p>{quiet && <button className="st-act tap" type="button" onClick={() => void say(asked.text)}>Try again</button>}</li>}
     </ol>
     {next.length > 0 && <div className="st-next">{next.map((n) => <button key={n} className="tap" type="button" onClick={() => void say(n)}>{n}</button>)}</div>}

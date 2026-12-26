@@ -4,6 +4,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { PIECE } from '../src/page/source.js';
 import { d1 } from './d1.js';
 import { floorPage, SAID, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-22: an app that keeps the tool list it read as it connected (ChatGPT, until its person presses Refresh)
@@ -139,6 +140,7 @@ describe('a page changed in place from an old list', () => {
     const out = await w.call('publish_page', { tiffin: `${id} update: 새 음원, A new score`, title: 'Low tide', html, assets: [{ name: 'audio/score.json', base64: b64('"the second"') }] }, EDITS);
     expect(out.bad).toBe(false);
     expect([idOf(out), linkOf(out)]).toEqual([id, linkOf(first)]);
+    await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
     expect([w.file(id, 'audio/score.json'), w.file(id, 'audio/tap.json')]).toEqual(['"the second"', '"a tap"']);
     expect((await w.call('tiffin_pages', { tiffin: `${id} data` }, EDITS)).body).toBe('{"bpm":96}');
@@ -148,7 +150,7 @@ describe('a page changed in place from an old list', () => {
 
   it('says in the history which app changed it, where it gave no word on what', async () => {
     const w = await world(), id = await w.made(html);
-    expect((await w.call('publish_page', { tiffin: `${id} update`, title: 'Low tide', html }, EDITS)).bad).toBe(false);
+    expect((await w.call('publish_page', { tiffin: `${id} update`, title: 'Low tide', html }, EDITS)).bad).toBe(false); await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').get(id)).toEqual({ message: 'Changed from ChatGPT' });
   });
 

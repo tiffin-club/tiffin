@@ -20,7 +20,8 @@ play, its shape in the card, how people read it, what it can ask of the app, and
    already keeps goes into its own tiffin: `my_tiffins` finds it, and `tiffin_pages` shows where it left off.
 5. Give the person the link it returns, in one line. A page that comes back instead comes with what a phone saw: look at
    it, decide what it needs, and send it again.
-6. Later, `set_page_data` changes what a page shows, and `update_page` changes the page itself under the same link. A
-   page of theirs you do not have the html of is read first with `get_page_source`.
+6. Later, `set_page_data` changes what a page shows, and `update_page` changes the page itself. Where others
+   can reach it, the person alone sees the change until they press Keep in tiffin: tell them it is there to look at.
+   A page of theirs you do not have the html of is read first with `get_page_source`.
 
 No key, token or password goes into a page, its data or an address.

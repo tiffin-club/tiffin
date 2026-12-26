@@ -7,7 +7,7 @@ import { landNext } from './bundle.js';
 import type { GoMsg } from './byitself.js';
 import { opens } from './door.js';
 import { COVER_NAME, filesOf, putFront } from './covers.js';
-import { dropNext, nextHtml } from './next.js';
+import { dropNext, keepLook, nextHtml } from './next.js';
 import { recordGate } from './meta.js';
 
 /*
@@ -43,10 +43,10 @@ export const PUT_S = 20;
 interface Ask { at: number; tries: number; paid: number; next: string | null }
 
 /** Asks for a look at a page as it stands now, due in `wait` ms; one asked before, of the page as it was, is let go of, and a wish for the Lounge stays. */
-export async function askCheck(db: D1Database, page: string, o: { wait?: number; tries?: number; lounge?: boolean; /** The change it is a look at (src/page/next.ts), not the page as it plays. */ next?: string; /** Asked by tiffin, not by a change: nothing of its maker's day is spent. */ free?: boolean } = {}, now = Date.now()): Promise<Ask> {
+export async function askCheck(db: D1Database, page: string, o: { wait?: number; tries?: number; lounge?: boolean; /** The change it is a look at (src/page/next.ts), not the page as it plays. */ next?: string; /** That change waits for its owner's word too (src/page/confirm.ts). */ yours?: boolean; /** Nothing of its look is still to come. */ passed?: boolean; /** Asked by tiffin, not by a change: nothing of its maker's day is spent. */ free?: boolean } = {}, now = Date.now()): Promise<Ask> {
   const tries = o.tries ?? 0, next = o.next ?? null;
-  const r = await db.prepare("INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge, next) VALUES (?1, 'waiting', ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(page_id) DO UPDATE SET state = 'waiting', tries = excluded.tries, next_at = excluded.next_at, paid = excluded.paid, at = MAX(excluded.at, page_checks.at + 1), found = NULL, next = excluded.next, view = NULL, eye = NULL, lounge = MAX(excluded.lounge, page_checks.lounge) RETURNING at")
-    .bind(page, tries, now + (o.wait ?? 0), tries || o.free ? 1 : 0, now, o.lounge ? 1 : 0, next).first<{ at: number }>();
+  const r = await db.prepare("INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge, next, yours) VALUES (?1, ?8, ?2, ?3, ?4, ?5, ?6, ?7, ?9) ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, tries = excluded.tries, next_at = excluded.next_at, paid = excluded.paid, at = MAX(excluded.at, page_checks.at + 1), found = NULL, next = excluded.next, yours = excluded.yours, view = NULL, eye = NULL, lounge = MAX(excluded.lounge, page_checks.lounge) RETURNING at")
+    .bind(page, tries, now + (o.wait ?? 0), tries || o.free ? 1 : 0, now, o.lounge ? 1 : 0, next, o.passed ? 'passed' : 'waiting', next && o.yours ? 1 : 0).first<{ at: number }>();
   return { at: r!.at, tries, paid: tries || o.free ? 1 : 0, next };
 }
 
@@ -56,7 +56,7 @@ export const sendLook = (env: ChecksEnv, page: string, delaySeconds: number): Pr
 
 /** A page whose change was played whole before it was kept: an ask of the page as it was is over, and a wish for the Lounge is granted. */
 export async function passedNow(db: D1Database, page: string, now = Date.now()): Promise<void> {
-  if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL, next = NULL WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
+  if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL, next = NULL, yours = 0 WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
 }
 const viewKey = (): string => crypto.randomUUID().replace(/-/g, '');
 
@@ -64,7 +64,7 @@ const viewKey = (): string => crypto.randomUUID().replace(/-/g, '');
  * A page's maker asks for the Lounge. A page whose look has passed goes there now; any other goes there by itself once it
  * passes, and one that did not pass stays out until a change of it does. Where nothing can play it, it goes as asked.
  */
-export async function wishLounge(env: ChecksEnv, page: string, now = Date.now()): Promise<{ lounge: 'in' } | { lounge: 'waits'; /** A person at tiffin opens it, as no browser of tiffin's could. */ person?: true } | { lounge: 'no'; says: string[] }> {
+export async function wishLounge(env: ChecksEnv, page: string, now = Date.now()): Promise<{ lounge: 'in'; /** It goes as it was: a change of it waits for its owner's word. */ held?: true } | { lounge: 'waits'; held?: true; /** A person at tiffin opens it, as no browser of tiffin's could. */ person?: true } | { lounge: 'no'; says: string[] }> {
   const db = env.DB!, into = async (): Promise<{ lounge: 'in' }> => { await db.batch([opens(db, page), db.prepare('UPDATE pages SET lounge_at = COALESCE(lounge_at, ?) WHERE id = ?').bind(now, page)]); return { lounge: 'in' }; };
   if (!env.CSIDE || !env.LOOKS) return into();
   // Written before it is read: a look that ends in between grants it.
@@ -77,13 +77,14 @@ export async function wishLounge(env: ChecksEnv, page: string, now = Date.now())
   if (c && !c.change && c.state === 'waiting') return { lounge: 'waits' };
   if (c && !c.change && c.state === 'stuck') { await db.prepare('UPDATE page_checks SET view = COALESCE(view, ?) WHERE page_id = ?').bind(viewKey(), page).run(); return { lounge: 'waits', person: true }; }
   if (c && !c.change && c.state === 'failed') return { lounge: 'no', says: c.says };
-  if (c && !c.change || await held()) { await db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page).run(); return into(); }
+  const as = c?.yours ? { held: true as const } : {};
+  if (c && !c.change || await held()) { await db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page).run(); return { ...await into(), ...as }; }
   // The page as it plays was never seen to pass. A change of it is on its way, or it is looked at now.
   if (!c) { await askCheck(db, page, { lounge: true }, now); await sendLook(env, page, 0); }
-  return { lounge: 'waits' };
+  return { lounge: 'waits', ...as };
 }
 /** The Lounge, where the page's maker asked for it: once, and never for a page gone since. */
-const grant = (db: D1Database, page: string, now: number) => db.batch([
+export const grant = (db: D1Database, page: string, now: number) => db.batch([
   opens(db, page, 'AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)'),
   db.prepare('UPDATE pages SET lounge_at = ?2 WHERE id = ?1 AND lounge_at IS NULL AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)').bind(page, now),
   db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page),
@@ -93,8 +94,8 @@ const grant = (db: D1Database, page: string, now: number) => db.batch([
  * A page just kept, before its whole look is in. `rest` is the upload's own look, still going: it may end after the
  * answer, and the queue takes the page up where it does not. With no `rest`, `seen` is what that look came to, unplayed.
  */
-export async function keepLooking(env: ChecksEnv & { WAIT?: (p: Promise<unknown>) => void }, page: string, o: { seen: Played | null; rest: Promise<Played> | null; lounge?: boolean; next?: string }): Promise<void> {
-  const ask = await askCheck(env.DB!, page, { tries: 1, wait: OWN_MS, lounge: o.lounge, ...(o.next ? { next: o.next } : {}) });
+export async function keepLooking(env: ChecksEnv & { WAIT?: (p: Promise<unknown>) => void }, page: string, o: { seen: Played | null; rest: Promise<Played> | null; lounge?: boolean; next?: string; yours?: boolean }): Promise<void> {
+  const ask = await askCheck(env.DB!, page, { tries: 1, wait: OWN_MS, lounge: o.lounge, ...(o.next ? { next: o.next, yours: o.yours } : {}) });
   const end = async (seen: Played): Promise<void> => {
     await heard(env, seen);
     const went = await settle(env, page, ask, seen);
@@ -144,9 +145,9 @@ const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen
 /** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
 async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
   const db = env.DB!, r2 = env.R2!, now = Date.now();
-  const write = async (state: CheckState, next: number, paid: number, tries: number): Promise<boolean> =>
-    (await db.prepare("UPDATE page_checks SET state = ?1, next_at = ?2, paid = ?3, tries = ?4, found = ?5, eye = NULL, view = CASE WHEN ?1 = 'stuck' THEN ?9 END WHERE page_id = ?6 AND at = ?7 AND tries = ?8 AND state = 'waiting' RETURNING page_id")
-      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries, viewKey()).first()) !== null;
+  const write = async (state: CheckState, next: number, paid: number, tries: number, /** Only while it waits for its owner's word. */ held = false): Promise<boolean> =>
+    (await db.prepare("UPDATE page_checks SET state = ?1, next_at = ?2, paid = ?3, tries = ?4, found = ?5, eye = NULL, view = CASE WHEN ?1 = 'stuck' THEN ?9 END WHERE page_id = ?6 AND at = ?7 AND tries = ?8 AND state = 'waiting' AND yours >= ?10 RETURNING page_id")
+      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries, viewKey(), held ? 1 : 0).first()) !== null;
   // Its maker's day is spent: it waits for the next one, and this was no try.
   if (seen.over) {
     const next = (Math.floor(now / 86_400_000) + 1) * 86_400_000;
@@ -161,12 +162,17 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   // person sees it first.
   const shown = ask.next !== null && state === 'stuck' && !!(await db.prepare('SELECT 1 FROM pages p LEFT JOIN pages q ON q.id = p.take_of WHERE p.id = ? AND COALESCE(p.lounge_at, q.lounge_at) IS NOT NULL').bind(page).first());
   const lands = ask.next !== null && (state === 'passed' || state === 'stuck') && !shown;
+  let done: string[] = [];
   if (lands) {
-    if (!(await db.prepare("SELECT 1 FROM page_checks WHERE page_id = ? AND at = ? AND tries = ? AND state = 'waiting'").bind(page, ask.at, ask.tries).first())) return IDLE;
-    await landNext({ ...env, DB: db, R2: r2 }, page, ask.next!, seen);
+    const look = { looked: seen.looked, passed: state === 'passed', gates: seen.gates, ...(seen.card ? { card: seen.card } : {}) };
+    const waits = (yours: 0 | 1): Promise<unknown> => db.prepare("SELECT 1 FROM page_checks WHERE page_id = ? AND at = ? AND tries = ? AND state = 'waiting' AND yours = ?").bind(page, ask.at, ask.tries, yours).first();
+    // Its owner's word is still to come (src/page/confirm.ts): what this found waits with it. Kept by them just now, it takes its place here.
+    if (await waits(1)) { await keepLook(r2, page, ask.next!, look); if (await write(state, next, 1, ask.tries, true)) return { state }; }
+    if (!(await waits(0))) return IDLE;
+    done = await landNext({ ...env, DB: db, R2: r2 }, page, ask.next!, look);
   }
   if (!(await write(state, next, 1, ask.tries))) return IDLE;
-  if (lands) { await db.prepare('UPDATE page_checks SET next = NULL WHERE page_id = ? AND at = ?').bind(page, ask.at).run(); await dropNext(r2, page, ask.next!); }
+  if (lands) { await db.prepare('UPDATE page_checks SET next = NULL WHERE page_id = ? AND at = ?').bind(page, ask.at).run(); for (const name of done) await dropNext(r2, page, name); }
   // The first screen this look shot is its cover, where it has none.
   if (seen.card && !ask.next && !(await db.prepare('SELECT cover FROM pages WHERE id = ?').bind(page).first<{ cover: string | null }>())?.cover) {
     await putFront(r2, page, Uint8Array.from(atob(seen.card), (c) => c.charCodeAt(0)));
@@ -183,9 +189,9 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
 
 interface Found { says: string[]; devices?: Devices }
 /** How a page's look stands, for its maker; null where it waits for none and none was asked. */
-export async function checkOf(db: D1Database, page: string): Promise<{ state: CheckState; lounge: boolean; /** The look is of a change kept apart, not of what plays. */ change: boolean } & Found | null> {
-  const r = await db.prepare('SELECT state, next, found, lounge FROM page_checks WHERE page_id = ?').bind(page).first<{ state: CheckState; next: string | null; found: string | null; lounge: number }>();
-  return r ? { state: r.state, change: r.next !== null, lounge: r.lounge === 1, ...(r.found ? JSON.parse(r.found) as Found : { says: [] }) } : null;
+export async function checkOf(db: D1Database, page: string): Promise<{ state: CheckState; lounge: boolean; /** The look is of a change kept apart, not of what plays. */ change: boolean; /** That change waits for its owner's word. */ yours: boolean } & Found | null> {
+  const r = await db.prepare('SELECT state, next, yours, found, lounge FROM page_checks WHERE page_id = ?').bind(page).first<{ state: CheckState; next: string | null; yours: number; found: string | null; lounge: number }>();
+  return r ? { state: r.state, change: r.next !== null, yours: r.yours === 1, lounge: r.lounge === 1, ...(r.found ? JSON.parse(r.found) as Found : { says: [] }) } : null;
 }
 
 /** The clock's turn: the pages due, oldest first, handed to the queue; with none, played here, as many as fit in its time. */

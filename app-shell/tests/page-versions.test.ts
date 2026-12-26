@@ -6,6 +6,7 @@ import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { purgeVersions } from '../src/page/versions.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-21: every change to a page is a version that its owner, or an agent of theirs, can
@@ -51,8 +52,8 @@ const idOf = (r: Out['result']): string => said(r).match(/id: (pg_[a-z0-9]+)/)![
 async function threeVersions(w: Awaited<ReturnType<typeof world>>) {
   const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Low tide', html: floorPage('<p>first</p>'), assets: [{ name: 'a.png', base64: png(1) }], data: { tide: 1 } }));
   expect(w.blobs(id)).toEqual([]);
-  expect((await w.one('update_page', { id, html: floorPage('<p>second</p>'), change_description: 'Second wording' })).isError).toBeFalsy();
-  expect((await w.one('update_page', { id, html: floorPage('<p>third</p>'), assets: [{ name: 'a.png', base64: png(3) }, { name: 'b.png', base64: png(4) }], title: 'Tide now', change_description: 'New chart' })).isError).toBeFalsy();
+  expect((await w.one('update_page', { id, html: floorPage('<p>second</p>'), change_description: 'Second wording' })).isError).toBeFalsy(); await pressKeep(w.env, id);
+  expect((await w.one('update_page', { id, html: floorPage('<p>third</p>'), assets: [{ name: 'a.png', base64: png(3) }, { name: 'b.png', base64: png(4) }], title: 'Tide now', change_description: 'New chart' })).isError).toBeFalsy(); await pressKeep(w.env, id);
   return id;
 }
 
@@ -125,7 +126,7 @@ describe('a page\'s versions', () => {
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, origin, place) VALUES ('pg_old', 'tr_1', 'p1', 'Old page', '#000000', 0, 5, 'app', '')").run();
     await w.env.R2.put('pages/pg_old/index.html', floorPage('<p>old</p>'));
     await w.env.R2.put('pages/pg_old/assets/x.png', Buffer.from(png(9), 'base64'));
-    await w.one('update_page', { id: 'pg_old', html: floorPage('<p>new</p>'), assets: [{ name: 'x.png', base64: png(8) }], change_description: 'Newer' });
+    await w.one('update_page', { id: 'pg_old', html: floorPage('<p>new</p>'), assets: [{ name: 'x.png', base64: png(8) }], change_description: 'Newer' }); await pressKeep(w.env, 'pg_old');
     expect(w.html('pg_old')).toContain('new');
     await w.one('revert_page', { id: 'pg_old', version: 1 });
     expect(w.html('pg_old')).toContain('old');
@@ -143,7 +144,7 @@ describe('a page\'s versions', () => {
   it('keeps ten, none past 30 days but the current one, and the bytes only a kept version names', async () => {
     const w = await world();
     const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'T', html: floorPage('<p>v1</p>') }));
-    for (let i = 2; i <= 12; i++) await w.one('update_page', { id, html: floorPage(`<p>v${i}</p>`), change_description: 'v' + i });
+    for (let i = 2; i <= 12; i++) { await w.one('update_page', { id, html: floorPage(`<p>v${i}</p>`), change_description: 'v' + i }); await pressKeep(w.env, id); }
     expect(w.blobs(id)).toHaveLength(11);
     await purgeVersions(w.env as never);
     expect(w.raw.prepare('SELECT MIN(version) AS lo, COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ lo: 1, n: 11 });
