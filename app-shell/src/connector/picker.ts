@@ -15,6 +15,10 @@ import { domains } from './card.js';
  * A work comes whole from /mcp/play/<id> (play.ts), which asks for no sign-in, and plays in a frame of its own with no
  * origin, as in the app: it cannot reach the row, the chat or the person's tools. The keys are the app's: arrows go along
  * the row, Ctrl (Cmd) with them while the work has the keys, Escape comes back to the row.
+ *
+ * What the person says while they watch is said of what they watch. So the agent is told which work is playing
+ * (ui/update-model-context), by its number and id and never by its title, and is given one tool of the view's own to turn
+ * to another where they are looking. An app that has neither plays the row all the same.
  */
 export const PICK_CARD_URI = 'ui://tiffin/pick-v2.html';
 export const PICK_APP_URI = 'ui://tiffin/pick-app-v3.html';
@@ -143,6 +147,26 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     return { li: li, open: open, plus: p };
   }
 
+  /** What is on, for the agent: said again at each change, the last word standing. */
+  var seen = [];
+  function name(i) { return 'number ' + (i + 1) + ' (' + works[i].page + (works[i].template ? ', a template' : '') + ')'; }
+  function now() {
+    var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
+    return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge. " + 'What they say next is most likely about it: what they would change, keep, or bring together with another. '
+      + (works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
+      : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
+  }
+  function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
+  /** The agent's own way to turn the row, for a person who only speaks. */
+  var TURN = { name: 'play_in_row', title: 'Play another work here', description: 'Play a work of this row where the person is watching: next, previous, its number or its page id; or covers, to go back to the row.',
+    inputSchema: { type: 'object', properties: { to: { type: 'string', maxLength: 40, description: 'next, previous, covers, a number such as 3, or pg_...' } }, required: ['to'], additionalProperties: false } };
+  function turn(to) {
+    to = String(to === undefined ? '' : to).trim().toLowerCase();
+    var i = to === 'next' ? on + 1 : to === 'previous' ? on - 1 : /^[0-9]+$/.test(to) ? Number(to) - 1 : works.findIndex(function (w) { return w.page === to; });
+    if (to === 'covers') { if (on >= 0) back(); } else if (works[i]) play(i); else return 'The row has numbers 1 to ' + works.length + '. ' + now();
+    return now();
+  }
+
   function tell(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
   function answer(m, ok, body) { tell({ tiffin: 'answer', n: m.n, ok: ok, body: body }); }
   /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
@@ -166,7 +190,8 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
       said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
     cards.forEach(function (c, n) { if (n === i) c.li.setAttribute('aria-current', 'true'); else c.li.removeAttribute('aria-current'); });
     cards[i].li.scrollIntoView({ block: 'nearest', inline: 'center' });
-    fit();
+    fit(); aware();
+    seen = seen.filter(function (n) { return n !== i; }).concat(i);
     fetch(new URL('/mcp/play/' + w.page, w.url).href, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (o) {
       if (works[on] !== w) return;
       page = { data: o.data, mine: {} };
@@ -184,7 +209,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     root.removeAttribute('data-playing');
     cards.forEach(function (c) { c.li.removeAttribute('aria-current'); });
     if (cards[was]) { cards[was].li.scrollIntoView({ block: 'nearest', inline: 'nearest' }); cards[was].open.focus({ preventScroll: true }); }
-    fit();
+    fit(); aware();
   }
   function back() { if (mode === 'fullscreen') room('inline'); stop(); }
   function along(k) { var to = on + ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[k] || 0); if (to !== on && works[to]) { play(to); return true; } return false; }
@@ -195,7 +220,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     if (all === shown) return;
     shown = all;
     if (on >= 0) stop();
-    works = o.works; cards = works.map(card); picked = -1;
+    works = o.works; cards = works.map(card); picked = -1; seen = [];
     row.removeAttribute('data-picked');
     row.replaceChildren.apply(row, cards.map(function (c) { return c.li; }));
     fit();
@@ -225,6 +250,12 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     if (m.method === 'ui/notifications/tool-result') { if (m.params && !m.params.isError) show(m.params.structuredContent); return; }
     if (m.method === 'ui/notifications/host-context-changed') { around(m.params); return; }
     if (m.method === 'ui/resource-teardown' || m.method === 'ping') { if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} }); return; }
+    if (m.method === 'tools/list') { send({ jsonrpc: '2.0', id: m.id, result: { tools: [TURN] } }); return; }
+    if (m.method === 'tools/call') {
+      if (!m.params || m.params.name !== TURN.name) send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'No such tool' } });
+      else send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: turn(m.params.arguments && m.params.arguments.to) }] } });
+      return;
+    }
     if (m.id !== undefined && waiting[m.id]) { var w = waiting[m.id]; delete waiting[m.id]; w(m); }
   });
   function around(c) {
@@ -236,7 +267,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
   }
   // One work plays at a time in a chat: a row that starts one asks the others to stop theirs.
   try { others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (on >= 0) back(); }; } catch (e) { others = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '2' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '2' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'], tools: { listChanged: true } } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);
