@@ -59,8 +59,8 @@ describe('get_page_source', () => {
     const w = await world(), film = readFileSync(new URL('./fixtures/look/loop.mp4', import.meta.url)).toString('base64');
     const id = await w.made(filmPage('Paper boats', 'film.mp4'), { assets: [{ name: 'film.mp4', base64: film }] });
     expect((await w.call(CLAUDE, 'get_page_source', { id })).head).toMatch(/a film as it came: its file is under files_url[^\n]*film_brought/);
-    const again = await w.made(floorPage('<p>made again</p>'));
-    expect((await w.call(CLAUDE, 'get_page_source', { id: again })).head).not.toMatch(/film/);
+    expect((await w.call(CLAUDE, 'update_page', { id, html: floorPage('<p>made again</p>'), change_description: 'The boats float under a finger' })).bad).toBe(false);
+    expect((await w.call(CLAUDE, 'get_page_source', { id })).head).not.toMatch(/a film as it came/);
   });
 
   it('names every file of a page of hundreds, so it can be taken whole', async () => {
