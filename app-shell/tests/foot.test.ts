@@ -38,6 +38,13 @@ describe('Focus\'s foot stands clear of what the page says', () => {
     expect(footAt(phone, [{ ...rises, y: 780 }], 844)).toEqual([18, 18]);
     expect(footAt([exit, place], [{ x: 30, y: 826, w: 70, h: 18 }], 900)[1]).toBe(0);
   });
+  it('keeps the two at one height where both have to stand up and both are free there; else each its own', () => {
+    // A row of the page's buttons across the foot, and over the left of it alone a paragraph.
+    const two = [{ x: 12, y: 780, w: 44, h: 44 }, { x: 332, y: 780, w: 44, h: 44 }], row = { x: 24, y: 740, w: 342, h: 90 }, words = { x: 24, y: 620, w: 200, h: 80 };
+    expect(footAt(two, [row], 844)).toEqual([92, 92]);
+    expect(footAt(two, [row, words], 844)).toEqual([212, 212]);
+    expect(footAt(two, [row, words, { x: 340, y: 600, w: 26, h: 20 }], 844)).toEqual([212, 92]);
+  });
   it('and a page that keeps the safe box is told of the air above ✕ too, so its last line never sits on the button', () => {
     expect(read('web/src/Pages.tsx')).toMatch(/add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\)/);
     expect(FOCUS_BOX.bottom).toBe(34 + 20 + 44 + FOOT_AIR);

@@ -62,14 +62,14 @@ const FOOT_NEAR = 6;
 /**
  * Where Focus's marks stand for a page's words, as how far up each goes (below nought: down). Most often a last line only
  * brushes them: then all of them sit down together, on one line still, under it. Only where that gives no room does a mark
- * stand up over the words, by itself.
+ * stand up over the words, each by itself, and on one line again where all have to and all are free there.
  */
 export function footAt(marks: readonly Rect[], words: readonly Rect[], height: number): number[] {
   const near = (down: number, room: number): boolean => marks.some((m) => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + down + m.h && w.y + w.h + room > m.y + down));
   if (!near(0, FOOT_NEAR)) return marks.map(() => 0);
   const most = Math.floor(Math.min(...marks.map((m) => height - m.y - m.h)) - FOOT_LOW);
   for (let down = 1; down <= most; down++) if (!near(down, FOOT_NEAR)) return marks.map(() => -down);
-  return marks.map((m) => footUp(m, words));
+  return oneLine(marks, marks.map((m) => footUp(m, words)), words);
 }
 
 /** Whether the marks, each lifted by its `up`, are off every word. */
@@ -105,11 +105,11 @@ export const TOP_KEPT = 112;
  */
 export const sideUp = (mark: Rect, taken: readonly Rect[], most: number, was = 0): number => (was > 0 && was <= most && !lies({ ...mark, y: mark.y - was }, taken) ? was : footUp(mark, taken, most));
 
-/** Both of them over a game: where each has to go up they stand on one line, the higher one's, while the other is free there too. */
-export function sidesUp(marks: readonly Rect[], taken: readonly Rect[], most: number, was: readonly number[] = []): number[] {
-  const up = marks.map((m, i) => sideUp(m, taken, most, was[i])), high = Math.max(...up);
-  return up.every((u) => u > 0) && marks.every((m) => !lies({ ...m, y: m.y - high }, taken)) ? up.map(() => high) : up;
-}
+/** Where each of the marks has to go up they stand on one line, the highest one's, while all are free there. */
+const oneLine = (marks: readonly Rect[], up: number[], taken: readonly Rect[]): number[] => { const high = Math.max(...up); return up.every((u) => u > 0) && marks.every((m) => !lies({ ...m, y: m.y - high }, taken)) ? up.map(() => high) : up; };
+
+/** Both of them over a game, on one line where they can be. */
+export const sidesUp = (marks: readonly Rect[], taken: readonly Rect[], most: number, was: readonly number[] = []): number[] => oneLine(marks, marks.map((m, i) => sideUp(m, taken, most, was[i])), taken);
 
 /** The address's form of the box, and the page's own (bridge) reading of it. */
 export function safeQuery(s: Safe): string {
