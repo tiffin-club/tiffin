@@ -26,8 +26,8 @@ describe('find_capabilities, kind craft', () => {
     expect(readFileSync(new URL('../craft/catalog.json', import.meta.url), 'utf8')).toBe(craftCatalog());
   });
 
-  it('holds eleven sources, each with its licence as read, and every recipe is of one of them', () => {
-    expect(catalog.items).toHaveLength(11);
+  it('holds twelve sources, each with its licence as read, and every recipe is of one of them', () => {
+    expect(catalog.items).toHaveLength(12);
     const ids = catalog.items.map((i) => i.id);
     for (const i of catalog.items) { expect(i.license, i.id).toBeTruthy(); expect(i.licenseRead, i.id).toBeTruthy(); expect(RECIPES.some((r) => r.item === i.id), i.id).toBe(true); }
     for (const r of RECIPES) {
@@ -85,6 +85,13 @@ describe('find_capabilities, kind craft', () => {
       if (/Apache-2\.0/.test(first)) expect(text.split('\n').slice(0, 2).join(' '), n).toMatch(/Changed: /);
       expect(RECIPES.some((r) => (r.code as string[]).includes(n)), n).toBe(true);
     }
+  });
+
+  it('says of glass where it was seen to work and where not, and that the way out of a page is never drawn in it', () => {
+    const { recipe, code } = ask('liquid-glass'), r = recipe as unknown as { how: string[]; avoidWhen: string; sourceUrl: string }, how = r.how.join(' ');
+    expect(code).toBeUndefined(); expect(r.sourceUrl).toBe('https://liquidglass.onemorethink.dev/llms.txt'); expect(how).toContain('shadcn@4.24.1'); expect(how).not.toContain('@latest');
+    expect(how).toMatch(/not on an iPhone/); expect(how).toMatch(/does not see into an iframe/); expect(how).toMatch(/The way out, .* are tiffin's/); expect(r.avoidWhen).toContain('416 KB');
+    expect(ask('build motion').recipes.map((x) => x.id)).toEqual(['touch-effects', 'liquid-glass']);
   });
 
   it('gives code that parses together in one script, asks nothing of the network, and stands in an html file', () => {

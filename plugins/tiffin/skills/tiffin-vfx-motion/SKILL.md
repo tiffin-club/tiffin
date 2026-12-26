@@ -12,6 +12,7 @@ what a page must do, then ask `find_capabilities` with kind `craft` and about se
 |---|---|
 | a blast, a bolt, a hit, mist | `vfx-layers` |
 | an effect made for a mouse or a long scroll, by finger | `touch-effects` |
+| a control of the page's own in glass that bends the picture under it | `liquid-glass` |
 | a 3D scene that reads as drawn: two tones and an ink line | `cel-ink` |
 | timing, curves, springs, moving a thing to its new place | `motion-steps` |
 | what the name of a look means, and when it reads as generated | `looks` |

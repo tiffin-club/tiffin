@@ -88,6 +88,18 @@
    "version": "82d613b, 293de53, c0ce3dd"
   },
   {
+   "id": "liquid-glass",
+   "name": "Liquid Glass UI",
+   "tool": null,
+   "license": "MIT",
+   "licenseRead": "LICENSE",
+   "sourceUrl": "https://github.com/bilalgursen/liquid-glass",
+   "also": [
+    "https://liquidglass.onemorethink.dev/llms.txt"
+   ],
+   "version": "its registry as of 2026-12-26"
+  },
+  {
    "id": "effects",
    "name": "Ten website effects, by name",
    "tool": null,
@@ -432,6 +444,28 @@
    "how": [
     "A page on tiffin is one screen, and the way through it is the app's. So scroll becomes a drag, a wheel or the arrow keys on one element, and a pointer becomes a finger. ten says how each effect is read that way.",
     "dragProgress gives one number from 0 to 1 for whatever used to scroll; steps makes it rest at scenes."
+   ]
+  },
+  {
+   "id": "liquid-glass",
+   "item": "liquid-glass",
+   "category": "motion",
+   "stage": "build",
+   "tier": "A",
+   "license": "MIT",
+   "offlineSafe": true,
+   "threeCompat": "its slider, switch and checkbox need three.js: not run; the others do not use it",
+   "bundleBudgetKb": 416,
+   "whenToUse": "one or two controls of the page's own lie over its picture, its film or its canvas, and the glass has something to bend",
+   "avoidWhen": "the ground behind is flat, for clear glass there is a grey pill; or the page is one file written by hand, where its 416 KB and a build step buy one button",
+   "sourceUrl": "https://liquidglass.onemorethink.dev/llms.txt",
+   "code": [],
+   "how": [
+    "Read its llms.txt first. In your session make a React 19 and Tailwind 4 project, take the component as it is (npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/button.json), and change it only by its props and classes: the look is in its exact numbers. Build to one script and one style sheet inside the html, or send the built folder as one zip.",
+    "One verb to a control: press is GlassButton, an action that takes time GlassActionButton (at most one a page), a choice that travels GlassTabs, something that must not happen by mistake GlassSlideToConfirm, and give that one a plain button too.",
+    "Run on tiffin's stage in Chromium on 2026-12-26, not on an iPhone: a GlassButton bent the page's own picture file and a canvas that moved. It does not see into an iframe and is dark over one, nor does it see shadows, ::before and ::after, or CSS filters.",
+    "Panels stay plain and the glass few: 8 pixels or more between two, or they melt into one; size lg or xl for a finger; surface hybrid, the default, where words must be read over what moves.",
+    "The way out, the turn to the next page and the line to say something are tiffin's, round the page. Glass is for what this page does and nothing else."
    ]
   },
   {
