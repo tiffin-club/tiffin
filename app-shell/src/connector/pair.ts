@@ -4,7 +4,7 @@ import { grant, nameOf, sha, type Scope } from './oauth.js';
 
 /*
  * One-tap pairing (owner 2026-12-24): for an agent that can fetch an address and cannot open a sign-in page or hold an MCP
- * setting (Pickle, Hermes, a plain chat). Its person makes a code here, signed in, and pastes the line that carries it; the
+ * setting in its own app. Its person makes a code here, signed in, and pastes the line that carries it; the
  * agent hands the code in and is given the same keys the consent screen gives, renewed and switched off the same way
  * (oauth.ts). No consent screen is shown, so it holds no more than making and changing pages and commenting in the Lounge: what it is refused past that,
  * the person allows on the doctor's page.
@@ -76,10 +76,10 @@ export async function pairsTick(db: D1Database, now = Date.now()): Promise<void>
   ]);
 }
 
-/** The line a person pastes, in the language their browser asks for: the agent answers in the one it is written to in. An agent that can send nothing can read no page either, so the line itself has it say where its person connects it. */
+/** The line a person pastes, in the language their browser asks for: the agent answers in the one it is written to in. It says itself what one that can send nothing does, since that one may read no page either: it names the place its person connects it, and no app. */
 const lineOf = (origin: string, code: string, ko: boolean): string => ko
-  ? `${origin}/mcp/skill 을 먼저 읽고, 아래 1회용 페어링 코드로 내 tiffin 계정에 연결한 뒤 작업해 줘. 코드는 5분 동안, 내가 새 코드를 만들기 전까지만 쓸 수 있어. 네가 웹에 요청을 보낼 수 없다면, 나에게 ${origin}/?agents 에서 네 아이콘을 누르라고만 답해 줘.\n페어링 코드: ${code}`
-  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. It lasts five minutes, or until I make a newer one. If you cannot send web requests, only tell me to tap your icon at ${origin}/?agents.\nPairing code: ${code}`;
+  ? `${origin}/mcp/skill 을 먼저 읽고, 아래 1회용 페어링 코드로 내 tiffin 계정에 연결한 뒤 작업해 줘. 코드는 5분 동안, 내가 새 코드를 만들기 전까지만 쓸 수 있어. 네가 웹에 요청을 보낼 수 없다면, 나에게 ${origin}/?agents 에서 너를 연결하라고만 답해 줘.\n페어링 코드: ${code}`
+  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. It lasts five minutes, or until I make a newer one. If you cannot send web requests, only tell me to connect you at ${origin}/?agents.\nPairing code: ${code}`;
 
 /** A new code for this person, in the place of any they made and did not use. */
 export async function makePair(request: Request, db: D1Database, person: string, origin: string, now = Date.now()): Promise<Response> {

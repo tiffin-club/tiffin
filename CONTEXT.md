@@ -60,10 +60,11 @@ and make what is in it again.
 _Avoid_: import, attach
 
 **Pairing line**:
-A line a person pastes to an agent that can fetch an address and cannot open a sign-in page or hold an MCP setting (Pickle,
-Hermes, a plain chat): where to read tiffin, and a one-time code that lives five minutes. The code buys the agent the keys
-the consent screen gives, for making and changing pages and for comments; the switch in AI apps stops it as any app
-(src/connector/pair.ts).
+A line a person pastes to an agent that can fetch an address and cannot open a sign-in page or hold an MCP setting:
+where to read tiffin, and a one-time code that lives five minutes. The code buys the agent the keys the consent screen gives,
+for making and changing pages and for comments; the switch in AI apps stops it as any app (src/connector/pair.ts). It is
+the same line for every agent and names none: what an agent does with it goes by what that agent can do, and one that can
+send nothing tells its person where to connect it.
 _Avoid_: API key, access key, setup token
 
 **Doctor**:

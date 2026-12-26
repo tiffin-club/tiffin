@@ -11,8 +11,8 @@ describe('the curtain shows the dial of agents', () => {
   it('holds the dial, signed out and signed in, and no longer the list', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/hello: \{ lines: \[\], choices: signIn, body: <Connect \/> \}/);
-    // Signed in, the line to paste to another agent stands under it (paste-agent.test.ts); signed out there is only the dial.
-    expect(app).toMatch(/home: \{ lines: \[\], body: me\?\.person \? <PasteAgent on=\{curtain === 'open' && !profile\}><Connect \/><\/PasteAgent> : <Connect \/> \}/);
+    // Signed in, the line to paste to any agent stands over it (paste-agent.test.ts); signed out there is only the dial.
+    expect(app).toMatch(/home: \{ lines: \[\], body: me\?\.person && !noLine \? <PasteAgent on=\{curtain === 'open' && !profile\}><Connect \/><\/PasteAgent> : <Connect \/> \}/);
     expect(app).not.toMatch(/<Agents \/>/);
   });
   it('turns on its own, and a finger spins it', () => {
