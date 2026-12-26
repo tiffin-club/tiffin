@@ -44,7 +44,7 @@ import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, 
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
 import { aiFor, aisOf, handAt, turnOf } from './ais.js';
-import { AskBar, AskLine, type Flip } from './AskLine.js';
+import { AskBar, AskLine, Pins, type Flip } from './AskLine.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
 import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, type Ask, type Kept, type Told } from './asking.js';
@@ -634,6 +634,8 @@ export function App(): JSX.Element {
   const [around, setAround] = useState<'told' | 'called' | null>(null);
   /** The page in Focus that has drawn (Pages.tsx), and whether this is still the first look of someone a link brought. */
   const [up, setUp] = useState<string | null>(null), came = useRef(sharedPage !== null);
+  /** The pages that no longer stand as they opened (Pages.tsx `onMoved`): a point on one is no longer where it was. */
+  const [moved, setMoved] = useState<ReadonlySet<string>>(new Set());
   /** The page in Focus that says its own name. */
   const [selfNamed, setSelfNamed] = useState<string | null>(null);
   /** The work that leaves the foot of the screen free: over any other, a game too, the line waits behind the ⋯, which tells that there is something. */
@@ -905,6 +907,7 @@ export function App(): JSX.Element {
   const pause = (): void => { if (page) setPausedOn(page.id); }, pauseNow = useRef(pause); pauseNow.current = pause;
   /** The work stands back (setback.ts): called so, or while they say what to change in it; in the reel, while its rail is up. */
   const backed = Boolean(focus && page && !closed && !paused && (around === 'called' || saying)), backedNow = useRef(false); backedNow.current = backed && !saying;
+  const pinned = Boolean(backed && spoken && !withHermes && ais?.some((a) => a.noticed) && asksOf === page!.id && up === page!.id && !game && !moved.has(page!.id) && !askFlip?.was && !pressedOf(faces.get(page!.id), spun));
   // A key that pressed the ⋯ goes on to the rail's own ⋯, which stands just there; a finger or a mouse leaves the keys to the page.
   const keyed = useRef(false), call = (e?: { detail: number }): void => { keyed.current = e?.detail === 0; setAround('called'); };
   useEffect(() => { if (backed && keyed.current) document.querySelector<HTMLElement>('.rail > :last-child')?.focus({ preventScroll: true }); keyed.current = false; }, [backed]);
@@ -1199,9 +1202,11 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || spread !== null || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || laidOver || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => call()} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onMoved={(id, yes) => setMoved((s) => { if (s.has(id) === yes) return s; const n = new Set(s); if (yes) n.add(id); else n.delete(id); return n; })} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => call()} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {/* Set back, the work is a way back to itself: a press gives it the screen again, a sweep along it turns to the next one. */}
+        {/* What their AIs noticed in it, where they saw it: on the work set back, for as long as the page stands as it opened, and never over a game. */}
+        {pinned && !paused && !talking && <Pins key={page!.id} ais={ais!} held={saying ? aiNow : undefined} onPick={askOver} />}
         {backed && !saying && <BackTo title={page!.title} onBack={() => setAround(null)} onTurn={(step) => turner.current?.key(step)} />}
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
@@ -1240,7 +1245,7 @@ export function App(): JSX.Element {
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯. */}
       {says && !paused && !talking && <div className="focus-ask">{says}</div>}
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}
-      <button className="focus-more tap" type="button" aria-label="Show actions" data-on={focus && page && !closed ? '' : undefined} data-news={(game || roomy !== page?.id) && turn && turn.is !== 'idle' ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={call}><i><Ellipsis /></i></button>
+      <button className="focus-more tap" type="button" aria-label="Show actions" data-on={focus && page && !closed ? '' : undefined} data-news={((game || roomy !== page?.id) && turn && turn.is !== 'idle') || (spoken && !withHermes && ais?.some((a) => a.noticed)) ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={call}><i><Ellipsis /></i></button>
       {paused && page && <Pause title={titleParts(page.title).name} under={Boolean(camera && lensNow)} onCamera={lensNow ? () => setCamera('held') : undefined} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); turner.current?.again(); }} onLeave={() => setFocused(null)} />}
       {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
@@ -1249,7 +1254,7 @@ export function App(): JSX.Element {
         onBack={cameLast?.made!.version && cameLast.page === page.id ? async (a, again) => { const at = await api.bringBack(page.id, { version: a.made!.version! - (again ? 0 : 1) }); if (at === null) { notify({ title: 'That did not go through' }); return false; } freshOn(page.id, at); return true; } : undefined}
         onConnect={connectAi} onCopied={copied} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} waiting={ofMine && <Waiting k={unkept ?? undefined} gone={undone?.page === page.id && undone.change.change !== unkept?.change ? undone.change : null} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} />} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
         onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={names} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
-    {saying && askPage && !mute && <AskLine page={askPage.id} title={askPage.title} own={ownPage} on={asks} ais={ais ?? []} to={aiNow} words={saying.words} onTo={(to) => setSaying({ to })} onSay={sayTo} onPass={async (a, to) => went(await api.askTo(a.id, to), to)} {...(asks && (asks.held || allOf(asks).length) ? { onPast: talkOf } : {})} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
+    {saying && askPage && !mute && <AskLine page={askPage.id} title={askPage.title} own={ownPage} on={asks} ais={ais ?? []} to={aiNow} words={saying.words} onTo={(to) => setSaying({ to })} onSay={sayTo} onPass={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} {...(asks && (asks.held || allOf(asks).length) ? { onPast: talkOf } : {})} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}

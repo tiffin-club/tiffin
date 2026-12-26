@@ -1,3 +1,4 @@
+import { SCREEN_PATHS } from '../../web/src/ais.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 
 /*
@@ -128,8 +129,9 @@ export const STAGE = `  function tell(m) { if (frame && frame.contentWindow) fra
  * other is asked, and their yes is given, with what the card had beside the page (link.ts pressKey). Of someone else's work there is
  * the chat alone. A view that takes this has `load` hand it what came, and says whether someone else's work may be made into theirs (`open`).
  */
-export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
-  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, drawn = '', presses = {}, drafts = {};
+export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
+  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
+  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, glance = 0, looks = '', drawn = '', presses = {}, drafts = {};
   base.id = 'foot'; base.tabIndex = -1; base.hidden = true; pill.hidden = true; faces.setAttribute('role', 'group'); faces.setAttribute('aria-label', 'Change it'); base.append(pill, faces);
   function footOf() { return page && (own() ? page.foot : open() ? { ais: [], fixes: [], is: 'idle' } : null); }
   function face(a) {
@@ -138,9 +140,12 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     return i;
   }
   function footNow(f) {
+    // Their page has just been looked at: how it stands is seen a moment, then gone.
+    if (f && f.look && f.look.is === 'passed' && looks === page.id) { clearTimeout(glance); glance = setTimeout(function () { glance = 0; footDraw(); }, 3200); }
+    looks = f && f.look && f.look.is === 'waiting' ? page.id : '';
     page.foot = f;
     // What waits for an AI, or is with one, is looked in on in the message too.
-    var busy = f && (f.is === 'waiting' || f.is === 'taken');
+    var busy = f && (f.is === 'waiting' || f.is === 'taken' || (f.look && f.look.is === 'waiting'));
     if (busy && !timer) keep(); else if (!busy && !inside && timer) rest();
     footDraw();
   }
@@ -151,7 +156,7 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     if (!on) return;
     if (base.parentNode !== stage) stage.append(base);
     if (form) sayDraw(f);
-    var is = JSON.stringify([page.id, f, was, fresh, kept, page.said]);
+    var is = JSON.stringify([page.id, f, was, fresh, kept, Boolean(glance), page.said]);
     if (is === drawn) return;
     drawn = is;
     var held = base.contains(document.activeElement) && !form && document.activeElement.getAttribute('aria-label');
@@ -160,8 +165,8 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
   }
   /** The one thing said over the row, with what can be done about it in one press. */
   function pillDraw(f) {
-    var text = kept ? 'Kept' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text);
-    pill.hidden = !text; pill.replaceChildren(); if (!text) return;
+    var text = kept ? 'Kept' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text), l = f.look && !was && !kept && (f.change || f.is === 'done' || fresh || (!text && (owed(f.look) || glance))) ? f.look : null, lines = el('div', 'lines');
+    pill.hidden = !text && !l; pill.replaceChildren(); if (pill.hidden) return;
     said.setAttribute('role', 'status');
     var way = function (label, does) { var b = press('', label, label, does); ways.append(b); return b; }, turnTo = was ? 'After' : 'Before';
     if (turns && f.before.picture) {
@@ -171,7 +176,7 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     } else if (turns) way(turnTo, flip);
     if (kept) { var y = el('i', 'yes'); y.append(mark('M5 12.5l4.5 4.5L19 7.5')); words.append(y); }
     else if (f.by && !was) { var m = face(f.by); if (f.has) m.setAttribute('data-has', f.has); words.append(m); }
-    words.append(said); pill.append(words);
+    if (text) lines.append(said); if (l) lines.append(looked(l)); words.append(lines); pill.append(words);
     if (!was && !kept) {
       if (f.here) way('Make it here', function () { said_(f.here); });
       else if (f.open) way('Open ' + f.by.say, function () { goOut(f.open).catch(function () {}); });
@@ -180,14 +185,22 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     if (f.change && !kept) way(was ? 'Undo' : 'Keep', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
     if (ways.children.length) pill.append(ways);
   }
+  /** Seen for as long as it is on, or as the page did not pass. */
+  function owed(l) { return l.is === 'waiting' || l.is === 'failed'; }
+  /** tiffin's look at their page, on each kind of screen: a broken outline until it has been played there, full once it plays, with a mark where something was found. */
+  function looked(l) {
+    var i = el('i', 'looked'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', l.says);
+    Object.keys(SCREENS).forEach(function (k) { var o = el('i'); o.setAttribute('data-has', l.on[k]); o.append(mark(SCREENS[k])); i.append(o); });
+    return i;
+  }
   function facesDraw(f) {
-    var next = who(f), word = pill.hidden;
+    var next = who(f), word = pill.hidden || !pill.querySelector('.words span');
     faces.replaceChildren.apply(faces, f.ais.length ? f.ais.map(function (a) { return one(a, Boolean(f.has && f.by && f.by.name === a.name), word && a === next); }) : [one(null, false, true)]);
   }
   /** One of them: whole where what is said reaches it by itself, and with what it has of this page. \`out\`: its mark is in the line, or in what is said over the row. */
   function one(a, out, word) {
-    var ring = el('i', 'ring'), b = press('ai', !a ? 'Change it' : word ? 'Change it, with ' + a.say : a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened'), a ? ring : '', function () { if (a) to = a.name; sayIn(); });
-    if (a) { if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); if (a.has) b.setAttribute('data-has', a.has); }
+    var ring = el('i', 'ring'), b = press('ai', !a ? 'Change it' : (word ? 'Change it, with ' + a.say : a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened')) + (a.noticed ? ', noticed: ' + a.noticed : ''), a ? ring : '', function () { if (a) to = a.name; sayIn(); });
+    if (a) { if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); b.toggleAttribute('data-noticed', Boolean(a.noticed)); if (a.has) b.setAttribute('data-has', a.has); }
     if (word) b.append(el('b', '', 'Change it'));
     return b;
   }
@@ -247,7 +260,10 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
   function sayDraw(f) {
     var a = who(f), hold = function (b) { b.onmousedown = function (e) { e.preventDefault(); }; return b; }, chip = function (w, does) { var b = hold(press('chip', w, el('span', '', w), does)); return b; };
     var is = JSON.stringify([a, f.ais, f.fixes]); if (strip.drawn === is) return; strip.drawn = is;
-    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a, false)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat((f.fixes || []).map(function (w) { return chip(w, function () { speak(w); }); })));
+    // What this one noticed itself, then what the look found, three in all.
+    var of = page.id, saw = a && a.noticed, offers = (saw ? [saw] : []).concat((f.fixes || []).filter(function (w) { return w !== saw; })).slice(0, 3), away = saw && chip('Hide', function () { act(of, { hide: a.name }).then(function (o) { if (o && o.foot !== undefined && page && page.id === of) footNow(o.foot); }); });
+    if (away) away.setAttribute('aria-label', 'Hide what ' + a.say + ' noticed');
+    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a, false)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat(offers.map(function (w) { var b = chip(w, function () { speak(w); }); b.toggleAttribute('data-noticed', w === saw); return b; }), saw ? [away] : []));
     var old = whom.querySelector('.face'); if (old) old.remove(); if (a) whom.prepend(face(a));
     field.placeholder = own() ? 'Change it' + (a ? ' with ' + a.say : '') : 'Change it, as your spin-off'; field.setAttribute('aria-label', 'Say what to change in ' + page.title + (own() ? '' : ', as your own spin-off') + (a ? ', to ' + a.say : ''));
   }
@@ -291,6 +307,13 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 @keyframes up{from{opacity:0;transform:translateY(12px)}}
 .words{flex:1 1 88px;min-width:88px;display:flex;align-items:center;gap:8px;padding:4px 12px}
 .words span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.lines{min-width:0;display:grid;gap:4px}
+.looked{display:flex;gap:8px}
+.looked>i{position:relative;display:grid}
+.looked svg{width:16px;height:16px;stroke-width:1.75;fill:currentColor;fill-opacity:.92}
+.looked [data-has=unchecked] svg{fill-opacity:0;stroke-dasharray:2.4 2.8;opacity:.6}
+.looked [data-has=fix] svg{fill-opacity:0}
+.looked [data-has=fix]::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#f0a63c}
 .ways{flex:none;margin-left:auto;display:flex}
 #foot .ways button{padding:0 12px}
 #foot .ways .yours{padding:0 20px;color:#1c1c1e}
@@ -323,6 +346,11 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 #foot .ai:has(b){padding:0 16px 0 8px}
 #foot .ai>b:first-child{padding-left:8px}
 .ai b{font-weight:500}
+.ai[data-noticed]:not([data-out])::after,.chip[data-noticed] span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ai[data-noticed]:not([data-out])::after{position:absolute;top:3px;left:3px}
+.ai[data-noticed]:not([data-hears],[data-out])::after{top:9px;left:9px}
+#foot .ai[data-noticed]:has(b)::after{top:5px;left:5px}
+.chip[data-noticed] span::before{display:inline-block;margin-right:8px;vertical-align:1px}
 .ai:has(b)::before{content:"";position:absolute;z-index:-1;inset:4px 0;border-radius:999px;${GLASS}}
 .ai:has(b) .ring{width:28px;height:28px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #stage #foot[data-saying]{inset:0;height:100%;justify-content:flex-end}

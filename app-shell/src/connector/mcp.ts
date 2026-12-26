@@ -1,5 +1,6 @@
 import { waitsFor } from '../page/confirm.js';
 import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others } from '../ask/asks.js';
+import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
@@ -333,6 +334,19 @@ const TOOLS = [
     annotations: { title: 'What they said to a work', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: 'notice_page',
+    description: 'Leave a mark on a page of the person\'s where you noticed something you would do better, once you have played it: they alone see it, on the page itself, with your mark and your words. Nothing of the page changes, and nothing is made of it until they press it and say it to you. Use it where they ask what you see in a page, or what you would change, and not in place of a change they asked for. One mark a page is yours, so leave the one that matters most: your next takes its place, and it goes when the page changes.',
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string', description: 'The page (pg_...), or the version of it you played (pg_...@3), so that nothing is left on one that has changed since' },
+      words: { type: 'string', maxLength: NOTICE_MAX, description: 'What you would do, short, as the person would say it to you: "Thursday is 1.9 m, not 2.9". One press says it, so nothing in it that is not to be made' },
+      x: { type: 'number', description: 'Where on the page, as it opens: px from the left of the screen you played it on. x, y, width and height go together; leave all four out where it is the whole page you mean' },
+      y: { type: 'number', description: 'px from the top of that screen' },
+      width: { type: 'number', description: 'That screen\'s width, in px, such as 390' },
+      height: { type: 'number', description: 'That screen\'s height, in px, such as 844' },
+    }, required: ['id', 'words'], additionalProperties: false },
+    annotations: { title: 'Mark what you noticed', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'copy_template',
     description: 'Make a template the person\'s own: a new page in their Mine with its html, files and data, private, which says where it came from. Call it once they chose one that find_in_lounge marks template, then make it theirs with get_page_source and update_page.',
     inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'The template\'s id, pg_...' } }, required: ['page'], additionalProperties: false },
@@ -503,7 +517,7 @@ const TOOLS = [
   {
     name: 'page_action',
     description: 'The card\'s own: keeps what the person did on their page.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' }, lounge: { type: 'boolean', description: 'In place of set: false keeps it in Mine, true sends it to the Lounge' }, keep: { type: 'string', maxLength: 20 }, undo: { type: 'string', maxLength: 20 }, ask: { type: 'string', maxLength: 2000 }, to: { type: 'string', maxLength: 120 }, press: { type: 'string', maxLength: 80, description: 'What the card was given for the person\'s own press. Nothing but the card has it.' } }, required: ['page'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' }, lounge: { type: 'boolean', description: 'In place of set: false keeps it in Mine, true sends it to the Lounge' }, keep: { type: 'string', maxLength: 20 }, undo: { type: 'string', maxLength: 20 }, ask: { type: 'string', maxLength: 2000 }, to: { type: 'string', maxLength: 120 }, hide: { type: 'string', maxLength: 120 }, press: { type: 'string', maxLength: 80, description: 'What the card was given for the person\'s own press. Nothing but the card has it.' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Keep what I did on my page', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
@@ -656,6 +670,14 @@ const ASK_SAID = {
   ENDED: 'That ask is over: it was made, or could not be. take_ask with no id lists what waits.',
   SHUT: 'Its maker no longer lets others make spin-offs of that work, so this one cannot be made. They are told, where they said it.',
 } as const;
+const NOTICE_SAID = {
+  NOT_FOUND: 'There is no such page of this person\'s.',
+  NOT_YOURS: 'A mark is left on a page of the person\'s own. Under someone else\'s work in the Lounge, comment_page says what would make it better.',
+  BAD_WORDS: `Say in words what you would do, in ${NOTICE_MAX} letters at most, as the person would say it to you.`,
+  BAD_POINT: 'x, y, width and height go together: a point on the screen you played the page on, and that screen\'s size, in px. Leave all four out where it is the whole page you mean.',
+  MOVED: 'Nothing was left: the page is not that version now. Play it as it is, and leave your mark where it still holds.',
+  PUT_AWAY: 'Nothing was left: they put your last mark on this page away. Leave none there until the page has changed.',
+} as const;
 const askSaid = (e: { error: keyof typeof ASK_SAID } | Others): string => (e.error === 'OTHERS'
   ? `They said this to ${quoted(e.to, 80)}, so it is that one's to make, and nothing was changed. If they want you to make it, they can say it to you in tiffin: take_ask with no id lists what waits for you.` : ASK_SAID[e.error]);
 /** The ask a page an app sends answers (src/ask/asks.ts), or why it cannot be sent as that. */
@@ -790,7 +812,7 @@ const COMMENT_SAID: Record<Exclude<SayError, 'NOT_FOUND'>, string> = {
 /** The argument that names a page, of every tool that acts on one page. */
 const PAGE_ARG: Record<string, string> = {
   update_page: 'id', set_page_data: 'id', list_page_versions: 'id', get_page_version: 'id', revert_page: 'id', get_page_source: 'id',
-  delete_page: 'id', restore_page: 'id', page_status: 'id', comment_page: 'id', read_comments: 'id', open_page: 'page', page_action: 'page',
+  delete_page: 'id', restore_page: 'id', page_status: 'id', notice_page: 'id', comment_page: 'id', read_comments: 'id', open_page: 'page', page_action: 'page',
 };
 /** A tool's arguments as this place reads them: a page made in the other place (src/page/place.ts) is named as nothing, so each tool answers as it does for an id that never was. */
 async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -974,7 +996,7 @@ const NEED: Record<string, Scope[]> = {
   delete_page: ['pages:trash'], restore_page: ['pages:trash'],
   list_datasets: ['datasets'], get_dataset: ['datasets'], create_dataset: ['datasets'], write_dataset_rows: ['datasets'], delete_dataset: ['datasets'],
   comment_page: ['comments'],
-  take_ask: ['pages:create', 'pages:edit'],
+  take_ask: ['pages:create', 'pages:edit'], notice_page: ['pages:create', 'pages:edit'],
 };
 const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edit': 'change pages', 'pages:trash': 'move pages to the Trash', datasets: 'keep data for pages', journal: 'read or draft the journal', comments: 'comment under their name' };
 
@@ -1143,6 +1165,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
         if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === true ? () => startWait(env.DB!, who, origin) : null));
+        if (name === 'notice_page') {
+          if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
+          const n = await leaveNotice({ ...env, DB: env.DB!, R2: env.R2 }, who.person, app, args);
+          return ok(m.id, 'error' in n ? text(NOTICE_SAID[n.error], true) : text(`Your mark is on ${quoted(n.title, 80)} (${n.page}), where they see it as it plays. Nothing of the page has changed. Where they want it, they say it to you there, and it comes to you as an ask (take_ask); or they tell you here.`));
+        }
         if (name === 'copy_template') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);

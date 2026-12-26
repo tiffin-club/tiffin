@@ -127,6 +127,46 @@ describe('a page that sounds, on an iPhone with the switch on', () => {
     expect(c.paused).toBe(false);
   });
 
+  // Owner 12-26: voice and background sound are on by default. A song a browser refused before a touch waited for a second play() nobody sent.
+  describe('its own <audio> and <video>, refused before a touch', () => {
+    const songs = (opts: { autoplay?: object[] } = {}) => {
+      const f = frame(), log: string[] = []; let touched = false;
+      class Media { loop = false; muted = false; paused = true; ended = false; autoplay = false; played = { length: 0 }; constructor(public name: string, o: object = {}) { Object.assign(this, o); }
+        play(): Promise<void> { if (!touched) return Promise.reject(Object.assign(new Error('no gesture'), { name: 'NotAllowedError' })); if (this.name === 'missing') return Promise.reject(Object.assign(new Error('no file'), { name: 'NotSupportedError' })); this.paused = false; this.played.length = 1; log.push(this.name); return Promise.resolve(); }
+        pause(): void { this.paused = true; } }
+      const w = Object.assign(new EventTarget(), { document: f.doc, navigator: {}, parent: { postMessage: () => {} }, tiffinOnStage: true as boolean | undefined, HTMLMediaElement: Media, setTimeout, clearTimeout });
+      const own = (opts.autoplay ?? []).map((o, i) => new Media('autoplay' + i, { autoplay: true, ...o }));
+      Object.assign(f.doc, { querySelectorAll: () => own });
+      new Function('window', SOUND_CLIENT)(w);
+      const tap = async (then?: () => void): Promise<void> => { touched = true; for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) w.dispatchEvent(new Event(k)); then?.(); await new Promise((r) => setTimeout(r, 200)); };
+      return { w, Media, own, log, tap };
+    };
+    it('begin with the first tap: one that says autoplay, and one its script had asked for', async () => {
+      const { Media, log, tap } = songs({ autoplay: [{}] }), rain = new Media('rain', { loop: true });
+      await expect(rain.play()).rejects.toThrow('no gesture');
+      expect(log).toEqual([]); await tap(); expect(log.sort()).toEqual(['autoplay0', 'rain']);
+      await tap(); expect(log).toHaveLength(2);
+    });
+    it('and stay as the page has them where it muted or stopped one, or its own handler answered the tap', async () => {
+      const { Media, own, log, tap } = songs({ autoplay: [{}, { muted: true }] }), bed = new Media('bed', { loop: true }), sw = new Media('switch', { loop: true });
+      for (const m of [bed, sw]) await m.play().catch(() => {});
+      own[0]!.pause(); bed.pause();
+      await tap(() => { void (sw.paused ? sw.play() : sw.pause()); });
+      expect(log).toEqual(['switch']); expect(sw.paused).toBe(false);
+    });
+    it('of the short ones asked for before it, only the last is still wanted; what loops all is', async () => {
+      const { Media, log, tap } = songs();
+      for (const [n, loop] of [['wind', true], ['clap 1', false], ['clap 2', false], ['rain', true]] as const) await new Media(n, { loop }).play().catch(() => {});
+      await tap(); expect(log.sort()).toEqual(['clap 2', 'rain', 'wind']);
+    });
+    it('not off the stage; and a file that is not there is still the page\'s own error, never tried again', async () => {
+      const { w, Media, log, tap } = songs(), rain = new Media('rain', { loop: true });
+      await rain.play().catch(() => {}); w.tiffinOnStage = false; await tap(); expect(log).toEqual([]);
+      w.tiffinOnStage = true; await tap(); expect(log).toEqual(['rain']);
+      await expect(new Media('missing').play()).rejects.toThrow('no file'); await tap(); expect(log).toEqual(['rain']);
+    });
+  });
+
   it('is put into every played page, at the top of its head, ahead of the page\'s own scripts', () => {
     expect(withSound('<!doctype html><html><head><script>new AudioContext()</script></head></html>')).toBe(`<!doctype html><html><head><script>${SOUND_CLIENT}</script><script>new AudioContext()</script></head></html>`);
     expect(withSound('<p>bare</p>')).toBe(`<script>${SOUND_CLIENT}</script><p>bare</p>`);

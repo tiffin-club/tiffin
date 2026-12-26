@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/worker.js';
 import { publishPage, updatePage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
-import { askCheck, checkPage, checksDue, DUE_TICK_MS, fixesOf, RETRY_MS } from '../src/page/checks.js';
+import { askCheck, checkPage, checksDue, DUE_TICK_MS, HOLD_MS, lookOn, RETRY_MS } from '../src/page/checks.js';
 import { d1 } from './d1.js';
 
 /* The looks kept pages wait for (src/page/checks.ts): one row a page, played by the queue or the clock, whichever comes. */
@@ -70,16 +70,35 @@ describe('a page that waits for its look', () => {
   it('keeps what was found by its code, for its maker to say in a word', async () => {
     const w = world(), id = await w.page(), still = await w.page('Still');
     await checkPage(w.env(box({ errors: ['x is not defined'] })), id);
-    expect(await fixesOf(w.db, id)).toEqual(['LOOK']);
+    expect((await lookOn(w.db, id)).fixes).toEqual(['LOOK', 'THROWS']);
     // Its first screen stood still and showed no picture: it plays, and that is found of it.
     await checkPage(w.env(box({ see: { p2: 'A' } })), still);
-    expect([w.row(still)!.state, await fixesOf(w.db, still)]).toEqual(['passed', ['POSTER']]);
+    expect([w.row(still)!.state, (await lookOn(w.db, still)).fixes]).toEqual(['passed', ['POSTER']]);
     // Of a change they are not shown yet, or that did not pass, nothing is said; of one that waits for their word, what was found of it is.
-    const now = (sql: string) => { w.raw.prepare(`UPDATE page_checks SET ${sql} WHERE page_id = ?`).run(still); return fixesOf(w.db, still); };
-    expect([await now("next = 'n1'"), await now('yours = 1'), await now("state = 'failed'"), await now("next = NULL, yours = 0")]).toEqual([[], ['POSTER'], [], ['POSTER']]);
+    const now = (sql: string) => { w.raw.prepare(`UPDATE page_checks SET ${sql} WHERE page_id = ?`).run(still); return lookOn(w.db, still).then((l) => l.fixes); };
+    expect([await now("next = 'n1'"), await now('yours = 1'), await now("state = 'failed'"), await now("next = NULL, yours = 0")]).toEqual([undefined, ['POSTER'], undefined, ['POSTER']]);
     // Changed since, it is another page: what was found of the one before is not said of it.
     await askCheck(w.db, still);
-    expect(await fixesOf(w.db, still)).toEqual([]);
+    expect((await lookOn(w.db, still)).fixes).toBeUndefined();
+  });
+
+  it('is told screen by screen to its maker, and holds nothing back', async () => {
+    const w = world(), id = await w.page(), kind = (verdict: string, ...codes: string[]) => ({ verdict, screens: [], fixes: codes.map((code) => ({ code })) });
+    const now = (state: string, devices: object | null, more = 'next = NULL') => { w.raw.prepare(`UPDATE page_checks SET state = ?, found = ?, next_at = ?, ${more} WHERE page_id = ?`).run(state, devices && JSON.stringify({ says: [], codes: [], devices }), Date.now(), id); return lookOn(w.db, id); };
+    const none = { phone: 'unchecked', tablet: 'unchecked', web: 'unchecked' };
+    // On: nothing is known of any screen, and none is said to be.
+    expect(await now('waiting', null)).toEqual({ look: { is: 'waiting', on: none } });
+    // A try that is far off is not on.
+    expect(await lookOn(w.db, id, Date.now() - HOLD_MS - 1)).toEqual({});
+    // In: each kind of screen by what was found there, and that to be said. What only an agent has use for is no mark on it.
+    expect(await now('passed', { phone: kind('fix', 'STILL', 'SLOW_FRAME'), tablet: kind('ok'), web: kind('fix', 'WIDE_COLUMN') })).toEqual({ fixes: ['WIDE_COLUMN'], look: { is: 'passed', on: { phone: 'ok', tablet: 'ok', web: 'fix' } } });
+    expect((await now('failed', { phone: kind('fix', 'H_OVERFLOW'), tablet: kind('unchecked'), web: kind('unchecked') })).look).toEqual({ is: 'failed', on: { ...none, phone: 'fix' } });
+    // Nothing could play it: nothing is said of a screen.
+    expect(await now('stuck', null)).toEqual({});
+    // Of a change of it: that it is looked at, then how it stands once it is what they are shown; one that did not pass is not.
+    const ok = { phone: kind('ok'), tablet: kind('ok'), web: kind('ok') };
+    expect((await now('waiting', null, "next = 'n1', yours = 1")).look?.is).toBe('waiting'); expect((await now('passed', ok)).look?.is).toBe('passed');
+    w.raw.prepare("UPDATE page_checks SET next = 'n1', yours = 1, state = 'failed' WHERE page_id = ?").run(id); expect(await lookOn(w.db, id)).toEqual({});
   });
 
   it('is tried again, each time later, counted once in its maker\'s day, then stands as stuck', async () => {

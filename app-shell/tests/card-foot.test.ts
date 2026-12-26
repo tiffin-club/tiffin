@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Foot } from '../src/connector/foot.js';
 import { mcp } from '../src/connector/mcp.js';
 import { rowOf } from '../src/page/bundle.js';
+import { askCheck } from '../src/page/checks.js';
 import { pressed, pressKey } from '../src/page/link.js';
 import { shareCopy } from '../src/page/copy.js';
 import { d1 } from './d1.js';
@@ -99,6 +100,29 @@ describe('the foot of a page in a chat', () => {
     expect(came).toMatchObject({ is: 'done', text: 'It is night', by: { name: 'Aside' }, change: expect.stringMatching(/^[a-f0-9]{20}$/) });
     const kept = (await w.ai('page_action', { page: id, keep: came.change, press })).structuredContent!.foot!;
     for (const foot of [kept, (await w.card(id)).foot!, (await w.card(id, {}, 'ChatGPT')).foot!]) expect([foot.is, foot.text, foot.by, foot.has, foot.change]).toEqual(['idle', undefined, undefined, undefined, undefined]);
+  });
+  it('has tiffin’s look at the page, screen by screen and in words, while it is on and once it is in', async () => {
+    const w = await world(), id = await w.put('Paper boats');
+    expect((await w.card(id)).foot!.look).toBeUndefined();
+    await askCheck(w.db, id);
+    expect((await w.card(id)).foot!.look).toEqual({ is: 'waiting', on: { phone: 'unchecked', tablet: 'unchecked', web: 'unchecked' }, says: 'Not looked at yet on a phone, a tablet and a computer' });
+    const kind = (verdict: string, ...codes: string[]) => ({ verdict, screens: [], fixes: codes.map((code) => ({ code })) });
+    w.raw.prepare("UPDATE page_checks SET state = 'passed', found = ? WHERE page_id = ?").run(JSON.stringify({ says: [], codes: [], devices: { phone: kind('ok'), tablet: kind('ok'), web: kind('fix', 'WIDE_COLUMN') } }), id);
+    const { foot } = await w.card(id);
+    expect([foot!.look!.on.web, foot!.look!.says, foot!.fixes]).toEqual(['fix', 'Plays on a phone and a tablet. Something to mend on a computer', ['Fill the width on a computer']]);
+  });
+});
+
+describe('what an AI noticed', () => {
+  const saw = (f: Foot): (string | undefined)[] => f.ais.map((a) => a.noticed);
+  it('is on that AI’s face with the words of what it would do, until they are said, or put away by the person', async () => {
+    const w = await world(), id = await w.put('Paper boats');
+    await w.ai('notice_page', { id, words: 'Bigger numbers', x: 195, y: 190, width: 390, height: 844 }); await w.ai('notice_page', { id, words: 'Show the wind too' }, 'Aside');
+    const { foot, press } = await w.card(id, {}, 'ChatGPT'); expect(saw(foot!)).toEqual(['Bigger numbers', undefined, 'Show the wind too']);
+    // An AI cannot put one away for them.
+    expect((await w.ai('page_action', { page: id, hide: 'Claude' }, 'ChatGPT')).structuredContent).toEqual({ error: 'PRESS' }); expect(saw((await w.card(id)).foot!)[0]).toBe('Bigger numbers');
+    expect(saw((await w.ai('page_action', { page: id, hide: 'Aside', press }, 'ChatGPT')).structuredContent!.foot!)).toEqual(['Bigger numbers', undefined, undefined]);
+    expect(saw((await w.ai('page_action', { page: id, ask: 'Bigger numbers', to: 'Claude', press }, 'ChatGPT')).structuredContent!.foot!)).toEqual([undefined, undefined, undefined]);
   });
 });
 

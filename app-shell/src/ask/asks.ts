@@ -4,7 +4,7 @@ import { originalOf } from '../page/copy.js';
 import { playing } from '../page/line.js';
 import { privateFaults } from '../make/private.js';
 import { canSee, filesAt, linkOpens, type LinkEnv } from '../page/link.js';
-import { fixesOf } from '../page/checks.js';
+import { lookOn, type Looked } from '../page/checks.js';
 import { changeOf, nextOf, shownOf, uponOf } from '../page/next.js';
 import { waitsFor, type Kept } from '../page/confirm.js';
 import { openTo } from '../page/remix.js';
@@ -15,6 +15,7 @@ import { oneLine } from '../page/changes.js';
 import { NEED, tellAsk } from '../connector/events.js';
 import { connected } from '../connector/oauth.js';
 import { latest } from '../page/versions.js';
+import { noticedOn, putNotice, type Noticed } from './notice.js';
 
 /*
  * An ask (CONTEXT.md): what a person says to a work while it plays, kept until an AI of theirs takes it, and what came of it.
@@ -173,7 +174,7 @@ const handsAt = async (db: D1Database, page: string): Promise<{ v: number; app: 
   (await db.prepare("SELECT v, substr(by, 5) AS app FROM (SELECT version AS v, by, LAG(by) OVER (ORDER BY version) AS was FROM page_versions WHERE page_id = ? AND by LIKE 'app:%') WHERE was IS NOT by ORDER BY v").bind(page).all<{ v: number; app: string }>()).results;
 
 /** The asks of a work, for whoever it plays for: the person's own, said to it or that it came of, newest first; who else is at it now; and what others made of it and showed its maker. */
-export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept; /** Of their own page: whose hands it has been in, and what tiffin's last look at it found (checks.ts), by code. */ hands?: { v: number; app: string }[]; fixes?: string[] }> {
+export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept; /** Of their own page: whose hands it has been in, and tiffin's last look at it (checks.ts lookOn). */ hands?: { v: number; app: string }[]; fixes?: string[]; look?: Looked; /** And what their AIs noticed in it (notice.ts). */ noticed?: Noticed[] }> {
   if (!asker) return { may: Boolean(await openTo(env, '', page, key)), mine: [], beside: [], shown: [] };
   const id = await originalOf(env.DB, page);
   const [may, mine, beside, shown, own] = await Promise.all([
@@ -184,8 +185,8 @@ export async function asksOn(env: Env, page: string, asker: string | null, key: 
     sentTo(env, asker, id),
     rowOf(env.DB, id, placeOf(env)).then(async (p) => {
       if (p?.made_by !== asker) return {};
-      const [held, hands, fixes] = await Promise.all([waitsFor(env, p), handsAt(env.DB, id), fixesOf(env.DB, id)]);
-      return { ...(held ? { held } : {}), ...(hands.length ? { hands } : {}), ...(fixes.length ? { fixes } : {}) };
+      const [held, hands, looked, noticed] = await Promise.all([waitsFor(env, p), handsAt(env.DB, id), lookOn(env.DB, id, now), noticedOn(env, p)]);
+      return { ...(held ? { held } : {}), ...(hands.length ? { hands } : {}), ...looked, ...(noticed.length ? { noticed } : {}) };
     }),
   ]);
   const rows = mine.results.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
@@ -319,13 +320,13 @@ export async function tellOf(env: Env, person: string, a: Ask, get: Get = fetch,
 }
 
 const REFUSED = { NOT_FOUND: 404, BAD_WORDS: 400, ASK_LIMIT: 429, NOT_CONNECTED: 409, TAKEN: 409 } as const;
-/** The asks of the page on stage: read and said at /api/pages/{id}/asks; said to another, let go, seen, shown, taken back or put away at /api/asks/{id}/...; all that is open, what came unseen, and what others showed them, at /api/asks. */
+/** The asks of the page on stage: read and said at /api/pages/{id}/asks, with what their AIs noticed in it, put away at /api/pages/{id}/noticed; said to another, let go, seen, shown, taken back or put away at /api/asks/{id}/...; all that is open, what came unseen, and what others showed them, at /api/asks. */
 export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap?: (ms: number) => Promise<void>): Promise<Response | null> {
   const url = new URL(request.url), k = url.searchParams.get('k');
-  const page = /^\/api\/pages\/(pg_[a-z0-9]+)\/asks$/.exec(url.pathname)?.[1], one = /^\/api\/asks\/(ak_[a-z0-9]{12})\/(to|stop|seen|show|unshow|hide)$/.exec(url.pathname), all = url.pathname === '/api/asks';
+  const [, page, what] = /^\/api\/pages\/(pg_[a-z0-9]+)\/(asks|noticed)$/.exec(url.pathname) ?? [], one = /^\/api\/asks\/(ak_[a-z0-9]{12})\/(to|stop|seen|show|unshow|hide)$/.exec(url.pathname), all = url.pathname === '/api/asks';
   if ((!page && !one && !all) || !env.DB || !env.R2) return null;
   const at = { ...env, DB: env.DB, R2: env.R2 }, write = request.method === 'POST';
-  if (all ? request.method !== 'GET' : !write && (one || request.method !== 'GET')) return json({ error: 'NOT_FOUND' }, 404);
+  if (all ? request.method !== 'GET' : !write && (one || what === 'noticed' || request.method !== 'GET')) return json({ error: 'NOT_FOUND' }, 404);
   if (write && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown } | null;
   if (all) { const [mine, shown] = p ? await Promise.all([toldOf(at, p.id), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
@@ -344,6 +345,7 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   }
   if (write) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
+    if (what === 'noticed') return await putNotice(env.DB, p.id, page!, (await sent())?.to) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
     const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to);
     if ('error' in out) return json(out, REFUSED[out.error]);
     await tellOf(at, p.id, out.ask, get, nap);

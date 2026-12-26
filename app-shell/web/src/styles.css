@@ -252,6 +252,16 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:not([data-back]) .ask-bar[data-is='idle'] .ask-on:has(span)::before { inset: 4px 0; }
 :root[data-light-page] .app:not([data-back]) .ask-bar[data-is='idle'] { color: #1c1c1e; }
 .app[data-back] .ask-bar[data-is='idle'] span { color: var(--t2); font-size: var(--fs-4); font-weight: 400; white-space: nowrap; display: block; text-overflow: ellipsis; }
+/* tiffin's look at it, under what changed, or at the end of the line where nothing is said yet: broken where it has not been, full where it plays, open with a mark where something was found. */
+.ask-words { min-width: 0; display: grid; gap: 4px; font-style: normal; }
+.ask-bar .ask-words:has(.ask-look) span { -webkit-line-clamp: 1; }
+.ask-look { flex: none; display: flex; gap: 8px; }
+.ask-on > .ask-look { margin-left: auto; padding-right: 8px; }
+.ask-look > i { position: relative; display: grid; }
+.ask-look svg { width: 16px; height: 16px; stroke-width: 1.75; fill: currentColor; fill-opacity: .92; transition: opacity 180ms var(--ease); }
+.ask-look [data-has='unchecked'] svg { fill-opacity: 0; stroke-dasharray: 2.4 2.8; opacity: .6; }
+.ask-look [data-has='fix'] svg { fill-opacity: 0; }
+.ask-look [data-has='fix']::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
 /* The page as it was, small and round: pressed, it is on the stage, and the ring round it is whole. */
 .ask-bar .ask-was { flex: none; padding: 0 4px; }
 .ask-was i:first-child { width: 36px; height: 36px; border-radius: var(--r-full); overflow: hidden; outline: 1px solid rgba(255, 255, 255, .4); outline-offset: -1px; transition: scale 200ms var(--ease); }
@@ -280,6 +290,20 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ai[data-hears]:not([data-has]) > i::after, .ask-mark[data-hears]::after { border-color: var(--ok); background: var(--ok); }
 .ai .ask-face svg { width: 18px; height: 18px; }
 .ai:not([data-hears]) .ask-face { transform: rotate(-12deg) scale(.88); }
+/* What an AI noticed: its pin on the work set back, a finger's there too; a full dot on its face, across from how it is reached, and before its words on the line. */
+.pins { position: absolute; z-index: 41; inset: 0; overflow: hidden; pointer-events: none; }
+.pin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; color: #fff; scale: calc(1 / var(--back-s, 1)); pointer-events: auto; touch-action: manipulation; animation: fade 240ms var(--ease) backwards; }
+.pin > i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); background: #1c1c1e; box-shadow: 0 0 0 2px #fff, 0 1px 2px 2px rgba(0, 0, 0, .24); font-style: normal; transition: transform 160ms var(--ease); }
+.pin:active > i { transform: scale(.96); }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible > i { outline: 2px solid var(--accent); outline-offset: 4px; }
+.pin .ask-face svg { width: 16px; height: 16px; }
+.pin .ask-face[data-letter] { background: none; color: #fff; }
+.app[data-saying] .pin { pointer-events: none; }
+:is(.ai[data-noticed] > i, .ask-mark[data-noticed])::before, .saying-chip[data-noticed] span::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-full); background: currentColor; }
+:is(.ai[data-noticed] > i, .ask-mark[data-noticed])::before { position: absolute; top: -3px; left: -3px; }
+.ai[data-noticed]:not([data-hears]) > i::before { top: 3px; left: 3px; }
+.saying-chip[data-noticed] span::before { display: inline-block; margin-right: 8px; vertical-align: 1px; }
 .ask-face, .st-talk img.ask-face, .ask-bar img.ask-face { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; }
 .ask-face svg { width: 16px; height: 16px; }
 /* Over the work a letter stands on the ink of its place, whatever the app's look is. */
@@ -314,7 +338,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-line label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .saying-line label button i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--t1); color: var(--on-t1); }
 .saying-line label button:disabled { opacity: .4; }
-@media (prefers-reduced-motion: reduce) { .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pin, .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }
 .focus-more[data-news] i::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
@@ -479,6 +503,8 @@ html[data-posture='compact'] .app:has(.curtain[data-meet]) .scene { visibility: 
  */
 html[data-posture='medium'] .curtain, html[data-posture='expanded'] .curtain { left: auto; right: 12px; top: calc(var(--safe-top) + 8px); width: calc(var(--panel) - 20px); --out: calc(var(--safe-top) + 16px); }
 html[data-posture='medium'] .curtain-body, html[data-posture='expanded'] .curtain-body { padding: 4px 0 12px; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px); box-sizing: border-box; border-radius: var(--r-l); box-shadow: 0 8px 32px rgba(0, 0, 0, .18); }
+/* Folded away it stands just over the screen's edge: its shade would fall on the work. */
+.curtain[data-state='closed'] .curtain-body { box-shadow: none; }
 html[data-posture='medium'] .canopy, html[data-posture='expanded'] .canopy { display: none; }
 /* Folded, it is gone: the header's button opens it (owner 12-22: the agents are not the main thing here), and its own ✕, at its head, folds it. No grip: there is nothing to pull. */
 html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display: none; }

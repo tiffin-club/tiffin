@@ -109,4 +109,7 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
     expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) :is\(\.focus-exit, \.focus-more\)\[data-on\]:not\(:hover, :focus-visible\) \{ opacity: var\(--faint-mark\); \}/);
     expect(css).not.toMatch(/\.app\[data-chrome='off'\][^{}]*\.focus-exit[^{}]*\{[^}]*pointer-events: none/);
   });
+  it('lets no shade of the curtain fall on the work while it is folded away', () => {
+    expect(css).toMatch(/\.curtain\[data-state='closed'\] \.curtain-body \{ box-shadow: none; \}/);
+  });
 });

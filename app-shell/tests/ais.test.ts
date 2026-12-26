@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, fixesOf, handAt, passTo, turnOf, wayOf, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, fixesOf, handAt, lookSays, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
+import { AXIS } from '../src/make/devices.js';
+import { ADVICE } from '../src/page/checks.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
 
 /* The AIs at the foot of a work that plays (web/src/ais.ts): each state is one tiffin knows, and the one thing said over them. */
@@ -51,6 +53,8 @@ describe('what can be said in one press', () => {
     const f = fixesOf(on({ fixes: ['POSTER', 'TEXT_WALL', 'LEANS_LEFT', 'WORD_BROKEN'] })); expect(f).toHaveLength(3);
     expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion' })] }))).toEqual([]);
     expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion', state: 'done' })] }))).toHaveLength(1);
+    // Two codes of one thing are said once.
+    expect(fixesOf(on({ fixes: ['H_OVERFLOW', 'OFF_SCREEN'] }))).toEqual(['Make it fit every screen']);
   });
   it('is the way to the AI that waits to be opened, and none where the words reach it by themselves', () => {
     const ais = aisOf(APPS, null);
@@ -82,5 +86,45 @@ describe('the one thing said over them', () => {
   });
   it('is who else is at the work where there is nothing of theirs, and nothing where there is nobody', () => {
     expect(turnOf(on({ beside: [{ name: 'Ana', picture: '', app: 'Claude', since: T, maker: 0 }] }), none, null).is).toBe('beside'); expect(turnOf(on(), none, null).is).toBe('idle');
+  });
+});
+
+describe('tiffin’s look at their page, in words', () => {
+  it('says where it plays, where something was found, and where it has not been', () => {
+    expect(lookSays({ is: 'passed', on: { phone: 'ok', tablet: 'ok', web: 'ok' } })).toBe('Plays on a phone, a tablet and a computer');
+    expect(lookSays({ is: 'passed', on: { phone: 'ok', tablet: 'unchecked', web: 'fix' } })).toBe('Plays on a phone. Something to mend on a computer. Not looked at yet on a tablet');
+  });
+  // A code nobody gave a word is found and never said (src/make/devices.ts); what is only advice is not theirs to mend.
+  it('has a word for all that a look can find of a page', () => {
+    for (const code of [...Object.keys(AXIS), 'THROWS', 'VOID', 'DEAD_TOUCH']) if (!ADVICE.includes(code)) expect(fixesOf(on({ fixes: [code] })), code).toHaveLength(1);
+  });
+});
+
+describe('what an AI noticed', () => {
+  const n = (app: string, words = 'Bigger numbers', at?: { x: number; y: number; w: number; h: number }) => ({ app, words, ...(at ? { at } : {}) }), AT = { x: 195, y: 190, w: 390, h: 844 };
+  const seen = (x: Partial<AsksOn>): (string | undefined)[] => aisOf(APPS, on(x), T).flatMap((a) => (a.noticed ? [a.name] : []));
+  it('is on the AI that left it, while that one is here and nothing they said is about it', () => {
+    const noticed = [n('Claude'), n('Aside', 'Warmer'), n('Grok')];
+    expect(seen({ noticed })).toEqual(['Claude', 'Aside']);
+    expect(seen({ noticed, mine: [ask({ for: 'Claude', words: 'Slower' })] })).toEqual(['Aside']);
+    // Said to another in the same words.
+    expect(seen({ noticed, mine: [ask({ state: 'taken', app: 'ChatGPT', words: 'Warmer', heard: T })] })).toEqual(['Claude']);
+    expect(seen({ noticed, mine: [ask({ state: 'failed', for: 'Claude' })] })).toEqual(['Claude', 'Aside']);
+  });
+  it('is one press from being said, before what the look found, and not twice', () => {
+    const o = on({ fixes: ['WORD_BROKEN', 'LEANS_LEFT', 'POSTER'] }), a: Ai = { name: 'Claude', hears: false, noticed: n('Claude') };
+    expect(offers(o, a, '')).toEqual(['Bigger numbers', 'Mend the words cut in two', 'Fill the empty strip on the right']);
+    expect(offers(o, a, 'Bigger numbers')).toEqual(['Mend the words cut in two', 'Fill the empty strip on the right', 'Give it a picture, and motion']);
+    expect(offers(o, { ...a, noticed: n('Claude', 'Mend the words cut in two') }, '')).toHaveLength(3); expect(offers(null, undefined, '')).toEqual([]);
+  });
+  it('stands on the work where it was seen, on a stage near the size of that screen and nowhere else', () => {
+    const ais: Ai[] = [{ name: 'Claude', hears: false, noticed: n('Claude', 'Bigger numbers', AT) }, { name: 'Aside', hears: false, noticed: n('Aside') }], at = (w: number, h: number) => pinsOf(ais, { w, h }).map((p) => [p.app, p.x, p.y]);
+    expect(at(390, 844)).toEqual([['Claude', 195, 190]]); expect(at(430, 932)).toEqual([['Claude', 215, 210]]);
+    expect(at(375, 667)).toEqual([]); expect(at(1440, 900)).toEqual([]);
+  });
+  it('is whole at an edge, and beside another at the same point', () => {
+    const pin = (name: string, x: number, y: number): Ai => ({ name, hears: false, noticed: n(name, name, { ...AT, x, y }) }), at = (...ais: Ai[]) => pinsOf(ais, { w: 390, h: 844 }).map((p) => [p.x, p.y]);
+    expect(at(pin('Claude', 0, 0), pin('Aside', 390, 300))).toEqual([[28, 28], [362, 300]]);
+    expect(at(pin('Claude', 195, 190), pin('ChatGPT', 200, 196), pin('Aside', 195, 190))).toEqual([[195, 190], [139, 196], [251, 190]]);
   });
 });
