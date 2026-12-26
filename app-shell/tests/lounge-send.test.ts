@@ -21,6 +21,9 @@ describe('a work sent to the Lounge', () => {
     expect(sentSays({ lounge: 'no', says: ['The first screen stays empty on a phone'] }, 'Tides')).toEqual({ title: 'It did not go up', line: 'The first screen stays empty on a phone' });
     expect(sentSays({ lounge: 'no' }, 'Tides')).toEqual({ title: 'It did not go up', line: 'Tides' });
   });
+  it('on its way by itself, it is told over no work that plays, nor over the one a link is about to open', () => {
+    expect(web('App.tsx')).toMatch(/const watching = Boolean\(focus \|\| wanted\.current\);\n  useEffect\(\(\) => \{\n    if \(watching\) return;/);
+  });
   it('and no notice asks a question', () => {
     expect(web('App.tsx')).not.toMatch(/As it was, until you press Keep|Keep in Mine\?|Going to the Lounge', line/);
     expect(web('Notice.tsx')).not.toMatch(/\bask\b|onSend|notice-turn/);

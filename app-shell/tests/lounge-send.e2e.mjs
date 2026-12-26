@@ -36,6 +36,10 @@ try {
     const own = await put(p, WEEK, work(WEEK, '#6B2E2E', '#F4EBDD')); passed(own); sql(`INSERT INTO lounge_auto (page_id, state, due_at, kinds, at) VALUES ('${own}', 'asks', NULL, '[\\"name\\"]', 1);`);
     await p.app.goto(BASE + '/'); await until(() => p.app.locator('.app').count(), 'the app'); await p.app.waitForTimeout(1500); await p.shot('2-opened'); await quiet('the app opened, nothing is asked of what stays in Mine');
     await p.play(own); await p.back(); await rail(/^Kept in Mine/).click(); await quiet('sent from there, nothing is asked'); check(await inLounge(own), `${at}: one press, and it is in the Lounge`);
+    // On its way there by itself, and opened by its link: it is told once they are done watching, not over the work.
+    const goes = await put(p, `${HARBOUR} at noon`, work(`${HARBOUR} at noon`, '#C9712B', '#F4EBDD')); passed(goes); sql(`INSERT INTO lounge_auto (page_id, state, due_at, kinds, at) VALUES ('${goes}', 'goes', ${Date.now() + 600_000}, '[]', 1);`);
+    await p.app.goto(`${BASE}/?p=${goes}`); await p.app.locator('.focus-exit').waitFor({ timeout: 12_000 }); await p.shot('3-by-its-link'); await quiet('opened by its link, a work on its way there plays with nothing over it');
+    await p.app.locator('.focus-exit').click(); await p.app.locator('.notice', { hasText: 'Going to the Lounge' }).waitFor({ timeout: 6000 }); check(true, `${at}: it is told as they come away from it, with what stops it`); await p.shot('4-told');
   }
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw ' + [...ana.errors, ...ben.errors].join('; '));
 } finally { await done(); }
