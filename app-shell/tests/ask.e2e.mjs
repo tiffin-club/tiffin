@@ -22,17 +22,17 @@ try {
   await ana.line.fill('Make the sea'); await ana.shot('1-line'); await ana.app.keyboard.press('Escape'); await ana.over.waitFor({ state: 'detached' }); check(!(await ana.app.locator('.pause').count()), 'one Escape puts the line away, and the work plays on');
   await ana.open(); check(await ana.line.inputValue() === 'Make the sea', 'and what she had begun is there when she comes back to it'); await ana.app.mouse.click(195, 300); await ana.over.waitFor({ state: 'detached' }); check(true, 'a press on the work puts it away too');
   await ana.say('Make the sea warmer, like evening');
-  check(await ana.says() === 'Waiting for your AI' && await ana.app.getByRole('button', { name: 'Connect your AI' }).first().isVisible(), 'with no AI connected her words are kept, and it says what they wait for'); await ana.shot('2-kept');
+  check(await ana.says() === 'No AI connected yet' && await ana.app.getByRole('button', { name: 'Connect your AI' }).first().isVisible(), 'with no AI connected her words are kept, and it says that nobody has them'); await ana.shot('2-kept');
   check((await ana.stage()).name === 'Paper boats', 'the page plays on under it');
   connect(ana); connect(ben);
-  await ana.play(boats); await ana.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ana.onWork() === 0, 'come back to, a dot on the ⋯ tells of them, and nothing over the work'); await ana.back(); await until(async () => await ana.says() === 'Waiting for Claude', 'her words, still there, and whom they wait for'); await ana.shot('3-waits');
+  await ana.play(boats); await ana.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ana.onWork() === 0, 'come back to, a dot on the ⋯ tells of them, and nothing over the work'); await ana.back(); await until(async () => await ana.says() === 'Not with Claude yet', 'her words, still there, and that Claude has not got them'); await ana.shot('3-waits');
   await ana.past(); const give = ana.app.locator('.ask-hands a'); await give.waitFor({ timeout: 6000 });
   const href = decodeURIComponent(await give.getAttribute('href')); await ana.shot('4-hands');
   check(/^https:\/\/claude\.ai\/new\?q=Take ask ak_[a-z0-9]{12} from tiffin: "Make the sea warmer, like evening"$/.test(href), 'connected, it is one press from her words in that AI: ' + href);
 
   // ---- Another of hers, to whose chat tiffin knows no way: named all the same, and first, for it called last.
   sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_3', 'Aside', '[]', 0); INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT 'her-aside', 'refresh', id, 'c_3', ${Date.now() + 3_600_000} FROM people WHERE email = '${ana.email}'; INSERT INTO app_steps (person_id, app_id, origin, step, at) SELECT id, 'c_3', '${BASE}', 'done', ${Date.now()} FROM people WHERE email = '${ana.email}'`);
-  await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await ana.talk.getByText('Waiting for Aside or Claude').waitFor({ timeout: 6000 });
+  await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await ana.talk.getByText('Not with an AI yet', { exact: true }).waitFor({ timeout: 6000 });
   const aside = ana.app.locator('.ask-hands > *').first(); check(await aside.textContent() === 'Copy for Aside' && (await aside.boundingBox()).height >= 44, 'the AIs of hers are named, the one she used last first'); await ana.shot('4-named');
   await aside.click(); await ana.app.getByText('Copied. Paste it in Aside').waitFor(); check(await ana.app.evaluate(() => navigator.clipboard.readText()) === `Take ask ${/ak_[a-z0-9]{12}/.exec(href)[0]} from tiffin: "Make the sea warmer, like evening"`, 'one press, and her words are ready to be pasted there');
   sql(`DELETE FROM app_tokens WHERE app_id = 'c_3'`);
@@ -122,7 +122,7 @@ try {
   await ana.ai('take_ask', { id: ships.id }); await ana.ai('take_ask', { id: ships.id, cannot: 'The port has no open list' });
   await until(async () => await ana.says() === 'The port has no open list', 'why it did not come'); check(true, 'what could not be made says why, where it was asked'); await ana.shot('11-failed');
   await ana.press(); check(await ana.line.inputValue() === 'Real ships from the port\'s own list', 'and its words are one press from being said again');
-  await ana.line.fill('Slower waves'); await ana.app.keyboard.press('Enter'); await until(async () => /^Waiting for/.test(await ana.says()), 'said'); await ana.past(); await ana.app.getByRole('button', { name: 'Stop: Slower waves' }).click();
+  await ana.line.fill('Slower waves'); await ana.app.keyboard.press('Enter'); await until(async () => /^Not with /.test(await ana.says()), 'said'); await ana.past(); await ana.app.getByRole('button', { name: 'Stop: Slower waves' }).click();
   await until(async () => (await ana.talk.textContent()).includes('Stopped'), 'let go'); await ana.shot('12-stopped'); await ana.quit();
   check(/stopped/i.test(await ana.ai('take_ask', { id: (await ana.j(`/api/pages/${harbour}/asks`)).mine[0].id })), 'let go, no AI takes it');
 
@@ -144,7 +144,7 @@ try {
   await cy.goto(`${BASE}/?p=${harbour}`); await cy.locator('.focus-more[data-on]').click({ timeout: 12_000 }); await cy.locator('.focus-ask button').first().click({ timeout: 12_000 }); await cy.getByRole('textbox', { name: /^Say what to change/ }).fill('Fog, at first light'); await cy.keyboard.press('Enter');
   await cy.getByRole('button', { name: 'Continue as a test person' }).waitFor({ timeout: 6000 }); check(true, 'signed out, their words lead to signing in');
   await as('/auth/test', {}); await as('/api/age', { year: 1990 }); await as('/api/join', {}); await cy.goto(BASE + '/');
-  await cy.locator('.focus-ask').getByText('Waiting for your AI').first().waitFor({ timeout: 12_000 }); const fog = (await cy.evaluate(async (p) => (await fetch(p)).json(), `/api/pages/${harbour}/asks`)).mine; check(fog.length === 1 && fog[0].words === 'Fog, at first light', 'and are there with the work once they are in, not to be said again'); await cyCtx.close();
+  await cy.locator('.focus-ask').getByText('No AI connected yet').first().waitFor({ timeout: 12_000 }); const fog = (await cy.evaluate(async (p) => (await fetch(p)).json(), `/api/pages/${harbour}/asks`)).mine; check(fog.length === 1 && fog[0].words === 'Fog, at first light', 'and are there with the work once they are in, not to be said again'); await cyCtx.close();
 
   // ---- A work its maker keeps to himself has nothing to press.
   const shut = await put(ben, 'Glass garden', work('Glass garden', '#20402E', '#EAF5EC')); sql(`UPDATE pages SET lounge_at = ${Date.now()} WHERE id = '${shut}'`);

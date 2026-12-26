@@ -18,9 +18,9 @@ describe('who is at the foot of the work', () => {
   it('says one hears them only where what they say reaches it by itself', () => {
     expect(aisOf(APPS, null).map((a) => a.hears)).toEqual([false, false, true, false]);
   });
-  it('says one was asked till it takes it, that it is on it till it goes quiet, and nothing of what is over', () => {
+  it('says one was asked only once it was sent it, till it takes it, that it is on it till it goes quiet, and nothing of what is over', () => {
     const has = (a: Partial<Ask>, now = T + 1000) => aisOf(APPS, on({ mine: [ask(a)] }), now).filter((x) => x.has).map((x) => [x.name, x.has]);
-    expect(has({ for: 'Claude' })).toEqual([['Claude', 'asked']]);
+    expect(has({ for: 'Claude' })).toEqual([]); expect(has({ for: 'ChatGPT' })).toEqual([['ChatGPT', 'asked']]);
     expect(has({ told: { app: 'ChatGPT', at: T } })).toEqual([['ChatGPT', 'asked']]);
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T })).toEqual([['Claude Code', 'on']]);
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T }, T + QUIET_MS + 1000)).toEqual([]);

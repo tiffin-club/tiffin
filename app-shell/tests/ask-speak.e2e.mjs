@@ -22,7 +22,7 @@ try {
   const long = await app.evaluate(() => { const p = document.querySelector('.saying-line p'), l = p.closest('label').getBoundingClientRect(); return { all: p.scrollWidth <= p.clientWidth && p.scrollHeight <= p.clientHeight, foot: Math.round(innerHeight - l.bottom), tall: l.height }; });
   check(long.all && long.tall > 60, 'all that is heard is in sight, on as many lines as it takes: ' + JSON.stringify(long)); await ana.shot('4-long');
   heard('committed', 'and let the boats go slower.'); await until(() => app.locator('.saying button[data-rests]').count(), 'the ring'); await app.waitForTimeout(700); await ana.shot('5-quiet');
-  await ana.over.waitFor({ state: 'detached', timeout: 6000 }); await until(async () => await ana.says() === 'Waiting for Claude', 'how it stands');
+  await ana.over.waitFor({ state: 'detached', timeout: 6000 }); await until(async () => await ana.says() === 'Not with Claude yet', 'how it stands');
   check((await said())[0] === 'Make the sea warmer, like evening and let the boats go slower.', 'gone quiet, it goes, with no other press'); await until(() => scribe.given === 1 && !scribe.open, 'the hearing given back'); check(true, 'the microphone is let go'); await ana.shot('6-said');
 
   // ---- From the work set back, in one press; and written on, where it was not what they meant.

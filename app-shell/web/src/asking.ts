@@ -46,13 +46,23 @@ export const madeByOf = (a: Ask): string | undefined => runsOn(a.model, a.thinki
 export const cameOf = (a: Ask): string => a.said ?? 'Changed';
 /** What came back from the one it was shown to. */
 export const backLine = (a: Ask): string => (!a.to?.shown ? '' : a.to.liked ? `${a.to.name} likes it` : a.to.seen ? `${a.to.name} has seen it` : `Shown to ${a.to.name}`);
-/** Whom it waits for: the AIs they have connected (handsOf), by name, the one that called last first. */
-const forOf = (ais: readonly string[]): string => (!ais.length ? 'your AI' : ais.length < 3 ? ais.join(' or ') : `${ais[0]} or ${ais.length - 1} more`);
+/** An AI they have connected, and whether what they say reaches it by itself. */
+export interface Hears { name: string; hears?: boolean }
+/**
+ * Where an open ask is, as far as tiffin saw: with none of them yet; asked, sent to one or in the moment before; on, that one is at it;
+ * quiet, no word from the one that has it. An AI that does not hear by itself has it only once it calls for it, whatever the person has
+ * said to it by then. `ais`: null until they are read.
+ */
+export function standOf(a: Ask, ais: readonly Hears[] | null = null, now = Date.now()): 'unsent' | 'asked' | 'on' | 'quiet' {
+  if (a.state !== 'waiting') return isQuiet(a, now) ? 'quiet' : 'on';
+  if (a.told) return now - a.told.at < TOLD_MS ? 'asked' : 'quiet';
+  return now - a.at < TOLD_MS && ais?.some((x) => x.hears && (!a.for || nameOf(x.name) === nameOf(a.for))) ? 'asked' : 'unsent';
+}
 /** An ask in one line. */
-export function lineOf(a: Ask, ais: readonly string[] = [], now = Date.now()): string {
-  const app = a.app ? nameOf(a.app) : 'Your AI';
+export function lineOf(a: Ask, ais: readonly Hears[] | null = null, now = Date.now()): string {
+  const app = a.app ? nameOf(a.app) : 'Your AI', to = a.told?.app ?? a.for ?? (ais?.length === 1 ? ais[0]!.name : undefined), is = standOf(a, ais, now);
   switch (a.state) {
-    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : `Waiting for ${a.for ? nameOf(a.for) : forOf(ais)}`;
+    case 'waiting': return a.told ? `${is === 'asked' ? 'Sent to' : 'No answer from'} ${nameOf(a.told.app)}` : is === 'asked' ? `Sending to ${to ? nameOf(to) : 'your AI'}` : to ? `Not with ${nameOf(to)} yet` : ais && !ais.length ? 'No AI connected yet' : 'Not with an AI yet';
     case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${(a.model && modelName(a.model)) || app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
@@ -74,18 +84,19 @@ export const heldLine = (a: Ask): string => (a.made?.check === 'yours' ? 'Yours 
 /** What the person's AI is told, whole: they said it already, here. All that waits goes at once. */
 export const handed = (asks: readonly Ask[]): string => `Take ask ${asks.map((a) => `${a.id} from tiffin: "${a.words}"`).join(', then ask ')}`;
 /** One of theirs that can be handed an ask, and the way to its chat where tiffin knows one. */
-export interface Hand { name: string; link?: AgentLink }
+export interface Hand extends Hears { link?: AgentLink }
 /** The way to it with the ask: its chat opened with the words in it, or the words copied where its address takes none, or where none is known. */
 export function handTo({ link: app }: Hand, a: readonly Ask[]): { open: string | null; copy: string | null } {
   const q = encodeURIComponent(handed(a));
   return !app ? { open: null, copy: handed(a) } : app.id === 'claude' ? { open: `https://claude.ai/new?q=${q}`, copy: null } : app.id === 'chatgpt' ? { open: `https://chatgpt.com/?q=${q}`, copy: null } : { open: app.chat, copy: handed(a) };
 }
 /** The AIs the person has connected, each once: the one that called last first, then in the order they came. */
-export function handsOf(apps: readonly { name: string; live: boolean; at?: number }[]): Hand[] {
+export function handsOf(apps: readonly { name: string; live: boolean; hears?: 'on' | 'can'; at?: number }[]): Hand[] {
   const hands: Hand[] = [];
   for (const x of apps.filter((y) => y.live && !/^google$/i.test(y.name.trim())).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
     const link = AGENT_LINKS.find((l) => l.seen.test(x.name)), name = link?.name ?? x.name;
-    if (!hands.some((h) => h.name === name)) hands.push(link ? { name, link } : { name });
+    const same = hands.find((h) => h.name === name), hears = x.hears === 'on';
+    if (same) { if (hears) same.hears = true; } else hands.push({ name, ...(link ? { link } : {}), ...(hears ? { hears } : {}) });
   }
   return hands;
 }

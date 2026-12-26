@@ -256,7 +256,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 @keyframes turn-in { from { opacity: 0; transform: translateY(12px); } }
 .ask-bar :is(button, a, p) { position: relative; isolation: isolate; min-width: 44px; height: 44px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: inherit; text-align: left; text-decoration: none; touch-action: manipulation; }
 .ask-bar :is(.ask-on, p) { flex: 1; min-width: 0; }
-.ask-bar span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.ask-bar span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .ask-bar .ask-way { flex: none; justify-content: center; padding: 0 12px; white-space: nowrap; }
 .ask-bar .ask-way svg { width: 18px; height: 18px; }
 /* Nothing said yet, the work set back: the mark of the AI the words go to, and what they would do. */
@@ -286,6 +286,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-mark { position: relative; flex: none; }
 .ask-mark[data-has]::after, .ask-mark[data-hears]::after, .ai > i::after { content: ''; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 8px; height: 8px; border-radius: var(--r-full); border: 1.5px solid currentColor; }
 :is(.ask-mark, .ai)[data-has='asked']::after, .ai[data-has='asked'] > i::after { border-color: #f0a63c; background: none; }
+.ask-mark[data-has='unsent']::after { content: none; }
 .ask-mark[data-has='on']::after, .ai[data-has='on'] > i::after { border-color: #f0a63c; background: #f0a63c; }
 /* Their yes to a change they alone see yet: the one press here that puts something up, and the one that is filled. */
 .ask-bar button.ask-keep { padding: 0 20px; color: #1c1c1e; }

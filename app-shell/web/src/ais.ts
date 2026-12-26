@@ -1,6 +1,6 @@
 import { AGENT_LINKS } from './agents.js';
 import { nameOf } from './madeby.js';
-import { allOf, handTo, isOpen, isQuiet, nowOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept, type Look, type Noticed } from './asking.js';
+import { allOf, handTo, isOpen, nowOf, standOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept, type Look, type Noticed } from './asking.js';
 
 /*
  * The AIs a person has connected, at the foot of the work that plays (AskLine.tsx): who is there, whom the next words go to, and what is
@@ -8,13 +8,14 @@ import { allOf, handTo, isOpen, isQuiet, nowOf, TOLD_MS, toHand, type Ask, type 
  * it. DOM-free.
  */
 export interface App { name: string; live: boolean; may?: string[]; hears?: 'on' | 'can'; at?: number }
-export interface Ai { /** The name it connected with, which an ask is said to. */ name: string; /** What is said to it reaches it by itself. */ hears: boolean; /** Of what they said to this work: it has yet to take it, or it is on it. */ has?: 'asked' | 'on'; /** What it noticed in this page, for as long as nothing they said is about that. */ noticed?: Noticed }
+export interface Ai { /** The name it connected with, which an ask is said to. */ name: string; /** What is said to it reaches it by itself. */ hears: boolean; /** Of what they said to this work: it was sent it and has yet to take it, or it is on it. */ has?: 'asked' | 'on'; /** What it noticed in this page, for as long as nothing they said is about that. */ noticed?: Noticed }
 
 const rank = (name: string): number => { const i = AGENT_LINKS.findIndex((l) => l.seen.test(name)); return i < 0 ? AGENT_LINKS.length : i; };
 /** Those that may make or change a page, always in the one order: what they do shows on their mark, never by their place. */
 export function aisOf(apps: readonly App[], on: AsksOn | null, now = Date.now()): Ai[] {
   const open = on?.mine.filter(isOpen) ?? [];
-  const has = (name: string): Ai['has'] => (open.some((a) => a.state === 'taken' && a.app === name && !isQuiet(a, now)) ? 'on' : open.some((a) => a.state === 'waiting' && (a.told?.app ?? a.for) === name) ? 'asked' : undefined);
+  const stands = (is: 'on' | 'asked', name: string): boolean => open.some((a) => (a.app ?? a.told?.app ?? a.for) === name && standOf(a, apps.map((x) => ({ name: x.name, hears: x.hears === 'on' })), now) === is);
+  const has = (name: string): Ai['has'] => (stands('on', name) ? 'on' : stands('asked', name) ? 'asked' : undefined);
   const noticed = (name: string): Noticed | undefined => on?.noticed?.find((n) => n.app === name && !open.some((a) => a.words === n.words || (a.app ?? a.told?.app ?? a.for) === name));
   return apps.filter((x) => x.live && !/^google$/i.test(x.name.trim()) && (!x.may || x.may.some((s) => s === 'pages:create' || s === 'pages:edit')))
     .map((x): Ai => { const h = has(x.name), n = noticed(x.name); return { name: x.name, hears: x.hears === 'on', ...(h ? { has: h } : {}), ...(n ? { noticed: n } : {}) }; }).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));

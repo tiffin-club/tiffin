@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, standOf, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -11,13 +11,13 @@ const none: AsksOn = { may: true, mine: [], beside: [], shown: [] };
 
 describe('an ask in one line', () => {
   it('names an app only once that app has it, and says when it has gone quiet', () => {
-    expect(lineOf(ask())).toBe('Waiting for your AI');
-    // Whose turn it is, by name, where any is connected.
-    expect(lineOf(ask(), ['Aside'])).toBe('Waiting for Aside');
-    expect(lineOf(ask(), ['Aside', 'Claude'])).toBe('Waiting for Aside or Claude');
-    expect(lineOf(ask(), ['Aside', 'Claude', 'Grok'])).toBe('Waiting for Aside or 2 more');
+    expect(lineOf(ask(), [], T)).toBe('No AI connected yet');
+    // Kept here, and with nobody: that is what it says, and never that one is waited for, nor that there is none before they are read.
+    expect([lineOf(ask()), lineOf(ask({ for: 'Aside' }))]).toEqual(['Not with an AI yet', 'Not with Aside yet']); expect(standOf(ask({ for: 'ChatGPT' }), null, T)).toBe('unsent');
+    expect(lineOf(ask(), [{ name: 'Aside' }], T)).toBe('Not with Aside yet');
+    expect(lineOf(ask(), [{ name: 'Aside' }, { name: 'Claude' }], T)).toBe('Not with an AI yet');
     const taken = ask({ state: 'taken', app: 'Claude', taken: T, heard: T });
-    expect(lineOf(taken, ['Aside'], T + 60_000)).toBe('Claude is on it');
+    expect(lineOf(taken, [{ name: 'Aside' }], T + 60_000)).toBe('Claude is on it');
     // By the model it said it is, where it said one.
     expect(lineOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' }, [], T + 60_000)).toBe('Claude Opus 5.6 is on it'); expect(madeByOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' })).toBe('Claude Opus 5.6 · Medium'); expect(madeByOf(taken)).toBe('Claude');
     expect(lineOf(taken, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
@@ -25,12 +25,20 @@ describe('an ask in one line', () => {
   });
   it('says an app was sent it, which is not that it is on it, and hands it over again where that app does not take it', () => {
     const told = ask({ told: { app: 'ChatGPT', at: T } });
-    expect(lineOf(told)).toBe('Sent to ChatGPT');
+    expect(lineOf(told, [], T + 1000)).toBe('Sent to ChatGPT'); expect(lineOf(told, [], T + TOLD_MS)).toBe('No answer from ChatGPT');
     expect(toHand([told, ask({ id: 'b' }), ask({ id: 'c', state: 'taken', app: 'Claude', heard: T })], T + 1000).map((a) => a.id)).toEqual(['b']);
     expect(toHand([told], T + TOLD_MS)).toEqual([told]);
   });
-  it('waits for the one it was said to by name, whoever else is connected', () => {
-    expect(lineOf(ask({ for: 'Aside' }), ['Claude', 'Aside'], T)).toBe('Waiting for Aside'); expect(lineOf(ask({ for: 'Aside' }), [], T)).toBe('Waiting for Aside');
+  it('was sent to nobody where the one it was said to does not hear by itself, whoever else does', () => {
+    const ais = [{ name: 'ChatGPT', hears: true }, { name: 'Aside' }];
+    expect(lineOf(ask({ for: 'Aside' }), ais, T)).toBe('Not with Aside yet'); expect(lineOf(ask({ for: 'Aside' }), [], T)).toBe('Not with Aside yet');
+    // One that hears gets it in a moment; where it did not, that is said too.
+    expect(lineOf(ask({ for: 'ChatGPT' }), ais, T)).toBe('Sending to ChatGPT'); expect(lineOf(ask({ for: 'ChatGPT' }), ais, T + TOLD_MS)).toBe('Not with ChatGPT yet');
+  });
+  it('stands in one of four ways, the same wherever it shows', () => {
+    const ais = [{ name: 'ChatGPT', hears: true }, { name: 'Claude' }], told = { app: 'ChatGPT', at: T }, on = ask({ state: 'taken', app: 'Claude', heard: T });
+    expect([ask({ for: 'Claude' }), ask({ for: 'ChatGPT' }), ask({ told }), on].map((a) => standOf(a, ais, T + 1000))).toEqual(['unsent', 'asked', 'asked', 'on']);
+    expect([ask({ for: 'ChatGPT' }), ask({ told }), on].map((a) => standOf(a, ais, T + QUIET_MS + 1000))).toEqual(['unsent', 'quiet', 'quiet']);
   });
   it('says what changed, or why it did not, in the words of the app that did it', () => {
     expect(lineOf(ask({ state: 'done', app: 'Claude', said: 'The sea at dusk' }))).toBe('The sea at dusk');

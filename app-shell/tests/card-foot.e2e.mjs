@@ -49,7 +49,7 @@ try {
         if (name === 'open_page') { const beside = { _meta: { 'tiffin/press': press } }; return a.was ? { structuredContent: page('was', DAY, '', { foot: undefined }), ...beside } : { structuredContent: a.have === at.stamp ? { same: at.stamp, foot: at.foot } : at, ...beside }; }
         // What the card was given has run out once.
         if (a.press !== 'new') { press = 'new'; return { structuredContent: { error: 'PRESS' } }; }
-        if (a.ask) { asks++; at = { ...at, foot: foot({ ais: AIS.map((x) => (x.name === a.to ? { ...x, has: 'asked' } : x)), is: 'waiting', text: 'Waiting for ChatGPT', by: gpt, has: 'asked', open: 'https://chatgpt.com/?q=x' }) }; return { structuredContent: { foot: at.foot } }; }
+        if (a.ask) { asks++; at = { ...at, foot: foot({ ais: AIS.map((x) => (x.name === a.to ? { ...x, has: 'asked' } : x)), is: 'waiting', text: 'Sent to ChatGPT', by: gpt, has: 'asked', open: 'https://chatgpt.com/?q=x' }) }; return { structuredContent: { foot: at.foot } }; }
         at = { ...at, version: 2, foot: foot({ before: { at: 1, picture: PIC, by: claude } }) }; return { structuredContent: { foot: at.foot, kept: true } };
       } };
       const c = await opened(now, { before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine, private.' }), v = c.view;
@@ -71,7 +71,7 @@ try {
       await v.locator('#foot input').pressSequentially('ight');
       same(await v.locator('#foot input').evaluate((i) => [i.value, i === document.activeElement]), ['Make it night', true], 'what they were typing');
       await v.locator('#foot input').press('Enter');
-      await until('asked', async () => (await said(v)) === 'Waiting for ChatGPT');
+      await until('asked', async () => (await said(v)) === 'Sent to ChatGPT');
       same([asks, c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), await v.locator('#foot .saying').count(), (await c.said('ui/message')).length], [1, [['Make it night', 'ChatGPT'], ['Make it night', 'ChatGPT']], 0, 0], 'said once, to the one they chose');
       await fits(v, 'waiting'); await shot(c, 'waiting');
       // Back in the message it is looked in on still.
@@ -132,6 +132,13 @@ try {
       await v.locator('.strip .ai').nth(2).tap(); same(await chips(), ['Show the wind too', 'Make the title readable on a phone', 'Hide'], 'and by the other');
       await button(v, 'Show the wind too').tap(); await until('said', async () => c.asked.some((a) => a.ask)); same(c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), [['Show the wind too', 'Aside']], 'to the one that noticed it');
       await v.locator('.faces button').first().tap(); await button(v, 'Hide what Claude noticed').tap(); await until('hidden', async () => (await chips()).join() === 'Make the title readable on a phone'); same(c.asked.filter((a) => a.hide).map((a) => a.hide), ['Claude'], 'put away once');
+      await c.ctx.close();
+    })(),
+    (async () => {
+      // Said to one that nothing reaches by itself: it is not with it yet, with its words to copy, and its mark is there once, with no ring that says it was asked.
+      const at = page('day', DAY, 'd.1', { foot: foot({ is: 'waiting', text: 'Not with Aside yet', by: aside, has: 'unsent', copy: 'Take ask ak_1 from tiffin: "Warmer"' }) }), c = await opened({ answers: () => ({ structuredContent: at }) }, {}, { width: 390, height: 844 }), v = c.view;
+      await until('not with it', async () => (await said(v)) === 'Not with Aside yet'); await fits(v, 'the way to it'); await shot(c, 'unsent');
+      same([await button(v, 'Copy for Aside').isVisible(), await v.locator('.words .face').evaluate((f) => getComputedStyle(f, '::after').content), await v.locator('.faces .ai[data-out]').evaluateAll((b) => b.map((x) => x.title)), await v.locator('.faces .face').count()], [true, 'none', ['Aside'], 2], 'one mark for it, and the way to it');
       await c.ctx.close();
     })(),
     (async () => {

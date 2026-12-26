@@ -1,6 +1,6 @@
 import { aiFor, aisOf, fixesOf, handAt, lookSays, turnOf, wayOf } from '../../web/src/ais.js';
 import { markFor } from '../../web/src/agents.js';
-import { handed, isQuiet, lineOf, type Look } from '../../web/src/asking.js';
+import { handed, isOpen, lineOf, standOf, type Look } from '../../web/src/asking.js';
 import { nameOf } from '../../web/src/madeby.js';
 import { askOf, asksOn, tellOf } from '../ask/asks.js';
 import { putNotice } from '../ask/notice.js';
@@ -27,7 +27,8 @@ export interface Foot {
   to: string | null;
   fixes: string[];
   is: 'idle' | 'waiting' | 'taken' | 'done' | 'failed' | 'held';
-  text?: string; by?: Face; has?: 'asked' | 'on' | 'quiet';
+  /** `has`: where what they said is (asking.ts standOf), which the AI's mark over the row shows. */
+  text?: string; by?: Face; has?: 'unsent' | 'asked' | 'on' | 'quiet';
   /** Where it waits for an AI: the way to that AI, or the words for the one here. */
   open?: string; copy?: string; here?: string;
   /** The change that waits for their word, by its name. */
@@ -45,14 +46,14 @@ export async function footOf(env: Env, person: string, page: { id: string; link_
   const on = { ...all, beside: [], shown: [] }, ais = aisOf(apps, on), now = turnOf(on, new Set(), null);
   // What is done and up is told by the card it came to, once (view.ts `fresh`): one opened later has nothing to say of it.
   const { is, ask: a, held: k } = now.is === 'done' && !now.held ? { is: 'idle', ask: null, held: null } : now;
-  const app = a?.app ?? a?.told?.app ?? a?.for ?? k?.app, way = a?.state === 'waiting' && (a.for ?? chat.app) === chat.app ? { here: handed([a]) } : a ? wayOf(a, ais) : null;
+  const stands = a && isOpen(a) ? standOf(a, ais) : null, app = a?.app ?? a?.told?.app ?? a?.for ?? k?.app, way = a?.state === 'waiting' && (a.for ?? chat.app) === chat.app ? { here: handed([a]) } : a ? wayOf(a, ais) : null;
   const at = k ? k.before : a ? (a.state === 'done' && a.made?.page === page.id ? a.made.before : undefined) : ((await latest(env.DB, page.id))?.version ?? 1) - 1;
   const key = typeof at === 'number' ? await pictureKey(env, page, at) : null, hand = handAt(on, at);
   return {
     ais: ais.map((x) => ({ ...faceOf(x.name), ...(x.hears || x.name === chat.app ? { hears: true as const } : {}), ...(x.has ? { has: x.has } : {}), ...(x.name === chat.app ? { here: true as const } : {}), ...(x.noticed ? { noticed: x.noticed.words } : {}) })),
     to: aiFor(ais, apps, on), fixes: fixesOf(on), is: is as Foot['is'],
-    ...(a ? { text: lineOf(a, ais.map((x) => nameOf(x.name))) } : k ? { text: k.said ?? 'Changed' } : {}), ...(app ? { by: faceOf(app) } : {}),
-    ...(a?.state === 'waiting' ? { has: 'asked' as const } : a?.state === 'taken' ? { has: isQuiet(a) ? 'quiet' as const : 'on' as const } : {}),
+    ...(a ? { text: lineOf(a, ais) } : k ? { text: k.said ?? 'Changed' } : {}), ...(app ? { by: faceOf(app) } : {}),
+    ...(stands ? { has: stands } : {}),
     ...(way && 'here' in way ? way : { ...(way?.open ? { open: way.open } : {}), ...(way?.copy ? { copy: way.copy } : {}) }),
     ...(k ? { change: k.change } : {}), ...(on.look ? { look: { ...on.look, says: lookSays(on.look) } } : {}),
     ...(at ? { before: { at, ...(key ? { picture: `${chat.origin}/mcp/picture/${page.id}/${at}/${key}` } : {}), ...(hand ? { by: faceOf(hand) } : {}) } } : {}),

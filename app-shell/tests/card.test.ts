@@ -67,7 +67,7 @@ describe('a private page, opened in the chat that made it', () => {
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
     // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(41);
+    expect(listed).toHaveLength(45);
     // Each view is one script put together of shared pieces (view.ts): no piece says a name that another has said.
     for (const r of listed) {
       const js = /<script>([\s\S]*)<\/script>/.exec((((await w.call(me, 'resources/read', { uri: r.uri })).result!.contents) as { text: string }[])[0]!.text)![1]!;
