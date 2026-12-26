@@ -21,4 +21,9 @@ describe('the curtain shows the dial of agents', () => {
     expect(c).toMatch(/pos\.current \+= dt \* \.028/);
     expect(c).toMatch(/prefers-reduced-motion: reduce/);
   });
+  it('keeps the dot of a connected app at its mark, whatever the size of the mark', () => {
+    const css = read('styles.css');
+    for (const s of ['on', 'stale']) expect(css).toMatch(new RegExp(`\\.mcp-icon\\[data-${s}='true'\\]::after \\{[^}]*right: calc\\(50% - var\\(--mark\\)[^}]*top: calc\\(50% - var\\(--mark\\)`));
+    expect(css).toMatch(/\.mcp-app > svg \{ width: var\(--mark\); height: var\(--mark\); \}/);
+  });
 });
