@@ -822,9 +822,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const line = args.made_from === undefined ? null : await joinsLine({ ...env, DB: env.DB!, R2: env.R2 }, person, String(args.id ?? '').trim(), typeof args.made_from === 'string' ? args.made_from.trim() : args.made_from);
     if (line && 'error' in line) return text(SAID[line.error]!, true);
     if (line && Object.keys(args).every((k) => ['id', 'made_from', 'change_description', 'model', 'thinking'].includes(k))) {
-      await line.keep(typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
+      const reads = await line.keep(typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
       const id = String(args.id).trim();
-      return text(line.from ? `${id} was made from ${line.from.id}${line.from.version === null ? '' : `@${line.from.version}`}: they stand in one line in tiffin. Nothing else of it is changed.` : `${id} stands on its own again. Nothing else of it is changed.`);
+      return text(line.from ? `${id} was made from ${line.from.id}${line.from.version === null ? '' : `@${line.from.version}`}: they stand in one line in tiffin.${reads ? ` What is different reads "${quoted(reads, 200)}" there: where that is not it, send it again with change_description.` : ''} Nothing else of it is changed.` : `${id} stands on its own again. Nothing else of it is changed.`);
     }
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
     const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) : '';
