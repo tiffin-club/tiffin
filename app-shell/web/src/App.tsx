@@ -762,7 +762,7 @@ export function App(): JSX.Element {
     const was = earlier === a.id, before = a.made!.before;
     return !before ? null : { of: a.id, was, go: () => { setEarlier(was ? null : a.id); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : before); } };
   })();
-  const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ms: 10_000, onTap: () => void openAsk(a) }));
+  const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) }));
   const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending ? 'waits' : ''), ais = useMemo(() => (apps ? handsOf(apps).map((h) => h.name) : []), [apps]);
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;

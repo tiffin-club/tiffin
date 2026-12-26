@@ -40,7 +40,7 @@ try {
 
   // ---- She learns that he saw it, and that he likes it.
   await rail(ben, 'Like');
-  await ana.app.goto(BASE + '/'); await ana.app.getByText('Ben likes it', { exact: true }).last().waitFor({ timeout: 12_000 }); await ana.shot('r4-liked'); check(true, 'she is told that he likes it');
+  await ana.app.goto(BASE + '/'); await ana.app.getByText('Ben likes it', { exact: true }).last().waitFor({ timeout: 12_000 }); await ana.shot('r4-liked'); check(await ana.app.evaluate(() => /assets\/front\.jpg/.test(document.querySelector('.notice .swatch')?.style.background ?? '')), 'she is told that he likes it, with the picture of what she made');
   await ana.app.locator('.tabs').getByRole('button', { name: /^Mine/ }).click(); await ana.app.locator('.mshelves .cover', { hasText: 'Spin-off · Today' }).first().waitFor({ timeout: 6000 }); await ana.app.waitForTimeout(700); await ana.shot('r4-mine'); check(true, 'and Mine says which of hers is a spin-off');
 
   // ---- He answers on hers, in the same way, and shows it back.
