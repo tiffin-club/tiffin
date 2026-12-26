@@ -169,8 +169,10 @@ page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
 
 **Sound**:
-A page's own: its recordings, sent as its files, or what it makes with Web Audio, from the person's first tap on
-(src/play/sound.ts keeps it heard with an iPhone's silent switch on). The app itself is silent (owner 2026-12-16,
+A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
+tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
+(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). A connected agent is told so
+(SOUND_ON, src/sound/catalog.ts) and a silent page is named to it (src/make/reads.ts); nothing refuses one. The app itself is silent (owner 2026-12-16,
 tests/sound-off.test.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
 unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
 window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work

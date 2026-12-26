@@ -1,3 +1,5 @@
+import { SOUND_ON } from '../sound/catalog.js';
+
 /*
  * Where a page's sound can come from, as find_capabilities tells it (kind sound, 2026-12-22): plain facts from a fixed
  * list, no model, no fetch, and no advice on what to play. An agent that was offered nothing drew every sound with an
@@ -30,7 +32,8 @@ export const INSTRUMENTS: readonly Instrument[] = [
 ];
 
 export const SOUNDS = {
-  how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. An iPhone gives sound from the person\'s first tap, and tiffin keeps it heard with the silent switch on. Music or a sound you make with a tool in your own session goes up the same way.',
+  on_by_default: SOUND_ON,
+  how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. Music, a voice or a sound you make with a tool in your own session goes up the same way.',
   instruments: {
     library: 'Versilian Community Sample Library: 183 instruments and ways of playing them, recorded note by note', license: 'CC0-1.0',
     index: VCSL + 'sfz_files.json',
@@ -57,4 +60,4 @@ export const SOUNDS = {
   made_as_it_plays: 'Web Audio and Tone.js (kind motion has its address) shape a recording as it plays: filters, a ConvolverNode\'s room, mixing, a voice that moves with the finger; they synthesise too. A recorded grand piano and the code that plays it: kind craft, sound-instrument.',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const SOUNDS_LINE = 'Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain), written music and a search of open audio, each with its addresses, and how a page plays them.';
+export const SOUNDS_LINE = 'Sound is on by default: voice, music and the sound of a place begin with the first tap. Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain), written music and a search of open audio, each with its addresses, and how a page plays them.';
