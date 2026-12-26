@@ -31,8 +31,8 @@ import { Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
 import { Header, type Tab } from './Header.js';
-import { Notice, type Note, type Turn } from './Notice.js';
-import { seenIn } from './seen-in.js';
+import { Notice, type Note } from './Notice.js';
+import { goesWith, sentSays } from './lounge-send.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { NOTHING, type Shown } from './phone.js';
 import { HELD, LineStrip, useLine, withHeld, type LineHand } from './LineStrip.js';
@@ -795,15 +795,19 @@ export function App(): JSX.Element {
   }, [asks, askPage?.id]);
   /** Nothing of it waits for them any more: Mine says so, and what plays plays on (its lists asked for again would load it anew). */
   const settled = (id: string): void => { setMine((a) => a.map((p) => (p.id === id && p.yours ? { ...p, yours: undefined } : p))); void mineTiffins().then(setCovers); };
-  /** Their yes: it takes the page's place for everyone, now or once its look is in. Whether that is now. */
-  const keep = async (k: Kept): Promise<boolean> => {
-    if (!askPage) return false;
+  /** Their yes: it takes the page's place for everyone, now or once its look is in. Whether that is now; null where it did not go through. */
+  const yes = async (k: Kept): Promise<boolean | null> => {
+    if (!askPage) return null;
     const id = askPage.id, r = await api.change(id, k.change, 'keep');
     await asksAgain();
-    if (!r) { notify({ title: 'That did not go through' }); return false; }
+    if (!r) { notify({ title: 'That did not go through' }); return null; }
     setUndone(null); settled(id);
-    if (!r.kept) notify({ title: 'Kept', line: 'It goes up once its check passes' });
     return Boolean(r.kept);
+  };
+  const keep = async (k: Kept): Promise<boolean> => {
+    const now = await yes(k);
+    if (now === false) notify({ title: 'Kept', line: 'It goes up once its check passes' });
+    return now === true;
   };
   /** The page as it was before a change that waits for their word, for them too; or that change again. */
   const undo = async (k: Kept, again: boolean): Promise<void> => {
@@ -975,6 +979,8 @@ export function App(): JSX.Element {
     else if (focus && page?.color) tone(page.color);
   }, [showing, focus, closed, page?.id]);
   const [shared, setShared] = useState<string | null>(null);
+  /** The change of it that is on the stage and not kept yet: what they send is what they see (lounge-send.ts). */
+  const seenNow = (p: PageInfo): Kept | null => (askPage?.id === p.id ? goesWith(unkept, earlier) : null);
   const share = async (): Promise<void> => {
     if (!page) return;
     const url = linkOf(location.origin, page);
@@ -991,31 +997,32 @@ export function App(): JSX.Element {
   /** Sent, and there by itself once tiffin's check of it passes (src/page/checks.ts); the lists say when it is. */
   const [waits, setWaits] = useState<Record<string, boolean>>({});
   const isWaiting = (p: PageInfo): boolean => !isIn(p) && (waits[p.id] ?? (p.waits === true || p.goes !== undefined));
-  const placeOf = (p: PageInfo): { on: boolean; waits: boolean; goes?: number; asks?: boolean; onTap: () => void } => { const on = isIn(p), w = isWaiting(p), asks = !on && !w && waits[p.id] === undefined && p.asks !== undefined; return { on, waits: w, ...(w && p.goes ? { goes: p.goes } : {}), ...(asks ? { asks } : {}), onTap: () => (asks ? askOf(p) : send(p)) }; };
-  const spinsOf = (p: PageInfo, on: boolean): Turn => ({ on, onTurn: (to) => api.allowRemix(p.id, to).then((x) => x.on === to, () => { notify({ title: 'That did not go through' }); return false; }) });
-  /** A work kept in Mine for what was seen in it: its maker says which. */
-  const askOf = (p: PageInfo): void => notify({ title: 'Keep in Mine?', line: seenIn(p.asks ?? []) || p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, ask: { onKeep: () => send(p, false), onSend: () => send(p, true) } });
+  const placeOf = (p: PageInfo): { on: boolean; waits: boolean; goes?: number; asks?: boolean; onTap: () => void } => { const on = isIn(p), w = isWaiting(p), asks = !on && !w && waits[p.id] === undefined && p.asks !== undefined; return { on, waits: w, ...(w && p.goes ? { goes: p.goes } : {}), ...(asks ? { asks } : {}), onTap: () => send(p) }; };
   const send = (p: PageInfo, to_?: boolean): void => {
     const was = isIn(p), waited = isWaiting(p);
     const to = to_ ?? (!was && !waited);
     setSent((s) => ({ ...s, [p.id]: to })); setWaits((s) => ({ ...s, [p.id]: false }));
-    void api.loungePage(p.id, to).then((r) => {
+    const seen = to ? seenNow(p) : null;
+    // Where their yes to it did not go through, nothing goes: never the one they are not looking at.
+    void (seen ? yes(seen) : Promise.resolve(true)).then((ok) => (ok === null ? null : api.loungePage(p.id, to))).then((r) => {
       if (!r) { setSent((s) => ({ ...s, [p.id]: was })); setWaits((s) => ({ ...s, [p.id]: waited })); return; }
-      const turn = r.spins === undefined ? {} : { ms: 6000, turn: spinsOf(p, r.spins) };
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
-      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color, ...turn }); }
-      // It went, open to spin-offs unless its maker said no: shown here, where one press turns it off.
-      if (r.lounge === 'in' && (r.held || r.spins !== undefined)) notify({ title: 'In the Lounge', line: r.held ? 'As it was, until you press Keep' : p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ...turn });
-      if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
+      if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); }
+      const says = sentSays(r, p.title); if (says) notify({ ...says, color: p.color });
       setFresh((f) => f + 1);
     });
   };
-  // A work an agent just put up is told once on a device, as it is first seen: on its way to the Lounge, with what stops it, or kept in Mine, with the question.
+  // A work an agent just put up that goes to the Lounge by itself is told once on a device, with what stops it, and never over a work that
+  // plays. One that stays in Mine asks nothing: its mark on the rail says so, and one press sends it.
+  const watching = Boolean(focus);
   useEffect(() => {
-    const told = new Set((localStorage.getItem(GOES_TOLD) ?? '').split(' ').filter(Boolean)), next = mine.filter((p) => (p.goes !== undefined || p.asks !== undefined) && !told.has(p.id));
+    if (watching) return;
+    const told = new Set((localStorage.getItem(GOES_TOLD) ?? '').split(' ').filter(Boolean)), next = mine.filter((p) => p.goes !== undefined && !told.has(p.id));
     if (next.length) localStorage.setItem(GOES_TOLD, [...told, ...next.map((p) => p.id)].slice(-200).join(' '));
-    for (const p of next.slice(0, 3)) if (p.asks) askOf(p); else notify({ title: 'Going to the Lounge', line: p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, stop: { at: p.goes!, onStop: () => send(p, false) }, turn: spinsOf(p, true) });
-    // The lists are read again once the next one has gone.
+    for (const p of next.slice(0, 3)) notify({ title: p.title, line: 'Going to the Lounge', color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, stop: () => send(p, false) });
+  }, [mine, watching]);
+  // The lists are read again once the next one has gone.
+  useEffect(() => {
     const at = Math.min(...mine.flatMap((p) => (p.goes ? [p.goes] : [])));
     if (!Number.isFinite(at)) return;
     const t = window.setTimeout(() => setFresh((f) => f + 1), Math.max(5000, at - Date.now() + 5000));

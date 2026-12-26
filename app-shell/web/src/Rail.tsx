@@ -6,7 +6,7 @@ import { risesOf, type Tap } from './wave.js';
 import { Pile, type Spread } from './Pile.js';
 
 /** What a tap on a work's place in the Lounge says it is, on the rail and in ⋯. */
-export const publishSays = (p: { on: boolean; waits?: boolean; goes?: number; asks?: boolean }): string => (p.on ? 'In the Lounge' : p.goes ? 'Going to the Lounge. Tap to stop' : p.waits ? 'Going to the Lounge' : p.asks ? 'Kept in Mine' : 'Send to the Lounge');
+export const publishSays = (p: { on: boolean; waits?: boolean; goes?: number; asks?: boolean }): string => (p.on ? 'In the Lounge' : p.goes ? 'Going to the Lounge. Tap to stop' : p.waits ? 'Going to the Lounge' : p.asks ? 'Kept in Mine. Tap to send' : 'Send to the Lounge');
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
@@ -18,7 +18,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** Focus, a work of the person's: its versions (mine-open.ts standsOn). */ versions?: Piled;
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
-  /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; /** Goes there by itself at this time; the tap stops it. */ goes?: number; /** Kept in Mine until its maker says; the tap asks. */ asks?: boolean; onTap: () => void };
+  /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; /** Goes there by itself at this time; the tap stops it. */ goes?: number; /** Kept in Mine for what may be in it; the tap sends it. */ asks?: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
   /** The page shows its back. */ turned?: boolean;
   /** Out of the app with its link: the system's share sheet, or the link copied where there is none (share.ts). None for a journal page, which is never shared. */ onShare?: () => void;
