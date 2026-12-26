@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { outOf, playerSrc, playtimeOf, type Media } from './out.js';
 import { backCloses, OUT } from './opener.js';
 import { Close } from './icons.js';
-import { cornerOf, DOUBLE_MS, footShrinks, isDouble, LIFT_MS, stillPress, tuckOf, type Corner, type Side } from './mini.js';
+import { cornerOf, DOUBLE_MS, footShrinks, isDouble, LIFT_MS, OUT_AT, stillPress, tuckOf, type Corner, type Side } from './mini.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
@@ -73,7 +73,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     if (el.dataset.full === 'true' || calm() || !el.animate) { setFull(false); setMini(true); return; }
     const from = getComputedStyle(el).translate;
     rise.current = { a: el.animate([{ translate: from && from !== 'none' ? from : '0 0' }, { translate: '0 -100%' }], { duration: LIFT_MS, easing: EASE, fill: 'forwards' }),
-      t: window.setTimeout(() => { setMini(true); setLifting(false); }, LIFT_MS) };
+      t: window.setTimeout(() => { setMini(true); setLifting(false); }, OUT_AT) };
     setLifting(true);
   };
   // Up, or called back down by another clip: the way up is over, in the same draw as what follows it.

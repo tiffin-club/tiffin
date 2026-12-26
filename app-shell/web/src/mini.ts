@@ -20,6 +20,8 @@ export function tuckOf(box: { left: number; right: number; width: number }, w: n
 }
 /** How long the curtain takes to close, the app rising with it (styles.css `.scene` under `data-player`). */
 export const LIFT_MS = 360;
+/** When the small window starts out: the way up eases to its end, and by now all but a pixel of the curtain has gone. */
+export const OUT_AT = 240;
 /** A press on what is under the curtain that closes it: still, and shorter than a hold. The bridge's 'under' holds the same numbers. */
 export const stillPress = (ms: number, dx: number, dy: number): boolean => ms < 500 && Math.abs(dx) <= 10 && Math.abs(dy) <= 10;
 /**
