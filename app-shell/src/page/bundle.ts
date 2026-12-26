@@ -26,6 +26,7 @@ import { SOURCE_FILE, sourceHtml } from './source.js';
 import { weigh } from './weight.js';
 import { fileOf } from './paths.js';
 import { playedLately, playNow, type PlayNow } from './playing.js';
+import { tvFrameViewer } from '../tv/frame.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { withOwnImports } from '../play/imports.js';
@@ -1430,16 +1431,20 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (row.held) return new Response(UNDER_REVIEW, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
     // The person at tiffin who is to say whether it plays opens it by itself, on their phone (src/page/checks.ts `view`).
     const review = url.searchParams.get('review'), eye = review !== null && review === row.view && row.checked === 'stuck';
-    if (!eye && !(await canSee(env, row, row.viewer, k))) return GONE();
+    // A paired TV (src/tv/frame.ts) plays its person's Mine by its own frame key: the set carries no cookie.
+    const tvf = await tvFrameViewer(env, url.searchParams.get('tvk'));
+    const viewerId = row.viewer ?? (row.held ? null : tvf?.userId ?? null);
+    if (!eye && !(await canSee(env, row, viewerId, k))) return GONE();
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
-    const own = row.viewer === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
+    const own = viewerId === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, row.viewer, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html);
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html);
     if (!shown) return new Response('Not found', { status: 404 });
-    const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
+    // Only a paired TV's frame key lets a page be framed from the local package's file:// origin (a browser ignores that source).
+    const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` }, { fileFrame: Boolean(tvf) && viewerId === tvf!.userId });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
     return new Response(shown.html, { headers });

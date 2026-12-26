@@ -29,7 +29,7 @@ const TV_HTML = readFileSync(join(DIST, 'tv.html'), 'utf8');
 const checks = [];
 const check = (name, ok, detail = '') => { checks.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 
-const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 /** Routes one context: the built TV shell and its assets locally, staging's API and pages passed through to the real host. */
@@ -47,6 +47,24 @@ async function wire(ctx, { signedIn = false } = {}) {
       return route.fulfill({ response: host });
     }
     if (['/look.js', '/wordmark.png', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'].includes(p)) return route.fulfill({ status: 200, headers: { 'content-type': TYPES[p.split('.').pop()] ?? 'application/octet-stream' }, body: readFileSync(join(DIST, p.slice(1))) });
+    // The TV shell now lists its shelf at /api/tv/feed and pairs at /api/tv/pair, /api/tv/state (src/tv/tv.ts). Those routes
+    // are not on staging until this is merged, so: the lounge list is answered by staging's own /api/feed?tab=lounge (the
+    // same list the TV showed before); the pairing routes are asked of staging first and, where staging answers 404, doubled
+    // here (a code and a session, an unpaired state) — the pairing itself is walked on the real worker in tests/tv-pair.e2e.mjs.
+    if (p === '/api/tv/feed' && route.request().method() === 'GET') {
+      const res = await route.fetch({ url: ORIGIN + '/api/feed?tab=lounge' });
+      return route.fulfill({ response: res });
+    }
+    if (p === '/api/tv/pair' || p === '/api/tv/state' || p === '/api/tv/playing') {
+      const res = await route.fetch().catch(() => null);
+      if (res && res.status() < 400) return route.fulfill({ response: res });
+      const tv = 'tv_e2e0000000001', body = p === '/api/tv/pair'
+        ? { code: '4829', tv, token: tv + '.' + 'x'.repeat(32), frame: tv + '.' + 'y'.repeat(32), expires_in: 600 }
+        : p === '/api/tv/playing'
+          ? { ok: true, playing: { id: 'pg_00000000000000e2e', title: '', paused: false, at: Date.now(), rev: '1:' } }
+          : { ok: true, tv, paired: false, user: null, seq: 0, commands: [], playing: null, now: Date.now() };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
     // 🎤 말하기: the token contract of src/hear/hear.ts, doubled here (see the note at the top); the socket is doubled by the context.
     if (p === '/api/hear' && route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
     if (p === '/api/hear' && route.request().method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'hear_e2e', seconds: 60, rate: 16000, url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v2_realtime&token=e2e' }) });
@@ -102,7 +120,8 @@ const attr = (page, sel, name) => page.locator(sel).first().getAttribute(name).c
   check('gate: QR drawn client-side (SVG path, no external image)', modules > 100, `${modules} modules`);
   check('gate: QR carries https://staging.tiffin.club/tv/pair?c=XXXX', /^staging\.tiffin\.club\/tv\/pair\?c=\d{4}$/.test(qrFor) && qrFor.endsWith(code), qrFor);
   check('gate: 4-digit pairing code', /^\d{4}$/.test(code), code);
-  check('gate: honest status line (pairing is Step 2)', (await textOf(page, '.tv-gate-status')).includes('준비 중'));
+  const gateStatus = await textOf(page, '.tv-gate-status');
+  check('gate: status line says how pairing goes (phone claims → gate closes by itself), or that the service did not answer', /폰에서 연결|페어링 서버/.test(gateStatus), gateStatus);
   check('gate: 그냥 둘러보기 button is focused on open', await page.evaluate(() => document.activeElement?.classList.contains('tv-gate-go')));
   const gateLayout = await page.evaluate(() => { const c = document.querySelector('.tv-gate-copy').getBoundingClientRect(), q = document.querySelector('.tv-qr-card').getBoundingClientRect(); return { copyLeft: c.left, qrRight: q.right, qrTop: q.top, qrBottom: q.bottom }; });
   check('gate: landscape lays copy left, QR right, inside 5% safe box', gateLayout.qrRight <= 1920 - 96 + 1 && gateLayout.copyLeft >= 96 - 1 && gateLayout.qrTop >= 54 - 1 && gateLayout.qrBottom <= 1080 - 54 + 1, JSON.stringify(gateLayout));
@@ -163,9 +182,13 @@ const attr = (page, sel, name) => page.locator(sel).first().getAttribute(name).c
   await dropHudKeep();
 
   // 4) 4s without a key: the HUD leaves, only the work stands
-  await page.waitForFunction(() => document.querySelector('.tv-hud')?.getAttribute('data-on') === 'false', null, { timeout: 6000 });
+  // 4 s after the last key the HUD leaves; the budget is wider than that: a GPU-heavy Lounge page drawn in software delays timers.
+  await page.waitForFunction(() => document.querySelector('.tv-hud')?.getAttribute('data-on') === 'false', null, { timeout: 12000 });
   check('stage: HUD auto-hides 4s after the last key', true);
-  check('stage: no shell chrome is drawn over the work while the HUD is away', (await page.locator('.tv-hud [data-on="true"]').count()) === 0 && (await attr(page, '.tv-hud', 'data-on')) === 'false');
+  {
+    const hudAway = await page.evaluate(() => ({ on: document.querySelector('.tv-hud')?.getAttribute('data-on'), shown: [...document.querySelectorAll('.tv-hud [data-on="true"]')].map((e) => e.className) }));
+    check('stage: no shell chrome is drawn over the work while the HUD is away', hudAway.shown.length === 0 && hudAway.on === 'false', JSON.stringify(hudAway));
+  }
   await sleep(500);
   await shot('tv-04-stage-clean.png');
 
@@ -200,7 +223,7 @@ const attr = (page, sel, name) => page.locator(sel).first().getAttribute(name).c
 
   // 7) Return (10009) at the root asks before leaving; ↩ again goes back
   // Let the command's toast go before the exit question, so the modal stands alone.
-  await page.waitForFunction(() => document.querySelector('.tv-toast') === null, null, { timeout: 6000 });
+  await page.waitForFunction(() => document.querySelector('.tv-toast') === null, null, { timeout: 12000 });
   await remote(page, 10009, 'Unidentified');
   await page.waitForSelector('.tv-scrim', { timeout: 4000 });
   await sleep(400);

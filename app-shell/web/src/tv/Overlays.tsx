@@ -41,26 +41,3 @@ export function Guide({ safe }: { safe: SafeBox }): JSX.Element {
     </div>
   );
 }
-
-/** What `/tv/pair` says today: the address the gate's QR carries exists and tells the truth — phone pairing is Step 2. */
-export function PairPhone({ code }: { code: string | null }): JSX.Element {
-  return (
-    <div className="tv-pair tv-safe">
-      <div className="tv-pair-card tv-glass">
-        <Kicker>TIFFIN TV</Kicker>
-        <h1 className="tv-gate-title">TV 연결</h1>
-        {code ? (
-          <div className="tv-qr-code tv-pair-code" aria-label={`페어링 코드 ${code.split('').join(' ')}`}>
-            {code.split('').map((digit, i) => <span key={i}>{digit}</span>)}
-          </div>
-        ) : null}
-        <p className="tv-gate-lead">이 화면에서 TV를 연결하는 기능은 아직 준비 중입니다.</p>
-        <p className="tv-pair-note">
-          TV 화면의 4자리 코드와 이 주소는 다음 업데이트(폰 페어링)에서 쓰입니다. 지금은 TV에서 리모컨 <Kbd>OK</Kbd>로 <b>그냥 둘러보기</b>를 눌러 공개 Lounge를 바로 시청할 수 있어요.
-        </p>
-        <a className="tv-btn tv-btn-primary tv-gate-go" href="/">티핀 앱 열기 <span aria-hidden="true">→</span></a>
-        <p className="tv-dim">tiffin.club/tv</p>
-      </div>
-    </div>
-  );
-}

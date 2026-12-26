@@ -1,8 +1,8 @@
-# Tiffin for Samsung TV (Tizen Hosted Web App)
+# Tiffin for Samsung TV (Tizen local bundle)
 
 `/tv`는 app-shell의 Worker가 서빙하는 별도 셸(`app-shell/web/tv.html` → `dist/tv.html`, `app-shell/web/src/tv/`)입니다.
-이 폴더의 `.wgt`는 그 라이브 페이지를 감싸는 **얇은 껍데기(Hosted Web App)**라서, `/tv`를 배포하면 TV 앱을 다시 빌드·심사하지 않고도 바로 반영됩니다.
-`app-shell/src/play/serve.ts`의 `sandbox allow-scripts allow-pointer-lock` · `frame-ancestors`와 `shell.ts`의 `SHELL_CSP`는 **한 줄도 풀지 않았습니다**.
+이 폴더의 `.wgt`는 **로컬 번들(Step 3)**입니다: `cd app-shell && npm run build:tv-wgt`가 TV 셸만 따로 빌드해 `tv/tizen/tv.html`·`assets/`로 복사하고 미서명 `tv/TiffinTV-unsigned.wgt`를 묶습니다. 앱 껍데기는 패키지 안에서 바로 부팅하고(네트워크 없음), API·재생 프레임·폰 페어링 페이지만 `https://staging.tiffin.club`에 묻습니다(`src/tv/tv.ts`, `tvData.ts`의 `API_ORIGIN`).
+`app-shell/src/play/serve.ts`의 `sandbox allow-scripts allow-pointer-lock` · `frame-ancestors`와 `shell.ts`의 `SHELL_CSP`는 **한 줄도 풀지 않았습니다** — 페어링된 TV의 재생(`/play/<id>?tvk=…`)에만 `frame-ancestors`에 `file:`을 더합니다.
 
 ---
 
@@ -28,7 +28,8 @@ https://staging.tiffin.club/tv
 | 리모컨 오른쪽 위 **🎤 버튼** | **앱이 가로챌 수 없습니다.** 삼성 Bixby/Alexa(설정에 따라 Google)가 가집니다. `tvinputdevice.registerKey`에도 없습니다. 그래서 말하기는 **화면의 🎤 말하기 pill을 `▼`로 포커스하고 `OK`**로 시작합니다. |
 | TV 자체 마이크로 `getUserMedia({audio:true})` | **Tizen TV WebEngine은 대개 세 번째 앱에 마이크를 열어 주지 않습니다.** 그래서 기능 감지(`canOpenMic`)를 하고, 없거나 거부되면 "TV 마이크 권한/미지원 — 페어링된 폰 마이크로 말해 주세요"를 띄웁니다. 조용히 실패하지 않습니다. |
 | 말하기의 서버 경로 (`/api/hear` → `/api/hear/done`, `wss://api.elevenlabs.io`) | **진짜입니다.** 앱의 `web/src/hearing.ts`를 그대로 재사용합니다(토큰은 Worker가 발급, `src/hear/hear.ts`). 이 PR에서 `/api/hear`를 app origin(core)에도 연결했습니다 — 단 `ELEVENLABS_API_KEY`와 `HEAR_DAY_SECONDS`가 있는 Worker에서만 열립니다(없으면 404 `NOT_HERE`, 스테이징은 값이 있고 프로덕션은 아직 없음). 로그인 세션이 필요합니다(401 `SIGN_IN`). |
-| 폰 페어링(`/tv/pair?c=XXXX` · `/api/tv/pair*`) | **아직 없습니다(Step 2).** QR·4자리 코드는 화면에 실제로 그려지지만 서버가 없어서 상태 줄에 "폰 페어링은 준비 중"이라 적습니다. `/tv/pair` 페이지도 "아직 준비 중"이라고 정직하게 답합니다. |
+| 폰 페어링(`/tv/pair?c=XXXX` · `/api/tv/pair*`) | **됩니다(Step 2).** 게이트가 앱에서 받은 4자리 코드를 QR로 그립니다. 로그인한 폰이 코드를 `claim`하면 게이트가 저절로 닫히고 `Mine` 선반으로 들어가며, 폰은 리모컨·🎤 말하기·`Mine` 1탭 전송·`@에이전트` 코멘트 컨트롤러가 됩니다(`app-shell/web/src/tv/PairPage.tsx`). |
+| 로컬 번들 부팅(Step 3) | **됩니다(빌드).** `npm run build:tv-wgt`가 `tv/tizen/tv.html`+`assets/`와 미서명 `tv/TiffinTV-unsigned.wgt`를 만듭니다. 실기기 Tizen 서명·설치는 PC의 Tizen Studio 인증서가 필요합니다. |
 | `.wgt` 서명·패키징 | 이 작업 환경에는 Tizen Studio/`tizen` CLI·`sdb`가 없어 **실행하지 못했습니다.** 서명된 `.wgt`를 지어내지 않았습니다. 아래 절차로 PC에서 만드세요. |
 
 ## 2. 삼성 TV / 삼탠바이미에 `.wgt` 사이드로드 (개발자 모드)
@@ -58,7 +59,8 @@ tizen run -p tiffinclub.TiffinTV -t <TV_DEVICE_NAME>
 ```
 
 ### 2.4 개발 중 빠른 반복
-- 껍데기는 `https://staging.tiffin.club/tv`를 그대로 띄웁니다. **UI 수정은 `/tv` 배포만으로 즉시 반영**되고, `.wgt`는 다시 설치하지 않아도 됩니다.
+- 껍데기가 패키지 안의 로컬 번들이라, UI를 바꿨으면 `cd app-shell && npm run build:tv-wgt`로 다시 묶고 `.wgt`를 다시 설치해야 합니다(설치 전에는 `https://staging.tiffin.club/tv`를 브라우저로 열어 보는 편이 빠릅니다).
+- 빌드 산출물(`tv/tizen/tv.html`, `tv/tizen/assets/`, `tv/*.wgt`)은 git에 들어가지 않습니다(`.gitignore`).
 - QR 주소 직행 테스트: `https://staging.tiffin.club/tv?p=<page_id>&k=<share_key>` (단일 페이지 바로 재생)
 - 개발용 페어링 스킵: `https://staging.tiffin.club/tv?code=4829` → 게이트를 건너뛰고 선반부터
 - 오버스캔 가이드: `.../tv?guide=1` 또는 리모컨 노란색 키(있을 때만)
@@ -81,7 +83,7 @@ tizen run -p tiffinclub.TiffinTV -t <TV_DEVICE_NAME>
 | 색상 키 빨강/초록/노랑/파랑 | 403–406 | (이 리모컨엔 없음) 빨강=재생/정지 · 초록=선반 · 노랑=오버스캔 가이드 · 파랑=새 페어링 코드 |
 | 키보드 `v` | — | 🎤 말하기 시작/멈추기 (개발·PC 테스트용) |
 
-`MediaPlayPause` · `ChannelUp/ChannelDown` · `ColorF0Red–Blue`는 `tizen.tvinputdevice.registerKey(...)`로 등록합니다 — 호스팅 앱에서는 원격 `/tv` 오리진에 `window.tizen`이 없으므로, 위젯 패키지의 로컬 `index.html`이 `tvKeys.ts`의 `TIZEN_REGISTER`와 같은 11키를 먼저 등록한 뒤 `https://staging.tiffin.club/tv`로 넘어갑니다(일반 브라우저에선 가드). 방향키·OK·Return·채널 로커는 등록 없이 Tizen TV가 모든 앱에 보냅니다.
+`MediaPlayPause` · `ChannelUp/ChannelDown` · `ColorF0Red–Blue`는 `tizen.tvinputdevice.registerKey(...)`로 등록합니다 — 위젯의 로컬 번들(`tv.html`, 위젯 자신의 `file://` 오리진)에서 `main.tsx`가 첫 렌더 전에 `tvKeys.ts`의 `TIZEN_REGISTER` 11키를 등록합니다(일반 브라우저에선 가드). 방향키·OK·Return·채널 로커는 등록 없이 Tizen TV가 모든 앱에 보냅니다.
 
 ## 4. 화면 규칙 요약
 
@@ -98,14 +100,13 @@ tizen run -p tiffinclub.TiffinTV -t <TV_DEVICE_NAME>
 
 - **`tizen package`가 서명에서 실패** → Tizen Studio의 Certificate Extension에서 TV용 Samsung 인증서 프로파일을 먼저 만드세요. `-s <프로파일명>`이 그 이름과 같아야 합니다.
 - **`sdb devices`에 TV가 안 보임** → TV 개발자 모드의 Host PC IP가 개발 PC IP와 같은지, 26101 포트가 막히지 않았는지(같은 Wi-Fi/AP isolation 끄기) 확인.
-- **TV에서 흰 화면** → TV 인터넷 연결과 `https://staging.tiffin.club/tv` 접근 가능 여부 확인. `config.xml`의 `<access origin>`이 연 origin만 호스팅 앱이 엽니다.
+- **TV에서 흰 화면** → 먼저 `npm run build:tv-wgt`로 `tv/tizen/tv.html`·`assets/`가 들어 있는지 확인. 그다음 TV 인터넷 연결과 `https://staging.tiffin.club` 접근 가능 여부(`config.xml`의 `<access origin>`).
 - **`/api/hear`가 404 `NOT_HERE`** → 그 Worker에 `ELEVENLABS_API_KEY` 비밀값과 `HEAR_DAY_SECONDS` 변수가 없습니다(`src/hear/hear.ts`). 스테이징은 변수가 설정돼 있고, 키는 대시보드에서 한 번 넣어 주세요.
-- **말하기가 401 `SIGN_IN`** → TV가 그 origin에 로그인돼 있지 않습니다. 삼탠바이미 브라우저에서 로그인하거나, 폰 페어링(Step 2) 이후를 기다려 주세요.
+- **말하기가 401 `SIGN_IN`** → TV가 페어링되지 않았습니다. 폰으로 QR을 찍어 연결하면 TV의 베어러 토큰으로 `/api/hear`가 열립니다(폰 컨트롤러의 🎤 말하기는 언제나 폰 마이크로 됩니다).
 - **말하기가 즉시 "TV 마이크 권한/미지원"** → 그 엔진이 `getUserMedia`를 열지 않았거나 사용자가 거부한 경우입니다. 페어링된 폰 마이크로 말해 주세요.
 
 ## 6. 스토어 출시(Phase 1.5) 전에 남은 것
 
 - Samsung Seller Office 계정·파트너 인증, `https://tiffin.club/tv`로 전환(`config.xml`의 `content`·`access`).
-- 폰 페어링 백엔드(Step 2: `/api/tv/pair*`, `/api/tv/state`, `/api/tv/command`, 폰 `/tv/pair` 컨트롤러) — 그러면 TV 세션(읽기·재생 전용 `tv:read`)으로 `Mine`과 말하기가 열립니다.
 - 오디오 자동재생: 첫 `OK`(사용자 제스처) 뒤 나레이션이 나오는지 실기기 Tizen WebEngine에서 확인 필요.
 - 마이크를 쓰는 앱으로 심사를 받을 경우 Seller Office의 음성 수집 소명 자료.

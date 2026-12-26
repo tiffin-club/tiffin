@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
+import { tvPerson } from '../tv/tv.js';
 
 /*
  * Hearing the person in the talk: speech becomes words on ElevenLabs' servers (Scribe, realtime), never in
@@ -54,7 +55,8 @@ export async function hear(request: Request, env: HearEnv, fetcher: typeof fetch
   if (path === '/api/hear' && request.method === 'GET') return json({ ok: true });
   if (request.method !== 'POST') return json({ error: 'NOT_HERE' }, 405);
   if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-  const p = await personOf(request, db);
+  // A packaged TV (the local .wgt) carries its paired session's bearer token instead of a cookie (src/tv/tv.ts).
+  const p = (await personOf(request, db)) ?? await tvPerson(request, { ...env, DB: db });
   if (!p) return json({ error: 'SIGN_IN' }, 401);
 
   // Where a hold failed in the browser (microphone, token, socket, Scribe's own error), so a phone that hears nothing leaves a trace.

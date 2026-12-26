@@ -45,15 +45,25 @@ export const whole = (w: Words): string => [w.said, w.soon].filter(Boolean).join
 export type Miss = 'refused' | 'spent' | 'down';
 export const missSaid = (why: Miss): string => (why === 'refused' ? 'Microphone is off for tiffin' : why === 'spent' ? 'That is all the listening for today' : 'That did not go through');
 
-let here: Promise<boolean> | null = null;
+/** Where this ear calls the worker: the app's own origin (no base), or a packaged TV's (base) with its bearer headers. */
+export interface HearingPlace { base?: string; headers?: Record<string, string> }
+const here = new Map<string, Promise<boolean>>();
 /** Whether this place hears at all; asked once, and again where the question did not get through. */
-export const hearingHere = (): Promise<boolean> => (here ??= fetch('/api/hear', { credentials: 'same-origin' }).then((r) => r.ok, () => { here = null; return false; }));
+export const hearingHere = (place: HearingPlace = {}): Promise<boolean> => {
+  const base = place.base ?? '', key = base + '|' + JSON.stringify(place.headers ?? {});
+  const had = here.get(key);
+  if (had) return had;
+  const p = fetch(base + '/api/hear', { credentials: base ? 'omit' : 'same-origin', ...(place.headers ? { headers: place.headers } : {}) }).then((r) => r.ok, () => { here.delete(key); return false; });
+  here.set(key, p);
+  return p;
+};
 
 export interface Hearing { /** No more is heard; the words, once the last are settled. */ stop: () => Promise<string>; /** Dropped, with what was said. */ cancel: () => void }
 
 /** Starts hearing at once. `onRest`: they said something and have gone quiet; `onEnd`: Scribe closed it, its time over. */
-export function listen({ onWords, onLevel, onRest, onMiss, onEnd }: { onWords: (w: Words) => void; onLevel: (level: number) => void; onRest: () => void; onMiss: (why: Miss) => void; onEnd: () => void }): Hearing {
-  const ac = new AudioContext(), post = (path: string, b: object): void => { void fetch(path, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify(b) }).catch(() => {}); };
+export function listen({ onWords, onLevel, onRest, onMiss, onEnd }: { onWords: (w: Words) => void; onLevel: (level: number) => void; onRest: () => void; onMiss: (why: Miss) => void; onEnd: () => void }, place: HearingPlace = {}): Hearing {
+  const base = place.base ?? '', hdr = place.headers ?? {};
+  const ac = new AudioContext(), post = (path: string, b: object): void => { void fetch(base + path, { method: 'POST', credentials: base ? 'omit' : 'same-origin', keepalive: true, headers: { 'content-type': 'application/json', 'x-tiffin': '1', ...hdr }, body: JSON.stringify(b) }).catch(() => {}); };
   void ac.resume();
   let w: Words = { said: '', soon: '' }, over = false, opened = 0, id = '', rest = 0;
   let stream: MediaStream | null = null, node: ScriptProcessorNode | null = null, ws: WebSocket | null = null, settled: ((text: string) => void) | null = null;
@@ -86,7 +96,7 @@ export function listen({ onWords, onLevel, onRest, onMiss, onEnd }: { onWords: (
     } catch (e) { miss(e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'refused' : 'down', 'microphone', e instanceof Error ? `${e.name} ${e.message}` : ''); }
   })();
 
-  fetch('/api/hear', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: '{}' }).then(async (r) => {
+  fetch(base + '/api/hear', { method: 'POST', credentials: base ? 'omit' : 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', ...hdr }, body: '{}' }).then(async (r) => {
     if (!r.ok) { const b = (await r.json().catch(() => ({}))) as { upstream?: number; why?: string }; miss(r.status === 429 ? 'spent' : 'down', 'token', `${r.status} upstream ${b.upstream ?? ''} ${b.why ?? ''}`); return; }
     const t = (await r.json()) as { id: string; url: string };
     id = t.id;
