@@ -20,6 +20,18 @@ A change that brings something of somebody's own into a work that went by itself
 that is already up are as they were. It refuses nothing, and it is no check for harm: those are as before. Held by
 `app-shell/tests/lounge-by-itself.test.ts` and `app-shell/tests/personal.test.ts`.
 
+## 2026-12-26: a change an app sends waits for its owner's word
+
+**Why.** A change an app sent to a page others could reach was up for all of them as soon as its check passed, before the page's
+owner had looked at it.
+
+**What changes.** Its owner alone sees such a change, in tiffin, until they press **Keep**. Until then the link, the Lounge, the
+chat and a spin-off have the page as it was. The check is the same, and a kept change still goes up only once it has passed it. No
+tool of an app's keeps one. A page nobody else can reach, what a person changes themselves, an earlier version brought back, new
+data alone, and what an app was woken to do to keep a page up go up as before (`app-shell/src/page/confirm.ts`).
+
+**Effect.** Changes sent from now on. Pages that are up stay as they are.
+
 ## 2026-12-26: an agent may say what its page was made from
 
 **Why.** Only a copy made by tiffin itself was known as made from another work. A spin-off an agent made and put up as a new

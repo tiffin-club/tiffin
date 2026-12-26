@@ -4,6 +4,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { canSee } from '../src/page/link.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Every page link the connector gives plays for whoever has it, signed in or not (owner 12-21: a link an agent handed
@@ -41,7 +42,7 @@ async function world() {
     const row = raw.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ?').get(id) as { id: string; made_by: string; lounge_at: number | null; link_gen: number };
     return canSee(env, row, null, u.searchParams.get('k'));
   };
-  return { said, raw, playsSignedOut };
+  return { env, said, raw, playsSignedOut };
 }
 const links = (t: string): string[] => t.match(/https:\/\/\S+\?p=pg_\S+/g) ?? [];
 
@@ -66,7 +67,7 @@ describe('the links the connector gives', () => {
 
     // New link in tiffin: the old key is shut, and what the connector gives next is the new one.
     w.raw.prepare('UPDATE pages SET link_gen = 2 WHERE id = ?').run(id);
-    const changed = await w.said('update_page', { id, html: floorPage('<p>Strata, again</p>'), change_description: 'Says again' });
+    const changed = await w.said('update_page', { id, html: floorPage('<p>Strata, again</p>'), change_description: 'Says again' }); await pressKeep(w.env, id);
     expect(links(changed).length, changed).toBeGreaterThan(0);
     for (const l of links(changed)) expect(await w.playsSignedOut(l)).toBe(true);
     const fed = await w.said('set_page_data', { id, data: { era: 'Cambrian' } });

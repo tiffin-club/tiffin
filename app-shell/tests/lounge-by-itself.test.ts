@@ -4,6 +4,7 @@ import { mcp } from '../src/connector/mcp.js';
 import { patchData, updatePage } from '../src/page/bundle.js';
 import { first, goDue, goNow, onlyMe, setOnlyMe, WAIT_MS } from '../src/page/byitself.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-26: a work with nothing of somebody's own in it goes to the Lounge by itself ten minutes after it is up, and
@@ -110,6 +111,10 @@ describe('a work that may hold something of somebody\'s own', () => {
     await w.timed(() => patchData(w.env, 'g_1', b, { tide: 'Call me on 010-2345-6789' }, 'pipe'));
     await w.timed(() => updatePage(w.env, 'g_1', c, { html: html('Three, calmer'), personal: ['health'], change_description: 'x' }, fetch, 'app:c_1')); await w.rest();
     await w.timed(() => updatePage(w.env, 'g_1', d, { html: html('Four, calmer'), change_description: 'x' }, fetch, 'app:c_1')); await w.rest();
+    // What an app sent waits for its owner's word (confirm.ts): the Lounge has the work as it was, and as they say it, it is read.
+    expect([isIn(w, a), w.text(`pages/${a}/index.html`)!.includes('010-2345')]).toEqual([true, false]);
+    for (const x of [a, c, d]) await w.timed(() => pressKeep(w.env, x));
+    await w.rest();
     // A take stands in the Lounge with its first page.
     await w.call('publish_page', { take_of: e, title: 'Five more', html: html('<p>Call me on 010-2345-6789</p>'), personal: [] }); await w.rest();
     expect([a, b, c, d, e].map((x) => [state(w, x), isIn(w, x)])).toEqual([['asks', false], ['asks', false], ['asks', false], ['went', true], ['asks', false]]);

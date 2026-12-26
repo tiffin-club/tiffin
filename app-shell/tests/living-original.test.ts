@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { copyIdOf, originalOf } from '../src/page/copy.js';
 import { floorPage } from './floor.js';
 import { twinWorld } from './twin-world.js';
+import { pressKeep } from './press-keep.js';
 
 /* Owner 2026-12-24: comments, likes and views are kept on the original; its Lounge copy leads back to it. */
 describe('the living original', () => {
@@ -36,6 +37,8 @@ describe('remix only where the maker allows it', () => {
     const details = async (): Promise<{ allowRemix?: boolean }> => (await w.go('staging', `/api/pages/${p.id}/details`)).json();
     expect((await details()).allowRemix).toBe(false);
     await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>x</p>'), remix: true, change_description: 'c' });
+    expect((await details()).allowRemix).toBe(false);
+    await pressKeep(w.envOf('staging'), p.id);
     expect((await details()).allowRemix).toBe(true);
     expect((await w.go('staging', `/api/pages/${p.id}/remixable`, 'POST', { on: false })).status).toBe(200);
     expect((await details()).allowRemix).toBe(false);

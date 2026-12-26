@@ -7,6 +7,7 @@ import { DATASET_CHARS, DATASET_ROWS } from '../src/page/datasets.js';
 import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-21: a person's datasets, written by their agents, read by several of their pages from
@@ -165,6 +166,9 @@ describe('a person\'s datasets', () => {
     await w.one('update_page', { id, change_description: 'New words', html: floorPage('<p>again</p>') });
     expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
     await w.one('update_page', { id, change_description: 'Reads nothing now', html: floorPage('<p>alone</p>'), datasets: [] });
+    // The person still has it as it was: they have not kept the change.
+    expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
+    await pressKeep(w.env, id);
     expect(await w.sets(id, 'p1')).toBeUndefined();
   });
 

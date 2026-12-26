@@ -76,7 +76,7 @@ const SWAP_MS = 360;
 const LET_GO_MS = 1000;
 
 /** What the foot asks of the pages: a step on or back as a key takes it, or the page a dot names. */
-export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
+export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number | string) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
@@ -232,7 +232,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const turns = useRef<Record<string, number>>({}), letGo = useRef<Record<string, number>>({});
   /** The page whose frame plays an earlier version of it: gone from the stage, it is the present one again. */
   const earlierOf = useRef<string | null>(null);
-  const freshen = (id: string, v: number, done?: () => void, earlier?: number): void => {
+  const freshen = (id: string, v: number, done?: () => void, earlier?: number | string): void => {
     if (current?.id !== id) return;
     const on = swapRef.current?.id === id ? swapRef.current : null, n = turns.current[id] ?? 0, card = takenNow() === id ? frames.current[id] ?? null : null;
     const was = on ? on.was : card ? null : { n, src: srcOf(current) };

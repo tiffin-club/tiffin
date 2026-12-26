@@ -7,7 +7,7 @@ import type { Line } from '../page/line.js';
 import { spinsAt } from '../page/door.js';
 import { standsOf, type Stands } from '../page/byitself.js';
 import { SEEN } from '../../web/src/seen-in.js';
-import { changeOf, nextOf } from '../page/next.js';
+import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 
 /*
@@ -148,7 +148,7 @@ ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as
     var at = page.id + (page.version ? '@' + page.version : '');
     if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
     return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (own() ? 'update_page changes it under the same link, and the change comes up where they are watching. ' : '')
+      + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they keep it in tiffin. ' : '')
       + (own() || theirs[page.id].open ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
@@ -250,7 +250,7 @@ const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(awai
 export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string, have?: unknown): Promise<Opened | ({ same: string } & Door) | null> {
   const row = typeof id === 'string' && await ownRow(env.DB, id, person, place) ? await rowOf(env.DB, id, place) : null;
   if (!row) return null;
-  const apart = await nextOf(env.DB, row.id), next = apart && apart.state !== 'failed' ? apart.name : null;
+  const next = await shownOf(env.R2, row.id, await nextOf(env.DB, row.id), row.lounge_at !== null);
   const [had, of] = typeof have === 'string' ? have.split('.') : [], is = next ?? String(row.updated_at);
   const [spins, stands] = await Promise.all([spinsAt(env.DB, row.id), standsOf(env.DB, row.id)]), door: Door = { ...(spins === null ? {} : { spins }), ...stands };
   if (of === is) return { same: have as string, ...door };

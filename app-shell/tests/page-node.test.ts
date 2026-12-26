@@ -6,6 +6,7 @@ import { handleOf, pointed } from '../src/page/node.js';
 import { keepShot, latest, shaOf } from '../src/page/versions.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /* One version of a page, pointed at in one line (pg_x@3): what its maker's own app is told by it, and what nobody else is. */
 const ORIGIN = 'https://staging.tiffin.club';
@@ -38,7 +39,7 @@ async function world() {
   };
   const me = as('me');
   const id = /id: (pg_[a-z0-9]+)/.exec((await me('publish_page', { subject: 'Tides', title: 'Low tide', html: floorPage('<p>first</p>'), assets: [{ name: 'app.js', base64: btoa('one()') }], data: { tide: 1 } })).text)![1]!;
-  await me('update_page', { id, html: floorPage('<p>second</p>'), assets: [{ name: 'app.js', base64: btoa('two()') }], data: { tide: 2 }, change_description: 'Friday added' });
+  await me('update_page', { id, html: floorPage('<p>second</p>'), assets: [{ name: 'app.js', base64: btoa('two()') }], data: { tide: 2 }, change_description: 'Friday added' }); await pressKeep(env, id);
   return { env, raw, me, other: as('other'), id };
 }
 
