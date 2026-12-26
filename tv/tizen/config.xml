@@ -18,6 +18,9 @@
     also asks an app that records voice to justify it; a store release should expect that review.
   - The remote's own mic key is Samsung's (Bixby/Alexa): an app cannot take it. Speaking starts from the on-screen
     🎤 말하기 pill (focus with ▼, press OK) or the keyboard's `v`.
+  - [v2] `<content src>` points at the widget's own index.html, as Samsung TV apps expect (the documented
+    Tizen hosted start page is the `<tizen:content src="https://..."/>` extension, not `<content src>`).
+    index.html registers the remote's extra keys on the local Tizen object and then opens the live page.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
@@ -26,7 +29,7 @@
         viewmodes="maximized">
   <name>Tiffin</name>
   <icon src="icon.png"/>
-  <content src="https://staging.tiffin.club/tv"/>
+  <content src="index.html"/>
   <access origin="https://staging.tiffin.club" subdomains="true"/>
   <access origin="https://tiffin.club" subdomains="true"/>
   <access origin="https://app.tiffin.club" subdomains="true"/>

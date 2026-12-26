@@ -81,7 +81,7 @@ tizen run -p tiffinclub.TiffinTV -t <TV_DEVICE_NAME>
 | 색상 키 빨강/초록/노랑/파랑 | 403–406 | (이 리모컨엔 없음) 빨강=재생/정지 · 초록=선반 · 노랑=오버스캔 가이드 · 파랑=새 페어링 코드 |
 | 키보드 `v` | — | 🎤 말하기 시작/멈추기 (개발·PC 테스트용) |
 
-`MediaPlayPause` · `ChannelUp/ChannelDown` · `ColorF0Red–Blue`는 `tizen.tvinputdevice.registerKey(...)`로 등록합니다(`tvKeys.ts`, 일반 브라우저에선 가드). 방향키·OK·Return·채널 로커는 등록 없이 Tizen TV가 모든 앱에 보냅니다.
+`MediaPlayPause` · `ChannelUp/ChannelDown` · `ColorF0Red–Blue`는 `tizen.tvinputdevice.registerKey(...)`로 등록합니다 — 호스팅 앱에서는 원격 `/tv` 오리진에 `window.tizen`이 없으므로, 위젯 패키지의 로컬 `index.html`이 `tvKeys.ts`의 `TIZEN_REGISTER`와 같은 11키를 먼저 등록한 뒤 `https://staging.tiffin.club/tv`로 넘어갑니다(일반 브라우저에선 가드). 방향키·OK·Return·채널 로커는 등록 없이 Tizen TV가 모든 앱에 보냅니다.
 
 ## 4. 화면 규칙 요약
 
