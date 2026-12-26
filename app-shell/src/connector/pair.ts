@@ -28,10 +28,12 @@ function newCode(): string {
   return c + [...LETTERS].find((x) => sum(c + x) === 0)!;
 }
 const shown = (c: string): string => c.match(/.{4}/g)!.join('-');
+/** The last twelve letters and digits, whatever stands between them, with no other run onto their front. */
+const WHOLE = /(?<![A-Z0-9])(?:[A-Z0-9][^A-Z0-9]*){12}$/;
 /** The code in what was sent, with or without the words it was pasted in; null where it is not whole. */
 export function codeIn(sent: string): string | null {
-  const c = sent.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-LONG);
-  return c.length === LONG && [...c].every((x) => LETTERS.includes(x)) && sum(c) === 0 ? c : null;
+  const c = WHOLE.exec(sent.toUpperCase())?.[0].replace(/[^A-Z0-9]/g, '');
+  return c && [...c].every((x) => LETTERS.includes(x)) && sum(c) === 0 ? c : null;
 }
 /** A code as they were made until 2026-12-26, taken while one can still be in its five minutes. */
 const BEFORE = /^tf_pair_[A-Za-z0-9_-]{40,64}$/;
