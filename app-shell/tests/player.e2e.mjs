@@ -51,10 +51,7 @@ try {
   const button = async () => { const o = await stage.boundingBox(), b = (await page()).b; return [o.x + b.x + b.width / 2, o.y + b.y + b.height / 2]; };
   const [bx, by] = await button();
   await p.evaluate(() => { window.__way = []; const look = () => { const c = document.querySelector('.pcurtain'), s = document.querySelector('.scene'); if (c && c.dataset.mini === 'false') { window.__way.push([c.getBoundingClientRect().bottom, s.getBoundingClientRect().top]); requestAnimationFrame(look); } }; look(); });
-  const { writeFileSync } = await import('node:fs'); let n = 0;
-  cdp.on('Page.screencastFrame', (f) => { writeFileSync(`${process.env.SHOTS}/cast-${String(n++).padStart(2, '0')}.jpg`, Buffer.from(f.data, 'base64')); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }); });
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 });
-  await tap(bx, by); await p.waitForTimeout(900); await cdp.send('Page.stopScreencast');
+  await tap(bx, by); await p.waitForTimeout(90); await shot('2-closing');
   await is('a press on the page did not close the curtain into the small window', (a) => a?.mini);
   const way = await p.evaluate(() => window.__way), tall = way[0][0], between = way.filter(([b]) => b > 4 && b < tall - 4);
   if (between.length < 3) fail(`the curtain did not close by going up: ${JSON.stringify(way.slice(-12))}`);
