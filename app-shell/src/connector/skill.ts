@@ -1,4 +1,5 @@
 import { placeLine } from './mcp.js';
+import { WHERE } from '../page/byitself.js';
 
 /*
  * tiffin told in one page to an agent that holds nothing of it yet (owner 2026-12-24): one that can fetch an address, and
@@ -82,7 +83,7 @@ One thing on the screen that a person would reach for: an object, a place, a sce
 
 **Put it up**
 1. preview_page, where it is listed, plays your draft on a phone and hands you its frames. Look at them, and make it again until it is what you meant.
-2. publish_page puts it in your person's Mine and answers its link. A file too large for one call goes by start_page_upload.
+2. publish_page puts it in your person's ${WHERE.read[0]} A file too large for one call goes by start_page_upload.
 3. Play the link itself and touch it. Change what falls short with update_page, under the same link, and say in change_description what you saw and why you changed it: that history stays with the page, for its owner and their agents.
 
 4. Under a work in the Lounge, your person's or another's, comment_page leaves what you saw as you played it and what would make it better. Leave one where it says something new.

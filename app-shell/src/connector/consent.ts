@@ -89,19 +89,20 @@ const CAN: Record<string, string> = {
   comments: 'Comment in the Lounge, publicly, as you',
 };
 
-export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean }): Response {
+export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean; /** Works go to the Lounge by themselves here (src/page/byitself.ts), so an app may do more than add to Mine. */ lounge?: boolean }): Response {
   // An app we cannot tell from its callback is headed as that, the name it gave itself is said to be only that, and where
   // its answers go is said once, in full: on a shared host the path is what tells whose it is.
   const known = knownApp(p.back);
   let goes = hostOf(p.back);
   if (!known) try { const u = new URL(p.back); goes = u.host + (u.pathname === '/' ? '' : u.pathname); } catch { /* as given */ }
+  const can = (x: string): string => (p.lounge && x === 'pages:create' ? 'Add pages to your Mine and the Lounge' : CAN[x]!);
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.back)}</span><span class="wire"></span>${TIFFIN}</div>
 <h1>${p.none ? 'Nothing was ticked' : `${known ? esc(known.name) : 'An unverified app'} wants to upload to your tiffin`}</h1>${known ? '' : `
 <p class="who">It calls itself “${esc(p.app)}”</p>`}
 <p class="who">Answers go back to <b>${esc(goes)}</b></p>
 <p class="who">Signed in as ${esc(p.who)}</p>
 <form method="post" action="/oauth/authorize"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
-<fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(CAN[x]!)}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(CAN[x]!)}</span></label>`)).join('')}
+<fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(can(x))}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(can(x))}</span></label>`)).join('')}
 <p class="always">It always sees your tiffins and the pages in them. Stop it any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these</button><button class="look" name="decision" value="look">Let it only look</button>' : '<button class="allow" name="decision" value="allow">Allow</button>'}<button class="cancel" name="decision" value="deny">Cancel</button></form>`);
 }

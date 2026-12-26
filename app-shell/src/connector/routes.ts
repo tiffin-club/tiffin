@@ -24,7 +24,7 @@ const withCors = (r: Response): Response => { const h = new Headers(r.headers); 
 export async function connector(request: Request, env: McpEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   const at = env.APP_ORIGIN ?? new URL(request.url).origin;
-  const open = openFrame(request, at);
+  const open = openFrame(request, at, env);
   if (open) return open;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;

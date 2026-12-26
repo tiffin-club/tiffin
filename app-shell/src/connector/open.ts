@@ -2,6 +2,7 @@ import { FRAME } from './frame.js';
 import { hostOf, placeLine } from './mcp.js';
 import { SKILL_PATH, skillText } from './skill.js';
 import { MAGAZINE, TAGGED } from '../make/magazine.js';
+import { whereSaid, WHERE } from '../page/byitself.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 
 /*
@@ -34,7 +35,7 @@ A work can be made to fit from this page alone. Uploading needs the connector:
 ## With it
 - find_capabilities, kind frame: what a page is held to, as data. Kind quality: what makes a page premium. Kind motion, design, 3d, data, pictures, sound or reading: what tiffin can give a page on its subject.
 - preview_page, where it is listed: plays a draft on a phone, a tablet and the web, keeps nothing, and answers with its pictures and what to fix on each.
-- publish_page: puts it in the person's Mine and answers its link. update_page changes it, and set_page_data gives it new data, under the same link.
+- publish_page: puts it in the person's ${WHERE.read[0]} update_page changes it, and set_page_data gives it new data, under the same link.
 
 ## The form
 ${page.form}
@@ -66,11 +67,11 @@ ${list([page.kept, page.played, page.tilt, page.phone, page.sound])}
 }
 
 /** The page itself, and the way to it from the connector's own address; null for any other request. */
-export function openFrame(request: Request, origin: string): Response | null {
+export function openFrame(request: Request, origin: string, env: Parameters<typeof whereSaid>[0] = {}): Response | null {
   const path = new URL(request.url).pathname;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  if (path === OPEN_PATH) return new Response(request.method === 'HEAD' ? null : openText(origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
-  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : skillText(origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
+  if (path === OPEN_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, openText(origin)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
+  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, skillText(origin)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
   // An MCP client's GET asks for an event stream, and is answered 405 as before (src/connector/mcp.ts); what asks for a page is a reader.
   const accept = request.headers.get('accept') ?? '';
   if (path === '/mcp' && accept.includes('text/html') && !accept.includes('text/event-stream')) return new Response(null, { status: 302, headers: { location: origin + OPEN_PATH, vary: 'Accept', 'cache-control': 'no-store' } });
