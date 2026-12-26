@@ -76,10 +76,10 @@ export async function pairsTick(db: D1Database, now = Date.now()): Promise<void>
   ]);
 }
 
-/** The line a person pastes, in the language their browser asks for: the agent answers in the one it is written to in. */
+/** The line a person pastes, in the language their browser asks for: the agent answers in the one it is written to in. An agent that can send nothing can read no page either, so the line itself has it say where its person connects it. */
 const lineOf = (origin: string, code: string, ko: boolean): string => ko
-  ? `${origin}/mcp/skill 을 먼저 읽고, 아래 1회용 페어링 코드로 내 tiffin 계정에 연결한 뒤 작업해 줘. 코드는 5분 동안 한 번만 쓸 수 있고, 내가 새 코드를 만들면 끝나.\n페어링 코드: ${code}`
-  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. The code works once, for five minutes, and ends if I make a newer one.\nPairing code: ${code}`;
+  ? `${origin}/mcp/skill 을 먼저 읽고, 아래 1회용 페어링 코드로 내 tiffin 계정에 연결한 뒤 작업해 줘. 코드는 5분 동안, 내가 새 코드를 만들기 전까지만 쓸 수 있어. 네가 웹에 요청을 보낼 수 없다면, 나에게 ${origin}/?agents 에서 네 아이콘을 누르라고만 답해 줘.\n페어링 코드: ${code}`
+  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. It lasts five minutes, or until I make a newer one. If you cannot send web requests, only tell me to tap your icon at ${origin}/?agents.\nPairing code: ${code}`;
 
 /** A new code for this person, in the place of any they made and did not use. */
 export async function makePair(request: Request, db: D1Database, person: string, origin: string, now = Date.now()): Promise<Response> {

@@ -33,12 +33,14 @@ async function at([name, width, height], signed, look = 'dark') {
   const whole = async (when) => { const bad = await p.evaluate(() => {
     const c = document.querySelector('.curtain-body'), t = c.querySelector('.talk'), b = c.getBoundingClientRect(), out = [];
     if (document.documentElement.scrollWidth > innerWidth || t.scrollWidth > t.clientWidth) out.push('it scrolls sideways');
-    const parts = ['.curtain-top', '.choices', '.pair', '.pair-line', '.mcp-row', '.mcp-url', '.grip'].map((s) => [s, c.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r?.height);
+    const parts = ['.curtain-top', '.choices', '.mcp-row', '.mcp-url', '.pair', '.pair-line', '.grip'].map((s) => [s, c.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r?.height);
     for (const [s, r] of parts) if (s !== '.mcp-row' && (r.left < b.left - 1 || r.right > b.right + 1)) out.push(`${s} runs out`);
     if (t.scrollHeight <= t.clientHeight + 1) for (let i = 1; i < parts.length; i++) if (parts[i][1].top < parts[i - 1][1].bottom - 1 && parts[i - 1][0] !== '.curtain-top') out.push(`${parts[i][0]} lies on ${parts[i - 1][0]}`);
     return out; }); if (bad.length) fail(`${tag}, ${when}: ${bad.join(', ')}`); };
 
   await open(); await whole('open'); await shot('open');
+  // An agent that cannot take the line sends its person to this address: the same curtain, already open, and the address left clean.
+  { const q = await ctx.newPage(); q.setDefaultTimeout(8000); await q.goto(BASE + '/?agents'); await q.locator('.curtain[data-state="open"] .mcp').waitFor(); if (new URL(q.url()).searchParams.has('agents')) fail(`${tag}: the address still asks for the curtain`); await q.close(); }
   if (!signed) {
     if (await pair.count()) fail(`${tag}: signed out, a code is offered`);
     if (!(await box.locator('.mcp-url').count()) || !(await box.locator('.choices .btn').count())) fail(`${tag}: signed out, the way in is gone`);
@@ -47,10 +49,13 @@ async function at([name, width, height], signed, look = 'dark') {
   }
   if (await pair.locator('small').textContent() !== 'Add · Edit · Comment') fail(`${tag}: what it lets an agent do is not said`);
   if (calls.length) fail(`${tag}: a code was made or asked for with no tap`);
+  const stood = (await pair.boundingBox()).y;
   await pair.click(); const said = box.locator('p.pair-line'); await said.waitFor(); await p.waitForTimeout(400);
   const text = await said.innerText(), code = codeIn(text);
   if (calls.filter((c) => c === 'POST').length !== 1 || !code || !text.includes('/mcp/skill')) fail(`${tag}: one tap gave ${calls} and "${text}"`);
-  if (await box.locator('.mcp').count()) fail(`${tag}: the dial stands under the line`);
+  if (!(await box.locator('.mcp').isVisible())) fail(`${tag}: the apps that need no line went away under it`);
+  // A short screen turns the talk up to its end, where the line is.
+  if (height > 700 && Math.abs((await pair.boundingBox()).y - stood) > 1) fail(`${tag}: the button moved under the finger`);
   await whole('with the line'); await shot('line');
 
   await hand(code, tag, 'Pickle');

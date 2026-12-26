@@ -44,15 +44,15 @@ describe('paste to any agent', () => {
   it('makes no code by being shown: one tap makes one, and another tap copies the same', async () => {
     await show(); await pass(20_000);
     expect(calls).toEqual([]);
-    expect(box.querySelector('.pair-name')!.textContent).toBe('Paste to any agentAdd · Edit · Comment');
+    expect(box.querySelector('.pair-name')!.textContent).toBe('Any other agentAdd · Edit · Comment');
     await tap(); await tap();
     expect(made()).toBe(1);
   });
-  it('shows the whole line where the copy is refused, in the place of what stood under it, and counts its five minutes down', async () => {
+  it('shows the whole line where the copy is refused, under the apps that need none, which stay, and counts its five minutes down', async () => {
     await show(); expect(box.querySelector('#dial')).not.toBeNull();
     await tap();
     expect(line()).toBe(LINE); expect(status()).toBe('Not copied');
-    expect(box.querySelector('#dial')).toBeNull();
+    expect(box.querySelector('#dial')).not.toBeNull();
     expect(box.querySelector('time')!.textContent).toBe('5:00');
     await pass(61_000); expect(box.querySelector('time')!.textContent).toBe('3:59');
   });

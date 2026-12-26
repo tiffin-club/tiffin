@@ -13,9 +13,9 @@ const go = (path: string, method = 'GET', headers: Record<string, string> = {}, 
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
 
 describe('/mcp/skill', () => {
-  it('is markdown anyone may read, from any origin', async () => {
+  it('is plain text, which every reader takes, for anyone and from any origin', async () => {
     const r = await go('/mcp/skill');
-    expect([r.status, r.headers.get('content-type'), r.headers.get('access-control-allow-origin')]).toEqual([200, 'text/markdown; charset=utf-8', '*']);
+    expect([r.status, r.headers.get('content-type'), r.headers.get('access-control-allow-origin')]).toEqual([200, 'text/plain; charset=utf-8', '*']);
     expect(await r.text()).toBe(skillText(at));
     expect([(await go('/mcp/skill', 'HEAD')).status, (await go('/mcp/skill', 'OPTIONS')).status, (await go('/mcp/skill', 'POST')).status]).toEqual([200, 204, 404]);
   });
