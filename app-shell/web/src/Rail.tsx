@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import type { PageInfo } from './api.js';
-import { Bubble, Canopy, Chapters, Check, Focus, Heart, Keep, More, Publish, Share, Turn } from './icons.js';
+import { Bubble, Canopy, Chapters, Check, Focus, Going, Heart, Keep, Kept, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { risesOf, type Tap } from './wave.js';
 import { Pile, type Spread } from './Pile.js';
+
+/** What a tap on a work's place in the Lounge says it is, on the rail and in ⋯. */
+export const publishSays = (p: { on: boolean; waits?: boolean; goes?: number; asks?: boolean }): string => (p.on ? 'In the Lounge' : p.goes ? 'Going to the Lounge. Tap to stop' : p.waits ? 'Going to the Lounge' : p.asks ? 'Kept in Mine' : 'Send to the Lounge');
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
@@ -14,7 +17,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
   /** The Lounge's reel: the work's line, spread, where others stand with it there. */ onSpread?: Spread;
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
-  /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; onTap: () => void };
+  /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; /** Goes there by itself at this time; the tap stops it. */ goes?: number; /** Kept in Mine until its maker says; the tap asks. */ asks?: boolean; onTap: () => void };
   /** Turns the page over: on the rail itself, never only in More. Left out for a page with no back (the bridge's 'face'). */ onTurn?: () => void;
   /** The page shows its back. */ turned?: boolean;
   /** Out of the app with its link: the system's share sheet, or the link copied where there is none (share.ts). None for a journal page, which is never shared. */ onShare?: () => void;
@@ -43,7 +46,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     {said && <><button className="tap" type="button" aria-label="Comments" title="Comments" onClick={said.onOpen}><Bubble /></button>
       <span>{said.count > 0 ? said.count.toLocaleString('en-US') : ''}</span></>}
     {onFork && <button className="tap" type="button" data-bare aria-label={forkLabel()} title={forkLabel()} onClick={onFork}><Keep size={26} /></button>}
-    {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} title={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><Publish on={publish.on} waits={publish.waits} /></button>}
+    {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publishSays(publish)} title={publishSays(publish)} aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}>{publish.goes ? <Going at={publish.goes} /> : publish.asks ? <Kept /> : <Publish on={publish.on} waits={publish.waits} />}</button>}
     {onShare && <button className="tap" type="button" data-bare data-done={shared ? '' : undefined} aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={26} />}</button>}
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
     {onSpread && page.pile && <Pile className="rail-pile" page={page} pile={page.pile} near onSpread={onSpread} />}

@@ -111,8 +111,8 @@ describe('the agent and the card', () => {
     expect('spins' in first).toBe(false);
     await post(w, id, 'lounge', { on: true });
     expect((await open(first.stamp)).spins).toBe(true);
-    expect(await pageAction(w.db, 'someone', id, { spins: false }, '')).toBeNull();
-    expect(await pageAction(w.db, 'g_1', id, { spins: false }, '')).toEqual({ spins: false });
+    expect(await pageAction(w.env as never, 'someone', id, { spins: false }, '')).toBeNull();
+    expect(await pageAction(w.env as never, 'g_1', id, { spins: false }, '')).toEqual({ spins: false });
     expect((await open(first.stamp)).spins).toBe(false);
     expect(cards('https://staging.tiffin.club')[0]!.text).toContain("tool('page_action', { page: of, spins: !on })");
   });

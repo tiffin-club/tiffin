@@ -9,7 +9,7 @@ import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
-import { Fork, GoogleG, Hide, Settings, Trash as TrashIcon } from './icons.js';
+import { Fork, GoogleG, Hide, Kept, Settings, Trash as TrashIcon } from './icons.js';
 import { Hidden } from './Hidden.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
@@ -150,6 +150,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
             <Row icon={<Hide />} label="Hidden" onClick={() => setPage('hidden')} />
             <SpinAll onSay={p.onSay} />
+            {p.me.onlyMe !== undefined && <OnlyMe was={p.me.onlyMe} onSay={p.onSay} onChanged={p.onChanged} />}
             {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
           </div>
         </section>}
@@ -228,6 +229,15 @@ function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | n
   };
   return <button className="tap pf-row" type="button" role="switch" aria-checked={ids !== null} onClick={turn}>
     <Fork size={22} off={ids === null} /><span className="pf-label">Allow spin-offs</span><span className="pf-val">{left} in the Lounge</span><span className="pf-switch" aria-hidden="true"><i /></span>
+  </button>;
+}
+
+/** Their new works stay in Mine: none goes to the Lounge by itself (src/page/byitself.ts). Those there already are not touched. */
+function OnlyMe({ was, onSay, onChanged }: { was: boolean; onSay: (title: string) => void; onChanged: () => void }): JSX.Element {
+  const [on, setOn] = useState(was);
+  const turn = (): void => { setOn(!on); void api.onlyMe(!on).then(onChanged, () => { setOn(on); onSay('That did not go through'); }); };
+  return <button className="tap pf-row" type="button" role="switch" aria-checked={on} onClick={turn}>
+    <Kept size={22} /><span className="pf-label">Keep new works in Mine</span><span className="pf-switch" aria-hidden="true"><i /></span>
   </button>;
 }
 

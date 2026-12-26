@@ -3,6 +3,7 @@ import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyI
 import { drop, held, hold, take } from './held.js';
 import { invitePage } from '../connector/consent.js';
 import { audit } from '../admin/audit.js';
+import { byItselfOn, onlyMe } from '../page/byitself.js';
 import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
@@ -15,7 +16,7 @@ import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
  * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
  * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
+export interface AccountEnv { DB?: D1Database; LOUNGE_BY_ITSELF?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -142,6 +143,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
       // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
+      // Whether this person's works stay in Mine; there only where works go to the Lounge by themselves (src/page/byitself.ts).
+      ...(person && byItselfOn(env) ? { onlyMe: await onlyMe(db, person.id) } : {}),
     }, 200, minted);
   }
 

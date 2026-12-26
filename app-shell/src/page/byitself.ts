@@ -1,0 +1,161 @@
+import { KINDS, personalIn, type Kind, type Work } from '../make/personal.js';
+import { wishLounge, type ChecksEnv } from './checks.js';
+import { originalOf } from './copy.js';
+import { shuts } from './door.js';
+import { namesOf } from './next.js';
+import { houseShot } from './shots.js';
+
+/*
+ * The Lounge by itself (owner 2026-12-26; before it, D1 of 12-21 asked first). A new work an agent puts up goes to
+ * the Lounge ten minutes after it is up, where two agree that nothing in it is somebody's own: the agent that made it, in
+ * `personal`, and tiffin's own reading of it (src/make/personal.ts). Either one that sees something, says nothing or cannot
+ * tell leaves it in Mine. Its maker sees it on its way in the app and on the card in the chat, and one press stops it.
+ *
+ * `goes`     on its way: into the Lounge at `due_at`, read once more just before.
+ * `asks`     something of `kinds` was seen: it stays in Mine until its maker says.
+ * `went`     it went by itself. A change that brings something of somebody's own into it takes it out again, to `asks`.
+ * `stopped`  its maker stopped it, took it out, or said it stays. It is over: nothing here moves it again.
+ * `sent`     its maker sent it, by their own press or their yes. It is theirs, and nothing here reads it again.
+ *
+ * On only where the place says so (LOUNGE_BY_ITSELF, wrangler.toml): staging. Anywhere else the Lounge is asked for, as before.
+ */
+export interface ByItselfEnv extends ChecksEnv { LOUNGE_BY_ITSELF?: string; PLACE?: string }
+/** One work whose ten minutes are over. The row is the truth: a message lost is only later, at the clock's next tick. */
+export interface GoMsg { readonly go: string }
+export const isGo = (m: unknown): m is GoMsg => typeof m === 'object' && m !== null && typeof (m as GoMsg).go === 'string';
+
+export const byItselfOn = (env: { LOUNGE_BY_ITSELF?: string; PLACE?: string }): boolean => env.LOUNGE_BY_ITSELF === 'on' && !env.PLACE;
+/** From when the work is up, so from when its maker can see it. */
+export const WAIT_MS = 10 * 60_000;
+/** How long one whose check has not passed is tried again, ten minutes at a time. */
+const TRIES_MS = 24 * 3600_000;
+
+type State = 'goes' | 'asks' | 'went' | 'stopped' | 'sent';
+/** Where it stands, as its maker is told: ms until it goes, or what was seen in it. */
+export interface Auto { state: State; left?: number; kinds?: Kind[] }
+const kindsOf = (v: unknown): Kind[] => (Array.isArray(v) ? (Object.keys(KINDS) as Kind[]).filter((k) => v.includes(k)) : []);
+
+/** What the agent says it saw: `[]`, looked and nothing; null, said nothing that can be read, which is not a no. */
+export const saidOf = (v: unknown): Kind[] | null => (Array.isArray(v) && v.every((k) => typeof k === 'string' && k in KINDS) ? kindsOf(v) : null);
+
+export async function autoOf(db: D1Database, id: string, now = Date.now()): Promise<Auto | null> {
+  const r = await db.prepare('SELECT state, due_at, kinds FROM lounge_auto WHERE page_id = ?').bind(await originalOf(db, id)).first<{ state: State; due_at: number | null; kinds: string | null }>();
+  return r && { state: r.state, ...(r.state === 'goes' ? { left: Math.max(0, (r.due_at ?? 0) - now) } : {}), ...(r.state === 'asks' ? { kinds: kindsOf(JSON.parse(r.kinds ?? '[]')) } : {}) };
+}
+const put = (db: D1Database, id: string, state: State, now: number, due: number | null = null, kinds: readonly Kind[] | null = null): D1PreparedStatement =>
+  db.prepare('INSERT INTO lounge_auto (page_id, state, due_at, kinds, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, due_at = excluded.due_at, kinds = excluded.kinds, at = excluded.at')
+    .bind(id, state, due, kinds && JSON.stringify(kinds), now);
+
+export const onlyMe = async (db: D1Database, person: string): Promise<boolean> => (await db.prepare('SELECT only_me FROM people WHERE id = ?').bind(person).first<{ only_me: number }>())?.only_me === 1;
+/** Their works stay in Mine from here on, or no longer do. Those on their way stop; those in the Lounge are not touched. */
+export async function setOnlyMe(db: D1Database, person: string, on: boolean, now = Date.now()): Promise<void> {
+  await db.batch([db.prepare('UPDATE people SET only_me = ? WHERE id = ?').bind(on ? 1 : 0, person),
+    ...(on ? [db.prepare("UPDATE lounge_auto SET state = 'stopped', due_at = NULL, at = ? WHERE state = 'goes' AND page_id IN (SELECT id FROM pages WHERE made_by = ?)").bind(now, person)] : [])]);
+}
+
+/**
+ * A new work, as it goes up. `asked`: its maker's yes, as the agent says it (`lounge`): true, sent now; false, it stays. Their
+ * yes covers what the agent told them is in it; what tiffin alone saw is asked first.
+ */
+export function first(o: { said: Kind[] | null; found: readonly Kind[]; asked?: boolean; onlyMe: boolean; before: boolean }): { sends: boolean; auto: 'goes' | 'asks' | 'stopped' | null; kinds: Kind[] } {
+  const kinds = kindsOf([...(o.said ?? []), ...o.found]), unsaid = o.found.filter((k) => !o.said?.includes(k));
+  if (o.onlyMe) return { sends: false, auto: null, kinds };
+  if (o.asked === true) return unsaid.length ? { sends: false, auto: 'asks', kinds } : { sends: true, auto: null, kinds };
+  if (o.asked === false || o.before) return { sends: false, auto: 'stopped', kinds };
+  if (o.said === null) return { sends: false, auto: null, kinds };
+  return { sends: false, auto: kinds.length ? 'asks' : 'goes', kinds };
+}
+/** A work of the same name of theirs that they stopped or took out: put up anew, it does not go by itself either. */
+export const stoppedBefore = async (db: D1Database, person: string, title: string): Promise<boolean> =>
+  (await db.prepare("SELECT 1 FROM lounge_auto a JOIN pages p ON p.id = a.page_id WHERE p.made_by = ? AND a.state = 'stopped' AND lower(trim(p.title)) = lower(trim(?)) LIMIT 1").bind(person, title).first()) !== null;
+
+export async function begin(env: ByItselfEnv, id: string, auto: 'goes' | 'asks' | 'stopped', kinds: readonly Kind[], now: number): Promise<void> {
+  await put(env.DB!, id, auto, now, auto === 'goes' ? now + WAIT_MS : null, auto === 'asks' ? kinds : null).run();
+  if (auto === 'goes') await env.LOOKS?.send({ go: id }, { delaySeconds: WAIT_MS / 1000 }).catch(() => undefined);
+}
+
+/** Stopped, taken out, or said to stay; before the page itself is taken out, so that one going at this moment sees it. */
+export const stops = (db: D1Database, id: string, now = Date.now()): D1PreparedStatement =>
+  db.prepare("UPDATE lounge_auto SET state = 'stopped', due_at = NULL, at = ? WHERE page_id = ?").bind(now, id);
+/** Sent by its maker's own press, or their yes. */
+export const sends = (db: D1Database, id: string, now = Date.now()): D1PreparedStatement =>
+  db.prepare("UPDATE lounge_auto SET state = 'sent', due_at = NULL, kinds = NULL, at = ? WHERE page_id = ?").bind(now, id);
+
+const TEXT = /\.(?:m?js|jsx|tsx?|html?|json|geojson|csv|tsv|txt|md|xml|vtt|srt|ics|vcf)$/i;
+/** The work as it stands in R2, for reading: its words, its data and its files, a file that holds words with what it holds. */
+async function workAt(env: ByItselfEnv, id: string): Promise<Work | null> {
+  const at = `pages/${id}/`, r2 = env.R2!, text = async (p: string): Promise<string | null> => (await (await r2.get(at + p))?.text()) ?? null;
+  const [html, data, names, p] = await Promise.all([text('index.html'), text('data.json'), namesOf(r2, at + 'assets/'),
+    env.DB!.prepare('SELECT p.title, p.subtitle, p.cover, t.provenance FROM pages p LEFT JOIN page_terms t ON t.page_id = p.id WHERE p.id = ?').bind(id).first<{ title: string; subtitle: string | null; cover: string | null; provenance: string | null }>()]);
+  if (html === null || !p) return null;
+  const files = await Promise.all(names.filter((f) => !houseShot(f.path)).map(async (f) => ({ name: f.path, ...(TEXT.test(f.path) ? { bytes: new Uint8Array((await (await r2.get(`${at}assets/${f.path}`))?.arrayBuffer()) ?? new ArrayBuffer(0)) } : {}) })));
+  return { title: `${p.title}\n${p.subtitle ?? ''}`, html, data: data === null ? null : JSON.parse(data) as unknown, files, credit: creditIn(p.provenance) };
+}
+const creditIn = (json: string | null): string | null => (json ? (JSON.parse(json) as { attribution?: string } | null)?.attribution ?? null : null);
+
+/**
+ * Before a change lands: a work on its way, or that went by itself, is read as it will be. Something of somebody's own in it
+ * takes it out first, and its maker is asked. One its maker sent is theirs, and is not read.
+ */
+export async function reread(env: ByItselfEnv, id: string, next: { title?: string; html?: string; data?: string | null; files?: readonly { name: string; bytes?: Uint8Array }[]; credit?: string | null }, /** What the agent that sends the change says is in it. */ said: readonly Kind[] = [], now = Date.now()): Promise<Kind[]> {
+  const db = env.DB!, a = await db.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(id).first();
+  if (!a) return [];
+  const is = await workAt(env, id).catch(() => null);
+  const files = [...(is?.files ?? []).filter((f) => !next.files?.some((n) => n.name === f.name)), ...(next.files ?? [])];
+  const kinds = !is ? kindsOf(['own']) : kindsOf([...said, ...personalIn({ title: next.title ?? is.title, html: next.html ?? is.html, data: next.data == null ? is.data : JSON.parse(next.data) as unknown, files, credit: next.credit ?? is.credit })]);
+  if (kinds.length) await asks(db, id, kinds, now);
+  return kinds;
+}
+/** Out of the Lounge, or off its way there, and its maker is asked. */
+export const asks = (db: D1Database, id: string, kinds: readonly Kind[], now = Date.now()): Promise<unknown> => db.batch([
+  put(db, id, 'asks', now, null, kinds),
+  db.prepare('UPDATE pages SET lounge_at = NULL WHERE id = ?').bind(id),
+  db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(id),
+  shuts(db, id),
+]);
+
+/** One whose time has come: read again as it stands now, and sent where nothing was seen and nobody stopped it meanwhile. */
+export async function goNow(env: ByItselfEnv, id: string, now = Date.now()): Promise<State | null> {
+  if (!byItselfOn(env) || !env.DB || !env.R2) return null;
+  const db = env.DB;
+  const p = await db.prepare("SELECT p.updated_at, p.made_at, p.link_gen, p.deleted_at, p.disabled_at, c.only_me FROM lounge_auto a JOIN pages p ON p.id = a.page_id JOIN people c ON c.id = p.made_by WHERE a.page_id = ? AND a.state = 'goes' AND a.due_at <= ? AND p.place = ''")
+    .bind(id, now).first<{ updated_at: number; made_at: number; link_gen: number; deleted_at: number | null; disabled_at: number | null; only_me: number }>();
+  if (!p) return null;
+  // In the Trash, taken down, its link stopped, or its maker's works stay in Mine: it is over.
+  if (p.deleted_at !== null || p.disabled_at !== null || p.link_gen < 1 || p.only_me) { await stops(db, id, now).run(); return 'stopped'; }
+  const work = await workAt(env, id), kinds = work ? personalIn(work) : kindsOf(['own']);
+  if (kinds.length) { await asks(db, id, kinds, now); return 'asks'; }
+  // Taken in one step, of the page as it was read: stopped or changed since, it is not.
+  const took = await db.prepare("UPDATE lounge_auto SET state = 'went', due_at = NULL, at = ?2 WHERE page_id = ?1 AND state = 'goes' AND EXISTS (SELECT 1 FROM pages WHERE id = ?1 AND updated_at = ?3) RETURNING page_id").bind(id, now, p.updated_at).first();
+  if (!took) return null;
+  const went = await wishLounge(env, id, now);
+  if (went.lounge === 'no') {
+    const again = now - p.made_at < TRIES_MS;
+    await db.prepare("UPDATE lounge_auto SET state = ?2, due_at = ?3, at = ?4 WHERE page_id = ?1 AND state = 'went'").bind(id, again ? 'goes' : 'stopped', again ? now + WAIT_MS : null, now).run();
+    return again ? 'goes' : 'stopped';
+  }
+  // Stopped, or changed, as it was going: out again.
+  const still = await db.prepare('SELECT state FROM lounge_auto WHERE page_id = ?').bind(id).first<{ state: State }>();
+  if (still?.state !== 'went' && still?.state !== 'sent') await db.batch([db.prepare('UPDATE pages SET lounge_at = NULL WHERE id = ?').bind(id), db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(id), shuts(db, id)]);
+  return still?.state ?? null;
+}
+/** The clock's: those due whose message was lost, oldest first. */
+export async function goDue(env: ByItselfEnv, n = 40, now = Date.now()): Promise<string[]> {
+  if (!byItselfOn(env) || !env.DB) return [];
+  const ids = (await env.DB.prepare("SELECT page_id FROM lounge_auto WHERE state = 'goes' AND due_at <= ? ORDER BY due_at LIMIT ?").bind(now, n).all<{ page_id: string }>()).results.map((r) => r.page_id), went: string[] = [];
+  for (const id of ids) if (await goNow(env, id, now).catch(() => null) === 'went') went.push(id);
+  return went;
+}
+
+/** Where a work that went, or was to go, by itself stands, for the card in the chat; nothing for any other. */
+export interface Stands { lounge?: 'goes' | 'asks' | 'in' | 'waits' | 'out'; /** ms until it goes. */ left?: number; kinds?: Kind[] }
+export async function standsOf(db: D1Database, id: string, now = Date.now()): Promise<Stands> {
+  const a = await autoOf(db, id, now);
+  if (!a) return {};
+  if (a.state === 'goes' || a.state === 'asks') return { lounge: a.state, ...(a.left !== undefined ? { left: a.left } : {}), ...(a.kinds ? { kinds: a.kinds } : {}) };
+  const p = await db.prepare('SELECT p.lounge_at, k.lounge FROM pages p LEFT JOIN page_checks k ON k.page_id = p.id WHERE p.id = ?').bind(id).first<{ lounge_at: number | null; lounge: number | null }>();
+  return { lounge: p?.lounge_at != null ? 'in' : p?.lounge ? 'waits' : 'out' };
+}
+
+/** The kinds, in words a person reads: "a phone number or an address to write to and somebody's name". */
+export const kindsSaid = (kinds: readonly Kind[]): string => kinds.map((k) => KINDS[k]).reduce((a, b, i) => (i === 0 ? b : i === kinds.length - 1 ? `${a} and ${b}` : `${a}, ${b}`), '');

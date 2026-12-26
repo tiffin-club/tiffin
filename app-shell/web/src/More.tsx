@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type Line, type PageInfo, type PageVersion } from './api.js';
-import { Bubble, Close, Copy, Down, Eye, Flag, Heart, Hide, Info, Keep, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
 import { copySoon } from './copy-soon.js';
 import { forkLabel } from './fork.js';
+import { publishSays } from './Rail.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { categoryName } from './category.js';
 import { LineRow, LineView } from './LineView.js';
@@ -145,7 +146,7 @@ export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, ch
 const AskRow = ({ onAsk }: { onAsk: () => void }): JSX.Element => <button className="row tap" type="button" onClick={onAsk}><span className="row-mark"><Fork size={20} /></span>Change it</button>;
 
 /** What the rail holds, as rows: the grid's `⋯` has no rail beside it, and nothing of the app's may stand over a work there. */
-export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, onAsk }: { /** Opens the work with the line to say what to change. */ onAsk?: () => void; page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
+export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, onAsk }: { /** Opens the work with the line to say what to change. */ onAsk?: () => void; page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; goes?: number; asks?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), count = (n: number): JSX.Element | null => (n > 0 ? <span className="row-tail">{n.toLocaleString('en-US')}</span> : null);
   return <>
     <small className="made-by">{page.title}</small>
@@ -154,7 +155,7 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
       <button className="row tap" type="button" aria-pressed={liked} onClick={onLike}><span className="row-mark"><Heart on={liked} size={20} /></span>{liked ? 'Liked' : 'Like'}{count(likes)}</button>
       {said && <button className="row tap" type="button" onClick={said.onOpen}><span className="row-mark"><Bubble size={20} /></span>Comments{count(said.count)}</button>}
       {onFork && <button className="row tap" type="button" onClick={onFork}><span className="row-mark"><Keep /></span>{forkLabel()}</button>}
-      {publish && <button className="row tap" type="button" aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><span className="row-mark"><Publish on={publish.on} waits={publish.waits} size={20} /></span>{publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'}</button>}
+      {publish && <button className="row tap" type="button" aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><span className="row-mark">{publish.goes ? <Going at={publish.goes} size={20} /> : publish.asks ? <Kept size={20} /> : <Publish on={publish.on} waits={publish.waits} size={20} />}</span>{publishSays(publish)}</button>}
       {onShare && <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>}
     </div>
   </>;
