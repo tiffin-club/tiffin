@@ -45,7 +45,10 @@
     "deploy:staging": "vite build && wrangler deploy --env staging --var RELEASE:$(git rev-parse HEAD) && wrangler deploy --env hermes --var RELEASE:$(git rev-parse HEAD)",
     "build": "vite build",
     "hermes": "node scripts/hermes-files.mjs",
-    "claude": "node scripts/claude-files.mjs"
+    "claude": "node scripts/claude-files.mjs",
+    "build:tv-wgt": "node scripts/build-tv-wgt.mjs",
+    "e2e:tv": "vite build && node tests/tv.e2e.mjs",
+    "e2e:tv-pair": "vite build && node tests/tv-pair.e2e.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261010.1",

@@ -25,6 +25,7 @@ import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 // web/src/hearing.ts → this route). With no ELEVENLABS_API_KEY or HEAR_DAY_SECONDS set it answers 404 NOT_HERE (src/hear/hear.ts), so
 // production, which sets neither, carries it dark; staging sets the day and hold.
 import { hear } from './hear/hear.js';
+import { tv, tvCors, tvPreflight } from './tv/tv.js';
 import { sharedShell } from './page/share.js';
 import { canSee, secretMissing } from './page/link.js';
 import { siblingsOf, twin, type GateEnv } from './gate.js';
@@ -128,7 +129,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
-      ?? (await more.routes?.(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
+      ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
       for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
       wrote(request, answered);
@@ -165,7 +166,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       env = metered(await tuned(env));
       // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
       if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
-      return twin(twinCors(request, env, preflight(request, env) ?? await handle(request, env)), env);
+      return tvCors(request, twin(twinCors(request, env, tvPreflight(request) ?? preflight(request, env) ?? await handle(request, env)), env));
     },
     /** The clock's tick (wrangler.toml triggers): what tiffin does for its pages on its own, then what the place adds. */
     async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

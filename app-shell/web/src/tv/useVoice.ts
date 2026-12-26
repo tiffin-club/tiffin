@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hearingHere, listen, whole, type Hearing, type Words } from '../hearing.js';
+import { hearingHere, listen, whole, type Hearing, type HearingPlace, type Words } from '../hearing.js';
 import { voiceMissSaid, type VoiceMissReason } from './tvVoice.js';
 
 /*
@@ -33,14 +33,19 @@ export const canOpenMic = (nav: unknown = typeof navigator === 'undefined' ? und
   return typeof devices?.getUserMedia === 'function';
 };
 
-const signedIn = async (): Promise<boolean> => {
-  const r = await fetch('/api/me', { credentials: 'same-origin' }).catch(() => null);
+const signedIn = async (place: HearingPlace): Promise<boolean> => {
+  // A paired TV carries its own bearer token (the worker takes it as the person, src/hear/hear.ts); everyone else, the cookie.
+  if (place.headers?.authorization) return true;
+  const r = await fetch((place.base ?? '') + '/api/me', { credentials: place.base ? 'omit' : 'same-origin' }).catch(() => null);
   if (!r?.ok) return false;
   const me = (await r.json().catch(() => null)) as { person?: unknown } | null;
   return Boolean(me?.person);
 };
 
-export function useVoice(onHeard: (text: string) => void): Voice {
+/** `place`: where the ear calls the worker — the app's own origin by default; a packaged TV passes its origin and bearer token. */
+export function useVoice(onHeard: (text: string) => void, place: HearingPlace = {}): Voice {
+  const where = useRef(place);
+  where.current = place;
   const [state, setState] = useState<VoiceState>('idle');
   const [words, setWords] = useState<Words>({ said: '', soon: '' });
   const [level, setLevel] = useState(0);
@@ -76,12 +81,12 @@ export function useVoice(onHeard: (text: string) => void): Voice {
     setMiss(null); setWords({ said: '', soon: '' });
     let ok = hearable === 'yes';
     if (hearable === 'unknown') {
-      ok = await hearingHere();
+      ok = await hearingHere(where.current);
       if (alive.current) setHearable(ok ? 'yes' : 'no');
     }
     if (!ok) { fail('noserver'); return; }
     if (!canOpenMic()) { fail('nomic'); return; }
-    if (!(await signedIn())) { fail('signin'); return; }
+    if (!(await signedIn(where.current))) { fail('signin'); return; }
     if (!alive.current) return;
     setState('starting');
     const h = listen({
@@ -90,7 +95,7 @@ export function useVoice(onHeard: (text: string) => void): Voice {
       onRest: () => { void stop(); },
       onMiss: (why) => fail(why === 'refused' ? 'mic' : why === 'spent' ? 'spent' : 'down'),
       onEnd: () => { hearing.current = null; busy.current = false; if (alive.current) { setState('idle'); setLevel(0); } },
-    });
+    }, where.current);
     hearing.current = h;
     setState('listening');
   }, [state, hearable, fail, stop]);

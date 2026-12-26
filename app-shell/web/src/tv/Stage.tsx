@@ -10,8 +10,10 @@ export type SafeBox = { top: number; right: number; bottom: number; left: number
  * and again over the bridge whenever the set turns on its stand). The HUD is liquid glass over the work: title, channel
  * count, the work's own clock, the 🎤 말하기 pill and hints for the buttons the white SolarCell remote really has.
  */
-export function Stage({ page, index, total, paused, hudOn, safe, micFocused, listening, turn, onMic, onActivity }: {
-  page: TvPage; index: number; total: number; paused: boolean; hudOn: boolean; safe: SafeBox;
+export function Stage({ page, frameKey, source, index, total, paused, hudOn, safe, micFocused, listening, turn, onMic, onActivity }: {
+  page: TvPage; /** The paired TV's frame key (src/tv/frame.ts): it lets the set play its person's Mine, and the packaged bundle frame the page from file://. */
+  frameKey?: string | null; source: 'mine' | 'lounge';
+  index: number; total: number; paused: boolean; hudOn: boolean; safe: SafeBox;
   micFocused: boolean; listening: boolean; turn: number; onMic: () => void; onActivity: () => void;
 }): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -63,7 +65,7 @@ export function Stage({ page, index, total, paused, hudOn, safe, micFocused, lis
         key={`${page.id}:${turn}`}
         ref={frame}
         className="tv-frame"
-        src={playSrc(page)}
+        src={playSrc(page, frameKey)}
         title={page.title}
         sandbox="allow-scripts allow-pointer-lock"
         allow="fullscreen"
@@ -76,7 +78,7 @@ export function Stage({ page, index, total, paused, hudOn, safe, micFocused, lis
       <div className="tv-hud" data-on={hudOn ? 'true' : 'false'} aria-hidden={!hudOn}>
         <div className="tv-hud-inner">
           <div className="tv-hud-main">
-            <div className="tv-kicker"><i aria-hidden="true" />TIFFIN TV · 공개 Lounge</div>
+            <div className="tv-kicker"><i aria-hidden="true" />TIFFIN TV · {source === 'mine' ? 'Mine' : '공개 Lounge'}</div>
             <div className="tv-hud-title">{page.title}</div>
             <div className="tv-hud-meta">
               {page.tiffin ? <span>{page.tiffin}</span> : null}

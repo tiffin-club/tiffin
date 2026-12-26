@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrival, clock, colsFor, heavyOf, pagesOf, pairCodeOf, pairUrl, parseTvQuery, playSrc, progressOf, SAFE, safeFor, safeQuery, type TvPage } from '../web/src/tv/tvData.js';
+import { API_ORIGIN, arrival, askStatus, clock, colsFor, heavyOf, mineFeed, pagesOf, pairCodeOf, pairUrl, parseTvQuery, playSrc, progressOf, SAFE, safeFor, safeQuery, tvAsk, tvClaim, tvCommand, tvPair, tvPlaying, tvState, type TvPage } from '../web/src/tv/tvData.js';
 import { matchLounge, plainWords, voiceCommandOf, voiceMissSaid } from '../web/src/tv/tvVoice.js';
 
 /*
@@ -152,5 +152,75 @@ describe('what the TV heard, turned into what it does', () => {
     expect(voiceMissSaid('noserver')).toContain('말하기');
     expect(voiceMissSaid('spent')).toContain('오늘');
     expect(voiceMissSaid('down')).toContain('페어링된 폰 마이크');
+  });
+});
+
+describe('the paired session and the phone\'s remote (src/tv/tv.ts)', () => {
+  type Call = { url: string; init?: { method?: string; headers?: Record<string, string>; body?: string; credentials?: string } };
+  const serve = (status: number, body: unknown, log?: Call[]) => (async (url: string, init?: Call['init']) => {
+    log?.push({ url, init });
+    return new Response(body === null ? '' : JSON.stringify(body), { status });
+  }) as never;
+
+  it('reads the gate\'s code, tv and two bearer keys, and nothing from an answer that is not one', async () => {
+    const log: Call[] = [];
+    const s = await tvPair(serve(200, { code: '0427', tv: 'tv_abcdefghijkl', token: 'tv_abcdefghijkl.secretsecretsecret', frame: 'tv_abcdefghijkl.frameframeframe' }, log));
+    expect(s).toEqual({ code: '0427', tv: 'tv_abcdefghijkl', token: 'tv_abcdefghijkl.secretsecretsecret', frame: 'tv_abcdefghijkl.frameframeframe' });
+    expect(log[0]!.url).toBe('/api/tv/pair');
+    expect(log[0]!.init?.method).toBe('POST');
+    expect(log[0]!.init?.headers?.['x-tiffin']).toBe('1');
+    expect(await tvPair(serve(404, { error: 'NOT_FOUND' }))).toBeNull();
+    expect(await tvPair(serve(200, { code: '12', tv: 'tv_abcdefghijkl', token: 't', frame: 'f' }))).toBeNull();
+  });
+
+  it('asks the state with the set\'s bearer token and keeps only commands it knows, after `after`', async () => {
+    const log: Call[] = [];
+    const st = await tvState('tv_abcdefghijkl', 'tv_abcdefghijkl.secretsecretsecret', 4, serve(200, {
+      ok: true, paired: true, user: { name: 'Kiwon' }, seq: 6,
+      commands: [{ seq: 5, kind: 'next' }, { seq: 6, kind: 'openPage', page: 'pg_abcdefghijklmnop1234' }, { seq: 7, kind: 'explode' }],
+      playing: { id: 'pg_abcdefghijklmnop1234', title: 'Paper boats', paused: false, at: 1, rev: '2:' },
+    }, log));
+    expect(log[0]!.url).toBe('/api/tv/state?tv=tv_abcdefghijkl&after=4');
+    expect(log[0]!.init?.headers?.authorization).toBe('Bearer tv_abcdefghijkl.secretsecretsecret');
+    expect(st).toEqual({ paired: true, user: { name: 'Kiwon' }, seq: 6, commands: [{ seq: 5, kind: 'next' }, { seq: 6, kind: 'openPage', page: 'pg_abcdefghijklmnop1234' }], playing: { id: 'pg_abcdefghijklmnop1234', title: 'Paper boats', paused: false, at: 1, rev: '2:' } });
+    expect(await tvState('tv_abcdefghijkl', 't', 0, serve(401, { error: 'SIGN_IN' }))).toBeNull();
+  });
+
+  it('reports what the set plays with its bearer token, and answers its revision', async () => {
+    const log: Call[] = [];
+    const p = await tvPlaying('tv_abcdefghijkl.secretsecretsecret', 'pg_abcdefghijklmnop1234', true, serve(200, { ok: true, playing: { id: 'pg_abcdefghijklmnop1234', title: 'Paper boats', paused: true, at: 2, rev: '3:abc' } }, log));
+    expect(p?.rev).toBe('3:abc');
+    expect(log[0]!.url).toBe('/api/tv/playing');
+    expect(log[0]!.init?.headers?.authorization).toContain('Bearer tv_abcdefghijkl.');
+    expect(JSON.parse(log[0]!.init?.body ?? '{}')).toEqual({ pageId: 'pg_abcdefghijklmnop1234', paused: true });
+  });
+
+  it('claims, commands and asks with the phone\'s own session, keeping the app\'s x-tiffin header', async () => {
+    const log: Call[] = [];
+    expect(await tvClaim('0427', serve(200, { ok: true, tv: 'tv_abcdefghijkl', user: { name: 'Kiwon' }, playing: null }, log))).toEqual({ ok: true, tv: 'tv_abcdefghijkl', user: { name: 'Kiwon' }, playing: null });
+    expect(log[0]!.init?.headers?.['x-tiffin']).toBe('1');
+    expect(JSON.parse(log[0]!.init?.body ?? '{}')).toEqual({ c: '0427' });
+    expect(await tvClaim('0427', serve(404, { error: 'NO_CODE' }))).toEqual({ error: 'NO_CODE' });
+    expect(await tvCommand('tv_abcdefghijkl', 'openPage', 'pg_abcdefghijklmnop1234', serve(200, { ok: true }, log))).toBe(true);
+    expect(JSON.parse(log[1]!.init?.body ?? '{}')).toEqual({ tv: 'tv_abcdefghijkl', kind: 'openPage', page: 'pg_abcdefghijklmnop1234' });
+    expect(await tvAsk('pg_abcdefghijklmnop1234', 'make the sea warmer', serve(201, { ask: { id: 'ak_aaaaaaaaaaaa', words: 'make the sea warmer', state: 'waiting', at: 1 } }, log))).toMatchObject({ ask: { state: 'waiting' } });
+    expect(log[2]!.url).toBe('/api/pages/pg_abcdefghijklmnop1234/asks');
+    expect(await tvAsk('pg_abcdefghijklmnop1234', 'x', serve(429, { error: 'ASK_LIMIT' }))).toEqual({ error: 'ASK_LIMIT' });
+  });
+
+  it('reads Mine by the bearer token, and lays a paired TV\'s frame key on its play address', async () => {
+    const log: Call[] = [];
+    const list = await mineFeed('tv_abcdefghijkl.secretsecretsecret', serve(200, { pages: [{ id: 'pg_abcdefghijklmnop1234', title: 'Paper boats', tiffin: 't', color: '#16110d' }] }, log));
+    expect(list.map((p) => p.id)).toEqual(['pg_abcdefghijklmnop1234']);
+    expect(log[0]!.init?.headers?.authorization).toBe('Bearer tv_abcdefghijkl.secretsecretsecret');
+    expect(API_ORIGIN).toBe('');
+    expect(playSrc(page(), 'tv_abcdefghijkl.frameframeframe')).toBe('/play/pg_abcdefghijklmnop1234?tfsafe=54,96,54,96&tvk=tv_abcdefghijkl.frameframeframe&tv=1');
+  });
+
+  it('says in one line what an ask stands at', () => {
+    expect(askStatus({ id: 'a', words: 'w', state: 'waiting', at: 1 })).toContain('기다리는 중');
+    expect(askStatus({ id: 'a', words: 'w', state: 'taken', at: 1 })).toContain('작업 중');
+    expect(askStatus({ id: 'a', words: 'w', state: 'done', at: 1, said: 'The sea at dusk' })).toContain('The sea at dusk');
+    expect(askStatus({ id: 'a', words: 'w', state: 'failed', at: 1, said: 'No' })).toContain('실패');
   });
 });

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Tiffin for Samsung TV: a Hosted Web App (Samsung TV 6.0 / Tizen, profile tv-samsung).
-  The app is the live page at https://staging.tiffin.club/tv — /tv is served by the same Worker as the app, under the same
-  policy (app-shell/src/app.ts). A deploy changes the TV with no rebuild and no store review; nothing of the app's CSP is
-  loosened to wrap it (app-shell/src/play/serve.ts keeps `sandbox allow-scripts allow-pointer-lock` and `frame-ancestors`).
+  Tiffin for Samsung TV: a local bundle (Samsung TV 6.0 / Tizen, profile tv-samsung).
+  The whole TV shell (tv.html + assets/tv-*.js, *.css, built from app-shell/web/tv.html by `npm run build:tv-wgt` in
+  app-shell) lives inside this package and boots from it in a moment, with no network for its own files. What it asks of
+  the app is its API, its play frames and the phone's pair page, at https://staging.tiffin.club (app-shell/src/tv/tv.ts),
+  carrying the set's own bearer session from the pairing. The app's CSP/sandbox (src/play/serve.ts) is untouched: a
+  paired set's play frame is framed from file:// by its own frame key alone (tvk, src/tv/frame.ts).
 
   Notes, kept honest:
   - screen-orientation="auto-rotation": the set on the rotating stand (Samsung Smart Monitor M5/M7/M8, 삼탠바이미) stands
@@ -13,14 +15,17 @@
     a microphone: a Tizen TV web app has no `recorder`/microphone privilege to add (the native `recorder` privilege is
     not a web one), and Tizen's TV WebEngine generally does not expose getUserMedia to third-party apps. /tv's 🎤 말하기
     therefore feature-detects the microphone and says so in plain Korean ("TV 마이크 권한/미지원 — 페어링된 폰 마이크로
-    말해 주세요"); the app's own /api/hear route is real (ElevenLabs Scribe, src/hear/hear.ts), and works where the
-    engine gives a microphone and the TV is signed in — e.g. the Smart Monitor's built-in browser. Samsung Seller Office
-    also asks an app that records voice to justify it; a store release should expect that review.
+    말해 주세요"); the paired phone is the remote and the ear (/tv/pair). The app's own /api/hear route is real
+    (ElevenLabs Scribe, src/hear/hear.ts) and takes the set's paired bearer token too. Samsung Seller Office also asks an
+    app that records voice to justify it; a store release should expect that review.
   - The remote's own mic key is Samsung's (Bixby/Alexa): an app cannot take it. Speaking starts from the on-screen
     🎤 말하기 pill (focus with ▼, press OK) or the keyboard's `v`.
-  - [v2] `<content src>` points at the widget's own index.html, as Samsung TV apps expect (the documented
-    Tizen hosted start page is the `<tizen:content src="https://..."/>` extension, not `<content src>`).
-    index.html registers the remote's extra keys on the local Tizen object and then opens the live page.
+  - `<content src>` points at tv.html inside the package (the local bundle copied here by `npm run build:tv-wgt`).
+    tv.html's own script registers the remote's extra keys (web/src/tv/tvKeys.ts registerTvKeys, before its first
+    render) as the widget's privileged origin exposes window.tizen.
+  - The packaged shell is loaded from file://, so its API calls are cross-origin with a null origin: app-shell answers
+    those without cookies for /api/tv/*, /api/feed, /api/pages/* and /api/hear* alone, and the set authenticates with
+    its pairing bearer token (src/tv/tv.ts tvPreflight/tvCors).
 -->
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
@@ -29,7 +34,7 @@
         viewmodes="maximized">
   <name>Tiffin</name>
   <icon src="icon.png"/>
-  <content src="index.html"/>
+  <content src="tv.html"/>
   <access origin="https://staging.tiffin.club" subdomains="true"/>
   <access origin="https://tiffin.club" subdomains="true"/>
   <access origin="https://app.tiffin.club" subdomains="true"/>
