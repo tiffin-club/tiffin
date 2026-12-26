@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { KINDS, NOT_KEPT, OFFERED, READING, WORDS, capabilitiesFor } from '../src/connector/capabilities.js';
@@ -10,8 +10,8 @@ import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION, SKILLS } from '../src/connector/tools.js';
 import { DESIGN, EFFECTS, LOOKS } from '../src/connector/design.js';
-import { INSTRUMENTS, SOUNDS } from '../src/connector/sounds.js';
-import { CRAFT_LINE } from '../src/connector/craft.js';
+import { INSTRUMENTS, READY, SOUNDS } from '../src/connector/sounds.js';
+import { CRAFT_LINE, RECIPES } from '../src/connector/craft.js';
 import { CHANGE, CHANGE_MOVES } from '../src/connector/change.js';
 import { FRAME } from '../src/connector/frame.js';
 import { SCROLL, SCROLL_MOVES } from '../src/connector/scroll.js';
@@ -160,7 +160,7 @@ describe('find_capabilities', () => {
     expect(line).toMatch(/kind sound/);
     expect(line.length).toBeLessThan(500);
     // Every file it names is one publish_page takes by its address, as a kind of sound a page carries.
-    const files = [...INSTRUMENTS.map((x) => x.sample), SOUNDS.places.sample];
+    const files = [...INSTRUMENTS.map((x) => x.sample), SOUNDS.places.sample, ...READY.storm.map((x) => x.url)];
     for (const u of files) {
       expect(new URL(u).href, u).toBe(u);
       expect(new URL(u).protocol).toBe('https:');
@@ -171,6 +171,22 @@ describe('find_capabilities', () => {
     // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
     for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.scores, SOUNDS.search]) expect(x.license).not.toBe('');
     for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);
+  });
+
+  it('gives what plays a recording with where it is, in the one answer of kind sound (owner 12-26: what was gathered is for agents to use)', async () => {
+    const a = JSON.parse((await call({ about: 'a rainy night walk in Seoul', kind: 'sound' })).text) as ReturnType<typeof capabilitiesFor>;
+    const ids = (a.craft as { recipes: { id: string }[] }).recipes.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['sound-instrument', 'sound-transport', 'sound-phrasing', 'sound-theory']));
+    expect(ids).toEqual(RECIPES.filter((r) => r.category === 'sound').map((r) => r.id));
+    // What it calls ready is in this repository, under the name it gives, and nothing kept there is left untold.
+    const kept = (dir: string): string[] => readdirSync(new URL(`../craft/${dir}/`, import.meta.url)).sort();
+    const at = 'https://cdn.jsdelivr.net/gh/tiffin-club/tiffin@main/app-shell/craft/';
+    expect(READY.storm.map((x) => x.url.replace(at + 'storm/', '')).sort()).toEqual(kept('storm'));
+    expect(READY.piano.pitches.map((p) => READY.piano.url.replace('<pitch>', String(p)).replace(at + 'piano/', '')).sort()).toEqual(kept('piano'));
+    // A voice: words into a recording in the agent's own session, shown as words too, and said to be made.
+    expect(SOUNDS.voice.how).toMatch(/kokoro-js.*generate.*\.m4a.*shows the words too.*made one/);
+    expect(SOUNDS.voice.license).toBe('Apache-2.0');
+    expect(capabilitiesFor('quakes', undefined, false).sound).toMatch(/rain, thunder and a grand piano.*voice.*recipes/);
   });
 
   it('says how what an agent makes in its own session goes up: a 3D model with its animation, and a film', () => {

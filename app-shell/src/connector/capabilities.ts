@@ -305,7 +305,8 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
     };
   }
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
-  if (!kind || kind === 'craft') out.craft = kind ? craftFor(s) : CRAFT_LINE;
+  // Kind sound brings the recipes for sound with it: where a recording is and what plays it are one question.
+  if (!kind || kind === 'craft' || kind === 'sound') out.craft = kind ? craftFor(kind === 'sound' ? 'sound' : s) : CRAFT_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;
