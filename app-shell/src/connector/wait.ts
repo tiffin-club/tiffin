@@ -1,4 +1,4 @@
-import { hearAsks, type Waiting } from '../ask/asks.js';
+import { hearAsks, untell, type Waiting } from '../ask/asks.js';
 import { quoted } from '../safety/outside.js';
 import { NEED } from './events.js';
 import { appMay, sha } from './oauth.js';
@@ -35,12 +35,17 @@ export async function waitFor(request: Request, env: { DB?: D1Database; PLACE?: 
   const key = PATH.exec(new URL(request.url).pathname)?.[1];
   if (!key || !env.DB || request.method !== 'GET') return null;
   const answer = (status: number, body: string | null = null): Response => new Response(body, { status, headers: { 'cache-control': 'no-store', ...(body ? { 'content-type': 'text/plain; charset=utf-8' } : {}) } });
-  const db = env.DB, now = Date.now(), w = await db.prepare('UPDATE ask_waits SET seen_at = ?2 WHERE hash = ?1 AND until > ?2 RETURNING person_id, app_id, (SELECT name FROM apps WHERE id = app_id) AS app').bind(await sha(key), now).first<{ person_id: string; app_id: string; app: string }>();
+  const db = env.DB, now = Date.now(), hash = await sha(key), w = await db.prepare('UPDATE ask_waits SET seen_at = ?2 WHERE hash = ?1 AND until > ?2 RETURNING person_id, app_id, told, (SELECT name FROM apps WHERE id = app_id) AS app').bind(hash, now).first<{ person_id: string; app_id: string; told: string | null; app: string }>();
   if (!w || await appMay(db, w.person_id, w.app_id, NEED, now) !== 'may') return answer(410, 'This address no longer opens. take_ask with wait gives another, while the person has you connected to tiffin.');
+  // The line may have dropped under the last answer: what was in it and is not taken is given again, once.
+  const last: string[] = w.told ? JSON.parse(w.told) : [];
+  if (last.length) await untell(db, w.person_id, w.app, last);
+  const gave = (ids: string[]): Promise<unknown> => db.prepare('UPDATE ask_waits SET told = ? WHERE hash = ?').bind(ids.length ? JSON.stringify(ids) : null, hash).run();
   for (let i = 0; i < looks; i++) {
     if (i) await nap(LOOK_MS);
     const said = await hearAsks(db, w.person_id, env.PLACE ?? '', w.app);
-    if (said.length) return answer(200, waits(said));
+    if (said.length) { await gave(said.map((a) => a.id).filter((id) => !last.includes(id))); return answer(200, waits(said)); }
   }
+  if (last.length) await gave([]);
   return answer(204);
 }

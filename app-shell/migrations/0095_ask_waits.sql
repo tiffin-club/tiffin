@@ -6,6 +6,7 @@ CREATE TABLE ask_waits (
   app_id TEXT NOT NULL REFERENCES apps (id) ON DELETE CASCADE,
   made_at INTEGER NOT NULL,
   until INTEGER NOT NULL,    -- past it, it opens nothing
-  seen_at INTEGER            -- when the app last came to it; NULL: not yet
+  seen_at INTEGER,           -- when the app last came to it; NULL: not yet
+  told TEXT                  -- the asks it was given last time, a JSON list; given again, once, where it comes back and has not taken them
 );
 CREATE INDEX ask_waits_person ON ask_waits (person_id, app_id);

@@ -217,6 +217,11 @@ export async function hearAsks(db: D1Database, person: string, place: string, ap
   return ids.length ? (await waitingOf(db, person, place, app)).filter((a) => ids.includes(a.id)) : [];
 }
 
+/** What an app was told of and has not taken is told anew. */
+export async function untell(db: D1Database, person: string, app: string, ids: readonly string[]): Promise<void> {
+  await db.prepare("UPDATE asks SET told_app = NULL, told_at = NULL WHERE person_id = ? AND state = 'waiting' AND told_app = ? AND id IN (SELECT value FROM json_each(?))").bind(person, app, JSON.stringify(ids)).run();
+}
+
 /** They said it to another of their AIs. */
 const others = (r: AskRow, app: string): r is AskRow & { for_app: string } => r.for_app !== null && r.for_app !== app;
 /** Another app of theirs is making it, and was heard from lately. */

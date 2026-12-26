@@ -278,8 +278,17 @@ describe('an app with no address of its own waits', () => {
     expect(r.status).toBe(200); expect(r.headers.get('cache-control')).toBe('no-store'); const t = await r.text(); expect(t).toContain(k!.id); expect(t).toContain('"Snow"');
     // Sent, and not taken by that.
     expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } });
-    expect((await a.ask()).status).toBe(204);
     expect((await w.ai('take_ask', { id: k!.id }, 'Claude')).isError).toBeFalsy();
+    expect((await a.ask()).status).toBe(204);
+  });
+
+  it('is told again, once, where it comes back without having taken it: the answer may never have reached it', async () => {
+    const w = await world(), a = await waits(w), b = await waits(w), k = await w.say('Snow'), had = async (r: Promise<Response>): Promise<boolean> => (await (await r).text()).includes(k.id);
+    expect(await had(a.ask())).toBe(true);
+    // Another session of the same app is not told what this one was.
+    expect((await b.ask()).status).toBe(204);
+    expect(await had(a.ask())).toBe(true); expect((await a.ask()).status).toBe(204);
+    expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } });
   });
 
   it('is told of what they said to it, or to none by name, and never of what they said to another', async () => {
