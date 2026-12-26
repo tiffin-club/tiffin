@@ -107,6 +107,11 @@ describe('the code handed in', () => {
     for (const x of ['****-****-****', c.slice(0, 4) + '...' + c.slice(-4), c.slice(0, 4) + '\u2026', '[REDACTED]', '<code>']) expect(await why(await w.swap(x))).toEqual([400, 'invalid_grant', 'HIDDEN']);
     expect((await w.swap(c, 'Pickle')).status).toBe(200);
   });
+  it('with one more character run onto it is miscopied, whichever character it is', async () => {
+    const w = await world(), c = await w.code();
+    for (const x of ABC) for (const as of [c + x, bare(c) + x, x + bare(c), `code ${c}${x}.`]) expect(codeIn(as), as).toBeNull();
+    expect(codeIn(`code ${c}.`)).toBe(bare(c));
+  });
   it('is taken however it is written: small letters, other marks between, the words around it, or a form', async () => {
     const w = await world();
     for (const as of [(c: string) => c.toLowerCase(), bare, (c: string) => c.replaceAll('-', ' '), (c: string) => c.replaceAll('-', '\u2013'), (c: string) => '`' + c + '`.', (c: string) => `Pairing code: ${c}\n`, (c: string) => '페어링 코드: ' + c]) expect((await w.swap(as(await w.code()), 'Pickle')).status).toBe(200);
