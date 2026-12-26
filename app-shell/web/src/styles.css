@@ -1729,7 +1729,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-talk li { display: flex; align-items: flex-start; gap: 4px; animation: st-in 240ms var(--ease) both; }
 .st-talk li + li { margin-top: 4px; }
 .st-talk li + li:is([data-is='ask'], [data-why]) { margin-top: 20px; }
-.st-talk p { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-4); line-height: 24px; color: var(--t1); overflow-wrap: anywhere; }
+.st-talk p { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-4); line-height: 24px; color: var(--t1); word-break: keep-all; overflow-wrap: anywhere; }
 .st-talk [data-is='ask'] p, .st-talk [data-is='doing'] p { font-size: var(--fs-3); line-height: 20px; color: var(--t2); }
 .st-talk b { display: block; font-size: var(--fs-5); line-height: 24px; font-weight: 500; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 .st-talk [data-is='change']:not([data-now]) b { font-size: var(--fs-4); font-weight: 400; color: var(--t2); }
@@ -1740,6 +1740,12 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-talk [data-is='doing'] { align-items: center; gap: 8px; min-height: 44px; }
 .st-act { flex: none; min-width: 44px; height: 44px; margin: -8px 0; padding: 0 8px; font-size: var(--fs-3); font-weight: 500; color: var(--t1); border-radius: var(--r-s); touch-action: manipulation; }
 .st-act:last-child { margin-right: -8px; }
+/* What changed is read across the card, and the ways to go from it are on a line of their own under it. */
+.st-talk li:has(> .st-acts) { flex-wrap: wrap; }
+.st-talk li:has(> .st-acts) p { flex-basis: 100%; }
+.st-acts { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -8px; }
+.st-acts:empty { display: none; }
+.st-acts .st-act { margin: 0; }
 .st-act:disabled { opacity: .4; }
 @media (hover: hover) { .st-act:hover, .st-next button:hover { background: var(--hover); } }
 /* An ask no app has yet: the person's own apps, each one press from it, and all that is open over the dial of agents (AskTalk.tsx). */

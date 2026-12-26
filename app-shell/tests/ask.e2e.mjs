@@ -47,7 +47,11 @@ try {
   await ana.shot('7-before'); await until(() => ana.app.evaluate(() => [...document.querySelectorAll('.ask-flip')].some((b) => b.textContent === 'After')), 'the way back to what came');
   await ana.press('After'); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the page as it is');
   check(true, 'one press turns to the page as it was, one more back');
-  await ana.press(); await ana.app.getByRole('button', { name: 'Undo' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats', 'undone');
+  await ana.press(); await ana.app.getByRole('button', { name: 'Undo' }).waitFor();
+  // What changed is read across the card, however many ways there are to go from it.
+  const laid = await ana.talk.locator('[data-is="change"]').last().evaluate((li) => { const box = (e) => e.getBoundingClientRect(), p = box(li.querySelector('p')), row = box(li), ways = [...li.querySelectorAll('button')].map(box); return { wide: Math.round(row.right - p.right), under: ways.every((b) => b.top >= p.bottom - 1), tall: Math.min(...ways.map((b) => b.height)), n: ways.length }; });
+  check(laid.n > 1 && laid.wide <= 1 && laid.under && laid.tall >= 44, 'what changed has the whole width, and the ways to go from it are under it: ' + JSON.stringify(laid)); await ana.shot('7-card');
+  await ana.app.getByRole('button', { name: 'Undo' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats', 'undone');
   await ana.app.getByRole('button', { name: 'Bring back' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'brought back');
   check(true, 'undone and brought back from the curtain'); await ana.quit();
 
