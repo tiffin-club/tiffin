@@ -81,6 +81,8 @@ import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf
 export const VIEWED_AFTER = 2000;
 /** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
 export const CHROME_FOR = 3000;
+/** How long after the last finger left a game ✕ and ⋯ come back out of the grip. */
+export const HANDS_OFF = 2000;
 /** Someone new is told what tiffin is once (`greets`). */
 const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
 /** A page that never says it drew holds them no longer than this. */
@@ -632,6 +634,12 @@ export function App(): JSX.Element {
   const [begun, setBegun] = useState<string | null>(null), playing = useRef<string | null>(null);
   /** The pages that say they are games: over one, a grip at the top edge says where the app's marks come from (owner 12-23). */
   const [games, setGames] = useState<ReadonlySet<string>>(new Set());
+  /** The work in Focus is a game: it says so, or its category does. Its foot is its own; the app's marks hang from the top edge (Pages.tsx hang). */
+  const game = Boolean(focus && page && !closed && (games.has(page.id) || page.feat?.cat === 'games'));
+  /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago. Only the grip shows then, and nothing of the app's takes a press. */
+  const [hands, setHands] = useState(false), lifted = useRef(0);
+  const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), HANDS_OFF); };
+  useEffect(() => () => { clearTimeout(lifted.current); setHands(false); }, [focus, page?.id]);
   useEffect(() => { setChrome(focus && !came.current); playing.current = null; setBegun(null); return () => { if (focus) came.current = false; }; }, [focus]);
   // Turned on from the work the link brought, the marks come as for anyone.
   useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);
@@ -1100,7 +1108,7 @@ export function App(): JSX.Element {
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
-  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-called={called ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-called={called ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
@@ -1126,7 +1134,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} game={game} onHand={inHand} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={toLounge} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -1157,7 +1165,7 @@ export function App(): JSX.Element {
         onSpread={spreadOut} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
       {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
-      {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
+      {game && !paused && <i className="focus-grip" aria-hidden="true" />}
       {focus && page && !closed && !paused && <PhoneLit key={page.id} on={phone.on} onStop={(of) => turner.current?.phone.stop(of)} />}
       <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => (focus ? setFocused(null) : setReel(null))}><i><Close /></i></button>

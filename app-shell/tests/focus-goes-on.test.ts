@@ -61,7 +61,7 @@ describe('Focus on a page it took', () => {
   });
   it('goes on from where it was: no seek to the start', () => {
     // A page the card held resumes only while it is not inside: the pause is lifted before 'inside' (the e2e's line stood at 0).
-    expect(pages).toMatch(/postMessage\(\{ tiffin: 'pause', on: coveredRef\.current \}, '\*'\);\n    w\?\.postMessage\(\{ tiffin: 'inside', on: true \}, '\*'\);/);
+    expect(pages).toMatch(/postMessage\(\{ tiffin: 'pause', on: coveredRef\.current \}, '\*'\);\n    w\?\.postMessage\(\{ tiffin: 'inside', on: true, game: gameRef\.current \}, '\*'\);/);
     expect(pages).toMatch(/if \(!current \|\| takenNow\(\) !== current\.id\) tell\(\{ tiffin: 'seek', t: 0 \}\);/);
   });
   it('tells the page it gives back that it left Focus, before the card holds or plays it', () => {

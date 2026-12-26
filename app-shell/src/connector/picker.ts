@@ -25,10 +25,10 @@ import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v6.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v7.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v7.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v8.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -74,6 +74,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #stage iframe{opacity:0;transition:opacity .3s var(--ease)}
 #stage iframe.on{opacity:1}
 #stage #out{inset:auto 16px 16px;width:auto;height:44px;padding:0 16px;border-radius:10px;background:#ededed;color:#0f0f10;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage iframe.on~#out{inset:16px 16px auto}
 #stage #out[data-said]{height:auto;min-height:44px;padding:12px 16px;white-space:normal;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;cursor:text}
 #bar{display:flex;align-items:center;padding:0 4px 0 12px}
 #bar .what{flex:1;min-width:0;padding-right:8px}
@@ -186,7 +187,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
     var i = works.findIndex(function (w) { return w.page === n.page_id; });
     if (i >= 0) play(i); else join({ page: n.page_id, title: n.title, maker: n.maker, cover: n.picture, mine: n.version !== null, template: n.version === null && n.open, url: new URL('/?p=' + n.page_id, works[on].url).href }, true);
   }
-  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
+  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address, at the top edge over a work that plays: its foot is where a game's controls are. */
   function elsewhere(w) {
     var b = press('', 'Play ' + w.title + ' on tiffin', 'Play on tiffin', function () {
       if (!b.hasAttribute('data-said')) goOut(w.url).catch(function () { b.setAttribute('data-said', ''); b.textContent = w.url; });

@@ -67,7 +67,7 @@ describe('a private page, opened in the chat that made it', () => {
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
     // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(27);
+    expect(listed).toHaveLength(29);
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;
     expect(uri).toMatch(/^ui:\/\/tiffin\/page-v\d+\.html$/);

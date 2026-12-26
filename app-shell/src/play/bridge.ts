@@ -24,6 +24,8 @@ import { STORE_CLIENT } from './store.gen.js';
  *   'tap'              a short still press (under 300 ms, within 10 px), finger or mouse; in Focus the app brings its rail and ✕.
  *   'away'             in Focus, a press or a key on a page that says it is played: the app's marks go. On such a page a 'tap' is
  *                      said only at its top edge, or for an Escape it keeps for itself, and a 'mouse' anywhere else is `quiet`: it brings nothing.
+ *   'hand', on         in Focus, on a page that is played: a finger, a button of the mouse or a key is down on it, or the last one lifted. While one
+ *                      is, no mark of the app's takes a press, and none shows but the grip (web/src/App.tsx, `hands`).
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
  *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
@@ -79,7 +81,7 @@ import { STORE_CLIENT } from './store.gen.js';
  * {tiffin:'under', on} (the player's curtain is down over the page, web/src/Player.tsx): a still press on the page is not the page's; it is
  * said back as {tiffin:'under'}, and closes the curtain.
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
- * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
+ * variables --tf-safe-*) and {tiffin:'inside', on, game}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.

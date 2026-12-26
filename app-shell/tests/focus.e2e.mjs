@@ -46,8 +46,9 @@ const hand = async (ctx, p) => {
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
   const chromeOff = (at = '') => p.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail(`${at}the rail and ✕ stayed over the page in Focus`));
-  /** The mouse at the page's top edge brings the rail and ✕ in Focus, on a game too (the bridge's 'mouse'), as a short tap there does. */
+  /** The mouse at the page's top edge brings the rail and ✕ in Focus, as a short tap there does; over a game the ⋯ up there does, once the hands are off it. */
   const reveal = async () => {
+    if (await chrome() === 'off' && await p.evaluate(() => document.querySelector('.app').hasAttribute('data-game') && !document.querySelector('.app').hasAttribute('data-pair-over'))) { await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(300); return; }
     for (let i = 0; i < 12 && await chrome() === 'off'; i++) { await p.mouse.move(150 + i * 7, 20); await p.mouse.move(160 + i * 7, 24); await p.waitForTimeout(550); }
     await p.waitForTimeout(300);
   };
@@ -162,8 +163,8 @@ try {
   if (gone.some((v) => v !== 'hidden' && v !== 'none')) fail('the chrome is still there in focus: ' + gone);
   const seenMarks = await app.evaluate(() => ['.rail', '.place'].map((q) => getComputedStyle(document.querySelector(q)).opacity));
   if (seenMarks.some((o) => o !== '0')) fail('the rail or the page\'s place still shows over the page: ' + seenMarks);
-  // ✕ only fades (owner 12-23): there is always a way out.
-  if ((await app.evaluate(() => getComputedStyle(document.querySelector('.focus-exit')).opacity)) !== '0.5') fail('✕ is not there, faded, while the rail is away');
+  // ✕ stays while no hand is on the game (owner 12-23): there is always a way out.
+  if ((await app.evaluate(() => getComputedStyle(document.querySelector('.focus-exit')).opacity)) !== '1') fail('✕ is not there while the rail is away');
   const full = await frame.boundingBox();
   if (Math.round(full.width) !== 390 || Math.round(full.height) !== 844 || full.x !== 0 || full.y !== 0) fail('the page does not have the whole screen: ' + JSON.stringify(full));
   // Nothing covers the page: sample the screen, and count what is on top that is neither the page nor, on the screen's outer 16 px, the edge a sweep begins on.
@@ -179,12 +180,11 @@ try {
   const covers = await covering();
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4).map((c) => c.at)}`);
   const safe = await safeBox();
-  // In focus the box holds the close, at the foot on the left (owner 12-20), with the device's own insets: it pushes in the foot only.
+  // Over a game the box is the device's own alone: the foot is the game's, and the close stands at the top edge, where the game has nothing (owner 12-26).
   // The rail comes over the page and goes, so it takes no width (owner 12-25): the page has the screen from side to side.
-  const ex = await app.evaluate(() => { const e = document.querySelector('.focus-exit'); return { left: e.offsetLeft, top: e.offsetTop, w: innerWidth, h: innerHeight }; });
-  const [, fr, fb, fl] = safe.split(' ').map(parseFloat);
-  if (fb < ex.h - ex.top || fl !== 0 || fr !== 0) fail(`in focus the page is told ${safe}; the button back stands ${ex.h - ex.top} from the foot, and the page has the whole width`);
-  if (ex.top < ex.h - 120 || ex.left > 40) fail(`the close stands at ${ex.left},${ex.top}, not at the bottom left`);
+  const ex = await app.evaluate(() => { const r = document.querySelector('.focus-exit').getBoundingClientRect(); return { left: r.left, top: r.top }; });
+  if (safe.split(' ').some((v) => parseFloat(v) !== 0)) fail(`in focus the game is told ${safe}, and all of the screen is its own`);
+  if (ex.top > 48) fail(`the close stands at ${ex.left},${ex.top}, not at the top edge`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f2-focus.png` });
 
   // 3. Steering is the page's own: a drag across it reaches it, turns nothing of the app and brings nothing of it up.
@@ -225,6 +225,7 @@ try {
   for (let i = 0; i < 6; i++) { await app.mouse.move(100 + i * 20, 300 + i * 10); await app.waitForTimeout(250); if ((await chrome()) !== 'off') fail('a mouse moving over the game brought the app\'s marks over it'); }
   // A grip at that edge says so while they are away (owner 12-23: how is the menu brought back?), and goes as they come.
   const grip = () => app.evaluate(() => { const e = document.querySelector('.focus-grip'), r = e?.getBoundingClientRect(); return e ? { seen: Number(getComputedStyle(e).opacity) > 0.5, x: r.x + r.width / 2, y: r.y + r.height / 2 } : { seen: false }; });
+  await tap(mid[0], mid[1] - 100); await app.waitForTimeout(400);
   const g = await grip();
   if (!g.seen || Math.abs(g.x - 195) > 1 || g.y > 48) fail('no grip at the game\'s top edge while the marks are away: ' + JSON.stringify(g));
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f3-grip.png` });

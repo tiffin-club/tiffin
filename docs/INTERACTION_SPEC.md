@@ -62,10 +62,15 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    tiffins beside it along the foot (around it, from 600 px wide) when it plays from Mine. Nothing goes on by itself.
    The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
    They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
-   A page that says it is a game (`tiffin-mode` `play`) has the screen alone while it is played (owner 12-23): the first press or
-   key sends them away at once, no tap or mouse on the game brings them, and its top edge does, by a tap or the mouse; a small grip stands there while they are away. An Escape the game
-   keeps for itself brings them too; one it does not opens the menu. What a
-   work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
+   The page's controls are what it listens to a finger on, words or none (a stick, a pad, a dial).
+   **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole foot of the screen, and all of the app's hangs from the top edge
+   (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; `safe.ts` `topAt`, `Pages.tsx` `hang`).
+   - Hands off it, `✕` and `⋯` stand on the top edge: in its middle, or beside what the game has there, or down a side; never in the lower half, so the way out is always in sight.
+   - While a finger, a mouse's button or a key is down on it, and for 2 s after, they are a small grip there and take no press: a second finger where they stood is the game's.
+   - `⋯`, or a tap on the grip, brings the rail and the work's place under them, with the pause in `⋯`'s place. The first press or key on the game sends them away; no other tap or mouse on it brings them.
+     An Escape the game keeps for itself brings them too; one it does not opens the menu.
+   - What stands in the foot's row on another page (what may be said to the work) is the last row of the work's place here, never at the foot.
+   What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
 5. **Pause.** Escape, or the button at the top right that comes with the rail and `✕`, opens a menu over the work, as in a game (owner
    12-23, `Pause.tsx`): Resume, Restart, Leave. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
    `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, Escape, the system back or a tap beside the words go on.
@@ -186,7 +191,7 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 
 - **Safe area**: the app's own marks honour `env(safe-area-inset-*)`. A page is not told to keep out of a box (owner 12-19):
   out of Focus it is a card below the header, looked at; in Focus it has the whole screen. `--tf-safe-*` is still told, for
-  pages that read it: in Focus the device's insets and the foot `✕` stands on. The rail comes over the page and goes, so it takes
+  pages that read it: in Focus the device's insets and the foot `✕` stands on; over a game the device's insets alone. The rail comes over the page and goes, so it takes
   no width, there or away, and the page never moves for it (owner 12-25).
 - **No stray scrollbars**: containers `overflow-x: hidden`, flex children `min-width: 0`, empty strings and lists draw.
 - **Semantics**: actions are `<button>`, places are `<a>`, icon-only buttons have `aria-label`, focus shows with
