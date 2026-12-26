@@ -1093,6 +1093,16 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
 }
 
+/**
+ * A page as it was, for its maker to see beside the one now: at a version, that version's html and files, with the data it holds now;
+ * or, by its name, the change another was made upon. `path` is where its files are asked for. Null where it is not kept.
+ */
+export async function asItWas(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, page: { id: string; link_gen: number }, asked: string): Promise<{ html: R2ObjectBody | null; next: string | null; path: string } | null> {
+  if (/^[a-f0-9]{20}$/.test(asked)) return await env.R2.head(nextIndex(page.id, asked)) ? { html: null, next: asked, path: `~n${asked}/` } : null;
+  const n = Number(asked), v = Number.isInteger(n) && n > 0 ? await versionOf(env.DB, page.id, n) : null, now = v && await latest(env.DB, page.id), html = v && now ? await bytesOf(env.R2, page.id, 'index.html', v.html, now) : null;
+  return html && { html, next: null, path: `~w${n}.${await wasKey(env, page, n) ?? ''}/` };
+}
+
 /** What one person kept on a page (tiffin.action), {} when nothing. */
 export async function mineOf(db: D1Database, id: string, person: string): Promise<Record<string, unknown>> {
   const s = await db.prepare('SELECT state FROM page_state WHERE page_id = ? AND person_id = ?').bind(id, person).first<{ state: string }>();
@@ -1420,13 +1430,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
-    const own = row.viewer === row.made_by, asked = own ? url.searchParams.get('was') : null, held = asked !== null && /^[a-f0-9]{20}$/.test(asked);
-    // Or, by its name, the change that one was made upon, to see it beside.
-    const next = held ? asked : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
-    // Its maker plays it as it was, to see it beside the one now (web/src/AskTalk.tsx): that version's html and files, and the data it holds now.
-    const n = held ? 0 : Number(asked), v = Number.isInteger(n) && n > 0 ? await versionOf(env.DB, id, n) : null, at = v && await latest(env.DB, id), was = v && at ? await bytesOf(env.R2, id, 'index.html', v.html, at) : null;
-    if ((n && !was) || (held && !(await env.R2.head(nextIndex(id, asked))))) return GONE();
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, row.viewer, await filesAt(store, row) + (was ? `~w${n}.${await wasKey(env, row, n) ?? ''}/` : next ? `~n${next}/` : ''), next, row, was);
+    const own = row.viewer === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
+    if (asked && !was) return GONE();
+    const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
+    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, row.viewer, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html);
     if (!shown) return new Response('Not found', { status: 404 });
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');

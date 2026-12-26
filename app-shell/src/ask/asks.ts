@@ -312,6 +312,12 @@ export async function arrived(db: D1Database, app: string, a: Answers, made: { p
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+/** An AI of theirs that asked to hear it is told after they are answered: they never wait on it. */
+export async function tellOf(env: Env, person: string, a: Ask, get: Get = fetch, nap?: (ms: number) => Promise<void>, again = false): Promise<void> {
+  const told = tellAsk(env, person, a, get, nap, again).catch(() => console.error(JSON.stringify({ level: 'warn', event: 'ask.tell' }))), wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (wait) wait(told); else await told;
+}
+
 const REFUSED = { NOT_FOUND: 404, BAD_WORDS: 400, ASK_LIMIT: 429, NOT_CONNECTED: 409, TAKEN: 409 } as const;
 /** The asks of the page on stage: read and said at /api/pages/{id}/asks; said to another, let go, seen, shown, taken back or put away at /api/asks/{id}/...; all that is open, what came unseen, and what others showed them, at /api/asks. */
 export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap?: (ms: number) => Promise<void>): Promise<Response | null> {
@@ -322,11 +328,6 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   if (all ? request.method !== 'GET' : !write && (one || request.method !== 'GET')) return json({ error: 'NOT_FOUND' }, 404);
   if (write && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown } | null;
-  // An AI of theirs that asked to hear it is told after they are answered: they never wait on it.
-  const tell = async (a: Ask, again = false): Promise<void> => {
-    const told = tellAsk(at, p!.id, a, get, nap, again).catch(() => console.error(JSON.stringify({ level: 'warn', event: 'ask.tell' }))), wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-    if (wait) wait(told); else await told;
-  };
   if (all) { const [mine, shown] = p ? await Promise.all([toldOf(at, p.id), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
   if (one) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
@@ -334,7 +335,7 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
     if (act === 'to') {
       const out = await sayTo(env.DB, p.id, id, (await sent())?.to);
       if ('error' in out) return json(out, REFUSED[out.error]);
-      await tell(out.ask, true);
+      await tellOf(at, p.id, out.ask, get, nap, true);
       return json(out);
     }
     if (act === 'hide') return await putAway(env.DB, p.id, id) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
@@ -345,7 +346,7 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to);
     if ('error' in out) return json(out, REFUSED[out.error]);
-    await tell(out.ask);
+    await tellOf(at, p.id, out.ask, get, nap);
     return json(out, 201);
   }
   const row = await rowOf(env.DB, page!, placeOf(env));

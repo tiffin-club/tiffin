@@ -67,7 +67,13 @@ describe('a private page, opened in the chat that made it', () => {
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
     // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(29);
+    expect(listed).toHaveLength(33);
+    // Each view is one script put together of shared pieces (view.ts): no piece says a name that another has said.
+    for (const r of listed) {
+      const js = /<script>([\s\S]*)<\/script>/.exec((((await w.call(me, 'resources/read', { uri: r.uri })).result!.contents) as { text: string }[])[0]!.text)![1]!;
+      const names = [...js.matchAll(/^  function (\w+)\(/gm)].map((m) => m[1]!).concat([...js.matchAll(/^  var (.*);/gm)].flatMap((m) => [...m[1]!.matchAll(/(?:^|, )(\w+) = /g)].map((v) => v[1]!)));
+      expect(names.length).toBeGreaterThan(60); expect(names.filter((n, i) => names.indexOf(n) !== i), r.uri).toEqual([]);
+    }
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;
     expect(uri).toMatch(/^ui:\/\/tiffin\/page-v\d+\.html$/);
@@ -154,7 +160,7 @@ describe('a private page, opened in the chat that made it', () => {
     const w = world(), me = await w.connected(), NEXT = 'ab'.repeat(10);
     const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Day') } });
     const page = (made.result!.structuredContent as { page: string }).page;
-    const open = async (have?: string) => (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page, ...(have ? { have } : {}) } })).result!.structuredContent as { html?: string; stamp: string; version?: number; said?: string; same?: string };
+    const open = async (have?: string) => { const { foot: _, ...of } = (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page, ...(have ? { have } : {}) } })).result!.structuredContent!; return of as { html?: string; stamp: string; version?: number; said?: string; same?: string }; };
     const day = await open();
     expect([day.version, await open(day.stamp)]).toEqual([1, { same: day.stamp }]);
     // A change kept apart until its look passes (src/page/next.ts): its maker plays it from the first.

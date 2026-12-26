@@ -420,7 +420,8 @@ _Avoid_: request, prompt, task, job, order, suggestion (that asks something of i
 **Keep**:
 The owner's yes to a change an app of theirs sent to a page others can reach (src/page/confirm.ts). Until it they alone see the
 change, where they watch; by its link, in the Lounge, in a chat and in a spin-off the page is as it was, and so are its title and
-its picture. It is pressed in tiffin and no app says it for them. **Before** turns to the page as it was and back, **Undo** lets
+its picture. It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given beside the
+page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it was and back, **Undo** lets
 the change go, and it can be brought back until another comes. A change made upon one not kept yet waits with it. Kept, it takes
 the page's place under the same link once its check has passed, as one more version. What goes up at once: a page nobody else
 can reach, what the person changes themselves, an earlier version brought back, and what an app they let keep the page up was

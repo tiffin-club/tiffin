@@ -5,7 +5,8 @@ import { changeOf, dropNext, enough, lookOf, shownOf, uponOf } from './next.js';
 
 /*
  * A change an app sends to a page someone else can reach waits for its owner's word (CONTEXT.md Keep): they alone are shown
- * it, and everyone else has the page as it was, until they keep it in tiffin. No tool of an app's says that word for them.
+ * it, and everyone else has the page as it was, until they keep it, in tiffin or on its card in a chat (src/connector/foot.ts). No
+ * tool offered to an app's model says that word for them.
  *
  * It stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it has both:
  * its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it, once:
