@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { kindIn, namedBy, SHARE_TARGET } from '../src/connector/filein.js';
+import { filmPage, isFilm } from '../src/connector/film.js';
 import { finishWith } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';
@@ -61,6 +63,19 @@ describe('a file chosen in Mine', () => {
     expect(await w.went(at)).toMatchObject({ state: 'up' });
     expect(w.pages()[0]).toMatchObject({ title: 'Tide clock' });
   });
+  it('takes a film as it is: a page whose one file it is, named by the file', async () => {
+    const w = await world(), film = new Uint8Array(readFileSync(new URL('./fixtures/look/loop.mp4', import.meta.url)));
+    const { at } = (await (await w.choose(film, 'paper_boats.mp4')).json()) as { at: string };
+    await w.queue();
+    expect(await w.went(at)).toMatchObject({ state: 'up' });
+    expect(w.pages()).toEqual([{ title: 'paper boats', subject: 'paper boats', made_by: 'p1', origin: 'person' }]);
+    expect([...w.kept.values()].some((v) => Buffer.from(v).equals(Buffer.from(film)))).toBe(true);
+    // An AI that reads it is told what it is, and how it is made again; one that has been made again says nothing of it.
+    const html = filmPage('paper "boats"', 'film.mp4'); expect(isFilm(html)).toBe(true); expect(html).toContain('aria-label="paper &quot;boats&quot;"');
+    expect(isFilm(html.replace('<video', '<canvas></canvas><img'))).toBe(false);
+    const big = new Uint8Array(17 * 1024 * 1024); big.set(film);
+    const r = await w.choose(big, 'long.mp4'); expect([r.status, await r.json()]).toEqual([413, { error: 'FILM_TOO_BIG' }]);
+  });
   it('past the new tiffins of a day, comes back as the day\'s limit, for the app to say so to the person', async () => {
     const w = await world({ env: { TIFFINS_PER_DAY: '1' } });
     const go = async (title: string) => { const { at } = (await (await w.choose(titled(title), 'a.html')).json()) as { at: string }; await w.queue(); return w.went(at); };
@@ -85,7 +100,7 @@ describe('a file chosen in Mine', () => {
 });
 
 describe('a file shared from another app', () => {
-  it('is offered by the manifest, for html and zip', async () => {
+  it('is offered by the manifest, for html, zip and film', async () => {
     const m = (await (await worker.fetch(new Request(ORIGIN + '/manifest.webmanifest') as never, {} as never, {} as never)).json()) as { share_target: unknown };
     expect(m.share_target).toEqual(SHARE_TARGET);
   });
@@ -116,10 +131,15 @@ describe('a file\'s name for its page', () => {
       ['<title>Vite + React</title>', 'taegeuk-bow.html', 'taegeuk bow'],
       ['<title></title><svg><title>arrow</title></svg>', 'index (2).html', 'Page of Dec 25'],
       ['<!--<title>old</title>--><title>New</title>', '', 'New'],
+      ['', 'IMG_1234.MOV', 'Page of Dec 25'],
       [`<title>${'가'.repeat(100)}</title>`, '', '가'.repeat(80)],
     ] as const) expect(namedBy(html, file, day), html).toBe(name);
   });
   it('is read from what the file holds', () => {
     expect([kindIn(enc.encode('<!doctype html><p>')), kindIn(new Uint8Array([0x50, 0x4b, 3, 4])), kindIn(enc.encode('a < b'))]).toEqual(['html', 'bundle', null]);
+    const box = (brand: string) => new Uint8Array([0, 0, 0, 24, ...enc.encode('ftyp' + brand)]);
+    expect(['isom', 'mp42', 'qt  '].map((b) => kindIn(box(b)))).toEqual(['film', 'film', 'film']); expect(kindIn(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]))).toBe('film');
+    // A still or a sound in the same box is no film.
+    expect(['avif', 'heic', 'M4A '].map((b) => kindIn(box(b)))).toEqual([null, null, null]);
   });
 });

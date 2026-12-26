@@ -8,6 +8,7 @@ import { FRAME, FRAME_LINE } from './frame.js';
 import { OPEN_TOOLS, OPEN_TOOLS_LINE, PEOPLE_LINE } from './tools.js';
 import { SOUNDS, SOUNDS_LINE } from './sounds.js';
 import { CHANGE, CHANGE_LINE } from './change.js';
+import { FILM, FILM_LINE } from './film.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
 import { CRAFT_LINE, craftFor } from './craft.js';
@@ -243,6 +244,7 @@ export interface Capabilities {
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
     kit: { css: string; js: string; note?: string };
     made: typeof MADE;
+    film_brought: string;
     scroll?: typeof SCROLL | string;
     change?: typeof CHANGE | string;
     open_tools: typeof OPEN_TOOLS | string; people_in_3d?: string;
@@ -296,6 +298,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
       fonts: { hosted: HOSTED_FONTS.map((f) => f.family), google_ready: Object.keys(PRESETS), google: 'any other Google Font by its fonts.googleapis.com/css2 link, kept and served by tiffin' },
       kit: { css: KIT_CSS_PATH, js: KIT_JS_PATH, ...(kind ? { note: KIT_NOTE } : {}) },
       made: MADE,
+      film_brought: kind ? FILM : FILM_LINE,
       ...(kind === '3d' ? {} : { scroll: kind ? SCROLL : SCROLL_LINE, change: kind ? CHANGE : CHANGE_LINE }),
       open_tools: kind ? OPEN_TOOLS : OPEN_TOOLS_LINE,
       ...(kind ? {} : { people_in_3d: PEOPLE_LINE }),

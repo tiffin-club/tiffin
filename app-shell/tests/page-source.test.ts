@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { filmPage } from '../src/connector/film.js';
 import { mcp } from '../src/connector/mcp.js';
 import { liftInline, pages, rooted } from '../src/page/bundle.js';
 import { allowRemix } from '../src/page/remix.js';
@@ -51,6 +53,14 @@ describe('get_page_source', () => {
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'data' })).body).toBe('{"tide":1}');
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'a.png' })).head).toMatch(/not text.*a\.png/);
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: '../index.html' })).bad).toBe(true);
+  });
+
+  it('says of a film as it came what it is, and how it is made again; not once it has been', async () => {
+    const w = await world(), film = readFileSync(new URL('./fixtures/look/loop.mp4', import.meta.url)).toString('base64');
+    const id = await w.made(filmPage('Paper boats', 'film.mp4'), { assets: [{ name: 'film.mp4', base64: film }] });
+    expect((await w.call(CLAUDE, 'get_page_source', { id })).head).toMatch(/a film as it came: its file is under files_url[^\n]*film_brought/);
+    const again = await w.made(floorPage('<p>made again</p>'));
+    expect((await w.call(CLAUDE, 'get_page_source', { id: again })).head).not.toMatch(/film/);
   });
 
   it('names every file of a page of hundreds, so it can be taken whole', async () => {

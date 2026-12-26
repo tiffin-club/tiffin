@@ -9,7 +9,7 @@ export type Went = { state: 'up'; link: string } | { state: 'back'; said: string
 export type Going = number | 'looking' | null;
 
 const ASK_MS = 2000, GONE_AFTER = 20 * 60_000;
-export const ACCEPT = '.html,.htm,text/html,.zip,application/zip,application/x-zip-compressed';
+export const ACCEPT = '.html,.htm,text/html,.zip,application/zip,application/x-zip-compressed,.mp4,.mov,.webm,video/mp4,video/quicktime,video/webm';
 
 const sent = (file: File, far: (part: number) => void): Promise<{ at?: string; error?: string }> => new Promise((done) => {
   const x = new XMLHttpRequest();
@@ -34,7 +34,7 @@ async function wentAt(at: string): Promise<Went> {
 }
 
 /** What a file that did not go up is told as. */
-export const refusal = (error: string): string => ({ NOT_A_PAGE: 'Only an html file or a zip', TOO_BIG: 'Over 30 MB', EMPTY: 'That file is empty', TOO_MANY: 'Try again in a minute', TODAY: 'Enough new ones for today. Try again tomorrow', SIGN_IN: 'Sign in, then share it again' })[error] ?? 'Not sent';
+export const refusal = (error: string): string => ({ NOT_A_PAGE: 'Only an html file, a zip or a film', TOO_BIG: 'Over 30 MB', FILM_TOO_BIG: 'A film goes up to 16 MB', EMPTY: 'That file is empty', TOO_MANY: 'Try again in a minute', TODAY: 'Enough new ones for today. Try again tomorrow', SIGN_IN: 'Sign in, then share it again' })[error] ?? 'Not sent';
 
 export function useUpload(onWent: (w: Went) => void): { going: Going; send: (file: File) => void } {
   const [going, setGoing] = useState<Going>(null), busy = useRef(false), told = useRef(onWent);
