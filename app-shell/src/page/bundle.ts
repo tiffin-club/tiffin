@@ -1230,6 +1230,15 @@ export async function placeOfTrack(db: D1Database, trackId: string): Promise<str
   return (await db.prepare("SELECT COALESCE(NULLIF(t.place, ''), (SELECT p.place FROM pages p WHERE p.track_id = t.id ORDER BY p.made_at DESC, p.rowid DESC LIMIT 1), '') AS place FROM tracks t WHERE t.id = ?").bind(trackId).first<{ place: string }>())?.place ?? '';
 }
 
+/** Bytes already read, whole or in the one range asked for: Safari plays a film only from a server that answers them. */
+function inRange(request: Request, bytes: Uint8Array, headers: Record<string, string>): Response {
+  const size = bytes.length, h = { ...headers, 'accept-ranges': 'bytes' }, m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
+  if (!m || (!m[1] && !m[2])) return new Response(bytes, { headers: h });
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { ...h, 'content-range': `bytes */${size}` } });
+  return new Response(bytes.subarray(from, to + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${from}-${to}/${size}` } });
+}
+
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -1266,12 +1275,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       // The stamp of the page's files, in its base (link.ts filesAt), only makes another address of another file.
       const asIs = keyed ? keyed[2]! : play[2], stamped = asIs.match(/^~v([0-9a-f]{10})\/(.+)$/);
       const plain = stamped ? stamped[2]! : asIs, apart = plain.match(NEXT_PATH), file = apart ? apart[2]! : plain;
-      // A file of an earlier version, as its maker plays it beside the one now (`was`, below).
-      const before = plain.match(/^~w(\d{1,9})\.([A-Za-z0-9_-]{22})\/assets\/(.+)$/);
+      // A file of an earlier version, as its maker plays it beside the one now (`was`, below): by assets/<path> or its bare path, as above.
+      const before = plain.match(/^~w(\d{1,9})\.([A-Za-z0-9_-]{22})\/(.+)$/);
       if (before) {
         const n = Number(before[1]), v = same(before[2]!, await wasKey(env, row, n) ?? '') ? await versionOf(env.DB, id, n) : null, name = fileOf(before[3]!), sha = v && name ? v.files[name] : undefined, now = sha ? await latest(env.DB, id) : null;
         const o = now && kindOf(name!) ? await bytesOf(env.R2, id, 'assets/' + name, sha!, now) : null;
-        return o ? new Response(await o.arrayBuffer(), { headers: { 'content-type': kindOf(name!)!, 'cache-control': 'private, max-age=600', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }) : GONE();
+        return o ? inRange(request, new Uint8Array(await o.arrayBuffer()), { 'content-type': kindOf(name!)!, 'cache-control': 'private, max-age=600', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }) : GONE();
       }
       // The picture its link carries (card.ts); where it cannot be made, its cover, by the same key.
       if (file === CARD_FILE) {

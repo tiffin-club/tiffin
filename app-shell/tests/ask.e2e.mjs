@@ -5,10 +5,13 @@
 //   vite build && node tests/ask.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until, work } from './two.mjs';
 
-const { BASE, browser, sql, ana, ben, connect, put, done } = await two(8831);
+const { BASE, browser, sql, ana, ben, connect, put, front, done } = await two(8831);
 try {
   // ---- A page of her own, and no AI connected yet.
-  const boats = await put(ana, 'Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
+  // With a picture it names as it lies beside its html, and another in its place once it is changed.
+  const pictured = (html) => html.replace('</body>', '<img src="front.jpg" alt="Boats on the sea" width="96" height="208" style="position:fixed;left:24px;top:96px"></body>');
+  const pictureUp = async (who) => { const id = (await who.stage())?.id; for (const f of who.app.frames()) if (id && f.url().includes(id)) { const w = await f.evaluate(() => { const i = document.querySelector('img[src$="front.jpg"]'); return i ? [i.complete && i.naturalWidth, document.querySelector('h1').textContent] : null; }).catch(() => null); if (w) return w; } return null; };
+  const boats = await put(ana, 'Paper boats', pictured(work('Paper boats', '#F4EAD8', '#23405C')));
   check(/^pg_/.test(boats), 'a page of hers is up');
   await ana.play(boats); await until(() => ana.says(), 'the stage\'s way to say something');
   check(await ana.says() === 'Change it', 'over a page of hers the stage says it can be changed'); await ana.shot('1-playing');
@@ -35,11 +38,12 @@ try {
   const id = /ak_[a-z0-9]{12}/.exec(href)[0];
   await ana.ai('take_ask', { id }); await until(async () => await ana.says() === 'Claude is on it', 'the stage saying who has it');
   check(true, 'taken, the stage says whose AI is on it, and only then'); await ana.shot('5-taken');
-  await ana.ai('update_page', { id: boats, ask: id, html: work('Paper boats at dusk', '#C9603C', '#FFF1DC'), change_description: 'The sea at dusk' });
+  await ana.ai('update_page', { id: boats, ask: id, html: pictured(work('Paper boats at dusk', '#C9603C', '#FFF1DC')), assets: (await front(work('Paper boats at dusk', '#C9603C', '#FFF1DC'))).assets, change_description: 'The sea at dusk' });
   await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the change on the stage');
   await until(async () => await ana.says() === 'The sea at dusk', 'the stage saying what changed');
   check((await ana.stage()).id === boats, 'what came is on the stage she never left, and the stage says what changed'); await ana.shot('6-arrived');
   await ana.press('Before'); await until(async () => (await ana.stage())?.name === 'Paper boats', 'the page as it was');
+  await until(async () => { const [w, name] = await pictureUp(ana) ?? []; return w > 0 && name === 'Paper boats'; }, 'its picture as it was, too'); check(true, 'the page as it was has its pictures');
   await ana.shot('7-before'); await until(() => ana.app.evaluate(() => [...document.querySelectorAll('.ask-flip')].some((b) => b.textContent === 'After')), 'the way back to what came');
   await ana.press('After'); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the page as it is');
   check(true, 'one press turns to the page as it was, one more back');
