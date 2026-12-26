@@ -40,7 +40,17 @@ const sizesOf = (html: string): number => new Set([/font-size\s*:\s*([^;}"'!]+)/
 
 export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean }
 
-export function qualityOf(html: string, files: readonly { name: string }[], data: unknown, seen: Seen): Quality {
+const RECORDING = /\.(?:mp3|m4a|ogg|wav)$/i;
+/** A recording the page names, its own or by address, in its code or a src; or one written into it, past the few bytes of silence that wake a phone's sound. */
+const NAMES_ONE = /[\w)}\]'"`-]\.(?:mp3|m4a|ogg|wav)\b|data:audio\/[\w.+-]+;base64,[\w+/]{4000}/i;
+/** The page's own code: its inline scripts, and the script files that came with it. */
+const codeOf = (html: string, files: readonly Sent[]): string => [...[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]!), ...files.filter((f) => f.bytes && /\.m?js$/i.test(f.name)).map((f) => new TextDecoder().decode(f.bytes))].join('\n');
+/** Sound made from nothing: an oscillator, a synth of Tone.js, a buffer filled with noise. */
+const GENERATED = /\bcreateOscillator\s*\(|\bnew\s+OscillatorNode\b|\bcreatePeriodicWave\s*\(|\bTone\.(?:\w*Synth|Oscillator|OmniOscillator|Noise)\b/;
+const madeOfNoise = (code: string): boolean => /\bcreateBufferSource\s*\(|\bnew\s+AudioBufferSourceNode\b/.test(code) && /\bgetChannelData\s*\(|\bcopyToChannel\s*\(/.test(code) && !/\bdecodeAudioData\s*\(/.test(code);
+export interface Sent { name: string; bytes?: Uint8Array }
+
+export function qualityOf(html: string, files: readonly Sent[], data: unknown, seen: Seen): Quality {
   const checks: QualityCheck[] = [], add = (name: string, ok: boolean, good: string, bad: string): void => { checks.push({ name, ok, says: ok ? good : bad }); };
   const all = html + '\n' + JSON.stringify(data ?? null), words = [wordsOf(html, data), ...seen.frames.map((f) => f.words)].join('\n');
   if (seen.measured) add('text', !seen.wall, 'no screen seen is a wall of text', `one screen holds ${seen.wall} (a wall from ${TEXT_WALL} characters): say it with a figure, a picture or a clip, or a screen at a time`);
@@ -50,6 +60,9 @@ export function qualityOf(html: string, files: readonly { name: string }[], data
   if (touched.length) add('touch', touched.some((f) => f.moved! > 0.002), 'the screen answers a finger', 'a finger changed nothing on the screen');
   const photo = files.some((f) => PHOTO.test(f.name)) || /<(?:img|video|picture)\b|data:image\/(?:jpe?g|png|webp|avif)/i.test(html), video = VIDEO.test(all);
   add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
+  // Sound: what is measured is only whether any of it was recorded, and only of a page that sounds. Data and prose are not read for it.
+  const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
+  if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
   add('leads_on', out, 'it links out', 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);
@@ -80,7 +93,7 @@ export function uploadSeen(look: Pick<Look, 'smoke' | 'compared' | 'defects'>): 
 }
 
 /** The same checks as a preview's, on what an upload has: the page as sent, and what its look did measure. */
-export function uploadQualityOf(html: string, files: readonly { name: string }[], data: unknown, seen: UploadSeen | undefined): UploadQuality {
+export function uploadQualityOf(html: string, files: readonly Sent[], data: unknown, seen: UploadSeen | undefined): UploadQuality {
   const frame = (moved: number | null, touch = false): Seen['frames'][number] => ({ words: '', moved, touch });
   const frames = [
     ...(seen && seen.still !== null ? [frame(null), frame(seen.still ? 0 : 1)] : []),

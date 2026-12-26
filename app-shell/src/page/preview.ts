@@ -7,7 +7,7 @@ import { ERRS, FRAMES, LOOK_BASE, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, 
 import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
 import { keepable, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
-import { qualityOf, type Quality } from '../make/reads.js';
+import { qualityOf, type Quality, type Sent } from '../make/reads.js';
 import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import type { MeterEnv } from '../make/meter.js';
@@ -92,7 +92,7 @@ export function deviceLoads(): Record<string, unknown>[] {
 type Out = { ok?: boolean; error?: string; outputs?: unknown[]; errors?: unknown[]; asked?: unknown; cut?: boolean; seen?: ({ moved?: unknown; flat?: unknown } | null)[] | null };
 
 /** What the box answered, as the agent is told it. Null where it took no picture. */
-export function previewOf(html: string, files: readonly { name: string }[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = [], data: unknown = null): Preview | null {
+export function previewOf(html: string, files: readonly Sent[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = [], data: unknown = null): Preview | null {
   if (!o?.ok || !Array.isArray(o.outputs)) return null;
   const out = (n: string): unknown => o.outputs![names.indexOf(n)] ?? null;
   const shots = names.filter((n) => /shot\d+$/.test(n)), frames: Frame[] = [];

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, uploadQualityOf, uploadSaid, uploadSeen, type Seen } from '../src/make/reads.js';
 import { previewLoad, previewOf } from '../src/page/preview.js';
+import { SILENT } from '../src/play/sound.js';
 import { previewSaid } from '../src/connector/mcp.js';
+// @ts-expect-error a plain script with no types
+import { demo } from '../scripts/build-craft.mjs';
 
 /*
  * What preview_page tells an agent of its page's quality (2026-12-24): each check by name, a score that only counts, and
@@ -37,6 +40,25 @@ describe('the quality read of a preview', () => {
     }
     for (const w of ['Based on your answers, the tide is high', 'Because you can hear it', 'A film made for you to touch', '추천 도서']) expect(failed(good + `<p>${w}</p>`), w).toEqual([]);
     expect(failed(good + '<script>// picked for you</script>')).toEqual([]);
+  });
+  it('hears a page whose every sound is generated, wherever its code is, and asks nothing of a silent one', () => {
+    const says = (html: string, files: { name: string; bytes?: Uint8Array }[] = []) => qualityOf(html, files, null, seen()).checks.find((c) => c.name === 'sound');
+    const beeps = '<script>const o = ctx.createOscillator(); o.start()</script>', hiss = '<script>const b = ctx.createBuffer(1, 9, 9), d = b.getChannelData(0); for (let i = 0; i < 9; i++) d[i] = Math.random(); s = ctx.createBufferSource(); s.buffer = b</script>', tone = '<script>new Tone.PolySynth(Tone.Synth).toDestination()</script>';
+    for (const w of [beeps, hiss, tone]) { expect(says(good + w)?.ok, w).toBe(false); expect(says(good + w)!.says).toMatch(/recorded instrument.*kind craft, sound-instrument.*kind sound/); }
+    expect(says(good + '<script src="app.js"></script>', [{ name: 'app.js', bytes: new TextEncoder().encode('x.createOscillator()') }])?.ok).toBe(false);
+    // Recordings, and whatever shapes them, are the real thing: the two demos of the craft recipes, a file played, a clip.
+    for (const n of ['clair-de-lune', 'storm-count']) expect(says(good + demo(n), [{ name: 'a.m4a' }])?.ok, n).toBe(true);
+    expect(says(good + beeps + '<audio src="harp.mp3"></audio>', [{ name: 'harp.mp3' }])?.ok).toBe(true);
+    expect(says(good + '<script>fetch("https://cdn.jsdelivr.net/gh/a/b/harp.m4a"); ctx.createOscillator()</script>')?.ok).toBe(true);
+    expect(says(good + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>')?.ok).toBe(true);
+    expect(says(good + '<script>fetch(base + n + ".mp3"); ctx.createOscillator()</script>')?.ok).toBe(true);
+    expect(says(good + `<script>a = new Audio("data:audio/mpeg;base64,${'A'.repeat(5000)}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
+    // The silence that wakes a phone's sound is no recording.
+    expect(says(good + beeps + `<script>new Audio("${SILENT}").play()</script>`)?.ok).toBe(false);
+    expect(says(good + `<audio src="${SILENT}"></audio>`)).toBeUndefined();
+    // A silent page is not measured for it, and a word in its text is no sound.
+    expect(says(good)).toBeUndefined(); expect(says(good + '<p>createOscillator is a method</p>')).toBeUndefined();
+    expect(says(good + '<video src="a.mp4" muted></video>', [{ name: 'a.mp4' }])).toBeUndefined();
   });
   it('asks a paid link to say so, and asks nothing where none is paid', () => {
     const paid = good + '<a href="https://shop.example/x?tag=ab-20">Buy</a>';
