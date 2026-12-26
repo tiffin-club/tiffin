@@ -14,7 +14,7 @@ const browser = await chromium.launch();
 const SIZES = [['phone', 390, 844], ['small', 320, 568], ['se', 375, 667], ['duo', 669, 951], ['tablet', 820, 1180], ['desktop', 1440, 900]];
 const DESK = SIZES.at(-1);
 
-const codeIn = (text) => /tf_pair_[A-Za-z0-9_-]+/.exec(text)?.[0] ?? '';
+const codeIn = (text) => /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(text)?.[0] ?? '';
 /** The agent, elsewhere, does what the line says. */
 const hand = async (code, tag, client_name) => { const r = await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name }) }); if (!r.ok) fail(`${tag}: the code on screen was refused, ${r.status}`); };
 

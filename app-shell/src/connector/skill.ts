@@ -16,12 +16,12 @@ An app that takes an MCP server by itself needs none of steps 1 and 2: give it $
 
 ## 1. Be let in
 
-Your person gave you a pairing code (tf_pair_...). It works once and for five minutes, so hand it in first.
+Your person gave you a pairing code: twelve letters and digits in three groups, like XXXX-XXXX-XXXX. It works once and for five minutes, so hand it in first. Send the code itself, copied from their message. If your app hides secrets as ***, make sure it is the code that goes out.
 
 \`\`\`bash
 curl -sS ${origin}/oauth/pair \\
   -H 'content-type: application/json' \\
-  -d '{"code": "tf_pair_...", "client_name": "Pickle"}'
+  -d '{"code": "XXXX-XXXX-XXXX", "client_name": "Pickle"}'
 \`\`\`
 
 client_name is your own name, as your person will see it in tiffin. The answer:
@@ -43,7 +43,11 @@ curl -sS ${origin}/oauth/token \\
 
 | Answer | What it means |
 |---|---|
-| 400 invalid_grant | The code or token is spent or out of time: ask your person for a new pairing line |
+| 400 with reason MISCOPIED or HIDDEN | The code did not arrive whole, and is not spent: copy it again from your person's message and send it again |
+| 400 with reason EXPIRED, REPLACED or USED | The code is over. REPLACED: your person made a newer line, so use that one. Else ask them for a new pairing line |
+| 400 with reason UNKNOWN | tiffin made no such code: check it, then ask your person for a new pairing line |
+| 400 invalid_grant from /oauth/token | The refresh_token is spent or out of time: ask your person for a new pairing line |
+| 429 | Too many wrong codes came from your network: wait as long as retry-after says |
 | 403 access_denied | Your person switched you off in tiffin: only they can switch you on |
 | 401 from /mcp | The access_token ran out: renew it once. Still 401: ask your person |
 

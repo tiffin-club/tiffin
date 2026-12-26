@@ -74,10 +74,12 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   const meta = metadata(env);
   if (path.startsWith('/.well-known/oauth-protected-resource')) return withCors(Response.json(meta.resource));
   if (path.startsWith('/.well-known/oauth-authorization-server')) return withCors(Response.json(meta.server));
-  if ((path === '/oauth/register' || path === '/oauth/pair') && request.method === 'POST') {
-    // Open to anyone, and each one is a row kept or a code tried: held by address.
+  // Held by what it guesses wrong, never by how many come (src/connector/pair.ts).
+  if (path === '/oauth/pair' && request.method === 'POST') return withCors(await takePair(request, env.DB, env.APP_ORIGIN ?? null, at));
+  if (path === '/oauth/register' && request.method === 'POST') {
+    // Open to anyone, and each one is a row kept: held by address.
     if (env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return withCors(Response.json({ error: 'temporarily_unavailable' }, { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } }));
-    return withCors(await (path === '/oauth/pair' ? takePair(request, env.DB, env.APP_ORIGIN ?? null, at) : register(request, env.DB)));
+    return withCors(await register(request, env.DB));
   }
   if (path === '/oauth/authorize' && (request.method === 'GET' || request.method === 'POST')) return authorize(request, env);
   if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB, Date.now(), env.APP_ORIGIN ?? null));
