@@ -1,4 +1,4 @@
-import { AdditiveBlending, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Sphere, Vector3 } from 'three';
+import { AdditiveBlending, CylinderGeometry, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { soldierClips } from '../anim.js';
 import { loadBin } from '../crowd.js';
 import { boneGeo, loadCNO, ormMat } from '../world.js';
@@ -13,8 +13,9 @@ import { FOLK, NAMED, alive, rank, RANK, setStory, story } from './story.js';
 import { folk as folkPoses, more } from './poses.js';
 import { beginFoam, bootFoam, burst, clearFoam, endFoam, flecks, foamGlow, lay, lump, lumpAt, stepFoam, walls } from './foam.js';
 import { H, bleed, bleeding, chest, clearFolk, dress, drawFolk, folk, freeCot, nextName, now2, patients, pulse, putOn, saved, stepFolk, suffer, wound } from './people.js';
+import { W, drawSelf, hand, stand, turn, watch } from './watch.js';
 import { deep, loadWard, prop, propGeo, quay, shelter } from './worlds.js';
-import { people, shipAt } from './chapters.js';
+import { auto as way, people, shipAt } from './chapters.js';
 import { loadChapter } from '../game.js';
 
 /** Doha, medic. No gun: a sprayer in one hand, whoever needs the other. */
@@ -248,7 +249,7 @@ function stepCans(dt) {
 let rig, foreHand, strapHand, press, fluid, strap, stuck, hearts, coil;
 const DYE = 'if(gO.b>.02){ float h=fract(vI.y*3.71); vec3 d=h<.2?vec3(.50,.35,.08):h<.36?vec3(.30,.075,.055):h<.54?vec3(.06,.18,.22):h<.70?vec3(.16,.19,.24):h<.85?vec3(.17,.20,.09):vec3(.40,.36,.29); diffuseColor.rgb=mix(diffuseColor.rgb,d*(.35+1.9*dot(sdc.rgb,vec3(.33)))*(.84+.16*gO.r),gO.b*.96); }';
 async function boot(t) {
-  Object.assign(window.__g, { H, patients, folk: () => folk, wound, walls });
+  Object.assign(window.__g, { H, bot, patients, folk: () => folk, wound, walls });
   await t('folk', (J) => soldierClips({ ...J, wear: { 14: 1, 15: 1, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 2, 23: 2, 24: 2, 25: 2, 26: 2, 27: 0, 28: 1 } }, folkPoses), 29, () => Array.from({ length: 29 }, () => v3(0, 0.8, 0)), { max: 26, r: 1.7, cy: 1, glow: 0, rim: 0.26, d0: 8, attach: null, skin2: 1, key: 'folk', tint: DYE });
   bootFoam();
   await loadWard();
@@ -336,7 +337,8 @@ function pose(dt) {
   strap.visible = !!H.carry && !cine.on;
   if (H.carry) {
     const e = H.carry, y = e.yaw;
-    A.set(-0.24, -0.42, -0.5).applyQuaternion(cam.quaternion).add(cam.position);
+    if (W.on && W.kind !== 'head') hand(A);
+    else A.set(-0.24, -0.42, -0.5).applyQuaternion(cam.quaternion).add(cam.position);
     B.set(e.x + sin(y) * 1.36, e.y + 0.34, e.z + cos(y) * 1.36).sub(A);
     strap.position.copy(A);
     strap.scale.y = B.length();
@@ -369,6 +371,7 @@ function drawHearts() {
   hearts.a.needsUpdate = hearts.b.needsUpdate = true;
 }
 let eye = 1;
+const HEAD = new Euler();
 /** the eye closes on what is near and lit, and opens again into the dark */
 function adapt(dt) {
   const p = player.p, x0 = -sin(player.yaw), z0 = -cos(player.yaw);
@@ -380,10 +383,11 @@ function draw() {
   if (world.dark) {
     // the lamp sits on the shoulder, so what stands ahead throws its shadow aside
     const s = world.sun, q = cam;
-    A.set(0.34, 0.12, 0.1).applyQuaternion(q.quaternion);
-    s.position.copy(q.position).add(A);
-    D.set(-0.02, -0.03, -1).applyQuaternion(q.quaternion);
-    s.target.position.copy(q.position).addScaledVector(D, 9);
+    const out = W.k > 0, at = out ? W.head.p : q.position, turned = out ? HEAD.set(player.pitch, player.yaw, 0, 'YXZ') : q.rotation;
+    A.set(0.34, 0.12, 0.1).applyEuler(turned);
+    s.position.copy(at).add(A);
+    D.set(-0.02, -0.03, -1).applyEuler(turned);
+    s.target.position.copy(at).addScaledVector(D, 9);
     s.target.updateMatrixWorld();
     s.intensity = 74 * eye * (1 - H.ear * 0.5) * (world.lampK ?? 1);
   }
@@ -393,6 +397,8 @@ function draw() {
     U.uFillC.value.setRGB(1, 0.92, 0.8);
     U.uFill.value.set(c[0] + sin(player.yaw) * 0.5, c[1] + 0.8, c[2] + cos(player.yaw) * 0.5, (H.mode.e.role ? 3 : 1.7) * H.low);
   }
+  drawSelf();
+  press.visible = press.visible && W.k < 0.35;
   beginFoam();
   for (const e of foes)
     if (e.goo > 0.06 && !(e.dead && e.dt > 1.5)) {
@@ -439,7 +445,8 @@ function place2(el, x, y, z) {
   if (TOUCH && innerHeight > innerWidth) s = min(s, 0.56);
   if (!TOUCH && s < -0.5 && n > 0.05) s = -0.5;
   const r = max(abs(n) / 0.88, abs(s) / 0.7, 1);
-  el.style.transform = `translate(${((n / r) * 0.5 + 0.5) * innerWidth}px,${((-s / r) * 0.5 + 0.5) * innerHeight}px)`;
+  el.at = [((n / r) * 0.5 + 0.5) * innerWidth, ((-s / r) * 0.5 + 0.5) * innerHeight];
+  el.style.transform = `translate(${el.at[0]}px,${el.at[1]}px)`;
   return far;
 }
 export const called = (e) => (e.id && NAMES[e.id] ? pick(NAMES[e.id]) : e.name);
@@ -459,10 +466,11 @@ function hud() {
   const list = quiet ? [] : patients().filter((e) => !(m && m.e === e) && !e.secret).sort((a, b) => (a.w.cot ? 99 : a.w.t) - (b.w.cot ? 99 : b.w.t));
   marks.forEach((el, i) => {
     const e = list[i];
+    el.e = e;
     if (!e || H.ear > 0.6) return void (el.style.opacity = 0);
     const w = e.w, c = chest(e, 1.05), far = place2(el, ...c), wet = now2() < (w.foamed || 0), icon = w.cot ? 'cot' : w.k === 'heart' ? 'heart' : w.k === 'quill' && w.pull < 1 ? 'quill' : w.foam >= 1 ? 'strap' : 'drop';
     if (el.k !== icon) { el.k = icon; el.querySelector('path').setAttribute('d', ICON[icon]); }
-    el.className = 'mate ' + icon + (w.cot || wet ? ' help' : w.t / w.max < 0.35 ? ' down' : ' hurt');
+    el.className = 'mate ' + icon + (w.cot || wet ? ' help' : w.t / w.max < 0.35 ? ' down' : ' hurt') + (W.on && e === (H.carry || bot.who) ? ' go' : '');
     el.querySelector('circle').style.strokeDashoffset = 100 - 100 * clamp(wet ? w.foam : w.cot ? 1 - w.rest / H.cot : w.wait ? 1 : w.t / w.max);
     el.style.opacity = H.carry === e ? 0.0 : w.cot && far > 6 ? 0.35 : 1;
     el.lastElementChild.textContent = far < 9 ? called(e) : '';
@@ -500,28 +508,62 @@ function ecg(m) {
   g.stroke();
 }
 /* ---- played by itself: behind the title, and in the checks ---- */
-const bot = { t: 0, side: 1, x: 0, z: 0, n: 0 };
+const bot = { t: 0, side: 1, x: 0, z: 0, n: 0, vy: 0, vp: 0, wx: 0, wz: 0, gx: 0, gz: 0, mood: 0 };
 const walk = (x, z, k = 1) => {
   let dx = x - player.p.x, dz = z - player.p.z, d = hypot(dx, dz) + 1e-3;
   dx /= d; dz /= d;
   if (bot.jam > 0) { const a = dx; dx = dx * 0.2 - dz * bot.side; dz = dz * 0.2 + a * bot.side; }
-  const s = sin(player.yaw), c = cos(player.yaw);
-  input.mx = (dx * c - dz * s) * k;
-  input.mz = (dx * s + dz * c) * k;
+  bot.gx = dx * k;
+  bot.gz = dz * k;
   input.sprint = d > 6 && !H.carry ? 1 : 0;
   return d;
 };
+/** a gaze gathers speed, arrives and settles; `k` is how much it matters */
 const look = (x, y, z, dt, k = 9) => {
   const dx = x - cam.position.x, dy = y - cam.position.y, dz = z - cam.position.z;
-  const a = wrap(atan2(-dx, -dz) - player.yaw), b = atan2(dy, hypot(dx, dz)) - player.pitch;
-  player.yaw += a * min(1, dt * k);
-  player.pitch += b * min(1, dt * k);
+  const a = wrap(atan2(-dx, -dz) - player.yaw), b = atan2(dy, hypot(dx, dz)) - player.pitch, w = min(9, 2.6 + k * 0.42), top = k > 11 ? 4.4 : 1.4 + k * 0.2;
+  bot.vy = clamp(bot.vy + (a * w * w - 2 * w * bot.vy) * dt, -top, top);
+  bot.vp = clamp(bot.vp + (b * w * w - 2 * w * bot.vp) * dt, -2.4, 2.4);
+  bot.eyed = 1;
   return abs(a) + abs(b);
 };
+const heard = () => radio.now && radio.now.who && squad.concat(folk).find((e) => e.id === radio.now.who && !e.lost && !e.hidden && !e.secret);
+/** nothing to be done this moment: he looks at whoever speaks, then at the others, and goes over to them */
+function idle(dt, c, r) {
+  const said = heard();
+  if (said && said !== bot.see) { bot.see = said; bot.wait = 3; bot.spot = null; }
+  if ((bot.wait = (bot.wait || 0) - dt) < 0 || !bot.see || bot.see.lost || bot.see.hidden) {
+    const near = squad.concat(folk).filter((e) => e !== bot.see && !e.lost && !e.hidden && !e.secret && hypot(e.x - player.p.x, e.z - player.p.z) < 12);
+    bot.see = near.length ? near[(rand() * near.length) | 0] : null;
+    bot.wait = range(2, 3.8);
+    const a = rand() * T, e = bot.see;
+    bot.spot = c ? { x: c.x + cos(a) * r * 0.7, z: c.z + sin(a) * r * 0.7 } : e ? { x: e.x + cos(a) * 1.9, z: e.z + sin(a) * 1.9 } : { x: player.p.x + cos(a) * 2, z: player.p.z + sin(a) * 2 };
+  }
+  const e = bot.see;
+  if (e) { const q = e.w ? chest(e, 0.4) : [e.x, e.y + 1.4 * (e.s || 1), e.z]; look(...q, dt, 1.4); }
+  if (bot.spot && hypot(bot.spot.x - player.p.x, bot.spot.z - player.p.z) > 0.5) walk(bot.spot.x, bot.spot.z, 0.36);
+}
 function auto(dt) {
   const I = input;
   Object.assign(I, { mx: 0, mz: 0, fire: 0, ads: 0, stim: 0, gren: 0, strike: 0, dash: 0, jump: 0, sprint: 0 });
-  if (cine.on || attract) return;
+  if (cine.on || attract) { bot.vy = bot.vp = bot.wx = bot.wz = 0; return; }
+  bot.gx = bot.gz = bot.eyed = 0;
+  think(dt);
+  if (!bot.eyed) { bot.vy *= exp(-dt * 7); bot.vp *= exp(-dt * 7); }
+  if (H.mode) { bot.vy = bot.vp = bot.wx = bot.wz = 0; return; }
+  player.yaw += bot.vy * dt;
+  player.pitch = clamp(player.pitch + bot.vp * dt, -1.35, 1.35);
+  // feet take a moment to turn as well
+  const f = 1 - exp(-dt * 7), s = sin(player.yaw), c = cos(player.yaw);
+  bot.wx += (bot.gx - bot.wx) * f;
+  bot.wz += (bot.gz - bot.wz) * f;
+  I.mx = bot.wx * c - bot.wz * s;
+  I.mz = bot.wx * s + bot.wz * c;
+}
+/** whom he goes to first: it is not the same man twice. 0 the one with least time, 1 the nearest, 2 his own squad */
+const turnOf = (e) => e.w.t + hypot(e.x - player.p.x, e.z - player.p.z) * (bot.mood === 1 ? 1.8 : 0.5) - (bot.mood === 2 && e.role ? 12 : 0) - (e === bot.who ? 7 : 0) - (e === bot.told ? 1e3 : 0);
+function think(dt) {
+  const I = input;
   bot.t += dt;
   // stuck behind something: go round it
   if ((bot.n -= dt) < 0) { bot.n = 0.7; if (bot.go && hypot(player.p.x - bot.x, player.p.z - bot.z) < 0.5) { bot.jam = 0.7; bot.side *= -1; if (!H.carry) I.dash = 1; } bot.x = player.p.x; bot.z = player.p.z; }
@@ -529,8 +571,12 @@ function auto(dt) {
   bot.go = 0;
   const m = H.mode;
   if (m) { if (m.k === 'quill') I.fire = 1; else { const f = m.ph - Math.floor(m.ph); if ((f > 0.93 || f < 0.06) && m.t - m.last > 0.3 && m.t > 0.4) I.stim = 1; } return; }
-  let foe = null, r = 6.2, iced = null;
-  for (const e of foes) if (!e.dead && !(e.wait > 0) && e.st !== 'bur') { const d = hypot(e.x - player.p.x, e.z - player.p.z); if (e.ice) { if (d < 2.1) iced = e; } else if (d < r) (r = d), (foe = e); }
+  const want = H.want && H.want();
+  // with a leak to shut in front of him he only turns for what is upon him
+  let foe = null, r = want && want.fire && H.spots.some((s) => s.v < s.need) && hypot(want.x - player.p.x, want.z - player.p.z) < (want.r ?? 2) + 1.5 ? 2.7 : 6.2, iced = null;
+  for (const e of foes) if (!e.dead && !(e.wait > 0) && e.st !== 'bur') { const d = hypot(e.x - player.p.x, e.z - player.p.z); if (e.ice) { if (d < 2.1) iced = e; } else { const q = d * (e === bot.foe ? 0.6 : 1) - (e === bot.prey ? 30 : 0); if (q < r) (r = q), (foe = e); } }
+  bot.foe = foe;
+  if (foe) r = hypot(foe.x - player.p.x, foe.z - player.p.z);
   if (iced && player.dcd <= 0) { look(iced.x, iced.y + 0.8, iced.z, dt, 30); I.dash = 1; return; }
   if (foe && H.tank > 0.06 && (r < 4.4 || !H.carry)) { look(foe.x, foe.y + (foe.type === 'flyer' ? 0 : 0.7), foe.z, dt, 14); I.fire = 1; if (foesHere() > 5 && player.gr >= 1) I.gren = 1; walk(foe.x, foe.z, -0.5); if (r < 3) return; }
   if (foesHere() > 7 && H.call <= 0) I.strike = 1;
@@ -543,12 +589,14 @@ function auto(dt) {
     walk(c.x, c.z);
     return;
   }
-  const w = patients().filter((e) => !e.w.cot || bleeding(e.w)).sort((a, b) => a.w.t - b.w.t)[0], want = H.want && H.want();
+  if (bot.told && !bot.told.w) bot.told = null;
+  const w = patients().filter((e) => !e.w.cot || bleeding(e.w)).sort((a, b) => turnOf(a) - turnOf(b))[0];
   if (H.tank < 0.16 || (H.fill && H.tank < 0.9)) {
-    const k = H.racks.slice().sort((a, b) => hypot(a.x - player.p.x, a.z - player.p.z) - hypot(b.x - player.p.x, b.z - player.p.z))[0];
+    const k = H.racks.filter((e) => e.z > H.far).sort((a, b) => hypot(a.x - player.p.x, a.z - player.p.z) - hypot(b.x - player.p.x, b.z - player.p.z))[0];
     if (k) { H.fill = H.tank < 0.9 ? 1 : 0; if (!foe) look(k.x, 1.2, k.z, dt, 5); bot.go = hypot(k.x - player.p.x, k.z - player.p.z) > 2; if (bot.go) walk(k.x, k.z); return; }
   }
   H.fill = 0;
+  bot.who = w && !(want && want.first) ? w : null;
   if (w && !(want && want.first)) {
     const c = chest(w, 0.35), d = hypot(c[0] - player.p.x, c[2] - player.p.z), foam = bleeding(w.w);
     if (!foe || r > 4) { const a = look(c[0], c[1], c[2], dt); if (foam && d < 5.6 && a < 0.16) I.fire = 1; }
@@ -560,14 +608,33 @@ function auto(dt) {
     let n = null, q = 15;
     for (const e of foes) if (!e.dead && !(e.wait > 0) && e.st !== 'bur') { const d = hypot(e.x - player.p.x, e.z - player.p.z); if (d < q) (q = d), (n = e); }
     if (n && world.dark) { look(n.x, n.y + 0.8, n.z, dt, 9); bot.go = 1; walk(n.x, n.z); for (const c of walls()) if (hypot(c.x - player.p.x, c.z - player.p.z) < 1.7) I.dash = 1; }
+    else if (!foe) idle(dt);
     return;
   }
   if (want) {
     const d = hypot(want.x - player.p.x, want.z - player.p.z);
     if (want.ear) I.ads = 1;
+    if (!foe && d <= (want.r ?? 2) + 0.4 && !want.fire && !want.ear) return idle(dt, want, want.r ?? 2);
     if (!foe) { const a = look(want.lookx ?? want.x, want.y ?? 1.4, want.lookz ?? want.z, dt, 5); if (want.fire && d < 6.5 && a < 0.2) I.fire = 1; }
     if (d > (want.r ?? 2)) { bot.go = 1; walk(want.x, want.z); }
   }
+}
+/** someone looking on points at a person, a leak or a beast: he goes there next. False when there was nothing there */
+function tell(x, y) {
+  let r = 52, o = null, k = '';
+  const near = (sx, sy, e, kind, w = 1) => { const d = hypot(sx - x, sy - y) * w; if (d < r) (r = d), (o = e), (k = kind); };
+  const test = (px, py, pz, e, kind, w) => { A.set(px, py, pz).applyMatrix4(W.eye); if (A.z < 1 && A.z > -1) near((A.x * 0.5 + 0.5) * innerWidth, (-A.y * 0.5 + 0.5) * innerHeight, e, kind, w); };
+  for (const el of marks) if (el.e && el.at && el.style.opacity !== '0') near(...el.at, el.e, 'who', 0.7);
+  for (const e of patients()) if (!e.secret) test(...chest(e, 0.3), e, 'who', 0.8);
+  for (const s of H.spots) if (s.v < s.need) test(s.x, s.y, s.z, s, 'spot', 0.8);
+  for (const e of foes) if (!e.dead && !e.ice && !(e.wait > 0) && e.st !== 'bur') test(e.x, e.y + 0.6, e.z, e, 'foe');
+  for (const e of squad.concat(folk)) if (!e.w && !e.lost && !e.hidden && !e.secret) test(e.x, e.y + 1, e.z, e, 'see', 1.2);
+  if (!o) return false;
+  if (k === 'who') { bot.told = o; if (o.w.k === 'heart') way.choice = 'heart'; }
+  else if (k === 'spot') { bot.told = null; way.choice = 'ship'; }
+  else if (k === 'foe') bot.prey = o;
+  else { bot.see = o; bot.wait = 4; bot.spot = { x: o.x + (player.p.x - o.x) * 0.3, z: o.z + (player.p.z - o.z) * 0.3 }; }
+  return true;
 }
 const foesHere = () => { let n = 0; foesNear(player.p.x, player.p.z, 11, (e) => { if (!e.dead && !e.ice && !(e.wait > 0)) n++; }); return n; };
 
@@ -590,6 +657,7 @@ export const hero = {
   },
   clear(gone) {
     H.carry = H.mode = H.want = null;
+    H.far = -1e9;
     H.spots = [];
     H.shell = H.call = H.shove = 0;
     for (const c of H.cans) scene.remove(c.m);
@@ -701,6 +769,13 @@ export const hero = {
     }
   },
   draw,
+  W,
+  stand,
+  tell,
+  turn,
+  /** nobody has decided for him yet, so each run is its own */
+  watch(on) { if (on) { bot.mood = (rand() * 3) | 0; way.choice = rand() < 0.5 ? 'ship' : 'heart'; } bot.told = bot.prey = null; watch(on); },
+  get out() { return W.k > 0.35; },
   assist(dt, firing) {
     if (!TOUCH || attract) return;
     const h = aimAt(), who = h.k === 'who' && bleeding(h.o.w), spot = h.k === 'spot';

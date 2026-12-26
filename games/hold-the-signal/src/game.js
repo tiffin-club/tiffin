@@ -25,7 +25,7 @@ import { QUALITY, Gfx, U, stdMat } from './render.js';
 import { Sound } from './audio.js';
 import { MuzzleFlash, makeInjector } from './viewmodel.js';
 import { POWERS, WeakMarks, power, zoomFov } from './optics.js';
-import { setAniso, loadTex, loadBin, Crowd, plainGeo } from './crowd.js';
+import { whole, setAniso, loadTex, loadBin, Crowd, plainGeo } from './crowd.js';
 import { text, pick, isKO } from './text.js';
 import { worldCity, worldHall, loadCNO, ormMat, boneGeo } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -63,6 +63,8 @@ var world = null,
 var now = 0;
 var slowmo = 0,
   attract = true,
+  // the game plays itself and someone looks on; their hands are theirs again at a touch
+  watching = false,
   held = false,
   busy = true,
   kinds = {},
@@ -405,7 +407,7 @@ var tips = {},
   tipNow = null,
   tipT = 0;
 function tip(id) {
-  if (tips[id] || attract) return;
+  if (tips[id] || attract || watching) return;
   tips[id] = 1;
   tipNow = id;
   tipT = 7;
@@ -1049,7 +1051,7 @@ function hurtPlayer(i, t, e) {
   if (player.dash > 0) {
     i *= 0.15;
   }
-  i *= player.assist * (chapter > 1 ? 1.2 : 1);
+  i *= player.assist * (chapter > 1 ? 1.2 : 1) * (watching ? 0.6 : 1);
   // a lone hit lands whole; a ring of them does not land all at once
   let load = player.load || 0;
   player.load = load + i;
@@ -2834,6 +2836,8 @@ function choose(done) {
   hud.hud.classList.add('done');
   if (document.exitPointerLock) document.exitPointerLock();
   hud.card.querySelectorAll('button').forEach((b, i) => (b.onclick = (e) => (e.stopPropagation(), pickOne(l[i]))));
+  // looked on, he takes one himself unless he is told
+  if (watching) setTimeout(() => watching && picking && pickOne(l[(Math.random() * l.length) | 0]), 3600);
 }
 function showEnd(good) {
   if (hero) return hero.end(good);
@@ -2861,7 +2865,7 @@ function fade(then) {
     go = () => {
       let k = (performance.now() - t0) / 700;
       gfx.u.fade.value = clamp(k);
-      draw();
+      shown(0);
       if (k < 1) requestAnimationFrame(go);
       else then();
     };
@@ -3104,6 +3108,11 @@ addEventListener('keydown', (i) => {
       return;
     }
     if (i.code === 'KeyM') return setQuiet(snd.on && !snd.quiet);
+    if (hero && i.code === 'KeyV') return watch(!watching);
+    if (watching) {
+      if (!/^(Key[WASDEGTCF]|Arrow|Space|Shift)/.test(i.code)) return;
+      watch(false);
+    }
     if (attract) {
       begin();
     }
@@ -3187,19 +3196,21 @@ function toggleScope() {
 addEventListener('mousemove', (i) => {
   edge.x = i.clientX / innerWidth;
   edge.y = i.clientY / innerHeight;
-  if (!(attract || i.sourceCapabilities?.firesTouchEvents) && (locked || noLock || i.buttons)) {
+  if (!(attract || watching || i.sourceCapabilities?.firesTouchEvents) && (locked || noLock || i.buttons)) {
     let t = 0.0021 * aimScale();
     input.lx += i.movementX * t;
     input.ly += i.movementY * t;
   }
 });
 /** the chapter tapped while the game was still loading: it starts as soon as it can */
-var asked = 0;
+var asked = 0,
+  askedTo = 0;
 // which piece of music a chapter has, and what its air sounds like
 const tune = (i) => (hero ? hero.tune[i] : i), ambience = (i) => (hero ? snd.amb(hero.amb(i), i, tune(i)) : snd.amb(i));
-function begin(i) {
+function begin(i, look) {
   if (attract && busy) {
     asked = i || 1;
+    askedTo = look;
     snd.still = true;
     snd.start();
     qsel('#mu').setAttribute('aria-pressed', snd.quiet);
@@ -3223,23 +3234,97 @@ function begin(i) {
     let kept = readStory();
     setStory(kept && i > 1 && kept.ch === i ? kept : { ch: i || 1, choice: i > 2 ? 'guard' : '', ships: i > 2 ? 3 : 0 });
     player.kills = story.kills;
+    watch(!!look);
     return loadChapter(i || 1);
   }
 }
+/** hand the game over to itself, or take it back; from the title, start it that way */
+function watch(on) {
+  if (attract) return begin(1, 1);
+  if (busy && on === watching) return;
+  watching = on;
+  peek = null;
+  for (let k of ['mx', 'mz', 'lx', 'ly', 'fire', 'ads', 'hold', 'tog', 'sprint']) input[k] = 0;
+  stickTouch = lookTouch = null;
+  fireTouch = 0;
+  if (on && document.exitPointerLock) document.exitPointerLock();
+  else if (!on && !TOUCH) grab();
+  if (hero) hero.watch(on);
+  hud.hud.classList.toggle('watch', on);
+  document.body.classList.toggle('watch', on);
+  let b = qsel('#wa');
+  if (b) b.setAttribute('aria-pressed', on);
+  awake(on);
+}
+/** a phone nobody touches goes dark: ask it not to, and where the frame around the page may not ask, let a speck of
+ *  moving picture play, which a phone does not go dark on either */
+var lock = null,
+  speck = null;
+function awake(on) {
+  if (!on) {
+    if (lock) lock.release().catch(() => {});
+    if (speck) speck.pause();
+    lock = null;
+    return;
+  }
+  let may = document.featurePolicy, ask = navigator.wakeLock && (!may || may.allowsFeature('screen-wake-lock')) ? navigator.wakeLock.request('screen') : Promise.reject();
+  ask.then((l) => (watching ? (lock = l) : l.release()), () => watching && TOUCH && play());
+  function play() {
+    if (!speck) {
+      let c = document.createElement('canvas'), x = c.getContext('2d'), n = 0;
+      if (!c.captureStream) return;
+      c.width = c.height = 16;
+      x.fillRect(0, 0, 16, 16);
+      speck = document.createElement('video');
+      speck.muted = speck.playsInline = true;
+      speck.setAttribute('aria-hidden', 'true');
+      speck.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none';
+      speck.srcObject = c.captureStream(2);
+      document.body.append(speck);
+      setInterval(() => speck.paused || ((x.fillStyle = ++n & 1 ? '#000' : '#010101'), x.fillRect(0, 0, 16, 16)), 500);
+    }
+    speck.play().catch(() => {});
+  }
+}
+// what was asked for ends when the page is out of sight
+document.addEventListener('visibilitychange', () => !document.hidden && watching && awake(true));
+/** the finger or the mouse of someone looking on: a point at something is a word to him, anywhere else turns the picture */
+var peek = null;
+function point(x, y) {
+  if (!hero || busy || cine.on) return;
+  if (hero.tell(x, y)) {
+    snd.ui(1);
+    let p = qsel('#ping');
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    p.className = '';
+    void p.offsetWidth;
+    p.className = 'on';
+  } else hero.turn();
+}
+for (let [id, f] of [['#wa', () => watch(!watching)], ['#see', () => begin(1, 1)]]) {
+  let b = qsel(id);
+  if (!b) continue;
+  // the click, not the press: a key can do it too, and the sound is let through
+  b.addEventListener('click', (e) => (e.stopPropagation(), snd.start(), b.blur(), f()));
+}
 var canvas = gfx.r.domElement;
+/** the mouse looks; where it cannot be held, the edges of the window turn him */
+function grab() {
+  if (locked) return;
+  try {
+    let t = canvas.requestPointerLock();
+    if (t && t.catch) t.catch(() => (noLock = 1));
+  } catch {
+    noLock = 1;
+  }
+}
 canvas.addEventListener('mousedown', (i) => {
+  if (watching) return point(i.clientX, i.clientY);
   if (attract) {
     begin();
   }
-  if (!locked)
-    try {
-      let t = canvas.requestPointerLock();
-      if (t && t.catch) {
-        t.catch(() => (noLock = 1));
-      }
-    } catch {
-      noLock = 1;
-    }
+  grab();
   snd.start();
   if (i.button === 0) {
     input.fire = 1;
@@ -3266,6 +3351,14 @@ var touchStart = (i) => {
       begin();
       return;
     }
+    if (watching) {
+      let t = i.changedTouches[0];
+      peek = peek || { id: t.identifier, x: t.clientX, y: t.clientY, at: i.timeStamp };
+      return;
+    }
+    takeTouch(i);
+  },
+  takeTouch = (i) => {
     for (let t of i.changedTouches)
       if (t.clientX < innerWidth * 0.45 && !stickTouch) {
         stickTouch = {
@@ -3285,6 +3378,13 @@ var touchStart = (i) => {
   },
   touchMove = (i) => {
     i.preventDefault();
+    if (watching) {
+      // a drag takes his hands
+      let t = [...i.changedTouches].find((q) => peek && q.identifier === peek.id);
+      if (!t || hypot(t.clientX - peek.x, t.clientY - peek.y) < 16 || cine.on) return;
+      watch(false);
+      takeTouch(i);
+    }
     for (let t of i.changedTouches) {
       if (stickTouch && t.identifier === stickTouch.id) {
         let e = (t.clientX - stickTouch.x) / 52,
@@ -3310,6 +3410,11 @@ var touchStart = (i) => {
   },
   touchEnd = (i) => {
     for (let t of i.changedTouches) {
+      if (watching && peek && t.identifier === peek.id) {
+        if (i.type === 'touchend' && i.timeStamp - peek.at < 450) point(t.clientX, t.clientY);
+        peek = null;
+        continue;
+      }
       if (stickTouch && t.identifier === stickTouch.id) {
         stickTouch = null;
         input.mx = input.mz = input.sprint = 0;
@@ -3460,7 +3565,7 @@ function step(i) {
     busy ||
     (slowmo > 0 && ((slowmo -= i), (i *= 0.12)),
     (now += i),
-    window.__byhand ? 0 : attract || simming ? autopilot(i) : ((input.ads = input.hold || input.tog), steerEdge(i), touchAssist(i)),
+    window.__byhand ? 0 : attract || simming || watching ? autopilot(i) : ((input.ads = input.hold || input.tog), steerEdge(i), touchAssist(i)),
     cine.on && still(),
     updatePlayer(i),
     updateCamera(i),
@@ -3504,7 +3609,7 @@ function draw() {
   i.stim.value = player.stim > 0 ? min(1, player.stim * 1.4) : 0;
   i.pulse.value = player.pulse || 0;
   i.tired.value = min(1, player.tired / 1.3) * 0.85;
-  i.visor.value = cine.on || player.tp ? 0 : 1 - player.ads;
+  i.visor.value = cine.on || player.tp || (hero && hero.out) ? 0 : 1 - player.ads;
   i.mist.value = player.mist;
   markWeak();
   i.hurtDir.value = -(player.hurtDir || 0);
@@ -3513,6 +3618,7 @@ function draw() {
     (clamp(wrapAngle(player.yaw - lastYaw) * 0.42, -0.05, 0.05) + player.shake * 0.004) * (1 - player.ads * 0.7),
     clamp(-(player.pitch - lastPitch) * 0.42, -0.05, 0.05) * (1 - player.ads * 0.7),
   );
+  if (hero && hero.out) i.mv.value.set(0, 0);
   lastYaw = player.yaw;
   lastPitch = player.pitch;
   frustum.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -3609,6 +3715,13 @@ function draw() {
   scene.environmentIntensity = world.envK;
   gfx.render(scene, gunScene.visible ? gunScene : null, gunCam);
 }
+/** one picture, from wherever it is being looked at */
+function shown(e) {
+  let back = hero && !attract && hero.stand(e);
+  draw();
+  if (e) drawHud(e);
+  if (back) back();
+}
 var lastFrame = 0;
 function frame(i) {
   requestAnimationFrame(frame);
@@ -3617,10 +3730,7 @@ function frame(i) {
   if (document.hidden || held || simming) return;
   let e = min(0.045, t / 1e3);
   step(e);
-  if (!busy) {
-    draw();
-    drawHud(e);
-  }
+  if (!busy) shown(e);
   snd.tick();
   if (!window.__noadapt) {
     gfx.adapt(t);
@@ -3659,6 +3769,7 @@ async function boot() {
   const shown = hero && hero.stills && firstFrame();
   qsel('#ttl h1').textContent = text('title');
   qsel('#ttl p').textContent = text('sub');
+  if (qsel('#see')) qsel('#see span').textContent = text('see');
   qsel('#boss b').textContent = text('boss');
   document.documentElement.lang = isKO ? 'ko' : 'en';
   // A page off its stage is told to wait just after it opens, and its frames stop. Load nothing heavy before a frame that
@@ -3691,6 +3802,7 @@ async function boot() {
       let T = await loadBin(_),
         S = await loadCNO(_),
         b = T.J;
+      if (_ === 'soldier') whole(T);
       kinds[_] = crowds[_] = new Crowd(T, S, M(b), {
         nb: C,
         piv: A(b),
@@ -3799,7 +3911,8 @@ async function boot() {
   );
   {
     let { muzzle, cutter, foam, long } = gunPoints(f);
-    crowds.soldier.b.attach = bakeClips(soldierClips(f), 22, { bone: 13, pts: { muzzle, cutter, foam, long } }).attach;
+    // the same clips in the same order as the crowd was baked with: a row is looked up in both
+    crowds.soldier.b.attach = bakeClips((hero ? hero.poses : soldierClips)(f), 22, { bone: 13, pts: { muzzle, cutter, foam, long } }).attach;
   }
   gun = new Group();
   jabHand = new Group();
@@ -3836,7 +3949,7 @@ async function boot() {
   // the scene takes over from its still without a dip to black
   if (shown) shown.then((off) => off()), (gfx.u.fade.value = 0);
   hud.ttl.classList.remove('wait');
-  if (asked) begin(asked);
+  if (asked) begin(asked, askedTo);
   requestAnimationFrame(frame);
 }
 var queenReady;
@@ -3898,6 +4011,19 @@ window.__g = {
     simming = false;
   },
   draw: draw,
+  shown,
+  watch,
+  point,
+  hero,
+  get foes() {
+    return foes;
+  },
+  get camera() {
+    return cam;
+  },
+  get W() {
+    return hero && hero.W;
+  },
   step: step,
   load: loadChapter,
   take0: begin,

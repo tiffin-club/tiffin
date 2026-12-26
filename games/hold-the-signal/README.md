@@ -17,7 +17,16 @@ The story is seven parts (`STORY.md`), each a page of its own in the same tiffin
 
 A module of `src/` that also stands in `src/partN/` is taken from there. Who is played is `hero.js`: `game.js` asks it at the seams named in `src/hero.js`; part 1's is `null` and the game is Rin's. Files of `assets/` a part does not need are listed in its `assets.json`.
 
-Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's hands do (foam, quill, heart, strap, listening), `foam.js` the foam, `worlds.js` the ferry hall, the drains, the quay, `chapters.js` the beats. In tests `window.__byhand = 1` leaves the inputs to the test.
+Part 2: `people.js` who can be hurt and what a wound is, `hero.js` what Doha's hands do (foam, quill, heart, strap, listening), `foam.js` the foam, `worlds.js` the ferry hall, the drains, the quay, `chapters.js` the beats, `watch.js` the camera for looking on. In tests `window.__byhand = 1` leaves the inputs to the test.
+
+### Watching
+
+A part can be looked on at instead of played (`#see` on the title, `V` or the icon by the mute while playing). The same game runs: `auto()` in `hero.js` plays the hands, and `watch.js` holds a camera outside him. Nothing is recorded, so each run differs (who he goes to first, how it ends).
+
+- `watch.js` picks the picture from what he is doing (`wanted`), asks how far back there is room (`room`), and moves `cam` for the drawn frame only (`stand`). The game itself always sees from his eyes.
+- A tap goes to `hero.tell`: a person, a leak or a beast near it becomes his next. A tap on nothing asks for the other picture. A drag or a move key gives the hands to whoever does it, at once.
+- His gaze (`look`) is a spring with a top speed. It is what makes him look like a person: measure turns and idle seconds after changing it.
+- To let another part be watched, give its `hero.js` `stand`, `tell`, `turn` and `watch`.
 
 ## Where things are
 

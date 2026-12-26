@@ -69,6 +69,20 @@ async function loadBin(i) {
   n.mn = new Vector3(...n.min);
   return n;
 }
+// hips 0, chest 1, head 2, arms 3 4 and 5 6, legs 7 8 9 and 10 11 12
+const JOINTS = ['0-1', '1-2', '1-3', '1-5', '3-4', '5-6', '0-7', '7-8', '8-9', '0-10', '10-11', '11-12'];
+/** thinning the mesh left a few faces between parts that do not meet, an arm and a thigh: in any pose but the first
+ *  they stretch into splinters. A face that joins no real joint is taken out. */
+function whole(T) {
+  for (const g of T.geo) {
+    const I = g.index.array, s = g.attributes.aSkin, keep = [], ok = (a, b) => a === b || JOINTS.includes(Math.min(a, b) + '-' + Math.max(a, b));
+    for (let i = 0; i < I.length; i += 3) {
+      const a = s.getX(I[i]), b = s.getX(I[i + 1]), c = s.getX(I[i + 2]);
+      if (ok(a, b) && ok(b, c) && ok(a, c)) keep.push(I[i], I[i + 1], I[i + 2]);
+    }
+    g.setIndex(new BufferAttribute(new I.constructor(keep), 1));
+  }
+}
 function plainGeo(i, t = 0) {
   let e = i.geo[t].clone(),
     n = i.geo[t].attributes.position,
@@ -375,4 +389,4 @@ var Batch = class {
     }
   };
 
-export { loadTex, plainGeo, loadBin, setAniso, Crowd };
+export { loadTex, whole, plainGeo, loadBin, setAniso, Crowd };

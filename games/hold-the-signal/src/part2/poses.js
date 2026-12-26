@@ -20,6 +20,16 @@ const lying = (s, f, u, o = {}) =>
 const more = (s) => ({
   lie: { n: 40, dur: 2.4, loop: 1, f: (f, u) => lying(s, f, u) },
   drag: { n: 24, dur: 0.9, loop: 1, f: (f, u) => lying(s, f, u, { up: -0.3 + 0.03 * sin(u * T * 2), arms: [[-0.56, 1.5, 0.05 + 0.03 * sin(u * T)], [0.46, 1.28, -0.02]] }) },
+  // Doha, seen by someone looking on. Down beside them: the first half presses, the second draws a quill out
+  kneel: { n: 48, dur: 1, f: (f, u) => {
+    const p = ease(0, 1, min(1, u * 2)) * (u <= 0.5 ? 1 : 0), q = max(0, u * 2 - 1);
+    s(f, { y: -0.52 - 0.03 * p, z: 0.16, px: -0.3 - 0.05 * p, cx: -0.42 - 0.1 * p + 0.2 * q, hx: 0.02, gun: [0.3, 1.3, 0.26, 1.2, 0.5, 0.4], arms: [[-0.05, 1.02 - 0.06 * p + 0.3 * q, -0.5], [0.05, 1.04 - 0.06 * p + 0.42 * q, -0.5]], feet: [[-0.04, 0.06, 0.34, -1.1], [0.1, 0, -0.2, 0]] });
+  } },
+  // someone by the strap behind him: bent into it, one arm back
+  haul: { n: 28, dur: 0.86, loop: 1, speed: 3.2, f: (f, u) => {
+    const d = u * T, r = min(0.8, 3.2 * 0.86 * 0.5);
+    s(f, { y: -0.16 + Math.abs(cos(d)) * 0.04, px: -0.26, py: sin(d) * 0.1 - 0.22, cx: -0.3, cy: -sin(d) * 0.12, hx: 0.42, hy: 0.16, gun: [0.2, 1.36, -0.26, -0.5, 0.7, 0.1], arms: [[-0.3, 0.98, 0.42], [0.14, 1.32, -0.3]], feet: [foot(u, r, 0.52, 0.14), foot(u + 0.5, r, 0.52, 0.14)] });
+  } },
 });
 /** those who carry no gun */
 const folk = (s) => {

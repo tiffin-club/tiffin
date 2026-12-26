@@ -456,7 +456,8 @@ const CH2 = () => [
       objective(open.length ? 'p10' : 'p9', open.length || undefined);
       setGoal(open.length ? v3(open[0].x + open[0].nx * 0.4, 1.7, open[0].z) : v3(world.cx(-56), 1.6, -56));
       if (player.p.z < -30 && !this.n) { this.n = 1; radio.say('b7', { wait: 0.4 }); radio.say('b8', { wait: 3.4 }); radio.say('b9', { wait: 5.6 }); }
-      if (open.length) player.p.z = max(player.p.z, -51);
+      H.far = open.length ? -51 : -1e9;
+      player.p.z = max(player.p.z, H.far);
       return !open.length && player.p.z < -53.5;
     },
   },

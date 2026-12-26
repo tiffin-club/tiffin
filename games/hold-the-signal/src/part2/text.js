@@ -2,6 +2,7 @@ const KO = (navigator.language || '').toLowerCase().startsWith('ko') || window._
   TEXT = {
     title: ['거품', 'Foam'],
     sub: ['신호를 지켜라 2부, 위생병 도하 편', 'Hold the signal, part 2: the medic'],
+    see: ['보기', 'Watch'],
     c1: ['피난소', 'Shelter'],
     c2: ['물 아래', 'Underneath'],
     c3: ['마지막 배', 'Last ship'],
