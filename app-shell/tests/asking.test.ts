@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { besideLine, handsOf, handTo, heldAsk, heldLine, holdAsk, lineOf, nowOf, paceOf, QUIET_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, nowOf, paceOf, QUIET_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
  * What the stage says of an ask (web/src/asking.ts), beside a work that plays: every word of it is of something that happened.
  */
 const T = 1_000_000_000, ask = (x: Partial<Ask> = {}): Ask => ({ id: 'ak_000000000001', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: T, state: 'waiting', ...x });
-const none: AsksOn = { may: true, mine: [], beside: [] };
+const none: AsksOn = { may: true, mine: [], beside: [], shown: [] };
 
 describe('an ask in one line', () => {
   it('names an app only once that app has it, and says when it has gone quiet', () => {
@@ -46,6 +46,21 @@ describe('the one ask the stage speaks of', () => {
   });
 });
 
+describe('shown to the maker of the work it was made from', () => {
+  const done = ask({ state: 'done', app: 'Claude', said: 'Snow', ended: T, seen: true }), to = (x: object) => ({ ...done, to: { name: 'Ben', ...x } });
+  it('says what came back only once it did', () => {
+    expect([done, to({}), to({ shown: T }), to({ shown: T, seen: true }), to({ shown: T, seen: true, liked: true })].map(backLine)).toEqual(['', '', 'Shown to Ben', 'Ben has seen it', 'Ben likes it']);
+  });
+  it('is news again once it is liked, and what changed is still said beside it', () => {
+    const liked = { ...to({ shown: T, liked: true }), seen: undefined }; delete liked.seen;
+    expect(nowOf([liked], new Set())).toBe(liked); expect(lineOf(liked)).toBe('Ben likes it'); expect(cameOf(liked)).toBe('Snow');
+  });
+  it('stands with what the maker said themself, in the order it reached them', () => {
+    const sent = { ...done, id: 's', at: T - 99, ended: T + 5, by: { name: 'Ana', picture: '' } }, on = { ...none, mine: [ask({ id: 'm2', at: T + 9 }), ask({ id: 'm1', at: T + 1 })], shown: [sent] };
+    expect(allOf(on)).toHaveLength(3); expect(inTurn(on).map((a) => a.id)).toEqual(['m1', 's', 'm2']);
+  });
+});
+
 describe('handing it to an AI of theirs', () => {
   it('offers the apps they have connected and that are live, no other', () => {
     expect(handsOf([{ name: 'Claude', live: true }, { name: 'ChatGPT', live: false }]).map((a) => a.id)).toEqual(['claude']);
@@ -71,9 +86,15 @@ describe('said signed out', () => {
 describe('where it is', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
   it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
-    expect(app).toMatch(/\{says && !paused && <div className="focus-ask">/);
+    expect(app).toMatch(/\{says && !paused && !talking && <div className="focus-ask">/);
     expect(app).toMatch(/askPage = focus && !closed && !withHermes && /);
     expect(more).not.toMatch(/Make a spin-off/);
     expect(more.match(/<AskRow /g)).toHaveLength(2);
+  });
+  it('is found by the maker it was shown to in Mine, which carries a mark until it is seen; and is not theirs to share', () => {
+    const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8'), covers = readFileSync(new URL('../web/src/MineCovers.tsx', import.meta.url), 'utf8');
+    expect(header).toMatch(/data-fresh=\{fresh \? '' : undefined\} onClick=\{\(\) => onTab\('mine'\)\}/);
+    expect(app).toMatch(/received=\{receivedAll\}/); expect(covers).toMatch(/unseen: received\.some\(\(p\) => p\.sent\?\.fresh\)/);
+    expect(app.match(/onShare=\{page\.journal \|\| lent \? undefined/g)).toHaveLength(3);
   });
 });

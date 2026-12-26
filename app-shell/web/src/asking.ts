@@ -8,23 +8,35 @@ import { nameOf } from './madeby.js';
  * been heard from since is said to be that. DOM-free.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true }
+export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
+  /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
+  /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
-export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[] }
+export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[] }
 export type Told = Ask & { title: string; color: string };
+/** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
+export type Sent = Told & { of: string; cover?: string };
+/** Everything the stage speaks of: what they said, and what others showed them. */
+export const allOf = (on: AsksOn): Ask[] => [...on.mine, ...on.shown];
+/** In the order it reached them, the last last. */
+export const inTurn = (on: AsksOn): Ask[] => { const at = (a: Ask): number => (a.by ? a.ended ?? a.at : a.at); return allOf(on).sort((a, b) => at(a) - at(b)); };
 
 /** As the server has it (QUIET_MS): an app that has not called for this long is not said to be at it. */
 export const QUIET_MS = 10 * 60_000;
 export const isOpen = (a: Ask): boolean => a.state === 'waiting' || a.state === 'taken';
 export const isQuiet = (a: Ask, now = Date.now()): boolean => a.state === 'taken' && now - (a.heard ?? a.at) > QUIET_MS;
 
+/** What came of it, in the line of the AI that made it. */
+export const cameOf = (a: Ask): string => a.said ?? 'Changed';
+/** What came back from the one it was shown to. */
+export const backLine = (a: Ask): string => (!a.to?.shown ? '' : a.to.liked ? `${a.to.name} likes it` : a.to.seen ? `${a.to.name} has seen it` : `Shown to ${a.to.name}`);
 /** An ask in one line. */
 export function lineOf(a: Ask, now = Date.now()): string {
   const app = a.app ? nameOf(a.app) : 'Your AI';
   switch (a.state) {
     case 'waiting': return 'Waiting for your AI';
     case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${app} is on it`;
-    case 'done': return a.said ?? 'Changed';
+    case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
     case 'stopped': return 'Stopped';
   }

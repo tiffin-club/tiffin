@@ -3,57 +3,10 @@
 // work, a phone and a desk, in a real browser on the real worker (wrangler dev, local D1/R2, its own empty state). The calls of their AIs
 // are real calls to /mcp, made by this script.
 //   vite build && node tests/ask.e2e.mjs        (SHOTS=<dir> to keep screenshots)
-import { execSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { check, two, until, work } from './two.mjs';
 
-const PORT = 8831, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-ask-');
-execSync(`npx wrangler d1 migrations apply DB --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
-const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--inspector-port', String(PORT + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'PAGES_PER_DAY:off', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
-const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
-const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
-const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) throw new Error(m); };
-const until = async (f, m, ms = 15_000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited for: ' + m); await new Promise((r) => setTimeout(r, 150)); } };
-const work = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name}</title><style>@keyframes d{to{transform:translateX(24px)}}</style></head><body style="margin:0;height:100vh;display:grid;place-items:center;background:${ground};color:${ink};font:600 32px Georgia,serif"><div style="text-align:center"><svg width="180" height="120" viewBox="0 0 180 120" fill="currentColor" style="animation:d 3s ease-in-out infinite alternate"><path d="M20 70h140l-24 30H44z"/><path d="M88 10v54H40z" opacity=".8"/></svg><h1 style="font-size:32px;margin:24px 0 0">${name}</h1><button style="font:inherit;font-size:18px;margin-top:24px;padding:12px 20px;background:none;color:inherit;border:1px solid;border-radius:12px" onclick="this.textContent='Rowed'">Row</button></div></body></html>`;
-const browser = await chromium.launch();
+const { BASE, browser, sql, ana, ben, connect, put, done } = await two(8831);
 try {
-  await up();
-  const person = async (name, o) => {
-    const ctx = await browser.newContext({ colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'], ...o }), app = await ctx.newPage(), errors = [], token = name.padEnd(32, 'x');
-    app.on('pageerror', (e) => errors.push(e.message));
-    const j = (path, method = 'GET', body) => app.evaluate(async ([p, m, b]) => (await fetch(p, { method: m, headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, ...(b ? { body: JSON.stringify(b) } : {}) })).json().catch(() => null), [path, method, body]);
-    await app.goto(BASE + '/'); await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
-    const email = (await j('/api/me')).person.email;
-    /** Their AI, connected: a call of one of the connector's tools, and its answer in words. */
-    const ai = async (tool, args = {}) => { const r = await (await fetch(BASE + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json(); return r.result?.content?.map((c) => c.text ?? '').join('\n') ?? JSON.stringify(r); };
-    const stage = async () => {
-      let on = null;
-      for (const f of app.frames().filter((x) => /\/play\/pg_/.test(x.url()))) {
-        const at = await (await f.frameElement().catch(() => null))?.evaluate((x) => { const c = getComputedStyle(x), r = x.getBoundingClientRect(); return c.opacity !== '0' && c.visibility !== 'hidden' && r.width > 200 && r.left > -10 && r.left < innerWidth / 2 ? r.width * r.height + (Number(c.zIndex) || 0) : 0; }).catch(() => 0) ?? 0;
-        const says = at > (on?.at ?? 0) ? await f.evaluate(() => document.querySelector('h1')?.textContent).catch(() => null) : null;
-        if (says) on = { at, id: /pg_[a-z0-9]+/.exec(f.url())[0], name: says };
-      }
-      return on;
-    };
-    const shot = async (n) => { if (process.env.SHOTS) { await app.waitForTimeout(700); await app.screenshot({ path: `${process.env.SHOTS}/${name}-${n}.png` }); } };
-    const play = async (id) => { await app.goto(`${BASE}/?p=${id}`); await until(async () => (await stage())?.id === id, `${id} on ${name}'s stage`); };
-    /** What the stage says of asks, wherever it says it: beside the ✕, or in the work's place. */
-    const says = () => app.evaluate(() => [...document.querySelectorAll('.ask-say')].filter((e) => { const c = getComputedStyle(e.closest('.focus-ask, .place-says')), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }).map((e) => e.querySelector('span').textContent)[0] ?? null);
-    const press = (label) => app.evaluate((l) => [...document.querySelectorAll('.ask-say')].filter((e) => { const c = getComputedStyle(e.closest('.focus-ask, .place-says')), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }).flatMap((e) => [...e.querySelectorAll('button')]).find((b) => (l ? b.textContent === l : true)).click(), label);
-    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, press, line: app.getByRole('textbox', { name: /^Say what to change/ }), talk: app.locator('.st-talk'),
-      quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
-      say: async (words) => { await press(); const l = app.getByRole('textbox', { name: /^Say what to change/ }); await l.fill(words); await app.keyboard.press('Enter'); await app.locator('.st-talk').getByText(words, { exact: true }).last().waitFor({ timeout: 6000 }); } };
-  };
-  const ana = await person('ana', { viewport: { width: 390, height: 844 }, hasTouch: true }), ben = await person('ben', { viewport: { width: 1440, height: 900 } });
-  const hash = (t) => createHash('sha256').update(t).digest('hex');
-  sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0); UPDATE people SET name = 'Ana Bell' WHERE email = '${ana.email}'; UPDATE people SET name = 'Ben Hale' WHERE email = '${ben.email}';`);
-  /** Connected as an app is that signed in: the key it calls with, and the one it renews it by. */
-  const connect = (p) => sql(['access', 'refresh'].map((kind) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${hash(kind === 'access' ? p.token : p.token + kind)}', '${kind}', id, 'c_1', ${Date.now() + 3_600_000} FROM people WHERE email = '${p.email}';`).join(' '));
-  const put = async (p, title, html) => (await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html })).id ?? (await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html })).page?.id;
-
   // ---- A page of her own, and no AI connected yet.
   const boats = await put(ana, 'Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
   check(/^pg_/.test(boats), 'a page of hers is up');
@@ -150,4 +103,4 @@ try {
   const shut = await put(ben, 'Glass garden', work('Glass garden', '#20402E', '#EAF5EC')); sql(`UPDATE pages SET lounge_at = ${Date.now()} WHERE id = '${shut}'`);
   await ana.play(shut); await ana.app.waitForTimeout(1500); check(await ana.says() === null, 'over a work not open to spin-offs there is no such way');
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw ' + [...ana.errors, ...ben.errors].join('; '));
-} finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }
+} finally { await done(); }

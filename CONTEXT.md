@@ -392,6 +392,9 @@ What a person says to a work while it plays ("warmer light"), kept until an AI o
 taken when an app of theirs calls for it (`take_ask`), and ends made, not made and why, or stopped by the person. Of their own
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
 asking. Others who play the work see who is at it, and with which AI, never the words.
+What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,
+what they said, what changed, and the page, which plays for that maker and may be answered with a spin-off of theirs, whatever
+it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
 **Exemplar**:

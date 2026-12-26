@@ -170,6 +170,7 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .tabs button[aria-current] { color: var(--on-t1); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
+.tabs [data-fresh]::before { content: ''; position: absolute; top: 8px; right: 20px; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--accent); }
 .tabs .thumb { position: absolute; left: 4px; top: 4px; width: var(--seg); height: 36px; border-radius: var(--r-full); background: var(--t1); transition: transform 300ms var(--ease), opacity 200ms var(--ease); }
 .tabs[data-tab='mine'] .thumb, .tabs[data-living][data-tab='lounge'] .thumb { transform: translateX(var(--seg)); }
 .tabs[data-living][data-tab='mine'] .thumb { transform: translateX(calc(var(--seg) * 2)); }
@@ -227,9 +228,10 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .focus-ask { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 96px); translate: 0 calc(-1 * var(--foot-up, 0px)); max-width: calc(100% - max(12px, calc(env(safe-area-inset-left) + 4px)) - 112px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 .app[data-chrome='off'] .focus-ask, .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-ask { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app[data-chrome='off'] .focus-ask:has([data-is='idle']):not(:has(:focus-visible)) { opacity: .5; }
-.ask-say { display: flex; min-width: 0; }
+.ask-say { display: flex; flex-wrap: wrap; min-width: 0; }
 .ask-say button { position: relative; isolation: isolate; min-width: 44px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: var(--fs-2); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .92); touch-action: manipulation; }
-.ask-say button:first-child { min-width: 0; }
+/* What is said keeps room to be read: where the presses beside it leave less, they stand under it. */
+.ask-say button:first-child { flex: 1 1 168px; min-width: 0; max-width: max-content; }
 .ask-say button + button { flex: none; justify-content: center; }
 .ask-say span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-say :is(.ask-face, img) { flex: none; margin-left: -4px; }
@@ -240,11 +242,15 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .place-says .ask-say { justify-content: space-between; }
 .place-says .ask-say button { padding: 0 16px; color: inherit; }
 .place-says .ask-say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.place-says .ask-say button:first-child { max-width: none; }
+.place-says .ask-say:has(button:nth-child(3)) button:first-child { flex-basis: 100%; }
 .place-says .ask-say button:only-child { flex: 1; justify-content: center; }
 .ask-face, .ask-say img, .st-talk img.ask-face { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; }
 .ask-face svg { width: 16px; height: 16px; }
+.ask-face[data-letter] { background: var(--t1); color: var(--on-t1); font-size: var(--fs-1); font-style: normal; font-weight: 500; line-height: 1; }
 @media (min-width: 1100px) {
-  .app[data-focus] .focus-ask { visibility: visible; pointer-events: auto; opacity: 1; }
+  /* Beside the work's place, which stands in the middle at the same height. */
+  .app[data-focus] .focus-ask { visibility: visible; pointer-events: auto; opacity: 1; max-width: calc(50% - 188px - 122px - 12px); }
   .place-says { display: none; }
 }
 .app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
@@ -1638,6 +1644,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-all .cover-tag { gap: 4px; padding-right: 0; }
 .cover-all svg { flex: none; align-self: center; margin-left: -3px; color: var(--t2); }
 /* A tiffin laid out: two lines a name, a dot on what was not looked at yet, a ring on the one left off. */
+:is(.mshelf, .mgrid:not([data-works])) .cover-tag { position: relative; }
+:is(.mshelf, .mgrid:not([data-works])) .cover-new { position: absolute; top: 6px; right: 4px; margin: 0; }
 .mgrid[data-works] .cover-tag { height: 36px; }
 .mgrid[data-works] .cover-name { font-size: var(--fs-2); line-height: 17px; font-weight: 500; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; overflow-wrap: anywhere; }
 .cover-new { flex: none; align-self: flex-start; width: 6px; height: 6px; margin-top: 8px; border-radius: var(--r-full); background: var(--accent); }
@@ -1726,6 +1734,9 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-talk b { display: block; font-size: var(--fs-5); line-height: 24px; font-weight: 500; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 .st-talk [data-is='change']:not([data-now]) b { font-size: var(--fs-4); font-weight: 400; color: var(--t2); }
 .st-talk p span { font-size: var(--fs-2); line-height: 20px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.st-talk [data-is='ask'] { gap: 8px; }
+.st-talk [data-by] { padding-left: 28px; }
+.st-talk [data-is='ask'] b { font-size: var(--fs-3); line-height: 20px; color: var(--t1); }
 .st-talk [data-is='doing'] { align-items: center; gap: 8px; min-height: 44px; }
 .st-act { flex: none; min-width: 44px; height: 44px; margin: -8px 0; padding: 0 8px; font-size: var(--fs-3); font-weight: 500; color: var(--t1); border-radius: var(--r-s); touch-action: manipulation; }
 .st-act:last-child { margin-right: -8px; }

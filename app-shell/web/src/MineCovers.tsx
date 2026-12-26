@@ -63,8 +63,11 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
     : { label: c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c) }) });
   const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
+  /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
+  const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
+  const sentCard = (p: PageInfo): Card => ({ key: p.id, name: whose(p), label: whose(p), faces: [faceOf(p, p.title)], unseen: p.sent?.fresh ?? false, go: () => onOpen(received, p.id, false) });
   const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
-    ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
+    unseen: received.some((p) => p.sent?.fresh), ...(received[0].sent ? { day: received[0].sent.name } : {}), ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
   const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     if (!floor) return;
@@ -85,7 +88,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   // A group's pictures are those the first board does not show already, where enough are left; all of them stand in it opened.
   const fresh = new Set(groups[0]?.covers), front = (g: (typeof groups)[number]): Cover[] => { const rest = g === groups[0] ? [] : g.covers.filter((c) => !fresh.has(c)); return rest.length > 2 ? rest : g.covers; };
   const boards: BoardCards[] = groups.map((g) => ({ key: g.key, name: g.name, n: g.covers.length, cards: front(g).map(show), go: () => setOpen(g.key) }));
-  if (boards.length && given[0]) boards.splice(1, 0, { key: RECEIVED, name: 'Received', n: received.length, go: () => setLaid(RECEIVED), cards: received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], page: p, go: () => onOpen(received, p.id, false) })) });
+  if (boards.length && given[0]) boards.splice(1, 0, { key: RECEIVED, name: 'Received', n: received.length, go: () => setLaid(RECEIVED), cards: received.map((p) => ({ ...sentCard(p), page: p })) });
   // Asked of the agent they work with, in its own chat: tiffin sorts nothing by itself. Gone once every one stands in a group.
   const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => { if (copied === null) return; const t = window.setTimeout(() => setCopied(null), COPIED_MS); return () => clearTimeout(t); }, [copied]);
@@ -137,7 +140,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
     </div> : <>{asked === null && empty}{find}{!over && upload}</>}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
-    {sent && <Grid works name="Received" {...marked(received.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(received, p.id, false) })))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
+    {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
     {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
   </div>;
 }
