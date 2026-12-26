@@ -1,6 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { api, type AiApp } from './api.js';
-import { allOf, backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, nowOf, type Ask, type AsksOn, type Told } from './asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, nowOf, toHand, toHear, type Ask, type AsksOn, type Told } from './asking.js';
 import { AGENTS } from './Connect.js';
 import { Up } from './icons.js';
 import { ago } from './living.js';
@@ -25,7 +25,7 @@ export function AskSay({ on, news, flip, onOpen, onShow }: {
   const a = nowOf(allOf(on), news), others = !a && on.beside.length > 0;
   return <div className="ask-say" data-is={a?.state ?? (others ? 'beside' : 'idle')}>
     <button className="tap" type="button" onClick={() => onOpen(!a)}>
-      {a?.by ? <Who {...a.by} /> : a?.app ? <Face app={a.app} /> : others ? <Who {...on.beside[0]!} /> : null}
+      {a?.by ? <Who {...a.by} /> : a?.app ?? a?.told ? <Face app={a.app ?? a.told!.app} /> : others ? <Who {...on.beside[0]!} /> : null}
       <span role="status">{a ? (a.by ? `${a.by.name}: ` : '') + lineOf(a) : others ? besideLine(on.beside) : 'Change it'}</span>
     </button>
     {a?.state === 'done' && flip?.of === a.id && <button className="tap ask-flip" type="button" onClick={flip.go}>{!flip.was ? 'Before' : a.by && !a.seen ? 'Play' : 'After'}</button>}
@@ -58,16 +58,16 @@ export function AskTalk({ title, own, on, awake, flip, onSay, onStop, onBack, on
     setSending(false);
     if (ok) { setText(''); (document.activeElement as HTMLElement | null)?.blur(); }
   };
-  const hands = apps && handsOf(apps), list = on ? inTurn(on) : [], last = list.filter((a) => !a.by).at(-1), waits = list.filter((a) => a.state === 'waiting' || isQuiet(a));
+  const hands = apps && handsOf(apps), list = on ? inTurn(on) : [], last = list.filter((a) => !a.by).at(-1), waits = toHand(list), hear = apps && toHear(apps);
   const give = hands && waits.length > 0 && (hands.length
-    ? <div className="ask-hands">{hands.map((h) => { const to = handTo(h, waits); return <a key={h.id} className="tap" href={to.open} target="_blank" rel="noopener" onClick={() => { if (to.copy) void navigator.clipboard?.writeText(to.copy).then(() => onCopied(h.name), () => undefined); }}><Face app={h.name} />Open {h.name}</a>; })}</div>
+    ? <div className="ask-hands">{hands.map((h) => { const to = handTo(h, waits); return <a key={h.id} className="tap" href={to.open} target="_blank" rel="noopener" onClick={() => { if (to.copy) void navigator.clipboard?.writeText(to.copy).then(() => onCopied(h.name), () => undefined); }}><Face app={h.name} />Open {h.name}</a>; })}{hear && <a className="tap" href={hear.open} target="_blank" rel="noopener"><Face app={hear.app.name} />Always send to {hear.app.name}</a>}</div>
     : <div className="ask-hands"><button className="tap" type="button" onClick={onConnect}>Connect your AI</button></div>);
   return <div className="st">
     <ol className="st-talk" aria-live="polite">
       {list.map((a) => [
         <li key={a.id} data-is="ask">{a.by && <Who {...a.by} />}<p>{a.by && <b>{a.by.name}</b>}{a.words}</p></li>,
         <li key={a.id + a.state} data-is={isOpen(a) ? 'doing' : 'change'} data-by={a.by ? '' : undefined} data-now={a.state === 'done' && a === last ? '' : undefined}>
-          {a.app && isOpen(a) && <Face app={a.app} />}
+          {isOpen(a) && (a.app ?? a.told) && <Face app={a.app ?? a.told!.app} />}
           {isOpen(a) ? <p>{lineOf(a)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {ago(a.taken)}</span> : null}</p>
             : <p><b>{a.state === 'done' ? cameOf(a) : lineOf(a)}</b><span>{[a.app && nameOf(a.app), ago(a.ended ?? a.at), heldLine(a), backLine(a)].filter(Boolean).join(' · ')}</span></p>}
           {isOpen(a) && <button className="st-act tap" type="button" aria-label={`Stop: ${a.words}`} onClick={() => onStop(a)}>Stop</button>}

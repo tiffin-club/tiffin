@@ -13,6 +13,7 @@ import { FOR_WHOM_MAX, LINE_MAX, NAME_MAX, briefOf } from '../page/terms.js';
 import { appealDecision, childHeld, statusOf } from '../page/report.js';
 import { checkOf } from '../page/checks.js';
 import type { Fetch } from '../store/read.js';
+import type { Get } from '../safety/get.js';
 import type { StoreEnv } from '../store/routes.js';
 import type { SquirrelEnv } from '../squirrel/routes.js';
 import { needOf, type MoreTools } from './more.js';
@@ -64,6 +65,7 @@ import { BOUNDARY } from '../make/boundary.js';
 import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
 import { HANDOVER, SLOW } from './handover.js';
+import { events, eventsOn } from './events.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
@@ -609,6 +611,7 @@ const waits = (all: Awaited<ReturnType<typeof waitingOf>>): string => ['Said to 
 const ASK_SAID = {
   NOT_FOUND: 'There is no such ask of this person\'s: take_ask with no id lists what waits.',
   BAD_ASK: 'There is no such ask of this person\'s on that page: take_ask with no id lists what waits. Leave ask out where there is none.',
+  TAKEN: 'Another AI of theirs is making this one now. Leave it to that one: take_ask with no id lists what still waits.',
   STOPPED: 'The person stopped this ask in tiffin, so nothing was changed. If they want it after all, they can say so here: then send it with no ask.',
   ENDED: 'That ask is over: it was made, or could not be. take_ask with no id lists what waits.',
   SHUT: 'Its maker no longer lets others make spin-offs of that work, so this one cannot be made. They are told, where they said it.',
@@ -993,7 +996,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
       case 'initialize':
-        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
+        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.MORE ?? []).map((x) => x.says).join('') + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env) });
@@ -1262,7 +1265,10 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         for (const x of env.MORE ?? []) { const out = await x.call(env, who.person, String(name), args, origin, get); if (out) return ok(m.id, out); }
         return err(m.id, -32602, 'Unknown tool');
       }
-      default: return err(m.id, -32601, 'Method not found');
+      default: {
+        const e = eventsOn(env) ? await events({ ...env, DB: env.DB! }, who, m.method, m.params, get as Get) : null;
+        return !e ? err(m.id, -32601, 'Method not found') : 'result' in e ? ok(m.id, e.result) : { jsonrpc: '2.0', id: m.id ?? null, error: e.error };
+      }
     }
   };
   // An older plugin hears of the update beside the answer, in a block of its own (src/claude/serve.ts).
@@ -1273,6 +1279,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
     if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());
     if (m.method === 'tools/list') await step('list', await listStamp(env));
+    if (m.method === 'events/list' && out?.result) await step('events');
     if (m.method === 'tools/call') await (out?.error || out?.result?.isError ? step('bad', lacks.has(m) ? 'scope:' + lacks.get(m) : /^[a-z_]{1,40}$/.test(String(m.params?.name)) ? String(m.params?.name) : 'an unknown tool') : step('done', String(m.params?.name)));
     if (m.method === 'tools/call') await missed(env, who, m.params, out as Parameters<typeof missed>[3], lacks.get(m));
     if (notice && m.method === 'tools/call' && TOLD_IN.has(m.params?.name) && Array.isArray(out?.result?.content)) out.result.content.push({ type: 'text', text: notice.fact });
