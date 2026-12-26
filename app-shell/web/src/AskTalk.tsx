@@ -70,13 +70,15 @@ export function AskTalk({ title, own, on, awake, flip, onSay, onStop, onBack, on
           {isOpen(a) && (a.app ?? a.told) && <Face app={a.app ?? a.told!.app} />}
           {isOpen(a) ? <p>{lineOf(a)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {ago(a.taken)}</span> : null}</p>
             : <p><b>{a.state === 'done' ? cameOf(a) : lineOf(a)}</b><span>{[a.app && nameOf(a.app), ago(a.ended ?? a.at), heldLine(a), backLine(a)].filter(Boolean).join(' · ')}</span></p>}
-          {isOpen(a) && <button className="st-act tap" type="button" aria-label={`Stop: ${a.words}`} onClick={() => onStop(a)}>Stop</button>}
-          {flip?.of === a.id && <button className="st-act tap" type="button" onClick={flip.go}>{flip.was ? 'After' : 'Before'}</button>}
-          {flip?.of === a.id && onBack && !flip.was && <button className="st-act tap" type="button" onClick={() => void onBack(a, undone === a.id).then((ok) => { if (ok) setUndone((u) => (u === a.id ? null : a.id)); })}>{undone === a.id ? 'Bring back' : 'Undo'}</button>}
-          {a.by && flip?.of !== a.id && <button className="st-act tap" type="button" aria-label={`Play what ${a.by.name} made`} onClick={() => onTurn(a)}>Play</button>}
-          {a.by && <button className="st-act tap" type="button" aria-label={`Hide what ${a.by.name} made`} onClick={() => onHide(a)}>Hide</button>}
-          {a.to && <button className="st-act tap" type="button" onClick={() => onShow(a, !a.to!.shown)}>{a.to.shown ? 'Take back' : `Show ${a.to.name}`}</button>}
-          {(a.state === 'failed' || a.state === 'stopped') && a === last && <button className="st-act tap" type="button" onClick={() => setText(a.words)}>Say it again</button>}
+          {isOpen(a) ? <button className="st-act tap" type="button" aria-label={`Stop: ${a.words}`} onClick={() => onStop(a)}>Stop</button>
+            : <div className="st-acts">
+              {flip?.of === a.id && <button className="st-act tap" type="button" onClick={flip.go}>{flip.was ? 'After' : 'Before'}</button>}
+              {flip?.of === a.id && onBack && !flip.was && <button className="st-act tap" type="button" onClick={() => void onBack(a, undone === a.id).then((ok) => { if (ok) setUndone((u) => (u === a.id ? null : a.id)); })}>{undone === a.id ? 'Bring back' : 'Undo'}</button>}
+              {a.by && flip?.of !== a.id && <button className="st-act tap" type="button" aria-label={`Play what ${a.by.name} made`} onClick={() => onTurn(a)}>Play</button>}
+              {a.by && <button className="st-act tap" type="button" aria-label={`Hide what ${a.by.name} made`} onClick={() => onHide(a)}>Hide</button>}
+              {a.to && <button className="st-act tap" type="button" onClick={() => onShow(a, !a.to!.shown)}>{a.to.shown ? 'Take back' : `Show ${a.to.name}`}</button>}
+              {(a.state === 'failed' || a.state === 'stopped') && a === last && <button className="st-act tap" type="button" onClick={() => setText(a.words)}>Say it again</button>}
+            </div>}
         </li>,
       ])}
       {give && <li data-is="hands">{give}</li>}
