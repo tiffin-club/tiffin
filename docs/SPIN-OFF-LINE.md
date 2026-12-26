@@ -67,6 +67,8 @@ No new tool, and no new table.
 
 1. **A column**, `pages.remixed_version`, null where it is not known. Such a page is drawn from its original as it is now.
 2. **An argument**, `made_from` on `publish_page`: `pg_x`, or `pg_x@3`. It sets `remixed_from` and `remixed_version`, and goes with `private`. The page must be the person's own, or one `openTo` (`src/page/remix.ts`) lets them copy; of someone else's work only the version playing now is taken, since its history is its maker's.
+   **Said later**, `made_from` on `update_page`, with `id` alone or beside a change: a page that is up already joins the line of the one it was made from (`joinsLine`, `src/page/line.ts`), and `none` takes it out again. `change_description` becomes the word on its first step, where that has none. Said with no version, none is known. A page made from somebody else's work goes on naming it, and no page is made from itself or from what came of it.
+   **Offered**: the answer to `publish_page` names what the new page stands beside in its tiffin, where nothing was said of its making. The agent says whether it was made from one of them; tiffin links nothing by itself.
 3. **A read**, `GET /api/pages/{id}/line`, for whoever may see the page, signed in or not. `at` is the page asked for, as it plays now; `col` and `row` are where each stands, so every screen draws one picture; `open` is where the asker may start one:
 
 ```json

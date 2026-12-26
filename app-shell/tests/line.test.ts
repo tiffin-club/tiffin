@@ -129,6 +129,56 @@ describe('the line of a work', () => {
     expect({ ...w.raw.prepare('SELECT remixed_from, remixed_version FROM pages WHERE id = ?').get(await copyIdOf(b)) as object }).toEqual({ remixed_from: a, remixed_version: 2 });
   });
 
+  it('takes a page that is already up into the line of the one it was made from, as if it had been said as it went up', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await w.change('p1', a, 'thinner');
+    const b = await w.make('p1', 'Shore', { private: true }), c = await w.make('p1', 'Sky', { private: true });
+    const joins = (id: string, made_from: string, change_description?: string) => w.says('p1', 'update_page', { id, made_from, ...(change_description ? { change_description } : {}) });
+    expect((await joins(b, `${a}@1`, 'the shore of it')).content[0]!.text).toContain(`${b} was made from ${a}@1`);
+    // Said with no version, it leaves the work as it is now: which one it was is not known.
+    await joins(c, a);
+    expect(await w.line('p1', b)).toEqual({ at: `${b}@1`, more: 0, nodes: [[`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${c}@1`, 1, 2, `${a}@2`], [`${b}@1`, 2, 1, `${a}@1`]] });
+    // What is different is the first step's, where that says nothing yet; nothing of the page itself is changed.
+    const told = async (id: string) => (await w.app('p1', b + '/line')).body.nodes.filter((x) => x.page_id === id).map((x) => [x.version, x.changed]);
+    expect(await told(b)).toEqual([[1, 'the shore of it']]);
+    await joins(b, a, 'another word on it');
+    expect(await told(b)).toEqual([[1, 'the shore of it']]);
+    // Taken out again, it stands alone, and so do the two it left.
+    expect((await joins(b, 'none')).content[0]!.text).toContain('stands on its own');
+    expect(await w.line('p1', b)).toEqual({ at: `${b}@1`, more: 0, nodes: [[`${b}@1`, 0, 0, null]] });
+    // With a change of the page it is said as well, once the page has taken the change.
+    expect((await w.says('p1', 'update_page', { id: b, made_from: a, html: '', change_description: 'broken', ...stated })).isError).toBe(true);
+    expect((await w.line('p1', b) as { nodes: unknown[] }).nodes).toHaveLength(1);
+    await w.says('p1', 'update_page', { id: b, made_from: a, html: floorPage('<p>wider</p>'), change_description: 'wider', ...stated });
+    expect((await w.line('p1', b) as { nodes: unknown[] }).nodes).toHaveLength(5);
+  });
+
+  it('is never led round in a ring, and never away from somebody else\'s original', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm'), b = await w.make('p1', 'Shore', { made_from: a }), c = await w.make('p1', 'Sky', { made_from: b }), theirs = await w.make('p2', 'Theirs');
+    const joins = (who: Who, id: string, made_from: string) => w.says(who, 'update_page', { id, made_from }), of = (id: string) => (w.raw.prepare('SELECT remixed_from AS f FROM pages WHERE id = ?').get(id) as { f: string | null }).f;
+    for (const from of [a, b, c]) expect((await joins('p1', a, from)).isError).toBe(true);
+    expect(of(a)).toBe(null);
+    // Not theirs to say, or not open to them: the same answer as of a page that is not there.
+    expect(await joins('p2', a, theirs)).toEqual(await joins('p2', 'pg_none', theirs));
+    expect(await joins('p2', theirs, a)).toEqual(await joins('p2', theirs, 'pg_none'));
+    // Made from somebody else's: that one stays its original, in the Lounge's copy of it too.
+    await allowRemix(w.env.DB, 'p1', a, true); await shareCopy(w.env, 'p1', a); await shareCopy(w.env, 'p2', theirs);
+    const la = await copyIdOf(a), own = await w.make('p2', 'Own'), at = await copyIdOf(theirs);
+    expect((await joins('p2', theirs, la)).isError).toBeFalsy();
+    expect([of(theirs), of(at)]).toEqual([a, a]);
+    for (const from of [own, 'none']) expect((await joins('p2', theirs, from)).isError).toBe(true);
+    expect([of(theirs), of(at)]).toEqual([a, a]);
+  });
+
+  it('is offered as a new page goes up beside others of its tiffin, and only then', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm'), up = async (title: string, more: object = {}) => (await w.says('p1', 'publish_page', { subject: 'Storm', title, html: floorPage(`<p>${title}</p>`), ...stated, ...more })).content[0]!.text;
+    const second = await up('Storm, remade');
+    expect(second).toContain(`"Storm" (${a})`);
+    expect(second).toMatch(/update_page with id pg_[a-z0-9]+ and made_from/);
+    expect(await up('Storm, again', { made_from: a })).not.toContain('update_page with id');
+    expect((await w.says('p1', 'publish_page', { subject: 'Alone', title: 'Alone', html: floorPage('<p>alone</p>'), ...stated })).content[0]!.text).not.toContain('made_from');
+  });
+
   it('holds the place of a version kept no longer, stands on the page where no version is known, and counts what is too many to show', async () => {
     const w = await world(), a = await w.make('p1', 'Storm');
     await w.change('p1', a, 'second'); await w.change('p1', a, 'third');
