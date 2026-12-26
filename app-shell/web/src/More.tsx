@@ -100,10 +100,8 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** The line it stands in, and the tap that opens it: shown once it has more than one step. */ line?: Line | null; onLine?: () => void; /** Its id. */ page?: string; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
+export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix }: { d: Details; /** The line it stands in, and the tap that opens it: shown once it has more than one step. */ line?: Line | null; onLine?: () => void; /** Its id. */ page?: string; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
-  // The copy being made ('') or made (its id): the row's own shape says which.
-  const [copy, setCopy] = useState<string | null>(null);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
   const counts = countLine(d), models = madeWith(d.by?.models ?? [], d.by?.thinking);
@@ -139,19 +137,19 @@ export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, ch
     {d.allowRemix !== undefined && onAllowRemix && <div className="rows">
       <button className="row tap" type="button" aria-pressed={d.allowRemix} onClick={() => onAllowRemix(!d.allowRemix)}><span className="row-mark"><Fork size={20} /></span>Allow spin-offs{d.allowRemix && <span className="row-tail"><Check /></span>}</button>
     </div>}
-    {d.remix && onRemix && <div className="rows">
-      {copy ? <a className="row tap" href={`/?p=${copy}`}><span className="row-mark"><Check /></span>In your Mine</a>
-        : <button className="row tap" type="button" disabled={copy === ''} data-done={copy === '' || undefined} onClick={() => { setCopy(''); void onRemix().then(setCopy); }}><span className="row-mark"><Fork size={20} /></span>Make a spin-off</button>}
-    </div>}
     {stop && <div className="rows">{stop}</div>}
   </>;
 }
 
+/** A person's own work, or one whose maker lets others make spin-offs of it: said to it where it plays (AskTalk.tsx). */
+const AskRow = ({ onAsk }: { onAsk: () => void }): JSX.Element => <button className="row tap" type="button" onClick={onAsk}><span className="row-mark"><Fork size={20} /></span>Change it</button>;
+
 /** What the rail holds, as rows: the grid's `⋯` has no rail beside it, and nothing of the app's may stand over a work there. */
-export function CardRows({ page, liked, onLike, said, onFork, publish, onShare }: { page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
+export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, onAsk }: { /** Opens the work with the line to say what to change. */ onAsk?: () => void; page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), count = (n: number): JSX.Element | null => (n > 0 ? <span className="row-tail">{n.toLocaleString('en-US')}</span> : null);
   return <>
     <small className="made-by">{page.title}</small>
+    {onAsk && <div className="rows"><AskRow onAsk={onAsk} /></div>}
     <div className="rows">
       <button className="row tap" type="button" aria-pressed={liked} onClick={onLike}><span className="row-mark"><Heart on={liked} size={20} /></span>{liked ? 'Liked' : 'Like'}{count(likes)}</button>
       {said && <button className="row tap" type="button" onClick={said.onOpen}><span className="row-mark"><Bubble size={20} /></span>Comments{count(said.count)}</button>}
@@ -162,7 +160,8 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare }
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk }: {
+  /** In Focus: the line to say what to change in it. */ onAsk?: () => void;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
   /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
@@ -194,7 +193,6 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
     if (by > 0) el.animate?.([{ clipPath: `inset(${by}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }, [details]);
   const allow = (on: boolean): void => { void api.allowRemix(page.id, on).then((r) => setDetails((d) => (d ? { ...d, allowRemix: r.on } : d)), () => undefined); };
-  const remix = (): Promise<string | null> => api.remix(page.id, page.key ?? viaKey).then((r) => r.id ?? null, () => null);
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
@@ -231,9 +229,10 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} page={page.id} cat={categoryName(page.feat?.cat)} line={line} onLine={() => setLined(true)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
+        <DetailsView d={details} page={page.id} cat={categoryName(page.feat?.cat)} line={line} onLine={() => setLined(true)} onAllowRemix={own ? allow : undefined} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
+      {onAsk && <div className="rows"><AskRow onAsk={onAsk} /></div>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}

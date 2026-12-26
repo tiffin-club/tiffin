@@ -23,6 +23,7 @@
     "e2e:away": "node tests/away.e2e.mjs",
     "e2e:picker": "node tests/picker.e2e.mjs",
     "e2e:speak": "vite build && node tests/speak.e2e.mjs",
+    "e2e:ask": "vite build && node tests/ask.e2e.mjs",
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:escape": "vite build && node tests/escape.e2e.mjs",
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",

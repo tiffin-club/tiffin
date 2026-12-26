@@ -76,7 +76,7 @@ const SWAP_MS = 360;
 const LET_GO_MS = 1000;
 
 /** What the foot asks of the pages: a step on or back as a key takes it, or the page a dot names. */
-export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
+export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
@@ -230,12 +230,14 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const [swap, setSwap] = useState<{ id: string; n: number; was: { n: number; src: string } | null; card: HTMLIFrameElement | null; done?: () => void } | null>(null);
   const swapRef = useRef(swap); swapRef.current = swap;
   const turns = useRef<Record<string, number>>({}), letGo = useRef<Record<string, number>>({});
-  const freshen = (id: string, v: number, done?: () => void): void => {
+  /** The page whose frame plays an earlier version of it: gone from the stage, it is the present one again. */
+  const earlierOf = useRef<string | null>(null);
+  const freshen = (id: string, v: number, done?: () => void, earlier?: number): void => {
     if (current?.id !== id) return;
     const on = swapRef.current?.id === id ? swapRef.current : null, n = turns.current[id] ?? 0, card = takenNow() === id ? frames.current[id] ?? null : null;
     const was = on ? on.was : card ? null : { n, src: srcOf(current) };
     turns.current[id] = n + 1;
-    srcs.current[id] = playSrc(id, current.key, now, v);
+    srcs.current[id] = playSrc(id, current.key, now, v, earlier); earlierOf.current = earlier ? id : null;
     // The old frame stood; the new one does not yet, and is not shown until it says so.
     for (const set of [setDrew, setStood]) set((d) => new Map([...d].filter(([k]) => k !== id)));
     setSwap({ id, n: n + 1, was, card: on ? on.card : card, ...(done ? { done } : {}) });
@@ -349,16 +351,16 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const app = stage.current?.closest<HTMLElement>('.app'), o = (current ? frames.current[current.id] : null)?.getBoundingClientRect(); if (!app || !o) return;
     const words = wordsOf(at, o.x, o.y);
     const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .place')], place = app.querySelector<HTMLElement>('.place');
-    // The ⋯ stands beside the ✕ and goes where it goes: the two are one mark to the page's words.
-    const more = app.querySelector<HTMLElement>('.focus-more');
-    const stand = (): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: (more && e.classList.contains('focus-exit') ? more.offsetLeft + more.offsetWidth - e.offsetLeft : e.offsetWidth), h: e.offsetHeight }));
+    // The ⋯ and what is said of the work stand beside the ✕ and go where it goes: one mark to the page's words.
+    const more = app.querySelector<HTMLElement>('.focus-more'), says = app.querySelector<HTMLElement>('.focus-ask, .focus-say'), end = says && (!more || says.offsetLeft > more.offsetLeft) ? says : more;
+    const stand = (): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: (end && e.classList.contains('focus-exit') ? end.offsetLeft + end.offsetWidth - e.offsetLeft : e.offsetWidth), h: e.offsetHeight }));
     // With the work's one line first; where that would lie on the page's words, without it (styles.css), until a tap asks.
     place?.removeAttribute('data-short');
     let up = footAt(stand(), words, app.offsetHeight);
     if (place && !footClear(stand(), up, words)) { place.setAttribute('data-short', ''); up = footAt(stand(), words, app.offsetHeight); }
     // Not even so: it waits for the tap, as the rail does.
     if (place?.hasAttribute('data-short') && !footClear([stand()[foot.indexOf(place)]!], [up[foot.indexOf(place)]!], words)) place.setAttribute('data-short', 'none');
-    foot.forEach((e, i) => { e.style.setProperty('--foot-up', up[i] + 'px'); if (e.classList.contains('focus-exit')) more?.style.setProperty('--foot-up', up[i] + 'px'); });
+    foot.forEach((e, i) => { e.style.setProperty('--foot-up', up[i] + 'px'); if (e.classList.contains('focus-exit')) for (const m of [more, says]) m?.style.setProperty('--foot-up', up[i] + 'px'); });
     // The lit marks stand beside the pause and go where it goes (PhoneAsk.tsx).
     const halt = app.querySelector<HTMLElement>('.focus-pause'), lit = app.querySelector<HTMLElement>('.phone-lit');
     if (halt) {
@@ -440,6 +442,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.title).name }, '*'); }, [up, current?.id, focus]);
   const came = Boolean(swap && drawn(stood, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
+  useLayoutEffect(() => () => { if (earlierOf.current) { delete srcs.current[earlierOf.current]; earlierOf.current = null; } }, [current?.id]);
   // As Focus begins, on each page it turns to, once it has drawn, and when what covered it is gone.
   useEffect(() => { giveKeys(); }, [focus, current?.id, up, covered, paused]);
   useEffect(() => {

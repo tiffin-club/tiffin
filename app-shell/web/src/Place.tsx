@@ -21,7 +21,8 @@ function Face({ src }: { src: string }): JSX.Element {
  * Over them, for whoever comes by a link and knows neither: what the work is, in its maker's one line, and who made it. What
  * a work does not say of itself is left out. Above it all, the model and thinking level it was made with (owner 2026-12-24).
  */
-export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false }: {
+export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false, says }: {
+  /** What may be said to the work, and how that stands (AskTalk.tsx AskSay). */ says?: ReactNode;
   /** The page says its name itself: it is not said again. */ named?: boolean;
   page: PageInfo; /** Opened from Living: what changed in it, where its tiffin's name stands. */ line?: string; /** The page among its tiffin's chapters, from 0 (-1 where it is not yet known), of `n`. */ at: number; n: number;
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;
@@ -51,7 +52,7 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
   const place = (beside || count) && <span>{beside && <em>{beside}</em>}{count && <span>{count}</span>}</span>;
   const on = (words: ReactNode): JSX.Element => onAll ? <button className="place-on tap" type="button" aria-label={label} onClick={onAll}>{words}</button> : <div className="place-on">{words}</div>;
   const name = named ? null : <b>{page.title}</b>, about = Boolean(page.subtitle || page.maker), turns = Boolean(prev || next);
-  if (!name && !page.subtitle && !by && !place && !turns && !made) return null;
+  if (!name && !page.subtitle && !by && !place && !turns && !made && !says) return null;
   return <nav className="place" data-about={about ? '' : undefined} aria-label="This work">
     {made && <p className="place-made">{made}</p>}
     {about && (name || page.subtitle) && <div className="place-say">{name}{page.subtitle && <p>{page.subtitle}</p>}</div>}
@@ -63,5 +64,6 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
       </> : on(<>{name}{place}</>)}
       {turns && way(next, 1)}
     </div>}
+    {says && <div className="place-says">{says}</div>}
   </nav>;
 }
