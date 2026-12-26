@@ -1041,8 +1041,8 @@ export function App(): JSX.Element {
     });
   };
   // A work an agent just put up that goes to the Lounge by itself is told once on a device, with what stops it, and never over a work that
-  // plays. One that stays in Mine asks nothing: its mark on the rail says so, and one press sends it.
-  const watching = Boolean(focus);
+  // plays, nor over the one a link is about to open. One that stays in Mine asks nothing: its mark on the rail says so, and one press sends it.
+  const watching = Boolean(focus || wanted.current);
   useEffect(() => {
     if (watching) return;
     const told = new Set((localStorage.getItem(GOES_TOLD) ?? '').split(' ').filter(Boolean)), next = mine.filter((p) => p.goes !== undefined && !told.has(p.id));
