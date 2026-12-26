@@ -20,8 +20,10 @@ A picture and a meter say nothing of how it sounds: that is for a listener.
 `thunder-before-after.jpg`: strikes at 0.3, 1.1 and 4 miles, 0 to 5 kHz over 52 seconds. Above, filtered noise that ends in
 two to four seconds; below, the recordings, over rain.
 
-| Distance | Peak, before | Peak, after | Loudest at, after |
-|---|---|---|---|
-| 0.3 mi | 1.16 (clips) | 0.77 | 0.1 s |
-| 1.1 mi | 0.81 | 0.57 | 2.7 s |
-| 4 mi | 0.36, and 52 dB down above 300 Hz | 0.25, and 30 dB down | 2.1 s |
+Without the rain, over the 14 seconds after each strike:
+
+| Distance | Level, before | Level, after | Above 300 Hz, before | Above 300 Hz, after | Peak, before | Peak, after |
+|---|---|---|---|---|---|---|
+| 0.3 mi | -25.7 dB | -20.9 dB | -30.6 dB | -26.1 dB | 1.16 (clips) | 0.88 |
+| 1.1 mi | -27.9 dB | -24.8 dB | -35.3 dB | -28.9 dB | 0.81 | 0.47 |
+| 4 mi | -33.2 dB | -28.7 dB | -51.9 dB | -43.1 dB | 0.36 | 0.16 |

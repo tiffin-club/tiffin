@@ -70,6 +70,15 @@ const acts = {
     for (let i = 0; i < 16; i++) await tap(w * (0.1 + 0.05 * i), h * (0.55 + 0.02 * i)); ok(`${at} sixteen touches keep four strikes at most`, await p.evaluate(() => strikes.length) <= 4);
     ok(`${at} draws at half the screen's rate or less`, await p.evaluate(() => new Promise((r) => { let n = 0; const o = vfx.draw; vfx.draw = (...a) => { n++; return o(...a); }; setTimeout(() => r(n / 2), 2000); })) <= 32);
     // Someone who asked their phone for less motion: nothing drifts, and the thunder still comes.
+    // The page's own thunder rendered whole, near and far: its level, and its level above 300 Hz, which is most of what a phone's speaker plays.
+    if (w < 900) {
+      const [close, away, under, alone] = await p.evaluate(async () => {
+        const all = await files, heard = async (strikes, from, to, over) => { const on = new OfflineAudioContext(1, 44100 * 10, 44100), sound = {}, high = on.createBiquadFilter(); for (let i = 0; i < TAKES.length; i++) sound[TAKES[i]] = await on.decodeAudioData(all[i].slice(0)); high.type = over ? 'highpass' : 'allpass'; high.frequency.value = 300; high.connect(on.destination); last = null; for (const [t, d] of strikes) t ? on.suspend(t).then(() => { thunder(on, sound, d, 0, high); return on.resume(); }) : thunder(on, sound, d, 0, high); const x = (await on.startRendering()).getChannelData(0).subarray(44100 * from, 44100 * to); return 10 * Math.log10(x.reduce((a, v) => a + v * v, 0) / x.length); };
+        const both = async (d) => [await heard([[0, d]], 0, 10, false), await heard([[0, d]], 0, 10, true)], r = [await both(0.3), await both(4), await heard([[0, 0.3], [2, 4]], 5, 8, true), await heard([[2, 4]], 5, 8, true)]; last = null; return r;
+      });
+      ok(`${at} far thunder is quieter than near, and duller still`, close[0] - away[0] > 6 && close[1] - away[1] > 12, `${(close[0] - away[0]).toFixed(1)} dB, ${(close[1] - away[1]).toFixed(1)} dB above 300 Hz`);
+      ok(`${at} the thunder before it dies away under a new one`, Math.abs(under - alone) < 2, `${(under - alone).toFixed(1)} dB over it alone`);
+    }
     const q = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }); q.on('pageerror', (e) => said.push(e.message)); await q.goto(origin + '/storm-count'); await q.waitForFunction(() => latest);
     const fell = await q.evaluate(() => rain.y[0]); await q.waitForFunction(() => latest.heard, null, { timeout: 20000 }); const [cd, cs] = await q.evaluate(() => [latest.d, latest.heard - latest.at]);
     ok(`${at} with less motion the rain stands and the thunder still comes in time`, await q.evaluate(() => rain.y[0]) === fell && cs >= cd * 5 && cs - cd * 5 < 0.5, `${cs.toFixed(2)} s`); await q.close();
