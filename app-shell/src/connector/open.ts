@@ -1,6 +1,7 @@
 import { FRAME } from './frame.js';
 import { hostOf, placeLine } from './mcp.js';
 import { SKILL_PATH, skillText } from './skill.js';
+import { DIRECTIVES_TEXT } from './directives.js';
 import { MAGAZINE, TAGGED } from '../make/magazine.js';
 import { whereSaid, WHERE } from '../page/byitself.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
@@ -60,6 +61,9 @@ ${list([MAGAZINE, TAGGED])}
 
 ## How a work goes up
 ${list(Object.values(up))}
+
+## IF / THEN directives
+${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## Also in the page
 ${list([page.kept, page.played, page.tilt, page.phone, page.sound])}

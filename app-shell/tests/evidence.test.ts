@@ -75,7 +75,7 @@ describe('the first thing to fix', () => {
     expect(qualityOf(html, [], null, seen({ evidence: { cut: null, dead: ['Source'] } })).first).toMatch(/^leads_on: .*cannot be tapped/);
     // A silent page is told of that once nothing worse is left (owner 12-26), and one that sounds of nothing more.
     const real = html.replace('Math.sin(i)*40', 'days[i]');
-    expect(qualityOf(real, [], null, seen()).first).toMatch(/^sound: it is silent/);
+    expect(qualityOf(real, [], null, seen()).first).toMatch(/^sound: NO_AUDIO_ASSET: .*It is silent/);
     const plain = qualityOf(real + '<audio src="rain.mp3"></audio>', [], null, seen());
     expect(plain.checks.find((c) => c.name === 'media')!.ok).toBe(false);
     expect(plain.first).toBeNull();

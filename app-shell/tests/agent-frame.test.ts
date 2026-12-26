@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
 import { BEGIN, GRAMMAR, PHILOSOPHY } from '../src/connector/grammar.js';
+import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { mcp } from '../src/connector/mcp.js';
 import { skillText } from '../src/connector/skill.js';
+import { TTS_DIRECTIVE } from '../src/make/audio.js';
 import { BOUNDARY } from '../src/make/boundary.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
@@ -41,7 +43,10 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text).toContain(BEST);
       expect(text.indexOf(BEST)).toBeLessThan(CUT / 4);
       expect(text).toMatch(/find_capabilities with kind frame/);
-      expect(text).toMatch(/heard as well as seen: voice, music and background sound on by default, from the first tap.*kind sound/);
+      expect(text).toContain(DIRECTIVES_TEXT);
+      expect(text).toContain(TTS_DIRECTIVE);
+      expect(text).toMatch(/IF briefing \/ podcast \/ story \/ explainer -> generate audio via your own connected TTS.*NO house TTS key/);
+      expect(text).toMatch(/iPhone Safari at 390x844/);
       expect(text.length, origin).toBeLessThan(CUT);
     }
   });

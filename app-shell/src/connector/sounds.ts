@@ -1,4 +1,5 @@
 import { SOUND_ON } from '../sound/catalog.js';
+import { TTS_DIRECTIVE } from '../make/audio.js';
 
 /*
  * Where a page's sound can come from, as find_capabilities tells it (kind sound, 2026-12-22): plain facts from a fixed
@@ -45,6 +46,7 @@ export const READY = {
 
 export const SOUNDS = {
   on_by_default: SOUND_ON,
+  own_tts: TTS_DIRECTIVE,
   how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. Music, a voice or a sound you make with a tool in your own session goes up the same way.',
   ready: READY,
   instruments: {

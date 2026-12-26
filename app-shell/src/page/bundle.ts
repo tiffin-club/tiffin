@@ -1,4 +1,5 @@
 import { featOf, featRead, type Feat } from './feat.js';
+import { audioAdvice } from '../make/audio.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
@@ -592,6 +593,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     }
     advice = [...advice, ...polish.map((p) => p.says)];
   }
+  // A page with no audio asset at all: a mechanical code the agent that made it can act on (src/make/audio.ts).
+  const noAudio = audioAdvice(html, [...assets, ...(stay ?? [])]);
+  if (noAudio) advice.push(noAudio);
   // Changing a page spends none of the day's new pages: a work is made better by being changed often.
   if (was) { if (!(await spendChange(env, was.id))) return (await drop(), [{ error: 'CHANGE_LIMIT' }, 429]); }
   else if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);

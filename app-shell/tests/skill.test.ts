@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { skillText } from '../src/connector/skill.js';
+import { TTS_DIRECTIVE } from '../src/make/audio.js';
 import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 
@@ -23,7 +25,19 @@ describe('/mcp/skill', () => {
     const t = skillText(at);
     expect(t).toMatch(/You can send a POST request: [^]*takes an MCP server[^]*You can read this and send nothing: /);
     expect(t).toContain(`connect you at ${at}/?agents`);
-    expect(t).not.toMatch(/claude|chatgpt|openai|gemini|grok|muse|pickle|cursor/i);
+    // The shared IF / THEN directives name TTS providers as tools an agent may already have connected (Google/Gemini TTS);
+    // no app is addressed or named as the reader.
+    expect(t).toContain(DIRECTIVES_TEXT);
+    expect(t).toContain(TTS_DIRECTIVE);
+    expect(t.replace(DIRECTIVES_TEXT, '')).not.toMatch(/claude|chatgpt|openai|gemini|grok|muse|pickle|cursor/i);
+  });
+  it('carries the same IF / THEN directives as the connector, with the agent\'s own connected TTS and no house key', () => {
+    const t = skillText(at);
+    for (const line of DIRECTIVES_TEXT.split('\n')) expect(t.split(line)).toHaveLength(2);
+    expect(t).toMatch(/IF briefing \/ podcast \/ story \/ explainer -> generate audio via your own connected TTS \(e\.g\. Google\/Gemini TTS ko-kr-podcaster-9\)/);
+    expect(t).toMatch(/Platform provides NO house TTS key/);
+    expect(t).toMatch(/play on iPhone Safari at 390x844 by touch/);
+    expect(t).toContain('NO_AUDIO_ASSET');
   });
   it('says every address of its own place, and none of another', () => {
     for (const p of ['/oauth/pair', '/oauth/token', '/mcp']) expect(skillText(at)).toContain(at + p);

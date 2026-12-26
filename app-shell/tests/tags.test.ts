@@ -50,13 +50,17 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     for (const line of [MAGAZINE, REPORTED, QUALITY, TAGGED]) expect(FRAME.chapter).toContain(line);
     expect([FRAME.holds.card, FRAME.holds.links]).toEqual([FORMAT, LINKS]);
     expect(m).toMatch(/one chapter of its subject\\'s magazine/);
-    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*one subject\\'s magazine and each page is its next chapter/);
+    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
+    expect(DIRECTIVES_TEXT).toMatch(/one chapter of its magazine/);
+    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
   });
   it('a chapter is read as well as played: it reports its subject from sources, and may run on (owner 12-22)', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER).toMatch(/read as well as played[\s\S]*sources[\s\S]*as many screens as the story needs/);
     const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*worth reading and alive to the touch[^\n]*where its facts can be read/);
+    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
+    expect(DIRECTIVES_TEXT).toMatch(/IF preview_page is listed -> preview before publish_page: 390x844 frames, devices, advice\. IF NO_AUDIO_ASSET/);
+    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
   });
   it('names no other brand than the players the app plays', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
