@@ -38,7 +38,7 @@ function run(g) {
     else if (m.method === 'ui/notifications/initialized') window.give(g.result);
     else if (m.method === 'ui/notifications/size-changed') { if (mode === 'inline') v.style.height = m.params.height + 'px'; }
     else if (m.method === 'ui/request-display-mode') { if (g.modes.includes(m.params.mode) && !g.refuseMode) window.stand(m.params.mode); ok({ mode }); }
-    else if (m.method === 'ui/open-link' && g.refuseLink) ok({ isError: true });
+    else if ((m.method === 'ui/open-link' && g.refuseLink) || (m.method === 'ui/message' && g.refuseSay)) ok({ isError: true });
     else if (m.method === 'ui/update-model-context' && g.refuseContext) send({ id: m.id, error: { code: -32601, message: 'Method not found' } });
     else if (m.method === 'tools/call' && window.tool) window.tool(m.params).then(ok, (x) => send({ id: m.id, error: { code: -32000, message: String(x) } }));
     else if (m.id !== undefined && m.method) ok({});

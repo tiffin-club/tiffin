@@ -805,6 +805,8 @@ export async function pictureOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: 
   const o = isNow ? await env.R2.get(key(row.id, 'assets/' + name)) : id ? await bytesOf(env.R2, row.id, 'assets/' + name, id, now) : null;
   return o && { type, body: await o.arrayBuffer() };
 }
+/** A picture its maker gave may be a drawing with a script in it: opened by itself it runs nothing. */
+export const pictureAnswer = (o: { type: string; body: ArrayBuffer }): Response => new Response(o.body, { headers: { 'content-type': o.type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
 
 /**
  * Brings a page back to one of its versions (P0-2): as a new version, so the one it leaves can be brought back too. Every
@@ -1556,8 +1558,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (one[2] === 'picture' && method === 'GET') {
       const o = await pictureOf(store, row, Number(one[1]));
       if (!o) return json({ error: 'NOT_FOUND' }, 404);
-      // A picture its maker gave may be a drawing with a script in it: opened by itself it runs nothing.
-      return new Response(o.body, { headers: { 'content-type': o.type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
+      return pictureAnswer(o);
     }
   }
   // How it is kept alive in place, its owner's alone (src/page/maintainer.ts).

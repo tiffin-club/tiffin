@@ -1,7 +1,7 @@
 # The line of a work
 
 Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.test.ts`): the column, `made_from` and `GET /api/pages/{id}/line`, as
-said under "What it answers", and drawn in the app from a page's Details (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`). The words are
+said under "What it answers", and drawn in the app from a page's Details (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
 A maker sees every version of a work and every work made from it as one picture, taps the one to go on from, and hands it to
@@ -17,6 +17,17 @@ an agent. It is a way to point, not a place to edit: nothing on it is dragged, w
 4. The mark beside it copies the Handle alone (`tiffin pg_x@3`), as each row of Changes does today.
 
 One screen, with no scroll, from 390 by 844 to 1440 by 900. A page keeps a row; a spin-off's row starts one step after the version it came from.
+
+## In an AI app's message
+
+![The line in a page's card beside the chat, on a phone, and in the Lounge row](qa/2026-12-26-line-in-the-chat/chat.jpg)
+
+A page's own card and the Lounge row (`app-shell/src/connector/view.ts` LINE, `app-shell/tests/line-chat.e2e.mjs`) have a mark under the stage once the work on it has more than one step. It lays the line over the stage: the same picture, the same keys.
+
+- **Play** brings the work of that step up on the stage: a page of the person's own through their connection, anyone else's as the Lounge gives it.
+- **Spin off from here** is said in the chat as the person's own line, with the Handle and no title. The work goes on playing, and the spin-off comes up in its place.
+- The agent is told which step the person stands on, so words alone are enough to start from it.
+- The pictures of a person's own versions are asked for with no cookie, each by a key of its own (`pictureKey`, `app-shell/src/page/link.ts`): it opens that one picture, and no longer than the page's link number stands. The key a page's files go by opens none.
 
 ## What it reads
 

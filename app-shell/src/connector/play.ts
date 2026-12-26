@@ -1,8 +1,10 @@
-import { playable } from '../page/bundle.js';
-import { filesAt, type LinkEnv } from '../page/link.js';
+import { pictureAnswer, pictureOf, playable, rowOf } from '../page/bundle.js';
+import { lineOf, type Line } from '../page/line.js';
+import { filesAt, pictureKey, type LinkEnv } from '../page/link.js';
 import { playNow } from '../page/playing.js';
 import { away } from '../play/away.js';
 import { playHeaders } from '../play/serve.js';
+import { same } from '../safety/same.js';
 
 /** The play floor (src/play/serve.ts), written into the page itself: a frame inside an AI app's message has no headers of its own. */
 export function withFloorCsp(html: string, origin: string, id: string): string {
@@ -20,9 +22,36 @@ export function withFloorCsp(html: string, origin: string, id: string): string {
  * Lounge is. It asks for no sign-in and reads none: a page in someone's Mine, by its link or not, is not here, nor one stopped,
  * in the Trash or held. Null for a page that is none of these.
  */
-export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, origin: string, place: string): Promise<{ page: string; html: string; data: unknown } | null> {
+export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, origin: string, place: string): Promise<{ page: string; html: string; data: unknown; line?: Line } | null> {
   const row = await playNow(env.DB, new Request(origin), id);
   if (!row || row.gone || row.held || row.place !== place || row.lounge_at === null) return null;
-  const at = origin + await filesAt(env, row), played = await playable(env, id, null, at, null, row);
-  return played && { page: id, html: withFloorCsp(away(played.html, at), origin, id), data: played.data };
+  const at = origin + await filesAt(env, row), [played, line] = await Promise.all([playable(env, id, null, at, null, row), chatLine(env, id, null, origin, place)]);
+  return played && { page: id, html: withFloorCsp(away(played.html, at), origin, id), data: played.data, ...(line ? { line } : {}) };
+}
+
+/**
+ * The line a work stands in (src/page/line.ts), for a view in an AI app's message: the same line the app shows the asker, its
+ * pictures by addresses that need no cookie. Null where there is no more to it than the work itself.
+ */
+export async function chatLine(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, asker: string | null, origin: string, place: string): Promise<Line | null> {
+  const line = await lineOf({ ...env, PLACE: place }, id, asker);
+  if (line.nodes.length < 2) return null;
+  const own = [...new Set(line.nodes.filter((n) => n.version !== null && n.picture).map((n) => n.page_id))];
+  const gens = new Map(own.length ? (await env.DB.prepare(`SELECT id, link_gen FROM pages WHERE id IN (${own.map(() => '?').join(',')})`).bind(...own).all<{ id: string; link_gen: number }>()).results.map((r) => [r.id, r] as const) : []);
+  return { ...line, nodes: await Promise.all(line.nodes.map(async ({ picture, ...n }) => {
+    if (!picture) return n;
+    if (n.version === null) return { ...n, picture: origin + picture };
+    const key = await pictureKey(env, gens.get(n.page_id)!, n.version);
+    return key ? { ...n, picture: `${origin}/mcp/picture/${n.page_id}/${n.version}/${key}${new URL(picture, origin).search}` } : n;
+  })) };
+}
+
+/** GET /mcp/picture/<id>/<version>/<key>: one version's picture, for the view its maker has open. Null for any other key, a link stopped since included. */
+export async function versionPicture(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, version: number, key: string, place: string): Promise<Response | null> {
+  const row = await rowOf(env.DB, id, place), want = row && await pictureKey(env, row, version);
+  const o = want && same(key, want) ? await pictureOf(env, row, version) : null;
+  if (!o) return null;
+  const r = pictureAnswer(o);
+  r.headers.set('cross-origin-resource-policy', 'cross-origin');
+  return r;
 }

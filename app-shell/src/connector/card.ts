@@ -1,8 +1,9 @@
 import { away } from '../play/away.js';
-import { withFloorCsp } from './play.js';
-import { ASK, DRAW, HOST, STAGE, domains } from './view.js';
+import { chatLine, withFloorCsp } from './play.js';
+import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
 import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
+import type { Line } from '../page/line.js';
 import { changeOf, nextOf } from '../page/next.js';
 
 /*
@@ -26,10 +27,10 @@ import { changeOf, nextOf } from '../page/next.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v3.html';
-export const APP_URI = 'ui://tiffin/page-app-v3.html';
+export const CARD_URI = 'ui://tiffin/page-v4.html';
+export const APP_URI = 'ui://tiffin/page-app-v4.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -68,13 +69,14 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar svg{display:block;width:16px;height:16px}
-@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
+${LINE_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
 <script>
 (function () {
   var root = document.documentElement, stage = document.getElementById('stage'), bar = document.getElementById('bar'), way = document.getElementById('enter'), shut = document.getElementById('shut');
   var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false;
   var home = null, id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
+  var over = null, step = null, steps = [], theirs = {};
 ${HOST}  function fit() {
     var h = id ? Math.max(360, Math.min(640, most || 640)) : 1;
     root.style.setProperty('--tall', h + 'px');
@@ -89,8 +91,10 @@ ${ASK}  /** Where the card stands now. Beside the chat it is in the person's han
     if (m === 'inline') leave(); else enter();
     fit();
   }
-${DRAW}${STAGE}  function load(of) { return mine(of); }
-  function own() { return true; }
+${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
+  function load(of) { var n = theirs[of]; return n ? anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }) : mine(of); }
+  function own() { return !theirs[page.id]; }
+  function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
   /** A page made from this one that did not come leaves this one playing. */
   function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = true; }
 
@@ -99,16 +103,17 @@ ${DRAW}${STAGE}  function load(of) { return mine(of); }
     var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', page.said || ''));
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + page.title);
     bar.hidden = false;
-    bar.replaceChildren(what,
+    bar.replaceChildren(what, lineButton(),
       press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(page.url).catch(function () {}); }),
       inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into));
   }
   /** What is watched, for the agent: said again at each change, the last word standing. */
   function now() {
     var at = page.id + (page.version ? '@' + page.version : '');
-    return inside ? 'The person is watching ' + at + ', a page of their own. What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + 'update_page changes it under the same link, and the change comes up where they are watching. publish_page with made_from ' + at + ' makes another from it, which comes up there too, and leaves this one as it is.'
-      : 'The person has stopped watching ' + at + '.';
+    if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
+    return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
+      + (own() ? 'update_page changes it under the same link, and the change comes up where they are watching. ' : '')
+      + (own() || theirs[page.id].open ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
   function enter() {
@@ -120,7 +125,7 @@ ${DRAW}${STAGE}  function load(of) { return mine(of); }
   }
   function leave() {
     if (!inside) return;
-    inside = false; clearInterval(timer);
+    closeLine(); inside = false; clearInterval(timer);
     tell({ tiffin: 'inside', on: false });
     draw(); aware();
     if (id !== home) { id = home; look(); }
@@ -140,7 +145,8 @@ ${DRAW}${STAGE}  function load(of) { return mine(of); }
     if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
-  addEventListener('keydown', function (e) { if (inside && e.key === 'Escape') { e.preventDefault(); back(); } });
+  addEventListener('resize', function () { if (over) { lineMap(); lineAt(step); } });
+  addEventListener('keydown', function (e) { if (!lineKey(e) && inside && e.key === 'Escape') { e.preventDefault(); back(); } });
   addEventListener('message', function (e) {
     var m = e.data;
     if (!m || typeof m !== 'object') return;
@@ -171,7 +177,7 @@ ${DRAW}${STAGE}  function load(of) { return mine(of); }
       if (inside && d && (d.page === id || (Array.isArray(d.from) && d.from.indexOf(id) >= 0))) { id = d.page; look(); }
     };
   } catch (e) { others = came = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '3' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '4' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);
@@ -195,7 +201,7 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
   ];
 }
 
-export interface Opened { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string }
+export interface Opened { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
@@ -215,10 +221,10 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
   if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp };
-  const [mine, last] = await Promise.all([mineOf(env.DB, row.id, person), next
+  const [line, mine, last] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
     : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>()]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}) };
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}) };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

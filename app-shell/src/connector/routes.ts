@@ -5,7 +5,7 @@ import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
 import { noteOf, noting } from './misses.js';
 import { fileIn } from './filein.js';
 import { openFrame } from './open.js';
-import { loungeWork } from './play.js';
+import { loungeWork, versionPicture } from './play.js';
 import { placeOf } from '../page/place.js';
 import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
@@ -63,6 +63,9 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     const played = env.DB && env.R2 ? await loungeWork({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, work[1]!, at, placeOf(env)) : null;
     return withCors(Response.json(played ?? { error: 'NOT_FOUND' }, { status: played ? 200 : 404, headers: { 'cache-control': 'no-store' } }));
   }
+  // A version's picture, for the line of a page in its maker's own chat.
+  const shot = path.match(/^\/mcp\/picture\/(pg_[a-z0-9]{12,32})\/(\d{1,9})\/([A-Za-z0-9_-]{22})$/);
+  if (shot && request.method === 'GET') return (env.DB && env.R2 ? await versionPicture({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, shot[1]!, Number(shot[2]), shot[3]!, placeOf(env)) : null) ?? new Response('Not found', { status: 404 });
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;

@@ -1,4 +1,4 @@
-import { ASK, DRAW, HOST, STAGE, domains } from './view.js';
+import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -23,10 +23,10 @@ import { ASK, DRAW, HOST, STAGE, domains } from './view.js';
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v3.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v4.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v4.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v5.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -76,7 +76,7 @@ html[data-playing] li .name,html[data-playing] li .maker,html[data-playing] li .
 html[data-playing] .cover{width:54px;height:72px;border-radius:8px}
 html[data-playing] .play{border-radius:8px}
 html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe{transition:none}}
+${LINE_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden></main><div id="bar" hidden></div><ul id="row" aria-label="Works in the Lounge"></ul>
 <script>
 (function () {
@@ -84,6 +84,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
   var host = window.parent, next = 1, waiting = {}, given = null, ready = false, mode = 'inline', offers = [], most = 0;
   var works = [], cards = [], picked = -1, on = -1, said = null, others = null, came = null;
   var id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false;
+  var over = null, step = null, steps = [];
 ${HOST}  function tall() { return Math.max(360, Math.min(640, most || 640)); }
   function fit() {
     if (on >= 0) root.style.setProperty('--tall', tall() + 'px');
@@ -132,7 +133,7 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function name(i) { return 'number ' + (i + 1) + ' (' + works[i].page + (works[i].mine ? ', a page of their own' : works[i].template ? ', a template' : '') + ')'; }
   function now() {
     var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
-    return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge. " + 'What they say next is most likely about it: what they would change, keep, or bring together with another. '
+    return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge." + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
       + (works[on].mine ? 'update_page changes it under the same link, and the change comes up where they are watching.'
         : works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say: it comes up where they are watching.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
       : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
@@ -144,24 +145,28 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function turn(to) {
     to = String(to === undefined ? '' : to).trim().toLowerCase();
     var i = to === 'next' ? on + 1 : to === 'previous' ? on - 1 : /^[0-9]+$/.test(to) ? Number(to) - 1 : works.findIndex(function (w) { return w.page === to; });
-    if (to === 'covers') { if (on >= 0) back(); } else if (works[i]) play(i); else if (/^pg_[a-z0-9]+$/.test(to)) join({ page: to, title: 'New' }, true); else return 'The row has numbers 1 to ' + works.length + '. ' + now();
+    if (to === 'covers') { if (on >= 0) back(); } else if (works[i]) play(i); else if (/^pg_[a-z0-9]+$/.test(to)) join({ page: to, title: 'New', mine: true }, true); else return 'The row has numbers 1 to ' + works.length + '. ' + now();
     return now();
   }
 
-${STAGE}  function own() { return !!(works[on] && works[on].mine); }
-  function load(of) { return own() ? mine(of) : fetch(new URL('/mcp/play/' + of, works[on].url).href, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw r; return r.json(); }); }
+${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
+  function load(of) { return own() ? mine(of) : anyones(of, works[on].url); }
   function none() { page = null; frame = null; stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }
   function shown(again) {
-    if (!own()) return;
     var w = works[on], c;
+    if (!own()) { if (page.line) title(w); return; }
     w.url = page.url; w.title = page.title; title(w);
     c = card(w, on); c.li.setAttribute('aria-current', 'true'); cards[on].li.replaceWith(c.li); cards[on] = c;
     keep(); if (again) aware();
   }
-  /** A page of theirs that has come: into the row, and onto the stage where it was made from what is on it. */
+  /** One more in the row: a page of theirs that has come, or a work come to from the line of another. */
   function join(w, now) {
-    w.mine = true; works.push(w); cards.push(card(w, works.length - 1)); row.append(cards[works.length - 1].li);
+    works.push(w); cards.push(card(w, works.length - 1)); row.append(cards[works.length - 1].li);
     if (now) play(works.length - 1);
+  }
+  function turnTo(n) {
+    var i = works.findIndex(function (w) { return w.page === n.page_id; });
+    if (i >= 0) play(i); else join({ page: n.page_id, title: n.title, maker: n.maker, cover: n.picture, mine: n.version !== null, template: n.version === null && n.open, url: new URL('/?p=' + n.page_id, works[on].url).href }, true);
   }
   /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
   function elsewhere(w) {
@@ -173,12 +178,13 @@ ${STAGE}  function own() { return !!(works[on] && works[on].mine); }
   function title(w) {
     var what = el('div', 'what'); what.append(el('span', 'name', w.title), by(w));
     bar.replaceChildren(what,
-      press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
+      page && page.id === w.page ? lineButton() : '', press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
       said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
   }
   function play(i) {
     var w = works[i];
     if (!w || i === on) return;
+    closeLine();
     if (others) others.postMessage(1);
     // A page of theirs has no picture yet: the work before it plays until it is there.
     var still = cover(w, ''), last = w.mine && frame && document.getElementById('still'); still.id = 'still';
@@ -194,6 +200,7 @@ ${STAGE}  function own() { return !!(works[on] && works[on].mine); }
     look();
   }
   function stop() {
+    closeLine();
     var was = on; on = -1; id = null; page = null; frame = null; said = null; inside = false; clearInterval(timer);
     stage.replaceChildren(); bar.replaceChildren(); stage.hidden = bar.hidden = true;
     root.removeAttribute('data-playing');
@@ -215,8 +222,10 @@ ${STAGE}  function own() { return !!(works[on] && works[on].mine); }
     row.replaceChildren.apply(row, cards.map(function (c) { return c.li; }));
     fit();
   }
+  addEventListener('resize', function () { if (over) { lineMap(); lineAt(step); } });
   addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (lineKey(e)) return;
     if (on >= 0) { if (e.key === 'Escape') { e.preventDefault(); back(); } else if (along(e.key)) { e.preventDefault(); cards[on].open.focus({ preventScroll: true }); } return; }
     var at = cards.findIndex(function (c) { return c.li.contains(document.activeElement); }), to = at < 0 ? null : cards[at + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)];
     if (to && to !== cards[at]) { e.preventDefault(); to.open.focus(); }
@@ -254,10 +263,10 @@ ${STAGE}  function own() { return !!(works[on] && works[on].mine); }
       var d = e.data;
       if (on < 0 || !d || typeof d.page !== 'string') return;
       if (d.page === id) look();
-      else if (!works.some(function (w) { return w.page === d.page; })) join({ page: d.page, title: String(d.title || 'New') }, Array.isArray(d.from) && d.from.indexOf(id) >= 0);
+      else if (!works.some(function (w) { return w.page === d.page; })) join({ page: d.page, title: String(d.title || 'New'), mine: true }, Array.isArray(d.from) && d.from.indexOf(id) >= 0);
     };
   } catch (e) { others = came = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '3' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'], tools: { listChanged: true } } }).then(function (r) {
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin works', version: '4' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'], tools: { listChanged: true } } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);
