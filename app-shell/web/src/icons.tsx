@@ -45,6 +45,8 @@ export const Copy = (): JSX.Element => <I><rect x="8" y="8" width="12" height="1
 export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 9h8M8 12.5h6M8 16h3" /></I>;
 /** Export: an arrow down onto a tray. */
 export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></I>;
+/** Plays the work this stands on. */
+export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l9-6z" fill="currentColor" /></svg>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 /** Two sliders: what can be set. */
 export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;

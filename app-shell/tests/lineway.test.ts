@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import type { LineNode } from '../web/src/api.js';
+import { before, goes, layOf, wayOf } from '../web/src/lineway.js';
+
+/* docs/SPIN-OFF-LINE.md: one picture of a line, and where a key leads in it (web/src/LineView.tsx draws it). */
+const step = (handle: string, col: number, row: number, made_from: string | null = null): LineNode => ({ page_id: handle.split('@')[0]!, version: 1, handle, title: 'T', at: 0, current: false, changed: null, made_from, col, row });
+const line = [step('a@1', 0, 0), step('a@2', 1, 0), step('a@3', 2, 0), step('b@1', 2, 1, 'a@2'), step('b@2', 3, 1), step('c@1', 1, 2, 'a@1')];
+const [a1, a2, a3, b1, b2, c1] = line as [LineNode, LineNode, LineNode, LineNode, LineNode, LineNode];
+
+describe('the picture of a line', () => {
+  it('leads back to the version before, and from a work\'s first to what it was made from', () => {
+    expect([a3, b2, b1, c1, a1].map((n) => before(line, n)?.handle)).toEqual(['a@2', 'b@1', 'a@2', 'a@1', undefined]);
+  });
+  it('goes along the line by left and right, and to the nearest of the next row by up and down', () => {
+    expect([goes(line, b1, 'ArrowLeft'), goes(line, b1, 'ArrowRight'), goes(line, a3, 'ArrowDown'), goes(line, b2, 'ArrowUp'), goes(line, b1, 'ArrowDown'), goes(line, a1, 'ArrowUp'), goes(line, a3, 'ArrowRight')].map((n) => n?.handle)).toEqual(['a@2', 'b@2', 'b@1', 'a@3', 'c@1', undefined, undefined]);
+  });
+  it('fits the room it has while a step is still 44 px to a finger, and runs past it after that', () => {
+    const lay = layOf(line, 358, 253);
+    expect(lay.w).toBeGreaterThanOrEqual(32);
+    expect([lay.wide <= 358, lay.deep <= 253]).toEqual([true, true]);
+    const long = Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0));
+    expect(layOf(long, 358, 253)).toMatchObject({ w: 32 });
+    expect(layOf(long, 358, 253).wide).toBeGreaterThan(358);
+  });
+  it('draws a way straight along a row, and round a corner to the row below', () => {
+    const lay = layOf(line, 358, 253);
+    expect(wayOf(lay, a1, a2)).toMatch(/^M[\d.]+ [\d.]+H[\d.]+$/);
+    expect(wayOf(lay, a2, b1)).toMatch(/^M[\d.]+ [\d.]+V[\d.]+Q.+H[\d.]+$/);
+  });
+});

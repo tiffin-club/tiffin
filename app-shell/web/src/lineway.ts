@@ -1,0 +1,36 @@
+import type { LineNode } from './api.js';
+
+/*
+ * How the line of a work is drawn (LineView.tsx): where each version stands, the way from what it was made from, and where an
+ * arrow key leads. The server gives each its step and its row (src/page/line.ts); here they take the room there is. No DOM.
+ */
+export interface Lay { w: number; h: number; x: (col: number) => number; y: (row: number) => number; /** What it takes in all; more than the room, and it moves under the one chosen. */ wide: number; deep: number }
+const RATIO = 0.62, EDGE = 8;
+
+/** `rows`: the rows in it, one more while a place waits for a new one. `say`: the room for the word under a picture. `least`: no picture is narrower. */
+export function layOf(nodes: readonly LineNode[], W: number, H: number, { rows = 1 + Math.max(...nodes.map((n) => n.row)), cols = 1 + Math.max(...nodes.map((n) => n.col)), say = 24, least = 32, gap = 16 } = {}): Lay {
+  const w = Math.max(least, Math.min((W - 2 * EDGE - gap * (cols - 1)) / cols, ((H - 2 * EDGE) / rows - say) * RATIO, 160)), h = w / RATIO;
+  const step = cols > 1 ? Math.max(w + gap, Math.min((W - 2 * EDGE - w) / (cols - 1), w * 1.9)) : 0;
+  return { w, h, x: (c) => EDGE + c * step, y: (r) => EDGE + r * (h + say), wide: 2 * EDGE + w + step * (cols - 1), deep: 2 * EDGE + rows * (h + say) };
+}
+
+/** What a step was made from: the version before it, or for a page's first, the one it left. */
+export function before(nodes: readonly LineNode[], n: LineNode): LineNode | undefined {
+  return nodes.find((o) => o.row === n.row && o.col === n.col - 1) ?? nodes.find((o) => o.handle === n.made_from);
+}
+
+/** The way from one step to another: straight along a row; else down beside the picture, and in at the side. */
+export function wayOf({ w, h, x, y }: Lay, a: { col: number; row: number }, b: { col: number; row: number }): string {
+  const mid = y(b.row) + h / 2;
+  if (a.row === b.row) return `M${x(a.col) + w} ${mid}H${x(b.col)}`;
+  const X = x(a.col) + w * 0.82, r = Math.min(12, x(b.col) - X);
+  return `M${X} ${y(a.row) + h}V${mid - r}Q${X} ${mid} ${X + r} ${mid}H${x(b.col)}`;
+}
+
+/** Where a key leads: along the line, back to what it was made from and on to what was made of it; up and down, to the nearest in the next row. */
+export function goes(nodes: readonly LineNode[], n: LineNode, key: string): LineNode | undefined {
+  if (key === 'ArrowLeft') return before(nodes, n);
+  if (key === 'ArrowRight') return nodes.find((o) => o.row === n.row && o.col === n.col + 1) ?? nodes.find((o) => o.made_from === n.handle);
+  const row = n.row + (key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : NaN);
+  return nodes.filter((o) => o.row === row).sort((a, b) => Math.abs(a.col - n.col) - Math.abs(b.col - n.col))[0];
+}

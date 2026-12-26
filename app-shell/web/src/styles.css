@@ -72,7 +72,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
    (data-shell="screen", viewport.ts), the shell is laid out in the page at the screen's height instead. */
 html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'], :root[data-shell='screen'] body, :root[data-shell='screen'] #root { position: relative; inset: auto; height: var(--screen-h); overflow: hidden; }
-:root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
+:root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .ln, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
 :root[data-shell='screen'] .more-menu, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
 /* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
@@ -857,11 +857,6 @@ body[data-player-full] { overflow: hidden; }
 .change-copy[data-copied] { color: var(--ok); }
 .change-copy[data-copied] svg { animation: copied 320ms var(--ease) both; }
 .change-keep[aria-pressed='true'] { color: var(--t1); }
-.first-now { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px 12px; }
-.first-now figure { margin: 0; min-width: 0; }
-.first-now img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: var(--r-m); }
-.first-now figcaption { margin-top: 8px; color: var(--t2); font-size: var(--fs-2); line-height: 18px; font-variant-numeric: tabular-nums; }
-.first-now b { color: var(--t1); font-weight: 500; }
 .more-menu .changes .change-line { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; font-weight: 400; }
 /* Beside two marks a line is narrower: it takes a third line rather than losing its end. */
 .more-menu .change:has(.change-copy) .change-line { -webkit-line-clamp: 3; }
@@ -1717,3 +1712,58 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 @media (prefers-reduced-motion: reduce) { .st-talk li { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .pages iframe[data-coming] { transition: none; } }
 
+/* The line of a work (LineView.tsx): the step chosen, large, over every step joined the way it was made. In Details it is at rest, whole a button. */
+.ln { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: minmax(0, 1fr) auto clamp(188px, 30dvh, 280px) auto; background: var(--page); color: var(--t1); animation: ln-in 240ms var(--ease) both; }
+.ln-stage { position: relative; overflow: hidden; background: var(--card); }
+.ln-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.ln-stage img[data-now] { animation: ln-in 200ms var(--ease) both; }
+.ln-play { position: absolute; right: 16px; bottom: 16px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 12px; border-radius: var(--r-s); background: var(--t1); color: var(--on-t1); font-weight: 500; text-decoration: none; }
+.ln-close { position: absolute; z-index: 1; top: calc(var(--safe-top) + 4px); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--page); color: var(--t1); }
+.ln-what { min-width: 0; padding: 16px 24px 0; }
+.ln-what h1, .ln-what p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.ln-what h1 { font-size: var(--fs-6); line-height: 28px; font-weight: 500; white-space: nowrap; }
+.ln-what p { min-height: 44px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--fs-3); line-height: 22px; color: var(--t2); overflow-wrap: anywhere; }
+.ln-what small { display: block; margin-bottom: 4px; font-size: var(--fs-2); line-height: 20px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.ln-map { position: relative; margin: 8px 16px 0; overflow: hidden; touch-action: none; overscroll-behavior: contain; -webkit-user-select: none; user-select: none; }
+.ln-in { position: absolute; inset: 0; transition: transform 320ms var(--ease); }
+.ln svg { overflow: visible; }
+.ln-in > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ln-in path { fill: none; stroke: var(--t3); stroke-width: 1.5; animation: ln-in 240ms var(--ease) both; }
+.ln-in path[data-way] { stroke: var(--accent); stroke-width: 2.5; }
+.ln-in path[data-next] { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 5; }
+.ln-node { position: absolute; left: 0; top: 0; border-radius: var(--r-s); background: var(--raised); transition: transform 320ms var(--ease); }
+button.ln-node { touch-action: none; animation: ln-step 280ms var(--ease) both; }
+.ln-node::after { content: ''; position: absolute; inset: -6px -6px -20px; }
+.ln-node img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: inherit; pointer-events: none; }
+.ln-node b { position: absolute; left: -6px; right: -6px; top: 100%; padding-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: var(--fs-1); line-height: 16px; font-weight: 400; color: var(--t3); font-variant-numeric: tabular-nums; }
+.ln-node[data-current] b { color: var(--t1); font-weight: 500; }
+.ln-node[data-gone] { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+.ln-node[aria-checked='true'] { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--accent); }
+.ln-node:focus-visible { outline: 2px solid var(--t1); outline-offset: 6px; }
+.ln-next { position: absolute; left: 0; top: 0; border-radius: var(--r-s); border: 2px dashed var(--accent); animation: ln-wait 1.6s ease-in-out infinite alternate; }
+.ln-do { display: flex; gap: 8px; padding: 8px 24px calc(var(--safe-bottom) + 16px); }
+.ln-do button { height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--r-m); background: var(--raised); font-weight: 500; }
+.ln-do svg { width: 20px; height: 20px; }
+.ln-do .ln-off { flex: 1; background: var(--t1); color: var(--on-t1); }
+.ln-off:disabled { visibility: hidden; }
+.ln-do .ln-point { min-width: 72px; padding: 0 16px; font-variant-numeric: tabular-nums; }
+.ln-point[data-did] svg { color: var(--ok); }
+.ln-row { flex: none; display: flex; justify-content: center; width: 100%; min-height: 44px; padding: 4px 16px 8px; overflow: hidden; }
+.ln-row .ln-in { position: relative; inset: auto; flex: none; display: block; }
+.ln-row .ln-node { border-radius: 4px; overflow: hidden; }
+.ln-row .ln-node[data-now] { overflow: visible; box-shadow: 0 0 0 2px var(--accent); }
+@media (min-width: 720px) {
+  .ln { grid-template: auto minmax(0, 1fr) auto / minmax(280px, 34vw) minmax(0, 1fr); }
+  .ln-stage { grid-row: 1 / 4; }
+  .ln-what { padding: clamp(56px, 9vh, 96px) clamp(24px, 5vw, 80px) 0; }
+  .ln-what h1 { font-size: var(--fs-7); line-height: 36px; }
+  .ln-what p { font-size: var(--fs-5); line-height: 26px; min-height: 52px; }
+  .ln-map { margin: 24px clamp(16px, 5vw, 72px) 0; }
+  .ln-do { padding: 16px clamp(24px, 5vw, 80px) calc(var(--safe-bottom) + 40px); }
+  .ln-do .ln-off { flex: 0 1 256px; }
+}
+@media (hover: hover) { .ln-point:hover { background: var(--hover); } }
+@keyframes ln-in { from { opacity: 0; } }
+@keyframes ln-step { from { opacity: 0; scale: .92; } }
+@keyframes ln-wait { from { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .ln, .ln-stage img[data-now], .ln-in path, button.ln-node, .ln-next { animation: none; } .ln-in, .ln-node { transition: none; } }

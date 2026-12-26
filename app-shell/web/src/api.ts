@@ -9,6 +9,9 @@ import { WIN, type Heard } from './talked.js';
 /** One change to a page as it was told, version or not (src/page/changes.ts ChangeRow). */
 export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
+/** One step in the line of a work, and the line (src/page/line.ts). */
+export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; maker?: string; changed: string | null; picture?: string; made_from: string | null; gone?: true; open?: true; col: number; row: number }
+export interface Line { at: string | null; nodes: LineNode[]; more: number }
 export type PageVersion = { /** The change that made it (src/page/changes.ts); none from before changes were kept. */ change_id?: number | null; version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; /** Its maker keeps it past the clock. */ kept: boolean; /** The page as it then was. */ picture?: string };
 
 /** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
@@ -219,6 +222,8 @@ export const api = {
   keepLiving: (page: string, on: boolean, key?: string | null): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${page}/subscription`, { on, ...(on ? { kind: 'pin' } : {}), ...(key ? { k: key } : {}) }).then((r) => Boolean(r.ok), () => false),
   /** What the page showed is what the person saw (src/page/fresh.ts), here and in Living. */
   seen: (page: string): Promise<unknown> => post(`/api/pages/${page}/seen`).catch(() => undefined),
+  /** What it was made from and what was made from it, as the asker may see it (src/page/line.ts). */
+  line: async (page: string, key: string | null = null): Promise<Line | null> => { const r = await fetch(`/api/pages/${page}/line${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as Line) : null; },
   /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
   versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
   /** Its owner's alone: every change with its line, newest first, a pipe's refills among them (src/page/changes.ts). */

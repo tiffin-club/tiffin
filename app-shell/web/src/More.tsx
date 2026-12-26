@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { api, type Details, type PageInfo, type PageVersion } from './api.js';
+import { api, type Details, type Line, type PageInfo, type PageVersion } from './api.js';
 import { Bubble, Close, Copy, Down, Eye, Flag, Heart, Hide, Info, Keep, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
 import { copySoon } from './copy-soon.js';
 import { forkLabel } from './fork.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { categoryName } from './category.js';
+import { LineRow, LineView } from './LineView.js';
 import { madeWith } from './modelname.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
@@ -81,15 +82,6 @@ function CopyLine({ line }: { line: string }): JSX.Element {
   return <button className="change-copy tap" type="button" data-copied={copied || undefined} aria-label={copied ? 'Copied' : `Copy ${line}`} onClick={() => void copySoon(Promise.resolve(`tiffin ${line}`)).then(setCopied)}>{copied ? <Check /> : <Copy />}</button>;
 }
 
-/** The page as it first was beside the page now, once it has changed: its maker's alone, as its changes are. */
-export function FirstAndNow({ list }: { list: PageVersion[] }): JSX.Element | null {
-  const now = list[0], first = list[list.length - 1];
-  const [gone, setGone] = useState(false);
-  if (gone || list.length < 2 || !now?.picture || !first?.picture) return null;
-  return <div className="first-now">{([['First', first], ['Now', now]] as const).map(([word, v]) =>
-    <figure key={word}><img src={v.picture} alt="" onError={() => setGone(true)} /><figcaption><b>{word}</b> {new Date(v.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</figcaption></figure>)}</div>;
-}
-
 /** A price as a reader in the United States reads it, whole where it has no cents; a code no browser knows is said as it is. */
 const priceOf = (n: number, code: string): string => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...(Number.isInteger(n) ? { maximumFractionDigits: 0 } : {}) }).format(n); } catch { return `${code} ${n}`; } };
 const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
@@ -108,7 +100,7 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, page, cat, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** Its id. */ page?: string; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
+export function DetailsView({ d, page, cat, line, onLine, onLink, exportFrom, changes, onRestore, onKeep, onAllowRemix, onRemix }: { d: Details; /** The line it stands in, and the tap that opens it: shown once it has more than one step. */ line?: Line | null; onLine?: () => void; /** Its id. */ page?: string; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Where its maker allows it: copies it into the asker's Mine, and answers the copy's id. */ onRemix?: () => Promise<string | null>; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void; onKeep?: (version: number, on: boolean) => void }): JSX.Element {
   const [armed, setArmed] = useState(false);
   // The copy being made ('') or made (its id): the row's own shape says which.
   const [copy, setCopy] = useState<string | null>(null);
@@ -138,7 +130,8 @@ export function DetailsView({ d, page, cat, onLink, exportFrom, changes, onResto
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
-    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><FirstAndNow list={changes} /><Changes list={changes} page={page} onRestore={onRestore} onKeep={onKeep} /></>}
+    {line && line.nodes.length > 1 && onLine && <LineRow line={line} onOpen={onLine} />}
+    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} page={page} onRestore={onRestore} onKeep={onKeep} /></>}
     {((d.link && onLink) || exportFrom) && <div className="rows">
       {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
@@ -183,9 +176,11 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   // the menu's height to its own, while its lines rise in (styles.css), as iOS grows a menu into what it opens.
   const panel = useRef<HTMLDivElement>(null), was = useRef(0);
   // Its owner's changes are asked with it, so the panel grows once to its whole height, never twice.
+  const [line, setLine] = useState<Line | null>(null), [lined, setLined] = useState(false);
   const showDetails = (): void => {
-    void Promise.all([api.details(page.id, page.key ?? viaKey), own ? api.versions(page.id) : undefined]).then(([d, v]) => {
+    void Promise.all([api.details(page.id, page.key ?? viaKey), own ? api.versions(page.id) : undefined, api.line(page.id, page.key ?? viaKey)]).then(([d, v, l]) => {
       if (!d) return;
+      setLine(l);
       was.current = panel.current?.offsetHeight ?? 0;
       if (v) setChanges(v);
       setDetails(d);
@@ -220,10 +215,11 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   const report = (): void => setReasons(true);
   // Escape closes the menu before the app hears it, so the talk under it does not fold too (outside review 12-11).
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    // The line over it closes first, by itself.
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !lined) { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
-  }, [onClose]);
+  }, [onClose, lined]);
   return <>
     <button className="veil more-veil tap" type="button" aria-label="Close" onClick={onClose} />
     <div ref={panel} className="more-menu" data-from={from} data-details={details && !reasons ? '' : undefined} role="dialog" aria-label={reasons ? `Report ${page.title}` : details ? `${page.title}, details` : page.title}>
@@ -235,7 +231,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} page={page.id} cat={categoryName(page.feat?.cat)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
+        <DetailsView d={details} page={page.id} cat={categoryName(page.feat?.cat)} line={line} onLine={() => setLined(true)} onAllowRemix={own ? allow : undefined} onRemix={remix} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} onKeep={own ? keep : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       <div className="rows">
@@ -254,5 +250,6 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </div>}
       </>}
     </div>
+    {lined && line && <LineView line={line} page={page.id} viaKey={page.key ?? viaKey} onClose={() => setLined(false)} />}
   </>;
 }
