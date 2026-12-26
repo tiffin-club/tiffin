@@ -1,3 +1,4 @@
+import { SCREEN_PATHS } from '../../web/src/ais.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 
 /*
@@ -128,8 +129,9 @@ export const STAGE = `  function tell(m) { if (frame && frame.contentWindow) fra
  * other is asked, and their yes is given, with what the card had beside the page (link.ts pressKey). Of someone else's work there is
  * the chat alone. A view that takes this has `load` hand it what came, and says whether someone else's work may be made into theirs (`open`).
  */
-export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
-  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, drawn = '', presses = {}, drafts = {};
+export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
+  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
+  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, glance = 0, looks = '', drawn = '', presses = {}, drafts = {};
   base.id = 'foot'; base.tabIndex = -1; base.hidden = true; pill.hidden = true; faces.setAttribute('role', 'group'); faces.setAttribute('aria-label', 'Change it'); base.append(pill, faces);
   function footOf() { return page && (own() ? page.foot : open() ? { ais: [], fixes: [], is: 'idle' } : null); }
   function face(a) {
@@ -138,9 +140,12 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     return i;
   }
   function footNow(f) {
+    // Their page has just been looked at: how it stands is seen a moment, then gone.
+    if (f && f.look && f.look.is === 'passed' && looks === page.id) { clearTimeout(glance); glance = setTimeout(function () { glance = 0; footDraw(); }, 3200); }
+    looks = f && f.look && f.look.is === 'waiting' ? page.id : '';
     page.foot = f;
     // What waits for an AI, or is with one, is looked in on in the message too.
-    var busy = f && (f.is === 'waiting' || f.is === 'taken');
+    var busy = f && (f.is === 'waiting' || f.is === 'taken' || (f.look && f.look.is === 'waiting'));
     if (busy && !timer) keep(); else if (!busy && !inside && timer) rest();
     footDraw();
   }
@@ -151,7 +156,7 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     if (!on) return;
     if (base.parentNode !== stage) stage.append(base);
     if (form) sayDraw(f);
-    var is = JSON.stringify([page.id, f, was, fresh, kept, page.said]);
+    var is = JSON.stringify([page.id, f, was, fresh, kept, Boolean(glance), page.said]);
     if (is === drawn) return;
     drawn = is;
     var held = base.contains(document.activeElement) && !form && document.activeElement.getAttribute('aria-label');
@@ -160,8 +165,8 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
   }
   /** The one thing said over the row, with what can be done about it in one press. */
   function pillDraw(f) {
-    var text = kept ? 'Kept' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text);
-    pill.hidden = !text; pill.replaceChildren(); if (!text) return;
+    var text = kept ? 'Kept' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text), l = f.look && !was && !kept && (f.change || f.is === 'done' || fresh || (!text && (owed(f.look) || glance))) ? f.look : null, lines = el('div', 'lines');
+    pill.hidden = !text && !l; pill.replaceChildren(); if (pill.hidden) return;
     said.setAttribute('role', 'status');
     var way = function (label, does) { var b = press('', label, label, does); ways.append(b); return b; }, turnTo = was ? 'After' : 'Before';
     if (turns && f.before.picture) {
@@ -171,7 +176,7 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     } else if (turns) way(turnTo, flip);
     if (kept) { var y = el('i', 'yes'); y.append(mark('M5 12.5l4.5 4.5L19 7.5')); words.append(y); }
     else if (f.by && !was) { var m = face(f.by); if (f.has) m.setAttribute('data-has', f.has); words.append(m); }
-    words.append(said); pill.append(words);
+    if (text) lines.append(said); if (l) lines.append(looked(l)); words.append(lines); pill.append(words);
     if (!was && !kept) {
       if (f.here) way('Make it here', function () { said_(f.here); });
       else if (f.open) way('Open ' + f.by.say, function () { goOut(f.open).catch(function () {}); });
@@ -180,8 +185,16 @@ export const FOOT = `  var base = el('div'), pill = el('div', 'pill'), faces = e
     if (f.change && !kept) way(was ? 'Undo' : 'Keep', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
     if (ways.children.length) pill.append(ways);
   }
+  /** Seen for as long as it is on, or as the page did not pass. */
+  function owed(l) { return l.is === 'waiting' || l.is === 'failed'; }
+  /** tiffin's look at their page, on each kind of screen: a broken outline until it has been played there, full once it plays, with a mark where something was found. */
+  function looked(l) {
+    var i = el('i', 'looked'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', l.says);
+    Object.keys(SCREENS).forEach(function (k) { var o = el('i'); o.setAttribute('data-has', l.on[k]); o.append(mark(SCREENS[k])); i.append(o); });
+    return i;
+  }
   function facesDraw(f) {
-    var next = who(f), word = pill.hidden;
+    var next = who(f), word = pill.hidden || !pill.querySelector('.words span');
     faces.replaceChildren.apply(faces, f.ais.length ? f.ais.map(function (a) { return one(a, Boolean(f.has && f.by && f.by.name === a.name), word && a === next); }) : [one(null, false, true)]);
   }
   /** One of them: whole where what is said reaches it by itself, and with what it has of this page. \`out\`: its mark is in the line, or in what is said over the row. */
@@ -291,6 +304,13 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 @keyframes up{from{opacity:0;transform:translateY(12px)}}
 .words{flex:1 1 88px;min-width:88px;display:flex;align-items:center;gap:8px;padding:4px 12px}
 .words span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.lines{min-width:0;display:grid;gap:4px}
+.looked{display:flex;gap:8px}
+.looked>i{position:relative;display:grid}
+.looked svg{width:16px;height:16px;stroke-width:1.75;fill:currentColor;fill-opacity:.92}
+.looked [data-has=unchecked] svg{fill-opacity:0;stroke-dasharray:2.4 2.8;opacity:.6}
+.looked [data-has=fix] svg{fill-opacity:0}
+.looked [data-has=fix]::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#f0a63c}
 .ways{flex:none;margin-left:auto;display:flex}
 #foot .ways button{padding:0 12px}
 #foot .ways .yours{padding:0 20px;color:#1c1c1e}

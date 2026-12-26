@@ -1,5 +1,5 @@
 import { AGENT_LINKS } from './agents.js';
-import { allOf, handTo, isOpen, isQuiet, nowOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept } from './asking.js';
+import { allOf, handTo, isOpen, isQuiet, nowOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept, type Look } from './asking.js';
 
 /*
  * The AIs a person has connected, at the foot of the work that plays (AskLine.tsx): who is there, whom the next words go to, and what is
@@ -31,10 +31,25 @@ export function rowOf(ais: readonly Ai[], room: number, first: string | null): {
   return { row: ais.filter((a) => in_.includes(a)), more: ais.length - in_.length };
 }
 
-/** What a look found of a page, as a person would say it to be mended (src/page/checks.ts). */
-const FIXES: Record<string, string> = { LOOK: 'Fix what its check found', LEANS_LEFT: 'Fill the empty strip on the right', WORD_BROKEN: 'Mend the words cut in two', TEXT_WALL: 'Fewer words, more to see', POSTER: 'Give it a picture, and motion' };
+/** What a look found of a page, as a person would say it to be mended (src/page/checks.ts, src/make/devices.ts), the worst first. */
+const FIXES: [string, ...string[]][] = [
+  ['Fix what its check found', 'LOOK', 'THROWS', 'CANVAS_BLANK', 'CANVAS_FLAT', 'CANVAS_SCALE'], ['Make it play on an iPhone', 'ELSEWHERE'], ['Make it fit every screen', 'H_OVERFLOW', 'V_OVERFLOW', 'OFF_SCREEN'], ['Mend the missing picture', 'IMG_BROKEN'], ['Fill the empty part', 'VOID', 'EMPTY_SCREEN'], ['Make it answer a touch', 'DEAD_TOUCH'],
+  ['Part the words that overlap', 'TEXT_OVERLAP'], ['Show the words that are cut off', 'TEXT_CLIPPED'], ['Mend the words cut in two', 'WORD_BROKEN'], ['Make the words easier to read', 'LOW_CONTRAST'],
+  ['Fill the empty strip on the right', 'LEANS_LEFT'], ['Fewer words, more to see', 'TEXT_WALL'], ['Give it a picture, and motion', 'POSTER'], ['Show the pictures whole', 'IMG_CROPPED'], ['Fill the width on a computer', 'WIDE_COLUMN'], ['Take out its own copy of tiffin’s buttons', 'CHROME', 'GLASS'],
+];
 /** Three of them at most, said in one press; what is asked for already is not offered again. */
-export const fixesOf = (on: AsksOn | null): string[] => Object.keys(FIXES).filter((c) => on?.fixes?.includes(c)).map((c) => FIXES[c]!).filter((w) => !on!.mine.some((a) => isOpen(a) && a.words === w)).slice(0, 3);
+export const fixesOf = (on: AsksOn | null): string[] => FIXES.filter(([w, ...codes]) => codes.some((c) => on?.fixes?.includes(c)) && !on!.mine.some((a) => isOpen(a) && a.words === w)).map(([w]) => w).slice(0, 3);
+
+/** The kinds of screen a page is looked at on, in the order they are drawn. */
+export const SCREENS = ['phone', 'tablet', 'web'] as const;
+export const SCREEN_PATHS = {
+  phone: 'M8.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5z',
+  tablet: 'M6.5 4h11A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4z',
+  web: 'M4.5 5h15A1.5 1.5 0 0 1 21 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5zM9 20h6',
+} as const;
+const CALLED = { phone: 'a phone', tablet: 'a tablet', web: 'a computer' } as const, HOW = [['ok', 'Plays on'], ['fix', 'Something to mend on'], ['unchecked', 'Not looked at yet on']] as const;
+/** The same, for whoever hears it and does not see it. */
+export const lookSays = (l: Look): string => HOW.map(([m, says]) => [says, SCREENS.filter((s) => l.on[s] === m).map((s) => CALLED[s])] as const).filter(([, s]) => s.length).map(([says, s]) => `${says} ${s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' + s.at(-1) : s[0]}`).join('. ');
 
 /** What they said that no AI is on, to be given to this one instead. */
 export const passTo = (on: AsksOn | null, to: string | null, now = Date.now()): Ask | null => (to ? toHand(on?.mine ?? [], now).find((a) => (a.app ?? a.told?.app ?? a.for) !== to) ?? null : null);

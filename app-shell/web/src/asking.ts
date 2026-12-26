@@ -14,7 +14,9 @@ export interface Ask { id: string; page: string; as: string; words: string; at: 
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
 /** A change of their own page that they alone see until they keep it, whoever sent it (src/page/confirm.ts): its name, what it says, whose it is, and what it is seen against. */
 export interface Kept { change: string; said?: string; app?: string; before: number | string; ready: boolean }
-export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept; /** Of their own page: the AIs it has been in the hands of, each from the version it took it over at, and what tiffin's last look found of it, by code. */ hands?: { v: number; app: string }[]; fixes?: string[] }
+/** tiffin's look at a page, on each kind of screen (src/page/checks.ts lookOn): it plays there, something was found there, or it has not been looked at there. */
+export interface Look { is: 'waiting' | 'passed' | 'failed' | 'stuck'; on: Record<'phone' | 'tablet' | 'web', 'ok' | 'fix' | 'unchecked'> }
+export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept; /** Of their own page: the AIs it has been in the hands of, each from the version it took it over at, and tiffin's last look at it: what it found, by code, and how it stands. */ hands?: { v: number; app: string }[]; fixes?: string[]; look?: Look }
 export type Told = Ask & { title: string; color: string; cover?: string };
 /** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
 export type Sent = Told & { of: string };
@@ -96,4 +98,4 @@ export function heldAsk(store: Pick<Storage, 'getItem' | 'removeItem'>, now = Da
 }
 
 /** How often the stage asks after its page: while an ask of theirs is open, or someone else is at it, and while nothing is. */
-export const paceOf = (on: AsksOn | null): number => (on && (on.mine.some(isOpen) || on.beside.length > 0) ? 3000 : 20_000);
+export const paceOf = (on: AsksOn | null): number => (on && (on.mine.some(isOpen) || on.beside.length > 0 || on.look?.is === 'waiting') ? 3000 : 20_000);

@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { TOPIC_MARKS, type Topic } from './topics.js';
+import { SCREEN_PATHS } from './ais.js';
 
 /* One set: 1.7 stroke, round joins, sized by the caller. Ported from Campsite's icons. */
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -103,3 +104,5 @@ export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
 export const Chapters = (): JSX.Element => <I><rect x="4" y="7" width="12" height="14" rx="2.5" /><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v11" /></I>;
 /** Saving a tiffin to Mine: a ribbon, filled once saved. */
 export const Ribbon = ({ on }: { on?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" /></svg>;
+/** A kind of screen a page is looked at on (ais.ts). */
+export const Screen = ({ kind }: { kind: keyof typeof SCREEN_PATHS }): JSX.Element => <I size={18}><path d={SCREEN_PATHS[kind]} /></I>;

@@ -242,6 +242,16 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-say > button:not(.ask-was) { flex: 1 1 88px; min-width: 88px; }
 .ask-say:has(.ask-ways > * + *) > button:not(.ask-was) { flex-basis: 152px; min-width: 152px; }
 .ask-say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+/* tiffin's look at it, under what changed: broken where it has not been, full where it plays, open with a mark where something was found. */
+.ask-words { min-width: 0; display: grid; gap: 4px; font-style: normal; }
+.ask-look { display: flex; gap: 8px; }
+.ask-look > i { position: relative; display: grid; }
+.ask-look svg { width: 16px; height: 16px; stroke-width: 1.75; fill: currentColor; fill-opacity: .92; transition: opacity 180ms var(--ease); }
+.ask-look [data-has='unchecked'] svg { fill-opacity: 0; stroke-dasharray: 2.4 2.8; opacity: .6; }
+.ask-look [data-has='fix'] svg { fill-opacity: 0; }
+.ask-look [data-has='fix']::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
+.ask-say[data-is='look'] { min-height: 44px; }
+.ask-say[data-is='look'] .ask-look svg { width: 20px; height: 20px; }
 .ask-ways { flex: none; max-width: 100%; margin-left: auto; display: flex; }
 .ask-ways:empty { display: none; }
 .ask-ways :is(button, a) { justify-content: center; white-space: nowrap; }

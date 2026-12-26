@@ -41,7 +41,7 @@ const KINDS: readonly DeviceKind[] = ['phone', 'tablet', 'web'];
 export const kindOf = (screen: string): DeviceKind | null => KINDS.find((k) => SCREENS[k].includes(screen)) ?? null;
 
 /** What each layout defect bears on. */
-const AXIS: Record<string, Axis> = {
+export const AXIS: Record<string, Axis> = {
   TEXT_WALL: 'point', EMPTY_SCREEN: 'framing', OFF_SCREEN: 'framing', H_OVERFLOW: 'framing', V_OVERFLOW: 'framing',
   IMG_CROPPED: 'framing', CHROME: 'framing', ELSEWHERE: 'framing', TEXT_OVERLAP: 'craft', TEXT_CLIPPED: 'craft',
   WORD_BROKEN: 'craft', LOW_CONTRAST: 'craft', IMG_BROKEN: 'craft', CANVAS_SCALE: 'craft', GLASS: 'craft',
