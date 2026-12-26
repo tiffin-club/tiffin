@@ -30,7 +30,7 @@ describe('the Lounge, first', () => {
     expect(css).toMatch(/@container lounge \(min-width: 1200px\) \{\n  \.feed \{[^}]*repeat\(5,/);
   });
   it('names each page under its picture, never over it', () => {
-    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*<div className="work-say">\n\s*<div className="work-words"><b>\{p\.title\}<\/b>/);
+    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*\{p\.pile && <Pile className="work-pile"[^\n]*\/>\}\n\s*<div className="work-say">\n\s*<div className="work-words"><b>\{p\.title\}<\/b>/);
   });
 });
 

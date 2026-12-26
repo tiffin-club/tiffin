@@ -2,6 +2,7 @@ import { quoted } from '../safety/outside.js';
 import { LOUNGE_SEARCHED, loungePages, loungeSince } from './bundle.js';
 import { placeOf } from './place.js';
 import { exemplarsFor, type Exemplar } from '../connector/exemplars.js';
+import { pilesOf } from './line.js';
 import { CATEGORIES, type Category } from './tags.js';
 
 /*
@@ -9,7 +10,7 @@ import { CATEGORIES, type Category } from './tags.js';
  * by plain code over what each says of itself (its title, tiffin, line, category, tags and audience). What the person
  * reported is not brought back to them. Every word that leaves here was written by someone else, so it leaves quoted.
  */
-export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true }
+export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true; /** Others of its line in the Lounge (line.ts): how many, and the latest of them, each a picture or its colour. */ line_of?: { n: number; pile: string[] } }
 
 /** How many works one answer brings. */
 export const FOUND_MOST = 12;
@@ -43,5 +44,7 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
   // The sort is stable, so works that match alike stay newest first.
   const works = open.filter((p) => !category || p.feat?.cat === category)
     .map((p) => ({ p, n: score(p) })).filter((x) => !words.length || x.n > 0).sort((a, b) => b.n - a.n).slice(0, FOUND_MOST).map(({ p }) => shown(p));
+  const piles = await pilesOf(env.DB, placeOf(env), works.map((w) => w.page));
+  for (const w of works) { const p = piles.get(w.page); if (p) w.line_of = { n: p.n, pile: p.of.map((o) => (o.cover ? origin + encodeURI(o.cover) : o.color)) }; }
   return { works, study: exemplarsFor(about, new Set(byId.keys()), category).map((exemplar) => ({ exemplar, found: shown(byId.get(exemplar.page)!) })) };
 }

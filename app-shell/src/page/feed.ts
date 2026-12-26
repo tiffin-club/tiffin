@@ -9,6 +9,7 @@ import { linkKey, type LinkEnv } from './link.js';
 import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
+import { pilesOf, type Pile } from './line.js';
 
 /*
  * What the app lists: the Lounge, Mine, what a person marked, a maker's page and a tiffin's chapters. It knows uploaded pages
@@ -145,7 +146,9 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const owned = new Set(own);
     // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
     const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // A work whose line has others in the Lounge stands on them there (docs/SPIN-OFF-LINE.md).
+    const piles = !mine && !marked ? await pilesOf(db, placeOf(env), pages.map((x) => x.id)) : new Map<string, Pile>();
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
   return null;
 }

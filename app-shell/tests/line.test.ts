@@ -5,7 +5,8 @@ import { connector } from '../src/connector/routes.js';
 import { pages } from '../src/page/bundle.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
 import { COVER_NAME } from '../src/page/covers.js';
-import { LINE_WORKS, type LineNode } from '../src/page/line.js';
+import { feed } from '../src/page/feed.js';
+import { LINE_WORKS, pilesOf, type LineNode, type Pile } from '../src/page/line.js';
 import { filesKey, filesOpen } from '../src/page/link.js';
 import { allowRemix } from '../src/page/remix.js';
 import { trashPage } from '../src/page/trash.js';
@@ -189,5 +190,39 @@ describe('the line of a work', () => {
     expect(await play()).not.toHaveProperty('line');
     const other = await up('p2', b);
     expect((await play()).line!.nodes.map((n) => [n.handle, n.version, n.made_from])).toEqual([[lounge, null, null], [other, null, lounge]]);
+  });
+
+  it('stands under each of its works in the Lounge, by what anyone may see, and says nothing of what is left out', async () => {
+    const w = await world(), up = async (who: Who, id: string): Promise<string> => { await shareCopy(w.env, who, id); return copyIdOf(id); };
+    const lounge = async (who: Who | null = null) => { const r = (await feed(new Request(`${ORIGIN}/api/feed?tab=lounge`, { headers: who ? { cookie: 'tf_sess=' + who.repeat(8) } : {} }), w.env as never))!; return new Map((await r.json() as { pages: { id: string; pile?: Pile }[] }).pages.map((p) => [p.id, p.pile])); };
+    const a = await w.make('p1', 'Storm'), alone = await up('p1', await w.make('p1', 'Alone')), la = await up('p1', a);
+    await allowRemix(w.env.DB, 'p1', a, true);
+    const b = await w.make('p2', 'Shore', { made_from: la, private: true }), c = await w.make('p2', 'Sand', { made_from: b, private: true });
+    // One is not a line, and a spin-off still private is told to nobody, its maker among them: this is the Lounge.
+    expect([...(await lounge('p2')).values()]).toEqual([undefined, undefined]);
+    // Made from it through a work that is not there: joined to nothing.
+    const lc = await up('p2', c);
+    expect([...(await lounge()).values()].filter(Boolean)).toEqual([]);
+    const lb = await up('p2', b); w.raw.prepare("UPDATE pages SET cover = 'front.webp', color = '#102030' WHERE id = ?").run(lb);
+    const on = await lounge();
+    expect([on.get(la), on.get(lb)?.root, on.get(lb)?.n, on.get(lc)?.root, on.get(alone)]).toEqual([{ n: 2, of: [{ color: expect.any(String) }, { color: expect.any(String), cover: `/play/${lb}/assets/front.webp` }] }, la, 2, la, undefined]);
+    // The chat's row stands them the same way, at tiffin's own address.
+    const found = (await w.says('p1', 'find_in_lounge', {})).structuredContent as unknown as { works: { page: string; line_of?: { n: number; pile: string[] } }[] };
+    expect(found.works.find((x) => x.page === la)?.line_of).toEqual({ n: 2, pile: [expect.stringMatching(/^#/), `${ORIGIN}/play/${lb}/assets/front.webp`] });
+    expect(found.works.find((x) => x.page === alone)).not.toHaveProperty('line_of');
+    // Taken back, it stands under nothing, and nothing says that it did.
+    await trashPage(w.env as never, 'p2', b, 'person');
+    expect([(await lounge()).get(la), (await lounge()).get(lc)]).toEqual([undefined, undefined]);
+  });
+
+  it('has a copy nothing was changed in under no work of the Lounge', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await allowRemix(w.env.DB, 'p1', a, true); await shareCopy(w.env, 'p1', a);
+    const la = await copyIdOf(a), b = ((await w.app('p2', la + '/remix', 'POST')).body as unknown as { id: string }).id;
+    await shareCopy(w.env, 'p2', b);
+    const ids = [la, await copyIdOf(b)];
+    expect((await pilesOf(w.env.DB, '', ids)).size).toBe(0);
+    await w.change('p2', b, 'louder');
+    expect([...(await pilesOf(w.env.DB, '', ids)).keys()]).toEqual(expect.arrayContaining(ids));
   });
 });

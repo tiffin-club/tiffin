@@ -116,6 +116,7 @@ export const LINE = `  function lineLay(ns, W, H) {
     var far = cols > 1 ? Math.max(w + 16, Math.min((W - 16 - w) / (cols - 1), w * 1.9)) : 0;
     return { w: w, h: h, x: function (c) { return 8 + c * far; }, y: function (r) { return 8 + r * (h + 24); }, wide: 16 + w + far * (cols - 1), deep: 16 + rows * (h + 24) };
   }
+  function lineDeep(rows) { return Math.ceil(16 + rows * (32 / 0.62 + 24)); }
   function lineOver(l) { return Math.max(4, Math.min(10, (l.x(1) - l.x(0) - l.w) / 2 - 4)); }
   function lineName(n) { return n.maker || n.words || n.changed || (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : String(n.version)); }
   function lineBefore(ns, n) { return ns.find(function (o) { return o.row === n.row && o.col === n.col - 1; }) || ns.find(function (o) { return o.handle === n.made_from; }); }
@@ -139,6 +140,7 @@ export const LINE = `  function lineLay(ns, W, H) {
     over = el('div', 'line'); over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', 'The line of this work');
     ['shot', 'told', 'map', 'do'].forEach(function (c) { over.append(el('div', c)); });
     over.children[2].setAttribute('role', 'radiogroup'); over.children[2].setAttribute('aria-label', 'Every version, and what was made from it');
+    over.style.setProperty('--map', lineDeep(1 + Math.max.apply(null, page.line.nodes.map(function (n) { return n.row; }))) + 'px');
     tell({ tiffin: 'inside', on: false }); stage.append(over);
     document.getElementById('way').setAttribute('aria-expanded', 'true');
     step = page.line.nodes.find(function (n) { return n.handle === page.line.at; }) || page.line.nodes[0];
@@ -206,7 +208,7 @@ export const LINE = `  function lineLay(ns, W, H) {
   }
   function atLine() { return over ? ' They have its line open, at ' + step.handle + '.' : ''; }
 `;
-export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minmax(0,1fr) auto clamp(132px,34%,248px) auto/minmax(0,1fr);background:light-dark(#fafafa,#141415);color:var(--ink)}
+export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minmax(0,1fr) auto clamp(clamp(132px,34%,248px),var(--map,0px),100% - 300px) auto/minmax(0,1fr);background:light-dark(#fafafa,#141415);color:var(--ink)}
 .shot{position:relative;overflow:hidden;background:light-dark(#f4f4f5,#19191b)}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .shot img:nth-child(2){animation:come .2s var(--ease)}

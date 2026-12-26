@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LINE } from '../src/connector/view.js';
 import type { LineNode } from '../web/src/api.js';
-import { before, goes, layOf, sayOver, stepName, wayOf } from '../web/src/lineway.js';
+import { before, deepOf, goes, layOf, sayOver, stepName, wayOf } from '../web/src/lineway.js';
 
 /* docs/SPIN-OFF-LINE.md: one picture of a line, and where a key leads in it (web/src/LineView.tsx draws it). */
 const step = (handle: string, col: number, row: number, made_from: string | null = null): LineNode => ({ page_id: handle.split('@')[0]!, version: 1, handle, title: 'T', at: 0, current: false, changed: null, made_from, col, row });
@@ -23,6 +23,12 @@ describe('the picture of a line', () => {
     expect(layOf(long, 358, 253)).toMatchObject({ w: 32 });
     expect(layOf(long, 358, 253).wide).toBeGreaterThan(358);
   });
+  it('asks for the height in which every row stands whole', () => {
+    for (const rows of [2, 5, 9]) {
+      const ns = Array.from({ length: rows }, (_, i) => step(`e@${i}`, Math.min(i, 1), i));
+      expect(layOf(ns, 358, deepOf(rows)).deep).toBeLessThan(deepOf(rows) + 0.01);
+    }
+  });
   it('draws a way straight along a row, and round a corner to the row below', () => {
     const lay = layOf(line, 358, 253);
     expect(wayOf(lay, a1, a2)).toMatch(/^M[\d.]+ [\d.]+H[\d.]+$/);
@@ -33,8 +39,9 @@ describe('the picture of a line', () => {
     expect(named.map(stepName)).toEqual(['Ben', 'Snow', 'Thinner', 'Original', 'Spin-off', '3']);
   });
   it('is the same picture in an AI app\'s message, and the keys lead the same way', () => {
-    const chat = new Function(LINE + 'return { lay: lineLay, before: lineBefore, way: lineWay, goes: lineGoes, name: lineName, over: lineOver };')() as { over: typeof sayOver; name: typeof stepName; lay: typeof layOf; before: typeof before; way: typeof wayOf; goes: typeof goes };
+    const chat = new Function(LINE + 'return { lay: lineLay, before: lineBefore, way: lineWay, goes: lineGoes, name: lineName, over: lineOver, deep: lineDeep };')() as { deep: typeof deepOf; over: typeof sayOver; name: typeof stepName; lay: typeof layOf; before: typeof before; way: typeof wayOf; goes: typeof goes };
     expect(named.map(chat.name)).toEqual(named.map(stepName));
+    expect([1, 5, 24].map(chat.deep)).toEqual([1, 5, 24].map(deepOf));
     const long = Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0));
     for (const ns of [line, long, [a1]]) for (const [W, H] of [[358, 253], [320, 132], [900, 248]] as const) {
       const ours = layOf(ns, W, H), theirs = chat.lay(ns, W, H), at = (l: typeof ours) => ns.map((n) => [l.x(n.col), l.y(n.row), before(ns, n) ? wayOf(l, before(ns, n)!, n) : null]);

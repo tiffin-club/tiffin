@@ -3,13 +3,15 @@ import type { PageInfo } from './api.js';
 import { Bubble, Canopy, Chapters, Check, Focus, Heart, Keep, More, Publish, Share, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { risesOf, type Tap } from './wave.js';
+import { Pile, type Spread } from './Pile.js';
 
 /**
  * Beside the page: like (its count only when there is one), the Lounge's comments, sending the person's own page to the
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, arrive, leaving = false }: {
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, onSpread, arrive, leaving = false }: {
+  /** The Lounge's reel: the work's line, spread, where others stand with it there. */ onSpread?: Spread;
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; onTap: () => void };
@@ -44,6 +46,7 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} title={publish.on ? 'In the Lounge' : publish.waits ? 'Going to the Lounge' : 'Send to the Lounge'} aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><Publish on={publish.on} waits={publish.waits} /></button>}
     {onShare && <button className="tap" type="button" data-bare data-done={shared ? '' : undefined} aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={26} />}</button>}
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
+    {onSpread && page.pile && <Pile className="rail-pile" page={page} pile={page.pile} near onSpread={onSpread} />}
     {onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick={onOpen}><Focus /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" title="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     {onTalk && <button className="tap" type="button" data-bare aria-label="Change with Hermes" title="Change with Hermes" onClick={onTalk}><Canopy size={26} /></button>}

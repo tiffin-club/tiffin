@@ -98,6 +98,16 @@ try {
       await c.page.context().close();
     })(),
     (async () => {
+      // A work with others in its line stands on them in the row, and a press on those plays it with its line spread out.
+      const works = [{ page: C, title: 'Harbour under snow', maker: 'mina', url: `${HOME}/?p=${C}`, cover: `${HOME}/pic/4`, line_of: { n: 1, pile: [`${HOME}/pic/1`] } }, { page: D, title: 'Snow, for two', maker: 'theo', url: `${HOME}/?p=${D}`, cover: `${HOME}/pic/1` }];
+      const c = await opened(row, { works }, {}, { width: 390, height: 844 }), v = c.view;
+      await until('the row', async () => (await v.locator('#row li').count()) === 2);
+      same(await v.locator('#row li').evaluateAll((ls) => ls.map((l) => [l.querySelectorAll('.deck i').length, Math.round(l.querySelector('.name').getBoundingClientRect().top)]).map(([n, top], _, all) => [n, top === all[0][1]])), [[1, true], [0, true]], 'the pile, and the names on one line'); await shot(c, 'pile-row');
+      await v.getByRole('button', { name: 'Harbour under snow and 1 more of its line' }).click();
+      await until('its line, spread out', async () => (await v.locator('.step').count()) === 2 && (await is(v)) === 'c'); await fits(v, 'spread'); await shot(c, 'pile-spread');
+      await c.page.context().close();
+    })(),
+    (async () => {
       // An app that passes nothing on, and no room beside the chat: the sentence is there to take.
       const c = await opened(card, { page: A, title: 'Harbour' }, { modes: ['inline'], maxHeight: 560, refuseSay: true }, { width: 390, height: 844 }), v = c.view;
       await until('the page playing', async () => (await is(v)) === 'a');
