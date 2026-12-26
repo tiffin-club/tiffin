@@ -97,7 +97,8 @@ describe('a change an app sends to a work others can reach', () => {
 
   it('that a person at tiffin has to open waits for both: whichever yes comes last lands it', async () => {
     for (const first of ['tiffin', 'owner']) {
-      const { w, id } = await up({ lounge: true }); await send(w, id, 'Two');
+      // Its own look is still going, however slow the machine: over by now, it would be known to pass, and the owner's yes alone would do.
+      const { w, id } = await up({ lounge: true }, { rest: 60_000 }); await send(w, id, 'Two');
       const change = (await on(w, id)).held!.change;
       w.raw.prepare("UPDATE page_checks SET state = 'stuck', next_at = 0 WHERE page_id = ?").run(id);
       const plays0 = async (): Promise<void> => { w.raw.prepare("UPDATE page_checks SET eye = 'plays', state = 'waiting', next_at = 0 WHERE page_id = ?").run(id); await w.timed(() => checkPage(w.env, id)); await w.rest(); };
