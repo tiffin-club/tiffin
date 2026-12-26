@@ -17,7 +17,7 @@ try {
   };
 
   // ---- Ana says it over his work; it comes to her alone.
-  await ana.play(harbour); await until(() => ana.way(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter');
+  await ana.play(harbour); await ana.back(); await until(() => ana.way(), 'the way to say something'); await ana.shot('r1-watching'); await ana.say('Snow on the harbour, and quieter');
   const snow = await make(ana, harbour, 'Snow harbour', '#DCE6EE', '#1B2B3C', 'Snow falls, the waves slow down');
   await until(async () => (await ana.stage())?.id === snow, 'her spin-off'); await until(async () => await ana.says() === 'Snow falls, the waves slow down', 'what changed'); await ana.shot('r2-came');
   await ben.app.goto(BASE + '/'); await ben.app.waitForTimeout(1200);
@@ -31,7 +31,7 @@ try {
   check(true, 'he is told who said what, wherever he is, and Mine carries a mark');
   await ben.app.goto(BASE + '/'); await ben.app.locator('.tabs').getByRole('button', { name: /^Mine/ }).click(); await ben.app.waitForTimeout(900); await ben.shot('r2-mine');
   const card = ben.app.locator('.mshelves .cover', { has: ben.app.getByText('Received', { exact: true }) }); check(await card.locator('.cover-new').count() === 1, 'in Mine it lies in Received, marked as new');
-  await ben.play(harbour); await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'what she made, said over his own work'); await ben.shot('r3-over-his');
+  await ben.play(harbour); await ben.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ben.onWork() === 0, 'a dot on the ⋯ tells him, and nothing stands over his work'); await ben.back(); await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'what she made, said under his own work'); await ben.shot('r3-over-his');
   check((await ben.stage()).id === harbour, 'over his own work it is said, and his work plays on: nothing is swapped');
   await ben.press('Play'); await until(async () => (await ben.stage())?.id === snow, 'hers on his stage'); await ben.shot('r4-hers');
   await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'who made it, and what changed'); await ben.press('Before'); await until(async () => (await ben.stage())?.id === harbour, 'his own again'); await ben.press('After'); await until(async () => (await ben.stage())?.id === snow, 'and hers');

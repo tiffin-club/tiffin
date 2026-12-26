@@ -77,12 +77,11 @@ describe('a press on it', () => {
 describe('the one line at the foot', () => {
   const bar = async (on: object, more: object = {}): Promise<string> => {
     const { AskBar } = await import(/* @vite-ignore */ new URL('../web/src/AskLine.tsx', import.meta.url).href) as { AskBar: (p: object) => ReactElement };
-    return renderToStaticMarkup(createElement(AskBar, { on: { may: true, mine: [], beside: [], shown: [], ...on }, ais: [{ name: 'Claude', hears: false }, { name: 'ChatGPT', hears: true }], to: 'Claude', own: true, wide: false, first: false, news: new Set(), flip: null, onSay: () => undefined, onShow: () => undefined, onKeep: async () => true, onConnect: () => undefined, onCopied: () => undefined, ...more } as never) as unknown as ReactElement);
+    return renderToStaticMarkup(createElement(AskBar, { on: { may: true, mine: [], beside: [], shown: [], ...on }, ais: [{ name: 'Claude', hears: false }, { name: 'ChatGPT', hears: true }], to: 'Claude', own: true, wide: false, news: new Set(), flip: null, onSay: () => undefined, onShow: () => undefined, onKeep: async () => true, onConnect: () => undefined, onCopied: () => undefined, ...more } as never) as unknown as ReactElement);
   };
   const ask = (x: object): object => ({ id: 'ak_1', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: Date.now(), state: 'waiting', ...x });
-  it('over the work is the mark of the AI the words go to and no more, once they have said something', async () => {
-    expect(await bar({})).toMatch(/data-is="idle"/); expect(await bar({})).not.toMatch(/<span>/);
-    expect(await bar({}, { first: true })).toMatch(/<span>Change it<\/span>/);
+  it('is not there over the work while nothing has been said', async () => {
+    expect(await bar({})).toBe('');
   });
   it('with the work set back says what it asks for, and whose the change would be', async () => {
     expect(await bar({}, { wide: true })).toMatch(/<span>Change it with Claude<\/span>/);

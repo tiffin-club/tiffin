@@ -16,10 +16,10 @@ const WORKS = [
 ];
 try {
   for (const p of [ana, ben]) {
-    connect(p); const at = p.app.viewportSize().width >= 720 ? 'a desk' : 'a phone';
+    connect(p); await p.app.route('**/api/hear', (r) => r.fulfill({ json: { ok: true } })); const at = p.app.viewportSize().width >= 720 ? 'a desk' : 'a phone';
     const ink = () => p.app.evaluate(() => {
       const of = (s) => { const e = document.querySelector(s); if (!e) return null; const [r, g, b] = getComputedStyle(e).color.match(/[\d.]+/g).map(Number); return (r + g + b) / 3 > 150 ? 'white' : 'ink'; }, mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return Math.round(b.top + b.height / 2); };
-      return { x: of('.focus-exit i'), line: of(".ask-bar[data-is='idle']"), more: of('.focus-more i'), glass: /brightness/.test(getComputedStyle(document.querySelector('.focus-exit i')).backdropFilter) ? 'white' : 'ink', top: document.documentElement.hasAttribute('data-light-page') ? 'light' : 'dark', at: mid('.focus-exit'), moreAt: mid('.focus-more') };
+      return { x: of('.focus-exit i'), line: of('.focus-say i'), more: of('.focus-more i'), glass: /brightness/.test(getComputedStyle(document.querySelector('.focus-exit i')).backdropFilter) ? 'white' : 'ink', top: document.documentElement.hasAttribute('data-light-page') ? 'light' : 'dark', at: mid('.focus-exit'), moreAt: mid('.focus-more') };
     });
     const tall = p.app.viewportSize().height;
     for (const [n, html, top, said] of WORKS) {

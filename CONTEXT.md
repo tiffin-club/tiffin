@@ -403,8 +403,11 @@ taken when an app of theirs calls for it (`take_ask`), by one app at a time, and
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
 asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
-quiet. Said to none, it is whichever comes for it. It is said on one line over the work, which
+quiet. Said to none, it is whichever comes for it. It is said on one line under the work set back, which
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark or write "@" and its name.
+A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, a microphone, to say what to change. What they said and what came
+of it are told over it as they happen, and go once they are read; a change that waits for their word stays until they have answered it or called the work back. After that, and on
+every later visit, a dot on the ⋯ tells of it.
 Written or **spoken** (web/src/hearing.ts): spoken, the words stand in the line as they are heard and go once the person has gone quiet, and a press on them makes
 them theirs to write on. Another work can be **put with** the one that plays (src/ask/second.ts): one of their own, or one in the Lounge whose maker lets others make spin-offs of it.
 It lies on the corner of the work until the ask is said, and their AI makes one of the two. What comes of it is what comes of any ask, the other work stays as it is, and the

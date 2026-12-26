@@ -111,7 +111,7 @@ describe('said signed out', () => {
 describe('where it is', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
   it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
-    expect(app).toMatch(/\{says && !paused && !talking && <div className="focus-ask">/);
+    expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
     expect(app).toMatch(/askPage = focus && !closed && \(!withHermes \|\| ofMine\) && /);
     // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
     expect(app).toMatch(/const spoken = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);

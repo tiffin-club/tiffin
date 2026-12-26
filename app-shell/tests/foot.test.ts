@@ -95,7 +95,7 @@ describe('the line is over the work only where the page leaves the foot to it (o
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\], \[data-room\]\) :is\(\.focus-ask, \.focus-say\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
     expect(app).toMatch(/data-room=\{focus && page && !game && roomy === page\.id \? '' : undefined\}/);
-    expect(app).toMatch(/data-news=\{\(\(game \|\| roomy !== page\?\.id\) && turn && turn\.is !== 'idle'\) \|\| \(spoken && !withHermes && ais\?\.some\(\(a\) => a\.noticed\)\) \? '' : undefined\}/);
+    expect(app).toMatch(/data-news=\{\(turn && dotOf\(turn, lineSeen, sawThing\)\) \|\| \(spoken && !withHermes && ais\?\.some\(\(a\) => a\.noticed\)\) \? '' : undefined\}/);
     // Found so once, it stays so for that work on that screen: what comes and goes on the page does not make the line come and go.
     expect(pages).toMatch(/if \(gameRef\.current \|\| !footFree\(stand\(lineEnd\), words, tall\)\) footFull\.current = its;/);
   });

@@ -21,7 +21,7 @@ import { api } from './api.js';
 /** What came of an ask and what was, one press apart. */
 export interface Flip { /** The ask, or the change that waits for their word. */ of: string; was: boolean; go: () => void; /** The page as it was, where there is a picture of it, and the AI it was in the hands of. */ picture?: string; hand?: string | null | undefined }
 /** How long a yes is seen to have gone through. */
-const KEPT_MS = 1600;
+export const KEPT_MS = 1600;
 
 /** What the line asks for. Their own page is changed; someone else's comes to a spin-off of theirs. */
 const asksFor = (own: boolean, who: string | null): string => (own ? (who ? `Change it with ${who}` : 'Change it') : who ? `Your spin-off, with ${who}` : 'Change it, as your spin-off');
@@ -41,19 +41,20 @@ function useLook(look: Look | null): Look | null {
  * stands: whose it is, the words, and the one thing to do about it. What was is a picture of it, one press from what came and back. A change
  * of their own page that they alone see yet has their yes in it: Keep. An AI that nothing reaches by itself is opened from it with their words.
  */
-export function AskBar({ on, ais, to, own, wide, first, news, flip, onSay, onSpeak, onShow, onKeep, onConnect, onCopied }: {
-  on: AsksOn; /** Their AIs, once read; none where there is nobody to say it to from here. */ ais: readonly Ai[] | null; /** Whom the next words go to. */ to: string | null; own: boolean; /** The work stands back: there is room for the whole of it. */ wide: boolean; /** They have said nothing yet. */ first: boolean;
+export function AskBar({ on, ais, to, own, wide, news, flip, onSay, onSpeak, onShow, onKeep, onConnect, onCopied }: {
+  on: AsksOn; /** Their AIs, once read; none where there is nobody to say it to from here. */ ais: readonly Ai[] | null; /** Whom the next words go to. */ to: string | null; own: boolean; /** The work stands back: there is room for the whole of it. */ wide: boolean;
   news: ReadonlySet<string>; flip: Flip | null; /** Writes in it; `words`: said before, to be said once more. */ onSay: (words?: string) => void; /** Hears them, where this place can. */ onSpeak?: (() => void) | undefined; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
 }): JSX.Element | null {
   const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [kept, setKept] = useState(false), [blank, setBlank] = useState<string | null>(null), rest = useLook(on.look ?? null);
   useEffect(() => { if (!kept) return; const t = setTimeout(() => setKept(false), KEPT_MS); return () => clearTimeout(t); }, [kept]);
   if (kept) return <div className="ask-bar" data-is="kept"><p role="status"><i className="ask-yes"><Check /></i><span>Kept</span></p></div>;
   if (is === 'idle') {
-    if (!ais) return null;
-    const who = to && nameOf(to), ai = ais.find((x) => x.name === to), says = wide ? (rest ? 'Change it' : asksFor(own, who)) : first || !who ? 'Change it' : null, noticed = ais.flatMap((x) => x.noticed ?? []);
-    return <div className="ask-bar" data-is="idle"><button className="ask-on tap" type="button" aria-label={[asksFor(own, who), ...noticed.map(pinSays), ...(wide && rest ? [lookSays(rest)] : [])].join('. ')} title={who ? `Change it with ${who}` : undefined} onClick={() => onSay()}>
-      {to && <i className="ask-mark" data-hears={ai?.hears ? '' : undefined} data-noticed={noticed.length ? '' : undefined}><Face app={to} /></i>}{says && <span>{says}</span>}{wide && rest && <Looked look={rest} />}</button>
-      {wide && onSpeak && <button className="ask-way tap" type="button" aria-label="Speak" onClick={onSpeak}><Mic /></button>}</div>;
+    // With nothing said there is nothing over the work: what may be said to it is a mark of its own (over.ts).
+    if (!ais || !wide) return null;
+    const who = to && nameOf(to), ai = ais.find((x) => x.name === to), says = rest ? 'Change it' : asksFor(own, who), noticed = ais.flatMap((x) => x.noticed ?? []);
+    return <div className="ask-bar" data-is="idle"><button className="ask-on tap" type="button" aria-label={[asksFor(own, who), ...noticed.map(pinSays), ...(rest ? [lookSays(rest)] : [])].join('. ')} title={who ? `Change it with ${who}` : undefined} onClick={() => onSay()}>
+      {to && <i className="ask-mark" data-hears={ai?.hears ? '' : undefined} data-noticed={noticed.length ? '' : undefined}><Face app={to} /></i>}<span>{says}</span>{rest && <Looked look={rest} />}</button>
+      {onSpeak && <button className="ask-way tap" type="button" aria-label="Speak" onClick={onSpeak}><Mic /></button>}</div>;
   }
   const way = a && !a.by ? wayOf(a, ais ?? []) : null, app = a?.app ?? a?.told?.app ?? a?.for ?? (a ? undefined : k?.app), was = turns && flip!.was, unseen = was && a?.by && !a.seen;
   const has = a?.state === 'waiting' ? 'asked' : a?.state === 'taken' ? (isQuiet(a) ? 'quiet' : 'on') : undefined, pictured = turns && !unseen && flip!.picture && blank !== flip!.picture;
