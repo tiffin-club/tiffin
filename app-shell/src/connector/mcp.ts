@@ -1,4 +1,4 @@
-import { answersOf, arrived, failAsk, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers } from '../ask/asks.js';
+import { answersOf, arrived, failAsk, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others } from '../ask/asks.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
@@ -595,14 +595,14 @@ const EYES = [
 async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
   if (id === undefined || id === '') {
-    const all = await waitingOf(env.DB, person, placeOf(env));
-    return text(all.length ? `${waits(all)}\nCall this again with an id to take one.` : 'Nothing they said in tiffin waits for an AI.');
+    const all = await waitingOf(env.DB, person, placeOf(env), app);
+    return text(all.length ? `${waits(all)}\nCall this again with an id to take one.` : 'Nothing they said in tiffin waits for you.');
   }
   if (!isAsk(id)) return text(ASK_SAID.NOT_FOUND, true);
   const ask = id.trim();
   if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
   const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask);
-  if ('error' in t) return text(ASK_SAID[t.error], true);
+  if ('error' in t) return text(askSaid(t), true);
   const read = old ? `tiffin_pages, tiffin "${t.page}"` : `get_page_source, id ${t.page}`;
   const how = t.own
     ? `It is a page of their own: read it with ${read}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page} and ask ${ask}. What changed goes in change_description, in a line they would read.`}`
@@ -618,10 +618,12 @@ const ASK_SAID = {
   ENDED: 'That ask is over: it was made, or could not be. take_ask with no id lists what waits.',
   SHUT: 'Its maker no longer lets others make spin-offs of that work, so this one cannot be made. They are told, where they said it.',
 } as const;
+const askSaid = (e: { error: keyof typeof ASK_SAID } | Others): string => (e.error === 'OTHERS'
+  ? `They said this to ${quoted(e.to, 80)}, so it is that one's to make, and nothing was changed. If they want you to make it, they can say it to you in tiffin: take_ask with no id lists what waits for you.` : ASK_SAID[e.error]);
 /** The ask a page an app sends answers (src/ask/asks.ts), or why it cannot be sent as that. */
 async function answering(env: McpEnv & { DB: D1Database; R2: R2Bucket }, person: string, by: string, page: string | null, named: unknown): Promise<Answers | null | { refused: string }> {
   const a = by.startsWith('app:') ? await answersOf(env, person, by.slice(4), page, named) : null;
-  return a && 'error' in a ? { refused: ASK_SAID[a.error] } : a;
+  return a && 'error' in a ? { refused: askSaid(a) } : a;
 }
 
 /** A picture goes back to the agent itself only when it is small enough to read in a tool result. */
@@ -1108,7 +1110,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (from >= found.length) return ok(m.id, text(`That is past the end: there are ${found.length}.`, true));
           // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
           const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
-          const said = from ? [] : await waitingOf(env.DB!, who.person, placeOf(env));
+          const said = from ? [] : await waitingOf(env.DB!, who.person, placeOf(env), app);
           return ok(m.id, text((said.length ? waits(said) + '\n\n' : '') + found.slice(from, to).join('\n') + rest + BY_PAGE));
         }
         if (name === 'group_tiffins') {

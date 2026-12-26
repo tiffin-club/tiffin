@@ -27,6 +27,9 @@ describe('an ask in one line', () => {
     expect(toHand([told, ask({ id: 'b' }), ask({ id: 'c', state: 'taken', app: 'Claude', heard: T })], T + 1000).map((a) => a.id)).toEqual(['b']);
     expect(toHand([told], T + TOLD_MS)).toEqual([told]);
   });
+  it('waits for the one it was said to by name, whoever else is connected', () => {
+    expect(lineOf(ask({ for: 'Aside' }), ['Claude', 'Aside'], T)).toBe('Waiting for Aside'); expect(lineOf(ask({ for: 'Aside' }), [], T)).toBe('Waiting for Aside');
+  });
   it('says what changed, or why it did not, in the words of the app that did it', () => {
     expect(lineOf(ask({ state: 'done', app: 'Claude', said: 'The sea at dusk' }))).toBe('The sea at dusk');
     expect(lineOf(ask({ state: 'failed', app: 'Claude', said: 'The port has no open list' }))).toBe('The port has no open list');
