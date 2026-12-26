@@ -765,7 +765,7 @@ export function App(): JSX.Element {
   const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ms: 10_000, onTap: () => void openAsk(a) }));
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
-  useEffect(() => { if (lent && !lent.seen) void api.seenAsk(lent.id).then(() => told.again()); }, [lent?.id]);
+  useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
   const receivedAll = useMemo(() => {
     const one = new Map<string, PageInfo>();
     for (const a of told.shown) if (a.made && !one.has(a.made.page)) one.set(a.made.page, { id: a.made.page, title: a.title, tiffin: 'Received', color: a.color, likes: 0, kept: true, ...(a.cover ? { cover: a.cover } : {}), sent: { name: a.by?.name ?? '', said: cameOf(a), fresh: !a.seen } });
