@@ -4,7 +4,9 @@ import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
 import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
 import type { Line } from '../page/line.js';
+import { spinsAt } from '../page/door.js';
 import { changeOf, nextOf } from '../page/next.js';
+import { allowRemix } from '../page/remix.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -27,10 +29,10 @@ import { changeOf, nextOf } from '../page/next.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v5.html';
-export const APP_URI = 'ui://tiffin/page-app-v5.html';
+export const CARD_URI = 'ui://tiffin/page-v6.html';
+export const APP_URI = 'ui://tiffin/page-app-v6.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -69,6 +71,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar svg{display:block;width:16px;height:16px}
+#bar #spins svg{width:20px;height:20px}#bar #spins[aria-pressed=true]{color:var(--ink)}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
 <script>
@@ -76,7 +79,7 @@ ${LINE_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{tran
   var root = document.documentElement, stage = document.getElementById('stage'), bar = document.getElementById('bar'), way = document.getElementById('enter'), shut = document.getElementById('shut');
   var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false;
   var home = null, id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
-  var over = null, step = null, steps = [], theirs = {};
+  var over = null, step = null, steps = [], theirs = {}, spins = {};
 ${HOST}  function fit() {
     var h = id ? Math.max(360, Math.min(640, most || 640)) : 1;
     root.style.setProperty('--tall', h + 'px');
@@ -92,7 +95,18 @@ ${ASK}  /** Where the card stands now. Beside the chat it is in the person's han
     fit();
   }
 ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
-  function load(of) { var n = theirs[of]; return n ? anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }) : mine(of); }
+  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { var was = spins[of]; spins[of] = p.spins; if (page && page.id === of && was !== p.spins) draw(); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }); }
+  /** Whether others may make spin-offs of a page of theirs in the Lounge: on, the mark; off, the mark struck through. One press turns it. */
+  function spinButton() {
+    var of = page.id, on = spins[of];
+    if (typeof on !== 'boolean' || theirs[of]) return '';
+    var b = press('', 'Allow spin-offs', mark('M15 4H7a2 2 0 0 0-2 2v10M11 8h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM14 11.5v5M11.5 14h5' + (on ? '' : 'M3 3l18 18')), function () {
+      var set = function (to) { spins[of] = to; draw(); var n = document.getElementById('spins'); if (n) n.focus({ preventScroll: true }); };
+      set(!on);
+      tool('page_action', { page: of, spins: !on }).then(function (r) { var o = got(r); if (!o || o.spins !== !on) set(on); }, function () { set(on); });
+    });
+    b.id = 'spins'; b.setAttribute('aria-pressed', String(on)); return b;
+  }
   function own() { return !theirs[page.id]; }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
   /** A page made from this one that did not come leaves this one playing. */
@@ -103,7 +117,7 @@ ${DRAW}${STAGE}${LINE}  /** Someone else's work, come to from the line, plays as
     var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', page.said || ''));
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + page.title);
     bar.hidden = false;
-    bar.replaceChildren(what, lineButton(),
+    bar.replaceChildren(what, spinButton(), lineButton(),
       press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(page.url).catch(function () {}); }),
       inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into));
   }
@@ -201,7 +215,9 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
   ];
 }
 
-export interface Opened { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line }
+/** How a page of theirs stands towards the Lounge, said again each time it is asked for: `spins`, whether others may make spin-offs of it, where it is there or on its way. */
+export interface Door { spins?: boolean }
+export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
@@ -209,28 +225,30 @@ const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(awai
  * the app, its maker sees a change that waits for its look. `have` is the stamp of what the card shows: where that is still
  * the page, only the stamp comes back, and so it does when the change it showed has taken the page's place.
  */
-export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string, have?: unknown): Promise<Opened | { same: string } | null> {
+export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string, have?: unknown): Promise<Opened | ({ same: string } & Door) | null> {
   const row = typeof id === 'string' && await ownRow(env.DB, id, person, place) ? await rowOf(env.DB, id, place) : null;
   if (!row) return null;
   const apart = await nextOf(env.DB, row.id), next = apart && apart.state !== 'failed' ? apart.name : null;
   const [had, of] = typeof have === 'string' ? have.split('.') : [], is = next ?? String(row.updated_at);
-  if (of === is) return { same: have as string };
+  const spins = await spinsAt(env.DB, row.id), door: Door = spins === null ? {} : { spins };
+  if (of === is) return { same: have as string, ...door };
   // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
   const at = origin + await filesAt(env, row) + (next ? `~n${next}/` : '');
   const played = await playable(env, row.id, person, at, next);
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
-  if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp };
+  if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door };
   const [line, mine, last] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
     : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>()]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}) };
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...door };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */
-export async function pageAction(db: D1Database, person: string, id: unknown, set: unknown, place: string): Promise<{ mine: Record<string, unknown> } | null> {
+export async function pageAction(db: D1Database, person: string, id: unknown, args: { set?: unknown; spins?: unknown }, place: string): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | null> {
   const row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
-  const out = await keepMine(db, row.id, person, set);
+  if (typeof args.spins === 'boolean') return (await allowRemix(db, person, row.id, args.spins)) ? { spins: args.spins } : null;
+  const out = await keepMine(db, row.id, person, args.set);
   return 'error' in out ? null : out;
 }

@@ -19,9 +19,9 @@ export const Publish = ({ on, waits, size = 26 }: { on?: boolean; waits?: boolea
 /** Share elsewhere: an arrow curving from left to right out of a cup. */
 export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M4 11v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /><path d="M8 15c0-4.4 3.2-7.5 8-7.5h4m0 0-3.5-3.5M20 7.5 16.5 11" /></svg>;
-/** A spin-off, and nothing else: a page, and a second taken from it with a plus. */
-export const Fork = ({ size = 26 }: { size?: number }): JSX.Element =>
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" /></svg>;
+/** A spin-off, and nothing else: a page, and a second taken from it with a plus; struck through where others may take none. */
+export const Fork = ({ size = 26, off }: { size?: number; off?: boolean }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" />{off && <path d="M3 3l18 18" />}</svg>;
 export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>

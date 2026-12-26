@@ -15,12 +15,12 @@ describe('a page sent to the Lounge', () => {
   it('goes at once where every screen has played it', async () => {
     const w = world({ phone: 1000, rest: 1000 }), id = await made(w);
     await w.rest();
-    expect([await tap(w, id), await mine(w, id)]).toEqual([{ ok: true, lounge: 'in' }, { lounge: true, waits: undefined }]);
+    expect([await tap(w, id), await mine(w, id)]).toEqual([{ ok: true, lounge: 'in', spins: true }, { lounge: true, waits: undefined }]);
   });
 
   it('while its look goes on, waits, and goes there by itself', async () => {
     const w = world({ phone: 1000, rest: 60_000 }), id = await made(w);
-    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'waits' });
+    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'waits', spins: true });
     expect([await mine(w, id), w.page(id).lounge_at]).toEqual([{ lounge: undefined, waits: true }, null]);
     await w.rest();
     expect(await mine(w, id)).toEqual({ lounge: true, waits: undefined });
@@ -42,7 +42,7 @@ describe('a page sent to the Lounge', () => {
     Object.assign(w.b, { phone: 1000, errors: [] });
     await w.timed(() => updatePage(w.env, 'g_1', id, { html: html('Fixed') }));
     await w.rest();
-    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'in' });
+    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'in', spins: true });
   });
 
   it('kept before any look of it was, is looked at first', async () => {
@@ -50,7 +50,7 @@ describe('a page sent to the Lounge', () => {
     await w.rest();
     w.raw.prepare('DELETE FROM page_checks').run();
     w.raw.prepare('UPDATE page_meta SET unchecked = 1').run();
-    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'waits' });
+    expect(await tap(w, id)).toEqual({ ok: true, lounge: 'waits', spins: true });
     expect(w.sent.at(-1)).toEqual({ look: id, delay: 0 });
     await w.timed(() => checkPage(w.env, id));
     expect(await mine(w, id)).toEqual({ lounge: true, waits: undefined });
@@ -61,6 +61,6 @@ describe('a page sent to the Lounge', () => {
     await w.rest();
     w.b.phone = 40_000;
     await w.timed(() => updatePage(w.env, 'g_1', id, { html: html('Two') }));
-    expect([await tap(w, id), w.text(`pages/${id}/index.html`).includes('Front')]).toEqual([{ ok: true, lounge: 'in' }, true]);
+    expect([await tap(w, id), w.text(`pages/${id}/index.html`).includes('Front')]).toEqual([{ ok: true, lounge: 'in', spins: true }, true]);
   });
 });

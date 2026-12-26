@@ -11,7 +11,8 @@ import type { Fetch } from '../track/sources.js';
 
 /*
  * A spin-off (CONTEXT.md; called a remix until 2026-12-25, as the column, the routes and the names here still are): a work its maker allows can be copied into a person's own Mine, and their agent changes it
- * from there (update_page). Off until the maker turns it on (pages.remix_ok, on the original): no other page is copied.
+ * from there (update_page). It is on for a work that goes to the Lounge until its maker turns it off, and off for any other until
+ * they turn it on (pages.remix_ok, on the original; door.ts): no other page is copied.
  * The starters tiffin picked (Profile → Templates) are those of them their makers allow. The copy is a new upload of
  * the person's, through the same gate and day's count as any other, and names the original (pages.remixed_from). An agent
  * may read the code of such a work without copying it (source.ts studyOf).
@@ -25,15 +26,11 @@ const stands = async (db: D1Database, id: string, and = ''): Promise<boolean> =>
 /** The original allows it: asked of a page or of its Lounge copy alike. */
 export const remixAllowed = async (db: D1Database, id: string): Promise<boolean> => stands(db, await originalOf(db, id), 'AND p.remix_ok = 1');
 
-/** The maker says whether others may remix a page of theirs, said of the original. False for a page that is not theirs. */
+/** The maker says whether others may remix a page of theirs, said of the original and theirs to say from then on (door.ts). False for a page that is not theirs. */
 export async function allowRemix(db: D1Database, person: string, id: string, on: boolean): Promise<boolean> {
   const r = await db.prepare("UPDATE pages SET remix_ok = ?1, remix_asked_at = COALESCE(remix_asked_at, ?4) WHERE id = ?2 AND made_by = ?3 AND origin != 'journal'").bind(on ? 1 : 0, await originalOf(db, id), person, Date.now()).run();
   return (r.meta.changes ?? 0) > 0;
 }
-
-/** Whether to ask the maker now if others may remix the page: once for each page, as it first goes to the Lounge, and never where they have said. */
-export const askRemix = async (db: D1Database, id: string, now = Date.now()): Promise<boolean> =>
-  Boolean(await db.prepare("UPDATE pages SET remix_asked_at = ? WHERE id = ? AND remix_ok = 0 AND remix_asked_at IS NULL AND origin != 'journal' RETURNING id").bind(now, await originalOf(db, id)).first());
 
 export interface Starter { id: string; title: string; tiffin: string; color: string; cover?: string }
 

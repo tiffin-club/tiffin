@@ -377,13 +377,14 @@ back to the grid.
 _Avoid_: feed, Shorts, player
 
 **Template**:
-A page whose maker lets others make spin-offs of it. A person makes one in its Details, or their agent does with
-`copy_template`. Their agent may read its code too, with
-`get_page_source`, never its data or its brief. No other page, in the Lounge or not, is copied or read.
+A page others may make spin-offs of. A work in the Lounge is one until its maker turns it off, which they are shown as it
+goes up; any other page is one only once its maker turns it on (`src/page/door.ts`). A person makes one in its Details, or
+their agent does with `copy_template`. Their agent may read its code too, with `get_page_source`, never its data or its
+brief; a spin-off is a copy, data included. No other page, in the Lounge or not, is copied or read.
 _Avoid_: starter (in the UI), example
 
 **Spin-off**:
-A new page someone made from another's, by its maker's yes: it is theirs, grows its own way and names the page it came
+A new page someone made from another's, where its maker lets others: it is theirs, grows its own way and names the page it came
 from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
 them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`). One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.

@@ -464,7 +464,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const m = await published(w, go);
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await other(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).status).toBe(403);
-    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: 'in' });
+    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: 'in', spins: true });
     expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
     // Hidden from Mine (D3), it leaves Mine alone: the Lounge keeps it, and its owner is told it is hidden.

@@ -4,6 +4,7 @@ import { verdictOf } from '../make/verdict.js';
 import { forApp, type MeterEnv } from '../make/meter.js';
 import { lookBeat, looksSilent } from '../beat/beat.js';
 import { landNext } from './bundle.js';
+import { opens } from './door.js';
 import { COVER_NAME, filesOf, putFront } from './covers.js';
 import { dropNext, nextHtml } from './next.js';
 import { recordGate } from './meta.js';
@@ -63,7 +64,7 @@ const viewKey = (): string => crypto.randomUUID().replace(/-/g, '');
  * passes, and one that did not pass stays out until a change of it does. Where nothing can play it, it goes as asked.
  */
 export async function wishLounge(env: ChecksEnv, page: string, now = Date.now()): Promise<{ lounge: 'in' } | { lounge: 'waits'; /** A person at tiffin opens it, as no browser of tiffin's could. */ person?: true } | { lounge: 'no'; says: string[] }> {
-  const db = env.DB!, into = async (): Promise<{ lounge: 'in' }> => { await db.prepare('UPDATE pages SET lounge_at = COALESCE(lounge_at, ?) WHERE id = ?').bind(now, page).run(); return { lounge: 'in' }; };
+  const db = env.DB!, into = async (): Promise<{ lounge: 'in' }> => { await db.batch([opens(db, page), db.prepare('UPDATE pages SET lounge_at = COALESCE(lounge_at, ?) WHERE id = ?').bind(now, page)]); return { lounge: 'in' }; };
   if (!env.CSIDE || !env.LOOKS) return into();
   // Written before it is read: a look that ends in between grants it.
   await db.prepare("UPDATE page_checks SET lounge = 1 WHERE page_id = ? AND (state IN ('waiting', 'stuck') OR next IS NOT NULL)").bind(page).run();
@@ -82,6 +83,7 @@ export async function wishLounge(env: ChecksEnv, page: string, now = Date.now())
 }
 /** The Lounge, where the page's maker asked for it: once, and never for a page gone since. */
 const grant = (db: D1Database, page: string, now: number) => db.batch([
+  opens(db, page, 'AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)'),
   db.prepare('UPDATE pages SET lounge_at = ?2 WHERE id = ?1 AND lounge_at IS NULL AND deleted_at IS NULL AND disabled_at IS NULL AND EXISTS (SELECT 1 FROM page_checks WHERE page_id = ?1 AND lounge = 1)').bind(page, now),
   db.prepare('UPDATE page_checks SET lounge = 0 WHERE page_id = ?').bind(page),
 ]);
