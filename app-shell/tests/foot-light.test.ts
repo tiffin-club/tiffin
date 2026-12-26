@@ -49,7 +49,7 @@ describe('the colour at the foot of a page', () => {
 describe('the marks at the foot', () => {
   it('follow the light there, and none of them the light at the top', () => {
     const rules = css.split('\n').filter((l) => /^:root\[data-light-(page|foot|more)\]/.test(l) && /\.(focus-(exit|more|say)|ask-bar|place|camera)/.test(l) && /color:/.test(l));
-    expect(rules.length).toBeGreaterThanOrEqual(6);
+    expect(rules.length).toBeGreaterThanOrEqual(4); expect(rules.join('\n')).toMatch(/focus-say/);
     for (const r of rules) expect(r).not.toMatch(/data-light-page/);
   });
   it('wear the glass of that light, the dark one over a dark foot under a light sky', () => {

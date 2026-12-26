@@ -365,9 +365,11 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), frame = current ? frames.current[current.id] : null; if (!app || !frame) return;
     const o = flat(frame), words = wordsOf(at, o.x, o.y);
-    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .focus-more')], place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight, its = `${current!.id} ${app.offsetWidth} ${tall}`;
+    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .focus-more')], place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
     // The line stands beside the ✕ and goes where it goes: one mark to the page's words.
     const beside = [...app.querySelectorAll<HTMLElement>('.focus-say, .focus-ask')], line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
+    // The mark alone has room where the line would not: what was found of one is not said of the other.
+    const its = `${current!.id} ${app.offsetWidth} ${tall} ${line ? 'line' : 'mark'}`;
     const lineEnd = Math.max(0, ...beside.filter((e) => e !== line).map((e) => e.offsetLeft + e.offsetWidth), line && bar ? line.offsetLeft + bar.offsetLeft + bar.offsetWidth : 0);
     const stand = (end: number): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.classList.contains('focus-exit') && end ? end - e.offsetLeft : e.offsetWidth, h: e.offsetHeight }));
     // Only where the page leaves the foot to it, or a last line that it can sit down under: never up among the page's words, nor on its buttons.

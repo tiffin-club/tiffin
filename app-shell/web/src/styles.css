@@ -253,22 +253,15 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-bar { min-width: 0; height: 48px; display: flex; align-items: center; border-radius: var(--r-l); color: #fff; font-size: var(--fs-2); line-height: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ask-bar:not([data-is='idle']) { padding: 0 4px; background: #161618; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .app[data-back] .ask-bar { flex: 1; padding: 0 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
-.app:not([data-back]) .ask-bar[data-is='idle']:not(:hover, :focus-within) .ask-on > * { opacity: var(--faint-mark); }
 @keyframes turn-in { from { opacity: 0; transform: translateY(12px); } }
 .ask-bar :is(button, a, p) { position: relative; isolation: isolate; min-width: 44px; height: 44px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: inherit; text-align: left; text-decoration: none; touch-action: manipulation; }
 .ask-bar :is(.ask-on, p) { flex: 1; min-width: 0; }
 .ask-bar span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
 .ask-bar .ask-way { flex: none; justify-content: center; padding: 0 12px; white-space: nowrap; }
 .ask-bar .ask-way svg { width: 18px; height: 18px; }
-/* Nothing said yet: over the work the AI's own mark in glass, with the words beside it until they have said something once. */
+/* Nothing said yet, the work set back: the mark of the AI the words go to, and what they would do. */
 .ask-bar[data-is='idle'] .ask-mark { width: 32px; height: 32px; display: grid; place-items: center; }
 .ask-bar[data-is='idle'] .ask-mark .ask-face svg { width: 18px; height: 18px; }
-.app:not([data-back]) .ask-bar[data-is='idle'] .ask-on { padding: 0 4px; }
-.app:not([data-back]) .ask-bar[data-is='idle'] .ask-on:has(span) { padding: 0 16px 0 4px; }
-.app:not([data-back]) .ask-bar[data-is='idle'] .ask-on > span:first-child { padding-left: 12px; }
-.app:not([data-back]) .ask-bar[data-is='idle'] .ask-on::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
-.app:not([data-back]) .ask-bar[data-is='idle'] .ask-on:has(span)::before { inset: 4px 0; }
-:root[data-light-foot] .app:not([data-back]) .ask-bar[data-is='idle'] { color: #1c1c1e; }
 .app[data-back] .ask-bar[data-is='idle'] span { color: var(--t2); font-size: var(--fs-4); font-weight: 400; white-space: nowrap; display: block; text-overflow: ellipsis; }
 /* tiffin's look at it, under what changed, or at the end of the line where nothing is said yet: broken where it has not been, full where it plays, open with a mark where something was found. */
 .ask-words { min-width: 0; display: grid; gap: 4px; font-style: normal; }
@@ -328,7 +321,6 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-face svg { width: 16px; height: 16px; }
 /* Over the work a letter stands on the ink of its place, whatever the app's look is. */
 .app:not([data-back]) .ask-bar .ask-face[data-letter] { background: rgba(255, 255, 255, .92); color: #1c1c1e; }
-:root[data-light-foot] .app:not([data-back]) .ask-bar[data-is='idle'] .ask-face[data-letter] { background: #1c1c1e; color: #fff; }
 .ask-face[data-letter] { background: var(--t1); color: var(--on-t1); font-size: var(--fs-1); font-style: normal; font-weight: 500; line-height: 1; }
 /*
  * The line, written in (AskLine.tsx): just where it stood, under the work set back, on tiffin's own ground. The marks of the foot give it
@@ -405,6 +397,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-line label[data-from] { position: relative; isolation: isolate; overflow: hidden; background: none; box-shadow: none; animation: goes-down 420ms var(--spring) backwards; }
 .saying-line label[data-from]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); animation: end-out 420ms var(--spring) backwards; }
 .saying-line label[data-from] > :not(.ask-face) { animation: fade 240ms var(--ease) backwards; }
+/* Opened to speak, the field is out of sight under what is heard, and does not come up on the way. */
+.saying form[data-hearing] label[data-from] > input { animation: none; }
 .ask-bar[data-from] { position: relative; isolation: isolate; animation: goes-down 420ms var(--spring) backwards; }
 .ask-bar[data-from]::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #161618; animation: end-in 420ms var(--spring) both; }
 .app[data-back] .ask-bar[data-from]::after { background: var(--card); }
@@ -479,7 +473,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
    opens, they stand over its foot, and only where nothing of its own is. */
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 74px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 6px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 60px); max-width: 480px; display: flex; flex-direction: column; color: #fff; pointer-events: none; transition: opacity 160ms var(--ease); }
 .place :is(button, a) { pointer-events: auto; }
-.app:not(:has(.focus-ask)) .place { left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); bottom: calc(var(--safe-bottom) + 20px); }
+.app:not(:has(.focus-ask, .focus-say)) .place { left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); bottom: calc(var(--safe-bottom) + 20px); }
 :root[data-light-foot] .place { color: #1c1c1e; }
 .app[data-back] .place { color: var(--t1); }
 .app:not([data-back]) .place { text-shadow: 0 1px 2px rgba(0, 0, 0, .56), 0 0 12px rgba(0, 0, 0, .4); }

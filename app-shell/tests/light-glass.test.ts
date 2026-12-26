@@ -71,8 +71,8 @@ describe('the app’s glass is one material that takes the page’s light', () =
   });
   it('is never inside something that rests see-through: there it has nothing to blur, and what plays is read through it', () => {
     const rests = [...css.matchAll(/^([^\n{}]*)\{ opacity: var\(--faint-mark\); \}/gm)].map((m) => m[1]!.trim());
-    expect(rests).toHaveLength(3);
-    for (const s of rests) expect(s).toMatch(/ svg$| \.ask-on > \*$/);
+    expect(rests).toHaveLength(2);
+    for (const s of rests) expect(s).toMatch(/ svg$/);
   });
   it('a notice stands over the two places, and they step back from under its glass while it does', () => {
     expect(css).toContain(':root:has(.notice:not([data-leaving])) .tabs { opacity: 0; }');

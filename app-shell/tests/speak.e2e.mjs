@@ -149,9 +149,11 @@ try {
   check(await viewer.app.getByRole('textbox', { name: /Ask Hermes/ }).isVisible(), 'refused, it says so and the words can be typed');
   check(viewer.errors.length === 0 && maker.errors.length === 0, 'nothing threw ' + viewer.errors.join('; '));
 
-  // The place with no agents (staging), its hearing set up all the same: none of it.
+  // The place with no agents (staging): the same mark, and it leads to the line to their own AIs, never to Hermes.
   const there = await person(staging.base), theirs = await there.put('Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
   check((await there.j('/api/hear')).ok === true, 'staging could hear');
   await there.play(theirs); await there.app.waitForTimeout(2000);
-  check((await there.stage())?.id === theirs && await there.mic.count() === 0, 'and has no microphone over the page it plays');
+  check((await there.stage())?.id === theirs && await there.mic.isVisible(), 'and has the one microphone over the page it plays');
+  await there.mic.click(); await there.app.locator('.saying').waitFor({ timeout: 6000 });
+  check(await there.app.evaluate(() => document.querySelector('.curtain').dataset.state === 'closed' && !document.querySelector('.st-talk')), 'which opens the line over it, and no curtain');
 } finally { await browser.close(); for (const d of servers) try { process.kill(-d.pid); } catch { /* gone */ } }

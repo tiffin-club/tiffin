@@ -13,8 +13,8 @@ try {
   const pictureUp = async (who) => { const id = (await who.stage())?.id; for (const f of who.app.frames()) if (id && f.url().includes(id)) { const w = await f.evaluate(() => { const i = document.querySelector('img[src$="front.jpg"]'); return i ? [i.complete && i.naturalWidth, document.querySelector('h1').textContent] : null; }).catch(() => null); if (w) return w; } return null; };
   const boats = await put(ana, 'Paper boats', pictured(work('Paper boats', '#F4EAD8', '#23405C')));
   check(/^pg_/.test(boats), 'a page of hers is up');
-  await ana.play(boats); const only = await until(() => ana.way(), 'the stage\'s way to say something');
-  check(only.is === 'Change it' && only.word === 'Change it' && only.h >= 44 && await ana.says() === null, 'over a page of hers, with no AI connected, the stage says it can be changed, and nothing else'); await ana.shot('1-playing');
+  await ana.play(boats); await ana.app.waitForTimeout(1200); check(await ana.onWork() === 0, 'a work that plays is watched: nothing to be said to it stands over it'); await ana.back(); const only = await until(() => ana.way(), 'the stage\'s way to say something');
+  check(/^Change it(\.|$)/.test(only.is) && only.word === 'Change it' && only.h >= 44 && await ana.says() === null, 'set back, with no AI connected, the stage says it can be changed, and nothing else: ' + JSON.stringify([only, await ana.says()])); await ana.shot('1-playing');
   // Said over the work itself: the line takes the keys in the same press, nothing covers what plays, and what was begun is there again.
   await ana.open(); check(await ana.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line takes the keys in the same press');
   const uncovered = await ana.app.evaluate(() => { const h = innerHeight, l = document.querySelector('.saying form').getBoundingClientRect(); return { top: Math.round(l.top / h * 100), curtain: document.querySelector('.curtain').dataset.state, ground: getComputedStyle(document.querySelector('.saying')).backgroundColor }; });
@@ -25,7 +25,7 @@ try {
   check(await ana.says() === 'Waiting for your AI' && await ana.app.getByRole('button', { name: 'Connect your AI' }).first().isVisible(), 'with no AI connected her words are kept, and it says what they wait for'); await ana.shot('2-kept');
   check((await ana.stage()).name === 'Paper boats', 'the page plays on under it');
   connect(ana); connect(ben);
-  await ana.play(boats); await until(async () => await ana.says() === 'Waiting for Claude', 'her words, still there, and whom they wait for'); await ana.shot('3-waits');
+  await ana.play(boats); await ana.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ana.onWork() === 0, 'come back to, a dot on the ⋯ tells of them, and nothing over the work'); await ana.back(); await until(async () => await ana.says() === 'Waiting for Claude', 'her words, still there, and whom they wait for'); await ana.shot('3-waits');
   await ana.past(); const give = ana.app.locator('.ask-hands a'); await give.waitFor({ timeout: 6000 });
   const href = decodeURIComponent(await give.getAttribute('href')); await ana.shot('4-hands');
   check(/^https:\/\/claude\.ai\/new\?q=Take ask ak_[a-z0-9]{12} from tiffin: "Make the sea warmer, like evening"$/.test(href), 'connected, it is one press from her words in that AI: ' + href);
@@ -50,7 +50,7 @@ try {
   // ---- Taken, under way, arrived.
   const id = /ak_[a-z0-9]{12}/.exec(href)[0];
   await ana.ai('take_ask', { id }); await until(async () => await ana.says() === 'Claude is on it', 'the stage saying who has it');
-  check(true, 'taken, the stage says whose AI is on it, and only then'); await ana.shot('5-taken');
+  check(true, 'taken, the stage says whose AI is on it, and only then'); await ana.shot('5-taken'); await ana.whole(); check(await ana.onWork() === 0, 'and she watches on, with nothing over the work'); await ana.shot('5-watched');
   await ana.ai('update_page', { id: boats, ask: id, html: pictured(work('Paper boats at dusk', '#C9603C', '#FFF1DC')), assets: (await front(work('Paper boats at dusk', '#C9603C', '#FFF1DC'))).assets, change_description: 'The sea at dusk' });
   await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the change on the stage');
   await until(async () => await ana.says() === 'The sea at dusk', 'the stage saying what changed');
@@ -92,6 +92,7 @@ try {
   await ana.say('Snow on the harbour, and quieter'); await ana.shot('8-theirs-said');
   const [snow] = (await ana.j(`/api/pages/${harbour}/asks`)).mine;
   await ana.ai('take_ask', { id: snow.id });
+  await ben.app.waitForTimeout(1200); check(await ben.onWork() === 0 && !(await ben.app.locator('.focus-more[data-news]').count()), 'who else is at it is no news over what he watches'); await ben.back();
   await until(async () => await ben.says() === 'Ana is making a spin-off', 'him seeing that she is at it', 25_000);
   check(!(await ben.app.locator('.app').textContent()).includes('Snow on the harbour'), 'he sees that she is making a spin-off, and not her words'); await ben.shot('1-beside');
   await ben.say('One lamp lit on the pier'); await ben.past(); await ben.shot('2-both');
@@ -136,11 +137,11 @@ try {
   await ana.app.goto(BASE + '/'); await ana.app.getByRole('button', { name: /^Actions for Night harbour/ }).first().click({ timeout: 8000 });
   await ana.app.getByRole('button', { name: 'Change it' }).click(); await until(async () => (await ana.stage())?.id === harbour, 'the work of that card'); await until(() => ana.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line taking the keys');
   check(true, 'a card\'s menu leads to the line over the work itself'); await ana.shot('15-from-menu'); await ana.app.keyboard.press('Escape'); await ana.over.waitFor({ state: 'detached' });
-  await ben.play(harbour); await until(() => ben.way(), 'the way to say something'); await ben.app.locator('body').press('/'); await until(() => ben.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line, by its key'); check(true, 'and the / key does, on a desk'); await ben.app.keyboard.press('Escape'); await ben.over.waitFor({ state: 'detached' });
+  await ben.play(harbour); await ben.app.waitForTimeout(1500); await ben.app.locator('body').press('/'); await until(() => ben.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line, by its key'); check(true, 'and the / key does, on a desk'); await ben.app.keyboard.press('Escape'); await ben.over.waitFor({ state: 'detached' });
 
   // ---- Said by someone who is not in yet: kept, and there with the work once they are.
   const cyCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), cy = await cyCtx.newPage(), as = (path, body) => cy.evaluate(async ([p, b]) => (await fetch(p, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) })).ok, [path, body]);
-  await cy.goto(`${BASE}/?p=${harbour}`); await cy.locator('.focus-ask button').first().click({ timeout: 12_000 }); await cy.getByRole('textbox', { name: /^Say what to change/ }).fill('Fog, at first light'); await cy.keyboard.press('Enter');
+  await cy.goto(`${BASE}/?p=${harbour}`); await cy.locator('.focus-more[data-on]').click({ timeout: 12_000 }); await cy.locator('.focus-ask button').first().click({ timeout: 12_000 }); await cy.getByRole('textbox', { name: /^Say what to change/ }).fill('Fog, at first light'); await cy.keyboard.press('Enter');
   await cy.getByRole('button', { name: 'Continue as a test person' }).waitFor({ timeout: 6000 }); check(true, 'signed out, their words lead to signing in');
   await as('/auth/test', {}); await as('/api/age', { year: 1990 }); await as('/api/join', {}); await cy.goto(BASE + '/');
   await cy.locator('.focus-ask').getByText('Waiting for your AI').first().waitFor({ timeout: 12_000 }); const fog = (await cy.evaluate(async (p) => (await fetch(p)).json(), `/api/pages/${harbour}/asks`)).mine; check(fog.length === 1 && fog[0].words === 'Fog, at first light', 'and are there with the work once they are in, not to be said again'); await cyCtx.close();

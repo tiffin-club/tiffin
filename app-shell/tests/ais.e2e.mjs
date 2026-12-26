@@ -17,9 +17,9 @@ try {
     join(p, ['c_2', 'c_3']); const who = `(SELECT id FROM people WHERE email = '${p.email}')`;
     sql(`INSERT INTO app_steps (person_id, app_id, origin, step, at) VALUES (${who}, 'c_3', '${BASE}', 'done', ${Date.now() + 1000}); INSERT INTO ask_waits (hash, person_id, app_id, made_at, until, seen_at) VALUES ('${p.name}-w', ${who}, 'c_2', ${Date.now()}, ${Date.now() + 3_600_000}, ${Date.now() + 600_000});`);
     sql(`DELETE FROM page_checks WHERE page_id = '${page}'; INSERT INTO page_checks (page_id, state, next_at, at, found) VALUES ('${page}', 'passed', 0, 0, '{\\"says\\":[],\\"codes\\":[\\"LEANS_LEFT\\",\\"WORD_BROKEN\\"]}');`);
-    await p.play(page); const one = await until(() => p.way(), 'the one the words go to');
-    check(one.is === 'Change it with Claude' && one.word === 'Change it' && !one.hears && one.w >= 44 && one.h >= 44, `${at}: the one that made the page, by its mark, and what it is for until they have said something: ${JSON.stringify(one)}`);
-    const boxes = await p.app.evaluate(() => [...document.querySelectorAll('.focus-exit, .focus-more, .focus-ask .ask-bar')].map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round((b.top + b.bottom) / 2)]; }).sort((a, b) => a[0] - b[0]));
+    await p.play(page); await p.app.waitForTimeout(1200); check(await p.onWork() === 0, `${at}: watched, nothing to be said to it stands over the work`); await p.back(); const one = await until(() => p.way(), 'the one the words go to');
+    check(one.is === 'Change it with Claude' && one.word === 'Change it with Claude' && !one.hears && one.w >= 44 && one.h >= 44, `${at}: the one that made the page, by its mark, and what it is for: ${JSON.stringify(one)}`);
+    const boxes = await p.app.evaluate(() => [...document.querySelectorAll('.focus-exit, .rail > :last-child, .focus-ask .ask-bar')].map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round((b.top + b.bottom) / 2)]; }).sort((a, b) => a[0] - b[0]));
     check(boxes.every(([l, r, y], i) => r <= (p.app.viewportSize().width) && (!i || l >= boxes[i - 1][1] - 1) && Math.abs(y - boxes[0][2]) <= 1), `${at}: in one row with the ✕ and the ⋯, none on another: ${JSON.stringify(boxes)}`); await p.shot('1-row');
 
     // tiffin's look at it, screen by screen: seen while it is on and once it is in, then gone; what was found stays one press away, and nothing waits for it.
@@ -71,6 +71,6 @@ try {
     await ana.app.keyboard.press('Escape'); await ana.over.waitFor({ state: 'detached' }); check(await tall() === size.height, 'and as they go');
     await ana.app.setViewportSize(size); await ana.app.waitForTimeout(200); check(await tall() === size.height && await ana.app.evaluate(() => !document.querySelector('.scene').style.height), 'gone, the stage is the window\'s again'); }
   // The line in the light look, over a light page.
-  const paper = await put(ana, 'Paper kites', work('Paper kites', '#F4EAD8', '#23405C')); await ana.app.emulateMedia({ colorScheme: 'light' }); await ana.play(paper); await until(() => ana.way(), 'them'); await ana.shot('9-light'); await ana.open(); await ana.shot('9-light-line');
+  const paper = await put(ana, 'Paper kites', work('Paper kites', '#F4EAD8', '#23405C')); await ana.app.emulateMedia({ colorScheme: 'light' }); await ana.play(paper); await ana.back(); await until(() => ana.way(), 'them'); await ana.shot('9-light'); await ana.open(); await ana.shot('9-light-line');
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw ' + [...ana.errors, ...ben.errors].join('; '));
 } finally { await done(); }

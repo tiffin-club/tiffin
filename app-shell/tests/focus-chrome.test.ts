@@ -84,7 +84,7 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   it('marks the app chrome-off in Focus unless something is told or the work is called back, and under the pause menu; in the reel while its rail is away', () => {
     expect(app).toMatch(/data-chrome=\{\(focus \? paused \|\| !around : reeling && !railUp\) && !more && !said && !sheetOf \? 'off' : undefined\}/);
     // Entering Focus tells what it is first; the 3 s timer takes it away (audit 2, P1-8). A link's arrival starts without it.
-    expect(app).toMatch(/useEffect\(\(\) => \{ setAround\(focus && lining\.length \? 'called' : focus && !came\.current \? 'told' : null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setAround\(\(a\) => \(focus && \(lining\.length \|\| a === 'called'\) \? 'called' : focus && !came\.current \? 'told' : null\)\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
