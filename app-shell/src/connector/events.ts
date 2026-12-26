@@ -6,7 +6,8 @@ import { appMay, sha, type Scope } from './oauth.js';
 /*
  * MCP Events, by webhook (developers.openai.com/apps-sdk/build/events): an app of a person's asks to hear what they say in
  * tiffin, and is called the moment they say it. It then takes the ask as any app does (take_ask), so being sent one is not
- * having taken it. One ask goes to one app: the one that asked last, or the next where that one cannot be reached.
+ * having taken it. One ask goes to one app: the one it was said to, and no other; or, said to none by name, the one that asked
+ * last, or the next where that one cannot be reached.
  *
  * An address is called over https alone, and never on through a redirect. Before anything of the person's is sent there, it
  * has answered a challenge signed with the key the app gave. Every call is signed so (Standard Webhooks), and is made only
@@ -14,7 +15,7 @@ import { appMay, sha, type Scope } from './oauth.js';
  */
 export const ASKED = 'ask.created';
 /** What take_ask needs, any one of them: who may take an ask may hear of it. */
-const NEED: Scope[] = ['pages:create', 'pages:edit'];
+export const NEED: readonly Scope[] = ['pages:create', 'pages:edit'];
 const EVENT = {
   name: ASKED, delivery: ['webhook'],
   description: 'The person said, over a work that plays in tiffin, what they want changed in it, and it waits for an AI of theirs. Take it with take_ask and its id, make it, and send the page as take_ask says: it comes up where they are watching.',
@@ -103,10 +104,10 @@ export async function events(env: Env, who: { person: string; app: string; scope
 const wayOf = async (env: Env, person: string, s: Sub): Promise<Way | null> => { const t = await open(env, person, purpose(s.id), s); return t ? JSON.parse(t) as Way : null; };
 
 /** What they just said, sent to an app of theirs that asked to hear it. Nothing is said to have it but one that answered. */
-export async function tellAsk(env: Env, person: string, ask: { id: string; as: string; words: string; at: number }, get: Get, nap: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<void> {
+export async function tellAsk(env: Env, person: string, ask: { id: string; as: string; words: string; at: number; for?: string }, get: Get, nap: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), /** Said to another since: an event of its own, so one that had it before hears of it too. */ again = false): Promise<void> {
   if (!eventsOn(env)) return;
-  const subs = (await env.DB.prepare('SELECT s.*, a.name AS app FROM event_subs s JOIN apps a ON a.id = s.app_id WHERE s.person_id = ? AND s.name = ? AND (s.until IS NULL OR s.until > ?) ORDER BY s.made_at DESC, s.id').bind(person, ASKED, Date.now()).all<Sub>()).results;
-  const id = ask.id.replace('ak_', 'evt_'), body = JSON.stringify({ eventId: id, name: ASKED, timestamp: new Date(ask.at).toISOString(), data: { ask: ask.id, page: ask.as, words: ask.words }, cursor: null });
+  const subs = (await env.DB.prepare('SELECT s.*, a.name AS app FROM event_subs s JOIN apps a ON a.id = s.app_id WHERE s.person_id = ?1 AND s.name = ?2 AND (s.until IS NULL OR s.until > ?3) AND (?4 IS NULL OR a.name = ?4) ORDER BY s.made_at DESC, s.id').bind(person, ASKED, Date.now(), ask.for ?? null).all<Sub>()).results;
+  const id = ask.id.replace('ak_', 'evt_') + (again ? '_' + Date.now().toString(36) : ''), body = JSON.stringify({ eventId: id, name: ASKED, timestamp: new Date(ask.at).toISOString(), data: { ask: ask.id, page: ask.as, words: ask.words }, cursor: null });
   const drop = (s: Sub): Promise<unknown> => env.DB.prepare('DELETE FROM event_subs WHERE id = ?').bind(s.id).run();
   for (const s of subs) {
     const may = await appMay(env.DB, person, s.app_id, NEED), way = may === 'may' ? await wayOf(env, person, s) : null;
@@ -115,12 +116,12 @@ export async function tellAsk(env: Env, person: string, ask: { id: string; as: s
     let left = false;
     for (const wait of TRIES) {
       if (wait) await nap(wait);
-      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting'").bind(ask.id).first())) return;
+      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND for_app IS ?").bind(ask.id, ask.for ?? null).first())) return;
       const r = await call(get, way, s.id, id, body);
       if (typeof r === 'string') continue;
       shut(r);
       if (r.status >= 200 && r.status < 300) {
-        await env.DB.batch([env.DB.prepare("UPDATE asks SET told_app = ?2, told_at = ?3 WHERE id = ?1 AND state = 'waiting'").bind(ask.id, s.app, Date.now()), env.DB.prepare('UPDATE event_subs SET missed = 0 WHERE id = ?').bind(s.id)]);
+        await env.DB.batch([env.DB.prepare("UPDATE asks SET told_app = ?2, told_at = ?3 WHERE id = ?1 AND state = 'waiting' AND for_app IS ?4").bind(ask.id, s.app, Date.now(), ask.for ?? null), env.DB.prepare('UPDATE event_subs SET missed = 0 WHERE id = ?').bind(s.id)]);
         return;
       }
       if (r.status === 410) { await drop(s); left = true; }

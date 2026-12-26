@@ -8,7 +8,7 @@ import { nameOf } from './madeby.js';
  * been heard from since is said to be that. DOM-free.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
+export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
   /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
@@ -41,7 +41,7 @@ const forOf = (ais: readonly string[]): string => (!ais.length ? 'your AI' : ais
 export function lineOf(a: Ask, ais: readonly string[] = [], now = Date.now()): string {
   const app = a.app ? nameOf(a.app) : 'Your AI';
   switch (a.state) {
-    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : `Waiting for ${forOf(ais)}`;
+    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : `Waiting for ${a.for ? nameOf(a.for) : forOf(ais)}`;
     case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;

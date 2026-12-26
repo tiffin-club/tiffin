@@ -50,12 +50,12 @@ async function world() {
     const rq = new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { cookie: 'tf_sess=cookie-of-Ana-123456', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return await ((await asks(rq.clone(), env, get, nap)) ?? (await pages(rq, env))!).json() as T;
   };
-  const say = async (words: string): Promise<Ask> => (await app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words })).ask;
+  const say = async (words: string, to?: string): Promise<Ask> => (await app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words, ...(to ? { to } : {}) })).ask;
   const mine = async (): Promise<Ask[]> => (await app<{ mine: Ask[] }>(`/api/pages/${page}/asks`)).mine;
   const hear = (url = URL_A, more: object = {}, secret = key(1), as = 'ChatGPT') => rpc('events/subscribe', { name: 'ask.created', arguments: {}, delivery: { mode: 'webhook', url, secret }, cursor: null, ...more }, as);
   /** The events alone, without the challenges. */
   const events = (): Got[] => got.filter((g) => g.body.eventId);
-  return { env, raw, db, rpc, ai, page, say, mine, hear, got, events, next, get };
+  return { env, raw, db, rpc, ai, app, page, say, mine, hear, got, events, next, get };
 }
 const signed = (g: Got, secret: string): string => 'v1,' + createHmac('sha256', Buffer.from(secret.slice(6), 'base64')).update(`${g.h.get('webhook-id')}.${g.h.get('webhook-timestamp')}.${g.raw}`).digest('base64');
 
@@ -198,5 +198,61 @@ describe('an ask reaches one AI', () => {
     // And a second chat of the same app reads what came first before its own goes up.
     expect((await w.ai('update_page', { id: w.page, ask: a.id, html: floorPage('<p>twice</p>'), change_description: 'Twice' })).content![0]!.text).toContain('the page moved on');
     expect((await w.mine())[0]).toMatchObject({ state: 'done', said: 'It snows' });
+  });
+});
+
+describe('an ask said to one AI by name', () => {
+  const said = (o: { content?: { text: string }[] }): string => o.content![0]!.text;
+
+  it('is sent to that one alone, even where another asked to hear last', async () => {
+    const w = await world(); await w.hear(URL_A, {}, key(1), 'Claude'); w.raw.prepare('UPDATE event_subs SET made_at = made_at - 1000').run(); await w.hear(URL_B, {}, key(2), 'ChatGPT');
+    const a = await w.say('Snow', 'Claude'); expect(a).toMatchObject({ state: 'waiting', for: 'Claude' });
+    expect(w.events().map((g) => g.url)).toEqual([URL_A]);
+    expect((await w.mine())[0]).toMatchObject({ for: 'Claude', told: { app: 'Claude' } });
+    // It cannot be reached: it waits for that one, and goes to no other.
+    w.next.set(URL_A, ['down', 'down', 'down']); await w.say('Rain', 'Claude');
+    expect(w.events().filter((g) => g.url === URL_B)).toHaveLength(0);
+    expect((await w.mine())[0]).not.toHaveProperty('told');
+  });
+
+  it('is listed to, taken by, answered by and refused by that one alone', async () => {
+    const w = await world(), a = await w.say('Snow', 'Claude'), html = floorPage('<p>snow</p>');
+    expect(said(await w.ai('take_ask', {}))).not.toContain(a.id); expect(said(await w.ai('my_tiffins', {}))).not.toContain(a.id);
+    expect(said(await w.ai('take_ask', {}, 'Claude'))).toContain(a.id); expect(said(await w.ai('my_tiffins', {}, 'Claude'))).toContain(a.id);
+    const no = await w.ai('take_ask', { id: a.id }); expect(no.isError).toBe(true); expect(said(no)).toContain('They said this to Claude');
+    expect((await w.ai('take_ask', { id: a.id, cannot: 'No' })).isError).toBe(true);
+    expect(said(await w.ai('update_page', { id: w.page, ask: a.id, html, change_description: 'Snow' }))).toContain('They said this to Claude');
+    // Its own change of the page, under no ask, is its own: it does not pass for what they asked of the other.
+    expect((await w.ai('update_page', { id: w.page, html, change_description: 'Bigger type' })).isError).toBeFalsy();
+    expect((await w.mine())[0]).toMatchObject({ state: 'waiting', for: 'Claude' });
+    expect((await w.ai('take_ask', { id: a.id }, 'Claude')).isError).toBeFalsy();
+    expect((await w.ai('update_page', { id: w.page, ask: a.id, html: floorPage('<p>more snow</p>'), change_description: 'It snows' }, 'Claude')).isError).toBeFalsy();
+    expect((await w.mine())[0]).toMatchObject({ state: 'done', app: 'Claude', said: 'It snows' });
+  });
+
+  it('is said only to one they have connected and that is on', async () => {
+    const w = await world(), to = (name: unknown) => w.app<{ ask?: Ask; error?: string }>(`/api/pages/${w.page}/asks`, { words: 'Snow', to: name });
+    expect(await to('Grok')).toEqual({ error: 'NOT_CONNECTED' }); expect(await to(7)).toEqual({ error: 'NOT_CONNECTED' });
+    await switchApp(w.db, 'Ana', 'Claude', 'off'); expect(await to('Claude')).toEqual({ error: 'NOT_CONNECTED' });
+    // One that may only read could never make it.
+    w.raw.prepare("UPDATE app_tokens SET scope = 'comments' WHERE app_id = 'c_2'").run(); expect(await to('ChatGPT')).toEqual({ error: 'NOT_CONNECTED' });
+    expect(await w.mine()).toEqual([]);
+  });
+
+  it('is said to another instead while the first has not taken it, or went quiet; what the first then sends does not end it', async () => {
+    const w = await world(); await w.hear(URL_B, {}, key(2), 'ChatGPT');
+    const a = await w.say('Snow', 'Claude'), to = (name?: string) => w.app<{ ask?: Ask; error?: string }>(`/api/asks/${a.id}/to`, name ? { to: name } : {});
+    expect(w.events()).toHaveLength(0);
+    expect(await to('Grok')).toEqual({ error: 'NOT_CONNECTED' });
+    expect((await to('ChatGPT')).ask).toMatchObject({ state: 'waiting', for: 'ChatGPT' }); expect(w.events().map((g) => g.url)).toEqual([URL_B]);
+    await w.ai('take_ask', { id: a.id });
+    // It is on it: it is let go first, or left to it.
+    expect(await to('Claude')).toEqual({ error: 'TAKEN' });
+    w.raw.prepare('UPDATE asks SET heard_at = ? WHERE id = ?').run(Date.now() - QUIET_MS - 1, a.id);
+    const back = (await to('Claude')).ask!; expect(back).toMatchObject({ state: 'waiting', for: 'Claude' }); for (const k of ['app', 'taken', 'heard', 'told']) expect(back).not.toHaveProperty(k);
+    expect(said(await w.ai('update_page', { id: w.page, ask: a.id, html: floorPage('<p>late</p>'), change_description: 'Late' }))).toContain('They said this to Claude');
+    // To none by name again: whichever comes for it.
+    expect((await to()).ask).not.toHaveProperty('for'); expect((await w.ai('take_ask', { id: a.id })).isError).toBeFalsy();
+    await w.app(`/api/asks/${a.id}/stop`, {}); expect(await to('Claude')).toEqual({ error: 'NOT_FOUND' });
   });
 });
