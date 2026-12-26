@@ -1,18 +1,18 @@
 # The line of a work
 
 Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.test.ts`): the column, `made_from` and `GET /api/pages/{id}/line`, as
-said under "What it answers". The picture of it in the app is still to come. The words are
+said under "What it answers", and drawn in the app from a page's Details (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`). The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
 A maker sees every version of a work and every work made from it as one picture, taps the one to go on from, and hands it to
 an agent. It is a way to point, not a place to edit: nothing on it is dragged, wired, trimmed or typed.
 
-![One line on a phone](qa/2026-12-25-spin-off-line/line-390x844.jpg)
+![A page's Details, its line, a place that waits, and the new work in it](qa/2026-12-26-line-in-the-app/phone.jpg)
 
 ## What the person does
 
-1. In a page's Details, **Changes** opens the line. It stands on the version playing now.
-2. A tap on a version, or a finger drawn along the line, shows that version large, with its own words on what changed. The way back to the original is drawn darker.
+1. A page's Details show its line small, once it has more than one step; a tap opens it. It stands on the version playing now.
+2. A tap on a version, or a finger drawn along the line, shows that version large, with its own words on what changed. The way back to the original is drawn in the accent.
 3. **Spin off from here** copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
 4. The mark beside it copies the Handle alone (`tiffin pg_x@3`), as each row of Changes does today.
 

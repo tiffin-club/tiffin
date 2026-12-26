@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DetailsView, FirstAndNow } from '../web/src/More.js';
-import type { PageVersion } from '../web/src/api.js';
+import { DetailsView } from '../web/src/More.js';
+import type { Line } from '../web/src/api.js';
 
 /* A page's Details (the upload pivot, D6): its owner sees views, people and the link; anyone else neither. */
 describe('Details', () => {
@@ -73,12 +73,14 @@ describe('Details of what a page sells and who is in it', () => {
   });
 });
 
-/* Its maker sees the page as it first was beside the page now (tests/first-look.test.ts keeps the pictures). */
-describe('first and now, in Details', () => {
-  const v = (version: number, picture?: string): PageVersion => ({ version, title: 'T', by: 'person', via: 'http', message: null, at: 0, files: 0, current: false, kept: false, ...(picture ? { picture } : {}) });
-  const show = (list: PageVersion[]): string => renderToStaticMarkup(createElement(FirstAndNow, { list }));
-  it('stand side by side once the page has changed and both have a picture', () => {
-    expect(show([v(3, '/now'), v(2), v(1, '/first')])).toMatch(/src="\/first".*First.*src="\/now".*Now/);
-    expect([show([v(1, '/now')]), show([v(2, '/now'), v(1)])]).toEqual(['', '']);
+/* docs/SPIN-OFF-LINE.md: the page as it first was, as it is now and what was made from it are one picture, whole a button. */
+describe('the line of a work, in Details', () => {
+  const step = (handle: string, col: number, row: number, made_from: string | null = null) => ({ page_id: handle.split('@')[0]!, version: 1, handle, title: 'T', at: 0, current: false, changed: null, picture: `/${handle}`, made_from, col, row });
+  const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null }, show = (nodes: Line['nodes']): string => renderToStaticMarkup(createElement(DetailsView, { d, line: { at: nodes[0]!.handle, nodes, more: 0 }, onLine: () => undefined }));
+  it('stands there once there is more than one step, with a way to each from what it was made from', () => {
+    const three = show([step('pg_a@1', 0, 0), step('pg_a@2', 1, 0), step('pg_b@1', 1, 1, 'pg_a@1')]);
+    expect(three).toMatch(/<button class="ln-row tap"[^>]*aria-label="The line of this work, 3 steps"/);
+    expect([three.match(/<path /g)!.length, three.match(/<img /g)!.length]).toEqual([2, 3]);
+    expect(show([step('pg_a@1', 0, 0)])).not.toContain('ln-row');
   });
 });
