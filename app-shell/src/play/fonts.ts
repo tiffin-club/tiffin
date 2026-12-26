@@ -7,16 +7,19 @@
  */
 export const FONT_DIR = '/assets/fonts/';
 
+/** `source`: the same typeface where it comes from, for a browser that has no tiffin to ask (googlefonts.ts fontsFromSource). */
 export const HOSTED_FONTS = [
-  { family: 'Pretendard', css: 'pretendard-1.3.9.css' },
-  { family: 'Newsreader', css: 'newsreader-5.3.1.css' },
-  { family: 'IBM Plex Mono', css: 'ibm-plex-mono-5.3.2.css' },
+  { family: 'Pretendard', css: 'pretendard-1.3.9.css', source: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css' },
+  { family: 'Newsreader', css: 'newsreader-5.3.1.css', source: 'https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&amp;display=swap' },
+  { family: 'IBM Plex Mono', css: 'ibm-plex-mono-5.3.2.css', source: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap' },
 ] as const;
 
+/** Whether a page names a hosted family. */
+export const names = (html: string, family: string): boolean => new RegExp(`\\b${family.replace(/ /g, '[ _+-]')}\\b`, 'i').test(html);
 /** The page with a stylesheet linked, in its head, for each hosted family it names. */
 export function withFonts(html: string): string {
   const links = HOSTED_FONTS
-    .filter((f) => new RegExp(`\\b${f.family.replace(/ /g, '[ _+-]')}\\b`, 'i').test(html) && !html.includes(FONT_DIR + f.css))
+    .filter((f) => names(html, f.family) && !html.includes(FONT_DIR + f.css))
     .map((f) => `<link rel="stylesheet" href="${FONT_DIR}${f.css}">`).join('');
   if (!links) return html;
   const head = html.match(/<head\b[^>]*>/i);
