@@ -175,6 +175,14 @@ describe('an ask reaches one AI', () => {
     await w.say('Rain'); expect(await of()).toBe('on');
   });
 
+  it('tells when each app last called, so that the one in use can be named first', async () => {
+    const w = await world(), of = async (name: string) => (await connected(w.db, 'Ana')).find((x) => x.name === name)!.at;
+    w.raw.prepare('UPDATE app_steps SET at = 1000').run(); expect(await of('ChatGPT')).toBe(1000);
+    // A key renewed by itself, or turned away, is no call.
+    w.raw.prepare("INSERT INTO app_steps (person_id, app_id, origin, step, at, n, note) SELECT person_id, app_id, origin, 'renewed', 9000, 1, '' FROM app_steps WHERE step = 'allowed'").run(); expect(await of('ChatGPT')).toBe(1000);
+    await w.ai('my_tiffins', {}); expect(Date.now() - (await of('ChatGPT'))!).toBeLessThan(5000);
+  });
+
   it('that one AI is making is not taken by another, till it has gone quiet; made, it is not made over', async () => {
     const w = await world(), a = await w.say('Snow'), html = floorPage('<p>snow</p>');
     await w.ai('take_ask', { id: a.id }, 'Claude');

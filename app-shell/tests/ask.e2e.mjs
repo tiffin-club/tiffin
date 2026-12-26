@@ -19,10 +19,17 @@ try {
   check((await ana.talk.textContent()).includes('Waiting for your AI') && await ana.app.getByRole('button', { name: 'Connect your AI' }).isVisible(), 'with no AI connected her words are kept, and it says what they wait for'); await ana.shot('2-kept');
   check((await ana.stage()).name === 'Paper boats', 'the page plays on under it');
   connect(ana); connect(ben);
-  await ana.play(boats); await until(async () => await ana.says() === 'Waiting for your AI', 'her words, still there'); await ana.shot('3-waits');
+  await ana.play(boats); await until(async () => await ana.says() === 'Waiting for Claude', 'her words, still there, and whom they wait for'); await ana.shot('3-waits');
   await ana.press(); const give = ana.app.locator('.ask-hands a'); await give.waitFor({ timeout: 6000 });
   const href = decodeURIComponent(await give.getAttribute('href')); await ana.shot('4-hands');
   check(/^https:\/\/claude\.ai\/new\?q=Take ask ak_[a-z0-9]{12} from tiffin: "Make the sea warmer, like evening"$/.test(href), 'connected, it is one press from her words in that AI: ' + href);
+
+  // ---- Another of hers, to whose chat tiffin knows no way: named all the same, and first, for it called last.
+  sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_3', 'Aside', '[]', 0); INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT 'her-aside', 'refresh', id, 'c_3', ${Date.now() + 3_600_000} FROM people WHERE email = '${ana.email}'; INSERT INTO app_steps (person_id, app_id, origin, step, at) SELECT id, 'c_3', '${BASE}', 'done', ${Date.now()} FROM people WHERE email = '${ana.email}'`);
+  await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await ana.talk.getByText('Waiting for Aside or Claude').waitFor({ timeout: 6000 });
+  const aside = ana.app.locator('.ask-hands > *').first(); check(await aside.textContent() === 'Copy for Aside' && (await aside.boundingBox()).height >= 44, 'the AIs of hers are named, the one she used last first'); await ana.shot('4-named');
+  await aside.click(); await ana.app.getByText('Copied. Paste it in Aside').waitFor(); check(await ana.app.evaluate(() => navigator.clipboard.readText()) === `Take ask ${/ak_[a-z0-9]{12}/.exec(href)[0]} from tiffin: "Make the sea warmer, like evening"`, 'one press, and her words are ready to be pasted there');
+  sql(`DELETE FROM app_tokens WHERE app_id = 'c_3'`);
 
   // ---- Another AI of hers that can be told by itself (tests/events.test.ts holds how; here, what the stage says of it).
   const her = `(SELECT id FROM people WHERE email = '${ana.email}')`, back = () => ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

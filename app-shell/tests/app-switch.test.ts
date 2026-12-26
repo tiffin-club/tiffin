@@ -32,7 +32,7 @@ describe('a person\'s switch on an app they connected', () => {
     const off = await w.A('POST', { name: 'Claude', on: false });
     expect(off.status).toBe(200);
     // Still linked, so its row stays in AI apps with its switch off (P0-4).
-    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'] }]);
+    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'], at: expect.any(Number) }]);
     expect(await w.call(TA)).toBe(401);
     expect((await w.A('POST', { name: 'Claude', on: true })).status).toBe(200);
     expect(await w.call(TA)).toBe(200);

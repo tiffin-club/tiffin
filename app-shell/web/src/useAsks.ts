@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type PageInfo } from './api.js';
+import { api, type AiApp, type PageInfo } from './api.js';
 import { allOf, isOpen, paceOf, type Ask, type AsksOn, type Sent, type Told } from './asking.js';
 
 /** The asks of the page on stage, asked after while it is there and the app is in sight; `again` reads them now. */
@@ -49,4 +49,16 @@ export function useTold(signedIn: boolean, here: (a: Ask) => boolean, onCame: (a
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, [signedIn, waits]);
   return { list, shown, again: read };
+}
+
+/** The AIs the person has connected: read where an ask waits for one, or is about to be said (`why`, not '' and new each time), and when they are back from connecting one. */
+export function useApps(why: string): AiApp[] | null {
+  const [apps, setApps] = useState<AiApp[] | null>(null);
+  useEffect(() => {
+    if (!why) return;
+    const read = (): void => { if (!document.hidden) void api.apps().then(setApps, () => undefined); };
+    read(); document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [why]);
+  return apps;
 }

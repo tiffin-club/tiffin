@@ -42,8 +42,8 @@ import { endless, lineOfMagazines, followedFirst, magazinesOf, todayFirst, workO
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
 import { AskList, AskSay, AskTalk, type Flip } from './AskTalk.js';
-import { allOf, cameOf, heldAsk, holdAsk, lineOf as askLine, nowOf, type Ask, type Told } from './asking.js';
-import { useAsks, useTold } from './useAsks.js';
+import { allOf, cameOf, handsOf, heldAsk, holdAsk, lineOf as askLine, nowOf, type Ask, type Told } from './asking.js';
+import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
 import { copySoon } from './copy-soon.js';
@@ -763,6 +763,7 @@ export function App(): JSX.Element {
     return !before ? null : { of: a.id, was, go: () => { setEarlier(was ? null : a.id); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : before); } };
   })();
   const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ms: 10_000, onTap: () => void openAsk(a) }));
+  const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending ? 'waits' : ''), ais = useMemo(() => (apps ? handsOf(apps).map((h) => h.name) : []), [apps]);
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
   useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
@@ -804,7 +805,7 @@ export function App(): JSX.Element {
     void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); });
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
-  const says = askPage && asks?.may ? <AskSay on={asks} news={newsOf} flip={askFlip} onOpen={askOver} onShow={(a) => void showTo(a, true)} /> : undefined;
+  const says = askPage && asks?.may ? <AskSay on={asks} ais={ais} news={newsOf} flip={askFlip} onOpen={askOver} onShow={(a) => void showTo(a, true)} /> : undefined;
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
@@ -1138,10 +1139,10 @@ export function App(): JSX.Element {
       {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} awake={talking} flip={askFlip} onSay={sayTo} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
+    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} apps={apps} flip={askFlip} onSay={sayTo} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
         onBack={cameLast?.made!.version && cameLast.page === page.id ? async (a, again) => { const at = await api.bringBack(page.id, { version: a.made!.version! - (again ? 0 : 1) }); if (at === null) { notify({ title: 'That did not go through' }); return false; } freshOn(page.id, at); return true; } : undefined}
         onConnect={() => { setOver(false); begin('home'); }} onCopied={(app) => notify({ title: `Copied. Paste it in ${app}` })} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
-        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={ais} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}

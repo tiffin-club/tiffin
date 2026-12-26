@@ -12,9 +12,13 @@ const none: AsksOn = { may: true, mine: [], beside: [], shown: [] };
 describe('an ask in one line', () => {
   it('names an app only once that app has it, and says when it has gone quiet', () => {
     expect(lineOf(ask())).toBe('Waiting for your AI');
+    // Whose turn it is, by name, where any is connected.
+    expect(lineOf(ask(), ['Aside'])).toBe('Waiting for Aside');
+    expect(lineOf(ask(), ['Aside', 'Claude'])).toBe('Waiting for Aside or Claude');
+    expect(lineOf(ask(), ['Aside', 'Claude', 'Grok'])).toBe('Waiting for Aside or 2 more');
     const taken = ask({ state: 'taken', app: 'Claude', taken: T, heard: T });
-    expect(lineOf(taken, T + 60_000)).toBe('Claude is on it');
-    expect(lineOf(taken, T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
+    expect(lineOf(taken, ['Aside'], T + 60_000)).toBe('Claude is on it');
+    expect(lineOf(taken, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
     expect(QUIET_MS).toBe(SERVERS);
   });
   it('says an app was sent it, which is not that it is on it, and hands it over again where that app does not take it', () => {
@@ -69,7 +73,12 @@ describe('shown to the maker of the work it was made from', () => {
 
 describe('handing it to an AI of theirs', () => {
   it('offers the apps they have connected and that are live, no other', () => {
-    expect(handsOf([{ name: 'Claude', live: true }, { name: 'ChatGPT', live: false }]).map((a) => a.id)).toEqual(['claude']);
+    expect(handsOf([{ name: 'Claude', live: true }, { name: 'ChatGPT', live: false }]).map((h) => h.name)).toEqual(['Claude']);
+  });
+  it('offers each of them, whether tiffin knows a way to its chat or not, the one that called last first', () => {
+    const apps = [{ name: 'Aside', live: true, at: 30 }, { name: 'Claude', live: true, at: 10 }, { name: 'Claude Code', live: true, at: 20 }, { name: 'Google', live: true, at: 40 }, { name: 'Grok', live: true }];
+    expect(handsOf(apps).map((h) => [h.name, h.link?.id])).toEqual([['Aside', undefined], ['Claude', 'claude'], ['Grok', 'grok']]);
+    expect(handTo(handsOf(apps)[0]!, [ask()])).toEqual({ open: null, copy: 'Take ask ak_000000000001 from tiffin: "Warmer"' });
   });
   it('offers to send all of them to ChatGPT where it can hear of them, and not once an app does', () => {
     const can = { name: 'ChatGPT', live: true, hears: 'can' as const };
