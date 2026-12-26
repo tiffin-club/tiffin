@@ -1089,7 +1089,10 @@ body[data-player-full] { overflow: hidden; }
 .linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
 .pf-seg button[aria-selected='true'] { background: var(--t1); color: var(--on-t1); }
 /* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. */
-.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: var(--raised); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
+.paste > .mcp { margin: 0 0 12px; padding: 12px 0 8px; border-radius: var(--r-l); background: var(--raised); }
+.paste > .mcp .mcp-row { margin: 0; }
+.paste > .mcp .mcp-said { bottom: 8px; background: var(--raised); }
+.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: transparent; box-shadow: inset 0 0 0 1px var(--track); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
 .pair:active { transform: scale(.98); }
 .pair > svg { flex: none; }
 .pair-name { flex: 1; min-width: 0; }

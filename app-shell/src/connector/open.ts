@@ -70,7 +70,7 @@ export function openFrame(request: Request, origin: string): Response | null {
   const path = new URL(request.url).pathname;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (path === OPEN_PATH) return new Response(request.method === 'HEAD' ? null : openText(origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
-  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : skillText(origin), { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
+  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : skillText(origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
   // An MCP client's GET asks for an event stream, and is answered 405 as before (src/connector/mcp.ts); what asks for a page is a reader.
   const accept = request.headers.get('accept') ?? '';
   if (path === '/mcp' && accept.includes('text/html') && !accept.includes('text/event-stream')) return new Response(null, { status: 302, headers: { location: origin + OPEN_PATH, vary: 'Accept', 'cache-control': 'no-store' } });

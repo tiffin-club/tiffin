@@ -51,8 +51,10 @@ describe('a code for an agent', () => {
     expect(c.expires_at - Date.now()).toBeLessThanOrEqual(300_000);
     expect(c.prompt).toContain(`${O}/mcp/skill`);
     expect(c.prompt).toContain(c.code);
+    // One that can send nothing cannot read the page either: the line itself has it say where to connect it.
+    expect(c.prompt).toContain(`only tell me to tap your icon at ${O}/?agents.`);
     const ko = (await (await w.go('/api/connectors/pair', 'POST', w.as('A', { 'accept-language': 'ko-KR,ko;q=0.9' }))).json()) as { prompt: string };
-    expect(ko.prompt).toMatch(/페어링 코드: \S{14}$/);
+    expect(ko.prompt).toMatch(/\/\?agents 에서[^]*페어링 코드: \S{14}$/);
   });
   it('is kept only as its hash, and so is every token it buys', async () => {
     const w = await world(), c = await w.code(), t = (await (await w.swap(c, 'Pickle')).json()) as Pair;

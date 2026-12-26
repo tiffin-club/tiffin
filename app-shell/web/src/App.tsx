@@ -107,6 +107,9 @@ const LINK = 'hermes-link';
   const link = query.get('link');
   if (link && /^lk_[A-Za-z0-9_-]{16,40}$/.test(link)) { sessionStorage.setItem(LINK, JSON.stringify({ link, until: Date.now() + 600_000 })); history.replaceState(null, '', '/'); }
 }
+/** Sent here to connect an agent, as an agent that cannot take a pairing line sends its person (src/connector/pair.ts): the curtain opens on it. */
+const toAgents = query.has('agents');
+if (toAgents) history.replaceState(null, '', '/');
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Back from Google Workspace: what the person is told, once. */
@@ -202,7 +205,7 @@ export function App(): JSX.Element {
   useEffect(() => { setSigs((g) => foldSigs(g, Object.values(sigsOfDevice(read, seen)))); }, [read, seen]);
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
   const [profile, setProfile] = useState<boolean | 'hermes'>(false);
-  const [curtain, setCurtain] = useState<CurtainState>('closed');
+  const [curtain, setCurtain] = useState<CurtainState>(toAgents ? 'open' : 'closed');
   /** It came down over the page in Focus, to change it; anything else that opens it is about connecting. */
   const [over, setOver] = useState(false), mayTalkNow = useRef(false), sayNow = useRef<() => void>(() => undefined);
   useViewportHeal();

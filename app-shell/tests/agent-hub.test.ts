@@ -16,8 +16,10 @@ describe('the agent hub', () => {
     vi.stubGlobal('location', { origin: 'https://staging.tiffin.club' });
     const html = renderToStaticMarkup(createElement(Linkup));
     expect(html).toMatch(/role="tab" aria-selected="true">Chat</);
-    expect(html).toContain('Paste to any agent<small>Add · Edit · Comment</small>');
+    expect(html).toContain('Any other agent<small>Add · Edit · Comment</small>');
     expect(html).not.toContain('pair-line');
+    // The apps that sign their person in with a tap come first.
+    expect(html.indexOf('mcp-row')).toBeLessThan(html.indexOf('class="tap pair"'));
   });
   it('says what the server gives, no more and no less', () => expect(PAIRS).toEqual([...PAIRED]));
   it('gives Cursor the address, and Claude Desktop a program that carries it; no key in either', () => {
