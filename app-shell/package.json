@@ -31,6 +31,7 @@
     "e2e:paste": "vite build && node tests/paste-agent.e2e.mjs",
     "e2e:profile": "vite build && node tests/profile.e2e.mjs",
     "e2e:remix": "vite build && node tests/remix-ask.e2e.mjs",
+    "e2e:player": "vite build && node tests/player.e2e.mjs",
     "e2e:lounge": "vite build && node tests/lounge-feed.e2e.mjs && node tests/lounge-heavy.e2e.mjs",
     "e2e:face": "vite build && node tests/face.e2e.mjs",
     "e2e:keyboard": "vite build && node tests/keyboard.e2e.mjs",

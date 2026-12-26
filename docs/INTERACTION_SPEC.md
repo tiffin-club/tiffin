@@ -116,6 +116,20 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
 - Known limit: while the app turns on a claimed element, the page still hears its own `pointermove` for that drag. A
   sandboxed page's events cannot be taken back.
 
+### 1.0 The player over a page
+
+A clip a page opens plays in a curtain that comes down from the top, and the page steps down under it, still in use (`Player.tsx`).
+
+- **A still press on the page closes the curtain** (owner 2026-12-26), upward, the page rising with it as one piece, and does nothing else:
+  the page is told the press was called off (the bridge's `under`). A drag, a scroll and a long press are the page's. A pull up on the
+  curtain's foot, Escape and the system back close it too. What is the app's own around the page (the rail, `✕`, the header) keeps its press.
+- **The small window** comes out of the edge the curtain went through and plays on. A tap grows it back, two turn it wide, a carry takes
+  it to a corner. `✕` at its top right ends it: nothing else does.
+- **Slid to a side it is tucked away there**, playing on with its sound: 28 px of it stay in sight with the way back drawn on them. A press
+  or a pull brings it out. Its keys: Enter, `W`, and `←` `→` to tuck it at a side.
+
+Held by `tests/player-mini.test.ts`, `tests/under.test.ts` and `tests/player.e2e.mjs`.
+
 ### 1.1 Escape
 
 One Escape closes one thing, the topmost, and what is under it stays as it was (owner 12-23). The system's back does the same,
@@ -123,7 +137,7 @@ and so does the thing's own button. The topmost first:
 
 | On top | Escape leads to |
 | --- | --- |
-| A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape. |
+| A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
 | The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
 | What a page asks of the phone (`PhoneAsk.tsx`) | The page still playing in Focus, with a no. |
 | The curtain | What it came down over. |

@@ -643,6 +643,41 @@
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
   }, true);
+  // The app's player curtain is down over the page ({tiffin:'under', on}, web/src/Player.tsx; owner 12-26): a still press on the page
+  // closes it and presses nothing here. The page has had the finger come down, so it is told that press was called off; a drag, a
+  // scroll and a long press are the page's as ever. Heard before the page's own listeners, and before the tap below.
+  var below = false, lifts = false, ux = 0, uy = 0, ut = -1;
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "under") below = e.data.on === true;
+  });
+  addEventListener("pointerdown", function(e) {
+    lifts = false;
+    ut = below && focused && e.isPrimary ? e.timeStamp : -1;
+    ux = e.clientX;
+    uy = e.clientY;
+  }, true);
+  addEventListener("pointercancel", function() { ut = -1; }, true);
+  addEventListener("pointerup", function(e) {
+    if (ut < 0 || !e.isPrimary || e.isTrusted === false) return;
+    lifts = e.timeStamp - ut < 500 && Math.abs(e.clientX - ux) <= 10 && Math.abs(e.clientY - uy) <= 10;
+    ut = -1;
+    if (!lifts) return;
+    e.stopImmediatePropagation();
+    say({ tiffin: "under" });
+    e.target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true }));
+  }, true);
+  addEventListener("touchend", function(e) {
+    if (!lifts || e.isTrusted === false) return;
+    e.stopImmediatePropagation();
+    if (e.cancelable) { e.preventDefault(); lifts = false; }
+    e.target.dispatchEvent(new TouchEvent("touchcancel", { bubbles: true, changedTouches: Array.prototype.slice.call(e.changedTouches) }));
+  }, { passive: false, capture: true });
+  addEventListener("click", function(e) {
+    if (!lifts || e.isTrusted === false) return;
+    lifts = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
   // A short still press (under 300 ms, within 10 px), finger or mouse: in Focus the app brings its rail and ✕ for it (owner
   // 12-21: hidden in Focus until a short tap). A drag, a stroke or a long press is not one. The page has had it too.
   var tx = 0, ty = 0, tt = -1;
