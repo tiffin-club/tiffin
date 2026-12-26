@@ -66,8 +66,8 @@ describe('a private page, opened in the chat that made it', () => {
     const init = await w.call(me, 'initialize', { protocolVersion: '2025-06-18' });
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
-    // The page's two, the Lounge row's two, and the five addresses they had before, still read.
-    expect(listed).toHaveLength(9);
+    // The page's two, the Lounge row's two, and the nine addresses they had before, still read.
+    expect(listed).toHaveLength(13);
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;
     expect(uri).toMatch(/^ui:\/\/tiffin\/page-v\d+\.html$/);
@@ -226,7 +226,7 @@ const published = (page: string) => ({ jsonrpc: '2.0', method: 'ui/notifications
 const OPENED = { title: 'Marble Grand Prix', url: `${ORIGIN}/?p=pg_1`, html: '<!doctype html><p>Marble</p>', data: { n: 1 }, mine: {}, stamp: 'a1.100', version: 1 };
 
 describe('the card as Claude renders it', () => {
-  const card = async (): Promise<string> => { const w = world(), me = await w.connected(); return ((await w.call(me, 'resources/read', { uri: 'ui://tiffin/page-app-v2.html' })).result!.contents as { text: string }[])[0]!.text; };
+  const card = async (): Promise<string> => { const w = world(), me = await w.connected(); return ((await w.call(me, 'resources/read', { uri: 'ui://tiffin/page-app-v3.html' })).result!.contents as { text: string }[])[0]!.text; };
 
   it('does the handshake and opens the page publish_page made, through the host', async () => {
     const v = mountView(await card());
