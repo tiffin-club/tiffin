@@ -47,32 +47,31 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    laid out, that chapter marked.
 3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still muted and
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
-   header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel; the same tap,
-   a turn or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
+   header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work
+   or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
-4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. While the rail is away a faint `⋯`
-   stands just where the rail keeps its own and brings it, so a page that keeps its taps (a game, a wall of buttons) never hides it for good (owner 12-23). `✕` stays at the foot on the left, and the rail
-   on the right (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
-   Favorite, Details (Export, Stop link), Hide, Move to Mine (from the Lounge), Delete, or Report on someone else's page.
-   `✕` and the work's place are never over the page's own words: on a page that keeps no safe box they sit down together
-   under a last line that brushes them, or, with no room below, each stands up as far as it needs (12-22, `safe.ts` `footAt`; the bridge says where the words are, never what they say).
-   Beside `✕` stands the work's place (12-22, `Place.tsx`): its name, its tiffin, 16/40, and a button each way for the sweep at
-   the edge. Where a way leads into another tiffin, that tiffin's face is on the button. Its middle lays the tiffin out, with the
-   tiffins beside it along the foot (around it, from 600 px wide) when it plays from Mine. Nothing goes on by itself.
-   The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
-   They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
-   The page's controls are what it listens to a finger on, words or none (a stick, a pad, a dial).
+4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
+   `⋯` on the right, and between them the one line (`AskLine.tsx`): the mark of the AI the next words go to, or how the last ones stand.
+   Both stand clear of the page's words and controls (what it listens to a finger on, words or none): under a last line that brushes them, or, with no
+   room below, as far up as they need (`safe.ts` `footAt`; the bridge says where things are, never what they say). The line is over the work only where the
+   page leaves the foot to it (`footFree`); over any other, and over every game, it waits behind the `⋯`, where a dot tells of it (owner 12-26: it lay on a page's own buttons).
+   **Set back** (owner 12-26: panels lay on the work and on each other; `setback.ts`). `⋯`, or a still tap on the page's ground, sets the whole work back,
+   playing on, seen smaller and never laid out anew. What is the app's stands around it on tiffin's own ground, and nothing of it lies on the work or on another part:
+   the rail at its right (Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps Favorite, Details, Hide, Move to Mine, Delete, or Report),
+   the pause above it, the work's place under it (`Place.tsx`: its name, its tiffin, 16/40, and a button each way), and the line at the foot. There is no panel.
+   A press on the work, or Escape, gives it the whole screen again; a sweep along it turns to the next work, as the two buttons do.
+   **Say what to change** by pressing the line: it is written in where it stands, on the keys, the work set back above it and playing on. The other AIs, what can be said in
+   one press, and what was said before are in that line.
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
-   - Hands off it, `✕` and `⋯` stand where they stand over any work, one at each side of the foot, and go up that side clear of the game's
-     controls, on one line where both have to. Nothing of the app's stands on the top of the screen but the pause, once called.
+   - Hands off it, `✕` and `⋯` alone stand over it, one at each side of the foot, and go up that side clear of the game's
+     controls, on one line where both have to. Nothing of the app's stands on the top of the screen.
    - While a finger, a mouse's button or a key is down on it, and for 2 s after, they are gone and take no press: a second finger where they stood is the game's.
-   - `⋯`, or a tap at the game's top edge, brings the rail and the work's place, clear of its controls, and the pause. The first press or key on the game sends them away; no other tap or mouse on it brings them.
-     An Escape the game keeps for itself brings them too; one it does not opens the menu.
-   - What stands in the foot's row on another page (what may be said to the work) is the last row of the work's place here, never at the foot.
+   - `⋯`, or a tap at the game's top edge, sets it back. A press on it gives it the screen, and is not one in the game; a key played on does too.
+     An Escape the game keeps for itself sets it back; one it does not opens the menu.
    What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
-5. **Pause.** Escape, or the button at the top right that comes with the rail and `✕`, opens a menu over the work, as in a game (owner
+5. **Pause.** Escape, or the button at the top right that comes once the work is set back, opens a menu over the work, as in a game (owner
    12-23, `Pause.tsx`): Resume, Restart, Leave. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
    `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, Escape, the system back or a tap beside the words go on.
    A page that holds the mouse gives it back by Escape, and that Escape opens the menu too.
@@ -100,8 +99,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
 | **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it in the grid (owner 12-19). | The default. |
-| **A · The reel** (12-25) | **The app.** One work fills the screen and plays, muted and untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; the rail and the work's place on a tap. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
-| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. Only `⋯` and `✕` stay, at the top right, inside the insets. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
+| **A · The reel** (12-25) | **The app.** One work fills the screen and plays, muted and untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; on a tap the work stands back, with the rail and its place around it. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. `✕` and `⋯` stay at the two sides of the foot, and the line between them where the page leaves it room; the rest stands around the work once that is set back. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club: the person's own page, 12-22, and a work open to spin-offs, 12-26) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Words may be spoken: the microphone is tapped, what is heard stands in the line as it is said, and a rest sends it; `✕` drops it, `↑` sends it at once. Over someone else's work the first words make a spin-off, which comes up as the next page once it is drawn, the work itself one page back. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, `/`, or the microphone beside `✕`, which comes down listening. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
@@ -145,6 +144,7 @@ and so does the thing's own button. The topmost first:
 | --- | --- |
 | A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
 | The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The rail, the place and the line around a work set back | The work, over the whole screen again. |
 | The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |
 | The same line on tiffin's card in a chat (`src/connector/view.ts` `FOOT`) | The page playing in the card; the next Escape gives it back to the chat. |
 | What a page asks of the phone (`PhoneAsk.tsx`) | The page still playing in Focus, with a no. |
@@ -194,8 +194,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 
 - **Safe area**: the app's own marks honour `env(safe-area-inset-*)`. A page is not told to keep out of a box (owner 12-19):
   out of Focus it is a card below the header, looked at; in Focus it has the whole screen. `--tf-safe-*` is still told, for
-  pages that read it: in Focus the device's insets and the foot `✕` stands on; over a game the device's insets alone. The rail comes over the page and goes, so it takes
-  no width, there or away, and the page never moves for it (owner 12-25).
+  pages that read it: in Focus the device's insets and the foot `✕` stands on; over a game the device's insets alone. The rail stands beside the work set back, so it takes
+  no width of the page's: set back, a page is seen smaller, and is never laid out anew.
 - **No stray scrollbars**: containers `overflow-x: hidden`, flex children `min-width: 0`, empty strings and lists draw.
 - **Semantics**: actions are `<button>`, places are `<a>`, icon-only buttons have `aria-label`, focus shows with
   `:focus-visible` (never `outline: none` without a replacement), async changes speak through `aria-live="polite"`

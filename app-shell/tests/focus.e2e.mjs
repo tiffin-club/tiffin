@@ -46,13 +46,10 @@ const hand = async (ctx, p) => {
     await p.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail(`${at}a slow press on the card did not break through into Focus`));
   };
   const chromeOff = (at = '') => p.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail(`${at}the rail and ✕ stayed over the page in Focus`));
-  /** The mouse at the page's top edge brings the rail and ✕ in Focus, as a short tap there does; over a game its ⋯ does, once the hands are off it. */
-  const reveal = async () => {
-    if (await chrome() === 'off' && await p.evaluate(() => document.querySelector('.app').hasAttribute('data-game'))) { await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(300); return; }
-    for (let i = 0; i < 12 && await chrome() === 'off'; i++) { await p.mouse.move(150 + i * 7, 20); await p.mouse.move(160 + i * 7, 24); await p.waitForTimeout(550); }
-    await p.waitForTimeout(300);
-  };
-  return { touch, tap, sweep, focused, chrome, press, chromeOff, reveal };
+  /** The ⋯ sets the page back, with the rail and what else is the app's around it, once the hands are off a game; a press on the page gives it the screen again. */
+  const reveal = async () => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(500); };
+  const whole = async () => { if (await p.locator('.back-to').count()) await p.locator('.back-to').click(); await p.waitForTimeout(500); };
+  return { touch, tap, sweep, focused, chrome, press, chromeOff, reveal, whole };
 };
 const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 /** Where the app's marks of Focus stand: its rail, ✕ as drawn, and the page's place. */
@@ -61,33 +58,25 @@ const browser = await chromium.launch();
 try {
   await up();
   // 0. A heavy game (staging, 12-23): drawn while it still fetches, its first press is already the game's, and brings nothing of the
-  //    app's; and marks called again in the very moment they go are counted once more, and go.
+  //    app's; called back and let go, it has the screen again.
   {
     const c = await browser.newContext({ ...devices['iPhone 14'] }); await fixtures(c);
     await c.route(BASE + '/slow.png', async (r) => { await new Promise((ok) => setTimeout(ok, 9000)); await r.fulfill({ status: 404 }).catch(() => {}); });
     await c.route(new RegExp('^' + BASE + '/play/pg_steer(\\?.*)?$'), (r) => r.fulfill({ body: readFileSync(new URL('./fixtures/pages/steer.html', import.meta.url), 'utf8').replace('<head>', () => `<head><script>${BRIDGE}</script>`).replace('</body>', '<img src="/slow.png" alt=""></body>'), headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': SANDBOX } }));
-    await c.addInitScript(() => {
-      if (window !== top) return;
-      const later = window.setTimeout.bind(window);
-      window.setTimeout = (f, ms, ...a) => later(() => { f(...a); if (window.__again && (ms === 3000 || ms === 5000)) { window.__again = false; dispatchEvent(new MessageEvent('message', { data: { tiffin: 'tap', touch: false }, source: document.querySelector('.player-stage iframe').contentWindow })); } }, ms);
-    });
     const p = await c.newPage(), h = await hand(c, p);
     await p.goto(BASE + '/?p=pg_steer', { waitUntil: 'commit' });
     await p.waitForFunction(() => document.querySelector('.player-stage .wait')?.hasAttribute('data-gone'), null, { timeout: 12000 }).catch(() => fail('the heavy game never drew'));
     await p.waitForTimeout(300);
     // The first sends away what was said as it opened; the next would call it back, were the press not the game's.
     for (const n of [1, 2]) { await h.tap(195, 420); await p.waitForTimeout(500); if ((await h.chrome()) !== 'off') fail(`press ${n} on a game still fetching left the app's marks over it`); }
-    await h.reveal();
-    await p.evaluate(() => { window.__again = true; });
-    await p.waitForFunction(() => !window.__again, null, { timeout: 8000 }).catch(() => fail('the marks\' time never ran out'));
-    await h.chromeOff('called again as they went, ');
+    await h.reveal(); await h.whole(); await h.chromeOff('called back and let go, ');
     await c.close();
   }
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
   await fixtures(ctx);
   const app = await ctx.newPage();
   await app.goto(BASE + '/');
-  const { touch, tap, sweep, focused, chrome, press, chromeOff, reveal } = await hand(ctx, app);
+  const { touch, tap, sweep, focused, chrome, press, chromeOff, reveal, whole } = await hand(ctx, app);
   await app.locator(GRID).waitFor({ timeout: 10000 }).catch(() => fail('the Lounge does not open on a card playing its page in place'));
   const headerShown = () => app.evaluate(() => { const c = getComputedStyle(document.querySelector('.header')); return c.visibility !== 'hidden' && c.opacity !== '0'; });
   if (await focused()) fail('the app went into focus on its own');
@@ -155,7 +144,7 @@ try {
   const frame = app.locator(FOCUSED);
   if ((await frame.count()) !== 1 || !(await (await (await frame.elementHandle()).contentFrame()).evaluate(() => window.__same === 1))) fail('Focus loaded the page again instead of going on with the card\'s');
 
-  // 2. Entering shows the rail and ✕ once, and they go by themselves (owner 12-21); then the page has the whole screen, alone.
+  // 2. Entering says what it is once, and that goes by itself (owner 12-21); then the page has the whole screen, alone.
   if ((await chrome()) !== 'on') fail('entering Focus did not show the way out');
   await chromeOff();
   await app.waitForTimeout(400);
@@ -238,50 +227,16 @@ try {
   await tap(mid[0], 20); await app.waitForTimeout(500);
   if (!(await focused()) || await headerShown()) fail('a tap in focus brought the app back');
   if ((await chrome()) !== 'on') fail('the marks did not come back at the game\'s top edge');
-  // While they stand, they alone lie over the page, and the brake and the score are clear of each of them.
-  const over = (await covering()).filter((c) => !c.mark);
-  const marks = await marksOf(app), at = await inside.evaluate(() => Object.fromEntries([['brake', '#brake'], ['lap', '#hud b'], ['score', '#n']].map(([k, q]) => [k, document.querySelector(q).getBoundingClientRect().toJSON()])));
-  if (over.length) fail(`${over.length} places are covered by more than the rail, ✕, the pause and the page's place: ${over.slice(0, 4).map((c) => c.at)}`);
-  for (const [k, m] of Object.entries(marks)) { if (!m) fail(`no ${k} in focus`); for (const [c, r] of Object.entries(at)) if (hit(r, m)) fail(`the page's ${c} lies under the ${k}`); }
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f3-marks.png` });
-  // A pull down from lower on the page is the game's; one from its top edge leads out (spec §1).
-  await sweep([mid[0], mid[1] - 100], [mid[0], mid[1] + 250]);
-  await app.waitForTimeout(500);
-  if (!(await focused())) fail('a drag down on the game led out of focus');
-
-  // 3d. The pause menu, as in a game (owner 12-23): the button at the top right by touch, and Escape. The game stands whole, frame and
-  //     clock, hears no key, and goes on from there; Restart loads it from its start, still in Focus and still holding the keys.
-  await inside.evaluate(() => { window.__frames = 0; (function loop() { window.__frames++; requestAnimationFrame(loop); })(); });
-  const clock = () => inside.evaluate(() => [window.__frames, performance.now()]);
-  await tap(mid[0], 20); await app.waitForTimeout(500);
-  await app.getByRole('button', { name: 'Pause' }).tap();
-  const menu = app.locator('.pause'), chosen = () => menu.locator('button[data-at]').textContent();
-  await menu.waitFor({ timeout: 2000 }).catch(() => fail('the pause button did not open the menu'));
-  await app.waitForTimeout(300);
-  if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f3-pause.png` });
-  const c0 = await clock(), k0 = (await inside.evaluate(() => window.__keys)).length; await app.waitForTimeout(800); const c1 = await clock();
-  if (c0.join() !== c1.join()) fail(`the game went on under the menu: ${c0} then ${c1}`);
-  await app.keyboard.press('ArrowDown'); if ((await chosen()) !== 'Restart') fail('↓ in the menu chose ' + (await chosen()));
-  if ((await inside.evaluate(() => window.__keys)).length !== k0) fail('the game heard the menu\'s keys');
-  await app.keyboard.press('Escape'); await menu.waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the menu'));
-  await app.waitForTimeout(300); const c2 = await clock();
-  if (!(c2[0] > c1[0]) || c2[1] - c1[1] > 700) fail(`the game did not go on from where it stood: ${c1} then ${c2}`);
-  await steers('after the menu');
-  await app.keyboard.press('Escape'); await menu.waitFor({ timeout: 2000 }).catch(() => fail('Escape did not open the menu'));
-  await app.goBack(); await menu.waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('the system\'s back did not close the menu'));
-  if (!(await focused())) fail('back in the menu led out of Focus');
-  await app.keyboard.press('Escape'); await menu.getByRole('button', { name: 'Restart' }).tap();
-  await inside.waitForFunction(() => window.__same === undefined && window.__keys, null, { timeout: 8000 }).catch(() => fail('Restart did not load the game again'));
-  await app.waitForTimeout(800);
-  if (!(await focused()) || inFocus() !== 'pg_steer') fail('Restart led out of Focus');
-  if ((await safeBox()) !== safe) fail(`started again the page is told ${await safeBox()}, not ${safe}`);
-  await steers('started again');
-  // The load that Restart began hears the finger anew.
+  // While they stand the page is whole and none of them lies on it: it stands back, seen smaller, as large as it was to itself.
+  const marks = await marksOf(app), stood = await app.locator('.stage').boundingBox(), size = await inside.evaluate(() => [innerWidth, innerHeight]);
+  if (size.join() !== '390,844') fail('set back, the page was laid out anew: ' + size);
+  if (stood.x < 8 || stood.y < 8 || stood.width < 390 * .6) fail('the page set back is not whole: ' + JSON.stringify(stood));
+  for (const [k, m] of Object.entries(marks)) { if (!m) fail(`no ${k} in focus`); if (hit(stood, m)) fail(`the ${k} lies on the page set back`); }
   await inside.evaluate(() => { window.__heard = 0; for (const k of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'click']) addEventListener(k, () => { window.__heard++; }, { capture: true, passive: true }); });
 
   // 4. The close leads out, and the page goes back into its card and is told its box there again. The same drags are the app's now: up and
   //    down the Lounge, nothing sideways, and the game hears none of them.
-  await chromeOff(); await reveal();
+  await reveal();
   await app.locator('.focus-exit').click();
   await isOut('the close', 'pg_steer');
   if ((await safeBox()) !== boxInCard) fail(`back in its card the page is told ${await safeBox()}, not ${boxInCard}`);
@@ -317,7 +272,8 @@ try {
   // The card's next tap is its own again: that lift alone was kept from clicking.
   await tap(...mid); await app.waitForTimeout(300);
   if ((await next.evaluate(() => window.__clicks)) !== 1) fail('after a long press in, a tap in Focus does not click the page');
-  await leaves();
+  // It had no use for that tap: the page stands back, and has the screen again before the way out.
+  await whole(); await leaves();
   await isOut('Leave', 'pg_first');
   // The reel under Focus stands still: for a key pressed after a mouse led in from the card.
   await app.mouse.move(...mid); await app.mouse.down(); await app.waitForTimeout(1000); await app.mouse.up(); await app.waitForTimeout(500);
@@ -343,6 +299,9 @@ try {
   const deep = await (await app.locator(FOCUSED).elementHandle()).contentFrame();
   await deep.locator('body').click({ position: { x: 200, y: 300 } });
   if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('the page did not take the keys (the test is wrong)');
+  // It had no use for that click: it stands back, a press on it gives it the screen, and the keys are its own as before.
+  await app.waitForTimeout(500); await whole();
+  if (!(await app.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail('given the screen again, the page does not hold the keys');
   await leaves();
   await isOut('Leave, from Escape in the page', 'pg_first');
   if (await app.evaluate(() => document.activeElement?.tagName === 'IFRAME')) fail('out of Focus the page in its card still has the keys');
@@ -396,16 +355,17 @@ try {
       await h.press(w / 2, tall / 2, says);
     }
     await p.waitForFunction(() => document.querySelector('.focus-exit').hasAttribute('data-on'), null, { timeout: 10000 }).catch(() => fail(says + 'no Focus'));
+    await p.waitForTimeout(600); const f = await p.evaluate((q) => ({ page: document.querySelector(q).getBoundingClientRect().toJSON(), w: innerWidth, h: innerHeight }), FOCUSED);
+    await h.reveal();
     if (tab === 'Mine') await p.locator('.rail').getByRole('button', { name: /Lounge/ }).waitFor({ timeout: 5000 }).catch(() => fail(says + 'the page is not the person\'s own'));
-    await p.waitForTimeout(600);
-    if ((await h.chrome()) === 'off') await h.reveal();
     await shoot('focus');
-    const m = await marksOf(p), f = await p.evaluate((q) => ({ page: document.querySelector(q).getBoundingClientRect().toJSON(), w: innerWidth, h: innerHeight }), FOCUSED);
+    const m = await marksOf(p), stood = await p.locator('.stage').boundingBox();
     if (f.page.x !== 0 || f.page.y !== 0 || Math.round(f.page.width) !== f.w || Math.round(f.page.height) !== f.h) fail(`${says}in focus the page is ${JSON.stringify(f.page)}, not ${f.w}×${f.h}`);
     for (const [k, r] of Object.entries(m)) {
       if (!r) fail(`${says}no ${k} in focus`);
       if (r.left < 0 || r.top < 0 || r.right > f.w || r.bottom > f.h) fail(`${says}the ${k} is off the screen: ${JSON.stringify(r)}`);
       for (const [o, q] of Object.entries(m)) if (o > k && hit(r, q)) fail(`${says}the ${k} lies over the ${o}`);
+      if (hit(stood, r)) fail(`${says}the ${k} lies on the page set back: ${JSON.stringify([stood, r])}`);
     }
     await c.close();
   }

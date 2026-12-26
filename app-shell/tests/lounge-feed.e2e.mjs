@@ -115,9 +115,10 @@ async function run(W, H, look) {
   await tap(W / 2, H * .4); await sleep(500); await shot('5-rail');
   const rail = await app.evaluate(() => { const r = document.querySelector('.rail')?.getBoundingClientRect(), p = document.querySelector('.place')?.getBoundingClientRect(); return r && { in: r.top >= 0 && r.bottom <= innerHeight, edge: Math.round(innerWidth - r.right), place: Boolean(p), apart: !p || p.right <= r.left || p.bottom <= r.top || p.top >= r.bottom }; });
   if (!rail || !rail.in || rail.edge > 20 || !rail.place || !rail.apart) fail(`the reel's rail: ${JSON.stringify(rail)}`);
-  // Its icons stay white on its dark plate when the work under it is a light one.
-  const ink = await app.evaluate(() => { const r = document.documentElement, was = r.hasAttribute('data-light-page'); r.setAttribute('data-light-page', ''); const c = [...document.querySelectorAll('.rail button')].map((b) => getComputedStyle(b).color); r.toggleAttribute('data-light-page', was); return [...new Set(c)].join(); });
-  if (ink !== 'rgb(255, 255, 255)') fail(`the rail's icons are ${ink} on its dark plate`);
+  // The work stands back for them, and none of them lies on it.
+  await app.waitForFunction(() => document.querySelector('.stage').getAnimations().length === 0, null, { timeout: 4000 });
+  const apart = await app.evaluate(() => { const s = document.querySelector('.stage').getBoundingClientRect(); return s.left >= 8 && s.top >= 8 && [...document.querySelectorAll('.rail, .place')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= s.right || r.top >= s.bottom; }); });
+  if (!apart) fail('what is the app\'s lies on the work in the reel');
   await app.locator('.place-way[data-step="1"]').click(); await sleep(700);
   if ((await reel())?.id === second?.id || !(await reel())?.rail) fail(`the way on led to ${JSON.stringify(await reel())}`);
   await app.locator('.place-way[data-step="-1"]').click(); await sleep(700);

@@ -75,11 +75,8 @@ export function footAt(marks: readonly Rect[], words: readonly Rect[], height: n
 /** Whether the marks, each lifted by its `up`, are off every word. */
 export const footClear = (marks: readonly Rect[], up: readonly number[], words: readonly Rect[]): boolean => !marks.some((m, i) => lies({ ...m, y: m.y - (up[i] ?? 0) }, words));
 
-/** How much farther up what is said over the foot's row may stand. */
-export const TURN_UP_MAX = 160;
-
-/** How far up the rail may stand: it is tall, and what it is for is under the thumb. */
-export const RAIL_UP_MAX = 260;
+/** Whether the first of the marks, the row the line stands in, has the foot to itself where they all stand: not lifted over anything of the page's. */
+export const footFree = (marks: readonly Rect[], words: readonly Rect[], height: number): boolean => { const up = footAt(marks, words, height); return up[0]! <= 0 && footClear(marks.slice(0, 1), up, words); };
 
 /** A page's words as it told them (src/play/bridge.client.js `words`), in the screen's own pixels: `x`, `y` where its frame stands. */
 export const wordsOf = (at: unknown, x = 0, y = 0): Rect[] => (Array.isArray(at) ? at : []).slice(0, 300).flatMap((b) => {
@@ -90,22 +87,13 @@ export const wordsOf = (at: unknown, x = 0, y = 0): Rect[] => (Array.isArray(at)
 /** Whether a mark lies on any of these words. */
 export const lies = (m: Rect, words: readonly Rect[]): boolean => words.some((w) => w.w > 0 && w.h > 0 && w.x < m.x + m.w && w.x + w.w > m.x && w.y < m.y + m.h && w.y + w.h > m.y);
 
-/** Where the rail beside a page stands: up to where it lies on none of its words; where nowhere is free, in its place on a ground of its own (`over`). */
-export function railAt(rail: Rect, words: readonly Rect[]): { up: number; over: boolean } {
-  if (!lies(rail, words)) return { up: 0, over: false };
-  const up = footUp(rail, words, RAIL_UP_MAX);
-  return { up, over: up === 0 };
-}
+/** How far down its corner a lit mark may stand (PhoneAsk.tsx). */
+export const LIT_DOWN_MAX = 120;
 
-/** How far down its corner the pause button may stand. */
-export const PAUSE_DOWN_MAX = 120;
-
-/** Where the pause button stands: in the top right corner, or down to where it lies on none of the page's words (footUp, the other way up); where nowhere is free, in its corner, called (`over`). */
-export function pauseAt(pause: Rect, words: readonly Rect[]): { down: number; over: boolean } {
-  if (!lies(pause, words)) return { down: 0, over: false };
+/** How far down the top right corner a lit mark stands so that it lies on none of the page's words (footUp, the other way up); none where nowhere is free. */
+export function litDown(lit: Rect, words: readonly Rect[]): number {
   const flip = (r: Rect): Rect => ({ ...r, y: -r.y - r.h });
-  const down = footUp(flip(pause), words.map(flip), PAUSE_DOWN_MAX);
-  return { down, over: down === 0 };
+  return footUp(flip(lit), words.map(flip), LIT_DOWN_MAX);
 }
 
 /** The top of the screen, where no mark of the app stands over a game: its scores are there, and the device's own bar. */

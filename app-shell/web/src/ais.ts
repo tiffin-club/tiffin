@@ -24,13 +24,6 @@ export function aiFor(ais: readonly Ai[], apps: readonly App[], on: AsksOn | nul
   return ais.find((a) => a.name === last)?.name ?? [...ais].sort((a, b) => at(b) - at(a))[0]?.name ?? null;
 }
 
-/** The ones there is room for: `first`, those with something of this work, then the rest, in their own order; and how many more there are. */
-export function rowOf(ais: readonly Ai[], room: number, first: string | null): { row: Ai[]; more: number } {
-  if (ais.length <= room) return { row: [...ais], more: 0 };
-  const w = (a: Ai): number => (a.name === first ? 0 : a.has ? 1 : 2), in_ = [...ais].sort((a, b) => w(a) - w(b)).slice(0, room - 1);
-  return { row: ais.filter((a) => in_.includes(a)), more: ais.length - in_.length };
-}
-
 /** What a look found of a page, as a person would say it to be mended (src/page/checks.ts). */
 const FIXES: Record<string, string> = { LOOK: 'Fix what its check found', LEANS_LEFT: 'Fill the empty strip on the right', WORD_BROKEN: 'Mend the words cut in two', TEXT_WALL: 'Fewer words, more to see', POSTER: 'Give it a picture, and motion' };
 /** Three of them at most, said in one press; what is asked for already is not offered again. */

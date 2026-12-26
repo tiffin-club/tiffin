@@ -48,9 +48,11 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(block(':root[data-light-page] .focus-exit i')).toMatch(/color: #1c1c1e/);
   });
 
-  it('keeps the rail\'s icons white wherever the rail stands on its dark plate, a light work or not', () => {
-    const plate = css.match(/^(.*\.rail.*) \{[^}]*background: rgba\(22, 22, 24, \.68\);[^}]*\}$/m)?.[1];
-    expect(plate).toBe(":is(.rail[data-over], .app:not([data-focus]) .rail)");
-    expect(css).toContain(`:root[data-light-page] ${plate} :is(button, span) { color: #fff; }`);
+  it('has what stands around the work set back on tiffin\'s own ground, in the ink of the app\'s look: no plate, no glass, and never by the page\'s light', () => {
+    expect(block('.rail')).not.toMatch(/background|backdrop/);
+    expect(css).not.toMatch(/\.rail[^{}]*\{[^}]*background: (?:rgba|var)/);
+    expect(block('.app[data-back] .scene')).toMatch(/background: var\(--deep\)/);
+    expect(css).not.toMatch(/data-light-page\][^{]*\.(?:rail|saying)/);
+    expect(css).toMatch(/\.app\[data-back\] :is\(\.focus-exit, \.focus-pause, \.focus-say\) i \{ background: var\(--card\);[^}]*backdrop-filter: none; color: var\(--t1\); \}/);
   });
 });

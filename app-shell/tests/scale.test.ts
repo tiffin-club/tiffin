@@ -19,7 +19,8 @@ describe('the scale', () => {
   });
   it('has four corners', () => {
     expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(4);
-    expect(off(/border-radius:\s*([^;}]+)/g, (v) => !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
+    // The work set back is seen smaller: its corner is told in its own pixels (setback.ts).
+    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
   });
   it('spaces in steps of 4 px, or 1 to 2 px between lines that belong together', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });

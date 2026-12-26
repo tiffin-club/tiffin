@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, fixesOf, handAt, passTo, rowOf, turnOf, wayOf, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, fixesOf, handAt, passTo, turnOf, wayOf, type App } from '../web/src/ais.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
 
 /* The AIs at the foot of a work that plays (web/src/ais.ts): each state is one tiffin knows, and the one thing said over them. */
@@ -23,11 +23,6 @@ describe('who is at the foot of the work', () => {
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T })).toEqual([['Claude Code', 'on']]);
     expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T }, T + QUIET_MS + 1000)).toEqual([]);
     expect(has({ state: 'done', app: 'Claude' })).toEqual([]);
-  });
-  it('is the ones there is room for, with whom the words go to and those at it among them', () => {
-    const ais = aisOf(APPS, on({ mine: [ask({ state: 'taken', app: 'Aside', taken: T, heard: T })] }), T);
-    expect(rowOf(ais, 4, 'ChatGPT')).toEqual({ row: ais, more: 0 });
-    const r = rowOf(ais, 3, 'ChatGPT'); expect([r.row.map((a) => a.name), r.more]).toEqual([['ChatGPT', 'Aside'], 2]);
   });
 });
 
