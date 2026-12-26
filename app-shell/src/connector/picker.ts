@@ -1,4 +1,4 @@
-import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -22,13 +22,16 @@ import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
  *
  * A work with others in its line stands on them, as in the Lounge (docs/SPIN-OFF-LINE.md): a press there plays it with its line open.
  *
+ * What a person changes a work with stands at its foot (view.ts FOOT): on a page of theirs their AIs, what waits for their word and the
+ * page as it was; on someone else's that may be made into theirs, the one line, said in the chat.
+ *
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v7.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v8.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v8.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v9.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -89,7 +92,7 @@ html[data-playing] li .name,html[data-playing] li .maker,html[data-playing] li .
 html[data-playing] li .cover{width:54px;height:72px;border-radius:8px}
 html[data-playing] .play{border-radius:8px}
 html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-offset:2px}
-${LINE_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe,.deck i{transition:none}.under+.deck i{transform:none!important}}
+${LINE_CSS}${FOOT_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe,.deck i{transition:none}.under+.deck i{transform:none!important}}
 </style></head><body><main id="stage" hidden></main><div id="bar" hidden></div><ul id="row" aria-label="Works in the Lounge"></ul>
 <script>
 (function () {
@@ -153,7 +156,7 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function now() {
     var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
     return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge." + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they keep it in tiffin.'
+      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Keep on it there or in tiffin.'
         : works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say: it comes up where they are watching.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
       : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
   }
@@ -168,9 +171,10 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
     return now();
   }
 
-${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
+${STAGE}${FOOT}${LINE}  function own() { return !!(works[on] && works[on].mine); }
+  function open() { return !!(works[on] && works[on].template); }
   function load(of) { return own() ? mine(of) : anyones(of, works[on].url); }
-  function none() { page = null; frame = null; stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }
+  function none() { page = null; frame = null; footDraw(); stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }
   function shown(again) {
     var w = works[on], c;
     if (!own()) { if (page.line) title(w); if (spread === id && page.line) openLine(); spread = null; return; }
@@ -207,7 +211,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
     if (others) others.postMessage(1);
     // A page of theirs has no picture yet: the work before it plays until it is there.
     var still = cover(w, ''), last = w.mine && frame && document.getElementById('still'); still.id = 'still';
-    clearInterval(timer);
+    sayOut(); rest();
     if (spread !== w.page) spread = null;
     on = i; id = w.page; inside = true;
     root.setAttribute('data-playing', ''); stage.hidden = bar.hidden = false;
@@ -221,11 +225,12 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
   }
   function stop() {
     closeLine();
-    var was = on; on = -1; id = null; page = null; frame = null; said = null; inside = false; clearInterval(timer);
+    sayOut(); rest();
+    var from = on; on = -1; id = null; page = null; frame = null; said = null; inside = false;
     stage.replaceChildren(); bar.replaceChildren(); stage.hidden = bar.hidden = true;
     root.removeAttribute('data-playing');
     cards.forEach(function (c) { c.li.removeAttribute('aria-current'); });
-    if (cards[was]) { cards[was].li.scrollIntoView({ block: 'nearest', inline: 'nearest' }); cards[was].open.focus({ preventScroll: true }); }
+    if (cards[from]) { cards[from].li.scrollIntoView({ block: 'nearest', inline: 'nearest' }); cards[from].open.focus({ preventScroll: true }); }
     fit(); aware();
   }
   function back() { if (mode === 'fullscreen') room('inline'); stop(); }
@@ -244,7 +249,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
   }
   addEventListener('resize', function () { if (over) { lineMap(); lineAt(step); } });
   addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (sayKey(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (lineKey(e)) return;
     if (on >= 0) { if (e.key === 'Escape') { e.preventDefault(); back(); } else if (along(e.key)) { e.preventDefault(); cards[on].open.focus({ preventScroll: true }); } return; }
     var at = cards.findIndex(function (c) { return c.li.contains(document.activeElement); }), to = at < 0 ? null : cards[at + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)];
@@ -254,7 +259,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
     var m = e.data;
     if (!m || typeof m !== 'object') return;
     if (frame && e.source === frame.contentWindow) {
-      if (m.tiffin === 'key') { if (m.key === 'Escape') back(); else if (m.across === true) along(m.key); } else asks(m);
+      if (m.tiffin === 'key') { if (m.key === 'Escape') { if (form) sayOut(); else back(); } else if (m.across === true) along(m.key); } else asks(m);
       return;
     }
     if (e.source !== host) return;

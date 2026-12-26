@@ -40,7 +40,7 @@ export async function two(port) {
       return on;
     };
     const shot = async (n) => { if (process.env.SHOTS) { await app.waitForTimeout(700); await app.screenshot({ path: `${process.env.SHOTS}/${name}-${n}.png` }); } };
-    const play = async (id) => { await app.goto(`${BASE}/?p=${id}`); await until(async () => (await stage())?.id === id, `${id} on ${name}'s stage`); };
+    const play = async (id) => { await app.goto(`${BASE}/?p=${id}`); await until(async () => (await stage())?.id === id, `${id} on ${name}'s stage`); await until(() => app.evaluate(() => { const o = document.getElementById('opening'); return !o || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden'; }), 'the link\'s front lifted off it'); };
     /** What stands at the foot of the work, wherever it stands: beside the ✕, or in the work's place. */
     const foot = (f, arg) => app.evaluate(([src, x]) => { const on = [...document.querySelectorAll('.focus-ask, .place-says')].find((e) => { const c = getComputedStyle(e), p = e.closest('.place'); return c.display !== 'none' && c.visibility !== 'hidden' && !(p && getComputedStyle(p).opacity === '0'); }); return on ? new Function('on', 'x', `return (${src})(on, x)`)(on, x) : null; }, [f.toString(), arg]);
     /** What it says of asks; their AIs beside it, each as it is called, and what of it is drawn. */

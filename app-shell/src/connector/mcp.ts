@@ -30,7 +30,7 @@ import { appMay, bearer, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, loungeWord, pagesIn, patchData, publishPage, restoreData, revertPage, rowOf, updatePage, type Row } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { current, versionOf } from '../page/versions.js';
-import { linkKey } from '../page/link.js';
+import { linkKey, pressKey } from '../page/link.js';
 import { changesOf } from '../page/changes.js';
 import { FULL, dropPipe, hasRoom, keepAsked, setPipe, type PipeSaid } from '../page/pipe.js';
 import { DATA, LINK, sourceOf as pageSource, studyOf, versionSource } from '../page/source.js';
@@ -133,7 +133,7 @@ const besideSaid = async (db: D1Database, id: string): Promise<string> => {
 /** A page's look as page_status says it; nothing where none was asked. */
 const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
   if (!c) return '';
-  if (c.change && c.yours && c.state !== 'failed') return `\nIts last change waits for the person's word: they alone see it, in tiffin, until they press Keep there. The link plays the page as it was before it.${c.state === 'passed' ? '' : ' tiffin is still playing the change on phone, tablet and web screens: call page_status again in a minute for what they show.'}${c.says.length ? '\n' + c.says.map((x) => '- ' + x).join('\n') : ''}`;
+  if (c.change && c.yours && c.state !== 'failed') return `\nIts last change waits for the person's word: they alone see it until they press Keep, on its card or in tiffin. The link plays the page as it was before it.${c.state === 'passed' ? '' : ' tiffin is still playing the change on phone, tablet and web screens: call page_status again in a minute for what they show.'}${c.says.length ? '\n' + c.says.map((x) => '- ' + x).join('\n') : ''}`;
   if (c.change && c.state !== 'passed') {
     const say = c.says.length ? '\n' + c.says.map((x) => '- ' + x).join('\n') : '';
     return c.state === 'failed' ? `\nIts last change did not pass its check, so the page plays as it was before it. Fix the change (get_page_source reads it) and send it with update_page:${say}${c.devices ? '\n' + devicesSaid(c.devices) : ''}`
@@ -400,7 +400,7 @@ const TOOLS = [
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
-    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, read it with get_page_source if you do not have its html, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Where others can reach the page, the person alone sees the change until they press Keep in tiffin: say it is there for them to look at, never that it is up. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on: it replaces the page\'s earlier pipe, live at once. Leave keep out and the pipe it has goes on; keep {"off": true} lets go of it. A keep that is not valid is refused and changes nothing.',
+    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, read it with get_page_source if you do not have its html, send its whole html again (or an upload_id) with its id, instead of publishing another page. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; until it passes, the page keeps playing as it was. Where others can reach the page, the person alone sees the change until they press Keep, on its card or in tiffin: say it is there for them to look at, never that it is up. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on: it replaces the page\'s earlier pipe, live at once. Leave keep out and the pipe it has goes on; keep {"off": true} lets go of it. A keep that is not valid is refused and changes nothing.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
@@ -496,14 +496,14 @@ const TOOLS = [
   {
     name: 'open_page',
     description: 'The card\'s own: the page, to the person who made it.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, have: { type: 'string', maxLength: 60, description: 'The stamp of what the card shows, to be given the page only where it has changed.' } }, required: ['page'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, have: { type: 'string', maxLength: 60, description: 'The stamp of what the card shows, to be given the page only where it has changed.' }, was: { type: 'string', maxLength: 20, description: 'The page as it was, at this version.' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Open my page', readOnlyHint: true, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
   {
     name: 'page_action',
     description: 'The card\'s own: keeps what the person did on their page.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' }, lounge: { type: 'boolean', description: 'In place of set: false keeps it in Mine, true sends it to the Lounge' } }, required: ['page'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, set: { type: 'object' }, spins: { type: 'boolean', description: 'In place of set: whether others may make spin-offs of it' }, lounge: { type: 'boolean', description: 'In place of set: false keeps it in Mine, true sends it to the Lounge' }, keep: { type: 'string', maxLength: 20 }, undo: { type: 'string', maxLength: 20 }, ask: { type: 'string', maxLength: 2000 }, to: { type: 'string', maxLength: 120 }, press: { type: 'string', maxLength: 80, description: 'What the card was given for the person\'s own press. Nothing but the card has it.' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Keep what I did on my page', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
@@ -850,7 +850,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     // Of a change kept apart, its pipe comes with it as it takes the page's place (src/page/bundle.ts landNext).
     const piped = pipe && 'held' in out ? { said: '\nkeep: as you set it, once the change is up', keep: null } : await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
-    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? (out as { yours?: true }).yours ? `has your change, and they alone see it until they press Keep in tiffin: tell them it is there to look at, and not that it is up. Its link plays the change for them, signed in, and the page as it was for anyone else` : 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + outAgain(out) + await spinsSaid(env.DB!, out.id) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
+    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? (out as { yours?: true }).yours ? `has your change, and they alone see it until they press Keep, on its card or in tiffin: tell them it is there to look at, and not that it is up. Its link plays the change for them, signed in, and the page as it was for anyone else` : 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + outAgain(out) + await spinsSaid(env.DB!, out.id) + (piped?.said ?? '')) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -1256,9 +1256,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction({ ...env, DB: env.DB!, R2: env.R2 }, who.person, args.page, args, placeOf(env))) : null;
+          const chat = { app, origin }, link = { DB: env.DB!, R2: env.R2!, VAULT_SECRET: env.VAULT_SECRET }, at = env.R2 ? await (name === 'open_page' ? openPage(link, who.person, args.page, origin, placeOf(env), args.have, { chat, was: args.was }) : pageAction({ ...env, DB: env.DB!, R2: env.R2 }, who.person, args.page, args, placeOf(env), chat)) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
-          return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
+          // Beside the answer, where an app keeps what is for its view and not for its model (link.ts pressKey).
+          const press = name === 'open_page' ? await pressKey(link, String(args.page), who.person, app) : null;
+          return ok(m.id, { content: [{ type: 'text', text: 'error' in at ? 'That did not go through.' : name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at, ...(press ? { _meta: { 'tiffin/press': press } } : {}) });
         }
         if (name === 'start_page_upload' || name === 'append_page_chunk') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));

@@ -112,3 +112,23 @@ export async function filesAt(env: LinkEnv & { DB: D1Database }, page: { id: str
   const stamp = page.stamp !== undefined ? page.stamp : await filesStamp(env.DB, page.id);
   return `/play/${page.id}/${k ? `~${k}/` : ''}${stamp ? `~v${stamp}/` : ''}`;
 }
+
+/** How long a press on tiffin's card in a chat is taken for, after the card was given the page. */
+const PRESS_MS = 30 * 60_000;
+const pressSig = async (env: LinkEnv, page: string, person: string, app: string, until: number): Promise<string | null> => {
+  const h = await hmacOf(env);
+  return h && b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page}.press.${person}.${until}.${app}`)));
+};
+/**
+ * What tiffin's card in a chat sends back with what a page's owner presses there (src/connector/foot.ts): their yes to a change, or
+ * words to another of their AIs. A tool the card alone is to call is only asked to stay out of a model's reach, so this is what
+ * tells a press from a call: it is given beside the page, where an app keeps what is for its view and not for its model.
+ */
+export async function pressKey(env: LinkEnv, page: string, person: string, app: string, now = Date.now()): Promise<string | null> {
+  const until = now + PRESS_MS, sig = await pressSig(env, page, person, app, until);
+  return sig && `${until.toString(36)}.${sig}`;
+}
+export async function pressed(env: LinkEnv, page: string, person: string, app: string, key: unknown, now = Date.now()): Promise<boolean> {
+  const m = /^([0-9a-z]{1,12})\.([A-Za-z0-9_-]{43})$/.exec(typeof key === 'string' ? key : ''), until = m ? parseInt(m[1]!, 36) : 0;
+  return until > now && until <= now + PRESS_MS && same(m![2]!, await pressSig(env, page, person, app, until) ?? '');
+}

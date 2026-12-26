@@ -133,10 +133,10 @@ describe('the picker in the message', () => {
     const script = /<script>([\s\S]*)<\/script>/.exec((read as unknown as { text: string }).text)![1]!;
     for (const openai of [undefined, { toolOutput: null, theme: 'dark' }]) {
       const sent: string[] = [];
-      const row = { getBoundingClientRect: () => ({ height: 0 }), style: { setProperty: () => {} }, setAttribute: () => {} };
+      const row = { getBoundingClientRect: () => ({ height: 0 }), style: { setProperty: () => {} }, setAttribute: () => {}, append: () => {} };
       new Function('window', 'document', 'addEventListener', script)(
         { parent: { postMessage: (m: { method: string }) => sent.push(m.method) }, openai },
-        { getElementById: () => row, documentElement: row },
+        { getElementById: () => row, documentElement: row, createElement: () => ({ ...row }) },
         () => {},
       );
       expect(sent).toEqual(['ui/initialize']);
