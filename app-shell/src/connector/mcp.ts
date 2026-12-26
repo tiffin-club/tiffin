@@ -4,7 +4,7 @@ import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { findInLounge } from '../page/find.js';
-import { isExemplar, seenAt, studyLines } from './exemplars.js';
+import { STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { cameFrom } from '../page/line.js';
 import { openTo, remixPage } from '../page/remix.js';
@@ -262,7 +262,7 @@ const TOOLS = [
   },
   {
     name: 'find_in_lounge',
-    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, with why each clears the bar, what a finger does, what its motion carries and what it leaves to go past. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make.',
+    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, each in a picture (as it opens, and after a finger), with why it clears the bar, what a finger does, what its motion carries and what it leaves to go past. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What to look for, in a few words, such as "lamp shop 3d"; most works describe themselves in English. Leave it out for the newest' },
       category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
@@ -876,6 +876,12 @@ export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (pe
  */
 export const mayStill = (env: McpEnv): May => async (person, app, tool) => appMay(env.DB!, person, app, needOf(env, NEED, tool) ?? []);
 
+/** An exemplar's two kept frames, as a picture in an answer; none where they are not here. No browser runs. */
+async function framesOf(env: McpEnv, origin: string, page: string): Promise<{ type: 'image'; data: string; mimeType: string }[]> {
+  const r = await env.ASSETS?.fetch(new Request(origin + seenAt(page))).catch(() => null);
+  return r?.ok && /^image\//.test(r.headers.get('content-type') ?? '') ? [{ type: 'image', data: base64Of(new Uint8Array(await r.arrayBuffer())), mimeType: 'image/jpeg' }] : [];
+}
+
 /** The exemplar a tiffin address plays, where it is one of this host's; undefined for any other page. */
 const exemplarAt = (origin: string, url: unknown): ReturnType<typeof isExemplar> => {
   try { const u = new URL(String(url)); return u.origin === origin ? isExemplar(u.searchParams.get('p') ?? /^\/play\/(pg_\w+)/.exec(u.pathname)?.[1] ?? '') : undefined; } catch { return undefined; }
@@ -1045,13 +1051,15 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (category !== undefined && !isCategory(category)) return ok(m.id, text(`category is one of ${Object.keys(CATEGORIES).join(', ')}.`, true));
           const about = typeof args.about === 'string' ? args.about.slice(0, 200) : '';
           const { works, study } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
-          // For the agent, in tiffin's own words, beside the works it asked for (exemplars.ts); the person's row of covers is the works alone.
-          const looks = env.CSIDE ? ' look_at_page with its address shows two frames of it.' : '';
-          const toStudy = study.length ? `\n\nFor you, before you design a page: the works to study, the nearest and strongest first. Say to the person in a line or two what they do and which of it yours will match or go past.${looks}\n${study.map((x) => studyLines(x.exemplar, x.found)).join('\n')}` : '';
-          const structuredContent = { works, ...(study.length ? { study: study.map(({ exemplar: { page, why, touch, motion, media, past }, found }) => ({ page, url: found.url, title: found.title, why, touch, motion, media, past, frames: origin + seenAt(page) })) } : {}) };
-          if (!works.length) return ok(m.id, { ...(text((about.trim() || category ? 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.') + toStudy) as object), structuredContent });
+          // For the agent, in tiffin's own words and in pictures, beside the works it asked for (exemplars.ts): a work told and
+          // not seen was built from the words alone. The person's row of covers is the works alone.
+          const shots = await Promise.all(study.map((x) => framesOf(env, origin, x.exemplar.page))), seen = shots.every((x) => x.length > 0), next = seen ? STUDY_NEXT : STUDY_UNSEEN;
+          const studied = study.length ? [{ type: 'text', text: `For you, before you design a page: the works to study, the nearest and strongest first. ${next}` }, ...study.flatMap((x, i) => [{ type: 'text', text: studyLines(x.exemplar, x.found) }, ...shots[i]!])] : [];
+          const structuredContent = { works, ...(study.length ? { study: study.map(({ exemplar: { page, why, touch, motion, media, past }, found }) => ({ page, url: found.url, title: found.title, why, touch, motion, media, past, frames: origin + seenAt(page) })), ...(seen ? { study_pictures: STUDY_PICTURES } : {}), study_next: next } : {}) };
+          const found = (said: string): unknown => ({ content: [{ type: 'text', text: said }, ...studied], structuredContent });
+          if (!works.length) return ok(m.id, found(about.trim() || category ? 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.'));
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
-          return ok(m.id, { ...(text([QUOTED, ...lines].join('\n') + toStudy) as object), structuredContent });
+          return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
         if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot));
         if (name === 'copy_template') {
@@ -1240,10 +1248,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         if (studied && env.ASSETS) {
           // Asked by its own words, so it is the nearest there is wherever the Lounge still lists it.
           const { study } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, studied.fits.join(' '));
-          const here = study.find((x) => x.exemplar.page === studied.page), shot = here && await env.ASSETS.fetch(new Request(origin + seenAt(studied.page)));
-          if (here && shot?.ok && shot.headers.get('content-type')?.startsWith('image/')) return ok(m.id, { content: [
-            { type: 'text', text: `A work to study, on a phone: as it opens, and after a finger. To learn from, not to use as an asset.\n${studyLines(here.exemplar, here.found)}` },
-            { type: 'image', data: base64Of(new Uint8Array(await shot.arrayBuffer())), mimeType: 'image/jpeg' },
+          const here = study.find((x) => x.exemplar.page === studied.page), shot = here ? await framesOf(env, origin, studied.page) : [];
+          if (here && shot.length) return ok(m.id, { content: [
+            { type: 'text', text: `A work to study, on a phone: as it opens, and after a finger. To learn from, not to use as an asset.\n${studyLines(here.exemplar, here.found)}` }, ...shot,
           ] });
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
