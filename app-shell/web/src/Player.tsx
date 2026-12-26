@@ -159,6 +159,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     const root = document.documentElement;
     document.body.toggleAttribute('data-player', Boolean(media));
     document.body.toggleAttribute('data-player-open', up_);
+    document.body.toggleAttribute('data-player-lift', lifting);
     if (!up_) { root.style.setProperty('--player-h', '0px'); return; }
     const el = curtain.current; if (!el) return;
     // sideways full screen covers everything: the app stays where the curtain left it
@@ -166,7 +167,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     read();
     const ro = new ResizeObserver(read); ro.observe(el);
     return () => ro.disconnect();
-  }, [media, up_]);
+  }, [media, up_, lifting]);
   // The pages under it are told, each as it comes too ('ready', above): a still press on one is then the curtain's (the bridge's 'under').
   useEffect(() => { document.querySelectorAll<HTMLIFrameElement>('.app iframe').forEach((f) => f.contentWindow?.postMessage({ tiffin: 'under', on: up_ }, '*')); }, [up_]);
   // Out of Focus the works are the app's own buttons: a still press on one closes the curtain as well, and opens nothing.

@@ -118,7 +118,7 @@ describe('the curtain', () => {
     expect(player).not.toMatch(/pc-catch|pc-grip|pc-tab/);
   });
   it('closes upward, the app rising with it as one piece: the same time and ease', () => {
-    expect(css).toContain(`translate ${LIFT_MS}ms var(--ease); }`);
+    expect(css).toContain(`body[data-player-lift] .scene { transition: translate ${LIFT_MS}ms var(--ease) !important; }`);
     expect(css).toMatch(/--ease: cubic-bezier\(\.22, 1, \.36, 1\);/);
     expect(player).toMatch(/\{ translate: '0 -100%' \}\], \{ duration: LIFT_MS, easing: EASE, fill: 'forwards' \}/);
     expect(player).toMatch(/const EASE = 'cubic-bezier\(\.22, 1, \.36, 1\)'/);

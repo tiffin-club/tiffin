@@ -779,8 +779,9 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 [data-tuck='true'] > .pc-back { opacity: 1; }
 @keyframes pc-out { from { translate: 0 var(--out); } }
 body[data-player-open] .scene { translate: 0 var(--player-h, 0px); transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
-/* closing, the app rises with the curtain as one piece: the same time and ease (mini.ts LIFT_MS) */
-body[data-player]:not([data-player-open]) .scene { transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 360ms var(--ease); }
+body[data-player]:not([data-player-open]) .scene { transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
+/* closing, the app rises with the curtain as one piece: the same time and ease (mini.ts LIFT_MS), over the scene's own inline duration (App.tsx) */
+body[data-player-lift] .scene { transition: translate 360ms var(--ease) !important; }
 .pc-full { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; opacity: 0; transition: opacity 160ms var(--ease); }
 .pc-full[data-shown='true'] { opacity: 1; }
 .pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; background: #000; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }
