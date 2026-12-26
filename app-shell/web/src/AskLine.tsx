@@ -5,6 +5,7 @@ import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Loo
 import { Check, Close, Copy, Past, Screen, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
 import { nameOf } from './madeby.js';
+import { leaves, takesPlace } from './onebody.js';
 import { backCloses } from './opener.js';
 
 /*
@@ -103,7 +104,9 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
   page: string; title: string; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; to: string | null; /** Said before, and to be said again. */ words?: string;
   onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** To what was said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined; /** The change that waits for their word, taken back. */ onUndo?: () => void; onClose: () => void;
 }): JSX.Element {
-  const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [sending, setSending] = useState(false), foot = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [sending, setSending] = useState(false), foot = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), body = useRef<HTMLLabelElement>(null), going = useRef(false);
+  // It grows out of the bar, and the bar is what becomes of it.
+  useLayoutEffect(() => { const el = body.current, on = foot.current!.dataset; on.one = ''; if (!takesPlace(el)) delete on.one; return () => leaves(el, going.current); }, []);
   // Words that were put there and not touched are nobody's draft.
   const given = useRef(words); useEffect(() => { if (text.trim() && text !== given.current) drafts.set(page, text); else drafts.delete(page); }, [text, page]);
   // On the keys, as the comments' field stands (keyboard.ts lift). Where the window itself shrinks to them (a Home Screen app), the work
@@ -131,7 +134,7 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
   const called = calledIn(text, ais), turnTo = (name: string, rest: string): void => { setText(rest); onTo(name); field.current?.focus({ preventScroll: true }); };
   const say = async (w: string): Promise<void> => {
     if (!w.trim() || sending) return;
-    setSending(true); const ok = await onSay(w.trim(), to); setSending(false);
+    setSending(true); going.current = true; const ok = await onSay(w.trim(), to); setSending(false); going.current = false;
     if (ok && w === text) drafts.delete(page);
   };
   const pass = passTo(on, to), ai = ais.find((a) => a.name === to), noticed = ai?.noticed, chips = offers(on, ai, text.trim()), who = to && nameOf(to);
@@ -148,7 +151,7 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
       </div>}
       <div className="saying-line">
         <button className="saying-close tap" type="button" aria-label="Back to the work" onClick={onClose}><i><Close /></i></button>
-        <label>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={500} onChange={(e) => { const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
+        <label ref={body}>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={500} onChange={(e) => { const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
           {text.trim() ? <button key="send" className="tap" type="submit" aria-label="Send" disabled={sending} onMouseDown={(e) => e.preventDefault()}><i><Up /></i></button>
             : onPast && <button key="past" className="tap" type="button" aria-label="What was said before" onClick={onPast}><Past /></button>}</label>
       </div>

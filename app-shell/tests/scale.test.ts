@@ -26,4 +26,10 @@ describe('the scale', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });
     expect(off(/(?<![-\w])(?:(?:row-|column-)?gap|padding(?:-\w+)?|margin(?:-\w+)?):\s*([^;}]+)/g, odd)).toEqual([]);
   });
+  it('moves the line at the foot by transform and opacity alone (onebody.ts)', () => {
+    for (const k of ['end-out', 'end-in', 'goes-down', 'goes-in']) {
+      const body = new RegExp(`@keyframes ${k} \\{(.*)\\}`).exec(css)?.[1] ?? '';
+      expect(new Set([...body.matchAll(/([a-z-]+):/g)].map((m) => m[1]).filter((p) => p !== 'opacity')), k).toEqual(new Set(['transform']));
+    }
+  });
 });
