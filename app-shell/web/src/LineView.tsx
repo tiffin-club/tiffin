@@ -6,6 +6,7 @@ import { Check, Close, Fork, PlayMark } from './icons.js';
 import { before, deepOf, goes, layOf, sayOver, stepIn, wayOf } from './lineway.js';
 import { nameOf } from './madeby.js';
 import { backCloses } from './opener.js';
+import { Named } from './Named.js';
 
 /*
  * The line of a work (docs/SPIN-OFF-LINE.md): every version of it, the work it was made from and what was made from either, as
@@ -129,7 +130,7 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
       {now.current && <a className="ln-play tap" href={`/?p=${now.page_id}`} onClick={onWork && ((e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onWork(now.page_id); })}><PlayMark />Play</a>}
     </div>
     <button className="ln-close tap" type="button" aria-label="Close" onClick={onClose}><Close /></button>
-    <div className="ln-what" aria-live="polite" data-spare={spare || undefined}><h1 ref={named} data-two={two || undefined}>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
+    <div className="ln-what" aria-live="polite" data-spare={spare || undefined}><h1 ref={named} data-two={two || undefined}><Named t={now.title} /></h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
     <div className="ln-map" ref={map} role="radiogroup" aria-label="Every version, and what was made from it" onPointerMove={drawn}>
       {lay && <div className="ln-in" style={{ transform: `translate(${move[0]}px, ${move[1]}px)`, '--over': `${sayOver(lay)}px` } as CSSProperties}>
         <svg aria-hidden="true">

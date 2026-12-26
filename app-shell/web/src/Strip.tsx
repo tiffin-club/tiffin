@@ -11,6 +11,7 @@ import { workOf, type Magazine } from './magazine.js';
 import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
+import { Named } from './Named.js';
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
@@ -155,7 +156,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       </div>
       {p.pile && <Pile className="work-pile" page={p} pile={p.pile} near={far < 2} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
-        <div className="work-words"><b>{p.title}</b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
+        <div className="work-words"><b><Named t={p.title} /></b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
         <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>
       </div>
     </article>;

@@ -6,6 +6,7 @@ import { backCloses } from './opener.js';
 import { Back, Find } from './icons.js';
 import { under } from './Pile.js';
 import { Preview } from './Preview.js';
+import { Named } from './Named.js';
 
 /*
  * Cards of tiffins and of chapters, and the one grid that lays them out: a long shelf of Mine's and a tiffin's chapters in
@@ -34,7 +35,7 @@ export type Card = {
 export const Picture = ({ c: { faces, page }, plays }: { c: Card; plays?: boolean }): JSX.Element => faces.length === 1
   ? <i className="cover-face" style={faces[0]!.look}>{faces[0]!.title && <b className="face-title" aria-hidden="true">{faces[0]!.title}</b>}{plays && page && <Preview key={page.id} p={page} />}</i>
   : <i className="cover-face cover-many" data-n={faces.length}>{faces.map((f, i) => <i key={i} style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)}</i>;
-const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name">{c.name}</span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
+const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name"><Named t={c.name} /></span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const mouse = (c: Card, r?: Rests): object => (r && c.page ? { onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') r.over(c.key); }, onPointerLeave: r.out } : {});
 /** Where a mouse on a card is told of, and what its page does in it (plays.ts). */
