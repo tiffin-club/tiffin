@@ -20,7 +20,8 @@ import { usePlaying } from './Preview.js';
  * What a tap does is what the card shows (owner 12-22: "안 보이는 것들이 너무 많아 … 구분이 좀 이상해"; 40 works stood behind
  * one picture that played one of them): one picture plays it; several pictures are a tiffin of several, and a tap lays all of
  * its chapters out in Mine's place. Of a tiffin begun the picture is the one chapter left off, so it plays; the name under it lays
- * the rest out. What others sent by a link stands as one cover of its own, Received, after those begun, or a board of its own.
+ * the rest out. A tiffin that is one work in its versions is one picture, the latest, on the others of its line where there are any;
+ * its name opens the line, and nothing else stands on that screen. What others sent by a link stands as one cover of its own, Received, after those begun, or a board of its own.
  * All opens every one as a grid of pages in Mine's place, turned by a button a page or the arrow keys (P1-8, audit 12-21); a
  * board's name opens that board in the same grid, and a tiffin's chapters are laid out in it too (CoverGrid.tsx).
  * A card plays its page while a mouse rests on it, one at a time (Preview.tsx); nothing plays by itself.
@@ -29,7 +30,7 @@ import { usePlaying } from './Preview.js';
 const ASK = 'Group my tiffins on tiffin for me: read them all with my_tiffins, decide yourself which belong together, and put every one in a group with group_tiffins.';
 const COPIED_MS = 2400;
 
-export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, empty, upload }: {
+export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
   covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -46,6 +47,8 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   onCover: (cover: Cover) => void;
   /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
+  /** Opens the line of a work, out of where its picture stands. */
+  onLine: (page: PageInfo, from: DOMRect) => void;
   empty?: ReactNode;
   /** Puts a file of theirs in Mine; none signed out. */
   upload?: ReactNode;
@@ -61,7 +64,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.yours ? 'Not kept yet' : c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
-    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c) }) });
+    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => onLine(pageOfCover(c), from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
   const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: c.yours ? 'Not kept yet' : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
   const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
@@ -120,7 +123,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   }, [shows, awake, covers, received.length]);
   /** Where a list opens at, and its card ringed: the work just left. */
   const marked = (list: Card[]): { list: Card[]; start?: number } => { const i = list.findIndex((c) => c.key === mark); return i < 0 ? { list } : { list: list.map((c, j) => (j === i ? { ...c, on: true } : c)), start: i }; };
-  const cover = laid ? covers.find((c) => c.tr === laid) : undefined;
+  const cover = laid ? covers.find((c) => c.tr === laid && !c.lined) : undefined;
   const board = groups.find((g) => g.key === open), grid = board ? { name: board.name, list: board.covers.map(show) } : open === 'all' && more ? { name: 'All', list } : null, sent = laid === RECEIVED && received.length > 0;
   const over = Boolean(grid || cover || sent || asked !== null);
   /** What stands around the one laid out: its group's others. */

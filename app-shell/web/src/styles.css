@@ -1735,12 +1735,24 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-many[data-n='2'] > i, .cover-many[data-n='3'] > i:first-child { grid-column: 1 / -1; }
 .cover-many .face-title { margin: 8px; font-size: clamp(10px, 14cqi, 18px); -webkit-line-clamp: 4; }
 /* Continue: the picture plays the chapter left off; the name, 44 px tall over the picture's foot, lays the tiffin out. */
-.cover-play { flex: 1; min-height: 0; display: flex; }
+.cover-play { flex: 1; min-height: 0; display: flex; text-align: left; }
 .cover-all { flex: none; position: relative; text-align: left; container-type: inline-size; }
 @container (max-width: 140px) { .cover-all svg { display: none; } }
 .cover-all::after { content: ''; position: absolute; inset: -18px 0 -8px; }
 .cover-all .cover-tag { gap: 4px; padding-right: 0; }
 .cover-all svg { flex: none; align-self: center; margin-left: -3px; color: var(--t2); }
+/* A work of Mine's on the others of its line: their pictures come out from under it, and they and its name are one button. */
+.cover[data-pile] { --pile: 20px; gap: 0; }
+.cover[data-pile='1'] { --pile: 10px; }
+.cover[data-pile] .cover-play { position: relative; z-index: 1; }
+.cover[data-pile] .cover-face { box-shadow: 0 0 0 1px var(--deep); }
+.cover-all .work-pile { display: block; margin-bottom: 8px; }
+.cover-all .work-pile::after { content: none; }
+.cover-all .work-pile i { top: calc(var(--k) * 10px - 48px); }
+.cover[data-pile] .cover-all::after { inset: 0 0 -8px; }
+.cover-all:active .work-pile i { transform: translateY(calc(var(--k) * 4px)); }
+@media (hover: hover) { .cover-all:hover .work-pile i { transform: translateY(calc(var(--k) * 4px)); } }
+@media (prefers-reduced-motion: reduce) { .cover-all:is(:active, :hover) .work-pile i { transform: none; } }
 /* A tiffin laid out: two lines a name, a dot on what was not looked at yet, a ring on the one left off. */
 :is(.mshelf, .mgrid:not([data-works])) .cover-tag { position: relative; }
 :is(.mshelf, .mgrid:not([data-works])) .cover-new { position: absolute; top: 6px; right: 4px; margin: 0; }

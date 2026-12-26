@@ -157,7 +157,7 @@ describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
   it('Mine is the person\'s tiffins as covers on one screen; one chapter plays on a tap, several are laid out in Mine', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{receivedAll\} lounge=\{lounge\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} clear=\{[^}]+\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
+    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{receivedAll\} lounge=\{lounge\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused && !spread\} here=\{tab === 'mine'\} clear=\{[^}]+\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
   });
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {

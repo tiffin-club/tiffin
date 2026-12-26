@@ -25,11 +25,12 @@ export const alongTiffin = <P extends { id: string }, F extends { line: string |
 
 /**
  * The covers once a page has been on stage: its tiffin is gone on with from there, in hand before the server is asked again
- * (Continue named the page before it). Only a line that is the whole tiffin says where the page stands.
+ * (Continue named the page before it). Only a line that is the whole tiffin says where the page stands. A tiffin that is one
+ * work in its versions keeps its latest.
  */
-export function leftOn<C extends Cover & { at: number; count: number }>(covers: C[], line: readonly Page[], id: string): C[] {
+export function leftOn<C extends Cover & { at: number; count: number; lined?: true }>(covers: C[], line: readonly Page[], id: string): C[] {
   const i = line.findIndex((p) => p.id === id), p = line[i], c = p?.tr && covers.find((x) => x.tr === p.tr);
-  if (!p || !c || c.id === id || line.length !== c.count) return covers;
+  if (!p || !c || c.lined || c.id === id || line.length !== c.count) return covers;
   const { cover: _, ...rest } = c;
   return covers.map((x) => (x === c ? { ...rest, id, title: p.title, color: p.color, at: i + 1, ...(p.cover ? { cover: p.cover } : {}) } as C : x));
 }

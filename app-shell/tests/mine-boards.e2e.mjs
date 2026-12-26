@@ -29,9 +29,12 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
 const group = (groups) => execSync(`npx wrangler d1 execute DB --local --command "${groups.flatMap(([name, trs], pos) => trs.map((tr) => `INSERT INTO mine_groups (person_id, track_id, name, pos, at) SELECT person_id, id, '${name}', ${pos}, 0 FROM tracks WHERE id = '${tr}';`)).join(' ')}"`, { cwd: CWD, stdio: 'ignore' });
 try {
   await up();
-  const a = await person(), subjects = ['Koi', 'Golf', 'Tides', 'Bread', 'Moon', 'Rain', 'Owl', 'Wind', 'Fog'];
+  const a = await person(), subjects = ['Koi', 'Golf', 'Tides', 'Bread', 'Moon', 'Rain', 'Owl', 'Wind'];
   for (const s of subjects) await a.make(s);
   await a.make('Kyoto one', 'Kyoto'); await a.make('Kyoto two', 'Kyoto');
+  // Two of one tiffin, the second made from the first, as an agent says it (tests/line.test.ts holds the tool).
+  const storm = [await a.make('Storm', 'Storm'), await a.make('Storm from the shore', 'Storm')];
+  execSync(`npx wrangler d1 execute DB --local --command "UPDATE pages SET remixed_from = '${storm[0]}', remixed_version = 1 WHERE id = '${storm[1]}'"`, { cwd: CWD, stdio: 'ignore' });
   const tr = Object.fromEntries((await a.get('/api/mine/tiffins')).tiffins.map((t) => [t.subject, t.tr]));
   await a.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const p = await a.ctx.newPage(); p.setDefaultTimeout(6000); await p.goto(BASE + '/'); await toMine(p);
@@ -42,6 +45,21 @@ try {
   await p.locator('.mshelf-ask').tap(); await p.locator('.mshelf-ask', { hasText: 'Copied' }).waitFor({ timeout: 2000 }).catch(() => fail('the ask says nothing of being copied'));
   if (!/my_tiffins[\s\S]*group_tiffins/.test(await p.evaluate(() => navigator.clipboard.readText()))) fail('the ask is not on the clipboard');
   await shot(p, 'wall');
+
+  // One work in its versions is one card on the other: its name opens the line and nothing beside it, one step back leads to Mine, its picture plays the latest.
+  const card = p.locator(`.mshelf .cover:has([data-key="${tr.Storm}"])`), line = p.getByRole('dialog', { name: /^The line of/ });
+  if (await card.getAttribute('data-pile') !== '1' || await card.locator('.cover-n').count()) fail('one work in two versions is not one card on the other');
+  await card.locator('.cover-all').tap(); await line.waitFor({ timeout: 4000 }).catch(() => fail('its name did not open its line')); await p.waitForTimeout(700); await shot(p, 'line');
+  if (await line.locator('.ln-node').count() !== 2 || await line.locator('h1').textContent() !== 'Storm from the shore') fail('the line is not both, standing on the latest');
+  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not close the line'));
+  await card.locator('.cover-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('its picture did not play'));
+  await p.waitForTimeout(900); await p.evaluate(() => history.back()); await p.waitForTimeout(900);
+  if (await p.locator('.mgrid').count() || !(await card.count())) fail('leaving it did not lead back to its card');
+  // Over all of them laid out, the step back closes the line alone.
+  await p.locator('.mshelf-more').tap(); await p.locator('.mgrid .cover[data-pile] .cover-all').tap(); await line.waitFor({ timeout: 4000 });
+  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not close the line over the grid'));
+  if (!(await p.locator('.mgrid').count())) fail('Escape closed the grid under the line too');
+  await p.keyboard.press('Escape'); await p.locator('.mgrid').waitFor({ state: 'detached', timeout: 3000 });
 
   // 2. Grouped: what came last, the groups in their order, what stands in none; one size, whole on the screen, nothing scrolls down.
   group([['Nature', [tr.Koi, tr.Tides, tr.Owl, tr.Kyoto]], ['Play', [tr.Golf]], ['Food', [tr.Bread]], ['Sky', [tr.Moon]], ['Water', [tr.Rain, tr.Wind]]]);

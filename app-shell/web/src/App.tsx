@@ -37,7 +37,7 @@ import { seenIn } from './seen-in.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { NOTHING, type Shown } from './phone.js';
 import { LineView } from './LineView.js';
-import { lineSoon, type Spread } from './Pile.js';
+import { lineNow, lineSoon } from './Pile.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
@@ -835,9 +835,9 @@ export function App(): JSX.Element {
     if (!on) { notify({ title: 'That page is not there now' }); return; }
     setProfile(false); setFocused({ line, id: on.id, mine: true }); setOver(true); setCurtain(a.state === 'done' ? 'closed' : 'open');
   };
-  /** The line spread out of the pile a work stands on in the Lounge (Pile.tsx). */
+  /** The line opened from a card: out of the pile a work stands on in the Lounge (Pile.tsx), or by its name in Mine. */
   const [spread, setSpread] = useState<{ page: string; line: Line; from: DOMRect } | null>(null);
-  const spreadOut: Spread = (p, from) => void lineSoon(p.id).then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
+  const spreadOut = (p: PageInfo, from: DOMRect, asked = lineSoon(p.id)): void => void asked.then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
   /** A work of the line, played in Focus. */
   const playIn = (id: string): void => {
     const on = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); };
@@ -1158,7 +1158,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers covers={covers} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused && !spread} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} onLine={(p, from) => spreadOut(p, from, lineNow(p.id))} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
