@@ -93,6 +93,7 @@ erDiagram
   people ||--o{ event_subs : "whose words it hears"
   apps ||--o{ event_subs : "asked to hear"
   people ||--o{ upload_misses : "an upload that did not go up"
+  people |o--o{ pair_misses : "a pairing code that let nobody in"
   people ||--o| google_grants : "connects Google Workspace"
 ```
 
@@ -164,7 +165,8 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `beats` | `name`, `ok`, `code`, `release`, `at` | the system's last beat: each keeper tick reads the weather through the queue and writes it here (`weather`), and each look at a page says whether the browser answered (`looks`, `at` its last answer); `/api/health` reads both |
 | `apps` | `id`, `name`, `redirects`, `made_at` | an AI app connected over MCP |
 | `app_tokens` | `hash`, `kind`, `person_id`, `app_id`, `expires_at`, `family`, `used_at`, `audience`, `scope` | a token a person let an app hold; `family`: every token from one consent, ended together when a used refresh token comes back; `used_at`: when a refresh token was used, kept a week to see it reused; `audience`: the origin that gave it out, the only one that takes it; `scope`: what the person let the app do, none for a token of before (all) |
-| `app_pairs` | `hash`, `person_id`, `expires_at`, `used_at` | a one-time pairing code a person hands to an agent that cannot open a sign-in page, as its SHA-256: five minutes, once, the newest unused one alone (src/connector/pair.ts) |
+| `app_pairs` | `hash`, `person_id`, `expires_at`, `used_at`, `replaced_at` | a one-time pairing code a person hands to an agent that cannot open a sign-in page, as its SHA-256: five minutes, once, the newest unused one alone (`replaced_at`: when a newer one took its place); kept a day past its end, to tell a late agent why (src/connector/pair.ts) |
+| `pair_misses` | `id`, `at`, `reason`, `person_id`, `app`, `caller` | a pairing code that let nobody in: why, in one of tiffin's own words; whose, where the code was theirs; the name the agent gave; its network as a hash, for a day, by which guessing is held; never the code (src/connector/pair.ts). Kept 30 days; gone with the account |
 | `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
 | `event_subs` | `id`, `person_id`, `app_id`, `name`, `kid`, `iv`, `ct`, `made_at`, `checked_at`, `until`, `missed` | an app of a person's that asked to hear at once what they say in tiffin (MCP Events by webhook, src/connector/events.ts): where it is called and the key it signs with, sealed; gone with the connection |
 | `app_steps` | `person_id`, `app_id`, `origin`, `step`, `at`, `n`, `note` | how far a connected AI app has come, a row per step (allowed, renewed, hello, list, done, bad, events, away): when last, how often, a word; never what was sent. Read by the doctor (src/connector/doctor.ts); gone with the connection or the account |

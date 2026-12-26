@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Paste to any agent (web/src/PasteAgent.tsx), the one component of Profile > AI apps and of Connect your agents. A tap,
  * and only a tap, makes a code; the line stands on screen whole; what it runs is let go when it is out of sight.
  */
-const CODE = 'tf_pair_' + 'a'.repeat(43), LINE = `Read https://staging.tiffin.club/mcp/skill first, connect.\nPairing code: ${CODE}`;
+const CODE = 'K7QM-3XWD-9FTR', LINE = `Read https://staging.tiffin.club/mcp/skill first, connect.\nPairing code: ${CODE}`;
 // The tests are typed without a browser's own types: what is used of an element.
 interface El { querySelector(q: string): (El & { textContent: string | null; click(): void }) | null }
 type Props = { on?: boolean; onPaired?: () => void; children?: ReactNode };

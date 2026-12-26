@@ -36,6 +36,7 @@ import { connector } from './connector/routes.js';
 import type { MoreTools } from './connector/more.js';
 import { finishWith, mayStill } from './connector/mcp.js';
 import { missesTick, noteOf, noting } from './connector/misses.js';
+import { pairsTick } from './connector/pair.js';
 import { runDrop } from './connector/uploads.js';
 import { isDrop, type DropMsg } from './connector/drop.js';
 import { youtube } from './out/youtube.js';
@@ -182,6 +183,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.R2) ctx.waitUntil(once(db, 'trash', () => purgeTrash({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'trash_purged', pages: n })); }));
       // Uploads that did not go up are kept 30 days, and one never finished is kept as that (src/connector/misses.ts).
       if (db) ctx.waitUntil(once(db, 'misses', () => missesTick({ DB: db, R2: env.R2 })));
+      // Why a pairing code let nobody in is kept as long (src/connector/pair.ts).
+      if (db) ctx.waitUntil(once(db, 'pair-misses', () => pairsTick(db)));
       // Wakes nobody answered are closed, and pages an agent comes to on a schedule are woken (src/page/maintainer.ts).
       if (db) ctx.waitUntil(once(db, 'maintain', () => maintainDue(env)).then((m) => { if (m && (m.woken.length || m.expired)) console.log(JSON.stringify({ event: 'maintained', ...m })); }));
       more.clock?.(env, ctx);

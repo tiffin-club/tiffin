@@ -17,7 +17,7 @@ describe('the agent hub', () => {
     const html = renderToStaticMarkup(createElement(Linkup));
     expect(html).toMatch(/role="tab" aria-selected="true">Chat</);
     expect(html).toContain('Paste to any agent<small>Add · Edit · Comment</small>');
-    expect(html).not.toContain('tf_pair_');
+    expect(html).not.toContain('pair-line');
   });
   it('says what the server gives, no more and no less', () => expect(PAIRS).toEqual([...PAIRED]));
   it('gives Cursor the address, and Claude Desktop a program that carries it; no key in either', () => {
