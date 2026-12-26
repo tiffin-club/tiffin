@@ -336,11 +336,13 @@
   }
   // A scroller that moved a moment ago (the hand just ran it to its end, or it is still gliding) keeps the next touch: a flick
   // that reaches the end must not turn the page on the same breath. Only a scroller under the finger counts.
-  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false, asOpened = true;
+  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false, asOpened = true, footAt = 0;
   addEventListener("scroll", function(e) {
     var t = e.target;
     if (asOpened) { asOpened = false; say({ tiffin: "scrolled" }); }
     scrolled.set(t === document ? document.documentElement : t, e.timeStamp);
+    clearTimeout(footAt);
+    footAt = setTimeout(function() { sayFoot(); }, 160);
   }, { passive: true, capture: true });
   function glides(t, now) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -1545,8 +1547,8 @@
   }
   // gradientTop:start
   // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
-  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
-  function gradientTop(img) {
+  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom. `foot`: its bottom edge.
+  function gradientTop(img, foot) {
     var at = /(linear|radial|conic)-gradient\(/.exec(img || "");
     if (!at) return "";
     var i = at.index + at[0].length, depth = 1, j = i;
@@ -1563,7 +1565,7 @@
         if (t && t[1] in dirs) a = dirs[t[1]];
       }
       a = ((a % 360) + 360) % 360;
-      first = a > 90 && a < 270 || a === 90 || a === 270;
+      first = a > 90 && a < 270 ? !foot : a === 90 || a === 270 || !!foot;
     }
     if (!first) cols = cols.slice().reverse();
     for (var k = 0; k < cols.length; k++) if (!/^rgba\(.*,\s*0\)$/.test(cols[k])) return cols[k];
@@ -1588,25 +1590,25 @@
   // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
   // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
   // as one screen instead of ending at a light bar (a knitted page in the light look).
-  function average(src) {
+  function average(src, row) {
     try {
       var d = document.createElement("canvas");
       d.width = d.height = 8;
       var g = d.getContext("2d");
       g.drawImage(src, 0, 0, 8, 8);
       var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
-      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
+      for (var i = row ? row * 32 : 0; i < (row ? row * 32 + 32 : p.length); i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
       return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
     } catch (_) { return ""; }
   }
-  function pictureAverage(e) {
+  function pictureAverage(e, row) {
     return new Promise(function(done) {
       var tag = e.tagName;
-      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e)); return; }
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e, row)); return; }
       var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage || "");
       if (!m) { done(""); return; }
       var im = new Image();
-      im.addEventListener("load", function() { done(im.naturalWidth ? average(im) : ""); });
+      im.addEventListener("load", function() { done(im.naturalWidth ? average(im, row) : ""); });
       im.addEventListener("error", function() { done(""); });
       im.src = m[1];
     });
@@ -1617,13 +1619,52 @@
     return seen.reduce(function(chain, e) { return chain.then(function(c) { return c || pictureAverage(e); }); }, Promise.resolve(""));
   }
   // pixelTone:end
+  // footTone:start
+  // The colour under the app's marks at the foot: a page light above and dark below is not one colour. The first thing painted there
+  // that says or shows one: a shape's fill, a box's colour or gradient, a picture's own at that height. One that cannot be read says nothing.
+  // Last the body, whose ground fills the screen where the body itself is shorter. `mark`: where one of them stands.
+  function footTone(mark) {
+    var y = mark[1], all = document.elementsFromPoint ? document.elementsFromPoint(mark[0], y) : [];
+    function there(e) { var r = e.getBoundingClientRect(); return pictureAverage(e, Math.max(1, Math.min(7, Math.floor((y - r.top) / r.height * 8)))); }
+    if (all.indexOf(document.body) < 0) all = [].slice.call(all).concat(document.body || []);
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], tag = e.tagName.toLowerCase();
+      if (!shown(e) || !settled(e)) continue;
+      if (/^(canvas|video|img)$/.test(tag)) return there(e);
+      if (/^(image|use|iframe)$/.test(tag)) return "";
+      var st = getComputedStyle(e);
+      if (/^(path|rect|circle|ellipse|polygon|polyline)$/.test(tag)) {
+        if (st.fill === "none" || +st.fillOpacity < 0.9 || /rgba\(.*,\s*0\)$/.test(st.fill)) continue;
+        return /^rgb\(/.test(st.fill) ? st.fill : "";
+      }
+      if (/^rgb\(/.test(st.backgroundColor) && st.backgroundImage === "none") return st.backgroundColor;
+      if (/gradient\(/.test(st.backgroundImage)) return gradientTop(st.backgroundImage, true);
+      if (/url\(/.test(st.backgroundImage)) return there(e);
+    }
+    return "";
+  }
+  // footTone:end
   var told = "";
   function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
+  // Under the ✕ and under the ⋯: they stand at two heights where the page's words send one of them up. At their usual place till the app says.
+  var footed = "", marks = null;
+  function sayFoot(again) {
+    Promise.all((marks || [[34, innerHeight - 44], [innerWidth - 34, innerHeight - 44]]).map(footTone)).then(function(c) {
+      if (!again && c.join() === footed) return;
+      footed = c.join();
+      say({ tiffin: "foot", c: c[0], more: c[1] });
+    }, function() {});
+  }
   function sayTone(again) {
+    sayFoot(again);
     var c = tone();
     if (c) { say2(c, again); return; }
     pixelTone().then(function(p) { say2(p, again); }, function() {});
   }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source === parent && d && d.tiffin === "foot" && Array.isArray(d.at) && d.at.length === 2) { marks = d.at; sayFoot(); }
+  });
   addEventListener("load", function() {
     sayTone(true);
     setTimeout(function() { sayTone(true); }, 600);

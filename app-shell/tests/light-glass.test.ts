@@ -13,7 +13,7 @@ const block = (sel: string): string => {
   return css.slice(at, css.indexOf('}', at));
 };
 const alphas = (fill: string): number[] => [...fill.matchAll(/rgba\(255, 255, 255, (\.\d+)\)/g)].map((m) => Number(m[1]));
-const dark = block(':root'), light = block(':root[data-light-page]');
+const dark = css.slice(css.indexOf(':root {\n  --glass-fill')), light = block(':root[data-light-page]');
 
 describe('the app’s glass is one material that takes the page’s light', () => {
   for (const sel of ['.tabs', '.focus-exit i']) {
@@ -44,8 +44,8 @@ describe('the app’s glass is one material that takes the page’s light', () =
       expect(/--glass-filter: blur\(\d+px\) saturate\(1\.\d+\)/.test(v)).toBe(true);
     }
   });
-  it('its marks turn graphite on a light page: the tabs and Focus’s ✕', () => {
-    expect(block(':root[data-light-page] .focus-exit i')).toMatch(/color: #1c1c1e/);
+  it('its marks turn graphite on a light page: Focus’s ✕, by the light at the foot where it stands', () => {
+    expect(block(':root[data-light-foot] .focus-exit i')).toMatch(/color: #1c1c1e/);
   });
 
   it('has what stands around the work set back on tiffin\'s own ground, in the ink of the app\'s look: no plate, no glass, and never by the page\'s light', () => {
