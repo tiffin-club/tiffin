@@ -1,4 +1,4 @@
-// The craft recipes played: the two demo pages, and a bench for the code neither uses, in Chromium at a phone's size and a
+// The craft recipes played: the two demo pages, and two benches for the code neither uses, in Chromium at a phone's size and a
 // desktop's, on the three.js tiffin serves. No page may throw, scroll or ask the network for anything.
 // Run: npm run craft && node tests/craft-recipes.e2e.mjs [folder for the pictures]
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -23,9 +23,18 @@ window.drawMark = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.widt
 r.setPixelRatio(2); r.setSize(el.clientWidth, el.clientHeight, false); const cel = createCelInk(THREE, r), s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, el.clientWidth / el.clientHeight, 0.1, 50); cam.position.set(4, 3.4, 6); cam.lookAt(0, 0.5, 0);
 const put = (geo, lit, shade, x, y, z) => { const m = new THREE.Mesh(geo, cel.material(lit, shade)); m.position.set(x, y, z); s.add(m); }; put(new THREE.BoxGeometry(3, 0.6, 3), '#7f9a55', '#45613f', 0, -0.3, 0); put(new THREE.SphereGeometry(0.8, 32, 24), '#e8a03c', '#a2563b', -0.4, 0.8, 0.2); put(new THREE.ConeGeometry(0.5, 1.4, 6), '#4f8a6b', '#2b5560', 0.9, 0.7, -0.5);
 cel.render(s, cam); window.three = THREE.REVISION; window.celError = r.getContext().getError();</script>`;
-const pages = { '/four-bars': demo('four-bars'), '/storm-count': demo('storm-count'), '/bench': BENCH };
+// The roll and the keys on one recorded piano, a clip of four notes.
+const KEYS = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden;background:#c9d6cc}#roll{width:100%;height:60%;display:block}#keys{height:40%}.key{background:#fbfaf3;border:1px solid #16241f}.key.black{z-index:1;background:#16241f}.key[data-on]{background:#c23a24}</style>
+<canvas id="roll"></canvas><div id="keys"></div><script>${['sound-instrument', 'sound-transport', 'piano-roll', 'piano-keys'].map(code).join('\n')}
+const clip = { beats: 4, notes: [60, 64, 67, 72].map((pitch, i) => ({ id: 'n' + i, pitch, velocity: 70, startBeat: i, durationBeats: 0.9 })) }; window.taps = [];
+const roll = mountRoll(document.querySelector('#roll'), { clip, layout: { low: 57, high: 77 }, ink: '#0002', head: '#16241f', color: () => '#c23a24', onScrub() {}, onTap: (at) => taps.push(at) });
+window.ready = (async () => { const ctx = new AudioContext(), piano = await createInstrument(ctx, await Promise.all([58, 62, 66, 70, 74].map(async (pitch) => ({ pitch, bytes: await (await fetch('piano/' + pitch + '.m4a')).arrayBuffer() }))), { out: createRoom(ctx) });
+  window.transport = createTransport({ context: ctx, instrument: piano, bpm: 120 }); transport.setClip(clip); mountKeys(document.querySelector('#keys'), { min: 60, max: 76, on: (p, v) => transport.wake().then(() => transport.noteOn(p, v)), off: (p) => transport.noteOff(p) }); (function f() { roll.draw(transport.beat); requestAnimationFrame(f); })(); })();
+</script>`;
+const pages = { '/clair-de-lune': demo('clair-de-lune'), '/keys': KEYS, '/storm-count': demo('storm-count'), '/bench': BENCH };
 const server = createServer((q, a) => {
   if (q.url.startsWith('/three/')) return a.writeHead(200, { 'content-type': 'text/javascript' }).end(readFileSync(new URL(`${three}/${q.url.slice(7)}`, dir)));
+  if (/^\/piano\/\d+\.m4a$/.test(q.url)) return a.writeHead(200, { 'content-type': 'audio/mp4' }).end(readFileSync(new URL('../craft' + q.url, import.meta.url)));
   const p = pages[q.url]; a.writeHead(p ? 200 : 404, { 'content-type': 'text/html' }).end(p ?? '');
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => server.once('listening', ok));
@@ -33,22 +42,25 @@ const origin = `http://127.0.0.1:${server.address().port}`, browser = await chro
 let bad = 0; const ok = (name, yes, saw = '') => { if (!yes) bad++; console.log(`${yes ? 'ok  ' : 'FAIL'} ${name}${saw === '' ? '' : ` (${saw})`}`); };
 
 const acts = {
-  '/four-bars': async (p, at, tap, shot) => {
-    const lit = () => p.evaluate(() => document.querySelector('[data-heard]')?.getAttribute('aria-label')), first = await lit(); await p.waitForFunction((k) => document.querySelector('[data-heard]')?.getAttribute('aria-label') !== k, first, { timeout: 5000 });
-    ok(`${at} shows its phrase on the keys before the first touch, one key at a time`, await p.evaluate(() => document.querySelectorAll('[data-heard]').length) === 1);
-    await shot('opens'); await p.click('.go'); await p.waitForTimeout(1200);
-    const a = await p.evaluate(() => [transport.beat, performance.now()]); await p.waitForTimeout(800); const b = await p.evaluate(() => [transport.beat, performance.now()]);
-    ok(`${at} the loop keeps 92 beats a minute`, Math.abs((b[0] - a[0]) / (b[1] - a[1]) * 60000 - 92) < 6, ((b[0] - a[0]) / (b[1] - a[1]) * 60000).toFixed(1));
-    const keys = await p.locator('.keys').boundingBox(), n = await p.evaluate(() => mine.length);
-    await p.mouse.move(keys.x + keys.width * 0.05, keys.y + keys.height * 0.9); await p.mouse.down(); const one = await p.evaluate(() => [...document.querySelectorAll('[data-on]')].length);
-    await p.mouse.move(keys.x + keys.width * 0.35, keys.y + keys.height * 0.9, { steps: 8 }); const slid = await p.evaluate(() => [...document.querySelectorAll('[data-on]')].length); await p.mouse.up();
-    ok(`${at} a finger holds one key, sliding too, and lets go`, one === 1 && slid === 1 && await p.evaluate(() => !document.querySelector('[data-on]')));
-    ok(`${at} what is played stays in the loop`, await p.evaluate(() => mine.length) > n);
-    await p.keyboard.down('a'); await p.keyboard.down('d'); ok(`${at} two computer keys sound together`, await p.evaluate(() => document.querySelectorAll('[data-on]').length) === 2); await p.keyboard.up('a'); await p.keyboard.up('d');
-    const roll = await p.locator('#roll').boundingBox(), m = await p.evaluate(() => mine.length); await tap(roll.x + roll.width * 0.72, roll.y + roll.height * 0.62); await p.waitForTimeout(60);
-    ok(`${at} a tap on the roll adds a note or takes one`, Math.abs(await p.evaluate(() => mine.length) - m) === 1);
-    await p.click('.sets button:nth-child(2)'); ok(`${at} other chords`, await p.textContent('.bars span') === 'C'); await shot('plays');
-    await p.evaluate(() => dispatchEvent(new Event('tiffinhold'))); ok(`${at} stops when it is held`, await p.evaluate(() => !transport.playing));
+  '/clair-de-lune': async (p, at, tap, shot, { w, h, said }) => {
+    const first = await p.evaluate(() => shown); await p.waitForTimeout(1200); ok(`${at} the water moves before the first touch, and is silent`, await p.evaluate((f) => shown > f && mode === 'waits', first)); await shot('opens');
+    for (let i = 0; i < 6; i++) { await tap(w * (0.3 + 0.08 * i), h * 0.6); await p.waitForTimeout(420); }
+    const hand = await p.evaluate(() => ({ mode, at: ledAt.beat, sixth: moments.filter((m) => m.sings)[5].beat, ringing: soft.length, state: ctx.state }));
+    ok(`${at} six touches play the first six notes of the tune, the left hand with them`, hand.mode === 'led' && hand.at === hand.sixth && hand.ringing > 1 && hand.state === 'running', JSON.stringify(hand)); await shot('led');
+    await p.click('.go'); await p.waitForFunction(() => transport.playing); await p.evaluate(() => transport.seek(piece.at(22.5 * BAR))); await p.waitForTimeout(2400); await shot('plays');
+    const a = await p.evaluate(() => [transport.beat, ctx.currentTime]); await p.waitForTimeout(800); const b = await p.evaluate(() => [transport.beat, ctx.currentTime]); ok(`${at} plays on by the audio clock`, Math.abs((b[0] - a[0]) / (b[1] - a[1]) * 60 - 66) < 1, ((b[0] - a[0]) / (b[1] - a[1]) * 60).toFixed(1));
+    ok(`${at} the picture is where the sound is`, await p.evaluate(() => Math.abs(shown - transport.beat)) < 0.12);
+    await p.evaluate(() => dispatchEvent(new Event('tiffinhold'))); ok(`${at} rests when it is held`, await p.evaluate(() => !transport.playing && mode === 'rests')); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); ok(`${at} an arrow key leads on from there`, await p.evaluate(() => mode === 'led' && ledAt.beat > 100));
+    // Someone who asked for less motion.
+    const q = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }); q.on('pageerror', (e) => said.push(e.message)); await q.goto(origin + '/clair-de-lune'); await q.waitForTimeout(600); const still = await q.evaluate(() => shown); await q.waitForTimeout(500); ok(`${at} with less motion the water stands until it is played`, await q.evaluate(() => shown) === still); await q.click('.go'); await q.waitForFunction((s) => mode === 'plays' && shown !== s, still); ok(`${at} and then follows the music`, true); await q.close();
+  },
+  '/keys': async (p, at, tap, shot) => {
+    await p.evaluate(() => ready); const keys = await p.locator('#keys').boundingBox(), on = () => p.evaluate(() => document.querySelectorAll('[data-on]').length);
+    await p.mouse.move(keys.x + keys.width * 0.05, keys.y + keys.height * 0.9); await p.mouse.down(); const one = await on(); await p.mouse.move(keys.x + keys.width * 0.35, keys.y + keys.height * 0.9, { steps: 8 }); const slid = await on(); await p.mouse.up();
+    ok(`${at} a finger holds one key, sliding too, and lets go`, one === 1 && slid === 1 && await on() === 0);
+    await p.keyboard.down('a'); await p.keyboard.down('d'); ok(`${at} two computer keys sound together`, await on() === 2); await p.keyboard.up('a'); await p.keyboard.up('d');
+    const roll = await p.locator('#roll').boundingBox(); await tap(roll.x + roll.width * 0.72, roll.y + roll.height * 0.4); await p.waitForTimeout(60); const t = await p.evaluate(() => taps); ok(`${at} a tap on the roll says its beat and pitch`, t.length === 1 && Math.abs(t[0].beat - 2.88) < 0.3 && t[0].pitch >= 57 && t[0].pitch <= 77, JSON.stringify(t));
+    await p.evaluate(() => transport.play()); const a = await p.evaluate(() => transport.beat); await p.waitForTimeout(500); ok(`${at} the loop runs`, await p.evaluate(() => transport.beat) !== a); await shot('bench');
   },
   '/storm-count': async (p, at, tap, shot, { w, h, said }) => {
     await p.waitForFunction(() => latest); await tap(w * 0.6, h * 0.66); await p.waitForTimeout(60); await shot('strikes'); await p.waitForTimeout(1100); await shot('on its way');

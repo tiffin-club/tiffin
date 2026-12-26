@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'acorn';
 import { describe, expect, it, vi } from 'vitest';
 import catalog from '../craft/catalog.json';
@@ -66,7 +66,7 @@ describe('find_capabilities, kind craft', () => {
   });
 
   it('filters by stage, category, tier and offline together, and anything else gives the index', () => {
-    expect(ask('sound tier a offline').recipes.map((r) => r.id)).toEqual(['sound-transport', 'sound-theory', 'piano-roll', 'piano-keys', 'take-grading', 'audio-chroma']);
+    expect(ask('sound tier a offline').recipes.map((r) => r.id)).toEqual(['sound-instrument', 'sound-transport', 'sound-phrasing', 'sound-theory', 'piano-roll', 'piano-keys', 'take-grading', 'audio-chroma']);
     expect(ask('build, 3d tier-b').recipes.map((r) => r.id)).toEqual(['anime-render', 'diorama']);
     expect(ask('tier c').recipes.map((r) => r.id)).toEqual(['design-refs', 'music-model']);
     for (const w of ['', 'a playable keyboard with a four-bar loop', 'constructor', 'build a house']) { const a = ask(w); expect(a.recipes, w).toHaveLength(RECIPES.length); expect(a.asked).toBeUndefined(); }
@@ -95,14 +95,23 @@ describe('find_capabilities, kind craft', () => {
     }
   });
 
-  it('makes a whole page of it: two demos, each one html file under 60 KB that loads nothing', () => {
-    for (const n of ['four-bars', 'storm-count']) {
+  it('makes a whole page of it: two demos, each one html file under 60 KB that asks only for files of its own', () => {
+    for (const n of ['clair-de-lune', 'storm-count']) {
       const html = demo(n) as string;
       expect(html).not.toMatch(/\/\* craft: /);
       expect(Buffer.byteLength(html), n).toBeLessThan(60 * 1024);
       expect(inlineScripts(html)).toHaveLength(1); expect(scriptFaults(html)).toEqual([]);
-      expect(html, n).not.toMatch(/\b(?:src|srcset)=|<link|@import|url\(|\bfetch\(/);
+      expect(html, n).not.toMatch(/\b(?:src|srcset)=|<link|@import|url\(|\bfetch\((?!'piano\/)/);
     }
+  });
+
+  it('music is played on a recorded instrument: no recipe has a voice of its own to fall back on', () => {
+    for (const n of ['sound-instrument', 'sound-transport', 'sound-phrasing', 'sound-theory', 'piano-keys', 'piano-roll']) expect(CODE[n], n).not.toMatch(/createOscillator|PeriodicWave/);
+    expect(() => run<{ createTransport(o: object): unknown }>('sound-transport', ['createTransport']).createTransport({ context: {} })).toThrow();
+    // The piano the recipe names is here, each file it lists and no other, and the demo plays the same fifteen.
+    const how = RECIPES.find((x) => x.id === 'sound-instrument')!.how.join(' '), listed = /<pitch> of ([\d, ]+)\./.exec(how)![1]!.split(', ').map(Number);
+    expect(readdirSync(new URL('../craft/piano/', import.meta.url)).map((f) => parseInt(f)).sort((x, y) => x - y)).toEqual(listed);
+    expect(demo('clair-de-lune')).toContain(`PIANO = [${listed.join(', ')}]`);
   });
 
   it('comes in a line with the whole answer and whole by its kind', () => {
@@ -115,20 +124,19 @@ describe('find_capabilities, kind craft', () => {
 });
 
 describe('sound-theory', () => {
-  const t = run<{ pitchLabel(p: number, k?: string): string; chordPitches(s: string, low?: number): number[]; progression(s: string[]): Clip; clipFaults(c: unknown): string[]; soundingAt(n: Note[], b: number): Set<number> }>('sound-theory', ['pitchLabel', 'chordPitches', 'progression', 'clipFaults', 'soundingAt']);
+  const t = run<{ pitchLabel(p: number, k?: string): string; chordPitches(s: string, low?: number): number[]; voiceLead(s: string[]): number[][]; clipFaults(c: unknown): string[]; soundingAt(n: Note[], b: number): Set<number> }>('sound-theory', ['pitchLabel', 'chordPitches', 'voiceLead', 'clipFaults', 'soundingAt']);
   it('spells a note as its key does, the octave with the letter', () => {
     expect([[60, 'C#'], [59, 'Cb'], [67, 'G#m'], [70, 'C'], [70, 'B'], [60, 'C'], [66, 'G'], [63, 'Eb']].map(([p, k]) => t.pitchLabel(p as number, k as string))).toEqual(['B#3', 'Cb4', 'F##4', 'Bb4', 'A#4', 'C4', 'F#4', 'Eb4']);
   });
-  it('puts chords near one another, and a progression makes a clip with no fault', () => {
+  it('puts a chord above a note, and one chord after another where the hand moves least', () => {
     expect(t.chordPitches('Am')).toEqual([57, 60, 64]);
     expect(t.chordPitches('F')).toEqual([57, 60, 65]);
     expect(() => t.chordPitches('H')).toThrow(/No such chord/);
-    const c = t.progression(['Am', 'F', 'C', 'G']);
-    expect(c.beats).toBe(16);
-    expect(c.notes).toHaveLength(16);
-    expect(t.clipFaults(c)).toEqual([]);
-    expect([...t.soundingAt(c.notes, 4.5)].sort((a, b) => a - b)).toEqual([41, 57, 60, 65]);
-    expect(t.soundingAt(c.notes, 3.9).size).toBe(0);
+    const symbols = ['Dm9', 'G9', 'Cmaj9', 'Am7'], led = t.voiceLead(symbols);
+    led.forEach((c, i) => { expect(new Set(c.map((p) => p % 12)), symbols[i]).toEqual(new Set(t.chordPitches(symbols[i]!).map((p) => p % 12))); expect(c[0]).toBeGreaterThanOrEqual(53); expect(c.at(-1)).toBeLessThanOrEqual(76); });
+    for (let i = 1; i < led.length; i++) for (const p of led[i]!) expect(Math.min(...led[i - 1]!.map((q) => Math.abs(p - q))), `${symbols[i]} ${p}`).toBeLessThanOrEqual(4);
+    const four: Note[] = led.map((c, i) => ({ id: `${i}`, pitch: c[0]!, velocity: 60, startBeat: i, durationBeats: 0.9 }));
+    expect([...t.soundingAt(four, 1.5)]).toEqual([led[1]![0]]); expect(t.soundingAt(four, 1.95).size).toBe(0);
   });
   it('says in words what cannot be played', () => {
     expect(t.clipFaults(null)).toEqual(['beats must be above 0', 'notes must be a list']);
@@ -136,15 +144,11 @@ describe('sound-theory', () => {
   });
 });
 
-/** As much of Web Audio as the transport asks, on a clock the test moves. */
+/** An instrument that writes down what it is asked, on a clock the test moves. */
 function fakeAudio() {
-  const started: { hz: number; at: number }[] = [], stops: number[] = [];
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
-  const node = () => ({ connect() {}, disconnect() {} });
-  const ctx = { currentTime: 0, state: 'running', destination: {}, resume: async () => {}, close: async () => {},
-    createDynamicsCompressor: node, createGain: () => ({ ...node(), gain: param() }), createBiquadFilter: () => ({ ...node(), type: '', frequency: param() }),
-    createOscillator: () => { const o = { ...node(), type: '', frequency: param(), onended: null, start: (at: number) => started.push({ hz: Math.round(o.frequency.value), at }), stop: (at: number) => stops.push(at) }; return o; } };
-  return { ctx, started, stops };
+  const started: { pitch: number; at: number }[] = [], stops: number[] = [], ctx = { currentTime: 0, state: 'running', resume: async () => {} };
+  const instrument = { start: (pitch: number, at: number) => { started.push({ pitch, at }); return { end: (t: number) => { stops.push(t); } }; } };
+  return { ctx, started, stops, instrument };
 }
 interface Transport { play(): Promise<void>; pause(): void; seek(b: number): void; setBpm(n: number): void; setClip(c: Clip): void; noteOn(p: number): void; noteOff(p: number): void; readonly beat: number; readonly playing: boolean; readonly bpm: number }
 describe('sound-transport', () => {
@@ -152,7 +156,7 @@ describe('sound-transport', () => {
   const setup = () => {
     vi.useFakeTimers();
     const audio = fakeAudio(), { createTransport } = run<{ createTransport(o: object): Transport }>('sound-transport', ['createTransport']);
-    const t = createTransport({ context: () => audio.ctx, bpm: 120 }); t.setClip(four);
+    const t = createTransport({ context: audio.ctx, instrument: audio.instrument, bpm: 120 }); t.setClip(four);
     const pass = async (s: number) => { for (let i = 0; i < Math.round(s / 0.025); i++) { audio.ctx.currentTime += 0.025; await vi.advanceTimersByTimeAsync(25); } };
     return { ...audio, t, pass };
   };
@@ -178,6 +182,48 @@ describe('sound-transport', () => {
     expect(started.length - n).toBeLessThanOrEqual(1);
     t.pause(); const k = started.length; t.noteOn(60); t.noteOn(60); expect(started.length).toBe(k + 1);
     const s = stops.length; t.noteOff(60); t.noteOff(60); expect(stops.length).toBe(s + 1); vi.useRealTimers();
+  });
+});
+
+describe('sound-phrasing', () => {
+  type Played = Note & { sings: boolean; written: number };
+  const { perform } = run<{ perform(n: object[], o: object): { beats: number; notes: Played[]; at(b: number): number } }>('sound-phrasing', ['perform']);
+  const score = Array.from({ length: 8 }, (_, bar) => [{ pitch: 41 + (bar % 2) * 5, startBeat: bar * 4, durationBeats: 1 }, ...[0, 1, 2, 3].flatMap((b) => [60, 64, 72 + b].map((pitch) => ({ pitch, startBeat: bar * 4 + b, durationBeats: 1 })))]).flat();
+  const played = perform(score, { beats: 32, bar: 4, loud: [[0, 40], [16, 90], [32, 40]] });
+  it('keeps every note of the score, in its order', () => {
+    expect(played.notes).toHaveLength(score.length);
+    expect(played.notes.map((n) => n.pitch).sort()).toEqual(score.map((n) => n.pitch).sort());
+    for (let b = 0.5; b <= 32; b += 0.5) expect(played.at(b)).toBeGreaterThan(played.at(b - 0.5));
+  });
+  it('brings the tune out over its chords, and follows the marks', () => {
+    for (const n of played.notes) expect(n.sings).toBe(n.pitch >= 72);
+    const mean = (l: Played[]) => l.reduce((a, n) => a + n.velocity, 0) / l.length, bar = (i: number) => played.notes.filter((n) => Math.floor(n.written / 4) === i);
+    for (let i = 0; i < 8; i++) expect(mean(bar(i).filter((n) => n.sings)) - mean(bar(i).filter((n) => !n.sings && n.pitch > 52))).toBeGreaterThan(12);
+    expect(mean(bar(4))).toBeGreaterThan(mean(bar(0)) + 30); expect(new Set(played.notes.map((n) => n.velocity)).size).toBeGreaterThan(25);
+  });
+  it('gives time back at the end of a phrase, and the pedal lifts as the bass changes', () => {
+    expect(played.at(16) - played.at(15)).toBeGreaterThan((played.at(9) - played.at(8)) * 1.05);
+    for (const n of played.notes) { const bar = Math.floor(n.written / 4) + 1, end = n.startBeat + n.durationBeats; expect(end).toBeCloseTo(played.at(bar * 4) + 0.06, 1); }
+  });
+});
+
+describe('sound-instrument', () => {
+  it('plays a pitch from the nearest recording, past its silence, all at one level, and a soft note darker', async () => {
+    const rate = 1000, made: { from: unknown; rate: { value: number }; at?: number; cut?: number; gain?: number }[] = [];
+    const buf = (n: number) => { const d = new Float32Array(n); return { length: n, sampleRate: rate, numberOfChannels: 1, getChannelData: () => d }; };
+    const param = () => ({ value: 0, setTargetAtTime() {} }), node = () => ({ connect() {}, disconnect() {} });
+    const ctx = { currentTime: 0, destination: {}, createBuffer: (_: number, n: number) => buf(n),
+      decodeAudioData: async (b: { quiet: number; level: number }) => { const x = buf(3000); x.getChannelData().fill(b.level, b.quiet); return x; },
+      createBufferSource: () => { const s = { ...node(), buffer: null as unknown, playbackRate: param(), start(at: number) { made.push({ from: s.buffer, rate: s.playbackRate, at }); }, stop() {} }; return s; },
+      createBiquadFilter: () => { const f = { ...node(), Q: param(), frequency: param() }; filters.push(f); return f; }, createGain: () => { const g = { ...node(), gain: param() }; gains.push(g); return g; } };
+    const filters: { frequency: { value: number } }[] = [], gains: { gain: { value: number } }[] = [];
+    const { createInstrument } = run<{ createInstrument(c: unknown, n: object[]): Promise<{ start(p: number, t: number, v: number): { end(t: number): void } }> }>('sound-instrument', ['createInstrument']);
+    const it = await createInstrument(ctx, [{ pitch: 60, bytes: { quiet: 50, level: 0.5 } }, { pitch: 72, bytes: { quiet: 0, level: 0.05 } }]);
+    it.start(62, 1, 80); it.start(71, 2, 80); it.start(62, 3, 20);
+    expect(made.map((m) => +m.rate.value.toFixed(4))).toEqual([+(2 ** (2 / 12)).toFixed(4), +(2 ** (-1 / 12)).toFixed(4), +(2 ** (2 / 12)).toFixed(4)]);
+    expect((made[0]!.from as ReturnType<typeof buf>).getChannelData()[3]).toBe(0.5);
+    expect(gains[1]!.gain.value / gains[0]!.gain.value).toBeCloseTo(10, 0);
+    expect(filters[2]!.frequency.value).toBeLessThan(filters[0]!.frequency.value * 0.7); expect(gains[2]!.gain.value).toBeLessThan(gains[0]!.gain.value * 0.2);
   });
 });
 

@@ -1,5 +1,5 @@
 // After GemJam symbolic-midi-and-theory, Copyright 2026 Google LLC, Apache-2.0.
-// Changed: rewritten as plain JavaScript and shortened; chordPitches and progression are tiffin's.
+// Changed: rewritten as plain JavaScript and shortened; chordPitches and voiceLead are tiffin's.
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'], NATURAL = [0, 2, 4, 5, 7, 9, 11];
 const FLAT_KEYS = ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm', 'Abm'];
 const mod12 = (n) => ((n % 12) + 12) % 12;
@@ -19,21 +19,21 @@ function pitchLabel(pitch, key = 'C') {
   const name = namesInKey(key)[mod12(pitch)], off = [...name.slice(1)].reduce((s, c) => s + (c === '#' ? 1 : -1), 0);
   return name + ((pitch - NATURAL[LETTERS.indexOf(name[0])] - off) / 12 - 1);
 }
-const CHORDS = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], dim: [0, 3, 6], sus4: [0, 5, 7] };
-/** 'Am7' as pitches, each the nearest one above `low`, so the hand moves little between chords. */
+const CHORDS = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], dim: [0, 3, 6], m7b5: [0, 3, 6, 10], sus4: [0, 5, 7] };
+/** 'Am7' as pitches, each the nearest one above `low`. */
 function chordPitches(symbol, low = 57) {
   const m = /^([A-G][#b]?)(.*)$/.exec(symbol), steps = m && CHORDS[m[2]];
   if (!steps) throw new Error('No such chord: ' + symbol);
   return steps.map((s) => low + mod12(pitchClassOf(m[1]) + s - low)).sort((a, b) => a - b);
 }
-/** One chord a bar, with its root in the bass. */
-function progression(symbols, { beatsPerBar = 4, low = 57 } = {}) {
-  const notes = symbols.flatMap((symbol, bar) => {
-    const root = pitchClassOf(/^[A-G][#b]?/.exec(symbol)[0]), start = bar * beatsPerBar;
-    return [{ id: `b${bar}`, pitch: 36 + root, velocity: 92, startBeat: start, durationBeats: beatsPerBar * 0.95, tone: 'bass' },
-      ...chordPitches(symbol, low).map((pitch, i) => ({ id: `c${bar}-${i}`, pitch, velocity: 70, startBeat: start, durationBeats: beatsPerBar * 0.95, tone: 'pad' }))];
+/** Chords one after another, each laid where the hand moves least from the one before: a list of pitches for each. */
+function voiceLead(symbols, { low = 53, high = 76 } = {}) {
+  let last = null;
+  return symbols.map((symbol) => {
+    const ways = []; for (let from = low; from <= low + 11; from++) { const c = chordPitches(symbol, from); if (c[c.length - 1] <= high) ways.push(c); }
+    const far = (c) => (last ? c.reduce((n, p) => n + Math.min(...last.map((q) => Math.abs(p - q))), 0) + last.reduce((n, q) => n + Math.min(...c.map((p) => Math.abs(p - q))), 0) : Math.abs(c[0] - low));
+    return (last = ways.reduce((a, c) => (far(c) < far(a) ? c : a)));
   });
-  return { beats: symbols.length * beatsPerBar, notes };
 }
 /** What is wrong with a clip, in words; [] when it can be played. */
 function clipFaults(clip) {

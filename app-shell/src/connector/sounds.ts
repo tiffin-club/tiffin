@@ -43,6 +43,12 @@ export const SOUNDS = {
     how: 'Each recording has a page linked from the index, and its .mp3 address is in that page. Some run for minutes and pass an asset\'s 16 MB: cut those in your session first.',
     sample: 'https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YellowstoneLakeSings.mp3',
   },
+  scores: {
+    library: 'Mutopia Project: over 2,000 pieces of classical music set again from old editions, each with a MIDI file of its notes', license: 'each its own, on its page; many are public domain, others CC BY or CC BY-SA',
+    index: 'https://www.mutopiaproject.org/cgibin/make-table.cgi?Composer=DebussyC',
+    how: 'The MIDI holds what is written, every note as loud as the next: how it is played is still to be given (kind craft, sound-phrasing). Read it in your session and send the notes in the page.',
+    sample: 'https://www.mutopiaproject.org/ftp/DebussyC/L75/debussy_Ste_Bergamesq_Clair/debussy_Ste_Bergamesq_Clair.mid',
+  },
   search: {
     library: 'Openverse audio: effects, field recordings and music by many makers', license: 'each its own, in its answer; license=cc0 keeps to the public domain',
     sample: 'https://api.openverse.org/v1/audio/?q=rain&license=cc0&page_size=5',
@@ -51,4 +57,4 @@ export const SOUNDS = {
   made_as_it_plays: 'Tone.js (kind motion has its address) and Web Audio make sound with no file: synthesis, and also filters, a ConvolverNode\'s room and mixing over recordings.',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const SOUNDS_LINE = 'Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain) and a search of open audio, each with its addresses, and how a page plays them.';
+export const SOUNDS_LINE = 'Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain), written music and a search of open audio, each with its addresses, and how a page plays them.';

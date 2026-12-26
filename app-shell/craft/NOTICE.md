@@ -3,6 +3,13 @@
 The code in `craft/code` is tiffin's, under the repository's licence, except where a file's first lines say it comes from
 one of the works below. Those parts keep their own licence. No sample, font, texture, model or film of any of them is here.
 
+## In the public domain
+
+- `piano/`: fifteen notes of the Kawai grand piano of the **Versilian Community Sample Library**, Versilian Studios LLC, CC0-1.0,
+  https://github.com/sgossner/VCSL. Changed: each cut to its first seconds, brought to one level and encoded again.
+- The notes in `demos/clair-de-lune.html`: Claude Debussy, *Clair de lune*, set by Keith OHara for the **Mutopia Project**
+  from the edition of E. Fromont (1905) and placed in the public domain, Mutopia-2010/12/21-1778.
+
 ## Apache License 2.0
 
 - **GemJam agent skills**, Copyright 2026 Google LLC, https://github.com/googlecreativelab/agent-skills (`gemjam/`).
