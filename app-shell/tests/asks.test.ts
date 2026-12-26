@@ -75,6 +75,16 @@ describe('said to a page of their own', () => {
     expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', made: { page: id, version: 2, before: 1 } }]);
     expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');
   });
+  it('says whose hands the page has been in, to its maker alone: whose draft it was, and who took it over', async () => {
+    const w = await world(), hands = async (who: typeof w.ana, id: string) => (await who.app<{ hands?: { v: number; app: string }[] }>(`/api/pages/${id}/asks`)).body.hands;
+    const [id] = await w.open('Tide');
+    expect(await hands(w.ana, id)).toEqual([{ v: 1, app: 'Claude' }]);
+    for (const [app, words] of [['Claude', 'Calmer'], ['ChatGPT', 'Alive'], ['ChatGPT', 'Slower']] as const) {
+      await w.ana.ai('update_page', { id, html: floorPage(`<p>${words}</p>`), change_description: words }, app); await pressKeep(w.env, id);
+    }
+    expect(await hands(w.ana, id)).toEqual([{ v: 1, app: 'Claude' }, { v: 3, app: 'ChatGPT' }]);
+    expect(await hands(w.ben, id)).toBeUndefined();
+  });
   it('is known by the page alone, for an app whose list of tools is from before', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats'), said = await w.say(w.ana, id, 'Snow');
     expect(text(await w.ana.ai('tiffin_pages', { tiffin: said.id }, 'ChatGPT'))).toContain('"Snow"');

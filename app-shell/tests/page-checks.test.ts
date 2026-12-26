@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/worker.js';
 import { publishPage, updatePage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
-import { askCheck, checkPage, checksDue, DUE_TICK_MS, RETRY_MS } from '../src/page/checks.js';
+import { askCheck, checkPage, checksDue, DUE_TICK_MS, fixesOf, RETRY_MS } from '../src/page/checks.js';
 import { d1 } from './d1.js';
 
 /* The looks kept pages wait for (src/page/checks.ts): one row a page, played by the queue or the clock, whichever comes. */
@@ -14,7 +14,7 @@ beforeEach(() => { vi.useFakeTimers({ now: T, toFake: ['Date'] }); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** A box that answers, throws what `errors` says on the phone, or is down; `during` runs as it plays the phone. */
-function box(o: { errors?: string[]; down?: boolean; during?: () => Promise<unknown>; ms?: number } = {}) {
+function box(o: { /** What the phone saw, other than a page that moves. */ see?: Record<string, unknown>; errors?: string[]; down?: boolean; during?: () => Promise<unknown>; ms?: number } = {}) {
   const n = { calls: 0 };
   const fetch = async (_u: string, init: { body: string }) => {
     n.calls++; pass(o.ms ?? 1000);
@@ -22,7 +22,7 @@ function box(o: { errors?: string[]; down?: boolean; during?: () => Promise<unkn
     const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
     if (loads.length === 1) await o.during?.();
     return Response.json({ outs: loads.map((l) => (l.viewport.width === 390 && l.steps.length === PHONE.steps.length
-      ? { ok: true, outputs: PHONE.names.map((k) => SAME[k] ?? null), errors: o.errors ?? [] } : { ok: true, outputs: [true, [], true, []] })) });
+      ? { ok: true, outputs: PHONE.names.map((k) => ({ ...SAME, ...o.see })[k] ?? null), errors: o.errors ?? [] } : { ok: true, outputs: [true, [], true, []] })) });
   };
   return { n, CSIDE: { fetch } as unknown as Fetcher };
 }
@@ -65,6 +65,21 @@ describe('a page that waits for its look', () => {
     expect(await checkPage(w.env(box({ errors: ['x is not defined'] })), id)).toEqual({ state: 'failed' });
     expect(w.raw.prepare('SELECT disabled_at, deleted_at FROM pages WHERE id = ?').get(id)).toEqual({ disabled_at: null, deleted_at: null });
     expect(JSON.parse(w.meta(id).gate!)).toMatchObject({ g2: 'fail' });
+  });
+
+  it('keeps what was found by its code, for its maker to say in a word', async () => {
+    const w = world(), id = await w.page(), still = await w.page('Still');
+    await checkPage(w.env(box({ errors: ['x is not defined'] })), id);
+    expect(await fixesOf(w.db, id)).toEqual(['LOOK']);
+    // Its first screen stood still and showed no picture: it plays, and that is found of it.
+    await checkPage(w.env(box({ see: { p2: 'A' } })), still);
+    expect([w.row(still)!.state, await fixesOf(w.db, still)]).toEqual(['passed', ['POSTER']]);
+    // Of a change they are not shown yet, or that did not pass, nothing is said; of one that waits for their word, what was found of it is.
+    const now = (sql: string) => { w.raw.prepare(`UPDATE page_checks SET ${sql} WHERE page_id = ?`).run(still); return fixesOf(w.db, still); };
+    expect([await now("next = 'n1'"), await now('yours = 1'), await now("state = 'failed'"), await now("next = NULL, yours = 0")]).toEqual([[], ['POSTER'], [], ['POSTER']]);
+    // Changed since, it is another page: what was found of the one before is not said of it.
+    await askCheck(w.db, still);
+    expect(await fixesOf(w.db, still)).toEqual([]);
   });
 
   it('is tried again, each time later, counted once in its maker\'s day, then stands as stuck', async () => {
