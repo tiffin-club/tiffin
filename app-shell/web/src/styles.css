@@ -9,12 +9,6 @@
   --head: 56px;
   --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  /* The app's glass (owner 12-19: "세라믹같냐", glassy as iOS's): a thin fill the page shows through, its colour kept and lifted
-     by the blur and saturation, a bright rim along the top fading down its sides, and a wide, faint shadow. On a dark page the
-     blur also deepens what is under it, so white words hold. The light page swaps the fill and the depth (data-light-page). */
-  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
-  --glass-filter: blur(14px) saturate(1.9) brightness(.72);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 10px 30px rgba(0, 0, 0, .18);
   /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
   --leaf: #cfcabd;
   --leaf: #d9d5cb;
@@ -24,6 +18,16 @@
   --safe-top: max(8px, env(safe-area-inset-top)); --safe-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 400px; --gutter: 24px;
   --font: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, sans-serif;
+}
+/* The app's glass (owner 12-19: "세라믹같냐", glassy as iOS's): a thin fill the page shows through, its colour kept and lifted
+   by the blur and saturation, a bright rim along the top fading down its sides, and a wide, faint shadow. On a dark page the
+   blur also deepens what is under it, so white words hold. The light page swaps the fill and the depth (data-light-page),
+   and what stands over its foot follows its light there (data-light-foot, and data-light-more for the ⋯): a page may be light above and dark below. */
+:root[data-light-page]:not([data-light-foot]) :is(.focus-exit, .focus-say, .focus-ask, .camera), :root[data-light-page]:not([data-light-more]) .focus-more,
+:root {
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  --glass-filter: blur(14px) saturate(1.9) brightness(.72);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 10px 30px rgba(0, 0, 0, .18);
 }
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
@@ -190,7 +194,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 @media (max-width: 359px) { .header .mark { padding: 0 8px; } .tabs { --seg: 68px; } .tabs[data-living] { --seg: 48px; } }
 @media (min-width: 720px) { .tabs[data-living] { --seg: 88px; } .tabs[data-living] button { font-size: var(--fs-3); } }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .tabs { background: var(--card); } }
-:root[data-floor][data-look='light'], :root[data-light-page] {
+:root[data-light-foot] :is(.focus-exit, .focus-say, .focus-ask, .camera), :root[data-light-more] .focus-more, :root[data-floor][data-look='light'], :root[data-light-page] {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02));
   --glass-filter: blur(10px) saturate(1.7);
   --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(28, 28, 30, .1), inset 0 0 14px rgba(255, 255, 255, .4), 0 6px 24px rgba(28, 28, 30, .12), 0 1px 2px rgba(28, 28, 30, .08);
@@ -208,7 +212,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
 .focus-exit i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 .focus-exit i svg { width: 18px; height: 18px; }
-:root[data-light-page] .focus-exit i { color: #1c1c1e; }
+:root[data-light-foot] .focus-exit i { color: #1c1c1e; }
 .focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
 /* In Focus the rail is away until the work is set back (App.tsx `around`), and a key does not reach it: the ⋯ does that by key too. ✕ never goes,
    only fades: over a game a tap brings nothing, and the way out was the system's back alone (owner 12-23: "이거 왜 나가는 게 안되냐? 뒤로 가야지
@@ -223,7 +227,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:has(.focus-say) { --mic: 44px; }
 :is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 :is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
-:root[data-light-page] :is(.focus-more, .focus-say) i { color: #1c1c1e; }
+:root[data-light-foot] .focus-say i, :root[data-light-more] .focus-more i { color: #1c1c1e; }
 /*
  * The one line at the foot of the work (AskLine.tsx), between the ✕ and the ⋯: what may be said to it, or how what was said stands. Over the
  * work it is no wider than it has to be; the work set back, it has all the room between the two, just where it is written in. The box takes no
@@ -250,7 +254,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:not([data-back]) .ask-bar[data-is='idle'] .ask-on > span:first-child { padding-left: 12px; }
 .app:not([data-back]) .ask-bar[data-is='idle'] .ask-on::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .app:not([data-back]) .ask-bar[data-is='idle'] .ask-on:has(span)::before { inset: 4px 0; }
-:root[data-light-page] .app:not([data-back]) .ask-bar[data-is='idle'] { color: #1c1c1e; }
+:root[data-light-foot] .app:not([data-back]) .ask-bar[data-is='idle'] { color: #1c1c1e; }
 .app[data-back] .ask-bar[data-is='idle'] span { color: var(--t2); font-size: var(--fs-4); font-weight: 400; white-space: nowrap; display: block; text-overflow: ellipsis; }
 /* tiffin's look at it, under what changed, or at the end of the line where nothing is said yet: broken where it has not been, full where it plays, open with a mark where something was found. */
 .ask-words { min-width: 0; display: grid; gap: 4px; font-style: normal; }
@@ -308,7 +312,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-face svg { width: 16px; height: 16px; }
 /* Over the work a letter stands on the ink of its place, whatever the app's look is. */
 .app:not([data-back]) .ask-bar .ask-face[data-letter] { background: rgba(255, 255, 255, .92); color: #1c1c1e; }
-:root[data-light-page] .app:not([data-back]) .ask-bar[data-is='idle'] .ask-face[data-letter] { background: #1c1c1e; color: #fff; }
+:root[data-light-foot] .app:not([data-back]) .ask-bar[data-is='idle'] .ask-face[data-letter] { background: #1c1c1e; color: #fff; }
 .ask-face[data-letter] { background: var(--t1); color: var(--on-t1); font-size: var(--fs-1); font-style: normal; font-weight: 500; line-height: 1; }
 /*
  * The line, written in (AskLine.tsx): just where it stood, under the work set back, on tiffin's own ground. The marks of the foot give it
@@ -395,7 +399,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .camera-keys button { width: 48px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: background-color 120ms var(--ease), opacity 160ms var(--ease); }
 .camera-keys button:disabled { opacity: .32; }
 .camera-keys button:not(:disabled):hover, .camera-keys button:focus-visible, .camera-keys button:active { background: rgba(255, 255, 255, .14); outline: none; }
-:root[data-light-page] :is(.camera-back i, .camera-keys) { color: #1c1c1e; }
+:root[data-light-foot] :is(.camera-back i, .camera-keys) { color: #1c1c1e; }
 .camera-back, .camera-keys { transition: opacity 200ms var(--ease) 240ms; animation: fade 200ms var(--ease); }
 .camera[data-held] :is(.camera-back, .camera-keys) { opacity: 0; pointer-events: none; transition-delay: 0s; }
 @media (max-height: 480px) { .pause { padding-top: 24px; } .pause-rows button { height: 48px; } }
@@ -405,10 +409,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .place { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 74px); left: calc(max(12px, env(safe-area-inset-left) + 4px) + 6px); right: calc(max(12px, env(safe-area-inset-right) + 4px) + 60px); max-width: 480px; display: flex; flex-direction: column; color: #fff; pointer-events: none; transition: opacity 160ms var(--ease); }
 .place :is(button, a) { pointer-events: auto; }
 .app:not(:has(.focus-ask)) .place { left: calc(max(12px, env(safe-area-inset-left) + 4px) + 52px); bottom: calc(var(--safe-bottom) + 20px); }
-:root[data-light-page] .place { color: #1c1c1e; }
+:root[data-light-foot] .place { color: #1c1c1e; }
 .app[data-back] .place { color: var(--t1); }
 .app:not([data-back]) .place { text-shadow: 0 1px 2px rgba(0, 0, 0, .56), 0 0 12px rgba(0, 0, 0, .4); }
-:root[data-light-page] .app:not([data-back]) .place { text-shadow: 0 0 8px rgba(255, 255, 255, .8); }
+:root[data-light-foot] .app:not([data-back]) .place { text-shadow: 0 0 8px rgba(255, 255, 255, .8); }
 .place-made, .place p { margin: 0; }
 .place-made { overflow: hidden; font-size: var(--fs-1); line-height: 16px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; opacity: .72; }
 .place-row { display: flex; align-items: center; }

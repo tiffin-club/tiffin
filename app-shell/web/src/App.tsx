@@ -241,7 +241,11 @@ export function App(): JSX.Element {
   // What is under the status bar takes the colour of what is on top there (styles.css, .status-strip).
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   // The page playing says its colour at the top (bridge, tone): the ground behind it takes it, and what lies over it turns dark on a light one. The top layer does not.
-  const tone = useCallback((c: string) => {
+  // It says those at its foot too, under the ✕ and the ⋯: what stands there follows them, and the top's until they are said.
+  const footed = useRef(false);
+  const tone = useCallback((c: string, at?: 'foot' | 'more') => {
+    if (isSolid(c) && (at || !footed.current)) { footed.current = Boolean(at); for (const k of at ? [at] : ['foot', 'more']) document.documentElement.toggleAttribute('data-light-' + k, isLight(c)); }
+    if (at) return;
     if (!isSolid(c)) return;
     document.documentElement.style.setProperty('--tone', c);
     document.documentElement.toggleAttribute('data-light-page', isLight(c));
@@ -948,7 +952,8 @@ export function App(): JSX.Element {
   useEffect(() => {
     const r = document.documentElement;
     r.toggleAttribute('data-floor', !showing && !closed);
-    if (!showing) { r.style.removeProperty('--tone'); r.removeAttribute('data-light-page'); }
+    footed.current = false;
+    if (!showing) { r.style.removeProperty('--tone'); for (const k of ['page', 'foot', 'more']) r.removeAttribute('data-light-' + k); }
     else if (focus && page?.color) tone(page.color);
   }, [showing, focus, closed, page?.id]);
   const [shared, setShared] = useState<string | null>(null);
