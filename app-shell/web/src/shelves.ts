@@ -6,7 +6,8 @@ import { sameDay } from './dates.js';
  * Where the person's agent has grouped their tiffins (src/page/groups.ts), Mine is those groups, each a board of its covers
  * (`boardsOf`), what came last on a board before them. Ungrouped, it is one wall, by upload, latest first (owner 12-23:
  * "올리다 보니까 그게 없구만"): every tiffin with a chapter of the latest upload day; of the rest, those begun and not
- * finished; every other one. The three make one line (`inOrder`), with no name of their own on screen.
+ * finished; every other one. The three make one line (`inOrder`), with no name of their own on screen. What belongs together lies
+ * together there (`laidWall`, owner 12-26): a work with the ones behind it, each apart from the next.
  */
 type Shelved = { tr: string; count: number; seen: number; latest: number };
 
@@ -120,6 +121,22 @@ export function wallOf(w: number, h: number, n: number): Wall {
     if (wide(cols) <= most && left < empty - GAP) { empty = left; best = wall; }
   }
   return best;
+}
+
+/** How far the wall looks on for a card that fills a line's last place. */
+const AHEAD = 6;
+/**
+ * The wall filled, line after line: what has others behind it (its versions, its chapters) takes two places, so they lie beside it, and
+ * anything else one. A line's last place goes to the next that takes one, a few on at the most; where none does, one with others
+ * behind it stands in it as one card on them. `put`: what is on the wall, as it stands; `rest`: what is not, in order.
+ */
+export function laidWall<T>(list: readonly T[], deep: (c: T) => boolean, cols: number, rows: number): { put: { c: T; wide: boolean }[]; rest: T[] } {
+  const rest = [...list], put: { c: T; wide: boolean }[] = [];
+  for (let r = 0; r < rows; r++) for (let room = cols; room > 0 && rest.length;) {
+    const one = room > 1 ? 0 : rest.slice(0, AHEAD).findIndex((c) => !deep(c)), [c] = rest.splice(Math.max(0, one), 1), wide = room > 1 && deep(c!);
+    put.push({ c: c!, wide }); room -= wide ? 2 : 1;
+  }
+  return { put, rest };
 }
 
 /** Between two boards, and the line a board's name stands on. */

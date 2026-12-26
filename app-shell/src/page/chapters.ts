@@ -35,7 +35,7 @@ export async function chaptersOf(db: D1Database, tr: string, personId: string | 
 /** One chapter as a cover shows it. */
 type Face = { id: string; title: string; color: string; cover?: string };
 
-/** A tiffin's cover in Mine. Its own face (`id`, `title`, `color`, `cover`) is the chapter to go on from: the one the person
+/** A tiffin's cover in Mine. `latest` is when it last moved: a page of it sent or changed, or something said to one that waits for an AI. Its own face (`id`, `title`, `color`, `cover`) is the chapter to go on from: the one the person
  *  looked at last, or the first where they have looked at none; `at` is where that one stands, from 1. A tiffin whose chapters are
  *  all one line is one work, whatever its versions: it counts as one, and its face is the latest. */
 export type Cover = Face & { tr: string; subject: string; own: boolean; count: number; latest: number; at: number;
@@ -45,23 +45,28 @@ export type Cover = Face & { tr: string; subject: string; own: boolean; count: n
   line: (Face & { lounge?: true; seen?: true; yours?: true })[];
   /** How many of its chapters the person has seen (page_seen), whether its latest is still new to them, and when its first chapter came: Mine's shelves (web/src/shelves.ts). */
   seen: number; fresh: boolean; began: number;
-  /** It is one line of more than one step (line.ts): one work. `pile`: the other works of that line, where there are any. */ lined?: true; pile?: Pile;
+  /** It is one line of more than one step (line.ts): one work. `pile`: the other works of that line, where there are any; `was`: the page as it was before, the latest first. */ lined?: true; pile?: Pile; was?: Pile['of'];
   /** Every page in it is a spin-off. */ spun?: true;
   /** A change an app sent to one of its pages waits for their word (confirm.ts). */ yours?: true;
   /** The group their agent put it in, and where that one stands among the groups (groups.ts); none where it stands in no group. */
   group?: { name: string; at: number } };
 
-/** Most chapters a cover's mosaic shows. */
-const FACES = 4;
+/** Most chapters a cover's mosaic shows, and most earlier versions that stand behind a page. */
+const FACES = 4, WAS = 3;
 
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
  * (P2-20, audit 12-21: Mine stopped at 60 without a word); 10,000 chapters only bounds a runaway account. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
-  const [read, piles] = await Promise.all([db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, p.lounge_at, p.remixed_from, (SELECT COUNT(*) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1) > 1 AS changed, (SELECT 1 FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}) AS yours, s.at AS seen_at, g.name AS grp, g.pos
+  const [read, piles, before] = await Promise.all([db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, p.lounge_at, p.remixed_from, (SELECT COUNT(*) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1) > 1 AS changed, (SELECT 1 FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}) AS yours, s.at AS seen_at,
+      MAX(p.made_at, COALESCE((SELECT MAX(v.at) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1 AND v.by != 'tiffin'), 0), COALESCE((SELECT MAX(k.at) FROM asks k WHERE k.page_id = p.id AND k.person_id = ?1 AND k.state IN ('waiting', 'taken')), 0), COALESCE((SELECT c.at FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}), 0)) AS moved, g.name AS grp, g.pos
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1 LEFT JOIN mine_groups g ON g.track_id = t.id AND g.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId)]), rows = read.results;
+    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; moved: number; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId),
+    db.prepare(`SELECT page_id, version, color, pictured FROM (SELECT v.page_id, v.version, v.color, v.shot != '' OR EXISTS (SELECT 1 FROM json_each(v.files) f WHERE f.key = v.cover) AS pictured, ROW_NUMBER() OVER (PARTITION BY v.page_id ORDER BY v.version DESC) AS back
+      FROM page_versions v JOIN pages p ON p.id = v.page_id WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL) WHERE back BETWEEN 2 AND ${WAS + 1} ORDER BY page_id, version DESC`).bind(personId, place).all<{ page_id: string; version: number; color: string | null; pictured: number | null }>()]), rows = read.results;
+  const was = new Map<string, Pile['of']>();
+  for (const v of before.results) was.set(v.page_id, [...(was.get(v.page_id) ?? []), { color: v.color || '#111', ...(v.pictured ? { cover: `/api/pages/${v.page_id}/versions/${v.version}/picture` } : {}) }]);
   // Latest first within a tiffin, and the tiffins in the order of their latest: the Map keeps it.
   const by = new Map<string, typeof rows>();
   for (const r of rows) by.get(r.tr)?.push(r) ?? by.set(r.tr, [r]);
@@ -70,8 +75,8 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
     const top = all[0]!, first = all[all.length - 1]!;
     const pile = piles.get(top.id), lined = (pile || top.changed) && new Set(all.map((r) => piles.get(r.id)?.root ?? r.id)).size === 1, works = lined ? [top] : all;
     const on = lined ? top : all.reduce((a, b) => ((b.seen_at ?? 0) > (a.seen_at ?? 0) ? b : a), first);
-    return { ...face(on), tr: top.tr, subject: top.subject, own: Boolean(top.own), count: works.length, latest: top.made_at, at: works.length - works.indexOf(on),
-      ...(lined ? { lined: true as const, ...(pile ? { pile } : {}) } : {}), faces: works.slice(0, FACES).map(face), line: all.map((r) => ({ ...face(r), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.seen_at !== null ? { seen: true as const } : {}), ...(r.yours ? { yours: true as const } : {}) })).reverse(), seen: works.filter((r) => r.seen_at !== null).length, fresh: top.seen_at === null, began: first.made_at, ...(all.every((r) => r.remixed_from !== null) ? { spun: true as const } : {}), ...(all.some((r) => r.yours) ? { yours: true as const } : {}),
+    return { ...face(on), tr: top.tr, subject: top.subject, own: Boolean(top.own), count: works.length, latest: Math.max(...all.map((r) => r.moved)), at: works.length - works.indexOf(on),
+      ...(lined ? { lined: true as const, ...(pile ? { pile } : {}), ...(was.has(top.id) ? { was: was.get(top.id)! } : {}) } : {}), faces: works.slice(0, FACES).map(face), line: all.map((r) => ({ ...face(r), ...(r.lounge_at ? { lounge: true as const } : {}), ...(r.seen_at !== null ? { seen: true as const } : {}), ...(r.yours ? { yours: true as const } : {}) })).reverse(), seen: works.filter((r) => r.seen_at !== null).length, fresh: top.seen_at === null, began: first.made_at, ...(all.every((r) => r.remixed_from !== null) ? { spun: true as const } : {}), ...(all.some((r) => r.yours) ? { yours: true as const } : {}),
       ...(top.grp !== null ? { group: { name: top.grp, at: top.pos! } } : {}) };
   });
 }
