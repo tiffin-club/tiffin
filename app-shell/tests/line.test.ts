@@ -1,0 +1,133 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { mcp } from '../src/connector/mcp.js';
+import { pages } from '../src/page/bundle.js';
+import { copyIdOf, shareCopy } from '../src/page/copy.js';
+import { LINE_WORKS, type LineNode } from '../src/page/line.js';
+import { allowRemix } from '../src/page/remix.js';
+import { trashPage } from '../src/page/trash.js';
+import { d1 } from './d1.js';
+import { floorPage, stated } from './floor.js';
+
+/*
+ * The line of a work (docs/SPIN-OFF-LINE.md): what was made from what, and from which version, read from what tiffin keeps.
+ * Its owner reads their own pages whole; anyone else is told only what is in the Lounge, and never that more was left out.
+ */
+const ORIGIN = 'https://staging.tiffin.club';
+const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
+const enc = (s: string): Uint8Array => new TextEncoder().encode(s), dec = (b: Uint8Array | undefined): string => new TextDecoder().decode(b);
+function bucket() {
+  const kept = new Map<string, Uint8Array>(), etag = (k: string): string => createHash('md5').update(kept.get(k)!).digest('hex');
+  return {
+    put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? new Uint8Array(v) : v instanceof ArrayBuffer ? new Uint8Array(v) : enc(String(v))); return { etag: etag(k) }; },
+    get: async (k: string) => { const o = kept.get(k); return o ? { size: o.byteLength, etag: etag(k), httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => dec(o), json: async () => JSON.parse(dec(o)), body: new Blob([o]).stream() } : null; },
+    head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.byteLength } : null),
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key, size: kept.get(key)!.byteLength, etag: etag(key) })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+  } as unknown as R2Bucket;
+}
+type Who = 'p1' | 'p2';
+/** Two people, each with an AI app and the tiffin app. */
+async function world() {
+  const { db, raw } = d1(), env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, PAGES_PER_DAY: 'off', VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+  for (const p of ['p1', 'p2']) {
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p === 'p1' ? 'Ada One' : 'Bo Two');
+    raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(sha(p.repeat(16)), p, Date.now() + 3_600_000);
+    raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha(p.repeat(8)), p, Date.now() + 3_600_000);
+  }
+  const says = async (who: Who, name: string, args: object) => (((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + who.repeat(16), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content: { text: string }[]; isError?: boolean } }).result);
+  let n = 0;
+  const make = async (who: Who, title: string, more: object = {}): Promise<string> => {
+    const r = await says(who, 'publish_page', { subject: title, title, html: floorPage(`<p>${title} ${++n}</p>`), ...stated, ...more }), id = /id: (pg_[a-z0-9]+)/.exec(r.content[0]!.text)?.[1];
+    if (!id) throw new Error(r.content[0]!.text);
+    raw.prepare('UPDATE pages SET made_at = ? WHERE id = ?').run(n, id);
+    return id;
+  };
+  const change = async (who: Who, id: string, what: string) => { const r = await says(who, 'update_page', { id, html: floorPage(`<p>${what} ${++n}</p>`), change_description: what, ...stated }); if (r.isError) throw new Error(r.content[0]!.text); };
+  const app = async (who: Who | null, path: string, method = 'GET') => { const r = (await pages(new Request(ORIGIN + '/api/pages/' + path, { method, headers: { ...(who ? { cookie: 'tf_sess=' + who.repeat(8) } : {}), 'x-tiffin': '1' } }), env as never))!; return { status: r.status, body: await r.json() as { at: string | null; nodes: LineNode[]; more: number } & Record<string, unknown> }; };
+  /** The line as one row of words a node: what it is, where it stands and what it came from. */
+  const line = async (who: Who | null, id: string) => { const { status, body } = await app(who, id + '/line'); return status === 200 ? { at: body.at, more: body.more, nodes: body.nodes.map((x) => [x.handle, x.row, x.col, x.made_from]) } : status; };
+  return { raw, env, says, make, change, app, line };
+}
+
+describe('the line of a work', () => {
+  it('is every version of a page and what was made from it, from the version it came from', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await w.change('p1', a, 'thinner'); await w.change('p1', a, 'louder');
+    const b = await w.make('p1', 'Shore', { made_from: `${a}@2`, private: true }), c = await w.make('p1', 'Sky', { made_from: a, private: true }), d = await w.make('p1', 'Sand', { made_from: `${b}@1`, private: true });
+    const all = { more: 0, nodes: [
+      [`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${a}@3`, 0, 2, null],
+      // What left last lies nearest, so the way down to the other crosses nothing.
+      [`${c}@1`, 1, 3, `${a}@3`], [`${b}@1`, 2, 2, `${a}@2`], [`${d}@1`, 3, 3, `${b}@1`],
+    ] };
+    // The same line whichever of its pages is asked, standing on the one asked for.
+    expect(await w.line('p1', a)).toEqual({ at: `${a}@3`, ...all });
+    expect(await w.line('p1', d)).toEqual({ at: `${d}@1`, ...all });
+    const { nodes } = (await w.app('p1', a + '/line')).body;
+    expect(nodes.map((x) => [x.title, x.version, x.changed, x.current, x.by])).toEqual([['Storm', 1, null, false, 'app:Claude'], ['Storm', 2, 'thinner', false, 'app:Claude'], ['Storm', 3, 'louder', true, 'app:Claude'], ['Sky', 1, null, true, 'app:Claude'], ['Shore', 1, null, true, 'app:Claude'], ['Sand', 1, null, true, 'app:Claude']]);
+    // Private pages: nobody else is told that there is anything to ask about.
+    expect([await w.line('p2', b), await w.line(null, b), await w.line('p1', 'pg_' + '0'.repeat(20))]).toEqual([404, 404, 404]);
+  });
+
+  it('tells anyone else only what is in the Lounge, as it plays now, and never that more was left out', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await w.change('p1', a, 'secret first try');
+    await allowRemix(w.env.DB, 'p1', a, true);
+    await shareCopy(w.env, 'p1', a);
+    const la = await copyIdOf(a), b = await w.make('p2', 'Shore', { made_from: la }), hidden = await w.make('p2', 'Unshown', { made_from: la }), c = await w.make('p2', 'Beyond', { made_from: hidden });
+    for (const id of [b, c]) await shareCopy(w.env, 'p2', id);
+    const [lb, lc] = await Promise.all([copyIdOf(b), copyIdOf(c)]);
+    // Signed out: the Lounge's own ids, no version, no change line, and what came through a page nobody sees stands on its own.
+    expect(await w.line(null, la)).toEqual({ at: la, more: 0, nodes: [[la, 0, 0, null], [lb, 1, 1, la]] });
+    expect(await w.line(null, lc)).toEqual({ at: lc, more: 0, nodes: [[lc, 0, 0, null]] });
+    const said = JSON.stringify([(await w.app(null, la + '/line')).body, (await w.app(null, lc + '/line')).body, (await w.app('p1', a + '/line')).body]);
+    expect([said.includes(hidden), said.includes('Unshown'), JSON.stringify((await w.app('p2', la + '/line')).body).includes('secret')]).toEqual([false, false, false]);
+    expect((await w.app(null, la + '/line')).body.nodes.map((x) => [x.maker, x.version, x.by, x.open])).toEqual([['Ada', null, undefined, true], ['Bo', null, undefined, undefined]]);
+    // The maker of the original sees theirs whole, and the other's leaving the version it came from; its maker sees all of their own.
+    await w.change('p1', a, 'later');
+    expect((await w.line('p1', a) as { nodes: unknown[] }).nodes).toEqual([[`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${a}@3`, 0, 2, null], [lb, 1, 2, `${a}@2`]]);
+    expect((await w.line('p2', b) as { nodes: unknown[] }).nodes).toEqual([[la, 0, 0, null], [`${hidden}@1`, 1, 1, la], [`${c}@1`, 2, 2, `${hidden}@1`], [`${b}@1`, 3, 1, la]]);
+    // Taken out of the Lounge, or thrown away, it is no longer told to anyone but its maker.
+    await trashPage(w.env as never, 'p1', a, 'person');
+    expect(await w.line(null, la)).toBe(404);
+    expect(await w.line(null, lb)).toEqual({ at: lb, more: 0, nodes: [[lb, 0, 0, null]] });
+  });
+
+  it('keeps what a page was made from only where the person may make one from it, and says the same of any other', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await w.change('p1', a, 'second');
+    await shareCopy(w.env, 'p1', a);
+    const la = await copyIdOf(a), tries = async (made_from: string) => (await w.says('p2', 'publish_page', { subject: 'x', title: 'x', html: floorPage('<p>x</p>'), ...stated, made_from }));
+    const none = await tries('pg_none');
+    expect(none.isError).toBe(true);
+    // In the Lounge and not open, then a private one, then a version that is its maker's alone, then one that never was.
+    for (const said of [la, a]) expect(await tries(said)).toEqual(none);
+    await allowRemix(w.env.DB, 'p1', a, true);
+    for (const said of [`${la}@1`, `${a}@1`, `${la}@9`, 'Storm']) expect(await tries(said)).toEqual(none);
+    expect((await w.says('p1', 'publish_page', { subject: 'x', title: 'x', html: floorPage('<p>y</p>'), ...stated, made_from: `${a}@9` })).isError).toBe(true);
+    // Open: the original is what is kept, with the version the Lounge plays, by the agent's word and by the app's own copy alike.
+    const b = await w.make('p2', 'Mine', { made_from: la }), copied = (await w.app('p2', la + '/remix', 'POST')).body.id as string;
+    for (const id of [b, copied]) expect({ ...w.raw.prepare('SELECT remixed_from, remixed_version FROM pages WHERE id = ?').get(id) as object }).toEqual({ remixed_from: a, remixed_version: 2 });
+    // It is kept through a change, and goes with the page to the Lounge.
+    await w.change('p2', b, 'my own');
+    await shareCopy(w.env, 'p2', b);
+    expect({ ...w.raw.prepare('SELECT remixed_from, remixed_version FROM pages WHERE id = ?').get(await copyIdOf(b)) as object }).toEqual({ remixed_from: a, remixed_version: 2 });
+  });
+
+  it('holds the place of a version kept no longer, stands on the page where no version is known, and counts what is too many to show', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await w.change('p1', a, 'second'); await w.change('p1', a, 'third');
+    const b = await w.make('p1', 'Shore', { made_from: `${a}@2`, private: true }), old = await w.make('p1', 'Old', { made_from: a, private: true });
+    w.raw.prepare('DELETE FROM page_versions WHERE page_id = ? AND version = 2').run(a);
+    w.raw.prepare('UPDATE pages SET remixed_version = NULL WHERE id = ?').run(old);
+    expect(await w.line('p1', a)).toEqual({ at: `${a}@3`, more: 0, nodes: [[`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${a}@3`, 0, 2, null], [`${old}@1`, 1, 3, `${a}@3`], [`${b}@1`, 2, 2, `${a}@2`]] });
+    const kept = (await w.app('p1', a + '/line')).body.nodes[1]!;
+    expect([kept.gone, kept.open, kept.at, kept.changed, kept.current]).toEqual([true, undefined, null, null, false]);
+    const row = w.raw.prepare('SELECT * FROM pages WHERE id = ?').get(b) as Record<string, unknown>;
+    for (let i = 0; i < LINE_WORKS; i++) { const r = { ...row, id: 'pg_more' + i, made_at: 100 + i }; w.raw.prepare(`INSERT INTO pages (${Object.keys(r).join(',')}) VALUES (${Object.keys(r).map(() => '?').join(',')})`).run(...Object.values(r) as never[]); }
+    const many = (await w.app('p1', b + '/line')).body;
+    // The one asked for is never what is left out.
+    expect([many.at, new Set(many.nodes.map((x) => x.page_id)).size, many.more]).toEqual([`${b}@1`, LINE_WORKS + 1, 2]);
+  });
+});

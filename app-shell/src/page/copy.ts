@@ -19,7 +19,7 @@ export async function copyIdOf(id: string): Promise<string> {
 }
 
 interface CopyEnv { DB: D1Database; R2: R2Bucket; PLACE?: string }
-type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; feat: string | null; datasets: string | null; remixed_from: string | null };
+type Row = { id: string; track_id: string; title: string; subtitle: string | null; cover: string | null; color: string; updated_at: number; feat: string | null; datasets: string | null; remixed_from: string | null; remixed_version: number | null };
 
 /**
  * The page an id stands for: itself, or the original of a Lounge copy. Numbers and words are kept on the original
@@ -71,7 +71,7 @@ export async function madeFrom(db: D1Database, ids: readonly string[]): Promise<
 
 /** Sends (or brings up to date) the owner's page's copy to the Lounge. 404 for a page that is not theirs here, or is a copy. */
 export async function shareCopy(env: CopyEnv, personId: string, id: string, now = Date.now()): Promise<[{ id: string } | { error: string }, number]> {
-  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, updated_at, feat, datasets, remixed_from FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
+  const r = await env.DB.prepare("SELECT id, track_id, title, subtitle, cover, color, updated_at, feat, datasets, remixed_from, remixed_version FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL AND origin != ?")
     .bind(id, personId, env.PLACE ?? '', SHARED).first<Row>();
   if (!r) return [{ error: 'NOT_FOUND' }, 404];
   const to = await copyIdOf(id);
@@ -86,9 +86,9 @@ export async function shareCopy(env: CopyEnv, personId: string, id: string, now 
     }
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
-  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from, copy_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+  await env.DB.prepare(`INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, lounge_at, origin, take_of, place, feat, datasets, remixed_from, remixed_version, copy_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET copy_of = excluded.copy_of, title = excluded.title, subtitle = excluded.subtitle, cover = excluded.cover, color = excluded.color, feat = excluded.feat, datasets = excluded.datasets, remixed_from = excluded.remixed_from, updated_at = excluded.updated_at, hidden_at = NULL, lounge_at = COALESCE(pages.lounge_at, excluded.lounge_at)`)
-    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from, id).run();
+    .bind(to, r.track_id, personId, r.title, r.subtitle, r.cover, r.color, now, now, now, SHARED, env.PLACE ?? '', r.feat, r.datasets, r.remixed_from, r.remixed_version, id).run();
   // Its files as they were copied, so what a browser kept of the copy is asked for anew when one of them changed (link.ts filesAt).
   if (await stampOf(now0.files) !== await filesStamp(env.DB, to)) {
     await record(env.DB, to, { ...now0, by: 'person', via: 'http', message: null }, now);

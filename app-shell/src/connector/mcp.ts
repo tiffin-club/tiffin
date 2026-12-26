@@ -291,6 +291,7 @@ const TOOLS = [
       spin_off: SPIN_OFF,
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
+      made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. It goes with private too' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
       title: { type: 'string', description: 'The page\'s title, at most 80 characters' },
       subtitle: { type: 'string', description: 'One line under it, at most 120 characters' },
@@ -599,6 +600,7 @@ export const SAID: Record<string, string> = {
   PRIVATE_LOUNGE: 'A private page is played by its owner alone, so it cannot go to the Lounge: send private or lounge, not both.',
   PRIVATE_TAKE: 'A take is listed with its first page, so it cannot be private: publish it on its own (tiffin or subject, no take_of), or leave private out.',
   BAD_TAKE: 'There is no such page of this person to put a take beside: tiffin_pages gives the ids of the pages in a tiffin.',
+  BAD_ORIGINAL: 'There is no such page to have made this one from: made_from takes a page of theirs, pg_..., or one of its versions, pg_...@3, or a page whose maker lets others make spin-offs of it.',
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tiffins lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
@@ -837,7 +839,7 @@ export function pageAsked(v: unknown): { id: string; file?: string; offset: numb
 export function updateAsked(name: unknown, args: Record<string, unknown>, app: string): Record<string, unknown> | null {
   const [, id, what] = name === 'publish_page' && typeof args.tiffin === 'string' ? /^\s*(pg_[a-z0-9]+)\s+update(?![\w-])[\s:,.–—-]*(.*)$/is.exec(args.tiffin) ?? [] : [];
   if (!id) return null;
-  const { tiffin: _t, subject: _s, take_of: _o, lounge: _l, ...rest } = args;
+  const { tiffin: _t, subject: _s, take_of: _o, made_from: _m, lounge: _l, ...rest } = args;
   return { ...rest, id, change_description: what?.trim() || `Changed from ${app}` };
 }
 /** Said under a list of pages: where a page's link is had. An app with an old list asks through tiffin_pages. */

@@ -1,6 +1,7 @@
-# The line of a work: a proposal
+# The line of a work
 
-Status: **proposed, not built**. What exists today is said as such below; everything under "To add" is not in the code. The words are
+Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.test.ts`): the column, `made_from` and `GET /api/pages/{id}/line`, as
+said under "What it answers". The picture of it in the app is still to come. The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
 A maker sees every version of a work and every work made from it as one picture, taps the one to go on from, and hands it to
@@ -27,26 +28,18 @@ One screen, with no scroll, from 390 by 844 to 1440 by 900. A page keeps a row; 
 | The first work of a line | `seedOf` (`src/page/origin.ts`) |
 | One version, whole, for an agent | `get_page_version` and `get_page_source` with a Handle (`src/page/node.ts`) |
 
-## What is missing
-
-Found by making a real spin-off from version 2 of a demo:
-
-- **No list goes down a line.** A page knows its original; nothing lists what was made from a page.
-- **The version is not kept.** `remixed_from` names a page. That a work came from version 2, and not from version 4, is written nowhere.
-- **A maker's own spin-off is not recorded when it is private.** `copy_template` copies a page as it is now. `publish_page` with `take_of` files a page beside the first of its takes, whichever it came from, and refuses `private` (`PRIVATE_TAKE`). So a private one goes up as an unrelated page.
-
-## To add
+## What it answers
 
 No new tool, and no new table.
 
-1. **A column**, `pages.remixed_version INTEGER`, null where it is not known. Old rows stay null and are drawn from the page, not from a version.
+1. **A column**, `pages.remixed_version`, null where it is not known. Such a page is drawn from its original as it is now.
 2. **An argument**, `made_from` on `publish_page`: `pg_x`, or `pg_x@3`. It sets `remixed_from` and `remixed_version`, and goes with `private`. The page must be the person's own, or one `openTo` (`src/page/remix.ts`) lets them copy; of someone else's work only the version playing now is taken, since its history is its maker's.
-3. **A read**, `GET /api/pages/{id}/line`, for a signed-in person who may see the page:
+3. **A read**, `GET /api/pages/{id}/line`, for whoever may see the page, signed in or not. `at` is the page asked for, as it plays now; `col` and `row` are where each stands, so every screen draws one picture; `open` is where the asker may start one:
 
 ```json
-{ "nodes": [
-  { "page_id": "pg_a", "version": 2, "handle": "pg_a@2", "title": "…", "at": 0, "by": "…", "changed": "…", "current": false, "picture": "/api/pages/pg_a/versions/2/picture", "made_from": null },
-  { "page_id": "pg_b", "version": 1, "handle": "pg_b@1", "title": "…", "at": 0, "by": "…", "changed": null, "current": true, "picture": "…", "made_from": "pg_a@2" } ],
+{ "at": "pg_b@1", "nodes": [
+  { "page_id": "pg_a", "version": 2, "handle": "pg_a@2", "title": "…", "at": 0, "by": "…", "changed": "…", "current": true, "picture": "/api/pages/pg_a/versions/2/picture", "made_from": null, "col": 0, "row": 0 },
+  { "page_id": "pg_b", "version": 1, "handle": "pg_b@1", "title": "…", "at": 0, "by": "…", "changed": null, "current": true, "picture": "…", "made_from": "pg_a@2", "col": 1, "row": 1 } ],
   "more": 0 }
 ```
 
@@ -55,7 +48,7 @@ No new tool, and no new table.
 ## Who sees what
 
 - A person's own pages: every version kept, private ones too, to them alone.
-- Someone else's page in the line: only while it is in the Lounge, as it plays now, with no earlier version. Any other is left out, and the answer does not say that something was left out.
+- Someone else's page in the line: only while it is in the Lounge, as it plays now, by the Lounge's own id and with no version (`version` null, `maker` whose it is). Any other is left out with whatever stands beyond it, and the answer does not say that something was left out.
 - The original above a page is told by `sourceFor` and by nothing else, so the line never names a source that Details would not.
 - A Handle holds no key. Whoever pastes someone else's opens nothing by it.
 - Titles and change lines were written by people and their agents: they are shown as text, and go to an agent as data.
@@ -63,10 +56,10 @@ No new tool, and no new table.
 ## At its edges
 
 - **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline with its number.
-- **An erased original**: an empty place stands for it, with no title and no name, and what was made from it stays joined to that place.
+- **An erased original**: the line begins with what was made from it, as Details then name no original either.
 - **Spin-offs turned off later**: those already made stay in the line; no new one starts there for anyone but the maker.
 - **One version alone**: one picture and the same two buttons.
-- **More rows than fit**: the row chosen, the one it came from and the newest; the rest are a number at the version they left from, and a tap on it brings them.
+- **More works than are shown** (24): the way from the first to the one asked for is always there, then the newest; `more` is how many are not.
 - **Less motion asked for**: nothing plays through the line on opening, and a choice changes at once.
 
 ## Done when

@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-26: an agent may say what its page was made from
+
+**Why.** Only a copy made by tiffin itself was known as made from another work. A spin-off an agent made and put up as a new
+page was unrelated to its original, and one that kept most of it was sent back as a near copy.
+
+**What changes.** `made_from` on an upload names the original, and the near-copy check takes the page as one of that line. It
+is taken only for a page of the person's own, or one whose maker lets others make spin-offs of it; any other is refused, with the
+same answer as a page that does not exist (`app-shell/src/page/line.ts` `cameFrom`).
+
+**Effect.** For what is uploaded from now on, where it is said: less is refused. An upload that says nothing is judged as
+before. Held by `app-shell/tests/line.test.ts`.
+
 ## 2026-12-25: a work made from one made from it is no copy
 
 **Why.** A work its maker allows to be made from can be made from again, by someone else, and so on down the line. Only

@@ -58,6 +58,7 @@ import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/re
 import { kept, storedUpkeep } from '../track/upkeep.js';
 import { take } from '../make/held.js';
 import { briefKitOf, withKit, withoutKit } from '../make/briefkit.js';
+import { cameFrom, lineOf, type From } from './line.js';
 import { madeFrom, madeWithOf, metaOf, recordChanger, recordGate, recordReported, reportedOf, type MadeWith } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
@@ -429,7 +430,7 @@ const mayBranch = (b: Record<string, unknown>): boolean | undefined => [b.spin_o
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string, /** The work this is a remix of (remix.ts): never a body field, which an agent writes. */ parent: string | null = null): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string, /** The work this is a spin-off of (remix.ts); an agent says it as made_from, which is asked after (line.ts cameFrom). */ parent: From | null = null): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
   // The html is kept as sent (sent.html), so the pictures written into it lose their place first.
   if (typeof b.html === 'string') b = { ...b, html: stripGpsInline(b.html) };
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
@@ -455,6 +456,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const hidden = !was && askedPrivate(b.private);
   if (hidden && b.lounge === true) return [{ error: 'PRIVATE_LOUNGE' }, 400];
   if (hidden && takeOf) return [{ error: 'PRIVATE_TAKE' }, 400];
+  if (!was && !parent && b.made_from !== undefined && !(parent = await cameFrom(env, personId, b.made_from))) return [{ error: 'BAD_ORIGINAL' }, 400];
   // Every page is published into one of the person's tiffins: by its id, or by its subject (found or made).
   const began = Date.now();
   // The tiffin of a page already found in this place is taken as it is: one from before tracks.place may say another.
@@ -516,7 +518,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Proof of origin (src/page/origin.ts): a near copy of a work anyone can see is sent back, with the same appeal; of a
   // private one it is only noted, since saying so would say that page exists. tiffin's own makes are not printed.
   const print = by === 'tiffin' ? null : printOf(madeOf(html, assets, newData ? data : null));
-  const madeFrom = parent ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
+  const madeFrom = parent?.id ?? (was ? (await env.DB.prepare('SELECT remixed_from AS r FROM pages WHERE id = ?').bind(was.id).first<{ r: string | null }>())?.r ?? null : null);
   const match = print ? await earlier(env, personId, placeOf(env), print, was?.id ?? null, madeFrom) : null;
   if (match?.public) {
     const said = await appealed(env, personId, copyFault(match), html + '\n' + scripts.join('\n'), b.appeal);
@@ -627,8 +629,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // the person's device orders the Lounge by them.
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
   const gen = hidden ? -1 : 1;
-  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen).run();
+  await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen, remixed_from, remixed_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen, parent?.id ?? null, parent?.version ?? null).run();
   const dataSha = await revise(env, id, data, by, now);
   if (mayBranch(b)) await allowRemix(env.DB, personId, id, true);
   if (print) await keepPrint(env, id, print, now, likeOf);
@@ -1231,7 +1233,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix|remixable))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|line|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|restore|untrash|forever|remix|remixable))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1426,13 +1428,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     return live({ ...env, DB: env.DB }, request, id, { get, owner: viewer?.id === row.made_by });
   }
-  // A view, and a page's Details, are for whoever it plays for, signed in or not (src/page/views.ts).
-  if (id && ((what === 'view' && method === 'POST') || (what === 'details' && method === 'GET'))) {
+  // A view, a page's Details and its line are for whoever it plays for, signed in or not (src/page/views.ts, line.ts).
+  if (id && ((what === 'view' && method === 'POST') || ((what === 'details' || what === 'line') && method === 'GET'))) {
     if (method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
     const k = url.searchParams.get('k');
-    if (what === 'details') {
+    if (what !== 'view') {
       const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
-      return row && await canSee(env, row, viewer?.id ?? null, k) ? json(await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
+      return row && await canSee(env, row, viewer?.id ?? null, k) ? json(what === 'line' ? await lineOf(store, id, viewer?.id ?? null) : await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
     }
     const row = await playNow(env.DB, request, id);
     if (!row || row.gone || row.held || row.place !== here || !(await canSee(env, row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
