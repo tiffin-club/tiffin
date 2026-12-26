@@ -4,8 +4,7 @@ import { CANVAS_CUT, CANVAS_WORDS, DEAD_LINKS, asksOf } from '../src/make/eviden
 import { firstOf, qualityOf, type Seen } from '../src/make/reads.js';
 
 /*
- * What a page's code and canvas show that its layout does not (2026-12-26). A page of figures passed every check with its
- * canvas words cut by the edge, bars of Math.sin standing for past days, and a logarithm nobody was told of.
+ * What a page's code and canvas show that its layout does not (2026-12-26), and which of it is fixed first.
  */
 const FIGURES = 'Up 202.9 times, 2.41 dollars, 13,860 a day';
 const drawn = (h: string, more = ''): string => `const s={m:202.9};const H=844,avgH=H*0.1;${more}

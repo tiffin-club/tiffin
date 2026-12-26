@@ -1,7 +1,7 @@
 /*
- * What a page's own code and canvas show that its layout does not (2026-12-26): a page passed every check there was while
- * the words it drew on its canvas were cut by the screen's edge, its past days were bars of Math.sin, its tall bar grew by a
- * logarithm nobody was told of, and its source link could not be tapped. Told to the agent that made it, and never a gate.
+ * What a page's own code and canvas show that its layout does not (2026-12-26): words drawn on a canvas and cut by the
+ * screen's edge, a link in a layer that takes no touch, a bar whose size is made up, a scale that is a logarithm and does
+ * not say so. Told to the agent that made it, and never a gate.
  *
  * Two kinds, kept apart. CANVAS_CUT and DEAD_LINKS are measured on the page as it plays. asksOf reads the code, which cannot
  * tell a figure from scenery (a skyline may well be random), so each is a question with the line it is about.
