@@ -54,7 +54,7 @@ export const SOUNDS = {
     sample: 'https://api.openverse.org/v1/audio/?q=rain&license=cc0&page_size=5',
     how: 'url in each result is the file. Without a key it answers a limited number of calls a day for each address.',
   },
-  made_as_it_plays: 'Tone.js (kind motion has its address) and Web Audio make sound with no file: synthesis, and also filters, a ConvolverNode\'s room and mixing over recordings.',
+  made_as_it_plays: 'Web Audio and Tone.js (kind motion has its address) shape a recording as it plays: filters, a ConvolverNode\'s room, mixing, a voice that moves with the finger; they synthesise too. A recorded grand piano and the code that plays it: kind craft, sound-instrument.',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
 export const SOUNDS_LINE = 'Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain), written music and a search of open audio, each with its addresses, and how a page plays them.';

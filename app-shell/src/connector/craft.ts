@@ -49,4 +49,4 @@ export function craftFor(subject: string) {
   return { how: NEXT, asked: f, recipes: first.map(row), ...(first.length < fits.length ? { also: fits.filter((r) => !r.lead).map((r) => r.id) } : {}) };
 }
 /** The same in a line, where the whole answer was asked for. */
-export const CRAFT_LINE = `Recipes with working code for one html file (an instrument and a loop made in the page, a touch that lands as a blast or a bolt, a drawn 3D look, effects by drag, springs): ask with about opening "craft:" (or kind craft), then a stage, ${STAGES.join(', ')}, or a recipe's id.`;
+export const CRAFT_LINE = `Recipes with working code for one html file (music on a recorded piano, played from its score, a touch that lands as a blast or a bolt, a drawn 3D look, effects by drag, springs): ask with about opening "craft:" (or kind craft), then a stage, ${STAGES.join(', ')}, or a recipe's id.`;
