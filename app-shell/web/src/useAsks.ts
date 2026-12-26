@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type PageInfo } from './api.js';
-import { isOpen, paceOf, type Ask, type AsksOn, type Told } from './asking.js';
+import { allOf, isOpen, paceOf, type Ask, type AsksOn, type Sent, type Told } from './asking.js';
 
 /** The asks of the page on stage, asked after while it is there and the app is in sight; `again` reads them now. */
 export function useAsks(page: PageInfo | null, key: string | null, signedIn: boolean, /** An ask that was open came to its end while its work was on the stage. */ onEnd: (a: Ask) => void): { on: AsksOn | null; again: () => Promise<void> } {
   const [got, setGot] = useState<{ id: string; on: AsksOn } | null>(null), id = page?.id ?? null, 
     // A work and what came of it speak of the same asks: from one to the other nothing blinks.
-    on = got && (got.id === id || got.on.mine.some((a) => a.as === id || a.page === id || a.made?.page === id)) ? got.on : null;
+    on = got && (got.id === id || allOf(got.on).some((a) => a.as === id || a.page === id || a.made?.page === id)) ? got.on : null;
   const open = useRef(new Set<string>()), end = useRef(onEnd); end.current = onEnd;
   const read = async (): Promise<void> => {
     if (!id) return;
@@ -27,21 +27,26 @@ export function useAsks(page: PageInfo | null, key: string | null, signedIn: boo
   return { on, again: read };
 }
 
-/** What the person waits for anywhere in the app: read as they come, and on while something is open. What came is told once, unless it is `here`, on the stage. */
-export function useTold(signedIn: boolean, here: (a: Ask) => boolean, onCame: (a: Told) => void): { list: Told[]; again: () => void } {
-  const [list, setList] = useState<Told[]>([]), told = useRef(new Set<string>()), now = useRef({ here, onCame }); now.current = { here, onCame };
+/** How often it is asked, in sight, while something of theirs is open, and while nothing is: what others show them comes then too. */
+const WAITS_MS = 8000, RESTS_MS = 60_000;
+/** What the person waits for anywhere in the app, and what others showed them. What came is told once, unless it is `here`, on the stage; of several shown at once, the last. */
+export function useTold(signedIn: boolean, here: (a: Ask) => boolean, onCame: (a: Told | Sent) => void): { list: Told[]; shown: Sent[]; again: () => void } {
+  const [list, setList] = useState<Told[]>([]), [shown, setShown] = useState<Sent[]>([]), told = useRef(new Set<string>()), now = useRef({ here, onCame }); now.current = { here, onCame };
   const read = (): void => { void api.asks().then((all) => {
     if (!all) return;
-    setList(all);
-    for (const a of all) if (!isOpen(a) && !told.current.has(a.id)) { told.current.add(a.id); if (!now.current.here(a)) now.current.onCame(a); }
+    setList(all.asks); setShown(all.shown);
+    // Liked since, it is news once more.
+    const fresh = (a: Ask): boolean => { const k = a.id + (a.to?.liked ? ' liked' : ''); return !isOpen(a) && !a.seen && !told.current.has(k) && Boolean(told.current.add(k)); };
+    for (const a of all.asks) if (fresh(a) && !now.current.here(a)) now.current.onCame(a);
+    const [last] = all.shown.filter(fresh); if (last && !now.current.here(last)) now.current.onCame(last);
   }); };
   const waits = list.some(isOpen);
-  useEffect(() => { if (signedIn) read(); else setList([]); }, [signedIn]);
+  useEffect(() => { if (signedIn) read(); else { setList([]); setShown([]); } }, [signedIn]);
   useEffect(() => {
-    if (!waits) return;
-    const t = setInterval(() => { if (!document.hidden) read(); }, 8000), back = (): void => { if (!document.hidden) read(); };
+    if (!signedIn) return;
+    const t = setInterval(() => { if (!document.hidden) read(); }, waits ? WAITS_MS : RESTS_MS), back = (): void => { if (!document.hidden) read(); };
     document.addEventListener('visibilitychange', back);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); };
-  }, [waits]);
-  return { list, again: read };
+  }, [signedIn, waits]);
+  return { list, shown, again: read };
 }

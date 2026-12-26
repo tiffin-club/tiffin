@@ -19,7 +19,7 @@ import { isProduction } from '../gate.js';
 import { same } from '../safety/same.js';
 import { filesStamp } from './versions.js';
 
-export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string }
+export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string; DB?: D1Database }
 
 /** How long a key of before (`<until>.<sig>`) was given for; no key is given so any more. */
 export const LINK_DAYS = 30;
@@ -55,9 +55,13 @@ export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: numb
   return same(m[2]!, b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.${until}`))));
 }
 
-/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped. */
+/** Its maker showed it to this person, the maker of the work it was made from (src/ask/asks.ts): theirs to play, and to answer, until it is taken back or put away. */
+export const shownTo = async (db: D1Database, page: string, person: string | null): Promise<boolean> =>
+  Boolean(person) && Boolean(await db.prepare('SELECT 1 FROM asks WHERE shown_to = ? AND made_id = ? AND shown_at IS NOT NULL AND put_at IS NULL LIMIT 1').bind(person, page).first());
+
+/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped; the one it was shown to. */
 export async function canSee(env: LinkEnv, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null, now = Date.now()): Promise<boolean> {
-  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row, key, now);
+  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || await linkOpens(env, row, key, now) || Boolean(env.DB && viewer && await shownTo(env.DB, row.id, viewer));
 }
 
 /**

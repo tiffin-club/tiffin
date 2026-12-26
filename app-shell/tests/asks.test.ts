@@ -48,7 +48,7 @@ async function world() {
   const ana = person('Ana'), ben = person('Ben');
   const put = async (who: typeof ana, title: string, more: object = {}): Promise<string> => /id: (pg_[a-z0-9]+)/.exec((await who.ai('publish_page', { subject: title, title, html: floorPage(`<p>${title}</p>`), ...more })).content[0]!.text)![1]!;
   const say = async (who: typeof ana, page: string, words: string): Promise<Ask> => (await who.app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words })).body.ask;
-  const on = async (who: typeof ana, page: string): Promise<{ mine: Ask[]; beside: Beside[] }> => (await who.app<{ mine: Ask[]; beside: Beside[] }>(`/api/pages/${page}/asks`)).body;
+  const on = async (who: typeof ana, page: string): Promise<{ mine: Ask[]; beside: Beside[]; shown: Ask[] }> => (await who.app<{ mine: Ask[]; beside: Beside[]; shown: Ask[] }>(`/api/pages/${page}/asks`)).body;
   /** Ana's work in the Lounge, open to spin-offs: its own id, and the one everyone plays it by. */
   const open = async (title: string): Promise<[string, string]> => { const id = await put(ana, title); await shareCopy(env, 'Ana', id); await allowRemix(db, 'Ana', id, true); return [id, await copyIdOf(id)]; };
   return { ana, ben, put, say, on, open, env, raw, db };
@@ -194,6 +194,86 @@ describe('an ask', () => {
   });
 });
 
+describe('shown to the maker of the work it was made from', () => {
+  type Sent = Ask & { title: string; of: string; color: string };
+  const all = async (who: { app: <T>(p: string) => Promise<{ body: T }> }): Promise<Sent[]> => (await who.app<{ shown: Sent[] }>('/api/asks')).body.shown;
+  /** Ben's spin-off of Ana's harbour, not shown yet; its page is his alone, and shut to spin-offs as every new one is. */
+  const made = async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), said = await w.say(w.ben, seen, 'Snow, and quieter');
+    await w.ben.ai('publish_page', { subject: 'Snow', title: 'Snow harbour', html: floorPage('<p>snow</p>'), made_from: seen, ask: said.id, change_description: 'Snow on the harbour' });
+    const mine = (await w.on(w.ben, seen)).mine[0]!;
+    return { ...w, id, seen, said, page: mine.made!.page, mine };
+  };
+  const plays = async (w: { env: object }, who: string, page: string): Promise<number> => (await pages(new Request(`${ORIGIN}/play/${page}`, { headers: { cookie: `tf_sess=cookie-of-${who}-123456` } }), w.env as never))!.status;
+
+  it('is theirs alone until they show it: the maker is told nothing of it, and it does not open', async () => {
+    const w = await made();
+    expect(w.mine.to).toEqual({ name: 'Ana' });
+    expect(await all(w.ana)).toEqual([]);
+    expect(JSON.stringify(await w.on(w.ana, w.id))).not.toMatch(/Snow|quieter/);
+    expect(await plays(w, 'Ana', w.page)).toBe(404);
+    expect((await w.ana.app(`/api/pages/${w.page}/asks`)).status).toBe(404);
+    // Nor may anyone but the one who said it show it.
+    expect((await w.ana.app(`/api/asks/${w.said.id}/show`, {})).status).toBe(404);
+  });
+  it('reaches that maker with who said what and what changed, and plays for them; no third person learns of it', async () => {
+    const w = await made();
+    expect((await w.ben.app<{ ask: Ask }>(`/api/asks/${w.said.id}/show`, {})).body.ask.to).toMatchObject({ name: 'Ana', shown: expect.any(Number) as number });
+    const [it] = await all(w.ana);
+    expect(it).toMatchObject({ id: w.said.id, by: { name: 'Ben' }, words: 'Snow, and quieter', said: 'Snow on the harbour', as: w.id, made: { page: w.page }, of: 'Night harbour', title: 'Snow harbour' });
+    expect(it!.seen).toBeUndefined();
+    expect((await w.on(w.ana, w.id)).shown.map((a) => a.id)).toEqual([w.said.id]);
+    expect((await w.on(w.ana, w.page)).shown.map((a) => a.id)).toEqual([w.said.id]);
+    expect(await plays(w, 'Ana', w.page)).toBe(200);
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('Cy', 'cy@x', 'Cy', '', 0)").run(); w.raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(hex('cookie-of-Cy-123456'), 'Cy', Date.now() + 3_600_000);
+    expect(await plays(w, 'Cy', w.page)).toBe(404);
+    // Seen by the maker, and liked: the one who made it is told.
+    await w.ana.app(`/api/asks/${w.said.id}/seen`, {}); await w.ben.app(`/api/asks/${w.said.id}/seen`, {});
+    expect((await all(w.ana))[0]!.seen).toBe(true);
+    expect((await w.on(w.ben, w.page)).mine[0]).toMatchObject({ seen: true, to: { name: 'Ana', seen: true } });
+    w.raw.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, 'Ana', 'like', ?)").run(w.page, Date.now() + 5);
+    const [liked] = (await w.ben.app<{ asks: Ask[] }>('/api/asks')).body.asks;
+    expect(liked).toMatchObject({ id: w.said.id, to: { liked: true } }); expect(liked!.seen).toBeUndefined();
+  });
+  it('is answered on: the maker says something to it, their AI makes a spin-off of it, and shows it back the same way', async () => {
+    const w = await made();
+    expect((await w.ana.app(`/api/pages/${w.page}/asks`, { words: 'Fog, at first light' })).status).toBe(404);
+    await w.ben.app(`/api/asks/${w.said.id}/show`, {});
+    const answer = await w.say(w.ana, w.page, 'Fog, at first light');
+    expect(text(await w.ana.ai('take_ask', { id: answer.id }))).toContain(w.page);
+    expect(text(await w.ana.ai('get_page_source', { id: w.page }))).toContain('snow');
+    const up = await w.ana.ai('publish_page', { subject: 'Fog', title: 'Fog harbour', html: floorPage('<p>fog</p>'), made_from: w.page, ask: answer.id, change_description: 'Fog over the snow' });
+    expect(up.isError, text(up)).toBeFalsy();
+    const back = (await w.on(w.ana, w.page)).mine[0]!;
+    expect(back).toMatchObject({ state: 'done', to: { name: 'Ben' } });
+    expect(w.raw.prepare('SELECT remixed_from FROM pages WHERE id = ?').get(back.made!.page)).toEqual({ remixed_from: w.page });
+    await w.ana.app(`/api/asks/${answer.id}/show`, {});
+    expect((await all(w.ben))[0]).toMatchObject({ by: { name: 'Ana' }, words: 'Fog, at first light', as: w.page });
+  });
+  it('is gone from the maker once taken back or put away, and what they had begun on it is shut; put away, it does not come again', async () => {
+    const w = await made(); await w.ben.app(`/api/asks/${w.said.id}/show`, {});
+    const begun = await w.say(w.ana, w.page, 'Fog');
+    expect((await w.ben.app(`/api/asks/${w.said.id}/unshow`, {})).status).toBe(200);
+    expect(await all(w.ana)).toEqual([]); expect(await plays(w, 'Ana', w.page)).toBe(404);
+    expect((await w.ana.ai('take_ask', { id: begun.id })).isError).toBe(true);
+    await w.ben.app(`/api/asks/${w.said.id}/show`, {}); expect(await all(w.ana)).toHaveLength(1);
+    expect((await w.ana.app(`/api/asks/${w.said.id}/hide`, {})).status).toBe(200); expect(await all(w.ana)).toEqual([]);
+    await w.ben.app(`/api/asks/${w.said.id}/unshow`, {}); await w.ben.app(`/api/asks/${w.said.id}/show`, {});
+    expect(await all(w.ana)).toEqual([]); expect(await plays(w, 'Ana', w.page)).toBe(404);
+  });
+  it('is not offered where there is no one to show it to, nor anything yet to show', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), own = await w.say(w.ana, id, 'Warmer');
+    await w.ana.ai('update_page', { id, ask: own.id, html: floorPage('<p>warm</p>'), change_description: 'Warmer' });
+    expect((await w.on(w.ana, id)).mine[0]!.to).toBeUndefined(); expect((await w.ana.app(`/api/asks/${own.id}/show`, {})).status).toBe(404);
+    const [, seen] = await w.open('Night harbour'), waits = await w.say(w.ben, seen, 'Snow');
+    expect((await w.on(w.ben, seen)).mine[0]!.to).toBeUndefined(); expect((await w.ben.app(`/api/asks/${waits.id}/show`, {})).status).toBe(404);
+  });
+  it('goes with its page: deleted, or held for a look, it is not told', async () => {
+    const w = await made(); await w.ben.app(`/api/asks/${w.said.id}/show`, {});
+    w.raw.prepare('UPDATE pages SET deleted_at = 1 WHERE id = ?').run(w.page); expect(await all(w.ana)).toEqual([]);
+  });
+});
+
 describe('the work they are watching', () => {
   const may = async (who: { app: <T>(p: string) => Promise<{ body: T }> }, page: string): Promise<boolean> => (await who.app<{ may: boolean }>(`/api/pages/${page}/asks`)).body.may;
   it('says whether something may be asked of it: their own, or one open to spin-offs', async () => {
@@ -205,7 +285,7 @@ describe('the work they are watching', () => {
   it('says it to someone who is not signed in, of a work that plays for them and of no other', async () => {
     const w = await world(), [id, seen] = await w.open('Night harbour'), shut = await w.put(w.ana, 'Diary'); await allowRemix(w.db, 'Ana', shut, true);
     const out = async (page: string): Promise<unknown> => (await asks(new Request(`${ORIGIN}/api/pages/${page}/asks`), w.env))!.json();
-    expect(await out(seen)).toEqual({ may: true, mine: [], beside: [] });
+    expect(await out(seen)).toEqual({ may: true, mine: [], beside: [], shown: [] });
     expect(await out(shut)).toEqual({ error: 'NOT_FOUND' });
     expect(id).not.toBe(seen);
   });
