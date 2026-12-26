@@ -4,7 +4,7 @@ import { originalOf } from '../page/copy.js';
 import { playing } from '../page/line.js';
 import { privateFaults } from '../make/private.js';
 import { canSee, filesAt, linkOpens, type LinkEnv } from '../page/link.js';
-import { fixesOf } from '../page/checks.js';
+import { lookOn, type Looked } from '../page/checks.js';
 import { changeOf, nextOf, shownOf, uponOf } from '../page/next.js';
 import { waitsFor, type Kept } from '../page/confirm.js';
 import { openTo } from '../page/remix.js';
@@ -173,7 +173,7 @@ const handsAt = async (db: D1Database, page: string): Promise<{ v: number; app: 
   (await db.prepare("SELECT v, substr(by, 5) AS app FROM (SELECT version AS v, by, LAG(by) OVER (ORDER BY version) AS was FROM page_versions WHERE page_id = ? AND by LIKE 'app:%') WHERE was IS NOT by ORDER BY v").bind(page).all<{ v: number; app: string }>()).results;
 
 /** The asks of a work, for whoever it plays for: the person's own, said to it or that it came of, newest first; who else is at it now; and what others made of it and showed its maker. */
-export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept; /** Of their own page: whose hands it has been in, and what tiffin's last look at it found (checks.ts), by code. */ hands?: { v: number; app: string }[]; fixes?: string[] }> {
+export async function asksOn(env: Env, page: string, asker: string | null, key: string | null = null, now = Date.now()): Promise<{ /** Something may be asked of it. */ may: boolean; mine: Ask[]; beside: Beside[]; shown: Sent[]; /** A change of their own page that waits for their word, whoever sent it. */ held?: Kept; /** Of their own page: whose hands it has been in, and tiffin's last look at it (checks.ts lookOn). */ hands?: { v: number; app: string }[]; fixes?: string[]; look?: Looked }> {
   if (!asker) return { may: Boolean(await openTo(env, '', page, key)), mine: [], beside: [], shown: [] };
   const id = await originalOf(env.DB, page);
   const [may, mine, beside, shown, own] = await Promise.all([
@@ -184,8 +184,8 @@ export async function asksOn(env: Env, page: string, asker: string | null, key: 
     sentTo(env, asker, id),
     rowOf(env.DB, id, placeOf(env)).then(async (p) => {
       if (p?.made_by !== asker) return {};
-      const [held, hands, fixes] = await Promise.all([waitsFor(env, p), handsAt(env.DB, id), fixesOf(env.DB, id)]);
-      return { ...(held ? { held } : {}), ...(hands.length ? { hands } : {}), ...(fixes.length ? { fixes } : {}) };
+      const [held, hands, looked] = await Promise.all([waitsFor(env, p), handsAt(env.DB, id), lookOn(env.DB, id, now)]);
+      return { ...(held ? { held } : {}), ...(hands.length ? { hands } : {}), ...looked };
     }),
   ]);
   const rows = mine.results.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));

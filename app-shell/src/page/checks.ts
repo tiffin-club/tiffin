@@ -1,4 +1,4 @@
-import type { Devices } from '../make/devices.js';
+import type { DeviceKind, Devices, Mark } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
 import { forApp, type MeterEnv } from '../make/meter.js';
@@ -188,10 +188,24 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
 }
 
 interface Found { says: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
-/** What the last look found of the page as its maker is shown it, by code: of the page, or of the change of it that waits for their word. */
-export async function fixesOf(db: D1Database, page: string): Promise<string[]> {
-  const r = await db.prepare("SELECT found FROM page_checks WHERE page_id = ? AND ((next IS NULL AND state IN ('passed', 'failed')) OR (yours = 1 AND state = 'passed'))").bind(page).first<{ found: string | null }>();
-  return r?.found ? (JSON.parse(r.found) as Found).codes ?? [] : [];
+/** What a look says for an agent's craft and not for its maker to mend: a page may be still on purpose, and frames are timed with no GPU. */
+export const ADVICE = ['STILL', 'SLOW_FRAME'];
+/** How tiffin's look at a page stands, by kind of screen. */
+export interface Looked { is: CheckState; on: Record<DeviceKind, Mark> }
+/**
+ * The last look at a page as its maker is shown it (web/src/AskLine.tsx): of the page, or of the change of it that waits for their word.
+ * `fixes`: what it found, by code, what would not play first. `look`: how it stands screen by screen, while it is soon to come or once
+ * it has said something of a screen; a try that is far off, or that nothing could play, is none.
+ */
+export async function lookOn(db: D1Database, page: string, now = Date.now()): Promise<{ fixes?: string[]; look?: Looked }> {
+  const r = await db.prepare('SELECT state, next, yours, found, next_at FROM page_checks WHERE page_id = ?').bind(page).first<{ state: CheckState; next: string | null; yours: number; found: string | null; next_at: number }>();
+  // One that did not pass is not what they are shown (next.ts shownOf).
+  if (!r || (r.next !== null && r.state !== 'waiting' && !(r.yours === 1 && r.state === 'passed'))) return {};
+  const found = r.found ? JSON.parse(r.found) as Found : null, mend = (k: DeviceKind): string[] => found?.devices?.[k].fixes.map((f) => f.code).filter((c) => !ADVICE.includes(c)) ?? [];
+  const mark = (k: DeviceKind): Mark => (found?.devices?.[k].verdict !== 'fix' ? found?.devices?.[k].verdict ?? 'unchecked' : mend(k).length ? 'fix' : 'ok'), on = { phone: mark('phone'), tablet: mark('tablet'), web: mark('web') };
+  const fixes = r.state === 'waiting' ? [] : [...new Set([...(found?.codes ?? []), ...mend('phone'), ...mend('tablet'), ...mend('web')])];
+  const told = r.state === 'waiting' ? r.next_at - now <= HOLD_MS : Object.values(on).some((m) => m !== 'unchecked');
+  return { ...(fixes.length ? { fixes } : {}), ...(told ? { look: { is: r.state, on } } : {}) };
 }
 /** How a page's look stands, for its maker; null where it waits for none and none was asked. */
 export async function checkOf(db: D1Database, page: string): Promise<{ state: CheckState; lounge: boolean; /** The look is of a change kept apart, not of what plays. */ change: boolean; /** That change waits for its owner's word. */ yours: boolean } & Found | null> {

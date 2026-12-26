@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { fixesOf, passTo, rowOf, turnOf, wayOf, type Ai } from './ais.js';
+import { fixesOf, lookSays, passTo, rowOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
 import { Face, Who } from './AskTalk.js';
-import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept } from './asking.js';
-import { Check, Close, Copy, Past, Up } from './icons.js';
+import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Look } from './asking.js';
+import { Check, Close, Copy, Past, Screen, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
 import { nameOf } from './madeby.js';
 import { backCloses } from './opener.js';
@@ -17,25 +17,37 @@ export interface Flip { /** The ask, or the change that waits for their word. */
 /** How long a yes is seen to have gone through. */
 const KEPT_MS = 1600;
 
+/** tiffin's look at their page, screen by screen: a broken outline until it has been played there, full once it plays, with a mark where something was found. It only tells: nothing waits for it that did not before. */
+const Looked = ({ look }: { look: Look }): JSX.Element => <i className="ask-look" role="img" aria-label={lookSays(look)}>{SCREENS.map((s) => <i key={s} data-has={look.on[s]}><Screen kind={s} /></i>)}</i>;
+/** The look, where nothing else is said over the row: while it is on, a moment once it is in, and for as long as the page did not pass. */
+function useLook(look: Look | null): Look | null {
+  const was = useRef(look?.is), [fresh, setFresh] = useState(false);
+  useEffect(() => { const came = was.current === 'waiting' && look?.is === 'passed'; was.current = look?.is; setFresh(came); if (!came) return; const t = setTimeout(() => setFresh(false), 2 * KEPT_MS); return () => clearTimeout(t); }, [look?.is]);
+  return look && (look.is === 'waiting' || look.is === 'failed' || fresh || (look.is === 'passed' && was.current === 'waiting')) ? look : null;
+}
+
 /**
  * What the stage says of asks, over the row (and in the work's place, when that is up): how what they said stands, and what came. What
  * was is a picture of it: one press turns to it, one more back. A change of their own page that they alone see yet has their yes beside
  * it: Keep. An AI that nothing reaches by itself is opened from here with their words in it.
  */
-export function AskSay({ on, ais, news, flip, onOpen, onAgain, onShow, onKeep, onConnect, onCopied }: {
-  on: AsksOn; /** Their AIs, once read. */ ais: readonly Ai[] | null; news: ReadonlySet<string>; flip: Flip | null; onOpen: () => void; /** The same words, to be said once more. */ onAgain: (a: Ask) => void; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
+export function AskSay({ on, ais, news, flip, onOpen, onLine, onAgain, onShow, onKeep, onConnect, onCopied }: {
+  on: AsksOn; /** Their AIs, once read. */ ais: readonly Ai[] | null; news: ReadonlySet<string>; flip: Flip | null; onOpen: () => void; /** To the line, where what was found is one press from being said. */ onLine: () => void; /** The same words, to be said once more. */ onAgain: (a: Ask) => void; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
 }): JSX.Element | null {
-  const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [kept, setKept] = useState(false), [blank, setBlank] = useState<string | null>(null);
+  const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [kept, setKept] = useState(false), [blank, setBlank] = useState<string | null>(null), rest = useLook(on.look ?? null);
   useEffect(() => { if (!kept) return; const t = setTimeout(() => setKept(false), KEPT_MS); return () => clearTimeout(t); }, [kept]);
   if (kept) return <div className="ask-say" data-is="kept"><p role="status"><i className="ask-yes"><Check /></i><span>Kept</span></p></div>;
-  if (is === 'idle') return null;
+  if (is === 'idle') return !rest ? null : <div className="ask-say" data-is="look">{fixesOf(on).length ? <button className="tap" type="button" onClick={onLine}><Looked look={rest} /></button> : <p role="status"><Looked look={rest} /></p>}</div>;
   const way = a && !a.by ? wayOf(a, ais ?? []) : null, app = a?.app ?? a?.told?.app ?? a?.for ?? (a ? undefined : k?.app), was = turns && flip!.was, unseen = was && a?.by && !a.seen;
   const has = a?.state === 'waiting' ? 'asked' : a?.state === 'taken' ? (isQuiet(a) ? 'quiet' : 'on') : undefined;
   return <div className="ask-say" data-is={is}>
     {turns && !unseen && flip!.picture && blank !== flip!.picture && <button className="ask-was tap" type="button" aria-label={was ? 'After' : 'Before'} aria-pressed={was} onClick={flip!.go}><i><img src={flip!.picture} alt="" onError={() => setBlank(flip!.picture!)} /></i>{flip!.hand && <Face app={flip!.hand} />}</button>}
     <button className="tap" type="button" onClick={() => (is === 'failed' && !a!.by ? onAgain(a!) : onOpen())}>
       {a?.by ? <Who {...a.by} /> : app ? <i className="ask-mark" data-has={has}><Face app={app} /></i> : is === 'beside' ? <Who {...on.beside[0]!} /> : null}
-      <span role="status">{was && !unseen ? 'Before' : a ? (a.by ? `${a.by.name}: ` : '') + lineOf(a, (ais ?? []).map((x) => nameOf(x.name))) : k ? k.said ?? 'Changed' : besideLine(on.beside)}</span>
+      <i className="ask-words">
+        <span role="status">{was && !unseen ? 'Before' : a ? (a.by ? `${a.by.name}: ` : '') + lineOf(a, (ais ?? []).map((x) => nameOf(x.name))) : k ? k.said ?? 'Changed' : besideLine(on.beside)}</span>
+        {on.look && !was && (k || (a?.state === 'done' && !a.by)) && <Looked look={on.look} />}
+      </i>
     </button>
     <div className="ask-ways">
       {turns && (unseen || !flip!.picture || blank === flip!.picture) && <button className="tap" type="button" onClick={flip!.go}>{unseen ? 'Play' : was ? 'After' : 'Before'}</button>}

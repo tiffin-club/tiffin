@@ -892,7 +892,7 @@ export function App(): JSX.Element {
   const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
   const spoken = askPage && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
   const says = spoken ? <>
-    <AskSay on={spoken} ais={withHermes ? null : ais} news={newsOf} flip={askFlip} onOpen={withHermes ? () => talkOver() : talkOf} onAgain={(a) => askOver(null, a.words)} onShow={(a) => void showTo(a, true)} onKeep={keep} onConnect={connectAi} onCopied={copied} />
+    <AskSay on={spoken} ais={withHermes ? null : ais} news={newsOf} flip={askFlip} onOpen={withHermes ? () => talkOver() : talkOf} onLine={withHermes ? () => talkOver() : () => askOver()} onAgain={(a) => askOver(null, a.words)} onShow={(a) => void showTo(a, true)} onKeep={keep} onConnect={connectAi} onCopied={copied} />
     {!withHermes && <AiRow ais={ais} to={aiNow} first={!spoke && !spoken.mine.length} over={turn?.ask && !turn.ask.by && isOpen(turn.ask) ? turn.ask.app ?? turn.ask.told?.app ?? turn.ask.for ?? null : null} onPick={(to) => askOver(to)} />}
   </> : undefined;
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();

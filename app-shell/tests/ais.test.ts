@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, fixesOf, handAt, passTo, rowOf, turnOf, wayOf, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, fixesOf, handAt, lookSays, passTo, rowOf, turnOf, wayOf, type App } from '../web/src/ais.js';
+import { AXIS } from '../src/make/devices.js';
+import { ADVICE } from '../src/page/checks.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
 
 /* The AIs at the foot of a work that plays (web/src/ais.ts): each state is one tiffin knows, and the one thing said over them. */
@@ -56,6 +58,8 @@ describe('what can be said in one press', () => {
     const f = fixesOf(on({ fixes: ['POSTER', 'TEXT_WALL', 'LEANS_LEFT', 'WORD_BROKEN'] })); expect(f).toHaveLength(3);
     expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion' })] }))).toEqual([]);
     expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion', state: 'done' })] }))).toHaveLength(1);
+    // Two codes of one thing are said once.
+    expect(fixesOf(on({ fixes: ['H_OVERFLOW', 'OFF_SCREEN'] }))).toEqual(['Make it fit every screen']);
   });
   it('is the way to the AI that waits to be opened, and none where the words reach it by themselves', () => {
     const ais = aisOf(APPS, null);
@@ -87,5 +91,16 @@ describe('the one thing said over them', () => {
   });
   it('is who else is at the work where there is nothing of theirs, and nothing where there is nobody', () => {
     expect(turnOf(on({ beside: [{ name: 'Ana', picture: '', app: 'Claude', since: T, maker: 0 }] }), none, null).is).toBe('beside'); expect(turnOf(on(), none, null).is).toBe('idle');
+  });
+});
+
+describe('tiffin’s look at their page, in words', () => {
+  it('says where it plays, where something was found, and where it has not been', () => {
+    expect(lookSays({ is: 'passed', on: { phone: 'ok', tablet: 'ok', web: 'ok' } })).toBe('Plays on a phone, a tablet and a computer');
+    expect(lookSays({ is: 'passed', on: { phone: 'ok', tablet: 'unchecked', web: 'fix' } })).toBe('Plays on a phone. Something to mend on a computer. Not looked at yet on a tablet');
+  });
+  // A code nobody gave a word is found and never said (src/make/devices.ts); what is only advice is not theirs to mend.
+  it('has a word for all that a look can find of a page', () => {
+    for (const code of [...Object.keys(AXIS), 'THROWS', 'VOID', 'DEAD_TOUCH']) if (!ADVICE.includes(code)) expect(fixesOf(on({ fixes: [code] })), code).toHaveLength(1);
   });
 });

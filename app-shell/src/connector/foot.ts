@@ -1,6 +1,6 @@
-import { aiFor, aisOf, fixesOf, handAt, turnOf, wayOf } from '../../web/src/ais.js';
+import { aiFor, aisOf, fixesOf, handAt, lookSays, turnOf, wayOf } from '../../web/src/ais.js';
 import { markFor } from '../../web/src/agents.js';
-import { handed, isQuiet, lineOf } from '../../web/src/asking.js';
+import { handed, isQuiet, lineOf, type Look } from '../../web/src/asking.js';
 import { nameOf } from '../../web/src/madeby.js';
 import { askOf, asksOn, tellOf } from '../ask/asks.js';
 import { change } from '../page/confirm.js';
@@ -32,6 +32,8 @@ export interface Foot {
   /** The change that waits for their word, by its name. */
   change?: string;
   before?: { at: number | string; picture?: string; by?: Face };
+  /** tiffin's look at it, screen by screen, and the same in words. */
+  look?: Look & { says: string };
 }
 
 const faceOf = (name: string): Face => { const face = markFor(name); return { name, say: nameOf(name), ...(face ? { face } : {}) }; };
@@ -51,7 +53,7 @@ export async function footOf(env: Env, person: string, page: { id: string; link_
     ...(a ? { text: lineOf(a, ais.map((x) => nameOf(x.name))) } : k ? { text: k.said ?? 'Changed' } : {}), ...(app ? { by: faceOf(app) } : {}),
     ...(a?.state === 'waiting' ? { has: 'asked' as const } : a?.state === 'taken' ? { has: isQuiet(a) ? 'quiet' as const : 'on' as const } : {}),
     ...(way && 'here' in way ? way : { ...(way?.open ? { open: way.open } : {}), ...(way?.copy ? { copy: way.copy } : {}) }),
-    ...(k ? { change: k.change } : {}),
+    ...(k ? { change: k.change } : {}), ...(on.look ? { look: { ...on.look, says: lookSays(on.look) } } : {}),
     ...(at ? { before: { at, ...(key ? { picture: `${chat.origin}/mcp/picture/${page.id}/${at}/${key}` } : {}), ...(hand ? { by: faceOf(hand) } : {}) } } : {}),
   };
 }

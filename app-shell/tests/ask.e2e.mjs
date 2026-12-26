@@ -70,6 +70,9 @@ try {
   await ana.app.getByRole('button', { name: 'Undo' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats', 'undone');
   await ana.app.getByRole('button', { name: 'Bring back' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'brought back');
   check(true, 'undone and brought back from the curtain'); await ana.quit();
+  // Where it plays, under what changed. It only tells: Keep is there whatever was found.
+  sql(`UPDATE page_checks SET found = '${JSON.stringify({ says: [], codes: [], devices: Object.fromEntries([['phone', 'ok'], ['tablet', 'ok'], ['web', 'fix']].map(([k, verdict]) => [k, { verdict, screens: [], fixes: verdict === 'fix' ? [{ code: 'WIDE_COLUMN' }] : [] }])) }).replaceAll('"', '\\"')}' WHERE page_id = '${boats}'`); await back();
+  await until(() => ana.app.evaluate(() => [...document.querySelectorAll('.focus-ask .ask-words .ask-look')].some((l) => l.checkVisibility() && l.getAttribute('aria-label') === 'Plays on a phone and a tablet. Something to mend on a computer')), 'where it plays');
   // Her yes, beside what changed: a press of a finger's size, and it is up for everyone.
   const yes = await ana.app.evaluate(() => { const b = [...document.querySelectorAll('.focus-ask .ask-keep')][0]?.getBoundingClientRect(); return b && [b.width, b.height, b.left >= 0 && b.right <= innerWidth]; });
   check(Boolean(yes) && yes[0] >= 44 && yes[1] >= 44 && yes[2], 'Keep is a finger wide, on the screen: ' + JSON.stringify(yes)); await ana.shot('7-keep');

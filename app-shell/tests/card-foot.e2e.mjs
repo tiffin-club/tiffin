@@ -17,6 +17,7 @@ const claude = { name: 'Claude', say: 'Claude', face: MARKS.claude }, gpt = { na
 const AIS = [{ ...claude, hears: true, here: true }, { ...gpt, hears: true }, aside];
 const foot = (o = {}) => ({ ais: AIS, to: 'Claude', fixes: ['Make the title readable on a phone'], is: 'idle', ...o });
 const page = (is, colours, stamp, o = {}) => ({ title: 'Low tide', url: `${HOME}/?p=${ID}`, html: scene(is, ...colours), data: null, mine: {}, stamp, version: 1, foot: foot(), ...o });
+const LOOK = (is, phone, tablet, web) => ({ is, on: { phone, tablet, web }, says: 'In words' }), looked = (v) => v.locator('.looked > i').evaluateAll((s) => s.map((i) => i.getAttribute('data-has')));
 const PIC = `${HOME}/mcp/picture/${ID}/1/k`;
 
 const browser = await chromium.launch();
@@ -77,8 +78,9 @@ try {
       await v.getByRole('button', { name: 'Back to the chat' }).click();
       at = { ...at, foot: foot({ ais: AIS.map((x) => (x.name === 'ChatGPT' ? { ...x, has: 'on' } : x)), to: 'ChatGPT', is: 'taken', text: 'ChatGPT is on it', by: gpt, has: 'on' }) };
       await until('taken', async () => (await said(v)) === 'ChatGPT is on it', 9000); await shot(c, 'taken');
-      at = page('night', NIGHT, 'n.1', { version: undefined, said: 'It is night, and the moon has a path', foot: foot({ to: 'ChatGPT', is: 'held', text: 'It is night, and the moon has a path', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude } }) });
+      at = page('night', NIGHT, 'n.1', { version: undefined, said: 'It is night, and the moon has a path', foot: foot({ to: 'ChatGPT', is: 'held', text: 'It is night, and the moon has a path', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       await until('the change', async () => (await is(v)) === 'night' && (await said(v)).startsWith('It is night'), 9000);
+      same(await looked(v), ['ok', 'ok', 'fix'], 'where it plays, under what changed');
       same(await v.locator('.said').textContent(), 'Yours alone until you keep it', 'whose it is'); await fits(v, 'the change'); await shot(c, 'held');
       await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
       await button(v, 'Before').click(); await until('as it was', async () => (await is(v)) === 'was' && (await said(v)) === 'Before');
@@ -91,15 +93,19 @@ try {
     })(),
     (async () => {
       // A phone, with no room beside the chat. What is said to the AI they are talking to is their own next line there; where the app will not pass it on, it is there to take.
-      const at = page('day', DAY, 'd.1'), now = { at, answers: () => ({ structuredContent: now.at }) };
+      const at = page('day', DAY, 'd.1'), now = { at: { ...at, foot: foot({ look: LOOK('waiting', 'unchecked', 'unchecked', 'unchecked') }) }, answers: (name, a) => ({ structuredContent: a.have === now.at.stamp ? { same: a.have, foot: now.at.foot } : now.at }) };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560, theme: 'dark' }, { width: 390, height: 844 }), v = c.view;
       await until('their AIs', async () => (await v.locator('.faces button').count()) === 3); await fits(v, 'the row on a phone'); await shot(c, 'phone');
+      // Just put up, tiffin's look at it is seen while it is on, a moment once it is in, then gone; the row is as it was.
+      await until('its look, on', async () => (await looked(v)).join() === 'unchecked,unchecked,unchecked', 9000); same(await v.locator('.faces button').first().innerText(), 'Change it', 'the word beside them'); await fits(v, 'the look on a phone'); await shot(c, 'phone-look');
+      now.at = { ...at, foot: foot({ look: LOOK('passed', 'ok', 'ok', 'ok') }) }; await until('its look, in', async () => (await looked(v)).join() === 'ok,ok,ok', 9000); await shot(c, 'phone-looked');
+      await until('gone by itself', async () => !(await v.locator('.pill').isVisible()), 6000); now.at = at;
       await button(v, 'Change it, with Claude').tap(); await fits(v, 'the line on a phone'); await shot(c, 'phone-line');
       await button(v, 'Make the title readable on a phone').tap();
       await until('said in the chat', async () => (await c.said('ui/message')).length === 1);
       same([(await c.said('ui/message'))[0].content[0].text, c.asked.some((a) => a.ask), await v.locator('#foot .saying').count()], [`Change tiffin ${ID}@1: Make the title readable on a phone`, false, 0], 'their own words, about this page');
       // The AI answers with a card of its own. The change comes up in this one too, where it was asked for.
-      now.at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: 'It is night', by: claude, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude } }) });
+      now.at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: 'It is night', by: claude, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       same(await is(v), 'day', 'nothing yet');
       const next = await chat(c.ctx, view, { modes: ['inline'], maxHeight: 560, result: { structuredContent: { page: ID, title: 'Low tide' } } });
       await until('the change on both', async () => (await is(next.view)) === 'night' && (await is(v)) === 'night' && (await said(v)) === 'It is night' && (await button(v, 'Keep').isVisible()));
@@ -112,7 +118,7 @@ try {
     })(),
     (async () => {
       // An app that keeps nothing for the card: their yes is given on tiffin. The longest words there are leave every button whole.
-      const long = 'The headline now holds on one line at every size and the boat leaves a wake that follows the tide', at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: long, by: aside, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude } }) });
+      const long = 'The headline now holds on one line at every size and the boat leaves a wake that follows the tide', at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: long, by: aside, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       const now = { answers: (name) => ({ structuredContent: name === 'open_page' ? at : { error: 'PRESS' } }) };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560 }, { width: 320, height: 568 }), v = c.view;
       await until('the change', async () => (await said(v)) === long); await fits(v, 'long words on the smallest phone'); await shot(c, 'phone-held');
