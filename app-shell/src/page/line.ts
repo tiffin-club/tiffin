@@ -49,7 +49,7 @@ export async function cameFrom(env: Env, person: string, said: unknown): Promise
  * its own again. Nothing is kept until `keep`. With no version said none is known, and the page itself is not changed. One that
  * was made from somebody else's work goes on naming it, and no page is made from itself or from what came of it.
  */
-export async function joinsLine(env: Env, person: string, page: string, said: unknown): Promise<{ error: 'NOT_FOUND' | 'BAD_ORIGINAL' | 'ORIGINAL_STAYS' } | { from: From | null; keep: (/** What is different from it. */ what: string | null) => Promise<void> }> {
+export async function joinsLine(env: Env, person: string, page: string, said: unknown): Promise<{ error: 'NOT_FOUND' | 'BAD_ORIGINAL' | 'ORIGINAL_STAYS' } | { from: From | null; keep: (/** What is different from it. */ what: string | null) => Promise</** How its line says that now. */ string | null> }> {
   const id = await originalOf(env.DB, page), row = await rowOf(env.DB, id, env.PLACE ?? '');
   if (!row || row.made_by !== person || row.origin === 'journal' || row.origin === SHARED) return { error: 'NOT_FOUND' };
   if (await env.DB.prepare('SELECT 1 FROM pages p LEFT JOIN pages o ON o.id = p.remixed_from WHERE p.id = ? AND p.remixed_from IS NOT NULL AND o.made_by IS NOT p.made_by').bind(id).first()) return { error: 'ORIGINAL_STAYS' };
@@ -59,8 +59,10 @@ export async function joinsLine(env: Env, person: string, page: string, said: un
   return { from, keep: async (what) => {
     await env.DB.batch([
       env.DB.prepare('UPDATE pages SET remixed_from = ?1, remixed_version = ?2 WHERE id IN (?3, ?4) AND made_by = ?5').bind(from?.id ?? null, from?.version ?? null, id, await copyIdOf(id), person),
-      ...(from && what ? [env.DB.prepare("UPDATE page_versions SET message = ?1 WHERE page_id = ?2 AND version = (SELECT MIN(version) FROM page_versions WHERE page_id = ?2) AND COALESCE(message, '') = ''").bind(what, id)] : []),
+      // The last word on it stands: the first was often said of the joining, and not of the page.
+      ...(from && what ? [env.DB.prepare(`UPDATE page_versions SET message = ?1 WHERE page_id = ?2 AND version = (SELECT MIN(version) FROM page_versions WHERE page_id = ?2) AND COALESCE(message, '') NOT LIKE '${COPIED}%'`).bind(what, id)] : []),
     ]);
+    return from && (await env.DB.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version LIMIT 1').bind(id).first<{ message: string | null }>())?.message || null;
   } };
 }
 

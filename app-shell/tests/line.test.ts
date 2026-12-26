@@ -139,11 +139,18 @@ describe('the line of a work', () => {
     // Said with no version, it leaves the work as it is now: which one it was is not known.
     await joins(c, a);
     expect(await w.line('p1', b)).toEqual({ at: `${b}@1`, more: 0, nodes: [[`${a}@1`, 0, 0, null], [`${a}@2`, 0, 1, null], [`${c}@1`, 1, 2, `${a}@2`], [`${b}@1`, 2, 1, `${a}@1`]] });
-    // What is different is the first step's, where that says nothing yet; nothing of the page itself is changed.
+    // What is different is the first step's, and the last word on it stands; nothing of the page itself is changed.
     const told = async (id: string) => (await w.app('p1', b + '/line')).body.nodes.filter((x) => x.page_id === id).map((x) => [x.version, x.changed]);
     expect(await told(b)).toEqual([[1, 'the shore of it']]);
-    await joins(b, a, 'another word on it');
-    expect(await told(b)).toEqual([[1, 'the shore of it']]);
+    // The agent is told how it reads, and says it again where it is not what is different.
+    const again = (await joins(b, a, 'the shore at noon')).content[0]!.text;
+    expect(again).toContain('"the shore at noon"');
+    expect(again).toContain('send it again');
+    expect(await told(b)).toEqual([[1, 'the shore at noon']]);
+    // Said with no word of it, the word it has stays, and the answer asks for none it cannot show.
+    expect((await joins(b, a)).content[0]!.text).toContain('"the shore at noon"');
+    expect(await told(b)).toEqual([[1, 'the shore at noon']]);
+    expect((await joins(c, a)).content[0]!.text).not.toContain('send it again');
     // Taken out again, it stands alone, and so do the two it left.
     expect((await joins(b, 'none')).content[0]!.text).toContain('stands on its own');
     expect(await w.line('p1', b)).toEqual({ at: `${b}@1`, more: 0, nodes: [[`${b}@1`, 0, 0, null]] });
