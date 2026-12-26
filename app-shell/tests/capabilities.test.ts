@@ -166,7 +166,7 @@ describe('find_capabilities', () => {
       expect(kindOf('a.' + u.split('.').pop()), u).toMatch(/^audio\/(mp4|mpeg)$/);
     }
     // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
-    for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.search]) expect(x.license).not.toBe('');
+    for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.scores, SOUNDS.search]) expect(x.license).not.toBe('');
     for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);
   });
 

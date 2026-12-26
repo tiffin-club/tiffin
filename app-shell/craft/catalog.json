@@ -200,16 +200,39 @@
    ]
   },
   {
+   "id": "sound-instrument",
+   "item": "gemjam",
+   "category": "sound",
+   "stage": "build",
+   "tier": "A",
+   "license": "code tiffin; the piano CC0-1.0",
+   "offlineSafe": true,
+   "threeCompat": "does not use three.js",
+   "bundleBudgetKb": 5,
+   "whenToUse": "anything on the page plays music: a real instrument, from a few of its recorded notes",
+   "avoidWhen": "the sound is a place or a thing: kind sound says where those recordings come from",
+   "sourceUrl": "https://github.com/sgossner/VCSL",
+   "code": [
+    "sound-instrument"
+   ],
+   "how": [
+    "createInstrument(ctx, notes, { out: createRoom(ctx) }) resolves to what createTransport plays. notes is [{ pitch, bytes }]: bytes: await (await fetch('piano/62.m4a')).arrayBuffer(), from the page's own files.",
+    "A concert grand is ready: https://cdn.jsdelivr.net/gh/tiffin-club/tiffin@main/app-shell/craft/piano/<pitch>.m4a for <pitch> of 27, 33, 39, 45, 50, 54, 58, 62, 66, 70, 74, 78, 82, 87, 93. Fifteen files, 1.3 MB, public domain (Versilian Community Sample Library). Give each to publish_page as an asset with its url.",
+    "Kind sound lists 182 more, note by note: harp, vibraphone, kalimba, strings, organ, saxophone. A note every four to six semitones is enough.",
+    "It takes out the silence an encoder leaves, brings the notes to one level, and darkens a soft note as a soft hammer does."
+   ],
+   "lead": true
+  },
+  {
    "id": "sound-transport",
    "item": "gemjam",
    "category": "sound",
    "stage": "build",
-   "lead": true,
    "tier": "A",
    "license": "Apache-2.0",
    "offlineSafe": true,
    "threeCompat": "does not use three.js",
-   "bundleBudgetKb": 5,
+   "bundleBudgetKb": 4,
    "whenToUse": "a loop, a beat, an instrument or anything on the screen that keeps time with sound",
    "avoidWhen": "the sound is a recording of a real thing: kind sound says where those come from",
    "sourceUrl": "https://github.com/googlecreativelab/agent-skills/tree/main/gemjam/skills/web-audio-synth-transport",
@@ -217,10 +240,32 @@
     "sound-transport"
    ],
    "how": [
-    "createTransport() gives play, pause, seek, setBpm, setClip, noteOn and noteOff. The first call has to come from a tap: call wake() or play() in the handler itself.",
+    "createTransport({ context, instrument, bpm }) gives play, pause, seek, setBpm, setClip, noteOn and noteOff. What sounds is the instrument it is given (recipe sound-instrument), or several by name for the notes' tone.",
+    "The first sound has to come from a tap: call wake() or play() in the handler itself.",
     "Read transport.beat in requestAnimationFrame for the playhead: the audio clock leads and the picture follows.",
-    "Notes are oscillators, so nothing is downloaded. TONES holds three voices; a voice of the subject's own is one more line.",
     "One transport a page. Pause it on tiffinhold."
+   ]
+  },
+  {
+   "id": "sound-phrasing",
+   "item": "gemjam",
+   "category": "sound",
+   "stage": "build",
+   "tier": "A",
+   "license": "code tiffin",
+   "offlineSafe": true,
+   "threeCompat": "does not use three.js",
+   "bundleBudgetKb": 4,
+   "whenToUse": "a written score, or a piece of your own, is to be played as a person plays it",
+   "avoidWhen": "a machine beat, where the grid is the point",
+   "sourceUrl": "https://www.mutopiaproject.org/",
+   "code": [
+    "sound-phrasing"
+   ],
+   "how": [
+    "perform(notes, { beats, bar, loud, pace }) gives a clip: the tune over its chords, soft and loud, a tempo that breathes, a pedal that lifts with the bass. Its notes keep written, their beat in the score, and at(beat) turns one into the other.",
+    "loud and pace are points by beat, such as [[0, 38], [72, 88], [90, 40]]: read them from the score's own marks.",
+    "Kind sound says where scores in the public domain are, with a MIDI file of each: read it in your session and send the notes in the page."
    ]
   },
   {
@@ -240,7 +285,7 @@
     "sound-theory"
    ],
    "how": [
-    "progression(['Am', 'F', 'C', 'G']) gives a clip of four bars, a bass and a chord a bar, ready for createTransport().setClip.",
+    "voiceLead(['Dbmaj9', 'Bbm7', 'Ebm9', 'Ab9']) gives the pitches of each chord where the hand moves least; the rhythm, the bass and the line over them are the music, and yours.",
     "clipFaults(clip) says in words what cannot be played; check before you play a clip an agent wrote.",
     "pitchLabel(pitch, key) names a note as that key spells it: 70 is Bb4 in C and A#4 in B."
    ]
