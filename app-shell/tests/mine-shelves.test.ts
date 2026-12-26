@@ -135,11 +135,10 @@ describe('what a card in Mine does is what it shows', () => {
   it('one picture plays it; several are a tiffin of several, laid out by a tap', () => {
     expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
   });
-  it('one work in its versions is its latest on the others of its line; its name opens the line and never lays them out', () => {
+  it('one work in its versions is its latest on the others of its line; its name plays it with the line under it and never lays them out', () => {
     expect(tsx).toMatch(/\.\.\.\(c\.lined \? \{ lined: true, all: \(from\) => onLine\(pageOfCover\(c\), from\), \.\.\.\(c\.pile \? \{ pile: c\.pile \} : \{\}\) \} : \{\}\)/);
     expect(tsx).toMatch(/const cover = laid \? covers\.find\(\(c\) => c\.tr === laid && !c\.lined\) : undefined;/);
-    // What was had of the line may be from before the work just made: opened from Mine it is asked for anew.
-    expect(read('App.tsx')).toMatch(/const versionsOf = [^\n]*spreadOut\(p, from, lineNow\(p\.id\)\);[\s\S]*onLine=\{versionsOf\}/);
+    expect(read('App.tsx')).toMatch(/onLine=\{\(p\) => lineUnder\(p, 'mine'\)\}/);
   });
   it('A tiffin begun shows the one chapter left off and plays it; its name lays the tiffin out, 44 px tall', () => {
     expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);

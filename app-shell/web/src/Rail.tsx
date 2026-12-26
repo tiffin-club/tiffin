@@ -13,9 +13,9 @@ export const publishSays = (p: { on: boolean; waits?: boolean; goes?: number; as
  * Lounge (or making a Lounge page theirs), share, turning it over, and More. Restored from the rail #723 took away (owner
  * 2026-12-20: "이전의 직관적인 레일"), ported from Campsite's FeedRail; Share now stands where Focus's own button stood.
  */
-export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, onSpread, versions, arrive, leaving = false }: {
-  /** The Lounge's reel: the work's line, spread, where others stand with it there. */ onSpread?: Spread;
-  /** Focus, a work of the person's that is all its tiffin holds: its versions, where Chapters would stand (mine-open.ts standsOn). */ versions?: Piled;
+export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onShare, shared = false, onMore, said, onFork, onOpen, onChapters, onTalk, onSpread, versions, lining, arrive, leaving = false }: {
+  /** The work's line, laid under it. */ onSpread?: Spread; /** It lies there now. */ lining?: boolean;
+  /** Focus, a work of the person's: its versions (mine-open.ts standsOn). */ versions?: Piled;
   /** Focus, the person's own page, where the place has agents: the curtain comes down over it to change it (StageTalk.tsx). */ onTalk?: () => void;
   page: PageInfo; liked: boolean; onLike: () => void;
   /** The person's own page: sent to the Lounge (on), and the tap that sends it or takes it back (owner 12-13). */ publish?: { on: boolean; /** Sent, and not there until its check passes. */ waits?: boolean; /** Goes there by itself at this time; the tap stops it. */ goes?: number; /** Kept in Mine until its maker says; the tap asks. */ asks?: boolean; onTap: () => void };
@@ -50,8 +50,8 @@ export function Rail({ page, liked, onLike, publish, onTurn, turned = false, onS
     {publish && <button className="tap" type="button" data-bare data-on={publish.on ? '' : undefined} aria-label={publishSays(publish)} title={publishSays(publish)} aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}>{publish.goes ? <Going at={publish.goes} /> : publish.asks ? <Kept /> : <Publish on={publish.on} waits={publish.waits} />}</button>}
     {onShare && <button className="tap" type="button" data-bare data-done={shared ? '' : undefined} aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={26} />}</button>}
     {onChapters && <button className="tap" type="button" data-bare aria-label="Chapters" title="Chapters" onClick={onChapters}><Chapters /></button>}
-    {onSpread && versions && <Pile className="rail-pile" page={page} pile={versions} near={false} mine onSpread={onSpread} />}
-    {onSpread && !versions && page.pile && <Pile className="rail-pile" page={page} pile={page.pile} near onSpread={onSpread} />}
+    {onSpread && versions && <Pile className="rail-pile" page={page} pile={versions} mine open={lining} onSpread={onSpread} />}
+    {onSpread && !versions && page.pile && <Pile className="rail-pile" page={page} pile={page.pile} open={lining} onSpread={onSpread} />}
     {onOpen && <button className="tap" type="button" data-bare aria-label="Open" title="Open" onClick={onOpen}><Focus /></button>}
     {onTurn && <button className="tap" type="button" data-bare data-sound="flip" aria-label="Turn over" title="Turn over" aria-pressed={turned} onClick={onTurn}><Turn /></button>}
     {onTalk && <button className="tap" type="button" data-bare aria-label="Change with Hermes" title="Change with Hermes" onClick={onTalk}><Canopy size={26} /></button>}

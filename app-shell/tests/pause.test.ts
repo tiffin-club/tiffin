@@ -106,7 +106,7 @@ describe('the menu', () => {
     expect(stepOf('Tab', false, 2, 3)).toBe(0); expect(stepOf('Tab', true, 0, 3)).toBe(2); expect(stepOf('a', false, 0, 3)).toBeNull();
   });
   it('Escape opens it, never leaves; back closes it; a finger has a button for it', () => {
-    expect(app).toMatch(/setColumn\(false\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
+    expect(app).toMatch(/setColumn\(false\); else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
     expect(app).toMatch(/sheet\.current = paused \|\| more /);
     expect(read('../web/src/Pause.tsx')).toMatch(/backCloses\(\(\) => now\.current\.onResume\(\)\)/);
     expect(app).toMatch(/className="focus-pause tap"[^>]*aria-label="Pause"/);

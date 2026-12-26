@@ -26,8 +26,8 @@ describe('Focus\'s rail, and the short menu behind its ⋯', () => {
     expect(app).toMatch(/<More from=\{onGrid \? 'card' : undefined\} head=\{onGrid \? <CardRows /);
     expect(more.slice(more.indexOf('export function More('))).not.toMatch(/Copy link|onCopy|>Share<|'Like'/);
   });
-  it('Escape closes the menu, and only the menu; the line of the work over it closes first', () => {
-    expect(more).toMatch(/e\.key === 'Escape' && !lined\) \{ e\.stopPropagation\(\); onClose\(\); \}/);
+  it('Escape closes the menu, and only the menu', () => {
+    expect(more).toMatch(/e\.key === 'Escape'\) \{ e\.stopPropagation\(\); onClose\(\); \}/);
     expect(more).toMatch(/addEventListener\('keydown', key, true\)/);
   });
 });

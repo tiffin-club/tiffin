@@ -59,7 +59,8 @@ describe('a press on it', () => {
     renderToStaticMarkup(createElement(Catch) as unknown as ReactElement);
     for (const [k, e] of steps) on[k]!(e); return said;
   };
-  const at = (clientX: number, clientY: number): object => ({ clientX, clientY });
+  // The press is the work's until it ends, wherever a mouse lets go of it.
+  const held: number[] = [], at = (clientX: number, clientY: number): object => ({ clientX, clientY, pointerId: 7, currentTarget: { setPointerCapture: (id: number) => { held.push(id); } } });
   it('gives the work the screen, and so does a key', async () => {
     expect(await play([['onPointerDown', at(100, 100)], ['onPointerUp', at(104, 98)], ['onClick', { detail: 1 }]])).toEqual(['back']);
     expect(await play([['onClick', { detail: 0 }]])).toEqual(['back']);
@@ -68,7 +69,7 @@ describe('a press on it', () => {
     expect(await play([['onClick', { detail: 1 }]])).toEqual([]);
   });
   it('turns to the next work where it goes along, and does no more', async () => {
-    expect(await play([['onPointerDown', at(200, 100)], ['onPointerUp', at(120, 110)], ['onClick', { detail: 1 }]])).toEqual([1]);
+    expect(await play([['onPointerDown', at(200, 100)], ['onPointerUp', at(120, 110)], ['onClick', { detail: 1 }]])).toEqual([1]); expect(held).toContain(7);
     expect(await play([['onPointerDown', at(200, 100)], ['onPointerUp', at(190, 190)], ['onClick', { detail: 1 }]], true)).toEqual([-1]);
   });
 });

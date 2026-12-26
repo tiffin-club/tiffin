@@ -325,7 +325,7 @@ change and no version, and its data alone can be brought back by its hash (src/p
 _Avoid_: log, event, activity
 
 **Handle**:
-One version of a page in one line, `pg_x@3`, that its maker copies from the page's Details and hands to an agent of theirs
+One version of a page in one line, `pg_x@3`, that its maker copies from under the page as it plays (its line) and hands to an agent of theirs
 (src/page/node.ts). It holds no key, so it opens nothing to anyone else.
 _Avoid_: link (that plays the page for whoever has it), node, permalink
 
@@ -457,7 +457,7 @@ A card shows what a tap on it does: one picture plays that chapter; several are 
 all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
 looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
 A tiffin whose pages are all one line (Spin-off: made from each other, or one page changed) is one work, not several: its card is the
-latest, standing on the others of its line where there are any, and plays it; its name opens the line, with nothing else on that screen, and so does a button on the rail as it plays.
+latest, standing on the others of its line where there are any, and plays it; its name plays it with the line under it, and so do the cards on the rail as it plays.
 A page of it made from nothing makes it a tiffin of several again (`src/page/chapters.ts` `lined`).
 It is one screen that never scrolls down, and nothing on it stands over the rest: no lead, no large first card (owner 2026-12-25).
 Where the person's agent has grouped their tiffins, Mine is its **boards**, all of one size: **New** (the latest upload day's, five at the

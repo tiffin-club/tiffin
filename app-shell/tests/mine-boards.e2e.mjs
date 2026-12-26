@@ -46,28 +46,31 @@ try {
   if (!/my_tiffins[\s\S]*group_tiffins/.test(await p.evaluate(() => navigator.clipboard.readText()))) fail('the ask is not on the clipboard');
   await shot(p, 'wall');
 
-  // One work in its versions is one card on the other: its name opens the line and nothing beside it, one step back leads to Mine, its picture plays the latest.
-  const card = p.locator(`.mshelf .cover:has([data-key="${tr.Storm}"])`), line = p.getByRole('dialog', { name: /^The line of/ });
+  // One work in its versions is one card on the other: its name plays the latest with its line under it, and nothing beside it; its picture plays the latest.
+  const card = p.locator(`.mshelf .cover:has([data-key="${tr.Storm}"])`), line = p.getByRole('region', { name: 'Versions' }), on = () => line.locator('[aria-checked=true]').getAttribute('data-at');
+  const calls = async () => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click(); await p.locator('.app[data-back] .rail').waitFor({ timeout: 4000 }); await p.waitForTimeout(500); };
   if (await card.getAttribute('data-pile') !== '1' || await card.locator('.cover-n').count()) fail('one work in two versions is not one card on the other');
-  await card.locator('.cover-all').tap(); await line.waitFor({ timeout: 4000 }).catch(() => fail('its name did not open its line')); await p.waitForTimeout(700); await shot(p, 'line');
-  if (await line.locator('.ln-node').count() !== 2 || await line.locator('h1').textContent() !== 'Storm from the shore') fail('the line is not both, standing on the latest');
-  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not close the line'));
+  await card.locator('.cover-all').tap(); await line.waitFor({ timeout: 6000 }).catch(() => fail('its name did not bring its line')); await p.waitForTimeout(700); await shot(p, 'line');
+  if (await line.getByRole('radio').count() !== 2 || await on() !== `${storm[1]}@1`) fail('the line is not both, standing on the latest');
+  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away'));
+  if (!(await p.locator('.app[data-focus]').count())) fail('Escape left the work with its line');
+  await p.locator('.focus-exit').click(); await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }); await p.waitForTimeout(500);
   await card.locator('.cover-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('its picture did not play'));
   // As it plays, its versions are on the rail where chapters would be; one played from there is still of Mine, with the same button.
-  const versions = p.locator('.rail').getByRole('button', { name: 'Versions' }), rail = async () => { for (let i = 0; i < 12 && await p.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await p.mouse.move(150 + i * 7, 300); await p.waitForTimeout(250); } };
-  await p.waitForTimeout(900); await rail(); if (await p.locator('.rail').getByRole('button', { name: 'Chapters' }).count()) fail('one work in its versions has chapters on the rail'); await shot(p, 'plays');
+  const versions = p.locator('.rail').getByRole('button', { name: 'Versions' });
+  await p.waitForTimeout(900); await calls(); if (await p.locator('.rail').getByRole('button', { name: 'Chapters' }).count()) fail('one work in its versions has chapters on the rail'); await shot(p, 'plays');
   const size = await versions.boundingBox(); if (!size || size.width < 44 || size.height < 44) fail(`its versions are not a whole tap on the rail: ${JSON.stringify(size)}`);
-  await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the rail did not open its versions')); await p.waitForTimeout(500);
-  await p.keyboard.press('ArrowLeft'); if (await line.locator('h1').textContent() !== 'Storm') fail('left does not lead to the original'); await line.getByText('Play', { exact: true }).click(); await line.waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('the version before did not play'));
-  await p.waitForTimeout(900); await rail(); await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the version before has lost its versions'));
-  if (await line.locator('h1').textContent() !== 'Storm') fail('the version before is not what plays');
+  await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the rail did not bring its versions')); await p.waitForTimeout(500);
+  await line.locator(`[data-at="${storm[0]}@1"]`).click(); await p.waitForFunction((id) => document.querySelector(`.pages iframe[src*="${id}"]`), storm[0], { timeout: 6000 }).catch(() => fail('the version before did not play'));
+  await p.waitForTimeout(900); await versions.click(); await line.waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('its versions on the rail do not put the line away'));
+  await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the version before has lost its versions')); if (await on() !== `${storm[0]}@1`) fail('the version before is not what plays');
   await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 });
-  await p.waitForTimeout(900); await p.evaluate(() => history.back()); await p.waitForTimeout(900);
+  await p.locator('.focus-exit').click(); await p.waitForTimeout(900);
   if (await p.locator('.mgrid').count() || !(await card.count())) fail('leaving it did not lead back to its card');
-  // Over all of them laid out, the step back closes the line alone.
-  await p.locator('.mshelf-more').tap(); await p.locator('.mgrid .cover[data-pile] .cover-all').tap(); await line.waitFor({ timeout: 4000 });
-  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not close the line over the grid'));
-  if (!(await p.locator('.mgrid').count())) fail('Escape closed the grid under the line too');
+  // Over all of them laid out, leaving the work leads back to them.
+  await p.locator('.mshelf-more').tap(); await p.locator('.mgrid .cover[data-pile] .cover-all').tap(); await line.waitFor({ timeout: 6000 });
+  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away over the grid'));
+  await p.locator('.focus-exit').click(); await p.waitForTimeout(900); if (!(await p.locator('.mgrid').count())) fail('leaving the work closed the grid too');
   await p.keyboard.press('Escape'); await p.locator('.mgrid').waitFor({ state: 'detached', timeout: 3000 });
 
   // 2. Grouped: what came last, the groups in their order, what stands in none; one size, whole on the screen, nothing scrolls down.

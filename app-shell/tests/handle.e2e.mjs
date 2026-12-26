@@ -62,15 +62,15 @@ try {
       await more.click({ timeout: 3000 }).catch(() => undefined); await app.waitForTimeout(400);
     }
     if (process.env.SHOTS && !(await details.count())) await app.screenshot({ path: `${process.env.SHOTS}/no-menu-${name}.png` });
-    await details.click({ timeout: 5000 }); await app.locator('.changes').waitFor({ timeout: 8000 }); await app.waitForTimeout(700);
+    await details.click({ timeout: 5000 }); await app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click({ timeout: 8000 }); await app.locator(`.vers [data-at="${id}@2"]`).click({ timeout: 8000 }); await app.waitForTimeout(700);
     if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/details-${name}.png` });
     if (!process.env.ONLY_SHOTS) {
-      const copy = app.getByRole('button', { name: `Copy ${id}@2`, exact: true }), box = await copy.boundingBox();
-      check(box.width >= 44 && box.height >= 44, `${name}: a whole tap on each change copies its line`);
+      const copy = app.getByRole('button', { name: 'Copy this version for an agent' }), box = await copy.boundingBox();
+      check(box.width >= 44 && box.height >= 44, `${name}: a whole tap copies the version on the stage`);
       await copy.click(); await app.waitForTimeout(400);
       check(await app.evaluate(() => navigator.clipboard.readText()) === `tiffin ${id}@2`, `${name}: one line, with no key in it`);
-      check(await app.locator('.change-copy[data-copied]').count() === 1, `${name}: its mark says it is copied`);
-      check(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.more-menu')].every((e) => e.scrollWidth <= e.clientWidth)), `${name}: nothing runs past a side`);
+      check(await app.locator('.vers').getByRole('button', { name: 'Copied' }).count() === 1, `${name}: its mark says it is copied`);
+      check(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.vers, .vers-says')].every((e) => e.scrollWidth <= e.clientWidth)), `${name}: nothing runs past a side`);
       if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/details-${name}-copied.png` });
     }
     check(errors.length === 0, `${name}: nothing thrown ${errors.join('; ')}`);

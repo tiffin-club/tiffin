@@ -45,7 +45,7 @@ describe('the place in Focus', () => {
   });
   it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
     expect(place).toMatch(/const where = line \|\| \(page\.tiffin === page\.title \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
-    expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} lined=\{Boolean\(lined\)\} onAll=\{lined \? \(\) => versionsOf\(page\) : hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
+    expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} lined=\{Boolean\(lined\)\} onAll=\{lined \? \(\) => lineUnder\(page\) : hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
   });
   it('has a button each way, 44 px, which says where it leads and shows no picture of it (owner 12-26)', () => {
     expect(css).toMatch(/\.place-way \{[^}]*width: 44px; height: 44px;/);
@@ -58,7 +58,7 @@ describe('the place in Focus', () => {
     expect(css).not.toMatch(/chapter-bar/);
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
-    expect(app).toMatch(/\}, \[around, more, said, laidOver, page\?\.id, up\]\);/);
+    expect(app).toMatch(/\}, \[around, more, said, sheetOf, page\?\.id, up\]\);/);
     expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
   });
 });
@@ -77,5 +77,18 @@ describe('the tiffins beside', () => {
     expect(around(all, 't20', 2).map((c) => c.tr)).toEqual(['t18', 't19', 't20', 't21', 't22']);
     expect(around(all, 't0', 2).map((c) => c.tr)).toEqual(['t0', 't1', 't2']);
     expect(around(all, 'zz')).toEqual([]);
+  });
+});
+
+// Owner 12-26: the line lay in a window of its own over the work ("디테일하고는 따로놀고"). It stands where the name does, under the work playing.
+describe('the line of the work, in the same place', () => {
+  it('scrolls in its own box, both ways, and its words keep one height so that the work over them does not jump', () => {
+    expect(css).toMatch(/\.vers-map \{[^}]*overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;/);
+    expect(css).toMatch(/\.vers-says > p \{ height: 40px;/); expect(css).toMatch(/\.vers-says > div \{ height: 32px;/);
+    expect(css).toMatch(/\.vers-says button \{[^}]*width: 44px; height: 44px;/);
+  });
+  it('is put away by the cards that brought it, by Escape and by the step back, and the work set back stays', () => {
+    expect(app).toMatch(/onSpread=\{\(\) => \(lineUp \? lineAway\(\) : lineUnder\(page\)\)\}/);
+    expect(app).toMatch(/backCloses\(\(\) => foldNow\.current\?\.\(\)\)/);
   });
 });

@@ -7,7 +7,7 @@ import { pressKeep } from './press-keep.js';
 
 /*
  * A page's first version, and those its maker keeps, outlast the clock; its maker sees the page as it first was beside the
- * page now (src/page/versions.ts, web/src/LineView.tsx).
+ * page now (src/page/versions.ts, web/src/LineStrip.tsx).
  */
 beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });

@@ -22,9 +22,9 @@ describe('the ⋯ of Focus, for the rail', () => {
     // The rail is 48 wide and its last button 48 high: the middles are one.
     expect(css).toMatch(/^\.rail \{[^}]*right: max\(12px, calc\(env\(safe-area-inset-right\) \+ 4px\)\); bottom: calc\(var\(--safe-bottom\) \+ 18px\);/m);
     expect(css).toMatch(/@media \(min-width: 720px\) \{ \.focus-more \{ right: 18px; \} \.rail \{ right: 16px; \} \}/);
-    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
+    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.vers, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
     expect(css).toMatch(/:root:has\(\.more-menu\) :is\(\.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\)/);
+    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.vers, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\)/);
   });
   it('rises with the ✕ when the page has words at the foot, with what stands beside it, measured as one mark', () => {
     const pages = read('../web/src/Pages.tsx');

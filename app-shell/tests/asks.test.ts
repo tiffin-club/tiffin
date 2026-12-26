@@ -75,6 +75,23 @@ describe('said to a page of their own', () => {
     expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', made: { page: id, version: 2, before: 1 } }]);
     expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');
   });
+  it('said over an earlier version of it, tells the AI which one they had on the stage, and that one is what it reads', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    await w.ana.ai('update_page', { id, html: floorPage('<p>night</p>'), change_description: 'Night' }); await pressKeep(w.env, id);
+    const over = async (from: unknown, page = id, who = w.ana): Promise<Ask> => (await who.app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words: 'Two more boats', from })).body.ask;
+    const first = await over(1); expect(first).toMatchObject({ from: 1 });
+    const taken = await w.ana.ai('take_ask', { id: first.id });
+    expect(text(taken)).toContain(`${id}@1: start from that one`); expect(text(taken)).toContain(`update_page, id ${id} and ask ${first.id}`);
+    expect(text(await w.ana.ai('get_page_source', { id: `${id}@1` }))).toContain('<p>Paper boats</p>');
+    // The one everyone has, one that is not there, and no number at all: the page as it is, and nothing said of versions.
+    for (const from of [2, 9, '1', null]) { const a = await over(from); expect(a.from).toBeUndefined(); expect(text(await w.ana.ai('take_ask', { id: a.id }))).not.toContain('start from that one'); }
+  });
+  it('said to someone else’s work, never names a version of it: what it was before is its maker’s', async () => {
+    const w = await world(), [id, pub] = await w.open('Harbour');
+    await w.ana.ai('update_page', { id, html: floorPage('<p>night</p>'), change_description: 'Night' }); await pressKeep(w.env, id);
+    const said = (await w.ben.app<{ ask: Ask }>(`/api/pages/${pub}/asks`, { words: 'Snow', from: 1 })).body.ask;
+    expect(said.words).toBe('Snow'); expect(said.from).toBeUndefined(); expect(text(await w.ben.ai('take_ask', { id: said.id }))).not.toContain('@1');
+  });
   it('says whose hands the page has been in, to its maker alone: whose draft it was, and who took it over', async () => {
     const w = await world(), hands = async (who: typeof w.ana, id: string) => (await who.app<{ hands?: { v: number; app: string }[] }>(`/api/pages/${id}/asks`)).body.hands;
     const [id] = await w.open('Tide');

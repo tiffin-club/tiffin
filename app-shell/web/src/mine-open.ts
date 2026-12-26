@@ -18,6 +18,12 @@ export function standsOn(c: (Cover & { lined?: true; pile?: { n: number; of: Fac
   return { n: c.pile?.n ?? 0, of: [own, c.pile?.of[0] ?? own] };
 }
 
+/** The same of a page of theirs whose line is known: as it is, on the version before, or on the nearest work made from it. */
+export function pileIn(page: Pick<Page, 'color' | 'cover'>, line: { nodes: readonly { current: boolean; gone?: true; picture?: string }[] } | null): { n: number; of: Face[] } | undefined {
+  const was = line?.nodes.filter((n) => !n.current && !n.gone).at(-1), face = (picture: string | undefined): Face => ({ color: page.color, ...(picture ? { cover: picture } : {}) });
+  return was && { n: line!.nodes.length - 1, of: [face(page.cover), face(was.picture)] };
+}
+
 /** All the chapters a cover came with, as pages to lay out and play; none where it came without them. */
 export const lineOfCover = (c: Cover | undefined): (Page & { lounge?: true; seen?: true })[] | undefined => c?.line?.map((p) => ({ ...p, tiffin: c.subject, tr: c.tr, likes: 0 }));
 

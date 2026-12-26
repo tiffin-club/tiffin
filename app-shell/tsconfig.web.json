@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "isolatedModules": true,
     "types": ["vite/client"], "noEmit": true
   },
-  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "tests/sound-engine.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts"]
+  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "tests/sound-engine.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/line-strip.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts"]
 }

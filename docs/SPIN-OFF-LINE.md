@@ -1,31 +1,35 @@
 # The line of a work
 
 Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.test.ts`): the column, `made_from` and `GET /api/pages/{id}/line`, as
-said under "What it answers", and drawn in the app from a page's Details and from its pile in the Lounge (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
+said under "What it answers", and drawn in the app under the work as it plays (`app-shell/web/src/LineStrip.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
 A maker sees every version of a work and every work made from it as one picture, each by whose it is or by what was said and changed,
 taps the one to go on from, and says what to change. It is a way to point, not a place to edit: nothing on it is dragged, wired, trimmed or typed.
 
-![A page's Details, its line, a place that waits, and the new work in it](qa/2026-12-26-line-in-the-app/phone.jpg)
+![The line under a work as it plays, an earlier version on the stage, a change waiting on it, and a spin-off](qa/2026-12-26-line-under/line.jpg)
 
 ## What the person does
 
-1. A page's Details show its line small, once it has more than one step; a tap opens it. It stands on the version playing now.
-2. A tap on a version, or a finger drawn along the line, shows that version large, with its own words on what changed. The way back to the original is drawn in the accent.
-3. Under its picture a step is named: by its maker, where it is someone else's; else by what was said to the work it came of, or what changed; by a number only where neither is known. A name is never cut: where it has not the room whole, the step says which it is, `Original`, `Spin-off` or its number (`stepIn`, `app-shell/web/src/lineway.ts`). Chosen, it shows both, a line each. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
-4. **Change it**, on a step that plays now, brings that work up on the stage with the line to say it on, as over any work.
-5. **Spin off from here**, on a version that no longer plays, copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
+The line has no window of its own (owner 2026-12-26: it lay over the work, apart from Details). It lies **under the work as it stands back** (`docs/INTERACTION_SPEC.md`,
+Set back), where the work's name stands, and the work goes on playing over it.
 
-One screen, with no scroll, from 390 by 844 to 1440 by 900. A page keeps a row; a spin-off's row starts one step after the version it came from.
+1. **The cards on the rail**, a work standing on the others of its line, bring it, and put it away. So do the work's name and its small line in Details. All three lead to the one place.
+2. **A card for every step**: a page keeps a row, a spin-off's row starts one step after the version it came from, and the way back to the original is drawn brighter. It scrolls in its own box, along and down.
+3. **A press on a card plays that version** where the work was. The arrow keys go along the line, and so does a sweep over the work.
+4. Under the cards stands what was said and what came of it, a line each, then whose it is and when. A name is never put on a card. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
+5. **What is typed next is said over the version on the stage.** The AI is told which one it was (`from` of an ask), and starts from that one. What it makes has its place in the line from the moment it is said, dashed, and breathes once an AI is on it.
+6. On an earlier version of their own: **Bring back** makes it the page again, as a new version, so nothing is lost; the bookmark keeps it past the 30 days; and the two sheets copy its Handle for any agent of theirs.
+7. Escape, and the step back, put the line away alone, and the work is again as everyone has it. A press on the work gives it the whole screen with the version chosen, and `⋯` brings the line back.
+
+A change that still waits for its maker's word stands at the end of the row, as no version yet.
 
 ## In the Lounge
 
 A work with others of its line in the Lounge stands on them: their covers come out from under it, two at most, the nearest first (`pilesOf`, `app-shell/src/page/line.ts`; `app-shell/web/src/Pile.tsx`). No word and no number says so.
 
-- **A press on them** spreads the line at once: its steps come out of the pile to their places, and Play plays any of them where the person was. The line is asked for while the work is near, so nothing is waited for at the press.
+- **A press on them** plays the work with its line under it, and leaving it leads back to the card.
 - **A line has one place in the first round**, where the first of it to come stood, with the original on top. In the rounds after, each work of it has a card of its own on the same pile (`oneEach`, `app-shell/web/src/magazine.ts`).
-- **More rows take more of the screen**, up to 48% of its height, so that a spread line is seen whole.
 - The pile holds only works that stand in the Lounge, whoever asks: a private spin-off, one shown to its maker alone or one taken back is neither in it nor counted.
 - The reel has the same on its rail. In an AI app's message the Lounge row (`src/connector/picker.ts`) stands works on their piles too, and a press plays the work with its line open.
 
@@ -33,13 +37,11 @@ A work with others of its line in the Lounge stands on them: their covers come o
 
 A tiffin whose pages are all one line is one card there: the latest work of it, on the pile of the others (`mineTiffins`, `app-shell/src/page/chapters.ts`; `pilesOf` asked for its person).
 
-- **The picture** plays the latest, whichever step was looked at last. **The name**, with what comes out from under the picture, opens the line, asked for anew at each press: a work an agent has just sent is on it.
-- One page changed several times has a line and no pile: its name opens it all the same.
+- **The picture** plays the latest, whichever step was looked at last. **The name**, with what comes out from under the picture, plays it with its line under it.
+- One page changed several times has a line and no pile: its name brings it all the same, and as it plays the rail has the cards.
 - The pile holds what the line would tell its person: their own, private ones and other takes too, and anyone else's that stands in the Lounge or that its maker showed them.
 - A tiffin with a page that is not of the line is several works, and is laid out as before.
-- **As it plays**, its versions are one press away: on the rail, where Chapters would be, and by its name at the foot. A step played from there still belongs to Mine, and Escape leads back to its card.
-
-![One work in Mine on the others of its line, the same work playing with its versions on the rail, and its line](qa/2026-12-26-mine-one-work/phone.jpg)
+- A step played from there still belongs to Mine, and leaving it leads back to its card.
 
 ## In an AI app's message
 
@@ -104,19 +106,19 @@ No new tool, and no new table.
 ## At its edges
 
 - **A copy nothing was changed in**: no step. It is the work it was copied from, so it has no line of its own and stands in no other until its first change, or until something is made from it.
-- **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline with its number.
+- **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline, with nothing to press.
 - **An erased original**: the line begins with what was made from it, as Details then name no original either.
 - **Spin-offs turned off later**: those already made stay in the line; no new one starts there for anyone but the maker.
-- **One version alone**: one picture and the same button.
+- **One version alone**: no cards on the rail. Asked for from elsewhere, it is one card.
 - **More works than are shown** (24): the way from the first to the one asked for is always there, then the newest; `more` is how many are not.
-- **Less motion asked for**: nothing plays through the line on opening, and a choice changes at once.
+- **Less motion asked for**: nothing moves or breathes, and a choice changes at once.
 
 ## Done when
 
 - A test asks `line` as the owner, as another person, signed out, for a private, a stopped, a held and an erased page, and gets no title or id Details would not give.
 - `made_from: pg_x@2` with `private` keeps both columns; a page of someone else that is not open is refused, with the same answer as a page that does not exist.
 - An agent given the copied sentence makes the page, and it stands in the place shown for it.
-- No scroll, whole 44 px taps, and an arrow key for each way a finger goes, on the iPhone classes, the Duo and 1440 by 900.
+- It lies on nothing, the screen does not scroll, taps are a whole 44 px, and there is an arrow key for each way a finger goes, on the iPhone classes, the Duo and 1280 by 860.
 - `docs/ERD.md` has the column.
 
 ## The prototype

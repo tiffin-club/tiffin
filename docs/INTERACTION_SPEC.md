@@ -60,6 +60,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    playing on, seen smaller and never laid out anew. What is the app's stands around it on tiffin's own ground, and nothing of it lies on the work or on another part:
    the rail at its right (Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps Favorite, Details, Hide, Move to Mine, Delete, or Report),
    the pause above it, the work's place under it (`Place.tsx`: its name, its tiffin, 16/40, and a button each way), and the line at the foot. There is no panel.
+   **Its versions** (`LineStrip.tsx`, `docs/SPIN-OFF-LINE.md`) lie where its place stands, brought by the cards on the rail, its name or its Details: a press on one plays it there, a sweep along the work
+   goes along them, and what is typed next is said over the one on the stage.
    A press on the work, or Escape, gives it the whole screen again; a sweep along it turns to the next work, as the two buttons do.
    **Say what to change** by pressing the line: it is written in where it stands, on the keys, the work set back above it and playing on. The other AIs, what can be said in
    one press, and what was said before are in that line.
@@ -144,6 +146,7 @@ and so does the thing's own button. The topmost first:
 | --- | --- |
 | A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
 | The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| A work's versions, under it as it stands back (`LineStrip.tsx`) | The work set back, as everyone has it. |
 | The rail, the place and the line around a work set back | The work, over the whole screen again. |
 | The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |
 | The same line on tiffin's card in a chat (`src/connector/view.ts` `FOOT`) | The page playing in the card; the next Escape gives it back to the chat. |

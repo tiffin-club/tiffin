@@ -82,17 +82,17 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   const pages = read('../web/src/Pages.tsx');
   const css = read('../web/src/styles.css');
   it('marks the app chrome-off in Focus unless something is told or the work is called back, and under the pause menu; in the reel while its rail is away', () => {
-    expect(app).toMatch(/data-chrome=\{\(focus \? paused \|\| !around : reeling && !railUp\) && !more && !said && !laidOver \? 'off' : undefined\}/);
+    expect(app).toMatch(/data-chrome=\{\(focus \? paused \|\| !around : reeling && !railUp\) && !more && !said && !sheetOf \? 'off' : undefined\}/);
     // Entering Focus tells what it is first; the 3 s timer takes it away (audit 2, P1-8). A link's arrival starts without it.
-    expect(app).toMatch(/useEffect\(\(\) => \{ setAround\(focus && !came\.current \? 'told' : null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
+    expect(app).toMatch(/useEffect\(\(\) => \{ setAround\(focus && lining\.length \? 'called' : focus && !came\.current \? 'told' : null\); return \(\) => \{ if \(focus\) came\.current = false; \}; \}, \[focus\]\);/);
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
   it('takes away by itself only what came by itself: called back, the work stays so until they give it the screen again', () => {
-    expect(app).toMatch(/if \(around !== 'told' \|\| more \|\| said \|\| laidOver\) return;/);
+    expect(app).toMatch(/if \(around !== 'told' \|\| more \|\| said \|\| sheetOf\) return;/);
     expect(app).toMatch(/setAround\(\(a\) => \(a === 'told' \? null : a\)\);/);
     expect(app).toMatch(/<BackTo title=\{page!\.title\} onBack=\{\(\) => setAround\(null\)\}/);
-    expect(app).toMatch(/else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
+    expect(app).toMatch(/else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
   });
   it('is called on the page\'s tap, in Focus only, and never by a mouse on its way over the page', () => {
     expect(app).toMatch(/onTap=\{\(\) => call\(\)\}/); expect(app).toMatch(/call = \(e\?: \{ detail: number \}\): void => \{ keyed\.current = e\?\.detail === 0; setAround\('called'\); \};/);

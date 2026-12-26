@@ -56,14 +56,14 @@ try {
   const line = async (who) => {
     await rail(who, 'More');
     await who.app.getByRole('button', { name: 'Details' }).click(); await who.app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click();
-    const view = who.app.getByRole('dialog', { name: /^The line of/ }); await view.waitFor(); await who.shot('r8-line');
-    return { names: await view.locator('.ln-map button').evaluateAll((es) => es.map((e) => [e.querySelector('b').textContent, e.getAttribute('aria-label')])), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); await who.app.locator('.more-menu').waitFor({ state: 'detached' }); await who.whole(); } };
+    const view = who.app.getByRole('region', { name: 'Versions' }); await view.waitFor(); await who.shot('r8-line');
+    return { names: await view.getByRole('radio').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), says: await view.locator('.vers-says p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.whole(); } };
   };
   const hers = await line(ana), his = await line(ben);
-  // Under its picture a step says its words where they have the room, else which it is (lineway.ts stepIn); called by a screen reader, always its words.
-  const named = (l, want) => l.names.length === want.length && l.names.every(([b, all], i) => (b === want[i] || (b === 'Spin-off' && all.endsWith(want[i]))));
-  check(named(hers, ['Ben', 'Snow on the harbour, and quieter', 'Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
-  check(named(his, ['Original', 'Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
+  // A card is a picture, and says whose it is or what was said to anyone who does not see it; under them stands what was said and what came of the one on stage.
+  const named = (l, want) => l.names.length === want.length && l.names.every((n, i) => n.includes(want[i]));
+  check(named(hers, ['by Ben', 'Snow on the harbour, and quieter', 'by Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
+  check(named(his, ['Original', 'by Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
   await hers.close(); await his.close();
 
   // ---- Put away, and taken back.

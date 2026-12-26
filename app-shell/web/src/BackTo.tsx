@@ -8,11 +8,12 @@ const TURNS = 48;
 /**
  * The work itself, set back (setback.ts): a press on it gives it the screen again, a sweep along it turns to the next work, as ‹ and › do. The
  * page under it hears neither. Only a press begun on it is one: the click of the very tap that set the work back lands here too, and is none.
+ * A mouse let go of past the work's side has swept it as a finger has: the press is held until it ends.
  */
 export function BackTo({ title, down = false, onBack, onTurn }: { title: string; /** The works go down, as in the reel, not across. */ down?: boolean; onBack: () => void; onTurn: (step: 1 | -1) => void }): JSX.Element {
   const from = useRef<[number, number] | null>(null), press = useRef(false);
   return <button className="back-to" type="button" aria-label={`Back to ${title}`}
-    onPointerDown={(e) => { from.current = [e.clientX, e.clientY]; press.current = true; }}
+    onPointerDown={(e) => { from.current = [e.clientX, e.clientY]; press.current = true; e.currentTarget.setPointerCapture(e.pointerId); }}
     onPointerUp={(e) => { const f = from.current; from.current = null; if (!f) return; const x = e.clientX - f[0], y = e.clientY - f[1], [along, over] = down ? [y, x] : [x, y]; if (Math.abs(along) >= TURNS && Math.abs(along) > Math.abs(over)) { press.current = false; onTurn(along < 0 ? 1 : -1); } }}
     onPointerCancel={() => { from.current = null; press.current = false; }}
     onClick={(e) => { const own = press.current || e.detail === 0; press.current = false; if (own) onBack(); }} />;
