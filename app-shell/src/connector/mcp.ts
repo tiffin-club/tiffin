@@ -7,7 +7,7 @@ import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } fr
 import { findInLounge, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
-import { cameFrom } from '../page/line.js';
+import { besideIt, cameFrom, joinsLine } from '../page/line.js';
 import { autoOf, byItselfOn, kindsSaid } from '../page/byitself.js';
 import { KINDS, type Kind } from '../make/personal.js';
 import { spinsAt } from '../page/door.js';
@@ -124,6 +124,11 @@ const checkingSaid = (o: object): string => {
 const spinsSaid = async (db: D1Database, id: string, fresh = false): Promise<string> => {
   const on = await spinsAt(db, id);
   return on === null ? '' : on ? `\nspin-offs: on. ${fresh ? 'While it is in the Lounge, others may start a work of their own from a copy of it, its code, files and data, and theirs names it. Tell the person so in a few words. ' : ''}Where they do not want that, call update_page with id ${id} and spin_off false, and nothing else.` : '\nspin-offs: off.';
+};
+/** What a new page stands beside in its tiffin, where it was not said to be made from anything: nothing links two pages by itself. */
+const besideSaid = async (db: D1Database, id: string): Promise<string> => {
+  const near = await besideIt(db, id);
+  return near.length ? `\nIts tiffin holds ${near.map((p) => `"${quoted(p.title, 80)}" (${p.id})`).join(', ')} too. If this page is another version of one of them, or was made from it, call update_page with id ${id} and made_from its id, with what is different in change_description: they then stand in one line. If it is the next chapter, leave it.` : '';
 };
 /** A page's look as page_status says it; nothing where none was asked. */
 const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
@@ -344,8 +349,8 @@ const TOOLS = [
       lounge: { type: 'boolean', description: 'true sends it to the Lounge too, where everyone in tiffin can see and play it. Ask the person first whether it goes to the Lounge, and send true only on their yes; left out or false, it stays in their Mine, private, and they can send it later in tiffin.' },
       spin_off: SPIN_OFF,
       private: { type: 'boolean', description: 'true keeps it in their Mine with no link: only they can play it, signed in to tiffin, and nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
-      take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take' },
-      made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. It goes with private too' },
+      take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take. A page made again from an earlier one, changed or better, is made_from, not a take' },
+      made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it, another version of a page they keep too: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. It goes with private too' },
       ask: ASK_ARG,
       change_description: { type: 'string', maxLength: 200, description: 'With made_from: what is different from the page it was made from, in one line the person would read, such as "Snow on the harbour, and quieter"' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
@@ -399,6 +404,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
+      made_from: { type: 'string', description: 'Optional: what this page was made from, where that was not said as it went up: pg_..., or pg_...@3 for a version of it, as for publish_page. The two then stand in one line. With id alone it says only that, and change_description says what is different; none takes the page out of its line again. Say it only where one was made from the other: the next chapter of a subject is not' },
       ask: ASK_ARG,
       html: { type: 'string', description: 'The whole new page, one html document; or give upload_id' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, of kind html or bundle, as for publish_page' },
@@ -676,7 +682,7 @@ export const SAID: Record<string, string> = {
   BAD_FIELD: 'Give the field in a few words (at most 80 characters).',
   BAD_CADENCE: 'Cadence is daily or weekly.',
   BAD_TITLE: 'Give the page a title of at most 80 characters.',
-  TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, or change that chapter with update_page (or publish_page with "pg_... update: what changed" as tiffin).',
+  TITLE_TAKEN: 'Another chapter of this tiffin already has this title. Give this page a title of its own, and made_from with that chapter\'s id where it is another version of it; or change that chapter with update_page (or publish_page with "pg_... update: what changed" as tiffin).',
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
   BAD_COMMERCE: `commerce is {product, price, currency, url}: product at most ${NAME_MAX} characters, price a number with its currency (three letters, such as USD), url an https address. Leave commerce out where the page sells nothing.`,
   BAD_PROVENANCE: `provenance is {sponsor, attribution, disclosure}, at least one: sponsor at most ${NAME_MAX} characters, the others one line of at most ${LINE_MAX}.`,
@@ -694,7 +700,8 @@ export const SAID: Record<string, string> = {
   PRIVATE_LOUNGE: 'A private page is played by its owner alone, so it cannot go to the Lounge: send private or lounge, not both.',
   PRIVATE_TAKE: 'A take is listed with its first page, so it cannot be private: publish it on its own (tiffin or subject, no take_of), or leave private out.',
   BAD_TAKE: 'There is no such page of this person to put a take beside: tiffin_pages gives the ids of the pages in a tiffin.',
-  BAD_ORIGINAL: 'There is no such page to have made this one from: made_from takes a page of theirs, pg_..., or one of its versions, pg_...@3, or a page whose maker lets others make spin-offs of it.',
+  BAD_ORIGINAL: 'There is no such page to have made this one from: made_from takes a page of theirs, pg_..., or one of its versions, pg_...@3, or a page whose maker lets others make spin-offs of it; never the page itself, or one made from it.',
+  ORIGINAL_STAYS: 'This page names the work it was made from, which is somebody else\'s, and goes on naming it.',
   NO_TIFFIN: 'This person has no such tiffin. Give its id (tr_...) as my_tiffins lists it, or its subject.',
   BAD_TIFFIN: 'Say which tiffin: its id (tr_...) or its subject, in a few words.',
   BAD_TEXT: 'Give a question of at most 1000 characters, an upkeep, or a cadence.',
@@ -811,6 +818,14 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       if ('error' in went) return text(went.error === 'ONLY_ME' ? 'This person keeps their works in their Mine: they send one to the Lounge themselves, in tiffin.' : SAID[went.error] ?? went.error, true);
       return text(went.lounge === 'out' ? `${id} stays in their Mine. It does not go to the Lounge by itself.` : went.lounge === 'no' ? `${id} is not in the Lounge: its check did not pass.\n${went.says.map((x) => '- ' + x).join('\n')}` : went.lounge === 'in' ? `${id} is in the Lounge, where everyone in tiffin can see and play it.${await spinsSaid(env.DB!, id, true)}` : `${id} goes to the Lounge once its check passes.`);
     }
+    // What it was made from, said after it went up: alone, or kept once the change sent with it is.
+    const line = args.made_from === undefined ? null : await joinsLine({ ...env, DB: env.DB!, R2: env.R2 }, person, String(args.id ?? '').trim(), typeof args.made_from === 'string' ? args.made_from.trim() : args.made_from);
+    if (line && 'error' in line) return text(SAID[line.error]!, true);
+    if (line && Object.keys(args).every((k) => ['id', 'made_from', 'change_description', 'model', 'thinking'].includes(k))) {
+      await line.keep(typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null);
+      const id = String(args.id).trim();
+      return text(line.from ? `${id} was made from ${line.from.id}${line.from.version === null ? '' : `@${line.from.version}`}: they stand in one line in tiffin. Nothing else of it is changed.` : `${id} stands on its own again. Nothing else of it is changed.`);
+    }
     // The person reads what changed in the page's history (P0-2); a change with no word on it is not taken.
     const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) : '';
     if (!note) return (text('Say what you changed in change_description, in one line the person would read, and send it again.', true));
@@ -827,6 +842,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
     const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by);
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
+    await line?.keep(null);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
     if (ask) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 'version' in out ? out.version ?? null : null, next: 'next' in out ? out.next as string : null, said: note });
@@ -874,7 +890,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (again) return { ...(text(again === 'up'
       ? `${out.title} is already up: this is the html, data and files of a page in their Mine, so nothing new was made${typeof given.title === 'string' && given.title.trim() !== out.title ? ` (and nothing renamed or moved, though you sent it as "${given.title.trim().slice(0, 80)}")` : ''}.${given.lounge === true && !('lounge' in out && out.lounge) ? ' It is not in the Lounge: they send it there in tiffin.' : ''} ${out.link ? `Its link: ${out.link}${askedPrivate(given.private) ? '\nThat page has a live link, so it is not private; they can stop the link in its Details in tiffin.' : ''}` : `It has no link and plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}\nTo change it, use update_page with this id, or publish_page with "${out.id} update: what changed" as tiffin.${checkingSaid(out)}`
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
-    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? `to have this data with the change that waits for ${(out as { yours?: true }).yours ? 'the person\'s word' : 'its check'}` : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + byItselfSaid(out) + outAgain(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '')) as object;
+    const said = text(`${out.title} is ${name === 'publish_page' ? (out.link ? `${'lounge' in out && out.lounge ? 'in their Mine and in the Lounge, where everyone in tiffin can see and play it' : 'in their Mine, listed nowhere else'}. Its link, for whoever they send it to (it plays signed in or not, until they stop it in tiffin): ${out.link}` : `in their Mine, private${'private' in out && out.private ? ', with no link: nobody else can play it (they can make a link in the page\'s Details in tiffin)' : ''}: it opens for them alone, in this chat where the app shows tiffin\'s card, and by this link after one sign-in to tiffin where that browser has none: ${out.appUrl}`) : `${'held' in out && out.held ? `to have this data with the change that waits for ${(out as { yours?: true }).yours ? 'the person\'s word' : 'its check'}` : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + byItselfSaid(out) + outAgain(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) : '') + (name === 'publish_page' && by.startsWith('app:') && !parent ? await besideSaid(env.DB!, out.id) : '')) as object;
     // The card in the message reads which page it is; never the page itself (src/connector/card.ts).
     const from = await fromOf(env.DB!, out.id, person);
     return (name === 'publish_page' ? { ...said, structuredContent: { ...shaped(out), ...from, keep: piped?.keep ?? null } } : { ...said, structuredContent: { page: out.id, ...from, title: out.title, change_id: (out as { change_id?: number }).change_id ?? null, ...((out as { notice?: string }).notice ? { notice: (out as { notice?: string }).notice } : {}) } });

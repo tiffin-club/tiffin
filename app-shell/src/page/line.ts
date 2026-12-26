@@ -1,7 +1,7 @@
 import { shownName } from '../account/shown.js';
 import { saidOf } from '../ask/asks.js';
 import { historyOf, rowOf, type PageEnv, type Row } from './bundle.js';
-import { originalOf, SHARED } from './copy.js';
+import { copyIdOf, originalOf, SHARED } from './copy.js';
 import { filesAt, type LinkEnv } from './link.js';
 import { handleOf } from './node.js';
 import { HELD } from './report.js';
@@ -19,6 +19,7 @@ import { filesStamp, latest, shaOf, stampOf, versionOf, versionsOf } from './ver
 /** What a page was made from: the original (never its Lounge copy) and its version, null where that is not known. */
 export interface From { id: string; version: number | null }
 type Env = Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv;
+const up = (a: string): string => `${a}.disabled_at IS NULL AND ${a}.deleted_at IS NULL`;
 
 /** The version of the original that a page, or its Lounge copy, plays now. A copy is known by what it holds: its html and its files. */
 export async function playing(env: Pick<Env, 'DB' | 'R2'>, page: string): Promise<From> {
@@ -43,6 +44,30 @@ export async function cameFrom(env: Env, person: string, said: unknown): Promise
   return row.made_by === person && row.id === now.id && await versionOf(env.DB, row.id, Number(n)) ? { id: row.id, version: Number(n) } : null;
 }
 
+/**
+ * What a page of the person's that is up already was made from, said after it went up: as cameFrom takes it, or 'none' to stand on
+ * its own again. Nothing is kept until `keep`. With no version said none is known, and the page itself is not changed. One that
+ * was made from somebody else's work goes on naming it, and no page is made from itself or from what came of it.
+ */
+export async function joinsLine(env: Env, person: string, page: string, said: unknown): Promise<{ error: 'NOT_FOUND' | 'BAD_ORIGINAL' | 'ORIGINAL_STAYS' } | { from: From | null; keep: (/** What is different from it. */ what: string | null) => Promise<void> }> {
+  const id = await originalOf(env.DB, page), row = await rowOf(env.DB, id, env.PLACE ?? '');
+  if (!row || row.made_by !== person || row.origin === 'journal' || row.origin === SHARED) return { error: 'NOT_FOUND' };
+  if (await env.DB.prepare('SELECT 1 FROM pages p LEFT JOIN pages o ON o.id = p.remixed_from WHERE p.id = ? AND p.remixed_from IS NOT NULL AND o.made_by IS NOT p.made_by').bind(id).first()) return { error: 'ORIGINAL_STAYS' };
+  const of = said === 'none' ? null : await cameFrom(env, person, said);
+  if (said !== 'none' && (!of || await env.DB.prepare(`WITH RECURSIVE up (id) AS (SELECT ?1 UNION SELECT p.remixed_from FROM up JOIN pages p ON p.id = up.id WHERE p.remixed_from IS NOT NULL) SELECT 1 FROM up WHERE id = ?2`).bind(of.id, id).first())) return { error: 'BAD_ORIGINAL' };
+  const from = of && { id: of.id, version: String(said).includes('@') ? of.version : null };
+  return { from, keep: async (what) => {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE pages SET remixed_from = ?1, remixed_version = ?2 WHERE id IN (?3, ?4) AND made_by = ?5').bind(from?.id ?? null, from?.version ?? null, id, await copyIdOf(id), person),
+      ...(from && what ? [env.DB.prepare("UPDATE page_versions SET message = ?1 WHERE page_id = ?2 AND version = (SELECT MIN(version) FROM page_versions WHERE page_id = ?2) AND COALESCE(message, '') = ''").bind(what, id)] : []),
+    ]);
+  } };
+}
+
+/** What stands beside a page in its tiffin, of its maker's, the latest first: any of them it may have been made from. */
+export const besideIt = async (db: D1Database, page: string): Promise<{ id: string; title: string }[]> => (await db.prepare(`SELECT o.id, o.title FROM pages p JOIN pages o ON o.track_id = p.track_id AND o.made_by = p.made_by AND o.id != p.id
+  WHERE p.id = ? AND ${up('o')} AND o.origin NOT IN ('${SHARED}', 'journal') ORDER BY o.made_at DESC, o.id LIMIT 3`).bind(page).all<{ id: string; title: string }>()).results;
+
 export interface LineNode {
   page_id: string;
   /** Null for someone else's work: its number is its maker's. */ version: number | null;
@@ -62,7 +87,6 @@ export interface Line { /** The handle of the page asked for, as it plays now. *
 export const LINE_WORKS = 24;
 const DEEP = 64;
 type Work = Row & { made_at: number; remixed_from: string | null; remixed_version: number | null; remix_ok: number; seen: string | null; seen_title: string; seen_cover: string | null; maker: string; shown: number; blank: number };
-const up = (a: string): string => `${a}.disabled_at IS NULL AND ${a}.deleted_at IS NULL`;
 /** Works the asker may be told of, ?1 the asker and ?2 the place: `seen` is what plays for everyone, the page itself or its Lounge copy. Written when asked: the modules it reads from import this one. */
 const told = (): string => `SELECT p.id, p.track_id, p.made_by, p.title, p.subtitle, p.cover, p.color, p.made_at, p.updated_at, p.origin, p.lounge_at, p.link_gen, p.remixed_from, p.remixed_version, p.remix_ok,
     COALESCE(q.id, p.id) AS seen, COALESCE(q.title, p.title) AS seen_title, CASE WHEN q.id IS NULL THEN p.cover ELSE q.cover END AS seen_cover, ${shownName('a')} AS maker, q.id IS NULL AND p.made_by != ?1 AS shown,
