@@ -101,7 +101,7 @@ describe('find_capabilities, kind craft', () => {
       expect(html).not.toMatch(/\/\* craft: /);
       expect(Buffer.byteLength(html), n).toBeLessThan(60 * 1024);
       expect(inlineScripts(html)).toHaveLength(1); expect(scriptFaults(html)).toEqual([]);
-      expect(html, n).not.toMatch(/\b(?:src|srcset)=|<link|@import|url\(|\bfetch\((?!'piano\/)/);
+      expect(html, n).not.toMatch(/\b(?:src|srcset)=|<link|@import|url\(|\bfetch\((?!'(?:piano|storm)\/)/);
     }
   });
 
@@ -112,6 +112,12 @@ describe('find_capabilities, kind craft', () => {
     const how = RECIPES.find((x) => x.id === 'sound-instrument')!.how.join(' '), listed = /<pitch> of ([\d, ]+)\./.exec(how)![1]!.split(', ').map(Number);
     expect(readdirSync(new URL('../craft/piano/', import.meta.url)).map((f) => parseInt(f)).sort((x, y) => x - y)).toEqual(listed);
     expect(demo('clair-de-lune')).toContain(`PIANO = [${listed.join(', ')}]`);
+  });
+
+  it('thunder and rain are recordings too, each file the demo names here and no other', () => {
+    const html = demo('storm-count') as string, takes = /TAKES = \[([^\]]+)\]/.exec(html)![1]!.match(/\w+/g)!;
+    expect(readdirSync(new URL('../craft/storm/', import.meta.url)).sort()).toEqual(takes.map((n) => `${n}.m4a`).sort());
+    expect(html).not.toMatch(/createOscillator|getChannelData/);
   });
 
   it('comes in a line with the whole answer and whole by its kind', () => {
