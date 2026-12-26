@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LINE } from '../src/connector/view.js';
 import type { LineNode } from '../web/src/api.js';
-import { before, goes, layOf, wayOf } from '../web/src/lineway.js';
+import { before, goes, layOf, sayOver, stepName, wayOf } from '../web/src/lineway.js';
 
 /* docs/SPIN-OFF-LINE.md: one picture of a line, and where a key leads in it (web/src/LineView.tsx draws it). */
 const step = (handle: string, col: number, row: number, made_from: string | null = null): LineNode => ({ page_id: handle.split('@')[0]!, version: 1, handle, title: 'T', at: 0, current: false, changed: null, made_from, col, row });
@@ -28,12 +28,18 @@ describe('the picture of a line', () => {
     expect(wayOf(lay, a1, a2)).toMatch(/^M[\d.]+ [\d.]+H[\d.]+$/);
     expect(wayOf(lay, a2, b1)).toMatch(/^M[\d.]+ [\d.]+V[\d.]+Q.+H[\d.]+$/);
   });
+  const named = [{ ...b1, version: null, maker: 'Ben', words: 'Snow' }, { ...b2, words: 'Snow', changed: 'It snows' }, { ...a2, changed: 'Thinner' }, a1, b1, { ...a3, version: 3 }] as LineNode[];
+  it('names a step by whose it is, else by what was said or changed, and by a number only where nothing was', () => {
+    expect(named.map(stepName)).toEqual(['Ben', 'Snow', 'Thinner', 'Original', 'Spin-off', '3']);
+  });
   it('is the same picture in an AI app\'s message, and the keys lead the same way', () => {
-    const chat = new Function(LINE + 'return { lay: lineLay, before: lineBefore, way: lineWay, goes: lineGoes };')() as { lay: typeof layOf; before: typeof before; way: typeof wayOf; goes: typeof goes };
+    const chat = new Function(LINE + 'return { lay: lineLay, before: lineBefore, way: lineWay, goes: lineGoes, name: lineName, over: lineOver };')() as { over: typeof sayOver; name: typeof stepName; lay: typeof layOf; before: typeof before; way: typeof wayOf; goes: typeof goes };
+    expect(named.map(chat.name)).toEqual(named.map(stepName));
     const long = Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0));
     for (const ns of [line, long, [a1]]) for (const [W, H] of [[358, 253], [320, 132], [900, 248]] as const) {
       const ours = layOf(ns, W, H), theirs = chat.lay(ns, W, H), at = (l: typeof ours) => ns.map((n) => [l.x(n.col), l.y(n.row), before(ns, n) ? wayOf(l, before(ns, n)!, n) : null]);
       expect([theirs.w, theirs.h, theirs.wide, theirs.deep, at(theirs)]).toEqual([ours.w, ours.h, ours.wide, ours.deep, at(ours)]);
+      expect(chat.over(theirs)).toBe(sayOver(ours)); if (ns.length > 1) expect(2 * sayOver(ours) + ours.w).toBeLessThanOrEqual(ours.x(1) - ours.x(0));
       for (const n of ns) {
         expect([chat.before(ns, n), before(ns, n) && chat.way(ours, before(ns, n)!, n)]).toEqual([before(ns, n), before(ns, n) && wayOf(ours, before(ns, n)!, n)]);
         for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) expect(chat.goes(ns, n, key)).toEqual(goes(ns, n, key));

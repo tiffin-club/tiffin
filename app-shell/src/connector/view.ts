@@ -116,6 +116,8 @@ export const LINE = `  function lineLay(ns, W, H) {
     var far = cols > 1 ? Math.max(w + 16, Math.min((W - 16 - w) / (cols - 1), w * 1.9)) : 0;
     return { w: w, h: h, x: function (c) { return 8 + c * far; }, y: function (r) { return 8 + r * (h + 24); }, wide: 16 + w + far * (cols - 1), deep: 16 + rows * (h + 24) };
   }
+  function lineOver(l) { return Math.max(4, Math.min(10, (l.x(1) - l.x(0) - l.w) / 2 - 4)); }
+  function lineName(n) { return n.maker || n.words || n.changed || (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : String(n.version)); }
   function lineBefore(ns, n) { return ns.find(function (o) { return o.row === n.row && o.col === n.col - 1; }) || ns.find(function (o) { return o.handle === n.made_from; }); }
   function lineWay(l, a, b) {
     var mid = l.y(b.row) + l.h / 2, X = l.x(a.col) + l.w * 0.82, r = Math.min(12, l.x(b.col) - X);
@@ -155,15 +157,15 @@ export const LINE = `  function lineLay(ns, W, H) {
     svg.removeAttribute('viewBox'); svg.replaceChildren(); all.append(svg);
     steps = ns.map(function (n) {
       var from = lineBefore(ns, n), way = from && mark(lineWay(l, from, n)).firstChild;
-      var b = press('step', n.title + (n.version === null ? ', by ' + (n.maker || '') : ', version ' + n.version) + (n.changed ? ': ' + n.changed : ''), '', function () { if (n === step && n.current) bring(n); else lineAt(n); });
+      var b = press('step', n.title + (n.version === null ? ', by ' + (n.maker || '') : ', version ' + n.version) + (n.words || n.changed ? ': ' + (n.words || n.changed) : ''), '', function () { if (n === step && n.current) bring(n); else lineAt(n); });
       b.setAttribute('role', 'radio'); if (n.gone) b.setAttribute('data-gone', ''); if (n.current) b.setAttribute('data-current', '');
       b.style.width = l.w + 'px'; b.style.height = l.h + 'px'; b.style.transform = 'translate(' + l.x(n.col) + 'px,' + l.y(n.row) + 'px)';
       if (n.picture) { var i = el('img'); i.alt = ''; i.draggable = false; i.src = n.picture; b.append(i); }
-      b.append(el('b', '', String(n.version === null ? n.maker || '' : n.version)));
+      b.append(el('b', '', lineName(n)));
       if (way) svg.append(way); all.append(b);
       return { of: n, way: way, at: b, mid: [l.x(n.col) + l.w / 2, l.y(n.row) + l.h / 2] };
     });
-    all.size = [l.wide, l.deep]; map.replaceChildren(all);
+    all.style.setProperty('--over', lineOver(l) + 'px'); all.size = [l.wide, l.deep]; map.replaceChildren(all);
   }
   function bring(n) { closeLine(); if (n.page_id !== id) turnTo(n); }
   function lineAt(n, held) {
@@ -180,7 +182,7 @@ export const LINE = `  function lineLay(ns, W, H) {
     });
     if (n.picture) { var shot = el('img'); shot.alt = ''; shot.src = n.picture; while (k[0].children.length > 1) k[0].firstChild.remove(); k[0].append(shot); } else k[0].replaceChildren();
     k[1].replaceChildren(el('strong', '', n.title), el('small', '', who + (n.at ? ' \u00b7 ' + new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '') + (page.line.more ? ' \u00b7 ' + page.line.more + ' more' : '')),
-      el('span', '', n.changed || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed')));
+      el('span', '', (n.words ? n.words + '\\n' : '') + (n.changed || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed'))));
     k[3].replaceChildren();
     if (n.open) k[3].append(spinOff(n));
     if (n.current) { var go = el('button', 'go', 'Play'); go.type = 'button'; go.onclick = function () { bring(n); }; k[3].append(go); }
@@ -213,7 +215,7 @@ export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minma
 .told>*{display:block;overflow:hidden;text-overflow:ellipsis}
 .told strong{font-size:18px;line-height:24px;font-weight:500;white-space:nowrap}
 .told small{font-size:12px;line-height:16px;color:var(--soft);font-variant-numeric:tabular-nums}
-.told span{height:40px;margin-top:4px;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.told span{white-space:pre-line;height:40px;margin-top:4px;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .map{position:relative;margin:4px 8px 0;overflow:hidden}
 .all{position:absolute;inset:0;transition:transform .32s var(--ease)}
 .map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
@@ -222,7 +224,7 @@ export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minma
 .step{position:absolute;left:0;top:0;border-radius:8px;background:light-dark(#ececee,#232325)}
 .step::after{content:"";position:absolute;inset:-6px -6px -20px}
 .step img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;border-radius:inherit;pointer-events:none}
-.step b{position:absolute;left:-6px;right:-6px;top:100%;padding-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12px;line-height:16px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
+.step b{position:absolute;left:calc(-1*var(--over));right:calc(-1*var(--over));top:calc(100% + 4px);background:light-dark(#fafafa,#141415);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12px;line-height:16px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
 .step[data-current] b{color:var(--ink);font-weight:500}
 .step[data-gone]{background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}
 .step[aria-checked=true]{box-shadow:0 0 0 2px light-dark(#fafafa,#141415),0 0 0 4px var(--ink)}

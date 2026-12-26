@@ -116,6 +116,15 @@ export async function sentTo(env: Env, person: string, on: string | null = null)
   })));
 }
 
+/** What was said to a work, by the version that came of it (pg_x@3): the asker's own words, and those of what others showed them, with what changed. */
+export async function saidOf(db: D1Database, asker: string | null, pages: readonly string[]): Promise<Map<string, { words: string; said: string | null }>> {
+  if (!asker || !pages.length) return new Map();
+  const rows = (await db.prepare(`SELECT made_id, page_id, made_version, words, said, person_id FROM asks WHERE state = 'done' AND made_id IN (${pages.map((_, i) => `?${i + 2}`).join(',')})
+    AND (person_id = ?1 OR (shown_to = ?1 AND shown_at IS NOT NULL AND put_at IS NULL)) ORDER BY ended_at`).bind(asker, ...pages).all<Pick<AskRow, 'made_id' | 'page_id' | 'made_version' | 'words' | 'said' | 'person_id'>>()).results;
+  // A spin-off begins with what was said; a page of their own has it at the version it became.
+  return new Map(rows.flatMap((r) => { const v = r.made_id === r.page_id ? r.made_version : 1; return v === null ? [] : [[`${r.made_id}@${v}`, { words: r.words, said: r.person_id === asker || !r.said || privateFaults(r.said).length ? null : r.said }] as const]; }));
+}
+
 /** The person shows what came of an ask to the maker of the work it was made from, or takes it back. Null where there is no such ask, or no one to show it to. */
 export async function showAsk(env: Env, person: string, id: string, on: boolean, now = Date.now()): Promise<Ask | null | { error: 'SHOW_LIMIT' }> {
   const r = await env.DB.prepare("SELECT * FROM asks WHERE id = ? AND person_id = ? AND state = 'done'").bind(id, person).first<AskRow>(); if (!r) return null;

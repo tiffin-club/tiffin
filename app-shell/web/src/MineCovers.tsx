@@ -59,9 +59,9 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const works = useMemo(() => everyWork([...[...covers].sort((a, b) => b.latest - a.latest).flatMap((c) => [...(lineOfCover(c) ?? [pageOfCover(c)])].reverse()) as PageInfo[], ...received], lounge, new Set(covers.filter((c) => c.own).map((c) => c.tr))), [covers, received, lounge]);
   const hits = useMemo(() => (asked === null ? [] : found(works, asked)), [works, asked]);
   useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
-  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: dayName(c.latest), ...(c.count > 1
+  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
-    : { label: c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c) }) });
+    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c) }) });
   const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
   const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);

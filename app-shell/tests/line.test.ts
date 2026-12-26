@@ -142,6 +142,20 @@ describe('the line of a work', () => {
     expect([many.at, new Set(many.nodes.map((x) => x.page_id)).size, many.more]).toEqual([`${b}@1`, LINE_WORKS + 1, 2]);
   });
 
+  it('has no step for a copy nothing was changed in, until something is, or something is made from it', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await allowRemix(w.env.DB, 'p1', a, true); await shareCopy(w.env, 'p1', a);
+    const la = await copyIdOf(a), copy = async (): Promise<string> => ((await w.app('p2', la + '/remix', 'POST')).body as unknown as { id: string }).id, b = await copy(), aged = (id: string, at: number) => w.raw.prepare('UPDATE pages SET made_at = ? WHERE id = ?').run(at, id);
+    aged(b, 1);
+    expect(await w.line('p2', b)).toEqual({ at: null, nodes: [], more: 0 });
+    expect((await w.line('p2', la) as { nodes: unknown[] }).nodes).toEqual([[la, 0, 0, null]]);
+    await w.change('p2', b, 'louder');
+    expect((await w.line('p2', b) as { nodes: unknown[] }).nodes).toEqual([[la, 0, 0, null], [`${b}@1`, 1, 1, la], [`${b}@2`, 1, 2, null]]);
+    const c = await copy(); aged(c, 2);
+    const d = await w.make('p2', 'Shore', { made_from: `${c}@1`, private: true });
+    expect((await w.line('p2', d) as { nodes: unknown[] }).nodes).toEqual([[la, 0, 0, null], [`${c}@1`, 1, 1, la], [`${d}@1`, 2, 2, `${c}@1`], [`${b}@1`, 3, 1, la], [`${b}@2`, 3, 2, null]]);
+  });
+
   it('goes with a page into the chat, its pictures by addresses that open one picture each, and only while the link they were given under is the page\'s', async () => {
     const w = await world(), get = (path: string) => connector(new Request(new URL(path, ORIGIN)), w.env as never);
     const chat = async (who: Who, page: string) => (await w.says(who, 'open_page', { page })).structuredContent as { line?: { at: string; nodes: LineNode[] } } | undefined;

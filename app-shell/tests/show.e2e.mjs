@@ -4,14 +4,16 @@
 //   vite build && node tests/show.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until, work } from './two.mjs';
 
-const { BASE, sql, ana, ben, connect, put, done } = await two(8833);
+const { BASE, sql, ana, ben, connect, put, front, done } = await two(8833);
 try {
   connect(ana); connect(ben);
   const harbour = await put(ben, 'Night harbour', work('Night harbour', '#10243A', '#F3E9D2')); await ben.j(`/api/pages/${harbour}/remixable`, 'POST', { on: true }); sql(`UPDATE pages SET lounge_at = ${Date.now()} WHERE id = '${harbour}'`);
+  /** A press on the rail, which goes away by itself while a work plays. */
+  const rail = async (who, label) => { await who.app.mouse.move(180, 300); await who.app.mouse.move(220, 330); await until(() => who.app.evaluate((l) => { const b = [...document.querySelectorAll(`.rail [aria-label="${l}"]`)].find((x) => x.getBoundingClientRect().width); b?.click(); return Boolean(b); }, label), label); };
   /** What someone asked, made by their AI: the page it came to. */
   const make = async (who, page, title, ground, ink, said) => {
-    const [a] = (await who.j(`/api/pages/${page}/asks`)).mine; await who.ai('take_ask', { id: a.id });
-    return /id: (pg_[a-z0-9]+)/.exec(await who.ai('publish_page', { ask: a.id, subject: title, title, html: work(title, ground, ink), change_description: said }))?.[1];
+    const [a] = (await who.j(`/api/pages/${page}/asks`)).mine, html = work(title, ground, ink); await who.ai('take_ask', { id: a.id });
+    return /id: (pg_[a-z0-9]+)/.exec(await who.ai('publish_page', { ask: a.id, subject: title, title, html, ...await front(html), change_description: said }))?.[1];
   };
 
   // ---- Ana says it over his work; it comes to her alone.
@@ -37,7 +39,7 @@ try {
   await ben.press(); const row = await ben.talk.textContent(); check(row.includes('Snow on the harbour, and quieter') && row.includes('Snow falls, the waves slow down'), 'who said what, and what changed, stand together'); await ben.shot('r5-who-what'); await ben.quit();
 
   // ---- She learns that he saw it, and that he likes it.
-  await ben.app.getByRole('button', { name: 'Like', exact: true }).first().click();
+  await rail(ben, 'Like');
   await ana.app.goto(BASE + '/'); await ana.app.getByText('Ben likes it', { exact: true }).last().waitFor({ timeout: 12_000 }); await ana.shot('r4-liked'); check(true, 'she is told that he likes it');
 
   // ---- He answers on hers, in the same way, and shows it back.
@@ -48,6 +50,18 @@ try {
   await back.click(); await until(async () => (await ana.stage())?.id === lamp, 'his answer on her stage'); await until(async () => await ana.says() === 'Ben: One lamp in the snow', 'who made it'); await ana.shot('r6-his-answer');
   await ana.press('Before'); await until(async () => (await ana.stage())?.id === snow, 'hers beside it'); check(true, 'his answer comes back to her the same way, made from hers');
   check((await ben.stage()).id === lamp && (await ben.j(`/api/pages/${harbour}/asks`)).mine.length === 0, 'and his own work is as it was');
+
+  // ---- The line of the three, as each of them sees it: whose each step is, what was said, and what changed.
+  const line = async (who) => {
+    await rail(who, 'More');
+    await who.app.getByRole('button', { name: 'Details' }).click(); await who.app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click();
+    const view = who.app.getByRole('dialog', { name: /^The line of/ }); await view.waitFor(); await who.shot('r8-line');
+    return { names: await view.locator('.ln-map button b').allTextContents(), says: await view.locator('.ln-what p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.app.keyboard.press('Escape'); } };
+  };
+  const hers = await line(ana), his = await line(ben);
+  check(JSON.stringify(hers.names) === JSON.stringify(['Ben', 'Snow on the harbour, and quieter', 'Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
+  check(JSON.stringify(his.names) === JSON.stringify(['Original', 'Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
+  await hers.close(); await his.close();
 
   // ---- Put away, and taken back.
   await ana.press('After'); await until(async () => (await ana.stage())?.id === lamp, 'his again'); await ana.press(); await ana.app.getByRole('button', { name: 'Hide what Ben made' }).click(); await until(async () => (await ana.j('/api/asks')).shown.length === 0, 'put away'); check(true, 'she can put it away');

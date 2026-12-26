@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type Line, type LineNode } from './api.js';
 import { copySoon } from './copy-soon.js';
-import { Check, Close, Copy, Fork, PlayMark } from './icons.js';
-import { before, goes, layOf, wayOf } from './lineway.js';
+import { Check, Close, Fork, PlayMark } from './icons.js';
+import { before, goes, layOf, sayOver, stepName, wayOf } from './lineway.js';
 import { nameOf } from './madeby.js';
 import { backCloses } from './opener.js';
 
 /*
  * The line of a work (docs/SPIN-OFF-LINE.md): every version of it, the work it was made from and what was made from either, as
- * one picture. It is a way to point: a tap, or a finger drawn along it, shows a step large; Spin off from here copies one
- * sentence for any agent of the person's, an empty place opens where the new work will stand, and it is filled as it comes.
+ * one picture. It is a way to point: a tap, or a finger drawn along it, shows a step large, with what was said and what changed.
+ * Change it plays that work with the line to say it on, as over any work that plays; from a version that no longer plays, Spin off
+ * from here copies one sentence for an agent of theirs, an empty place opens where the new work will stand, and it is filled as it comes.
  * One screen, no scroll: a line with more than the room moves under the step chosen.
  */
 
@@ -29,16 +30,16 @@ export function LineRow({ line, onOpen }: { line: Line; onOpen: () => void }): J
   </button>;
 }
 
-export function LineView({ line: first, page, viaKey, onClose }: { line: Line; /** The page it was opened from, asked again by its key while a place waits. */ page: string; viaKey?: string | null; onClose: () => void }): JSX.Element {
+export function LineView({ line: first, page, viaKey, onChange, onClose }: { line: Line; /** The page it was opened from, asked again by its key while a place waits. */ page: string; viaKey?: string | null; /** Says what to change in a work of the line, on the stage. */ onChange?: (page: string) => void; onClose: () => void }): JSX.Element {
   const [line, setLine] = useState(first), [at, setAt] = useState(first.at ?? first.nodes[0]!.handle), [last, setLast] = useState<string | null>(null);
   // The step a new work was asked for from: its place waits, under the last row.
-  const [grown, setGrown] = useState<string | null>(null), [did, setDid] = useState<'off' | 'point' | null>(null);
+  const [grown, setGrown] = useState<string | null>(null), [did, setDid] = useState(false);
   const map = useRef<HTMLDivElement>(null), [room, setRoom] = useState<[number, number] | null>(null);
   const nodes = line.nodes, now = nodes.find((n) => n.handle === at) ?? nodes[0]!, was = nodes.find((n) => n.handle === last), from = grown ? nodes.find((n) => n.handle === grown) : undefined;
   const next = from && { row: 1 + Math.max(...nodes.map((n) => n.row)), col: from.col + 1 };
   const pick = (n: LineNode, focus = false): void => {
     if (n.handle === at) return;
-    setLast(at); setAt(n.handle); setDid(null);
+    setLast(at); setAt(n.handle); setDid(false);
     if (focus) requestAnimationFrame(() => map.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus());
   };
   useLayoutEffect(() => {
@@ -70,14 +71,14 @@ export function LineView({ line: first, page, viaKey, onClose }: { line: Line; /
       void api.line(page, viaKey).then((l) => {
         const come = l?.nodes.find((n) => n.made_from && !had.has(n.page_id));
         if (!l || !come) return;
-        setLine(l); setLast(at); setAt(come.handle); setGrown(null); setDid(null);
+        setLine(l); setLast(at); setAt(come.handle); setGrown(null); setDid(false);
       });
     }, AGAIN);
     return () => clearInterval(t);
   }, [grown]);
-  const copy = (what: 'off' | 'point'): void => {
-    void copySoon(Promise.resolve(what === 'off' ? `Make me a spin-off of tiffin ${at}, as a new private page` : `tiffin ${at}`)).then((ok) => { if (ok) setDid(what); });
-    if (what === 'off') setGrown(at);
+  const copy = (): void => {
+    void copySoon(Promise.resolve(`Make me a spin-off of tiffin ${at}, as a new private page`)).then((ok) => { if (ok) setDid(true); });
+    setGrown(at);
   };
   const lay = room && layOf(nodes, room[0], room[1], next ? { rows: next.row + 1, cols: 1 + Math.max(next.col, ...nodes.map((n) => n.col)) } : {});
   const over = (all: number, has: number, mid: number): number => (all <= has ? 0 : Math.max(has - all, Math.min(0, has / 2 - mid)));
@@ -101,23 +102,23 @@ export function LineView({ line: first, page, viaKey, onClose }: { line: Line; /
       {now.current && <a className="ln-play tap" href={`/?p=${now.page_id}`}><PlayMark />Play</a>}
     </div>
     <button className="ln-close tap" type="button" aria-label="Close" onClick={onClose}><Close /></button>
-    <div className="ln-what" aria-live="polite"><h1>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p>{says}</p></div>
+    <div className="ln-what" aria-live="polite"><h1>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
     <div className="ln-map" ref={map} role="radiogroup" aria-label="Every version, and what was made from it" onPointerMove={drawn}>
-      {lay && <div className="ln-in" style={{ transform: `translate(${move[0]}px, ${move[1]}px)` }}>
+      {lay && <div className="ln-in" style={{ transform: `translate(${move[0]}px, ${move[1]}px)`, '--over': `${sayOver(lay)}px` } as CSSProperties}>
         <svg aria-hidden="true">
           {[...nodes].sort((a, b) => Number(way.has(a.handle)) - Number(way.has(b.handle))).map((n) => { const p = before(nodes, n); return p && <path key={n.handle} data-way={way.has(n.handle) || undefined} style={{ animationDelay: `${n.col * 60}ms` }} d={wayOf(lay, p, n)} />; })}
           {from && next && <path data-next="" d={wayOf(lay, from, next)} />}
         </svg>
         {nodes.map((n) => <button key={n.handle} className="ln-node" type="button" role="radio" aria-checked={n === now} tabIndex={n === now ? 0 : -1} data-gone={n.gone} data-current={n.current || undefined}
-          aria-label={`${n.title}${n.version === null ? `, by ${n.maker ?? ''}` : `, version ${n.version}`}${n.changed ? `: ${n.changed}` : ''}`} onClick={() => pick(n)}
+          aria-label={`${n.title}${n.version === null ? `, by ${n.maker ?? ''}` : `, version ${n.version}`}${n.words ?? n.changed ? `: ${n.words ?? n.changed}` : ''}`} onClick={() => pick(n)}
           style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)`, animationDelay: `${n.col * 60}ms` }}>
-          {n.picture && <img src={n.picture} alt="" draggable={false} />}<b>{n.version ?? n.maker}</b></button>)}
+          {n.picture && <img src={n.picture} alt="" draggable={false} />}<b>{stepName(n)}</b></button>)}
         {next && <span className="ln-next" aria-hidden="true" style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(next.col)}px, ${lay.y(next.row)}px)` }} />}
       </div>}
     </div>
     <div className="ln-do">
-      <button className="ln-off tap" type="button" disabled={!now.open} data-did={did === 'off' || undefined} onClick={() => copy('off')}>{did === 'off' ? <><Check />Copied for your agent</> : <><Fork size={20} />Spin off from here</>}</button>
-      <button className="ln-point tap" type="button" aria-label={`Copy ${at}`} data-did={did === 'point' || undefined} onClick={() => copy('point')}>{did === 'point' ? <Check /> : <Copy />}{now.version !== null && `@${now.version}`}</button>
+      {now.current && onChange ? <button className="ln-off tap" type="button" disabled={!now.open} onClick={() => onChange(now.page_id)}><Fork size={20} />Change it</button>
+        : <button className="ln-off tap" type="button" disabled={!now.open} data-did={did || undefined} onClick={copy}>{did ? <><Check />Copied for your agent</> : <><Fork size={20} />Spin off from here</>}</button>}
     </div>
   </div>, document.body);
 }

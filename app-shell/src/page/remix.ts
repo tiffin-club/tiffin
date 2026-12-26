@@ -69,6 +69,9 @@ export async function openTo(env: Pick<PageEnv, 'PLACE'> & { DB: D1Database }, p
 
 const base64 = (b: ArrayBuffer): string => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 
+/** What the first version of a copy says of itself. Until there is a second, nothing in it is another's than its original (line.ts). */
+export const COPIED = 'Spin-off of ';
+
 /**
  * A page made the person's own: its html, files and data, as a new page of theirs. Only one they may play (the Lounge,
  * a link's `key`, or their own) whose original allows it.
@@ -91,7 +94,7 @@ export async function remixPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     subject: s.subject, title: s.title, ...(s.subtitle ? { subtitle: s.subtitle } : {}), color: s.color, html: await html.text(), assets,
     ...(data ? { data: JSON.parse(await data.text()) as unknown } : {}), ...(s.cover && assets.some((a) => a.name === s.cover) ? { cover: s.cover } : {}),
     ...(f?.cat ? { category: f.cat } : {}), ...(f?.tags ? { tags: f.tags } : {}), ...(f?.aud ? { audience: f.aud } : {}), ...(s.datasets ? { datasets: JSON.parse(s.datasets) as unknown } : {}),
-    ...(credits ? { provenance: { attribution: credits } } : {}), change_description: `Spin-off of ${s.title}`,
+    ...(credits ? { provenance: { attribution: credits } } : {}), change_description: COPIED + s.title,
   }, get, 'person', undefined, await playing(env, id));
   if ('error' in out) return [out, status];
   await copyMade(env.DB, await originalOf(env.DB, id), out.id);

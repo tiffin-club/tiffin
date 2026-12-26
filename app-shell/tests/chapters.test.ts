@@ -186,4 +186,13 @@ describe("Mine's count", () => {
     }
     expect(await mineTiffins(db, 'g_1')).toHaveLength(75);
   });
+  it('says which of them are spin-offs: a tiffin every page of which was made from another', async () => {
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
+    for (const [id, tr, from] of [['pg_a', 'tr_a', null], ['pg_b', 'tr_a', 'pg_a'], ['pg_c', 'tr_c', 'pg_a']] as const) {
+      raw.prepare('INSERT OR IGNORE INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(tr, 'g_1', tr, tr);
+      raw.prepare('INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at, remixed_from) VALUES (?, ?, ?, ?, 1, 1, ?)').run(id, tr, 'g_1', id, from);
+    }
+    expect(new Map((await mineTiffins(db, 'g_1')).map((c) => [c.tr, c.spun]))).toEqual(new Map([['tr_a', undefined], ['tr_c', true]]));
+  });
 });

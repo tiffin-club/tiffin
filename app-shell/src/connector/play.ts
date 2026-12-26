@@ -38,7 +38,9 @@ export async function chatLine(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (line.nodes.length < 2) return null;
   const own = [...new Set(line.nodes.filter((n) => n.version !== null && n.picture).map((n) => n.page_id))];
   const gens = new Map(own.length ? (await env.DB.prepare(`SELECT id, link_gen FROM pages WHERE id IN (${own.map(() => '?').join(',')})`).bind(...own).all<{ id: string; link_gen: number }>()).results.map((r) => [r.id, r] as const) : []);
-  return { ...line, nodes: await Promise.all(line.nodes.map(async ({ picture, ...n }) => {
+  return { ...line, nodes: await Promise.all(line.nodes.map(async ({ picture, words, ...rest }) => {
+    // What someone else said to a work, and what their AI said of it, are for the person in the app, not for an AI app to read.
+    const n = rest.version === null ? { ...rest, changed: null } : words ? { ...rest, words } : rest;
     if (!picture) return n;
     if (n.version === null) return { ...n, picture: origin + picture };
     const key = await pictureKey(env, gens.get(n.page_id)!, n.version);
