@@ -58,7 +58,7 @@ import { metaLine, metasOf } from '../page/meta.js';
 import { GATES, type Gates } from '../make/verdict.js';
 import { BOUNDARY } from '../make/boundary.js';
 import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
-import { APP_URI, CARD_URI, appCard, card, openPage, pageAction } from './card.js';
+import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
 import { HANDOVER, SLOW } from './handover.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, capabilitiesFor } from './capabilities.js';
@@ -433,7 +433,7 @@ const TOOLS = [
   {
     name: 'open_page',
     description: 'The card\'s own: the page, to the person who made it.',
-    inputSchema: { type: 'object', properties: { page: { type: 'string' } }, required: ['page'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { page: { type: 'string' }, have: { type: 'string', maxLength: 60, description: 'The stamp of what the card shows, to be given the page only where it has changed.' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Open my page', readOnlyHint: true, openWorldHint: false },
     _meta: { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } },
   },
@@ -928,9 +928,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + INSTRUCTIONS + (env.MORE ?? []).map((x) => x.says).join('') + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env) });
-      case 'resources/list': { const c = card(origin), a = appCard(origin); return ok(m.id, { resources: [{ uri: c.uri, name: 'tiffin page', mimeType: c.mimeType, _meta: c._meta }, { uri: a.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: a.mimeType, _meta: a._meta }, ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] }); }
+      case 'resources/list': return ok(m.id, { resources: [
+        ...cards(origin).map((c) => ({ uri: c.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: c.mimeType, _meta: c._meta })),
+        ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] });
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
-      case 'resources/read': { const at = [card(origin), appCard(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
+      case 'resources/read': { const at = [...cards(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
       case 'tools/call': {
         let name = m.params?.name, args = m.params?.arguments ?? {};
         // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.
@@ -1084,7 +1086,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
-          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env)) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
+          const at = env.R2 ? await (name === 'open_page' ? openPage({ DB: env.DB!, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, who.person, args.page, origin, placeOf(env), args.have) : pageAction(env.DB!, who.person, args.page, args.set, placeOf(env))) : null;
           if (!at) return ok(m.id, text('Only the person who made this page can open it.', true));
           return ok(m.id, { content: [{ type: 'text', text: name === 'open_page' ? 'Opened.' : 'Kept.' }], structuredContent: at });
         }

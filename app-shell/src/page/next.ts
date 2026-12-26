@@ -38,6 +38,11 @@ export async function putNext(r2: R2Bucket, page: string, name: string, change: 
   await r2.put(at + 'index.html', b.html, as('text/html; charset=utf-8'));
 }
 
+/** What a change says of the page, without its files; null where it is gone. */
+export async function changeOf<C>(r2: R2Bucket, page: string, name: string): Promise<C | null> {
+  const o = await r2.get(under(page, name) + 'change.json');
+  return o && JSON.parse(await o.text()) as C;
+}
 /** The change read back whole; null where it is gone. */
 export async function readNext<C>(r2: R2Bucket, page: string, name: string): Promise<(NextBody & { change: C }) | null> {
   const at = under(page, name), text = async (p: string): Promise<string | null> => (await (await r2.get(at + p))?.text()) ?? null;

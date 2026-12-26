@@ -12,8 +12,9 @@ import { floorPage, SAID } from './floor.js';
  * tiffin for the page with the person's own connection, and tiffin hands it over only to the person who made it.
  * No address, key or ticket in the message opens it; the page's html is never in a result the chat keeps.
  *
- * Two cards: ChatGPT's skybridge card (text/html+skybridge, window.openai) and the MCP Apps view Claude renders
- * (text/html;profile=mcp-app, ui/initialize + ui/notifications/tool-result + tools/call over postMessage).
+ * One card by two doors: ChatGPT's (text/html+skybridge, window.openai) and the MCP Apps view Claude renders
+ * (text/html;profile=mcp-app, ui/initialize + ui/notifications/tool-result + tools/call over postMessage). How it feels in a
+ * real browser is tests/card.e2e.mjs.
  */
 const ORIGIN = 'https://staging.tiffin.club';
 const BACK = 'https://chatgpt.com/connector_platform_oauth_redirect';
@@ -21,7 +22,7 @@ const VERIFIER = 'v'.repeat(64);
 const rpc = (method: string, params?: unknown, id = 1) => ({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) });
 
 function world() {
-  const { db } = d1();
+  const { db, raw } = d1();
   const kept = new Map<string, unknown>();
   const r2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => String(kept.get(k)), body: new Blob([kept.get(k) as string]).stream() } : null) } as unknown as R2Bucket;
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' };
@@ -56,7 +57,7 @@ function world() {
   };
   type Answer = { result?: Record<string, unknown> & { content?: { text: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> }; error?: unknown };
   const call = async (token: string, method: string, params?: unknown): Promise<Answer> => (await app('/mcp', { json: rpc(method, params), token })).json() as Promise<Answer>;
-  return { connected, call, app };
+  return { connected, call, app, raw, kept };
 }
 
 describe('a private page, opened in the chat that made it', () => {
@@ -65,19 +66,20 @@ describe('a private page, opened in the chat that made it', () => {
     const init = await w.call(me, 'initialize', { protocolVersion: '2025-06-18' });
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
-    // The page's two, the Lounge row's two, and the three addresses the row had before, still read.
-    expect(listed).toHaveLength(7);
+    // The page's two, the Lounge row's two, and the five addresses they had before, still read.
+    expect(listed).toHaveLength(9);
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;
     expect(uri).toMatch(/^ui:\/\/tiffin\/page-v\d+\.html$/);
     const read = (await w.call(me, 'resources/read', { uri })).result!.contents as { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> }[];
     expect(read[0]).toMatchObject({ uri, mimeType: 'text/html+skybridge' });
-    expect(read[0]!.text).toContain("callTool('open_page'");
+    expect(read[0]!.text).toContain("tool('open_page'");
     // The card runs the page in a frame of its own, with no origin, as the app does.
     expect(read[0]!.text).toContain('sandbox');
     expect(read[0]!.text).not.toContain('allow-same-origin');
     const csp = read[0]!._meta['openai/widgetCSP'] as { connect_domains: string[]; resource_domains: string[] };
-    expect(csp.connect_domains).toEqual([]);
+    // A page in it reads its own files, so tiffin is where it may ask.
+    expect(csp.connect_domains).toEqual([ORIGIN]);
     expect(csp.resource_domains).toContain(ORIGIN);
     expect((await w.call(me, 'resources/read', { uri: 'ui://tiffin/other.html' })).error).toBeTruthy();
 
@@ -93,7 +95,6 @@ describe('a private page, opened in the chat that made it', () => {
     expect(readApp[0]!.text).toContain('ui/notifications/size-changed');
     expect(readApp[0]!.text).toContain('sandbox');
     expect(readApp[0]!.text).not.toContain('allow-same-origin');
-    expect(readApp[0]!.text).not.toContain('window.openai');
     const appCsp = readApp[0]!._meta.ui as { csp: { connectDomains: string[]; resourceDomains: string[] } };
     expect(appCsp.csp.connectDomains).toEqual([ORIGIN]);
     expect(appCsp.csp.resourceDomains).toContain(ORIGIN);
@@ -149,6 +150,32 @@ describe('a private page, opened in the chat that made it', () => {
     expect((await w.app('/mcp', { json: rpc('tools/call', { name: 'open_page', arguments: { page: card.page } }) })).status).toBe(401);
   });
 
+  it('shows its maker a change while it waits for its look, once, and nothing where nothing changed', async () => {
+    const w = world(), me = await w.connected(), NEXT = 'ab'.repeat(10);
+    const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Day') } });
+    const page = (made.result!.structuredContent as { page: string }).page;
+    const open = async (have?: string) => (await w.call(me, 'tools/call', { name: 'open_page', arguments: { page, ...(have ? { have } : {}) } })).result!.structuredContent as { html?: string; stamp: string; version?: number; said?: string; same?: string };
+    const day = await open();
+    expect([day.version, await open(day.stamp)]).toEqual([1, { same: day.stamp }]);
+    // A change kept apart until its look passes (src/page/next.ts): its maker plays it from the first.
+    const night = String(w.kept.get(`pages/${page}/index.html`)).replace('Day', 'Night');
+    w.kept.set(`next/${page}/${NEXT}/index.html`, night);
+    w.kept.set(`next/${page}/${NEXT}/change.json`, JSON.stringify({ title: 'Marble Grand Prix', message: 'It is night' }));
+    w.raw.prepare("INSERT INTO page_checks (page_id, state, next, next_at, at) VALUES (?, 'waiting', ?, 0, 0) ON CONFLICT (page_id) DO UPDATE SET state = 'waiting', next = excluded.next").run(page, NEXT);
+    const waits = await open(day.stamp);
+    expect([waits.html!.includes('Night'), waits.said, waits.version]).toEqual([true, 'It is night', undefined]);
+    // It takes the page's place: what they are playing goes on, and is not loaded again.
+    w.kept.set(`pages/${page}/index.html`, night);
+    w.raw.prepare('UPDATE page_checks SET next = NULL WHERE page_id = ?').run(page);
+    w.raw.prepare('UPDATE pages SET updated_at = updated_at + 5 WHERE id = ?').run(page);
+    const landed = await open(waits.stamp);
+    expect([Object.keys(landed), await open(landed.same)]).toEqual([['same'], { same: landed.same }]);
+    // One whose look failed is the maker's to fix, and the page as it was plays.
+    w.raw.prepare("UPDATE page_checks SET state = 'failed', next = ? WHERE page_id = ?").run(NEXT, page);
+    w.kept.set(`pages/${page}/index.html`, night.replace('Night', 'Day'));
+    expect((await open()).html).toContain('Day');
+  });
+
   it('keeps what the person did on the page, for them alone', async () => {
     const w = world(); const me = await w.connected(); const other = await w.connected();
     const made = await w.call(me, 'tools/call', { name: 'publish_page', arguments: { ...SAID, subject: 'Marble draw', title: 'Marble Grand Prix', html: floorPage('Marble') } });
@@ -161,96 +188,130 @@ describe('a private page, opened in the chat that made it', () => {
 });
 
 /**
- * The MCP Apps view run in a stand-in host: window.parent.postMessage is the host, and the page inside the view's
- * frame is another window. Holds the handshake Claude requires (ui/initialize -> initialized -> tool-result) and the
- * calls the view makes with the host's tools/call: open_page when publish_page answered, page_action when the page
- * asks.
+ * The card run in a stand-in host: window.parent.postMessage is the host, and the page inside the card's frame is another
+ * window. Holds the handshake Claude requires (ui/initialize -> initialized -> tool-result) and the calls the card makes
+ * with the host's tools/call: open_page when publish_page answered, page_action when the page asks.
  */
 function mountView(html: string) {
+  type Said = { jsonrpc?: string; id?: number; method?: string; params?: any; result?: unknown; error?: unknown };
   const script = html.match(/<script>([\s\S]*)<\/script>/)![1]!;
-  const posted: { jsonrpc?: string; id?: number; method?: string; params?: any; result?: unknown; error?: unknown }[] = [];
-  const framePosted: any[] = [];
-  const listeners: ((e: { data: any; source?: unknown }) => void)[] = [];
-  const attrs: Record<string, string> = {};
-  let load: (() => void) | null = null;
-  const frame: any = { hidden: false, className: '', srcdoc: '', contentWindow: { postMessage: (m: unknown) => framePosted.push(m) }, addEventListener: (t: string, fn: () => void) => { if (t === 'load') load = fn; } };
-  const shut = { hidden: true };
-  const document = {
-    getElementById: (id: string) => (id === 'f' ? frame : shut),
-    documentElement: { style: {}, setAttribute: (k: string, v: string) => { attrs[k] = v; }, getAttribute: (k: string) => attrs[k], clientWidth: 390 },
+  const posted: Said[] = [], framePosted: any[] = [], listeners: ((e: { data: any; source?: unknown }) => void)[] = [], timers: (() => void)[] = [];
+  /** As much of an element as the card asks for. */
+  const node = (tag: string): any => {
+    const on: Record<string, () => void> = {}, attrs: Record<string, string> = {};
+    const n: any = {
+      tag, tagName: tag.toUpperCase(), attrs, kids: [] as any[], hidden: false, className: '', textContent: '', srcdoc: '', style: { setProperty: () => undefined }, focus: () => undefined,
+      setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; }, getAttribute: (k: string) => attrs[k],
+      append: (...kids: any[]) => { for (const k of kids) { n.kids.push(k); if (typeof k === 'object') k.parent = n; } }, appendChild: (k: any) => n.append(k), replaceChildren: (...kids: any[]) => { n.kids = []; n.append(...kids); },
+      remove: () => { n.parent.kids = n.parent.kids.filter((k: any) => k !== n); }, addEventListener: (t: string, fn: () => void) => { on[t] = fn; }, fire: (t: string) => on[t]?.(), querySelectorAll: (t: string) => n.kids.filter((k: any) => k.tag === t),
+    };
+    if (tag === 'iframe') n.contentWindow = { postMessage: (m: unknown) => framePosted.push(m) };
+    return n;
   };
-  const window = { parent: { postMessage: (m: (typeof posted)[number]) => posted.push(m) }, innerWidth: 390, innerHeight: 844, addEventListener: (t: string, fn: any) => { if (t === 'message') listeners.push(fn); } };
-  new Function('window', 'document', script)(window, document);
-  const host = (data: unknown, source: unknown = {}) => { for (const l of listeners) l({ data, source }); };
+  const byId: Record<string, any> = Object.fromEntries(['stage', 'bar', 'enter', 'shut'].map((k) => [k, node(k === 'enter' ? 'button' : 'div')])), root = node('html');
+  byId.shut.hidden = true;
+  const document = { documentElement: root, getElementById: (k: string) => byId[k], createElement: node, createElementNS: (_: string, t: string) => node(t), activeElement: null, hidden: false };
+  const window = { parent: { postMessage: (m: Said) => posted.push(m) } };
+  new Function('window', 'document', 'addEventListener', 'innerWidth', 'BroadcastChannel', 'setInterval', 'clearInterval', script)(
+    window, document, (t: string, fn: any) => { if (t === 'message') listeners.push(fn); }, 390, undefined, (fn: () => void) => { timers.push(fn); return timers.length; }, (n: number) => { delete timers[n - 1]; });
+  const host = (data: unknown, source: unknown = window.parent) => { for (const l of listeners) l({ data, source }); };
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  return { posted, framePosted, frame, shut, attrs, host, tick, load: () => load?.() };
+  const frame = () => byId.stage.kids.filter((k: any) => k.tag === 'iframe').at(-1);
+  /** The host's answer to the last the card asked by this tool. */
+  const answers = async (tool: string, structuredContent: unknown): Promise<any> => { const m = posted.filter((p) => p.method === 'tools/call' && p.params.name === tool).at(-1)!; host({ jsonrpc: '2.0', id: m.id, result: { content: [], structuredContent } }); await tick(); return m.params.arguments; };
+  const starts = async (hostContext: unknown): Promise<void> => { host({ jsonrpc: '2.0', id: posted.find((m) => m.method === 'ui/initialize')!.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'claude-ios' }, hostCapabilities: {}, hostContext } }); await tick(); };
+  return { posted, framePosted, frame, byId, root, host, tick, answers, starts, beat: () => timers.forEach((f) => f()), asks: (tool: string) => posted.filter((m) => m.method === 'tools/call' && m.params.name === tool).length };
 }
+const published = (page: string) => ({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: 'It is in their Mine' }], structuredContent: { page, title: 'Marble Grand Prix' } } });
+const OPENED = { title: 'Marble Grand Prix', url: `${ORIGIN}/?p=pg_1`, html: '<!doctype html><p>Marble</p>', data: { n: 1 }, mine: {}, stamp: 'a1.100', version: 1 };
 
-describe('the MCP Apps view Claude renders', () => {
+describe('the card as Claude renders it', () => {
+  const card = async (): Promise<string> => { const w = world(), me = await w.connected(); return ((await w.call(me, 'resources/read', { uri: 'ui://tiffin/page-app-v2.html' })).result!.contents as { text: string }[])[0]!.text; };
+
   it('does the handshake and opens the page publish_page made, through the host', async () => {
-    const w = world(); const me = await w.connected();
-    const readApp = (await w.call(me, 'resources/read', { uri: 'ui://tiffin/page-app-v1.html' })).result!.contents as { text: string }[];
-    const v = mountView(readApp[0]!.text);
+    const v = mountView(await card());
     // 1. ui/initialize, with the display modes it supports.
     expect(v.posted[0]).toMatchObject({ jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } } });
-    v.host({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'claude-ios' }, hostCapabilities: {}, hostContext: { displayMode: 'inline', containerDimensions: { maxWidth: 390, maxHeight: 700 } } } });
-    await v.tick();
-    // 2. initialized, then its height (620, within the host's 700).
+    await v.starts({ displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], containerDimensions: { maxWidth: 390, maxHeight: 600 } });
+    // 2. initialized; no room is taken in the message until there is a page to show.
     expect(v.posted[1]).toEqual({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
-    expect(v.posted[2]).toMatchObject({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: 390, height: 620 } });
-    expect(v.attrs['data-mode']).toBe('inline');
-    // 3. The host hands the view publish_page's result; the view asks for the page with the person's own tools/call.
-    v.host({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: 'Marble Grand Prix is in their Mine' }], structuredContent: { page: 'pg_1', title: 'Marble Grand Prix' } } });
-    await v.tick();
-    const open = v.posted[3]!;
-    expect(open).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'open_page', arguments: { page: 'pg_1' } } });
-    v.host({ jsonrpc: '2.0', id: open.id, result: { content: [{ type: 'text', text: 'Opened.' }], structuredContent: { title: 'Marble Grand Prix', html: '<!doctype html><p>Marble</p>', data: { n: 1 }, mine: {} } } });
-    await v.tick();
-    expect(v.frame.srcdoc).toBe('<!doctype html><p>Marble</p>');
-    v.load();
-    expect(v.frame.className).toBe('on');
-    expect(v.framePosted).toContainEqual({ tiffin: 'stage', on: true });
-    // 4. The page in its frame asks for its data, and the view answers as the app does.
-    v.host({ tiffin: 'ask', n: 7, op: 'load' }, v.frame.contentWindow);
+    expect(v.posted[2]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 1 } });
+    // 3. The host hands the card publish_page's result; the card asks for the page with the person's own tools/call.
+    v.host(published('pg_1')); await v.tick();
+    expect(v.posted[3]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 600 } });
+    expect(v.posted[4]).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'open_page', arguments: { page: 'pg_1' } } });
+    await v.answers('open_page', OPENED);
+    expect(v.frame().srcdoc).toBe('<!doctype html><p>Marble</p>');
+    expect(v.frame().attrs.sandbox).toBe('allow-scripts allow-pointer-lock');
+    v.frame().fire('load');
+    // It plays, and the chat keeps its drags until the person presses it.
+    expect([v.frame().className, v.framePosted]).toEqual(['on', [{ tiffin: 'stage', on: true }]]);
+    // 4. The page in its frame asks for its data, and the card answers as the app does.
+    v.host({ tiffin: 'ask', n: 7, op: 'load' }, v.frame().contentWindow);
     expect(v.framePosted).toContainEqual({ tiffin: 'answer', n: 7, ok: true, body: { data: { n: 1 }, mine: {} } });
     // 5. What the person did on the page goes through page_action, the card's own tool.
-    v.host({ tiffin: 'ask', n: 8, op: 'action', body: { set: { winner: 'B' } } }, v.frame.contentWindow);
-    const act = v.posted.find((m) => m.method === 'tools/call' && m.params?.name === 'page_action')!;
-    expect(act.params).toEqual({ name: 'page_action', arguments: { page: 'pg_1', set: { winner: 'B' } } });
-    v.host({ jsonrpc: '2.0', id: act.id, result: { structuredContent: { mine: { winner: 'B' } } } });
-    await v.tick();
+    v.host({ tiffin: 'ask', n: 8, op: 'action', body: { set: { winner: 'B' } } }, v.frame().contentWindow);
+    expect(await v.answers('page_action', { mine: { winner: 'B' } })).toEqual({ page: 'pg_1', set: { winner: 'B' } });
     expect(v.framePosted).toContainEqual({ tiffin: 'answer', n: 8, ok: true, body: { mine: { winner: 'B' } } });
-    // 6. Another connection (someone else's) is answered shut, as the maker-only rule says.
+    // An app the person did not let change pages is refused that: it is kept while the page plays.
+    v.host({ tiffin: 'ask', n: 9, op: 'action', body: { set: { lap: 2 } } }, v.frame().contentWindow);
+    v.host({ jsonrpc: '2.0', id: v.posted.at(-1)!.id, result: { isError: true, content: [] } }); await v.tick();
+    expect(v.framePosted).toContainEqual({ tiffin: 'answer', n: 9, ok: true, body: { mine: { winner: 'B', lap: 2 } } });
+    // Words from anywhere but the host are not the host's.
+    const before = v.posted.length;
+    v.host({ jsonrpc: '2.0', id: 98, method: 'ping' }, {});
+    expect(v.posted).toHaveLength(before);
     v.host({ jsonrpc: '2.0', id: 99, method: 'ui/resource-teardown', params: { reason: 'closed' } });
     expect(v.posted).toContainEqual({ jsonrpc: '2.0', id: 99, result: {} });
   });
 
-  it('follows fullscreen, fills a fixed host height, and stays blank when publishing failed', async () => {
-    const w = world(); const me = await w.connected();
-    const readApp = (await w.call(me, 'resources/read', { uri: 'ui://tiffin/page-app-v1.html' })).result!.contents as { text: string }[];
-    const fixed = mountView(readApp[0]!.text);
-    fixed.host({ jsonrpc: '2.0', id: 1, result: { hostContext: { displayMode: 'inline', containerDimensions: { width: 390, height: 500 } } } });
-    await fixed.tick();
-    expect(fixed.attrs['data-fill']).toBe('');
-    const before = fixed.posted.filter((m) => m.method === 'ui/notifications/size-changed').length;
-    fixed.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'fullscreen' } });
-    expect(fixed.attrs['data-mode']).toBe('fullscreen');
-    expect(fixed.posted.filter((m) => m.method === 'ui/notifications/size-changed').length).toBe(before);
+  it('gives the page into the person\'s hands, tells the agent what they watch, and brings a change up in the same place', async () => {
+    const v = mountView(await card()), told = () => v.posted.filter((m) => m.method === 'ui/update-model-context').at(-1)?.params.content[0].text as string;
+    await v.starts({ displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+    v.host(published('pg_1')); await v.tick(); await v.answers('open_page', OPENED); v.frame().fire('load');
+    v.beat(); expect(v.asks('open_page')).toBe(1);
+    v.byId.enter.onclick();
+    expect(v.posted.find((m) => m.method === 'ui/request-display-mode')!.params).toEqual({ mode: 'fullscreen' });
+    expect(v.framePosted.at(-1)).toEqual({ tiffin: 'inside', on: true });
+    expect(told()).toMatch(/^The person is watching pg_1@1, a page of their own\..*update_page changes it.*publish_page with made_from pg_1@1 /);
+    expect(told()).not.toContain('Marble');
+    // Asked again by what it shows; nothing changed, so nothing is loaded.
+    v.beat(); expect(await v.answers('open_page', { same: 'a1.100' })).toEqual({ page: 'pg_1', have: 'a1.100' });
+    const first = v.frame();
+    v.beat(); await v.answers('open_page', { ...OPENED, html: '<p>night</p>', stamp: 'b2.200', version: 2, said: 'It is night' });
+    // The page before stands until the new one is there.
+    expect([v.frame() === first, v.frame().srcdoc, v.byId.stage.kids.includes(first)]).toEqual([false, '<p>night</p>', true]);
+    v.frame().fire('load');
+    expect(v.framePosted.slice(-2)).toEqual([{ tiffin: 'stage', on: true }, { tiffin: 'inside', on: true }]);
+    expect(told()).toContain('pg_1@2');
+    await new Promise((r) => setTimeout(r, 340));
+    expect(v.byId.stage.kids.includes(first)).toBe(false);
+    // Back in the message, nothing is asked any more.
+    v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'fullscreen' } });
+    v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'inline' } });
+    expect([v.framePosted.at(-1), told()]).toEqual([{ tiffin: 'inside', on: false }, 'The person has stopped watching pg_1@2.']);
+    const asked = v.asks('open_page'); v.beat(); expect(v.asks('open_page')).toBe(asked);
+  });
 
-    const failed = mountView(readApp[0]!.text);
-    failed.host({ jsonrpc: '2.0', id: 1, result: { hostContext: {} } });
-    await failed.tick();
+  it('fills a fixed host height, takes no room when publishing failed, and waits for the handshake', async () => {
+    const text = await card(), fixed = mountView(text);
+    await fixed.starts({ displayMode: 'inline', containerDimensions: { width: 390, height: 500 } });
+    expect(fixed.root.attrs['data-fill']).toBe('');
+    expect(fixed.posted.some((m) => m.method === 'ui/notifications/size-changed')).toBe(false);
+
+    const failed = mountView(text);
+    await failed.starts({});
     failed.host({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { isError: true, content: [{ type: 'text', text: 'Give the page a title.' }] } });
     await failed.tick();
-    expect(failed.posted.some((m) => m.method === 'tools/call')).toBe(false);
+    expect([failed.asks('open_page'), failed.posted.filter((m) => m.method === 'ui/notifications/size-changed').map((m) => m.params.height)]).toEqual([0, [1]]);
 
     // A host that hands the result before the initialize answer is still served once the handshake is done.
-    const early = mountView(readApp[0]!.text);
-    early.host({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [], structuredContent: { page: 'pg_2', title: 'Early' } } });
-    await early.tick();
-    expect(early.posted.some((m) => m.method === 'tools/call')).toBe(false);
-    early.host({ jsonrpc: '2.0', id: 1, result: { hostContext: {} } });
-    await early.tick();
-    expect(early.posted.find((m) => m.method === 'tools/call')).toMatchObject({ method: 'tools/call', params: { name: 'open_page', arguments: { page: 'pg_2' } } });
+    const early = mountView(text);
+    early.host(published('pg_2')); await early.tick();
+    expect(early.asks('open_page')).toBe(0);
+    await early.starts({});
+    // Another person's connection opens nothing, and the card says whose it is.
+    early.host({ jsonrpc: '2.0', id: early.posted.find((m) => m.method === 'tools/call')!.id, result: { isError: true, content: [] } }); await early.tick();
+    expect([early.asks('open_page'), early.byId.shut.hidden, early.byId.enter.hidden]).toEqual([1, false, true]);
   });
 });
