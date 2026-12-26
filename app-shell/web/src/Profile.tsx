@@ -9,7 +9,7 @@ import { Linkup } from './Linkup.js';
 import { Tones } from './Tones.js';
 import { TurnPicker, turnName, turnWord } from './Turnings.js';
 import type { Turning } from './turning.js';
-import { GoogleG, Hide, Settings, Trash as TrashIcon } from './icons.js';
+import { Fork, GoogleG, Hide, Settings, Trash as TrashIcon } from './icons.js';
 import { Hidden } from './Hidden.js';
 import { Trash } from './Trash.js';
 import { Templates } from './Templates.js';
@@ -149,6 +149,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           <div className="pf-group">
             <Row icon={<TrashIcon />} label="Trash" onClick={() => setPage('trash')} />
             <Row icon={<Hide />} label="Hidden" onClick={() => setPage('hidden')} />
+            <SpinAll onSay={p.onSay} />
             {/* Templates' way in is put away (owner 12-21: templates stop growing; review 12-21 decision). The page itself stays. */}
           </div>
         </section>}
@@ -214,6 +215,21 @@ const Works = ({ list, children }: { list: (Card | null)[]; children?: ReactNode
   {list.map((c, i) => (c ? <Face key={c.key} c={c} /> : <span key={i} className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>))}
   {children}
 </div>;
+
+/** One press for the works that were in the Lounge before it opened a work to spin-offs by itself (src/page/door.ts); there while there is any. Turned, it stays to be turned back. */
+function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | null {
+  const [left, setLeft] = useState(0), [ids, setIds] = useState<string[] | null>(null), [busy, setBusy] = useState(false);
+  useEffect(() => { let on = true; void api.spinsLeft().then((n) => { if (on) setLeft(n); }, () => undefined); return () => { on = false; }; }, []);
+  if (!left) return null;
+  const turn = (): void => {
+    if (busy) return;
+    const was = ids; setBusy(true); setIds(was ? null : []);
+    void api.spinAll(was ?? undefined).then((x) => setIds(was ? null : x), () => { setIds(was); onSay('That did not go through'); }).finally(() => setBusy(false));
+  };
+  return <button className="tap pf-row" type="button" role="switch" aria-checked={ids !== null} onClick={turn}>
+    <Fork size={22} off={ids === null} /><span className="pf-label">Allow spin-offs</span><span className="pf-val">{left} in the Lounge</span><span className="pf-switch" aria-hidden="true"><i /></span>
+  </button>;
+}
 
 /** One shelf: its name and how many, and the first of them. Its name leads to all of them where there are more. */
 function Shelf({ name, n, list, onAll, children }: { name: string; n: number; list: (Card | null)[]; onAll: () => void; children?: ReactNode }): JSX.Element {
