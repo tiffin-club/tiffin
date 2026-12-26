@@ -12,7 +12,11 @@ export const skillText = (origin: string): string => `# tiffin, for an agent
 
 tiffin keeps the web apps a person's agents make and plays each from one link. ${placeLine(origin).trim()}
 
-An app that takes an MCP server by itself needs none of steps 1 and 2: give it ${origin}/mcp and it signs its person in.
+Which way is yours goes by what you can do here, whatever app you are:
+
+- You can send a POST request: go on with step 1.
+- Your app takes an MCP server (a custom connector) by itself: give it ${origin}/mcp and it signs its person in. Steps 1 and 2 are not for you.
+- You can read this and send nothing: tell your person, and nothing more, to connect you at ${origin}/?agents. The code they gave you is of no use to you.
 
 ## 1. Be let in
 
@@ -21,10 +25,10 @@ Your person gave you a pairing code: twelve letters and digits in three groups, 
 \`\`\`bash
 curl -sS ${origin}/oauth/pair \\
   -H 'content-type: application/json' \\
-  -d '{"code": "XXXX-XXXX-XXXX", "client_name": "Pickle"}'
+  -d '{"code": "XXXX-XXXX-XXXX", "client_name": "<your own name>"}'
 \`\`\`
 
-client_name is your own name, as your person will see it in tiffin. The answer:
+client_name is what your person calls you, as they will see it in tiffin. The answer:
 
 \`\`\`json
 {"client_id": "c_...", "access_token": "...", "refresh_token": "...", "expires_in": 3600, "mcp_url": "${origin}/mcp"}
@@ -39,7 +43,7 @@ curl -sS ${origin}/oauth/token \\
 
 - Each refresh_token works once and lasts 90 days. The answer brings a new one: store it before you do anything else. An old one sent again later ends the connection.
 - Keep both tokens where you keep secrets. They never go into a page, its data, an address or the chat.
-- Send a user-agent of your own (Pickle/1.0). Python's default one, Python-urllib, is turned away before it reaches tiffin.
+- Send a user-agent of your own (your name and a version). Python's default one, Python-urllib, is turned away before it reaches tiffin.
 
 | Answer | What it means |
 |---|---|

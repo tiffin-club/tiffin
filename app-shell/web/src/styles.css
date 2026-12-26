@@ -1088,11 +1088,11 @@ body[data-player-full] { overflow: hidden; }
    screen while every other Profile page was centred. Only its block margins are its own. */
 .linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
 .pf-seg button[aria-selected='true'] { background: var(--t1); color: var(--on-t1); }
-/* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. */
-.paste > .mcp { margin: 0 0 12px; padding: 12px 0 8px; border-radius: var(--r-l); background: var(--raised); }
-.paste > .mcp .mcp-row { margin: 0; }
-.paste > .mcp .mcp-said { bottom: 8px; background: var(--raised); }
-.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: transparent; box-shadow: inset 0 0 0 1px var(--track); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
+/* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. The marks under it are small: it is the one thing here. */
+.paste > .mcp { margin-top: 8px; gap: 0; }
+.paste .mcp-app > svg { width: 20px; height: 20px; }
+.paste .mcp-app[data-id='gemini'] > svg { width: 18px; height: 18px; }
+.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: var(--raised); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
 .pair:active { transform: scale(.98); }
 .pair > svg { flex: none; }
 .pair-name { flex: 1; min-width: 0; }

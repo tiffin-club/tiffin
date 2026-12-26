@@ -4,7 +4,7 @@ import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 
 /*
- * Owner 2026-12-24: an agent that holds nothing of tiffin (Pickle, Hermes, a plain chat) reads one address and can work
+ * Owner 2026-12-24: an agent that holds nothing of tiffin reads one address and can work
  * with it at once. The whole Worker answers here, and what the page names is held to what the server has.
  */
 const at = 'https://staging.tiffin.club';
@@ -18,6 +18,12 @@ describe('/mcp/skill', () => {
     expect([r.status, r.headers.get('content-type'), r.headers.get('access-control-allow-origin')]).toEqual([200, 'text/plain; charset=utf-8', '*']);
     expect(await r.text()).toBe(skillText(at));
     expect([(await go('/mcp/skill', 'HEAD')).status, (await go('/mcp/skill', 'OPTIONS')).status, (await go('/mcp/skill', 'POST')).status]).toEqual([200, 204, 404]);
+  });
+  it('is one page for every agent: the way goes by what it can do, and no app is named', () => {
+    const t = skillText(at);
+    expect(t).toMatch(/You can send a POST request: [^]*takes an MCP server[^]*You can read this and send nothing: /);
+    expect(t).toContain(`connect you at ${at}/?agents`);
+    expect(t).not.toMatch(/claude|chatgpt|openai|gemini|grok|muse|pickle|cursor/i);
   });
   it('says every address of its own place, and none of another', () => {
     for (const p of ['/oauth/pair', '/oauth/token', '/mcp']) expect(skillText(at)).toContain(at + p);

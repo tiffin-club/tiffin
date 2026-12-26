@@ -109,7 +109,7 @@ const LINK = 'hermes-link';
   const link = query.get('link');
   if (link && /^lk_[A-Za-z0-9_-]{16,40}$/.test(link)) { sessionStorage.setItem(LINK, JSON.stringify({ link, until: Date.now() + 600_000 })); history.replaceState(null, '', '/'); }
 }
-/** Sent here to connect an agent, as an agent that cannot take a pairing line sends its person (src/connector/pair.ts): the curtain opens on it. */
+/** Sent here by an agent that cannot use the pairing line it was given (src/connector/pair.ts): the curtain opens on what needs no line. */
 const toAgents = query.has('agents');
 if (toAgents) history.replaceState(null, '', '/');
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
@@ -208,6 +208,9 @@ export function App(): JSX.Element {
   // Open, and on which page: 'hermes' is Profile → Hermes, where a Hermes is connected.
   const [profile, setProfile] = useState<boolean | 'hermes'>(false);
   const [curtain, setCurtain] = useState<CurtainState>(toAgents ? 'open' : 'closed');
+  // That line is not offered them again until they fold the curtain and open it anew.
+  const folded = useRef(false), noLine = toAgents && !(folded.current && curtain === 'open');
+  if (curtain === 'closed') folded.current = true;
   /** It came down over the page in Focus, to change it; anything else that opens it is about connecting. */
   const [over, setOver] = useState(false), mayTalkNow = useRef(false), sayNow = useRef<() => void>(() => undefined);
   useViewportHeal();
@@ -474,7 +477,7 @@ export function App(): JSX.Element {
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
       // Signed in, an agent the dial does not name joins here too, by a pasted line. Signed out there is no one to make a code for.
       // Under the Profile it is out of sight as when folded: a code made there takes the place of the one here (src/connector/pair.ts makePair).
-      home: { lines: [], body: me?.person ? <PasteAgent on={curtain === 'open' && !profile}><Connect /></PasteAgent> : <Connect /> },
+      home: { lines: [], body: me?.person && !noLine ? <PasteAgent on={curtain === 'open' && !profile}><Connect /></PasteAgent> : <Connect /> },
     };
   }, [me, bring, curtain, profile]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).
