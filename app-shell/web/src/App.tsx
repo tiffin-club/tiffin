@@ -43,8 +43,8 @@ import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js'
 import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
-import { AskList, AskSay, AskTalk, type Flip } from './AskTalk.js';
-import { allOf, cameOf, handsOf, heldAsk, holdAsk, lineOf as askLine, nowOf, type Ask, type Told } from './asking.js';
+import { AskList, AskSay, AskTalk, Waiting, type Flip } from './AskTalk.js';
+import { allOf, cameOf, handsOf, heldAsk, holdAsk, lineOf as askLine, nowOf, type Ask, type Kept, type Told } from './asking.js';
 import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
@@ -749,13 +749,17 @@ export function App(): JSX.Element {
    * What is said to the page on stage (CONTEXT.md Ask), wherever Hermes is not at hand to be spoken to itself: kept by tiffin, taken by
    * an AI of theirs, and what comes of it comes in here. Their own page changes in place. Of someone else's work it is a page of their
    * own, which stands after that work and is turned to once it has drawn, so what was and what came are one press apart.
+   * Where Hermes is at hand, what is read here of their own page is the change of it that waits for their word (CONTEXT.md Keep).
    */
-  const askKey = page ? page.key ?? (page.id === sharedPage ? sharedKey : null) : null, askPage = focus && !closed && !withHermes && page?.id.startsWith('pg_') && !page.journal ? page : null;
+  const askKey = page ? page.key ?? (page.id === sharedPage ? sharedKey : null) : null, askPage = focus && !closed && (!withHermes || ofMine) && page?.id.startsWith('pg_') && !page.journal ? page : null;
   /** The ask whose end is news here, until they go on to another work. */
   const [news, setNews] = useState<Ask | null>(null);
-  const { on: asks, again: asksAgain } = useAsks(askPage, askKey, Boolean(me?.person), (a) => {
+  /** The change of their page that they were last shown here, which waits for their word: another one comes in over what plays. */
+  const heldAt = useRef<{ page: string; change: string | null } | null>(null);
+  const { on: asks, of: asksOf, again: asksAgain } = useAsks(askPage, askKey, Boolean(me?.person), (a) => {
     setNews(a);
     if (a.state !== 'done' || !a.made || !page) return;
+    if (a.made.change) return;
     if (a.made.page === page.id) freshOn(page.id, a.ended ?? Date.now()); else turnTo(a.made.page, 1);
   });
   const newsOf = useMemo(() => new Set(news ? [news.id] : []), [news]);
@@ -771,8 +775,37 @@ export function App(): JSX.Element {
     const known = pages.find((p) => p.id === cameLast.as);
     if (known) setPrior({ of: cameLast.id, page: known }); else void api.lone(cameLast.as).then((r) => setPrior({ of: cameLast.id, page: r?.page ?? null }));
   }, [cameLast?.id, askPage?.id]);
+  const unkept = asksOf === askPage?.id ? asks?.held ?? null : null, [undone, setUndone] = useState<{ page: string; change: Kept } | null>(null);
+  useEffect(() => {
+    if (!asks || !askPage || asksOf !== askPage.id) return;
+    const was = heldAt.current, now = unkept?.change ?? null;
+    heldAt.current = { page: askPage.id, change: now };
+    if (was?.page !== askPage.id || !now || now === was.change) return;
+    setEarlier(null); setUndone((u) => (u?.change.change === now ? null : u)); freshOn(askPage.id, Date.now());
+  }, [asks, askPage?.id]);
+  /** Nothing of it waits for them any more: Mine says so, and what plays plays on (its lists asked for again would load it anew). */
+  const settled = (id: string): void => { setMine((a) => a.map((p) => (p.id === id && p.yours ? { ...p, yours: undefined } : p))); void mineTiffins().then(setCovers); };
+  /** Their yes: it takes the page's place for everyone, now or once its look is in. */
+  const keep = async (k: Kept): Promise<void> => {
+    if (!askPage) return;
+    const id = askPage.id, r = await api.change(id, k.change, 'keep');
+    await asksAgain();
+    if (!r) { notify({ title: 'That did not go through' }); return; }
+    setUndone(null); settled(id);
+    if (!r.kept) notify({ title: 'Kept', line: 'It goes up once its check passes' });
+  };
+  /** The page as it was before a change that waits for their word, for them too; or that change again. */
+  const undo = async (k: Kept, again: boolean): Promise<void> => {
+    if (!askPage) return;
+    const id = askPage.id, r = await api.change(id, k.change, again ? 'back' : 'undo'), on = await asksAgain();
+    if (!r) { notify({ title: 'That did not go through' }); return; }
+    setUndone(again ? null : { page: id, change: k }); setEarlier(null);
+    if (!on?.held) { settled(id); freshOn(id, Date.now()); }
+  };
   const askFlip = ((): Flip | null => {
-    const a = cameLast, id = askPage?.id; if (!a || !id) return null;
+    const a = cameLast, id = askPage?.id; if (!id) return null;
+    if (unkept) { const was = earlier === unkept.change; return { of: unkept.change, was, go: () => { setEarlier(was ? null : unkept.change); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : unkept.before); } }; }
+    if (!a) return null;
     if (a.made!.page !== id) return { of: a.id, was: true, go: () => turnTo(a.made!.page, 1) };
     if (a.page !== id) return prior?.of === a.id && prior.page ? { of: a.id, was: false, go: () => turnTo(a.as, -1, prior.page) } : null;
     const was = earlier === a.id, before = a.made!.before;
@@ -831,7 +864,7 @@ export function App(): JSX.Element {
     void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); });
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
-  const says = askPage && asks?.may ? <AskSay on={asks} ais={ais} news={newsOf} flip={askFlip} onOpen={askOver} onShow={(a) => void showTo(a, true)} /> : undefined;
+  const says = askPage && asks?.may && (!withHermes || unkept) ? <AskSay on={withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }} ais={ais} news={newsOf} flip={askFlip} onOpen={withHermes ? () => talkOver() : askOver} onShow={(a) => void showTo(a, true)} onKeep={(k) => void keep(k)} /> : undefined;
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
@@ -890,7 +923,7 @@ export function App(): JSX.Element {
     const done = await shareLink(navigator, { title: page.title, url });
     // The rail says it went by shape (P1-3): Share turns into a check for a moment.
     if (done === 'copied' || done === 'shared') { const id = page.id; setShared(id); window.setTimeout(() => setShared((x) => (x === id ? null : x)), SHARED_MS); }
-    if (done === 'copied') notify({ title: 'Link copied', line: page.title, color: page.color });
+    if (done === 'copied') notify({ title: 'Link copied', line: (unkept && askPage?.id === page.id) || page.yours ? 'It plays the page as it was, until you press Keep' : page.title, color: page.color });
     else if (done === 'failed') notify({ title: 'Link not copied', line: url, color: page.color });
   };
   // The person's own page to the Lounge, or back (owner 12-13): the row turns at once, a refusal turns it back; the Lounge's shelf is asked again.
@@ -914,7 +947,7 @@ export function App(): JSX.Element {
       if (r.lounge === 'waits' || r.lounge === 'no') setSent(({ [p.id]: _, ...rest }) => rest);
       if (r.lounge === 'waits') { setWaits(({ [p.id]: _, ...rest }) => rest); window.setTimeout(() => setFresh((f) => f + 1), 60_000); notify({ title: 'Going to the Lounge', line: r.person ? 'Once someone at tiffin has played it, within a day' : 'Once its check passes', color: p.color, ...turn }); }
       // It went, open to spin-offs unless its maker said no: shown here, where one press turns it off.
-      if (r.lounge === 'in' && r.spins !== undefined) notify({ title: 'In the Lounge', line: p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ...turn });
+      if (r.lounge === 'in' && (r.held || r.spins !== undefined)) notify({ title: 'In the Lounge', line: r.held ? 'As it was, until you press Keep' : p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}), ...turn });
       if (r.lounge === 'no') notify({ title: 'Its check did not pass', line: r.says?.[0] ?? p.title, color: p.color });
       setFresh((f) => f + 1);
     });
@@ -1179,9 +1212,9 @@ export function App(): JSX.Element {
       {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} apps={apps} flip={askFlip} onSay={sayTo} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
+    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} apps={apps} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} undone={undone?.page === page.id ? undone.change : null} onSay={sayTo} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
         onBack={cameLast?.made!.version && cameLast.page === page.id ? async (a, again) => { const at = await api.bringBack(page.id, { version: a.made!.version! - (again ? 0 : 1) }); if (at === null) { notify({ title: 'That did not go through' }); return false; } freshOn(page.id, at); return true; } : undefined}
-        onConnect={() => { setOver(false); begin('home'); }} onCopied={(app) => notify({ title: `Copied. Paste it in ${app}` })} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
+        onConnect={() => { setOver(false); begin('home'); }} onCopied={(app) => notify({ title: `Copied. Paste it in ${app}` })} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} waiting={ofMine && <Waiting k={unkept ?? undefined} gone={undone?.page === page.id && undone.change.change !== unkept?.change ? undone.change : null} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} />} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
         onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={ais} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
@@ -1189,7 +1222,7 @@ export function App(): JSX.Element {
     {more && page && <More from={onGrid ? 'card' : undefined} head={onGrid ? <CardRows page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk && { count: talk.count, onOpen: () => { setMore(false); talk.onOpen(); } }}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined} publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => { void share(); setMore(false); }}
-        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says ? () => { setMore(false); askOver(); } : undefined} onChange={changeIn} onWork={playIn} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
+        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onChange={changeIn} onWork={playIn} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}

@@ -3,6 +3,7 @@ import { updatePage } from '../src/page/bundle.js';
 import { COVER_NAME, firstMissing } from '../src/page/covers.js';
 import { purgeVersions } from '../src/page/versions.js';
 import { fakeClock, html, world } from './look-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * A page's first version, and those its maker keeps, outlast the clock; its maker sees the page as it first was beside the
@@ -14,7 +15,7 @@ type W = ReturnType<typeof world>;
 type PageVersion = { version: number; kept: boolean; picture?: string };
 const DAY = 86_400_000;
 const quiet = (): W => world({ phone: 0, rest: 0 }, { CSIDE: undefined, PAGES_PER_DAY: 'off', UPLOADS_PER_DAY: 'off' });
-const change = (w: W, id: string, n: number) => w.timed(() => updatePage(w.env, 'g_1', id, { html: html(`Change ${n}`) }, fetch, 'app:Claude'));
+const change = (w: W, id: string, n: number) => w.timed(async () => { const out = await updatePage(w.env, 'g_1', id, { html: html(`Change ${n}`) }, fetch, 'app:Claude'); await pressKeep(w.env, id); return out; });
 const versions = async (w: W, id: string): Promise<PageVersion[]> => ((await (await w.web(`/api/pages/${id}/versions`)).json()) as { versions: PageVersion[] }).versions;
 const shoot = (w: W, id: string, word: string): void => {
   w.kept.set(`pages/${id}/assets/${COVER_NAME}`, new TextEncoder().encode(word));

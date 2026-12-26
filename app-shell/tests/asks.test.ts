@@ -8,6 +8,7 @@ import { linkKey } from '../src/page/link.js';
 import { allowRemix } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * What a person says to a work while it plays (src/ask/asks.ts): it waits for an AI of theirs, which takes it and sends the
@@ -69,7 +70,9 @@ describe('said to a page of their own', () => {
     expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude' });
     const up = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>dusk</p>'), change_description: 'The sea at dusk' });
     expect(up.isError).toBeFalsy();
-    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', made: { page: id, version: 2 }, said: 'The sea at dusk' }]);
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', made: { page: id, version: null, before: 1, check: 'yours' }, said: 'The sea at dusk' }]);
+    await pressKeep(w.env, id);
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', made: { page: id, version: 2, before: 1 } }]);
     expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');
   });
   it('is known by the page alone, for an app whose list of tools is from before', async () => {
@@ -87,7 +90,9 @@ describe('said to a page of their own', () => {
     expect(told.isError).toBe(true); expect(text(told)).toContain('the page moved on since you took this ask ("Warmer")');
     expect((await w.on(w.ana, id)).mine.map((x) => x.state).sort()).toEqual(['done', 'taken']);
     expect((await w.ana.ai('update_page', { ...late, html: floorPage('<p>warm and slow</p>') }, 'ChatGPT')).isError).toBeFalsy();
-    expect((await w.on(w.ana, id)).mine.map((x) => x.made?.version).sort()).toEqual([2, 3]);
+    // The first goes up with the second, which was made upon it: one version, and what each ask came to.
+    await pressKeep(w.env, id);
+    expect((await w.on(w.ana, id)).mine.map((x) => x.made?.version)).toEqual([2, 2]);
   });
 });
 
@@ -101,7 +106,7 @@ describe('said to someone else’s work', () => {
     expect(taken).toContain(`publish_page, made_from ${seen} and ask ${said.id}`);
     expect(text(await w.ben.ai('get_page_source', { id: seen }))).toContain('Night harbour');
     // Its maker changes it meanwhile: Ben's is of what his AI read, and both stand.
-    await w.ana.ai('update_page', { id, html: floorPage('<p>lamps</p>'), change_description: 'Lamps lit' });
+    await w.ana.ai('update_page', { id, html: floorPage('<p>lamps</p>'), change_description: 'Lamps lit' }); await pressKeep(w.env, id);
     const mine = await w.put(w.ben, 'Snow harbour', { made_from: seen, ask: said.id, change_description: 'Snow, and quieter' });
     expect(w.raw.prepare('SELECT remixed_from AS f, remixed_version AS v FROM pages WHERE id = ?').get(mine)).toEqual({ f: id, v: 1 });
     for (const page of [seen, mine]) expect((await w.on(w.ben, page)).mine).toMatchObject([{ state: 'done', made: { page: mine, version: 1 }, said: 'Snow, and quieter' }]);
@@ -309,7 +314,7 @@ describe('the work they are watching', () => {
   });
   it('plays to its maker alone as it was before what came, its own files with it', async () => {
     const w = await world(), dot = (n: number) => ['dot.txt', 'film/boats.mp4'].map((name) => ({ name, type: 'text/plain', base64: btoa(`dot ${n}`) })), id = await w.put(w.ana, 'Paper boats', { assets: dot(1), html: floorPage('<p>first</p>') }), said = await w.say(w.ana, id, 'Warmer');
-    await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>second</p>'), assets: dot(2), change_description: 'Warmer' });
+    await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>second</p>'), assets: dot(2), change_description: 'Warmer' }); await pressKeep(w.env, id);
     expect((await w.on(w.ana, id)).mine[0]!.made).toEqual({ page: id, version: 2, before: 1 });
     const get = async (p: string, path: string): Promise<[number, string]> => { const r = (await pages(new Request(ORIGIN + path, { headers: { cookie: `tf_sess=cookie-of-${p}-123456` } }), w.env))!; return [r.status, await r.text()]; };
     const [now, was] = [await get('Ana', `/play/${id}`), await get('Ana', `/play/${id}?was=1`)];

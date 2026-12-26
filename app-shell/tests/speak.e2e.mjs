@@ -3,6 +3,7 @@
 // D1/R2, its own empty state), with a Hermes that answers on the real gateway, a microphone the browser stands in, and Scribe's socket stood in.
 //   vite build && node tests/speak.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { exec, spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,6 +61,14 @@ try {
     };
   };
 
+  /** Another AI app of theirs, connected: a call of one of the connector's tools. */
+  const agentOf = async (p) => {
+    const token = randomBytes(32).toString('base64url'), hash = (t) => createHash('sha256').update(t).digest('hex'), { person: { email } } = await p.j('/api/me');
+    const sql = [`INSERT OR IGNORE INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0);`, ...['access', 'refresh'].map((kind) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${hash(token + (kind === 'access' ? '' : kind))}', '${kind}', id, 'c_1', ${Date.now() + 3_600_000} FROM people WHERE email = '${email}';`)].join(' ');
+    await run(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${sql}"`, { cwd: CWD, maxBuffer: 1 << 25 });
+    return async (name, args) => { const r = await (await fetch(BASE + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(); if (!r.result || r.result.isError) throw new Error(JSON.stringify(r)); return r.result; };
+  };
+
   const maker = await person(), viewer = await person();
   const open = await maker.put('Night harbour', work('Night harbour', '#10243A', '#F3E9D2')), shut = await maker.put('Glass garden', work('Glass garden', '#20402E', '#EAF5EC'));
   await maker.j(`/api/pages/${open}/remixable`, 'POST', { on: true });
@@ -86,6 +95,20 @@ try {
   check((await hermes.change(mine, work('Paper boats at dusk', '#C9603C', '#FFF1DC'), 'The sea at dusk'))[0] < 300, 'Hermes changes it');
   await until(async () => (await viewer.stage())?.name === 'Paper boats at dusk', 'the change on the stage');
   check((await viewer.stage()).id === mine, 'what plays is the same page, changed'); await viewer.shot('own-4-changed');
+
+  // An app of theirs changes it: theirs alone until they keep it, said on the stage and over it, where Hermes is spoken to.
+  const claude = await agentOf(viewer);
+  await viewer.play(mine); await viewer.mic.waitFor({ timeout: 8000 });
+  await claude('update_page', { id: mine, html: work('Paper boats at night', '#0D1622', '#F6C667'), change_description: 'Night, and one lamp' });
+  await until(async () => (await viewer.stage())?.name === 'Paper boats at night', 'the app\'s change on the stage', 75_000);
+  const keepIt = viewer.app.locator('.focus-ask .ask-keep'); await keepIt.waitFor({ timeout: 8000 }); await viewer.app.waitForTimeout(800); await viewer.shot('own-5-held');
+  check(await viewer.app.evaluate(() => { const at = (q) => document.querySelector(q).getBoundingClientRect(), says = at('.focus-ask'), mic = at('.focus-say'), more = at('.focus-more'); return says.left >= more.right - 1 && more.left >= mic.right - 1 && says.right <= innerWidth; }), 'Keep, the microphone and the way to the rail stand side by side');
+  await viewer.app.locator('.focus-ask .ask-say > button').click(); const row = viewer.app.locator('.st-talk li', { hasText: 'Yours alone until you keep it' }); await row.waitFor(); await viewer.app.waitForTimeout(700); await viewer.shot('own-6-held-talk');
+  check(await row.getByRole('button').allTextContents().then((t) => t.join() === 'Before,Undo,Keep') && await viewer.app.getByRole('textbox', { name: /Ask Hermes/ }).isVisible(), 'over it the same three presses, and the line to Hermes');
+  await row.getByRole('button', { name: 'Undo' }).click(); await viewer.app.getByRole('button', { name: 'Bring back' }).last().waitFor(); await until(async () => (await viewer.stage())?.name === 'Paper boats at dusk', 'the page as it was');
+  await viewer.app.locator('.st-talk li', { hasText: 'Undone: Night, and one lamp' }).getByRole('button').click(); await until(async () => (await viewer.stage())?.name === 'Paper boats at night', 'brought back');
+  await row.getByRole('button', { name: 'Keep' }).click(); await until(async () => (await viewer.j(`/api/pages/${mine}/versions`)).versions.length === 3, 'one more version of the page');
+  check(await until(async () => await row.count() === 0, 'nothing waits'), 'kept from there, it is the page');
 
   // Someone else's work, open to spin-offs.
   await go(open); await viewer.mic.waitFor({ timeout: 8000 }); await viewer.shot('theirs-1-playing');

@@ -5,6 +5,7 @@ import { CHANGES_KEPT, keysOf, movedOf, oneLine, purgeChanges, type ChangeRow } 
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { floorPage } from './floor.js';
 import { sha256, twinWorld, type TwinWorld } from './twin-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-22: every change a person can see is one row, in order, with one line. A pipe's refill makes no version,
@@ -29,7 +30,7 @@ describe('a page\'s changes', () => {
   });
   it('one row for each way a page is written, newest first, each with its line, keys and version', async () => {
     const w = await twinWorld(), p = await w.page('staging', 'Quakes', 'Quakes now', { data: { now: { mag: 1, at: 'a' }, place: 'Jeju', left: 1 } }), env = w.envOf('staging') as never;
-    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'New chart\nand  wording' });
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'New chart\nand  wording' }); await pressKeep(env, p.id);
     expect((await w.go('staging', `/api/pages/${p.id}/data`, 'PATCH', { now: { mag: 2, at: 'a' }, place: 'Jeju', left: 2 })).status).toBe(200);
     expect(await refill(w, p, { mag: 3, at: 'b', place: 'Jeju' })).toMatchObject({ piped: 1 });
     expect((await w.go('staging', `/api/pages/${p.id}/restore`, 'POST', { version: 1 })).status).toBe(200);

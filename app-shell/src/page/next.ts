@@ -1,20 +1,48 @@
+import type { Gates } from '../make/verdict.js';
+
 /*
  * A change kept apart until its look passes: the page people play stays as it was, and only its maker sees the change
  * meanwhile. Its files stand at next/{page}/{name}/ as a page's own stand at pages/{page}/ (index.html, sent.html,
  * data.json, assets/…), those it changes alone: the rest are the page's. `change.json` holds what else it says of the
  * page. Which change a page has is `page_checks.next`, and one page has one: a later change is made upon it and takes its
  * place. The name is random, so a file of it is found only by whom it was given to.
+ *
+ * One that waits for its owner's word too (`page_checks.yours`, src/page/confirm.ts) is not let go of when another is made
+ * upon it: the later one names those under it (`upon`, the nearest first), so it can be undone to them. `look.json` holds
+ * what its look came to, for the moment its owner keeps it.
  */
-export interface Held<C> { name: string; change: C }
 const under = (page: string, name = ''): string => `next/${page}/${name ? name + '/' : ''}`;
 export const nextName = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 /** A file of a change, as its base names it: /play/<page>/…~n<name>/<path>. */
 export const NEXT_PATH = /^~n([a-f0-9]{20})\/(.+)$/;
 
+export interface Next { name: string; state: string; /** It waits for its owner's word. */ yours: boolean }
 /** The change a page waits for, or that did not pass and is still its maker's to fix; null where there is none. */
-export async function nextOf(db: D1Database, page: string): Promise<{ name: string; state: string } | null> {
-  const r = await db.prepare('SELECT next, state FROM page_checks WHERE page_id = ? AND next IS NOT NULL').bind(page).first<{ next: string; state: string }>();
-  return r ? { name: r.next, state: r.state } : null;
+export async function nextOf(db: D1Database, page: string): Promise<Next | null> {
+  const r = await db.prepare('SELECT next, state, yours FROM page_checks WHERE page_id = ? AND next IS NOT NULL').bind(page).first<{ next: string; state: string; yours: number }>();
+  return r ? { name: r.next, state: r.state, yours: r.yours === 1 } : null;
+}
+
+/** A row of page_checks, `c`, whose change stands and waits for its owner's word. */
+export const WAITS_FOR_WORD = "c.next IS NOT NULL AND c.yours = 1 AND c.state != 'failed'";
+
+/** What the look of a change came to. There is none before the phone has played it; `passed` once every screen has, or where none is to. */
+export interface Look { looked: boolean; passed: boolean; gates: Gates | null; card?: string }
+export const keepLook = (r2: R2Bucket, page: string, name: string, look: Look): Promise<unknown> => r2.put(under(page, name) + 'look.json', JSON.stringify(look), { httpMetadata: { contentType: 'application/json' } });
+export const dropLook = (r2: R2Bucket, page: string, name: string): Promise<void> => r2.delete(under(page, name) + 'look.json');
+export async function lookOf(r2: R2Bucket, page: string, name: string): Promise<Look | null> {
+  const o = await r2.get(under(page, name) + 'look.json');
+  return o && JSON.parse(await o.text()) as Look;
+}
+/** The changes under a change, the nearest first. */
+export const uponOf = async (r2: R2Bucket, page: string, name: string): Promise<string[]> => (await changeOf<{ upon?: string[] }>(r2, page, name))?.upon ?? [];
+/** Whether what is known of its look is enough for it to take the page's place: in the Lounge every screen's, elsewhere the phone's. */
+export const enough = (look: Look | null, lounge: boolean): look is Look => look !== null && (look.passed || !lounge);
+/** The change its maker is shown: the page's, or where that did not pass, the one it was made upon. */
+export async function shownOf(r2: R2Bucket, page: string, n: Pick<Next, 'name' | 'state'> | null, lounge: boolean): Promise<string | null> {
+  if (!n || n.state !== 'failed') return n?.name ?? null;
+  const [look, upon] = await Promise.all([lookOf(r2, page, n.name), uponOf(r2, page, n.name)]);
+  return enough(look, lounge) ? n.name : upon[0] ?? null;
 }
 
 /** A file of the page as the change has it: its own, else the page's. The html as sent is its own or none. */
@@ -74,6 +102,7 @@ export async function nextFiles(r2: R2Bucket, page: string, name: string | null)
 export const nextAsset = (page: string, name: string, path: string): string => `${under(page, name)}assets/${path}`;
 /** The change's own html, null where the change is gone. */
 export const nextHtml = async (r2: R2Bucket, page: string, name: string): Promise<string | null> => (await (await r2.get(under(page, name) + 'index.html'))?.text()) ?? null;
+export const nextIndex = (page: string, name: string): string => under(page, name) + 'index.html';
 export const nextData = (page: string, name: string): string => under(page, name) + 'data.json';
 
 /** Removes the change named, or every one the page has: one named, so a change kept a moment later is not taken with it. */

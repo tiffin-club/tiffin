@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * An agent says which model it is as it puts a page up, and as it changes one (owner 2026-12-22; CONTEXT.md, Made with).
@@ -36,7 +37,7 @@ async function world() {
   return {
     raw, rpc,
     publish: (o: Record<string, unknown>) => call('publish_page', { subject: 'Tide tables', title: `Low tide ${++n}`, html: floorPage(`<p>${n}</p>`), ...o }),
-    update: (id: string, o: Record<string, unknown>) => call('update_page', { id, html: floorPage(`<p>again ${++n}</p>`), change_description: 'Another line', ...o }),
+    update: (id: string, o: Record<string, unknown>) => call('update_page', { id, html: floorPage(`<p>again ${++n}</p>`), change_description: 'Another line', ...o }).finally(() => pressKeep(env, id)),
     row: (id: string) => raw.prepare('SELECT * FROM page_meta WHERE page_id = ?').get(id) as Record<string, unknown>,
     thinking: (id: string) => JSON.parse((raw.prepare('SELECT thinking FROM page_meta WHERE page_id = ?').get(id) as { thinking: string }).thinking) as string[],
     models: (id: string) => JSON.parse((raw.prepare('SELECT models FROM page_meta WHERE page_id = ?').get(id) as { models: string }).models) as string[],

@@ -49,9 +49,12 @@ try {
   await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the change on the stage');
   await until(async () => await ana.says() === 'The sea at dusk', 'the stage saying what changed');
   check((await ana.stage()).id === boats, 'what came is on the stage she never left, and the stage says what changed'); await ana.shot('6-arrived');
+  const link = `${BASE}/play/${boats}?k=${encodeURIComponent((await ana.j(`/api/pages/${boats}/link`, 'POST', {})).key)}`, others = async () => /<h1[^>]*>([^<]*)/.exec(await (await fetch(link)).text())?.[1];
+  check(await others() === 'Paper boats', 'hers alone: by its link, anyone else has the page as it was');
   await ana.press('Before'); await until(async () => (await ana.stage())?.name === 'Paper boats', 'the page as it was');
   await until(async () => { const [w, name] = await pictureUp(ana) ?? []; return w > 0 && name === 'Paper boats'; }, 'its picture as it was, too'); check(true, 'the page as it was has its pictures');
-  await ana.shot('7-before'); await until(() => ana.app.evaluate(() => [...document.querySelectorAll('.ask-flip')].some((b) => b.textContent === 'After')), 'the way back to what came');
+  await ana.shot('7-before'); await until(() => ana.app.evaluate(() => [...document.querySelectorAll('.ask-ways button')].some((b) => b.textContent === 'After')), 'the way back to what came');
+  check(await ana.app.evaluate(() => !document.querySelector('.ask-keep')), 'beside the page as it was there is no Keep, which would read as said to that');
   await ana.press('After'); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the page as it is');
   check(true, 'one press turns to the page as it was, one more back');
   await ana.press(); await ana.app.getByRole('button', { name: 'Undo' }).waitFor();
@@ -61,6 +64,15 @@ try {
   await ana.app.getByRole('button', { name: 'Undo' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats', 'undone');
   await ana.app.getByRole('button', { name: 'Bring back' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'brought back');
   check(true, 'undone and brought back from the curtain'); await ana.quit();
+  // Her yes, beside what changed: a press of a finger's size, and it is up for everyone.
+  const yes = await ana.app.evaluate(() => { const b = [...document.querySelectorAll('.focus-ask .ask-keep')][0]?.getBoundingClientRect(); return b && [b.width, b.height, b.left >= 0 && b.right <= innerWidth]; });
+  check(Boolean(yes) && yes[0] >= 44 && yes[1] >= 44 && yes[2], 'Keep is a finger wide, on the screen: ' + JSON.stringify(yes)); await ana.shot('7-keep');
+  await ana.press('Keep'); await until(async () => await others() === 'Paper boats at dusk', 'what she kept, by its link');
+  await until(() => ana.app.evaluate(() => !document.querySelector('.ask-keep')), 'nothing left to keep'); check((await ana.stage()).name === 'Paper boats at dusk', 'kept, it is up for everyone, and plays on where she is'); await ana.shot('7-kept');
+  // One her AI sends by itself, from its own chat, comes in where she is watching too; undone, it leaves the page she kept.
+  await ana.ai('update_page', { id: boats, html: work('Paper boats, far out', '#2B4A6F', '#FFF1DC'), change_description: 'Farther out' });
+  await until(async () => (await ana.stage())?.name === 'Paper boats, far out', 'what her AI sent by itself', 25_000); check(await ana.says() === 'Farther out' && await others() === 'Paper boats at dusk', 'a change nobody asked for waits for her word as well'); await ana.shot('7-unasked');
+  await ana.press(); await ana.shot('7-unasked-open'); await ana.app.getByRole('button', { name: 'Undo' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the page she kept'); check(true, 'and undone, it is as she kept it'); await ana.quit();
 
   // ---- One work, two people at once: his, open to spin-offs.
   const harbour = await put(ben, 'Night harbour', work('Night harbour', '#10243A', '#F3E9D2'));
@@ -90,8 +102,9 @@ try {
   check(true, 'before is the work it came of, one page back');
 
   await ben.press('Before'); await until(async () => (await ben.stage())?.name === 'Night harbour', 'his as it was'); await ben.press('After'); await until(async () => (await ben.stage())?.name === 'Night harbour, one lamp', 'his as it is');
-  await ben.press(); await until(async () => (await ben.talk.textContent()).includes('Yours alone until its check passes'), 'who sees it'); await ben.shot('4-held'); await ben.quit();
-  check((await ana.j(`/api/pages/${harbour}/asks`)).mine.length === 1, 'a change to a work in the Lounge is said to be his alone until its check passes, and turns back too');
+  await ben.press(); await until(async () => (await ben.talk.textContent()).includes('Yours alone until you keep it'), 'who sees it'); await ben.shot('4-held');
+  await ben.app.locator('.st-act[data-keep]').click(); await until(async () => (await ben.talk.textContent()).includes('Yours alone until its check passes'), 'kept, and what it waits for'); await ben.shot('5-kept'); await ben.quit();
+  check((await ana.j(`/api/pages/${harbour}/asks`)).mine.length === 1, 'a change to a work in the Lounge is his alone until he keeps it and its check passes, and turns back too');
 
   // ---- What does not come, and what is let go.
   await ana.play(harbour); await ana.say('Real ships from the port\'s own list'); await ana.quit();

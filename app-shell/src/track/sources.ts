@@ -135,6 +135,12 @@ export function pipeInto(data: unknown, text: string, into: Record<string, strin
   return moved ? next : null;
 }
 
+/** Data made before a pipe last moved the page it is for, with what that pipe has brought there since; null where nothing differs. */
+export function pipedInto(data: unknown, live: unknown, into: Record<string, string>): unknown | null {
+  const paths = Object.keys(into), at = (path: string): unknown => path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), live);
+  return pipeInto(data, JSON.stringify(Object.fromEntries(paths.map((p) => [p, at(p)]))), Object.fromEntries(paths.map((p) => [p, p])));
+}
+
 /** A tiffin's sources as agreed, cheapest kind first, or why they break the rules. */
 export function sourcesOf(raw: unknown): Source[] | { error: string } {
   const list = raw === undefined ? [] : raw;

@@ -14,6 +14,7 @@ import { connected, switchApp } from '../src/connector/oauth.js';
 import { pages } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * What a person says in tiffin reaches an AI of theirs that asked to hear it (src/connector/events.ts): MCP Events by
@@ -348,7 +349,7 @@ describe('what is known of each AI of theirs', () => {
   it('says the last it put up, of what is still there, in its own words', async () => {
     const w = await world(), k = await w.say('Snow');
     expect((await of(w)).did).toBeUndefined(); expect((await of(w, 'ChatGPT')).did).toMatchObject({ page: w.page, title: 'Paper boats' });
-    await w.ai('take_ask', { id: k.id }, 'Claude'); await w.ai('update_page', { id: w.page, ask: k.id, html: floorPage('<p>boats in snow</p>'), change_description: 'It snows on the sea' }, 'Claude');
+    await w.ai('take_ask', { id: k.id }, 'Claude'); await w.ai('update_page', { id: w.page, ask: k.id, html: floorPage('<p>boats in snow</p>'), change_description: 'It snows on the sea' }, 'Claude'); await pressKeep(w.env, w.page);
     expect(await of(w)).toMatchObject({ did: { page: w.page, title: 'Paper boats', said: 'It snows on the sea', at: expect.any(Number) } }); expect((await of(w)).doing).toBeUndefined();
     w.raw.prepare('UPDATE pages SET deleted_at = 1 WHERE id = ?').run(w.page); expect((await of(w)).did).toBeUndefined();
   });

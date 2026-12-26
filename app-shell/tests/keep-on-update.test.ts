@@ -3,6 +3,7 @@ import { live } from '../src/page/live.js';
 import { keepAsked } from '../src/page/pipe.js';
 import { floorPage } from './floor.js';
 import { twinWorld, type TwinWorld } from './twin-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * 12-21: Brent crude in the Lounge was put up with no keep and stopped moving, and nothing could give it one later. Owner
@@ -27,8 +28,11 @@ describe('a page changed to keep up from an API', () => {
     expect(await look()).toMatchObject({ every: 600, set: { now: { price: 1 } } });
     const r = await update(w, p.id, { keep: keep(B, { every: 900 }) });
     expect(r.error).toBe(false);
-    expect(r.text).toContain('\nkeep: api api.example/b → now.price, now.at; every 900 s (live) — replaced the earlier pipe (every 600 s)');
-    expect(r.structured!.keep).toEqual({ url: B, host: 'api.example', every: 900, pick: ['price', 'at'], into: { 'now.price': 'price', 'now.at': 'at' } });
+    expect(r.text).toContain('\nkeep: as you set it, once the change is up');
+    // The page others have goes on from the pipe it has, until its owner keeps the change.
+    expect(sources(w, p.tiffin)).toMatchObject([{ url: A, every: 600, page: p.id }]);
+    expect(await look()).toMatchObject({ every: 600, set: { now: { price: 1 } } });
+    await pressKeep(w.envOf('staging'), p.id);
     expect(sources(w, p.tiffin)).toMatchObject([{ url: B, every: 900, page: p.id }]);
     expect(await look()).toMatchObject({ every: 900, set: { now: { price: 101 } } });
     expect(JSON.parse(w.store.text(`pages/${p.id}/data.json`))).toEqual({ now: { price: 101, at: 'now' } });
@@ -40,9 +44,11 @@ describe('a page changed to keep up from an API', () => {
   it('gets its first pipe later, by keep or by its head, daily where it names no every; and keeps it when nothing is said of it', async () => {
     const w = await twinWorld(), p = await w.page('staging', 'Brent', 'Brent crude', { data });
     const head = `<script type="application/json" id="tiffin-keep">${JSON.stringify(keep(A))}</script>`;
-    const r = await update(w, p.id, { html: floorPage('<p>two</p>', head) });
-    expect(r.text).toContain('\nkeep: api api.example/a → now.price, now.at; every 없음 (일일 keep) — new pipe');
-    const quiet = await update(w, p.id, {});
+    await update(w, p.id, { html: floorPage('<p>two</p>', head) });
+    // One made upon it before it is kept says nothing of the pipe, and has it still.
+    await update(w, p.id, {}); await pressKeep(w.envOf('staging'), p.id);
+    expect(sources(w, p.tiffin)).toMatchObject([{ url: A, page: p.id }]);
+    const quiet = await update(w, p.id, {}); await pressKeep(w.envOf('staging'), p.id);
     expect(quiet.text).not.toContain('keep:');
     expect(quiet.structured).toMatchObject({ keep: null });
     expect(sources(w, p.tiffin)).toHaveLength(1);
@@ -51,11 +57,15 @@ describe('a page changed to keep up from an API', () => {
   it('keeps the policy someone set for it, and lets go of the pipe when asked', async () => {
     const w = await twinWorld(), p = await w.page('staging', 'Brent', 'Brent crude', { data, keep: keep(A) });
     w.raw.prepare("UPDATE page_maintainers SET mode = 'both', trigger = 'source_changed'").run();
-    await update(w, p.id, { keep: keep(B) });
+    await update(w, p.id, { keep: keep(B) }); await pressKeep(w.envOf('staging'), p.id);
     expect(w.raw.prepare('SELECT mode, trigger FROM page_maintainers').get()).toEqual({ mode: 'both', trigger: 'source_changed' });
-    expect((await update(w, p.id, { keep: { off: true } })).text).toContain('\nkeep: off; its data stays');
+    await update(w, p.id, { keep: { off: true } }); await pressKeep(w.envOf('staging'), p.id);
     expect(w.raw.prepare('SELECT upkeep FROM tracks').get()).toEqual({ upkeep: null });
-    expect((await update(w, p.id, { keep: { off: true } })).text).toContain('it had no pipe');
+    // A page nobody else can reach changes at once, and its answer says what became of the pipe.
+    const own = await w.page('staging', 'Brent', 'Mine alone', { data, private: true });
+    expect((await update(w, own.id, { keep: keep(A) })).text).toContain('\nkeep: api api.example/a → now.price, now.at; every 없음 (일일 keep) — new pipe');
+    expect((await update(w, own.id, { keep: { off: true } })).text).toContain('\nkeep: off; its data stays');
+    expect((await update(w, own.id, { keep: { off: true } })).text).toContain('it had no pipe');
   });
 });
 
