@@ -29,11 +29,11 @@ export const face = (name: string): JSX.Element => {
 const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal'], ['comments', 'Comment']];
 export const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
 
-export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
+export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may' | 'hears'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
   return <li data-on={app.on} data-asking={asking || undefined}>
     <span className="conn-face">{face(app.name)}</span>
     {/* How far it has come, and what to do where it stopped: the doctor's page (src/connector/doctor.ts). */}
-    <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{mayOf(app.may)}</small>}</a>
+    <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{mayOf(app.may)}{app.hears === 'on' && ' · Gets what you say'}</small>}</a>
     {!asking && <button className="tap switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><i /></button>}
     {asking
       ? <button className="tap drop" type="button" onClick={onDrop}>Disconnect</button>

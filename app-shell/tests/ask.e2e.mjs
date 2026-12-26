@@ -20,6 +20,15 @@ try {
   await ana.press(); const give = ana.app.locator('.ask-hands a'); await give.waitFor({ timeout: 6000 });
   const href = decodeURIComponent(await give.getAttribute('href')); await ana.shot('4-hands');
   check(/^https:\/\/claude\.ai\/new\?q=Take ask ak_[a-z0-9]{12} from tiffin: "Make the sea warmer, like evening"$/.test(href), 'connected, it is one press from her words in that AI: ' + href);
+
+  // ---- Another AI of hers that can be told by itself (tests/events.test.ts holds how; here, what the stage says of it).
+  const her = `(SELECT id FROM people WHERE email = '${ana.email}')`, back = () => ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_2', 'ChatGPT', '[]', 0); INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT 'her-chatgpt', 'refresh', id, 'c_2', ${Date.now() + 3_600_000} FROM people WHERE email = '${ana.email}'; INSERT INTO app_steps (person_id, app_id, origin, step, at) SELECT id, 'c_2', '', 'events', 0 FROM people WHERE email = '${ana.email}';`);
+  await back(); const always = ana.app.getByRole('link', { name: 'Always send to ChatGPT' }); await always.waitFor({ timeout: 6000 }); await ana.shot('4-always');
+  check((await always.boundingBox()).height >= 44, 'an AI that can hear of her words by itself is offered all of them, in one press');
+  sql(`UPDATE asks SET told_app = 'ChatGPT', told_at = ${Date.now()} WHERE person_id = ${her} AND state = 'waiting'`);
+  await ana.talk.getByText('Sent to ChatGPT').waitFor({ timeout: 8000 }); check(await ana.app.locator('.ask-hands').count() === 0, 'sent to it, that is what is said, and there is nothing to hand over'); await ana.shot('4-sent');
+  sql(`UPDATE asks SET told_app = NULL, told_at = NULL WHERE person_id = ${her}; DELETE FROM app_tokens WHERE app_id = 'c_2'`);
   await ana.quit();
 
   // ---- Taken, under way, arrived.

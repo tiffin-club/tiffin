@@ -10,9 +10,9 @@ import { allowMore, holds, SCOPE, SCOPES, sha, switchOne, type Scope } from './o
  * read by itself, not by its name: an old one that works would hide the new one that does not.
  *
  * What it reads is kept as it happens (table app_steps): allowed, renewed, hello (initialize), list (tools/list), done and
- * bad (tools/call), away (a key turned away). A time, a count and a word; never what was sent.
+ * bad (tools/call), events (events/list), away (a key turned away). A time, a count and a word; never what was sent.
  */
-export type Step = 'allowed' | 'renewed' | 'hello' | 'list' | 'done' | 'bad' | 'away';
+export type Step = 'allowed' | 'renewed' | 'hello' | 'list' | 'done' | 'bad' | 'away' | 'events';
 type Kept = { at: number; n: number; note: string };
 export interface Seen { live: boolean; on: boolean; steps: Partial<Record<Step, Kept>>; /** What its key holds, as kept; not given, what it was refused is still refused. */ scopes?: string }
 export type State = 'well' | 'off' | 'ended' | 'away' | 'unasked' | 'unused' | 'short' | 'granted' | 'erring' | 'unknown';

@@ -1,0 +1,194 @@
+import { createHash, createHmac } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
+import { tellAsk } from '../src/connector/events.js';
+import { mcp } from '../src/connector/mcp.js';
+import { connected, switchApp } from '../src/connector/oauth.js';
+import { pages } from '../src/page/bundle.js';
+import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
+
+/*
+ * What a person says in tiffin reaches an AI of theirs that asked to hear it (src/connector/events.ts): MCP Events by
+ * webhook, as ChatGPT asks for them. The receiver here reads the signature on its own, with Node's hmac.
+ */
+const ORIGIN = 'https://staging.tiffin.club', URL_A = 'https://hooks.example.com/a', URL_B = 'https://hooks.example.com/b';
+const hex = (t: string): string => createHash('sha256').update(t).digest('hex');
+const key = (n: number): string => 'whsec_' + Buffer.alloc(32, n).toString('base64');
+const nap = async (): Promise<void> => undefined;
+type Got = { url: string; body: Record<string, never> & { type?: string; challenge?: string; eventId?: string; name?: string; timestamp?: string; data?: Record<string, unknown>; cursor?: null }; raw: string; h: Headers; init: RequestInit };
+
+async function world() {
+  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), enc = (s: string): Uint8Array => new TextEncoder().encode(s);
+  const R2 = {
+    put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? new Uint8Array(v) : v instanceof ArrayBuffer ? new Uint8Array(v) : enc(String(v))); return { etag: k }; },
+    get: async (k: string) => { const o = kept.get(k); return o ? { size: o.byteLength, etag: k, httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => new TextDecoder().decode(o), json: async () => JSON.parse(new TextDecoder().decode(o)), body: new Blob([o.slice()]).stream() } : null; },
+    head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.byteLength } : null), delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((k) => ({ key: k, size: kept.get(k)!.byteLength, etag: k })), truncated: false }),
+  } as unknown as R2Bucket;
+  const env = { DB: db, R2, APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0), ('c_2', 'ChatGPT', '[]', 0)").run();
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('Ana', 'Ana@x', 'Ana Long', '', 0)").run();
+  raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(hex('cookie-of-Ana-123456'), 'Ana', Date.now() + 3_600_000);
+  for (const [app, id] of [['Claude', 'c_1'], ['ChatGPT', 'c_2']]) for (const kind of ['access', 'refresh']) raw.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').run(hex(`${kind}-${app}`.padEnd(32, '0')), kind, 'Ana', id!, Date.now() + 3_600_000);
+
+  /** What the addresses were sent, and what each answers next (200 where nothing is said). */
+  const got: Got[] = [], next = new Map<string, (number | 'down')[]>();
+  const get = (async (url: string, init: RequestInit) => {
+    const raw = String(init.body), body = JSON.parse(raw) as Got['body'];
+    got.push({ url, body, raw, h: new Headers(init.headers), init });
+    const say = next.get(url)?.shift() ?? 200;
+    if (say === 'down') throw new TypeError('connection refused');
+    return say !== 200 ? new Response(say === 204 ? null : 'no', { status: say, headers: say === 302 ? { location: URL_B } : {} }) : body.type === 'verification' ? Response.json({ challenge: body.challenge }) : new Response(null, { status: 202 });
+  }) as unknown as typeof fetch;
+  let n = 0;
+  const rpc = async (method: string, params: object = {}, app = 'ChatGPT', at: object = env): Promise<{ result?: Record<string, unknown> & { content?: { text: string }[]; isError?: boolean }; error?: { code: number; message: string; data?: { reason?: string } } }> =>
+    await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + `access-${app}`.padEnd(32, '0'), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }) }), at as never, get as never)).json();
+  const ai = async (name: string, args: object, app = 'ChatGPT') => (await rpc('tools/call', { name, arguments: args }, app)).result!;
+  const page = /id: (pg_[a-z0-9]+)/.exec((await ai('publish_page', { subject: 'Boats', title: 'Paper boats', html: floorPage('<p>boats</p>') })).content![0]!.text)![1]!;
+  const app = async <T,>(path: string, body?: object): Promise<T> => {
+    const rq = new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { cookie: 'tf_sess=cookie-of-Ana-123456', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return await ((await asks(rq.clone(), env, get, nap)) ?? (await pages(rq, env))!).json() as T;
+  };
+  const say = async (words: string): Promise<Ask> => (await app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words })).ask;
+  const mine = async (): Promise<Ask[]> => (await app<{ mine: Ask[] }>(`/api/pages/${page}/asks`)).mine;
+  const hear = (url = URL_A, more: object = {}, secret = key(1), as = 'ChatGPT') => rpc('events/subscribe', { name: 'ask.created', arguments: {}, delivery: { mode: 'webhook', url, secret }, cursor: null, ...more }, as);
+  /** The events alone, without the challenges. */
+  const events = (): Got[] => got.filter((g) => g.body.eventId);
+  return { env, raw, db, rpc, ai, page, say, mine, hear, got, events, next, get };
+}
+const signed = (g: Got, secret: string): string => 'v1,' + createHmac('sha256', Buffer.from(secret.slice(6), 'base64')).update(`${g.h.get('webhook-id')}.${g.h.get('webhook-timestamp')}.${g.raw}`).digest('base64');
+
+describe('an app that asks to hear what they say', () => {
+  it('is told that tiffin has events, and which, where keys can be kept', async () => {
+    const w = await world();
+    expect((await w.rpc('initialize')).result!.capabilities).toMatchObject({ tools: {}, events: {} });
+    const [e, ...more] = (await w.rpc('events/list')).result!.events as { name: string; delivery: string[]; inputSchema: object; payloadSchema: { required: string[] } }[];
+    expect(more).toEqual([]);
+    expect(e).toMatchObject({ name: 'ask.created', delivery: ['webhook'], inputSchema: { type: 'object', additionalProperties: false }, payloadSchema: { required: ['ask', 'page', 'words'] } });
+    const bare = { ...w.env, VAULT_SECRET: undefined };
+    expect((await w.rpc('initialize', {}, 'ChatGPT', bare)).result!.capabilities).not.toHaveProperty('events');
+    expect((await w.rpc('events/list', {}, 'ChatGPT', bare)).error?.code).toBe(-32601);
+  });
+
+  it('answers a signed challenge first, and is then sent what they say, once', async () => {
+    const w = await world(), r = await w.hear();
+    expect(r.result).toMatchObject({ id: expect.stringMatching(/^sub_[0-9a-f]{24}$/), cursor: null, truncated: false });
+    expect(Date.parse(r.result!.refreshBefore as string)).toBeGreaterThan(Date.now());
+    const [c] = w.got;
+    expect(c).toMatchObject({ url: URL_A, body: { type: 'verification' } });
+    expect(c!.init.redirect).toBe('manual');
+    expect(c!.h.get('webhook-signature')).toBe(signed(c!, key(1)));
+    const a = await w.say('Snow on the boats');
+    expect(w.events()).toHaveLength(1);
+    const [g] = w.events();
+    expect(g!.body).toEqual({ eventId: a.id.replace('ak_', 'evt_'), name: 'ask.created', timestamp: new Date(a.at).toISOString(), data: { ask: a.id, page: w.page, words: 'Snow on the boats' }, cursor: null });
+    expect(g!.h.get('webhook-id')).toBe(g!.body.eventId);
+    expect(g!.h.get('x-mcp-subscription-id')).toBe(r.result!.id);
+    expect(g!.h.get('webhook-signature')).toBe(signed(g!, key(1)));
+    // It has it; it has not taken it.
+    expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'ChatGPT', at: expect.any(Number) } });
+    await w.ai('take_ask', { id: a.id });
+    const [taken] = await w.mine();
+    expect(taken).toMatchObject({ state: 'taken', app: 'ChatGPT' }); expect(taken).not.toHaveProperty('told');
+  });
+
+  it('is asked again under the same name: one row, a new key, and both keys for a while', async () => {
+    const w = await world(), one = await w.hear(), two = await w.hear(URL_A, {}, key(2));
+    expect(two.result!.id).toBe(one.result!.id);
+    expect(w.got.filter((g) => g.body.type === 'verification')).toHaveLength(1);
+    await w.say('Snow');
+    expect(w.events()).toHaveLength(1);
+    expect(w.events()[0]!.h.get('webhook-signature')!.split(' ')).toEqual([signed(w.events()[0]!, key(2)), signed(w.events()[0]!, key(1))]);
+    expect(w.raw.prepare('SELECT ct FROM event_subs').all().map((x) => JSON.stringify(x)).join()).not.toContain('hooks.example.com');
+  });
+
+  it('is given no longer than it asked for, and is not sent anything past it', async () => {
+    const w = await world(), t = Date.now(), r = await w.hear(URL_A, { ttlMs: 3_600_000 });
+    expect(Date.parse(r.result!.refreshBefore as string) - t).toBeLessThanOrEqual(3_601_000);
+    expect((await w.hear(URL_B, { ttlMs: null })).result!.refreshBefore).toBeNull();
+    await w.rpc('events/unsubscribe', { name: 'ask.created', arguments: {}, delivery: { mode: 'webhook', url: URL_B } });
+    w.raw.prepare('UPDATE event_subs SET until = ?').run(t - 1);
+    await w.say('Snow');
+    expect(w.events()).toEqual([]);
+  });
+
+  it('is let go when it says so, twice over, and when they disconnect it', async () => {
+    const w = await world(), off = () => w.rpc('events/unsubscribe', { name: 'ask.created', arguments: {}, delivery: { mode: 'webhook', url: URL_A } });
+    await w.hear();
+    expect((await off()).result).toEqual({}); expect((await off()).result).toEqual({});
+    await w.say('Snow'); expect(w.events()).toEqual([]);
+    await w.hear(); await switchApp(w.db, 'Ana', 'ChatGPT', 'off');
+    await w.say('Rain'); expect(w.events()).toEqual([]);
+    await switchApp(w.db, 'Ana', 'ChatGPT', 'on'); await w.say('Hail'); expect(w.events()).toHaveLength(1);
+    await switchApp(w.db, 'Ana', 'ChatGPT', 'disconnect');
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM event_subs').get()).toEqual({ n: 0 });
+  });
+
+  it('is refused where the address is not one on the open web, does not answer, or the key is no key', async () => {
+    const w = await world();
+    for (const url of ['http://hooks.example.com/a', 'https://127.0.0.1/a', 'https://10.0.0.8/a', 'https://localhost/a', 'https://me:pw@hooks.example.com/a', 'https://hooks.example.com/a#x', 'nothing']) expect((await w.hear(url)).error?.code, url).toBe(-32602);
+    for (const secret of ['whsec_short', 'x'.repeat(40), 'whsec_' + Buffer.alloc(80).toString('base64')]) expect((await w.hear(URL_A, {}, secret)).error?.code, secret).toBe(-32602);
+    expect((await w.hear(URL_A, { name: 'page.made' })).error?.code).toBe(-32602);
+    expect((await w.hear(URL_A, { arguments: { page: 'pg_1' } })).error?.code).toBe(-32602);
+    expect(w.got).toEqual([]);
+    for (const [say, reason] of [[302, 'challenge_failed'], [204, 'challenge_failed'], [404, 'http_4xx'], [500, 'http_5xx'], ['down', 'connection_refused']] as const) { w.next.set(URL_A, [say]); expect((await w.hear()).error, String(say)).toMatchObject({ code: -32015, data: { reason } }); }
+    expect(w.got.every((g) => g.url === URL_A)).toBe(true);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM event_subs').get()).toEqual({ n: 0 });
+  });
+
+  it('may do so only where it may make or change pages', async () => {
+    const w = await world(); w.raw.prepare("UPDATE app_tokens SET scope = 'comments'").run();
+    expect((await w.rpc('events/list')).result!.events).toEqual([]);
+    expect((await w.hear()).error?.code).toBe(-32024);
+  });
+});
+
+describe('an ask reaches one AI', () => {
+  it('goes to the one that asked to hear last, and to the other only where that one cannot be reached', async () => {
+    const w = await world(); await w.hear(URL_A); w.raw.prepare('UPDATE event_subs SET made_at = made_at - 1000').run(); await w.hear(URL_B, {}, key(2));
+    await w.say('Snow'); expect(w.events().map((g) => g.url)).toEqual([URL_B]);
+    w.next.set(URL_B, ['down', 500, 503]); const a = await w.say('Rain');
+    const rain = w.events().slice(1);
+    expect(rain.map((g) => g.url)).toEqual([URL_B, URL_B, URL_B, URL_A]);
+    expect(new Set(rain.map((g) => g.body.eventId))).toEqual(new Set([a.id.replace('ak_', 'evt_')]));
+  });
+
+  it('is not sent again once an AI has it, or they stopped it; an address that is gone is let go', async () => {
+    const w = await world(); await w.hear();
+    w.next.set(URL_A, [413]); await w.say('Too much'); expect(w.events()).toHaveLength(1);
+    w.next.set(URL_A, [500]); const a = await w.say('Snow'); expect(w.events()).toHaveLength(3);
+    w.raw.prepare("UPDATE asks SET state = 'stopped', told_at = NULL WHERE id = ?").run(a.id);
+    await tellAsk(w.env, 'Ana', a, w.get, nap); expect(w.events()).toHaveLength(3);
+    w.next.set(URL_A, [410]); await w.say('Rain'); await w.say('Hail');
+    expect(w.events()).toHaveLength(4);
+    expect((await connected(w.db, 'Ana')).some((x) => x.hears === 'on')).toBe(false);
+  });
+
+  it('is shown as heard only while it is: once the app knows of it, and while an address answers', async () => {
+    const w = await world(), of = async () => (await connected(w.db, 'Ana')).find((x) => x.name === 'ChatGPT')!.hears;
+    expect(await of()).toBeUndefined();
+    await w.rpc('events/list'); expect(await of()).toBe('can');
+    await w.hear(); expect(await of()).toBe('on');
+    w.next.set(URL_A, ['down', 'down', 'down']); await w.say('Snow'); expect(await of()).toBe('can');
+    expect((await w.mine())[0]).not.toHaveProperty('told');
+    await w.say('Rain'); expect(await of()).toBe('on');
+  });
+
+  it('that one AI is making is not taken by another, till it has gone quiet; made, it is not made over', async () => {
+    const w = await world(), a = await w.say('Snow'), html = floorPage('<p>snow</p>');
+    await w.ai('take_ask', { id: a.id }, 'Claude');
+    expect((await w.ai('take_ask', { id: a.id })).content![0]!.text).toContain('Another AI of theirs is making this');
+    expect((await w.ai('take_ask', { id: a.id, cannot: 'No' })).isError).toBe(true);
+    expect((await w.ai('update_page', { id: w.page, ask: a.id, html, change_description: 'Snow' })).content![0]!.text).toContain('Another AI of theirs is making this');
+    expect((await w.mine())[0]).toMatchObject({ state: 'taken', app: 'Claude' });
+    w.raw.prepare('UPDATE asks SET heard_at = ? WHERE id = ?').run(Date.now() - QUIET_MS - 1, a.id);
+    expect((await w.ai('take_ask', { id: a.id })).isError).toBeFalsy();
+    expect((await w.ai('update_page', { id: w.page, ask: a.id, html, change_description: 'It snows' })).isError).toBeFalsy();
+    // Claude comes back with its own, late: nothing is written over.
+    expect((await w.ai('update_page', { id: w.page, ask: a.id, html: floorPage('<p>late</p>'), change_description: 'Late' }, 'Claude')).content![0]!.text).toContain('That ask is over');
+    // And a second chat of the same app reads what came first before its own goes up.
+    expect((await w.ai('update_page', { id: w.page, ask: a.id, html: floorPage('<p>twice</p>'), change_description: 'Twice' })).content![0]!.text).toContain('the page moved on');
+    expect((await w.mine())[0]).toMatchObject({ state: 'done', said: 'It snows' });
+  });
+});

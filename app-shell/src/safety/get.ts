@@ -12,7 +12,7 @@ export type Get = (url: string, init?: RequestInit) => Promise<Response>;
 const HOPS = 5;
 
 /** An https address on the open web, with no name, password or port of its own in it (443 reads as none). One that moved to http is asked over https. */
-function open(raw: string, at?: string): URL | null {
+export function publicAddress(raw: string, at?: string): URL | null {
   try {
     const u = new URL(raw, at);
     if (at && u.protocol === 'http:') u.protocol = 'https:';
@@ -26,13 +26,13 @@ function open(raw: string, at?: string): URL | null {
  */
 export async function publicGet(get: Get, url: string, init: RequestInit, ms: number): Promise<{ res: Response; url: string } | null> {
   const signal = AbortSignal.timeout(ms);
-  let at = open(url);
+  let at = publicAddress(url);
   for (let i = 0; at && i <= HOPS; i++) {
     const res = await get(at.href, { ...init, redirect: 'manual', signal });
     if (res.status < 300 || res.status >= 400) return { res, url: at.href };
     void res.body?.cancel().catch(() => undefined);
     const to = res.headers.get('location');
-    at = to ? open(to, at.href) : null;
+    at = to ? publicAddress(to, at.href) : null;
   }
   return null;
 }

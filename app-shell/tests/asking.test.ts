@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, nowOf, paceOf, QUIET_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, nowOf, paceOf, QUIET_MS, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -16,6 +16,12 @@ describe('an ask in one line', () => {
     expect(lineOf(taken, T + 60_000)).toBe('Claude is on it');
     expect(lineOf(taken, T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
     expect(QUIET_MS).toBe(SERVERS);
+  });
+  it('says an app was sent it, which is not that it is on it, and hands it over again where that app does not take it', () => {
+    const told = ask({ told: { app: 'ChatGPT', at: T } });
+    expect(lineOf(told)).toBe('Sent to ChatGPT');
+    expect(toHand([told, ask({ id: 'b' }), ask({ id: 'c', state: 'taken', app: 'Claude', heard: T })], T + 1000).map((a) => a.id)).toEqual(['b']);
+    expect(toHand([told], T + TOLD_MS)).toEqual([told]);
   });
   it('says what changed, or why it did not, in the words of the app that did it', () => {
     expect(lineOf(ask({ state: 'done', app: 'Claude', said: 'The sea at dusk' }))).toBe('The sea at dusk');
@@ -64,6 +70,11 @@ describe('shown to the maker of the work it was made from', () => {
 describe('handing it to an AI of theirs', () => {
   it('offers the apps they have connected and that are live, no other', () => {
     expect(handsOf([{ name: 'Claude', live: true }, { name: 'ChatGPT', live: false }]).map((a) => a.id)).toEqual(['claude']);
+  });
+  it('offers to send all of them to ChatGPT where it can hear of them, and not once an app does', () => {
+    const can = { name: 'ChatGPT', live: true, hears: 'can' as const };
+    expect(toHear([can])).toMatchObject({ app: { id: 'chatgpt' }, open: expect.stringMatching(/^https:\/\/chatgpt\.com\/\?q=.*ask\.created/) });
+    for (const apps of [[], [{ name: 'ChatGPT', live: true }], [{ ...can, live: false }], [{ ...can, name: 'Claude' }], [{ ...can, hears: 'on' as const }], [can, { name: 'Hermes', live: true, hears: 'on' as const }]]) expect(toHear(apps)).toBeNull();
   });
   it('opens that app with the ask written in, or copies it where its address takes none', () => {
     const [claude, grok] = handsOf([{ name: 'Claude', live: true }, { name: 'Grok', live: true }]);

@@ -229,12 +229,12 @@ export async function appMay(db: D1Database, person: string, app: string, need: 
 }
 
 /** The apps a person has connected, each name once (an app that registers again is the same app), whether it can still renew its access and is switched on, and what they allowed it (`may`; it always reads their tiffins). */
-export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean; may: Scope[] }[]> {
+export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean; may: Scope[]; /** What they say in tiffin reaches it as they say it (events.ts), or can: it has read that tiffin has events. */ hears?: 'on' | 'can' }[]> {
   const now = Date.now();
-  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.used_at IS NULL AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake, GROUP_CONCAT(CASE WHEN t.used_at IS NULL AND t.expires_at > ? THEN COALESCE(t.scope, 'tiffins') END, ' ') AS scope FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(now, now, person).all<{ name: string; live: number; awake: number; scope: string | null }>()).results;
+  const rows = (await db.prepare("SELECT a.name AS name, MAX(CASE WHEN t.kind = 'refresh' AND t.used_at IS NULL AND t.expires_at > ? THEN 1 ELSE 0 END) AS live, MIN(CASE WHEN p.app_id IS NULL THEN 1 ELSE 0 END) AS awake, GROUP_CONCAT(CASE WHEN t.used_at IS NULL AND t.expires_at > ? THEN COALESCE(t.scope, 'tiffins') END, ' ') AS scope, MAX(EXISTS (SELECT 1 FROM event_subs s WHERE s.person_id = t.person_id AND s.app_id = t.app_id AND s.missed = 0 AND (s.until IS NULL OR s.until > ?))) AS hears, MAX(EXISTS (SELECT 1 FROM app_steps e WHERE e.person_id = t.person_id AND e.app_id = t.app_id AND e.step = 'events')) AS can FROM app_tokens t JOIN apps a ON a.id = t.app_id LEFT JOIN app_paused p ON p.person_id = t.person_id AND p.app_id = t.app_id WHERE t.person_id = ? GROUP BY a.name ORDER BY a.name").bind(now, now, now, person).all<{ name: string; live: number; awake: number; scope: string | null; hears: number; can: number }>()).results;
   // Switched off, an app is no longer connected as far as the apps' dial is concerned; it is still `linked`, so its row in
   // AI apps stays, with its switch off, until the person disconnects it (Connections.tsx AppRow).
-  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1, may: SCOPES.filter((x) => holds(r.scope?.split(' ') ?? [], x)) }));
+  return rows.map((r) => ({ name: r.name, live: r.live === 1 && r.awake === 1, on: r.awake === 1, linked: r.live === 1, may: SCOPES.filter((x) => holds(r.scope?.split(' ') ?? [], x)), ...(r.live === 1 && r.awake === 1 && (r.hears || r.can) ? { hears: r.hears ? 'on' as const : 'can' as const } : {}) }));
 }
 
 /**
@@ -253,7 +253,7 @@ export async function switchApp(db: D1Database, person: string, name: string, ac
 export async function switchOne(db: D1Database, person: string, id: string, act: 'off' | 'on' | 'disconnect'): Promise<void> {
   if (act === 'on') await db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id).run();
   else if (act === 'off') await db.prepare('INSERT OR IGNORE INTO app_paused (person_id, app_id) VALUES (?, ?)').bind(person, id).run();
-  else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_steps WHERE person_id = ? AND app_id = ?').bind(person, id)]);
+  else await db.batch([db.prepare('DELETE FROM app_tokens WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_paused WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM app_steps WHERE person_id = ? AND app_id = ?').bind(person, id), db.prepare('DELETE FROM event_subs WHERE person_id = ? AND app_id = ?').bind(person, id)]);
 }
 
 /**

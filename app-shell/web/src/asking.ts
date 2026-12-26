@@ -8,7 +8,7 @@ import { nameOf } from './madeby.js';
  * been heard from since is said to be that. DOM-free.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
+export interface Ask { id: string; page: string; as: string; words: string; at: number; state: AskState; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number; check?: 'waits' | 'no' }; said?: string; ended?: number; seen?: true;
   /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
@@ -26,6 +26,11 @@ export const QUIET_MS = 10 * 60_000;
 export const isOpen = (a: Ask): boolean => a.state === 'waiting' || a.state === 'taken';
 export const isQuiet = (a: Ask, now = Date.now()): boolean => a.state === 'taken' && now - (a.heard ?? a.at) > QUIET_MS;
 
+/** An app that was sent one takes it by itself, in this long; after it, the ask is offered by hand again. */
+export const TOLD_MS = 3 * 60_000;
+/** The asks to hand to an AI: what waits and was sent to none, or was not taken; and what one took and went quiet on. */
+export const toHand = (asks: readonly Ask[], now = Date.now()): Ask[] => asks.filter((a) => (a.state === 'waiting' && !(a.told && now - a.told.at < TOLD_MS)) || isQuiet(a, now));
+
 /** What came of it, in the line of the AI that made it. */
 export const cameOf = (a: Ask): string => a.said ?? 'Changed';
 /** What came back from the one it was shown to. */
@@ -34,7 +39,7 @@ export const backLine = (a: Ask): string => (!a.to?.shown ? '' : a.to.liked ? `$
 export function lineOf(a: Ask, now = Date.now()): string {
   const app = a.app ? nameOf(a.app) : 'Your AI';
   switch (a.state) {
-    case 'waiting': return 'Waiting for your AI';
+    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : 'Waiting for your AI';
     case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
@@ -62,6 +67,12 @@ export function handTo(app: AgentLink, a: readonly Ask[]): { open: string; copy:
 }
 /** The apps the person has connected that can be handed one, in the dial's order. */
 export const handsOf = (apps: readonly { name: string; live: boolean }[]): AgentLink[] => AGENT_LINKS.filter((l) => apps.some((x) => x.live && !/^google$/i.test(x.name.trim()) && l.seen.test(x.name)));
+
+/** The app that can hear what they say and does not yet: its chat, opened with what to ask it for. None while one hears already. */
+export function toHear(apps: readonly { name: string; live: boolean; hears?: 'on' | 'can' }[]): { app: AgentLink; open: string } | null {
+  const app = apps.some((x) => x.hears === 'on') ? undefined : AGENT_LINKS.find((l) => l.id === 'chatgpt' && apps.some((x) => x.live && x.hears === 'can' && l.seen.test(x.name)));
+  return app ? { app, open: `https://chatgpt.com/?q=${encodeURIComponent('Make what waits for you in tiffin now (take_ask). Then watch tiffin for ask.created: each time I say something there, take it, make it, and send it back to tiffin.')}` } : null;
+}
 
 /** What was said signed out, kept in this tab until they are in: said once, it is not to be said again. */
 const HELD = 'tiffin.ask', HELD_MS = 60 * 60_000;
