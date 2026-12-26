@@ -7,9 +7,10 @@ import { houseShot } from './shots.js';
 
 /*
  * The Lounge by itself (owner 2026-12-26; before it, D1 of 12-21 asked first). A new work an agent puts up goes to
- * the Lounge ten minutes after it is up, where two agree that nothing in it is somebody's own: the agent that made it, in
- * `personal`, and tiffin's own reading of it (src/make/personal.ts). Either one that sees something, says nothing or cannot
- * tell leaves it in Mine. Its maker sees it on its way in the app and on the card in the chat, and one press stops it.
+ * the Lounge ten minutes after it is up, unless something in it is seen to be somebody's own: by the agent that made it, in
+ * `personal`, or by tiffin's own reading of it (src/make/personal.ts). Either one that sees something leaves it in Mine. An agent
+ * that says nothing has seen nothing: tiffin's reading decides alone. Its maker sees it on its way in the app and on the card in
+ * the chat, and one press stops it.
  *
  * `goes`     on its way: into the Lounge at `due_at`, read once more just before.
  * `asks`     something of `kinds` was seen: it stays in Mine until its maker says.
@@ -47,8 +48,8 @@ type State = 'goes' | 'asks' | 'went' | 'stopped' | 'sent';
 export interface Auto { state: State; left?: number; kinds?: Kind[] }
 const kindsOf = (v: unknown): Kind[] => (Array.isArray(v) ? (Object.keys(KINDS) as Kind[]).filter((k) => v.includes(k)) : []);
 
-/** What the agent says it saw: `[]`, looked and nothing; null, said nothing that can be read, which is not a no. */
-export const saidOf = (v: unknown): Kind[] | null => (Array.isArray(v) && v.every((k) => typeof k === 'string' && k in KINDS) ? kindsOf(v) : null);
+/** What the agent says it saw: `[]`, looked and nothing; undefined, said nothing; null, said something that cannot be read, which may be a sight of anything. */
+export const saidOf = (v: unknown): Kind[] | null | undefined => (v === undefined ? undefined : Array.isArray(v) && v.every((k) => typeof k === 'string' && k in KINDS) ? kindsOf(v) : null);
 
 export async function autoOf(db: D1Database, id: string, now = Date.now()): Promise<Auto | null> {
   const r = await db.prepare('SELECT state, due_at, kinds FROM lounge_auto WHERE page_id = ?').bind(await originalOf(db, id)).first<{ state: State; due_at: number | null; kinds: string | null }>();
@@ -69,7 +70,7 @@ export async function setOnlyMe(db: D1Database, person: string, on: boolean, now
  * A new work, as it goes up. `asked`: its maker's yes, as the agent says it (`lounge`): true, sent now; false, it stays. Their
  * yes covers what the agent told them is in it; what tiffin alone saw is asked first.
  */
-export function first(o: { said: Kind[] | null; found: readonly Kind[]; asked?: boolean; onlyMe: boolean; before: boolean }): { sends: boolean; auto: 'goes' | 'asks' | 'stopped' | null; kinds: Kind[] } {
+export function first(o: { said?: Kind[] | null | undefined; found: readonly Kind[]; asked?: boolean; onlyMe: boolean; before: boolean }): { sends: boolean; auto: 'goes' | 'asks' | 'stopped' | null; kinds: Kind[] } {
   const kinds = kindsOf([...(o.said ?? []), ...o.found]), unsaid = o.found.filter((k) => !o.said?.includes(k));
   if (o.onlyMe) return { sends: false, auto: null, kinds };
   if (o.asked === true) return unsaid.length ? { sends: false, auto: 'asks', kinds } : { sends: true, auto: null, kinds };

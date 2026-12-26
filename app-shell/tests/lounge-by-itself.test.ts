@@ -23,6 +23,13 @@ const post = (w: W, id: string, on: boolean) => w.timed(async () => (await w.web
 const mine = (w: W) => w.timed(async () => { const { pagesOf } = await import('../src/page/bundle.js'); return pagesOf(w.db, 'g_1', ''); }).then((r) => r.out);
 
 describe('a new work with nothing of somebody\'s own in it', () => {
+  it('goes there where the agent says nothing of it either, and the person is told how to stop it', async () => {
+    const w = place(), { id, says } = await put(w);
+    expect(says).toContain('lounge: in ten minutes, by itself');
+    expect(says).toContain('lounge false');
+    expect([state(w, id), isIn(w, id)]).toEqual(['goes', false]);
+    expect([await later(w, id), isIn(w, id)]).toEqual(['went', true]);
+  });
   it('goes to the Lounge after ten minutes, open to spin-offs, and no sooner', async () => {
     const w = place(), { id, says } = await put(w, { personal: [] });
     expect(says).toContain('lounge: in ten minutes, by itself');
@@ -81,7 +88,7 @@ describe('a work that may hold something of somebody\'s own', () => {
   it('stays in Mine, and its maker is asked by its kind, never in its words', async () => {
     const w = place(), { id, says } = await put(w, { personal: [], html: PRIVATE });
     expect(says).toContain('it may hold a phone number or an address to write to');
-    expect(says.split('Ask the person')[1]).not.toContain('010-2345');
+    expect(says.split('lounge: no')[1]).not.toContain('010-2345');
     expect([state(w, id), await later(w, id), isIn(w, id)]).toEqual(['asks', null, false]);
     expect((await mine(w))[0]).toMatchObject({ id, asks: ['contact'] });
     // Told to keep it, nobody is asked again; told to send it, it goes.
@@ -91,11 +98,18 @@ describe('a work that may hold something of somebody\'s own', () => {
     expect((await w.call('update_page', { id: two, lounge: true })).out.content[0]!.text).toContain('is in the Lounge');
     expect([state(w, two), isIn(w, two)]).toEqual(['sent', true]);
   });
-  it('is held by the agent\'s word alone, and by its silence', async () => {
-    const w = place(), a = await put(w, { personal: ['family'] }), b = await put(w, { title: 'Silent', html: html('Silent') }), c = await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] });
-    expect([state(w, a.id), state(w, b.id), state(w, c.id)]).toEqual(['asks', undefined, undefined]);
-    for (const x of [a, b, c]) { expect(await later(w, x.id)).toBeNull(); expect(isIn(w, x.id)).toBe(false); }
-    expect(b.says).toContain('lounge: no. It stays in their Mine, as the upload did not say');
+  it('is held by the agent\'s word alone, and by a word that cannot be read', async () => {
+    const w = place(), a = await put(w, { personal: ['family'] }), c = await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] });
+    expect([state(w, a.id), state(w, c.id)]).toEqual(['asks', undefined]);
+    for (const x of [a, c]) { expect(await later(w, x.id)).toBeNull(); expect(isIn(w, x.id)).toBe(false); }
+    expect(c.says).toContain('lounge: no. It stays in their Mine, as personal could not be read');
+    // The person is told where it is, and nothing waits for an answer of theirs.
+    expect(a.says).not.toMatch(/Ask the person/);
+  });
+  it('is held by tiffin\'s own reading where the agent says nothing', async () => {
+    const w = place(), a = await put(w, { html: PRIVATE });
+    expect([state(w, a.id), await later(w, a.id), isIn(w, a.id)]).toEqual(['asks', null, false]);
+    expect(a.says).toContain('it may hold a phone number or an address to write to');
   });
   it('a private one, one its maker keeps, and one with their yes', async () => {
     const w = place(), a = await put(w, { personal: [], private: true }), b = await put(w, { personal: [], title: 'Kept', html: html('Kept'), lounge: false }), c = await put(w, { personal: [], title: 'Sent', html: html('Sent'), lounge: true });
@@ -154,7 +168,7 @@ describe('the card in the chat', () => {
     expect((await w.timed(() => pageAction(w.env as never, 'someone', id, { lounge: true }, ''))).out).toBeNull();
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toEqual({ lounge: 'in', spins: true });
     // One that was never to go by itself has no such button.
-    const other = (await put(w, { title: 'Silent', html: html('Silent') })).id;
+    const other = (await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] })).id;
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', other, { lounge: true }, ''))).out).toBeNull();
     expect([isIn(w, other), cards(ORIGIN)[0]!.text.includes("tool('page_action', { page: of, lounge: to })")]).toEqual([false, true]);
   });
@@ -177,8 +191,8 @@ describe('a place where it is not on', () => {
   });
 });
 
-it('both have to see nothing', () => {
+it('neither may see anything, and silence is not a sight', () => {
   const at = { onlyMe: false, before: false };
-  expect(first({ ...at, said: [], found: [] }).auto).toBe('goes');
-  for (const [said, found] of [[null, []], [null, ['name']], [['name'], []], [[], ['name']]] as const) expect(first({ ...at, said: said && [...said], found }).auto).not.toBe('goes');
+  for (const said of [[], undefined]) expect(first({ ...at, said, found: [] }).auto).toBe('goes');
+  for (const [said, found] of [[null, []], [null, ['name']], [undefined, ['name']], [['name'], []], [[], ['name']]] as const) expect(first({ ...at, said: said && [...said], found }).auto).not.toBe('goes');
 });

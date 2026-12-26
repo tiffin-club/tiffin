@@ -44,6 +44,13 @@ describe('publish_page called without the page', () => {
     for (const m of w.sent.splice(0)) await runDrop(w.r2, m, finishWith(w.env));
     expect(w.raw.prepare('SELECT p.title, t.subject, p.made_app FROM pages p JOIN tracks t ON t.id = p.track_id').all()).toEqual([{ title: 'The bow', subject: 'Taegeuk', made_app: 'c_1' }]);
   });
+  it('keeps what the agent said is somebody\'s own, and not its word that there is none, as it has not seen the file', async () => {
+    const w = await world(), then = async (args: object): Promise<unknown> => {
+      const id = (await w.publish({ title: 'The bow', subject: 'Taegeuk', ...args })).content[0]!.text.match(/up_\w+/)![0], k = [...w.kept.keys()].find((x) => x.endsWith(`${id}/meta.json`))!;
+      return (JSON.parse(new TextDecoder().decode(w.kept.get(k))) as { then: { args: { personal?: unknown } } }).then.args.personal;
+    };
+    expect([await then({ personal: ['family'] }), await then({ personal: [] }), await then({}), await then({ personal: 'a face' })]).toEqual([['family'], undefined, undefined, 'a face']);
+  });
   it('starts nothing where the call lacks what it always needs, and says what', async () => {
     const w = await world(), r = await w.publish({ title: 'The bow' });
     expect(r.isError).toBe(true);

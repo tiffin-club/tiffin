@@ -367,8 +367,8 @@ _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
 The shelf of pages open to anyone. A page is there because its owner sent it, or, on staging, by itself: a new work an agent
-put up goes there after ten minutes where the agent and tiffin both saw nothing in it of somebody's own, and one press before
-that keeps it in Mine (`src/page/byitself.ts`). One that may hold a name, a face, an address, family, health, money or a
+put up goes there after ten minutes unless the agent or tiffin saw something in it of somebody's own, and one press before
+that keeps it in Mine (`src/page/byitself.ts`). An agent that says nothing has seen nothing: tiffin's own reading decides. One that may hold a name, a face, an address, family, health, money or a
 company's matters stays in Mine, and says so on its rail. One press sends a work as its owner sees it, a change still
 waiting for them kept with it, and nothing is asked (`web/src/lounge-send.ts`). Its owner moves it back to Mine, or deletes it, from its ⋯ in the
 Lounge itself; one taken back never goes there by itself again. In Settings they keep all their new works in Mine at once.
