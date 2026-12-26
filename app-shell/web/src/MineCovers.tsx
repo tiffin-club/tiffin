@@ -1,6 +1,8 @@
 import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Cover, PageInfo } from './api.js';
-import { boardsIn, cardOf, inOrder, kinOf, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
+import type { Cover, PageInfo, Pile } from './api.js';
+import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
+import { type Ask, isOpen, isQuiet } from './asking.js';
+import { nameOf } from './madeby.js';
 import { type BoardCards, Boards } from './Boards.js';
 import { copySoon } from './copy-soon.js';
 import { dayName } from './dates.js';
@@ -16,7 +18,8 @@ import { usePlaying } from './Preview.js';
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
  * screen that never scrolls down. Their own agent groups them (group_tiffins, owner 12-25): then Mine is those groups, each a
  * board of its covers, what came last on the first (Boards.tsx). Nothing here is sorted by hand. Until it is grouped it is one
- * wall of cards of one size, by upload, latest first (owner 12-23), and the line to ask an agent with is one tap away.
+ * wall of cards of one size, what moved last first, each with what belongs to it lying behind it (shelves.ts laidWall, owner 12-26), and the line
+ * to ask an agent with is one tap away. The AI that is on one, or that one waits for, stands by its name.
  * What a tap does is what the card shows (owner 12-22: "안 보이는 것들이 너무 많아 … 구분이 좀 이상해"; 40 works stood behind
  * one picture that played one of them): one picture plays it; several pictures are a tiffin of several, and a tap lays all of
  * its chapters out in Mine's place. Of a tiffin begun the picture is the one chapter left off, so it plays; the name under it lays
@@ -29,9 +32,11 @@ import { usePlaying } from './Preview.js';
  */
 const ASK = 'Group my tiffins on tiffin for me: read them all with my_tiffins, decide yourself which belong together, and put every one in a group with group_tiffins.';
 const COPIED_MS = 2400;
+/** The most that lie behind one picture on the wall: each keeps a finger's width. */
+const BEHIND = 3;
 
-export function MineCovers({ covers, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
-  covers: Cover[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
+export function MineCovers({ covers, asks, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
+  covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
   /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
@@ -62,6 +67,13 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
   const works = useMemo(() => everyWork([...[...covers].sort((a, b) => b.latest - a.latest).flatMap((c) => [...(lineOfCover(c) ?? [pageOfCover(c)])].reverse()) as PageInfo[], ...received], lounge, new Set(covers.filter((c) => c.own).map((c) => c.tr))), [covers, received, lounge]);
   const hits = useMemo(() => (asked === null ? [] : found(works, asked)), [works, asked]);
   useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
+  /** The AI at a tiffin of theirs, or the one it waits for. */
+  const aiOn = (c: Cover): Pick<Card, 'ai'> => {
+    const ids = new Set([c.id, ...(c.line ?? []).map((p) => p.id)]), a = asks.find((x) => isOpen(x) && (ids.has(x.page) || ids.has(x.as))), name = a && (a.app ?? a.told?.app ?? a.for);
+    return name ? { ai: { name: nameOf(name), has: a.state === 'waiting' ? 'asked' : isQuiet(a) ? 'quiet' : 'on' } } : {};
+  };
+  /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
+  const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.yours ? 'Not kept yet' : c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
     : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => onLine(pageOfCover(c), from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
@@ -80,13 +92,20 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
     const ro = new ResizeObserver(read);
     ro.observe(floor); return () => ro.disconnect();
   }, [floor]);
-  const wall = room.w ? wallOf(room.w - 24, room.h, covers.length + given.length) : null, holds = wall?.holds ?? 0;
-  /** Mine's tiffins in the order they stand in, for those around the one laid out too. */
-  const all = useMemo(() => inOrder(shelves, holds), [shelves, holds]);
+  const deep = (c: Cover | null): boolean => c !== null && behindOf(c).length > 0;
+  const wall = room.w ? wallOf(room.w - 24, room.h, covers.reduce((n, c) => n + (deep(c) ? 2 : 1), given.length)) : null;
+  /** Mine's tiffins as the wall has them, Received (null) behind the last of those begun and on the wall whatever it holds: how many works that is comes of which they are. */
+  const { put, rest } = useMemo(() => {
+    const lay = (seats: number): ReturnType<typeof laidWall<Cover | null>> => {
+      const line: (Cover | null)[] = inOrder(shelves, seats); if (given[0]) line.splice(Math.min(shelves.recent.length + shelves.going.length, Math.max(0, seats - 1)), 0, null);
+      return laidWall(line, deep, wall?.cols ?? 1, wall?.rows ?? 0);
+    };
+    return lay(lay(wall?.holds ?? 0).put.length);
+  }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
   const begun = (c: Cover): boolean => c.seen > 0 && c.seen < c.count;
-  // Received stands behind the last of those begun, and on the wall whatever it holds.
-  const show = (c: Cover): Card => (begun(c) ? going(c) : card(c)), list = all.map(show), after = Math.min(shelves.recent.length + shelves.going.length, Math.max(0, holds - 1));
-  list.splice(after, 0, ...given);
+  const show = (c: Cover): Card => ({ ...(begun(c) ? going(c) : card(c)), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
+  /** The same with what lies behind it beside it: its picture plays, and those behind it and its name open all of it. */
+  const wide = (c: Cover): Card => ({ ...show(c), wide: true, behind: behindOf(c), faces: [faceOf(c, c.lined ? c.subject : c.title)], page: pageOfCover(c), go: () => onCover(c), all: c.lined ? (from) => onLine(pageOfCover(c), from) : () => setLaid(c.tr) });
   const more = list.length > holds || groups.length > 0;
   // A group's pictures are those the first board does not show already, where enough are left; all of them stand in it opened.
   const fresh = new Set(groups[0]?.covers), front = (g: (typeof groups)[number]): Cover[] => { const rest = g === groups[0] ? [] : g.covers.filter((c) => !fresh.has(c)); return rest.length > 2 ? rest : g.covers; };
@@ -138,7 +157,7 @@ export function MineCovers({ covers, received, lounge, looked, stage, playing, s
       {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
       {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
         : wall && <section className="mshelf" aria-label="Mine" style={{ gridTemplateColumns: `repeat(${wall.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${wall.rows}, minmax(0, ${cardOf(room.w - 24, wall.cols, WALL_UNDER)}px))` }}>
-          {list.slice(0, holds).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
+          {put.map(({ c, wide: w }) => (c ? w ? wide(c) : show(c) : given[0]!)).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
         </section>}
     </div> : <>{asked === null && empty}{find}{!over && upload}</>}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}

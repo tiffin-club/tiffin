@@ -457,15 +457,18 @@ A card shows what a tap on it does: one picture plays that chapter; several are 
 all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
 looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
 A tiffin whose pages are all one line (Spin-off: made from each other, or one page changed) is one work, not several: its card is the
-latest, standing on the others of its line where there are any, and plays it; its name plays it with the line under it, and so do the cards on the rail as it plays.
+latest, with the others of its line and the page as it was before lying behind it, and plays it; those and its name play it with the line under it, and so do the cards on the rail as it plays.
 A page of it made from nothing makes it a tiffin of several again (`src/page/chapters.ts` `lined`).
 It is one screen that never scrolls down, and nothing on it stands over the rest: no lead, no large first card (owner 2026-12-25).
 Where the person's agent has grouped their tiffins, Mine is its **boards**, all of one size: **New** (the latest upload day's, five at the
 least), then every **Group** in the agent's order, then **Other**, what stands in none. A board shows its latest covers side by side; a
 cover does what it does anywhere, the board's name opens it whole. More boards than the screen holds are a page beside
 (`web/src/shelves.ts` `boardsIn`, `boardsOf`, `web/src/Boards.tsx`).
-Not grouped, it is one wall of cards of one size, each with its day under its name (`wallOf`, `inOrder`): the latest upload day's, those
-begun, Received, every other one. **All** opens every one, a page at a time. **Ask my agent to group**, there while a tiffin of
+Not grouped, it is one wall of pictures of one size, each with its day under its name (`wallOf`, `inOrder`): the latest day's, those
+begun, Received, every other one. A tiffin's day is when it last moved: a page of it sent or changed, or something said to one that waits
+for an AI. What belongs together lies together (`laidWall`): a work with its versions, a tiffin with its chapters, takes two places, its
+picture first and up to three more out from behind it, each a way to all of it; anything else takes one. While an AI of theirs is on a
+work, or it waits for one, that AI's mark stands in the day's place. **All** opens every one, a page at a time. **Ask my agent to group**, there while a tiffin of
 theirs stands in no group, copies the line to give their agent; tiffin sorts nothing by itself, and there is no sorting by hand.
 With a mouse a card plays its page once it rests there, over its own picture, small, silent and out of reach of a press, one at a time
 (`web/src/plays.ts`); none for a person who asked for less motion or less data.

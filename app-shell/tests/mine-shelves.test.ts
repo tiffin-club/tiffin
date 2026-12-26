@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { aroundOf, BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, cutOf, dotsOf, gridOf, inOrder, kinOf, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
+import { aroundOf, BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, cutOf, dotsOf, gridOf, inOrder, kinOf, laidWall, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -43,7 +43,7 @@ describe('Mine by upload day', () => {
   });
   it('says each one\'s day under its name, or that a change of it is not kept yet, and no day or shelf over a card', () => {
     expect(read('MineCovers.tsx').match(/day: c\.yours \? 'Not kept yet' : (c\.spun \? `Spin-off · \$\{dayName\(c\.latest\)\}` : )?dayName\(c\.latest\)/g)).toHaveLength(2);
-    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name"><Named t=\{c\.name\} \/><\/span>\{c\.day && <span className="cover-day">\{c\.day\}<\/span>\}/);
+    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name"><Named t=\{c\.name\} \/><\/span>\{c\.ai && [^\n]*\{\(c\.ai \|\| c\.day\) && <span className="cover-day">\{c\.ai \? AT\[c\.ai\.has\] : c\.day\}<\/span>\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/<h2/);
   });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
@@ -62,7 +62,7 @@ describe('Mine by upload day', () => {
 describe('more than the wall holds', () => {
   it('opens as every one of them, by a button that is there only then', () => {
     const tsx = both();
-    expect(tsx).toMatch(/list\.slice\(0, holds\)/);
+    expect(tsx).toMatch(/\{put\.map\(\(\{ c, wide: w \}\) => \(c \? w \? wide\(c\) : show\(c\) : given\[0\]!\)\)/);
     expect(tsx).toMatch(/const more = list\.length > holds \|\| groups\.length > 0;/);
     expect(tsx).toMatch(/\{more && <button className="mshelf-more tap" type="button" aria-label=\{`All \$\{list\.length\}`\}/);
   });
@@ -166,6 +166,22 @@ describe('Mine not grouped is one wall that fills the screen', () => {
     }
     expect(wallOf(366, 720, 239)).toEqual({ cols: 3, rows: 3, holds: 9 });
     expect(read('styles.css')).not.toMatch(/\.mshelf[^{]*:first-child \{ grid-area/);
+  });
+  // Owner 12-26: what belongs together lies together, apart from what does not.
+  it('a work with others behind it takes two places, so what belongs together lies together, and every line is full', () => {
+    const lay = (s: string, cols: number, rows: number): string => { const { put, rest } = laidWall([...s], (c) => c === c.toUpperCase(), cols, rows); return put.map((x) => (x.wide ? x.c + x.c : x.c)).join('') + '|' + rest.join(''); };
+    expect(lay('Aab', 3, 1)).toBe('AAa|b'); expect(lay('aBcD', 3, 2)).toBe('aBBcDD|');
+    // One place left: the next that takes one comes on, and no other changes its turn.
+    expect(lay('abCdE', 3, 2)).toBe('abdCCE|');
+    // None does, or none near: it stands there as one card on the others.
+    expect(lay('ABC', 3, 1)).toBe('AAB|C'); expect(lay('ABCDEFGHk', 3, 1)).toBe('AAB|CDEFGHk');
+    for (const cols of [2, 3, 6]) for (const s of ['aAbBcCdDeEfF', 'ABCDEFGHIJKL', 'abcdefghijkl']) { const on = lay(s, cols, 2).split('|')[0]!; expect(on.length, `${s} at ${cols}`).toBe(2 * cols); }
+    expect(lay('Ab', 3, 3)).toBe('AAb|'); expect(lay('', 3, 3)).toBe('|');
+  });
+  it('its picture plays, and what lies behind it opens all of it: its line, or its chapters laid out; each behind it keeps a finger\'s width', () => {
+    const tsx = read('MineCovers.tsx'), css = read('styles.css');
+    expect(tsx).toMatch(/const wide = [^\n]*page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: c\.lined \? \(from\) => onLine\(pageOfCover\(c\), from\) : \(\) => setLaid\(c\.tr\) \}\);/);
+    expect(tsx).toMatch(/const BEHIND = 3;/); expect(css).toMatch(/\.cover\[data-wide\] \{ --w: calc\(50% - 6px\);[^}]*grid-column: span 2; \}/);
   });
   it('stands few tiffins larger, all of them there', () => {
     for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) expect(wallOf(w, h, n).holds, `${n} on ${w}x${h}`).toBeGreaterThanOrEqual(n);

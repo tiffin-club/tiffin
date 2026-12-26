@@ -2,6 +2,7 @@ import { type CSSProperties, type JSX, type PointerEvent, type ReactNode, type R
 import { chaptersOf, type PageInfo, type Pile, type Sheet } from './api.js';
 import { AROUND_UNDER, aroundOf, cardOf, cutOf, dotsOf, gridOf, WALL_UNDER } from './shelves.js';
 import { faceOf } from './badge.js';
+import { Face as AiFace } from './AskTalk.js';
 import { backCloses } from './opener.js';
 import { Back, Find } from './icons.js';
 import { under } from './Pile.js';
@@ -26,6 +27,10 @@ export type Card = {
   all?: (from: DOMRect) => void;
   /** What that opens is its line; the other works in it, whose pictures come out from under this one. */
   lined?: true; pile?: Pile;
+  /** What is behind it, the nearest first, where it has room to lie beside it (`wide`): its versions, the works made from it, its other chapters. */
+  behind?: Pile['of']; wide?: boolean;
+  /** The AI something said to it waits for, or that is on it. */
+  ai?: { name: string; has: 'asked' | 'on' | 'quiet' };
   /** The page its one picture is of: what plays there, while it does (Preview.tsx). */
   page?: PageInfo;
   /** A chapter laid out: not looked at yet, or the one left off. */
@@ -35,18 +40,25 @@ export type Card = {
 export const Picture = ({ c: { faces, page }, plays }: { c: Card; plays?: boolean }): JSX.Element => faces.length === 1
   ? <i className="cover-face" style={faces[0]!.look}>{faces[0]!.title && <b className="face-title" aria-hidden="true">{faces[0]!.title}</b>}{plays && page && <Preview key={page.id} p={page} />}</i>
   : <i className="cover-face cover-many" data-n={faces.length}>{faces.map((f, i) => <i key={i} style={f.look}>{f.title && <b className="face-title" aria-hidden="true">{f.title}</b>}</i>)}</i>;
-const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name"><Named t={c.name} /></span>{c.day && <span className="cover-day">{c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
+const AT = { asked: 'Waiting', on: 'On it', quiet: 'No word' } as const;
+const Tag = ({ c }: { c: Card }): JSX.Element => <span className="cover-tag">{c.unseen && <i className="cover-new" />}<span className="cover-name"><Named t={c.name} /></span>{c.ai && <i className="ask-mark cover-ai" data-has={c.ai.has} aria-hidden="true"><AiFace app={c.ai.name} /></i>}{(c.ai || c.day) && <span className="cover-day">{c.ai ? AT[c.ai.has] : c.day}</span>}{c.count && <span className="cover-n">{c.count}</span>}{c.all && <Chevron />}</span>;
 
 export const mouse = (c: Card, r?: Rests): object => (r && c.page ? { onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') r.over(c.key); }, onPointerLeave: r.out } : {});
 /** Where a mouse on a card is told of, and what its page does in it (plays.ts). */
 export type Rests = { plays: boolean; over: (key: string) => void; out: () => void };
 
+/** A card's button in words, with the AI that is on it. */
+const said = (c: Card, label: string): string => (c.ai ? `${label}, ${c.ai.name}: ${AT[c.ai.has]}` : label);
+
+/** What lies behind a card, out at its side, each a picture or its colour. */
+const Behind = ({ of }: { of: Pile['of'] }): JSX.Element => <span className="cover-behind" aria-hidden="true" style={{ '--n': of.length } as CSSProperties}>{of.map((f, i) => <i key={i} style={{ '--k': i } as CSSProperties}><i style={faceOf(f, '').look} /></i>)}</span>;
+
 export const Face = ({ c, rests }: { c: Card; rests?: Rests }): JSX.Element => c.all
-  ? <div className="cover" data-pile={c.pile && Math.min(c.pile.of.length, 2)} style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''} {...mouse(c, rests)}>
+  ? <div className="cover" data-wide={c.wide ? '' : undefined} data-pile={c.wide ? undefined : c.pile && Math.min(c.pile.of.length, 2)} style={c.far === undefined ? undefined : { '--far': c.far } as CSSProperties} data-far={c.far === undefined ? undefined : ''} {...mouse(c, rests)}>
     <button className="cover-play tap" data-key={c.key} type="button" aria-label={c.label} onClick={c.go}><Picture c={c} plays={rests?.plays} /></button>
-    <button className="cover-all tap" type="button" aria-label={`${c.name}, ${c.lined ? 'its versions' : 'every chapter'}`} onClick={(e) => c.all!(e.currentTarget.previousElementSibling!.getBoundingClientRect())}>{c.pile && <span className="work-pile" aria-hidden="true">{under(c.pile)}</span>}<Tag c={c} /></button>
+    <button className="cover-all tap" type="button" aria-label={said(c, `${c.name}, ${c.lined ? 'its versions' : 'every chapter'}`)} onClick={(e) => c.all!(e.currentTarget.previousElementSibling!.getBoundingClientRect())}>{c.wide ? <Behind of={c.behind!} /> : c.pile && <span className="work-pile" aria-hidden="true">{under(c.pile)}</span>}<Tag c={c} /></button>
   </div>
-  : <button className="cover tap" data-key={c.key} type="button" aria-label={c.label} aria-current={c.on ? 'true' : undefined} onClick={c.go} {...mouse(c, rests)}><Picture c={c} plays={rests?.plays} /><Tag c={c} /></button>;
+  : <button className="cover tap" data-key={c.key} type="button" aria-label={said(c, c.label)} aria-current={c.on ? 'true' : undefined} onClick={c.go} {...mouse(c, rests)}><Picture c={c} plays={rests?.plays} /><Tag c={c} /></button>;
 
 /** The tiffins of Mine around the one laid out: how many there are, and the `k` nearest it. */
 export type Beside = { n: number; of: (k: number) => Card[] };

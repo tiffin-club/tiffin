@@ -1665,6 +1665,20 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* One wall of cards that fills the screen (shelves.ts wallOf), all of one size. */
 .mshelf { height: 100%; display: grid; align-content: start; gap: 12px; }
 .mshelf > .cover { min-width: 0; }
+/* One with others behind it takes two places (shelves.ts laidWall): its picture at the size of any other, and they come out from under it at its side,
+   each by its own right edge. They and its name are one button. 62 px: its name's, and the air over it. */
+.cover[data-wide] { --w: calc(50% - 6px); position: relative; display: block; grid-column: span 2; }
+.cover[data-wide] .cover-play { position: absolute; z-index: 1; inset: 0 auto 62px 0; width: var(--w); }
+.cover[data-wide] .cover-play .cover-face { box-shadow: 0 0 0 1px var(--deep); }
+.cover[data-wide] .cover-all { position: absolute; z-index: 0; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.cover[data-wide] .cover-all::after { content: none; }
+.cover[data-wide][data-far] .cover-all::before { inset: auto auto 57px 4px; width: calc(var(--w) - 8px); }
+.cover-behind { position: absolute; inset: 0 0 62px var(--w); }
+.cover-behind > i { position: absolute; z-index: calc(var(--n) - var(--k)); top: 0; bottom: 0; left: calc(var(--k) * 100% / var(--n) - 14px); width: calc(100% / var(--n) + 14px); overflow: hidden; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--deep); transition: transform 200ms var(--ease); }
+.cover-behind > i > i { position: absolute; top: 0; right: 0; bottom: 0; width: 50cqi; min-width: 100%; background-color: var(--deep); background-size: cover; background-position: center top; }
+.cover-all:active .cover-behind > i { transform: translateX(calc((var(--k) + 1) * -3px)); }
+@media (hover: hover) { .cover-all:hover .cover-behind > i { transform: translateX(calc((var(--k) + 1) * -3px)); } }
+@media (prefers-reduced-motion: reduce) { .cover-all .cover-behind > i { transition: none; transform: none !important; } }
 /* The boards (Boards.tsx, shelves.ts boardsOf, tilesOf): each one object, rounded as a whole, its pictures a hair apart. */
 .mboards { height: 100%; display: flex; flex-direction: column; }
 .mboards-pages { flex: 1; min-height: 0; display: flex; margin: 0 -12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
@@ -1757,6 +1771,11 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-tag { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 0 4px; }
 .cover-name { flex: 1; min-width: 0; font-size: var(--fs-3); line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cover-day { flex: none; font-size: var(--fs-1); line-height: 18px; font-weight: 500; color: var(--t2); }
+/* The AI that is on it, or that it waits for, in its day's place, with the mark it has over the work (.ask-mark). */
+.cover-ai { align-self: center; width: 16px; height: 18px; display: grid; place-items: center; color: var(--t1); }
+.cover-ai .ask-face { width: 16px; height: 16px; font-size: var(--fs-1); }
+.cover-ai .ask-face svg { width: 14px; height: 14px; }
+.cover-ai::after { top: -1px !important; }
 .cover-n { flex: none; font-size: var(--fs-2); line-height: 18px; font-weight: 500; color: var(--t2); font-variant-numeric: tabular-nums; }
 /* A tiffin of several: its latest chapters, each its own picture (a fourth of the card, or a half), so it reads as a set. */
 .cover-many { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: none; box-shadow: none; }

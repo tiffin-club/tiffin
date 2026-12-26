@@ -103,6 +103,20 @@ describe('Mine\'s tiffins', () => {
   });
 });
 
+describe('a tiffin moves', () => {
+  it('to when a page of it was last sent or changed, or something was said to it; and comes with the page as it was before', async () => {
+    const w = await world(), one = await publish(w, { subject: 'Tides', title: 'One' }), who = (w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(one.id) as { made_by: string }).made_by;
+    await publish(w, { subject: 'Rain', title: 'Rain' }); w.raw.prepare("UPDATE pages SET made_at = CASE id WHEN ? THEN 100 ELSE 200 END").run(one.id); w.raw.prepare('UPDATE page_versions SET at = 50').run();
+    const mine = async () => await mineTiffins(w.env.DB, who), of = async (s: string) => (await mine()).find((t) => t.subject === s)!;
+    expect([(await of('Tides')).latest, (await of('Rain')).latest]).toEqual([100, 200]); expect((await of('Tides')).was).toBeUndefined();
+    for (const [n, by] of [[2, 'person'], [3, 'app:Claude'], [4, 'tiffin']] as const) w.raw.prepare("INSERT INTO page_versions (page_id, version, title, color, html_sha, files, by, via, at, shot) SELECT page_id, ?, title, '#101010', html_sha, files, ?, via, ?, ? FROM page_versions WHERE page_id = ? AND version = 1").run(n, by, n * 1000, n === 3 ? 'x' : null, one.id);
+    // What tiffin mended by itself is no move of theirs.
+    expect(await of('Tides')).toMatchObject({ latest: 3000, lined: true, count: 1, was: [{ cover: `/api/pages/${one.id}/versions/3/picture` }, { color: '#101010' }, {}] });
+    w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state) VALUES ('ak_1', ?, ?, ?, 0, 1, 'Snow', 9000, 'waiting')").run(who, one.id, one.id);
+    expect((await of('Tides')).latest).toBe(9000); w.raw.prepare("UPDATE asks SET state = 'stopped'").run(); expect((await of('Tides')).latest).toBe(3000);
+  });
+});
+
 describe('a tiffin of several in Mine', () => {
   const four = async () => {
     const w = await world(), ids: string[] = [];
@@ -157,7 +171,7 @@ describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
   it('Mine is the person\'s tiffins as covers on one screen; one chapter plays on a tap, several are laid out in Mine', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} received=\{receivedAll\} lounge=\{lounge\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} clear=\{[^}]+\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
+    expect(app).toMatch(/<MineCovers covers=\{covers\} asks=\{told\.list\} received=\{receivedAll\} lounge=\{lounge\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} clear=\{[^}]+\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
     expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
   });
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {
