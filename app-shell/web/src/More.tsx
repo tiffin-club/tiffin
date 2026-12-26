@@ -122,9 +122,9 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onLine }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onPast, onLine }: {
   /** Plays it with its line laid under it. */ onLine: () => void;
-  /** In Focus: the line to say what to change in it. */ onAsk?: () => void;
+  /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
   /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
@@ -183,7 +183,8 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         <DetailsView d={details} cat={categoryName(page.feat?.cat)} line={line} onLine={onLine} onAllowRemix={own ? allow : undefined} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
-      {onAsk && <div className="rows"><AskRow onAsk={onAsk} /></div>}
+      {(onAsk || onPast) && <div className="rows">{onAsk && <AskRow onAsk={onAsk} />}
+        {onPast && <button className="row tap" type="button" onClick={onPast}><span className="row-mark"><Bubble size={20} /></span>What you said</button>}</div>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}

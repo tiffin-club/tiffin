@@ -404,7 +404,9 @@ page it comes to a change of that page; of someone else's, to a spin-off, which 
 asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
 quiet. Said to none, it is whichever comes for it. It is said on one line over the work, which
-plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark or write "@" and its name. While it waits, it names the AI it was said to, or those the person has
+plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark or write "@" and its name.
+Written or **spoken** (web/src/hearing.ts): spoken, the words stand in the line as they are heard and go once the person has gone quiet, and a press on them makes
+them theirs to write on. While it waits, it names the AI it was said to, or those the person has
 connected, the one that called last first: whose turn it is, and no claim that any of them is on it. Others who play the work see who is at it, and with which AI, never the words.
 An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One with no address to
 be called at **waits** instead: `take_ask` with `wait` gives it a command that runs in the background of its session and ends

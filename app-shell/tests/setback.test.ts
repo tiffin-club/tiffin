@@ -88,6 +88,12 @@ describe('the one line at the foot', () => {
     expect(await bar({}, { wide: true })).toMatch(/<span>Change it with Claude<\/span>/);
     expect(await bar({}, { wide: true, own: false })).toMatch(/<span>Your spin-off, with Claude<\/span>/);
   });
+  it('ends in a microphone where the work is set back and this place can hear, and nowhere else', async () => {
+    const onSpeak = (): void => undefined;
+    expect(await bar({}, { wide: true, onSpeak })).toMatch(/<\/button><button class="ask-way tap" type="button" aria-label="Speak">/);
+    for (const more of [{ wide: true }, { onSpeak }]) expect(await bar({}, more)).not.toMatch(/Speak/);
+    expect(await bar({ mine: [ask({ for: 'Claude' })] }, { wide: true, onSpeak })).not.toMatch(/Speak/);
+  });
   it('is one line whatever has been said: how it stands and the one thing to do, named in full to who does not see it', async () => {
     const waits = await bar({ mine: [ask({ for: 'Claude' })] });
     expect(waits.match(/class="ask-bar"/g)).toHaveLength(1);

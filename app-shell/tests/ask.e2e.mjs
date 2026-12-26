@@ -80,7 +80,7 @@ try {
   await until(() => ana.app.evaluate(() => !document.querySelector('.ask-keep')), 'nothing left to keep'); check((await ana.stage()).name === 'Paper boats at dusk', 'kept, it is up for everyone, and plays on where she is'); await ana.shot('7-kept');
   // One her AI sends by itself, from its own chat, comes in where she is watching too; undone, it leaves the page she kept.
   await ana.ai('update_page', { id: boats, html: work('Paper boats, far out', '#2B4A6F', '#FFF1DC'), change_description: 'Farther out' });
-  await until(async () => (await ana.stage())?.name === 'Paper boats, far out', 'what her AI sent by itself', 25_000); check(await ana.says() === 'Farther out' && await others() === 'Paper boats at dusk', 'a change nobody asked for waits for her word as well'); await ana.shot('7-unasked');
+  await until(async () => (await ana.stage())?.name === 'Paper boats, far out', 'what her AI sent by itself', 25_000); await until(async () => await ana.says() === 'Farther out', 'the stage saying what it sent'); check(await others() === 'Paper boats at dusk', 'a change nobody asked for waits for her word as well'); await ana.shot('7-unasked');
   await ana.press(); await ana.line.waitFor(); await ana.shot('7-unasked-open'); await ana.over.getByRole('button', { name: 'Undo the change' }).click(); await until(async () => (await ana.stage())?.name === 'Paper boats at dusk', 'the page she kept'); check(true, 'and undone, from the line itself, it is as she kept it'); await ana.over.waitFor({ state: 'detached' });
 
   // ---- One work, two people at once: his, open to spin-offs.

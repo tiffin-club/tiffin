@@ -21,7 +21,7 @@ export async function two(port) {
   const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
   const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
   // PW_CHROME names a Chromium binary where the cached one does not match the installed Playwright (a sandbox, a CI image).
-  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) }), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
   try {
   await up();
   const person = async (name, o) => {
@@ -54,7 +54,7 @@ export async function two(port) {
     /** To the line, and in it to one of their AIs by its name, where it is another. */
     const open = async (to) => { await until(() => foot(() => true), 'the way to say something'); await press(); await line.waitFor({ timeout: 6000 }); const other = to && over.locator(`.ai[title="${to}"]`); if (other && await other.count()) await other.click(); };
     /** What was said to the work and what came of it. */
-    const past = async () => { await open(); await line.fill(''); await over.getByRole('button', { name: 'What was said before' }).click(); await app.locator('.st-talk').waitFor(); };
+    const past = async () => { await back(); await app.locator('.app[data-back] .rail').getByRole('button', { name: 'More' }).click(); await app.getByRole('button', { name: 'What you said' }).click(); await app.locator('.st-talk').waitFor(); };
     /** The work set back, with what is the app's around it; and the screen given to it again. */
     const back = async () => { if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click({ timeout: 6000 }); await app.locator('.app[data-back] .rail').waitFor({ timeout: 4000 }); await app.waitForTimeout(500); };
     const whole = async () => { if (await app.locator('.back-to').count()) await app.locator('.back-to').click(); await app.waitForTimeout(500); };
