@@ -15,6 +15,10 @@
  *   - the clip stops when the page leaves the stage or the screen, and starts again when it comes back.
  *   - sound is on from the person's first tap in the page (owner 12-23: "소리가 디폴트로 좀 켜져 있어야 되는데"): a context
  *     made without a tap, and never yet running, is resumed by it. One the page has suspended itself stays as it put it.
+ *   - so is its own <audio> or <video> that a browser refused before a touch (owner 12-26: voice and background sound are on
+ *     by default): one that says autoplay, or that its script asked to play. The page's own handlers of that tap go first, so
+ *     a switch it has still switches. One it muted or paused stays so, and of the short ones asked for before the tap only
+ *     the last begins, never all at once.
  * The clip is never in the document, so the bridge's time (a playing <video>/<audio>) never counts it.
  */
 
@@ -34,6 +38,13 @@ function wake(){if(w.document.hidden||w.tiffinOnStage===false)return;for(var i=0
 function keep(c,r){if(typeof r!=="function")return;if(!made.length)for(var i=0;i<keys.length;i++)w.addEventListener(keys[i],wake,true);made.push([c,r]);seen(c);if(c.addEventListener)c.addEventListener("statechange",function(){seen(c);});}
 function wrap(C){if(typeof C!=="function")return C;var r=C.prototype.resume,q=C.prototype.suspend;var S=class extends C{constructor(){super(...arguments);heard();keep(this,r);}};try{Object.defineProperty(S,"name",{value:C.name});}catch(e){}if(typeof r==="function")C.prototype.resume=function(){this.tiffinHeld=false;heard();return r.apply(this,arguments);};if(typeof q==="function")C.prototype.suspend=function(){seen(this);this.tiffinHeld=true;return q.apply(this,arguments);};return S;}
 var A=w.AudioContext,K=w.webkitAudioContext,SA=wrap(A);if(A)w.AudioContext=SA;if(K)w.webkitAudioContext=K===A?SA:wrap(K);
+var M=w.HTMLMediaElement&&w.HTMLMediaElement.prototype,late=[],due=0;
+function drop(m){late=late.filter(function(x){return x!==m;});}
+function songs(){if(w.document.hidden||w.tiffinOnStage===false)return;var all=late;late=[];w.document.querySelectorAll("audio[autoplay],video[autoplay]").forEach(function(m){if(!m.tiffinHeld&&!m.played.length&&all.indexOf(m)<0)all.push(m);});all.forEach(function(m){if(m.paused&&!m.muted)m.play().catch(function(){});});}
+if(M){var MP=M.play,MQ=M.pause;
+M.play=function(){var m=this,p=MP.apply(m,arguments);m.tiffinHeld=false;drop(m);return m===el||!p||!p.then?p:p.then(undefined,function(e){if(e&&e.name==="NotAllowedError"&&!m.tiffinHeld){late=late.filter(function(x){return x!==m&&(x.loop||m.loop);});late.push(m);}throw e;});};
+M.pause=function(){this.tiffinHeld=true;drop(this);return MQ.apply(this,arguments);};
+for(var n=0;n<keys.length;n++)w.addEventListener(keys[n],function(){w.clearTimeout(due);due=w.setTimeout(songs,120);},true);}
 w.addEventListener("tiffinstage",function(e){if(e.detail&&e.detail.on){if(used){tell();go();}}else stop();});
 w.document.addEventListener("visibilitychange",function(){if(w.document.hidden)stop();else go();});
 })(window);`;
