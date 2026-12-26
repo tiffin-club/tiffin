@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
+import { DIRECTIVES } from '../src/connector/directives.js';
 import { tellAsk } from '../src/connector/events.js';
 import { connector } from '../src/connector/routes.js';
 import { team } from '../src/connector/team.js';
@@ -283,6 +284,25 @@ describe('an app with no address of its own waits', () => {
     expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } });
     expect((await w.ai('take_ask', { id: k!.id }, 'Claude')).isError).toBeFalsy();
     expect((await a.ask()).status).toBe(204);
+  });
+
+  it('waits from the start: every way it is told of tiffin says to, and asking what waits gives the way, unless it asks for the list alone', async () => {
+    const w = await world(), curl = /mcp\/wait\/[0-9a-f]{64}/, k = await w.say('Snow'), first = said(await w.ai('take_ask', {}, 'Claude'));
+    expect(first).toContain(k.id); expect(first).toMatch(curl);
+    // Only told of it: another of theirs that waits is not kept from it, and neither is this one once it listens.
+    expect((await w.mine())[0]).not.toHaveProperty('told');
+    const at = /https:\/\/\S+\/mcp\/wait\/[0-9a-f]{64}/.exec(first)![0]; expect(await (await waitFor(new Request(at), w.env, nap, 1))!.text()).toContain(k.id);
+    expect(said(await w.ai('take_ask', { wait: false }, 'Claude'))).not.toMatch(curl);
+    expect(DIRECTIVES.filter((d) => /command running in the background/.test(d) && /take_ask/.test(d))).toHaveLength(1);
+    // However often they only look at the list, the one that listens keeps its place.
+    for (let i = 0; i < 12; i++) await w.ai('take_ask', {}, 'ChatGPT');
+    expect((await waitFor(new Request(at), w.env, nap, 1))!.status).not.toBe(410);
+  });
+
+  it('is told of it with what it puts up, for as long as it does not hear them', async () => {
+    const w = await world(), up = async (title: string): Promise<string> => said(await w.ai('publish_page', { subject: title, title, html: floorPage(`<p>${title}</p>`) }, 'Claude'));
+    expect(await up('Lake')).toContain('take_ask');
+    const a = await waits(w); await a.ask(); expect(await up('Hill')).not.toContain('take_ask');
   });
 
   it('is told again, once, where it comes back without having taken it: the answer may never have reached it', async () => {

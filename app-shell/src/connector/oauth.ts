@@ -230,7 +230,7 @@ export async function appMay(db: D1Database, person: string, app: string, need: 
 }
 
 /** An app that waits comes again within a minute (wait.ts); one that has not is not said to hear. */
-const WAITS_MS = 90_000;
+export const WAITS_MS = 90_000;
 /** The apps a person has connected, each name once (an app that registers again is the same app), whether it can still renew its access and is switched on, and what they allowed it (`may`; it always reads their tiffins). */
 export async function connected(db: D1Database, person: string): Promise<{ name: string; live: boolean; on: boolean; linked: boolean; may: Scope[]; /** What they say in tiffin reaches it as they say it (events.ts, wait.ts), or can: it has read that tiffin has events. */ hears?: 'on' | 'can'; /** When it last came and called, a key renewed by itself aside (doctor.ts). */ at?: number }[]> {
   const now = Date.now();
