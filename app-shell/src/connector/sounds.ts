@@ -31,9 +31,22 @@ export const INSTRUMENTS: readonly Instrument[] = [
   inst('woodblock', STRUCK, 'Woodblock', 'Woodblock/wood_click_f_rr2'),
 ];
 
+/** Cut and levelled for the craft recipes, and in no answer that says where sound comes from until 12-26. app-shell/craft/NOTICE.md credits each. */
+const KEPT = 'https://cdn.jsdelivr.net/gh/tiffin-club/tiffin@main/app-shell/craft/';
+const taken = (name: string, seconds: number, what: string) => ({ name, seconds, what, url: `${KEPT}storm/${name}.m4a` });
+export const READY = {
+  how: 'Cut, levelled and ready: give each to publish_page as an asset with its url, and it is the page\'s own.', license: 'public domain',
+  storm: [
+    taken('rain', 8.4, 'rain, steady: an AudioBufferSourceNode with loopStart 0.2 and loopEnd 8.2 closes on itself'), taken('crack', 13.4, 'thunder that breaks at once, close by'), taken('break', 15.6, 'thunder that breaks, a little further'),
+    taken('roll', 23, 'far thunder that rolls on'), taken('grumble', 16.4, 'far thunder that swells and dies away'),
+  ],
+  piano: { what: 'a concert grand, note by note, played by the recipe sound-instrument', pitches: [27, 33, 39, 45, 50, 54, 58, 62, 66, 70, 74, 78, 82, 87, 93], url: `${KEPT}piano/<pitch>.m4a` },
+} as const;
+
 export const SOUNDS = {
   on_by_default: SOUND_ON,
   how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. Music, a voice or a sound you make with a tool in your own session goes up the same way.',
+  ready: READY,
   instruments: {
     library: 'Versilian Community Sample Library: 183 instruments and ways of playing them, recorded note by note', license: 'CC0-1.0',
     index: VCSL + 'sfz_files.json',
@@ -52,12 +65,17 @@ export const SOUNDS = {
     how: 'The MIDI holds what is written, every note as loud as the next: how it is played is still to be given (kind craft, sound-phrasing). Read it in your session and send the notes in the page.',
     sample: 'https://www.mutopiaproject.org/ftp/DebussyC/L75/debussy_Ste_Bergamesq_Clair/debussy_Ste_Bergamesq_Clair.mid',
   },
+  voice: {
+    library: 'Kokoro, an open voice that runs in your own session, on its processor and without a key: words in, a recording out (28 English voices, American and British)', license: 'Apache-2.0',
+    how: 'npm i kokoro-js, then KokoroTTS.from_pretrained(\'onnx-community/Kokoro-82M-v1.0-ONNX\', { dtype: \'q8\', device: \'cpu\' }), its generate(words, { voice: \'bf_emma\' }) and save(\'line.wav\') on what comes back; list_voices() names the rest. Turn the .wav into an .m4a before it goes up. It fetches 92 MB from huggingface.co once. A voice of the person\'s own, or of any tool you have, goes up the same way. The page shows the words too, and says where a voice is a made one.',
+    index: 'https://www.npmjs.com/package/kokoro-js',
+  },
   search: {
     library: 'Openverse audio: effects, field recordings and music by many makers', license: 'each its own, in its answer; license=cc0 keeps to the public domain',
     sample: 'https://api.openverse.org/v1/audio/?q=rain&license=cc0&page_size=5',
     how: 'url in each result is the file. Without a key it answers a limited number of calls a day for each address.',
   },
-  made_as_it_plays: 'Web Audio and Tone.js (kind motion has its address) shape a recording as it plays: filters, a ConvolverNode\'s room, mixing, a voice that moves with the finger; they synthesise too. A recorded grand piano and the code that plays it: kind craft, sound-instrument.',
+  made_as_it_plays: 'Web Audio and Tone.js (kind motion has its address) shape a recording as it plays: filters, a ConvolverNode\'s room, mixing, a voice that moves with the finger; they synthesise too. The code that plays a recorded instrument, and a score as a hand plays it, is in the recipes beside this (craft: sound-instrument and sound-phrasing first).',
 } as const;
 /** The same in a line, where the whole answer was asked for. */
-export const SOUNDS_LINE = 'Sound is on by default: voice, music and the sound of a place begin with the first tap. Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files: instruments note by note (CC0), places and animals (public domain), written music and a search of open audio, each with its addresses, and how a page plays them.';
+export const SOUNDS_LINE = 'Sound is on by default: voice, music and the sound of a place begin with the first tap. Ask again with kind sound, or with about opening "sound:", for recordings a page can carry as its own files, each with its addresses: rain, thunder and a grand piano ready to use, instruments note by note, places and animals, written music, an open voice, a search of open audio, and the recipes that play them.';
