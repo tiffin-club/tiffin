@@ -59,7 +59,7 @@ export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 /** Two sliders: what can be set. */
 export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;
-export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
+export const Plus = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M12 5v14M5 12h14" /></I>;
 export const Mic = ({ size }: { size?: number }): JSX.Element => <I size={size}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
 export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;
 export const Camera = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;

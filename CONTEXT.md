@@ -406,7 +406,9 @@ or answers it, until the person says it to another, which they may while it wait
 quiet. Said to none, it is whichever comes for it. It is said on one line over the work, which
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark or write "@" and its name.
 Written or **spoken** (web/src/hearing.ts): spoken, the words stand in the line as they are heard and go once the person has gone quiet, and a press on them makes
-them theirs to write on. While it waits, it names the AI it was said to, or those the person has
+them theirs to write on. Another work can be **put with** the one that plays (src/ask/second.ts): one of their own, or one in the Lounge whose maker lets others make spin-offs of it.
+It lies on the corner of the work until the ask is said, and their AI makes one of the two. What comes of it is what comes of any ask, the other work stays as it is, and the
+Details of what came name it ("With ..."). While it waits, it names the AI it was said to, or those the person has
 connected, the one that called last first: whose turn it is, and no claim that any of them is on it. Others who play the work see who is at it, and with which AI, never the words.
 An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One with no address to
 be called at **waits** instead: `take_ask` with `wait` gives it a command that runs in the background of its session and ends

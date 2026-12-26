@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type Line, type PageInfo } from './api.js';
-import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
 import { forkLabel } from './fork.js';
 import { publishSays } from './Rail.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -85,6 +85,7 @@ export function DetailsView({ d, cat, line, onLine, onLink, exportFrom, onAllowR
       {d.commerce && <small className="made-by">{d.commerce.product}{d.commerce.currency ? ` · ${priceOf(d.commerce.price!, d.commerce.currency)}` : ''}{d.commerce.url ? <> · <a href={d.commerce.url} target="_blank" rel="noopener noreferrer nofollow ugc">{new URL(d.commerce.url).hostname}</a></> : null}</small>}
       {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
       {d.remixedFrom && <small className="made-by">Spin-off of {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
+      {d.with && <small className="made-by">With {d.with.map((w, i) => <span key={w.id}>{i ? ', ' : ''}<a href={`/?p=${w.id}`}>{w.title}</a></span>)}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
       {cat && <small className="made-by">{cat}</small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
@@ -122,9 +123,9 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onPast, onLine }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onBring, onPast, onLine }: {
   /** Plays it with its line laid under it. */ onLine: () => void;
-  /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
+  /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
   /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
@@ -184,6 +185,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
       {(onAsk || onPast) && <div className="rows">{onAsk && <AskRow onAsk={onAsk} />}
+        {onBring && <button className="row tap" type="button" onClick={onBring}><span className="row-mark"><Plus size={20} /></span>Put another work with it</button>}
         {onPast && <button className="row tap" type="button" onClick={onPast}><span className="row-mark"><Bubble size={20} /></span>What you said</button>}</div>}
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>

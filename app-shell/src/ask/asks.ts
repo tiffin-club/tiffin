@@ -16,6 +16,7 @@ import { NEED, tellAsk } from '../connector/events.js';
 import { connected } from '../connector/oauth.js';
 import { latest, versionOf } from '../page/versions.js';
 import { noticedOn, putNotice, type Noticed } from './notice.js';
+import { secondsIn, secondsOf, type Second } from './second.js';
 
 /*
  * An ask (CONTEXT.md): what a person says to a work while it plays, kept until an AI of theirs takes it, and what came of it.
@@ -28,9 +29,9 @@ import { noticedOn, putNotice, type Noticed } from './notice.js';
  * sent it, reads it, takes it or answers it, until the person says it to another.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null; model: string | null; thinking: string | null }
+interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null; model: string | null; thinking: string | null; with_id: string | null }
 /** An ask as the person who said it reads it. */
-export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; /** What the AI that took it said it runs on, and how hard it thinks: its word, never tiffin's. */ model?: string; thinking?: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
+export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; /** The other work they put with it. */ with?: Second; /** What the AI that took it said it runs on, and how hard it thinks: its word, never tiffin's. */ model?: string; thinking?: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
   /** Of theirs: the maker of the work it was made from, whom it can be shown to; when it was, and what came back. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to the reader: whose. `seen` is then the reader's. */ by?: { name: string; picture: string } }
 /** Someone else's, under way on the same work: who, and with which AI. Never the words. */
@@ -70,19 +71,25 @@ async function named(db: D1Database, person: string, to: unknown): Promise<strin
   return (await connected(db, person)).find((a) => a.name === to && a.live && a.may.some((x) => NEED.includes(x)))?.name ?? false;
 }
 
+/** What it says where they put another work with this one and wrote nothing. */
+export const TOGETHER = 'Put these two together';
+/** Each with the work they put with it, while that is up. */
+const brought = async (env: Env, rows: readonly AskRow[], asks: Ask[]): Promise<Ask[]> => { const by = await secondsIn(env as LinkEnv & Env, rows.map((r) => r.with_id)); return asks.map((a, i) => { const s = by.get(rows[i]!.with_id ?? ''); return s ? { ...a, with: s } : a; }); };
 /** Kept, for an AI of theirs to take: the one it is said to, or whichever comes. */
-export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
-  const words = typeof said === 'string' ? said.replace(/\s+/g, ' ').trim() : '';
+export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
+  const words = (typeof said === 'string' ? said.replace(/\s+/g, ' ').trim() : '') || (second ? TOGETHER : '');
   if (!words || [...words].length > WORDS_MAX) return { error: 'BAD_WORDS' };
   const row = await askable(env, person, page, key);
   if (!row) return { error: 'NOT_FOUND' };
+  const other = typeof second === 'string' && second ? await askable(env, person, second, null) : null;
+  if (second && (!other || await originalOf(env.DB, other.id) === await originalOf(env.DB, row.id))) return { error: 'NOT_FOUND' };
   const app = await named(env.DB, person, to);
   if (app === false) return { error: 'NOT_CONNECTED' };
   const of = await playing(env, page), gen = row.made_by !== person && row.lounge_at === null && await linkOpens(env as LinkEnv, { id: row.id, link_gen: row.link_gen ?? 0 }, key) ? row.link_gen : null;
   const from = row.made_by === person && typeof over === 'number' && over !== of.version && await versionOf(env.DB, of.id, over) ? over : null;
-  const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11
-    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from).first<AskRow>();
-  return r ? { ask: view(r) } : { error: 'ASK_LIMIT' };
+  const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version, with_id) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11, ?12
+    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from, other?.id ?? null).first<AskRow>();
+  return r ? { ask: (await brought(env, [r], [view(r)]))[0]! } : { error: 'ASK_LIMIT' };
 }
 
 /**
@@ -191,7 +198,7 @@ export async function asksOn(env: Env, page: string, asker: string | null, key: 
     }),
   ]);
   const rows = mine.results.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
-  return { may, mine: await withTo(env.DB, rows, await kept(env, id, rows)), beside: beside.results, shown, ...own };
+  return { may, mine: await brought(env, rows, await withTo(env.DB, rows, await kept(env, id, rows))), beside: beside.results, shown, ...own };
 }
 
 /** The person lets it go. What an app is still making is not reached from here; it is told when it next comes with it. */
@@ -218,7 +225,7 @@ export async function toldOf(env: Env, person: string): Promise<Told[]> {
     AND (k.state IN ('waiting', 'taken') OR (k.state IN ('done', 'failed') AND k.seen_at IS NULL) OR (k.shown_at IS NOT NULL AND EXISTS (SELECT 1 FROM marks l WHERE l.page_id = k.made_id AND l.person_id = k.shown_to AND l.kind = 'like' AND l.at > k.seen_at))) ORDER BY k.at DESC LIMIT ?`).bind(person, placeOf(env), OPEN_MAX).all<AskRow & { title: string; color: string; cover: string | null; link_gen: number; lounge_at: number | null; on_id: string; own: number }>()).results;
   // The address of a work's files opens them: it is given for what is theirs, or anyone's.
   const cover = async (r: typeof rows[number]): Promise<{ cover?: string }> => (r.cover && (r.own || r.lounge_at !== null) ? { cover: `${await filesAt(env as LinkEnv & { DB: D1Database }, { id: r.on_id, link_gen: r.link_gen, lounge_at: r.lounge_at })}assets/${r.cover}` } : {});
-  return Promise.all((await withTo(env.DB, rows, rows.map(view))).map(async (a, i) => ({ ...a, title: rows[i]!.title, color: rows[i]!.color, ...await cover(rows[i]!) })));
+  return Promise.all((await brought(env, rows, await withTo(env.DB, rows, rows.map(view)))).map(async (a, i) => ({ ...a, title: rows[i]!.title, color: rows[i]!.color, ...await cover(rows[i]!) })));
 }
 /** It has been on the stage in front of them: whoever said it, or the one it was shown to. */
 export const seenAsk = async (db: D1Database, person: string, id: string, now = Date.now()): Promise<Ask | { id: string } | null> => {
@@ -255,7 +262,7 @@ const atIt = (r: AskRow, app: string, now: number): boolean => r.state === 'take
 export interface RunsOn { model?: string | undefined; thinking?: string | undefined }
 /** Said to another, and to which. */
 export interface Others { error: 'OTHERS'; to: string }
-export interface Taken { ask: Ask; /** The page to read, and to say it was made from. */ page: string; /** The earlier version of it they said it over, while that is kept. */ from: number | null; title: string; own: boolean }
+export interface Taken { ask: Ask; /** The page to read, and to say it was made from. */ page: string; /** The earlier version of it they said it over, while that is kept. */ from: number | null; title: string; own: boolean; /** The other work they put with it. */ with: { page: string; title: string; own: boolean } | null }
 /** An app of the person's takes it: from here on it is that app's, and what it is about is the work as it plays now, which the app reads next. */
 export async function takeAsk(env: Env, person: string, app: string, id: string, on: RunsOn = {}, now = Date.now()): Promise<Taken | { error: 'NOT_FOUND' | 'STOPPED' | 'ENDED' | 'SHUT' | 'TAKEN' } | Others> {
   const r = await env.DB.prepare('SELECT * FROM asks WHERE id = ? AND person_id = ?').bind(id, person).first<AskRow>();
@@ -263,13 +270,13 @@ export async function takeAsk(env: Env, person: string, app: string, id: string,
   if (r.state !== 'waiting' && r.state !== 'taken') return { error: r.state === 'stopped' ? 'STOPPED' : 'ENDED' };
   if (others(r, app)) return { error: 'OTHERS', to: r.for_app };
   if (atIt(r, app, now)) return { error: 'TAKEN' };
-  const row = await askable(env, person, r.seen_id, null);
-  if (!row) { await failAsk(env.DB, person, app, id, 'Its maker no longer lets others make spin-offs of it', now); return { error: 'SHUT' }; }
+  const [row, other] = await Promise.all([askable(env, person, r.seen_id, null), r.with_id ? askable(env, person, r.with_id, null) : null]);
+  if (!row || (r.with_id && !other)) { await failAsk(env.DB, person, app, id, 'Its maker no longer lets others make spin-offs of it', now); return { error: 'SHUT' }; }
   // Of their own page the app reads the change that waits, where one does.
   const [of, apart] = await Promise.all([playing(env, r.page_id), row.made_by === person ? nextOf(env.DB, r.page_id) : null]);
   const t = await env.DB.prepare("UPDATE asks SET state = 'taken', app = ?2, taken_at = CASE WHEN app = ?2 THEN taken_at ELSE ?3 END, heard_at = ?3, version = ?4, apart = ?5, model = ?6, thinking = ?7 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2) RETURNING *").bind(id, app, now, of.version, apart?.name ?? null, on.model ?? null, on.model ? on.thinking ?? null : null).first<AskRow>();
   const from = t?.from_version && await versionOf(env.DB, r.page_id, t.from_version) ? t.from_version : null;
-  return t ? { ask: view(t), page: row.id, from, title: row.title, own: row.made_by === person } : { error: 'STOPPED' };
+  return t ? { ask: view(t), page: row.id, from, title: row.title, own: row.made_by === person, with: other && { page: other.id, title: other.title, own: other.made_by === person } } : { error: 'STOPPED' };
 }
 
 /** The app says it cannot be done, and why. */
@@ -324,15 +331,15 @@ export async function tellOf(env: Env, person: string, a: Ask, get: Get = fetch,
 }
 
 const REFUSED = { NOT_FOUND: 404, BAD_WORDS: 400, ASK_LIMIT: 429, NOT_CONNECTED: 409, TAKEN: 409 } as const;
-/** The asks of the page on stage: read and said at /api/pages/{id}/asks, with what their AIs noticed in it, put away at /api/pages/{id}/noticed; said to another, let go, seen, shown, taken back or put away at /api/asks/{id}/...; all that is open, what came unseen, and what others showed them, at /api/asks. */
+/** The asks of the page on stage: read and said at /api/pages/{id}/asks, with what their AIs noticed in it, put away at /api/pages/{id}/noticed; what can be put with it at /api/pages/{id}/seconds; said to another, let go, seen, shown, taken back or put away at /api/asks/{id}/...; all that is open, what came unseen, and what others showed them, at /api/asks. */
 export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap?: (ms: number) => Promise<void>): Promise<Response | null> {
   const url = new URL(request.url), k = url.searchParams.get('k');
-  const [, page, what] = /^\/api\/pages\/(pg_[a-z0-9]+)\/(asks|noticed)$/.exec(url.pathname) ?? [], one = /^\/api\/asks\/(ak_[a-z0-9]{12})\/(to|stop|seen|show|unshow|hide)$/.exec(url.pathname), all = url.pathname === '/api/asks';
+  const [, page, what] = /^\/api\/pages\/(pg_[a-z0-9]+)\/(asks|noticed|seconds)$/.exec(url.pathname) ?? [], one = /^\/api\/asks\/(ak_[a-z0-9]{12})\/(to|stop|seen|show|unshow|hide)$/.exec(url.pathname), all = url.pathname === '/api/asks';
   if ((!page && !one && !all) || !env.DB || !env.R2) return null;
   const at = { ...env, DB: env.DB, R2: env.R2 }, write = request.method === 'POST';
-  if (all ? request.method !== 'GET' : !write && (one || what === 'noticed' || request.method !== 'GET')) return json({ error: 'NOT_FOUND' }, 404);
+  if (all ? request.method !== 'GET' : write ? what === 'seconds' : one || what === 'noticed' || request.method !== 'GET') return json({ error: 'NOT_FOUND' }, 404);
   if (write && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-  const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown; from?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown; from?: unknown } | null;
+  const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown; from?: unknown; with?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown; from?: unknown; with?: unknown } | null;
   if (all) { const [mine, shown] = p ? await Promise.all([toldOf(at, p.id), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
   if (one) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
@@ -350,11 +357,12 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   if (write) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     if (what === 'noticed') return await putNotice(env.DB, p.id, page!, (await sent())?.to) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
-    const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to, b?.from);
+    const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to, b?.from, b?.with);
     if ('error' in out) return json(out, REFUSED[out.error]);
     await tellOf(at, p.id, out.ask, get, nap);
     return json(out, 201);
   }
+  if (what === 'seconds') return json({ seconds: p && await askable(at, p.id, page!, k) ? await secondsOf(at as LinkEnv & Env, p.id, page!, (url.searchParams.get('seen') ?? '').split(',')) : [] });
   const row = await rowOf(env.DB, page!, placeOf(env));
   return row && await canSee(env as LinkEnv, row, p?.id ?? null, k) ? json(await asksOn(at, page!, p?.id ?? null, k)) : json({ error: 'NOT_FOUND' }, 404);
 }
