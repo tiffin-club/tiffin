@@ -5,6 +5,7 @@ import { Close, Eye, Followers, Fork, Pin, Works } from './icons.js';
 import { Loop } from './Loop.js';
 import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
+import { Named } from './Named.js';
 
 /**
  * A maker's public page, @name (owner 2026-12-20, final spec): opened by a tap on the name under one of their Lounge works.
@@ -53,7 +54,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
         <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.loop && <Loop src={p.loop} />}</button>
         {m.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
           : p.pinned && <span className="maker-pin" aria-label="Pinned"><span><Pin on /></span></span>}
-        {((t) => <span className="card-name">{t.name}{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}
+        {((t) => <span className="card-name"><Named t={t.name} />{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}
       </div>)}
     </div>}
   </div>;
