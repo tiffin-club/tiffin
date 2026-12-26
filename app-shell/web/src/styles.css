@@ -702,15 +702,13 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 /* It says tiffin's name: the header, whose mark says it too, steps back while it stands, and is there as it folds. */
 body:has(> .notice:not([data-leaving]) > .notice-mark) .header { opacity: 0; }
 body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-events: none; }
-.notice b { display: block; font-weight: 500; font-size: var(--fs-3); line-height: 20px; }
-/* What can be turned on the notice: lit where it is on, its mark struck through where it is off. */
+.notice { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.notice b { display: block; color: var(--t1); font-weight: 500; font-size: var(--fs-3); line-height: 20px; }
 .notice > span { flex: 1; min-width: 0; }
-.notice:has(.notice-turn) { padding-right: 8px; }
-.notice:has(.notice-turn) > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notice-turn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t3); transition: background-color 160ms var(--ease), color 160ms var(--ease); }
-.notice-turn[aria-pressed='true'] { background: var(--t1); color: var(--on-t1); }
-.notice-turn[data-first] { background: var(--t1); color: var(--on-t1); }
-.notice-turn:has(.going) { color: var(--t1); }
+/* What it tells of goes on by itself, and one press stops it. */
+.notice:has(.notice-stop) { padding-right: 8px; }
+.notice:has(.notice-stop) > span > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-stop { flex: none; height: 44px; padding: 0 16px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; background: var(--t1); color: var(--on-t1); }
 /* A work that goes to the Lounge by itself: the ring is whole when it goes. */
 .going { overflow: visible; }
 .going-on { transform: rotate(-90deg); transform-origin: 12px 12px; stroke-dasharray: 1; stroke-dashoffset: 1; animation: going 600s linear forwards; }

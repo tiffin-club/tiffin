@@ -60,6 +60,8 @@ export async function two(port) {
       quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
       say: async (words, to) => { await open(to); await line.fill(words); await app.keyboard.press('Enter'); await over.waitFor({ state: 'detached', timeout: 6000 }); await until(says, 'how what was said stands'); } };
   };
+  /** Kept under a key of the place's own files, as the server would. */
+  const store = (key, value) => execSync(`npx wrangler r2 object put 'tiffin-us/${key}' --pipe --local --persist-to ${STATE}`, { cwd: CWD, input: JSON.stringify(value), stdio: ['pipe', 'ignore', 'ignore'] });
   const sizes = [{ viewport: { width: 390, height: 844 }, hasTouch: true }, { viewport: { width: 1440, height: 900 } }];
   if (process.env.SWAP) sizes.reverse();
   const ana = await person('ana', sizes[0]), ben = await person('ben', sizes[1]);
@@ -70,6 +72,6 @@ export async function two(port) {
   /** A work's own first screen, sent with it as its picture. */
   const front = async (html) => { const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); await p.setContent(html); const b = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); await p.close(); return { assets: [{ name: 'front.jpg', base64: b }], cover: 'front.jpg' }; };
   const put = async (p, title, html) => { const r = await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html, ...await front(html) }); return r.id ?? r.page?.id; };
-  return { BASE, browser, sql, ana, ben, connect, put, front, done };
+  return { BASE, browser, sql, store, ana, ben, connect, put, front, done };
   } catch (e) { await done(); throw e; }
 }
