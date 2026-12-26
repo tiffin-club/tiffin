@@ -118,7 +118,9 @@ export const LINE = `  function lineLay(ns, W, H) {
   }
   function lineDeep(rows) { return Math.ceil(16 + rows * (32 / 0.62 + 24)); }
   function lineOver(l) { return Math.max(4, Math.min(10, (l.x(1) - l.x(0) - l.w) / 2 - 4)); }
-  function lineName(n) { return n.maker || n.words || n.changed || (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : String(n.version)); }
+  function lineStands(n) { return n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : String(n.version); }
+  function lineName(n) { return n.maker || n.words || n.changed || lineStands(n); }
+  function lineIn(n, fits) { return fits(lineName(n)) ? lineName(n) : lineStands(n); }
   function lineBefore(ns, n) { return ns.find(function (o) { return o.row === n.row && o.col === n.col - 1; }) || ns.find(function (o) { return o.handle === n.made_from; }); }
   function lineWay(l, a, b) {
     var mid = l.y(b.row) + l.h / 2, X = l.x(a.col) + l.w * 0.82, r = Math.min(12, l.x(b.col) - X);
@@ -155,7 +157,9 @@ export const LINE = `  function lineLay(ns, W, H) {
     aware();
   }
   function lineMap() {
-    var ns = page.line.nodes, map = over.children[2], l = lineLay(ns, map.clientWidth, map.clientHeight), all = el('div', 'all'), svg = mark('');
+    var ns = page.line.nodes, map = over.children[2], l = lineLay(ns, map.clientWidth, map.clientHeight), all = el('div', 'all'), svg = mark(''), pen = document.createElement('canvas').getContext('2d');
+    pen.font = '500 12px ' + getComputedStyle(map).fontFamily;
+    var fits = function (words) { return pen.measureText(words).width < l.w + 2 * lineOver(l); };
     svg.removeAttribute('viewBox'); svg.replaceChildren(); all.append(svg);
     steps = ns.map(function (n) {
       var from = lineBefore(ns, n), way = from && mark(lineWay(l, from, n)).firstChild;
@@ -163,7 +167,7 @@ export const LINE = `  function lineLay(ns, W, H) {
       b.setAttribute('role', 'radio'); if (n.gone) b.setAttribute('data-gone', ''); if (n.current) b.setAttribute('data-current', '');
       b.style.width = l.w + 'px'; b.style.height = l.h + 'px'; b.style.transform = 'translate(' + l.x(n.col) + 'px,' + l.y(n.row) + 'px)';
       if (n.picture) { var i = el('img'); i.alt = ''; i.draggable = false; i.src = n.picture; b.append(i); }
-      b.append(el('b', '', lineName(n)));
+      b.append(el('b', '', lineIn(n, fits)));
       if (way) svg.append(way); all.append(b);
       return { of: n, way: way, at: b, mid: [l.x(n.col) + l.w / 2, l.y(n.row) + l.h / 2] };
     });

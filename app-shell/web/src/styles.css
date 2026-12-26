@@ -1904,6 +1904,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .ln-what { min-width: 0; padding: 16px 24px 0; }
 .ln-what h1, .ln-what p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .ln-what h1 { font-size: var(--fs-6); line-height: 28px; font-weight: 500; white-space: nowrap; }
+.ln-what[data-spare] { padding-bottom: 28px; }
+.ln-what h1[data-two] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .ln-what p { min-height: 44px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--fs-3); line-height: 22px; color: var(--t2); overflow-wrap: anywhere; }
 /* What was said, then what changed: a line each. */
 .ln-what p[data-words] { display: block; }
@@ -1941,7 +1943,9 @@ button.ln-node { touch-action: none; animation: ln-step 280ms var(--ease) both; 
 @media (min-width: 720px) {
   .ln { grid-template: auto minmax(0, 1fr) auto / minmax(280px, 34vw) minmax(0, 1fr); }
   .ln-stage { grid-row: 1 / 4; }
+  .ln-play { bottom: calc(var(--safe-bottom) + 16px); }
   .ln-what { padding: clamp(56px, 9vh, 96px) clamp(24px, 5vw, 80px) 0; }
+  .ln-what[data-spare] { padding-bottom: 36px; }
   .ln-what h1 { font-size: var(--fs-7); line-height: 36px; }
   .ln-what p { font-size: var(--fs-5); line-height: 26px; min-height: 52px; }
   .ln-map { margin: 24px clamp(16px, 5vw, 72px) 0; }

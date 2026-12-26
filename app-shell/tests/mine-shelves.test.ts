@@ -139,7 +139,7 @@ describe('what a card in Mine does is what it shows', () => {
     expect(tsx).toMatch(/\.\.\.\(c\.lined \? \{ lined: true, all: \(from\) => onLine\(pageOfCover\(c\), from\), \.\.\.\(c\.pile \? \{ pile: c\.pile \} : \{\}\) \} : \{\}\)/);
     expect(tsx).toMatch(/const cover = laid \? covers\.find\(\(c\) => c\.tr === laid && !c\.lined\) : undefined;/);
     // What was had of the line may be from before the work just made: opened from Mine it is asked for anew.
-    expect(read('App.tsx')).toMatch(/onLine=\{\(p, from\) => spreadOut\(p, from, lineNow\(p\.id\)\)\}/);
+    expect(read('App.tsx')).toMatch(/const versionsOf = [^\n]*spreadOut\(p, from, lineNow\(p\.id\)\);[\s\S]*onLine=\{versionsOf\}/);
   });
   it('A tiffin begun shows the one chapter left off and plays it; its name lays the tiffin out, 44 px tall', () => {
     expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);

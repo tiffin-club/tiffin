@@ -21,7 +21,10 @@ export function layOf(nodes: readonly LineNode[], W: number, H: number, { rows =
 export const sayOver = ({ w, x }: Lay): number => Math.max(4, Math.min(10, (x(1) - x(0) - w) / 2 - 4));
 
 /** What a step is called under its picture: whose, where it is not the asker's; else what was said, or what changed; else where it stands. */
-export const stepName = (n: LineNode): string => n.maker ?? n.words ?? n.changed ?? (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : `${n.version}`);
+export const stepName = (n: LineNode): string => n.maker ?? n.words ?? n.changed ?? stands(n);
+const stands = (n: LineNode): string => (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : `${n.version}`);
+/** The same, in the room there is: a name that has not the room whole is not cut, it says where the step stands. Chosen, it is said whole above. */
+export const stepIn = (n: LineNode, fits: (words: string) => boolean): string => (fits(stepName(n)) ? stepName(n) : stands(n));
 
 /** What a step was made from: the version before it, or for a page's first, the one it left. */
 export function before(nodes: readonly LineNode[], n: LineNode): LineNode | undefined {

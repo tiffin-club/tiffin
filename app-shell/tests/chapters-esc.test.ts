@@ -8,7 +8,7 @@ const grid = readFileSync(new URL('../web/src/CoverGrid.tsx', import.meta.url), 
 
 describe('chapters sheet and Escape', () => {
   it('counts the chapters sheet as a sheet over Focus', () => {
-    expect(app).toMatch(/sheet\.current = [^;]*sheetOf;/);
+    expect(app).toMatch(/sheet\.current = [^;]*laidOver;/);
   });
   it('lets Focus leave on Escape only when no sheet is over it', () => {
     expect(app).toMatch(/e\.key === 'Escape' && !sheet\.current/);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverBeside, leftOn, lineOfCover, lineWith, pageOfCover } from '../web/src/mine-open.js';
+import { coverBeside, leftOn, lineOfCover, lineWith, pageOfCover, standsOn } from '../web/src/mine-open.js';
 
 /*
  * A cover in Mine plays at once (the Mine redesign, C2, floor defects 1 and 6): a tap opens the page the cover shows, before
@@ -32,6 +32,12 @@ describe('a cover in Mine', () => {
     expect(coverBeside(covers, 'a', -1)).toBeNull();
     expect(coverBeside(covers, 'zz', 1)).toBeNull();
     expect(coverBeside(covers, undefined, 1)).toBeNull();
+  });
+  it('of one work in its versions stands on the nearest other of its line, or on itself as it was; any other cover on nothing', () => {
+    const c = { ...cover('a', 'pg_a3'), count: 1, lined: true as const }, own = { color: '#123', cover: '/play/pg_a3/assets/c.jpg' };
+    expect(standsOn({ ...c, pile: { n: 2, of: [{ color: '#111' }, { color: '#222' }] } })).toEqual({ n: 2, of: [own, { color: '#111' }] });
+    expect(standsOn(c)).toEqual({ n: 0, of: [own, own] });
+    expect([standsOn(cover('a', 'pg_a3')), standsOn(undefined)]).toEqual([undefined, undefined]);
   });
   it('is gone on with from the page last on stage, said by a line that is the whole tiffin', () => {
     const covers = [cover('a', 'pg_a3'), cover('b', 'pg_b3')];
