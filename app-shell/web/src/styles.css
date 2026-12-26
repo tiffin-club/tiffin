@@ -1377,29 +1377,24 @@ body[data-player-full] { overflow: hidden; }
 /* The picture is a phone's shot of the page: on a wide stage it stands at its own shape in the middle, on the page's colour, never blown up and cropped to the width. */
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
 /* While a page loads a picture its maker chose comes slowly nearer, and rests where it is once the page stands over it; tiffin's own shot
-   of the page stands still, for the page comes up in its very place. A page with
-   no picture has tiffin walking on its colour (Walker.ts). No name, bar or wheel (owner 12-24: "컨텐츠 로딩이 그냥
-   텍스트인것은 말이 안됨"). */
+   of the page stands still, for the page comes up in its very place. A light goes over it (Passing.ts): over a plain colour at once, over a
+   picture only when the wait is long. It is the one sign that it goes on: no figure, name, bar or wheel (owner 12-24, 12-26). */
 @keyframes nearer { to { scale: 1.08; } }
-/* tiffin on his way (Walker.ts): his walk in the film, thirteen drawings on twos, one step after the other on the spot. The shadow keeps him on the ground. */
-.walker { --h: 208px; position: relative; isolation: isolate; display: block; height: var(--h); aspect-ratio: 337 / 600; pointer-events: none; }
-.walker::before { content: ''; position: absolute; z-index: -1; left: 14%; right: 10%; bottom: 1%; height: 6%; border-radius: 50%; background: rgba(0, 0, 0, .16); }
-.walker[data-night]::before { background: rgba(255, 255, 255, .1); }
-.walker::after { content: ''; position: absolute; inset: 0; background: url(./walk.webp) 0 0 / 1300% 100% no-repeat; animation: walk 1125ms steps(13) infinite; }
-.walker[data-night]::after { background-image: url(./walk-night.webp); }
-@keyframes walk { to { background-position-x: 108.3333%; } }
-#opening > .walker { position: absolute; left: 50%; top: 46%; translate: -50% -50%; animation: card-late 300ms var(--ease) 300ms both; }
-/* On a plain colour he walks in the middle; over a picture he comes only when the wait is long, small and out of its way, at the foot on the right: the one sign that it goes on. */
-.still-on { position: absolute; z-index: 31; right: 16px; bottom: calc(var(--safe-bottom) + 16px); pointer-events: none; /* Let go once he is there: held, it would keep him from fading. */ animation: card-late 300ms var(--ease) 4s backwards; }
-.still-on > .walker { --h: 72px; }
-.still-on[data-bare] { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
-.still-on[data-bare] > .walker { --h: 208px; }
-/* The work is there: he fades where he walks, no larger and no nearer (owner 12-24). */
+.passing { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --light: 255 255 255; --lit: .11; }
+.passing[data-shade] { --light: 0 0 0; --lit: .05; }
+/* Three screens wide, so its soft sides are never cut; seven stops, for two would leave a ridge down the middle. */
+.passing::after { content: ''; position: absolute; inset: 0 -100%; animation: pass 3200ms cubic-bezier(.45, 0, .55, 1) infinite; background: linear-gradient(105deg, transparent 30%, rgb(var(--light) / calc(var(--lit) * .18)) 37%, rgb(var(--light) / calc(var(--lit) * .72)) 44.5%, rgb(var(--light) / var(--lit)) 50%, rgb(var(--light) / calc(var(--lit) * .72)) 55.5%, rgb(var(--light) / calc(var(--lit) * .18)) 63%, transparent 70%); }
+@keyframes pass { from { transform: translateX(-50%); } to { transform: translateX(50%); } }
+#opening > .passing { animation: card-late 300ms var(--ease) 300ms both; }
+.still-on { position: absolute; z-index: 31; inset: 0; pointer-events: none; /* Let go once it is there: held, it would keep it from fading. */ animation: card-late 300ms var(--ease) 4s backwards; }
+.still-on[data-bare] { animation-delay: 300ms; }
+/* The work is there: the light goes as it stands. */
 .still-on[data-gone] { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
-/* A link's front has him already (src/page/share.ts): the app's own waits behind it. */
-:root:has(#opening > .walker) .pages > .still-on { display: none; }
-/* With less motion he stands, both feet down; in the Lounge the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
-@media (prefers-reduced-motion: reduce) { .walker::after { animation: none; background-position-x: 33.3333%; } }
+.still-on[data-gone] > .passing::after { animation-play-state: paused; }
+/* A link's front has it already (src/page/share.ts): the app's own waits behind it. */
+:root:has(#opening > .passing) .pages > .still-on { display: none; }
+/* With less motion nothing goes by: the whole of it grows lighter and back. In the Lounge the work stands still as its picture (InPlace.tsx): nothing is on its way there. */
+@media (prefers-reduced-motion: reduce) { .passing::after { background: rgb(var(--light) / var(--lit)); animation: writing 3200ms ease-in-out infinite both; } }
 @media (prefers-reduced-motion: no-preference) {
   .pages .wait:not([data-bare], [data-shot]) { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
   .pages .wait[data-gone] { animation-play-state: paused; }
@@ -1580,15 +1575,12 @@ body[data-player-full] { overflow: hidden; }
 }
 @media (min-width: 720px) and (prefers-reduced-motion: reduce) { .slot[data-lead] > .card { background-size: contain; background-position: center; } }
 /* tiffin's own shot of a page is a phone's screen, and what comes up here is a wide one: a phone's words in the middle, soft or sharp, are not
-   the work (owner 12-24: "구리구리야"). The page's colour alone, and tiffin walking on it at once. */
+   the work (owner 12-24: "구리구리야"). The page's colour alone, and the light on it at once. */
 @media (min-width: 720px) {
   .pages .wait[data-shot] { background-image: none !important; }
   .pages .wait[data-shot]::before { content: none; }
-  .still-on { right: auto; bottom: auto; left: 50%; top: 46%; translate: -50% -50%; animation-delay: 300ms; }
-  .still-on > .walker { --h: 208px; }
+  .still-on { animation-delay: 300ms; }
 }
-/* On a phone tiffin's own shot stands there, a picture as any: the line of light goes round him whatever the page's colour. */
-@media (max-width: 719.98px) { .still-on[data-shot] > .walker::after { background-image: url(./walk-night.webp); } }
 /* The Lounge plays in place (M1, Strip.tsx InPlace): the page over its poster, untouchable, under the card's name and shades; it
    comes in over the poster once drawn. */
 .card-live { position: absolute; inset: 0; width: 100%; height: 100dvh; border: 0; pointer-events: none; opacity: 0; transition: opacity 360ms var(--ease); background: transparent; }

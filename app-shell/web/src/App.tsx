@@ -10,7 +10,6 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
-import { afterDoor, doorUp } from './door.js';
 import { shotFor } from './badge.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
@@ -532,8 +531,6 @@ export function App(): JSX.Element {
   useEffect(() => {
     lift.current = splash(() => {
       const mark = document.getElementById('opening');
-      // The first time here the door's film stands over the app and lets it out itself (public/look.js).
-      if (doorUp()) { mark?.classList.add('ready'); return; }
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
@@ -674,7 +671,7 @@ export function App(): JSX.Element {
   const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && sharedPage === null;
   useEffect(() => {
     if (!greets || localStorage.getItem(GREETED)) return;
-    return afterDoor(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER);
+    const t = window.setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER); return () => clearTimeout(t);
   }, [greets]);
   useEffect(() => { document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
   /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */

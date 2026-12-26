@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type JSX, type PointerEvent as Press, type RefObject } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
-import { Walker } from './Walker.js';
+import { Passing } from './Passing.js';
 import { groundUnder, isShot } from './ready.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
@@ -146,7 +146,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
       <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} />
-      <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Walker on={groundUnder(p)} /></span>
+      <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
     </div>;
   };
   return <div className="reel" ref={box} role="region" aria-label="Lounge, one work at a time">
