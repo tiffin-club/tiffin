@@ -19,6 +19,9 @@ export interface Work { title?: string; html: string; data?: unknown; files: rea
 
 /** A string written in code: what a page that draws its words with a script says. */
 const LITERAL = /"(?:[^"\\\n]|\\.){2,2000}"|'(?:[^'\\\n]|\\.){2,2000}'|`(?:[^`\\]|\\[\s\S]){2,4000}`/g;
+/** Code kept in a string (a shader, or a script cut at a quote): nobody reads it on the page. One with words of its own in Korean, or with markup, is read. */
+const CODE = /\bgl_[A-Z]\w+|\bvoid\s+main\s*\(|\b(?:uniform|varying|attribute)\s+\w+\s+\w+\s*;|#include\s*<|\bvec[234]\s*\(|\bfunction\s*\w*\s*\(|\bthis\.\w+\s*=|[!=]==|>>>/;
+const isCode = (s: string): boolean => CODE.test(s) && !/[가-힣]|<\/?[a-z]\w*[\s>]/i.test(s);
 const KEY = /([\p{L}_][\p{L}\p{N}_]{0,30})["']?\s*:\s*$/u;
 const unescaped = (s: string): string => s.replace(/\\u([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');
 const plain = (s: string): string => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n))).replace(/&[a-z]+;/g, ' ');
@@ -34,6 +37,7 @@ function code(js: string): string {
     const s = unescaped(m[0].slice(1, -1)), key = KEY.exec(text.slice(Math.max(0, m.index - 40), m.index))?.[1];
     // A class, a colour or a file, and not a number to call.
     if (/^[a-z0-9_\-./#:%,()]+$/.test(s) && !/\d{3}[-. ]?\d{4}/.test(s) && !key) continue;
+    if (isCode(s)) continue;
     out.push((key ? `${key}: ` : '') + (/<\w/.test(s) ? markup(s) : s));
   }
   return out.join('\n');
@@ -73,13 +77,13 @@ const NOT_NAMED = '(?!선생|고객|부모|손|회원|사용자|하나|하느|�
 /** What stands before a person in a list or a form. */
 const LABEL = '(?:이름|성명|성함|참석자|참석|담당자|담당|신청자|작성자|발신|수신|보호자|하객|룸메이트|학생|환자|예약자|받는\\s?사람|보내는\\s?사람|owner|assignee|assigned\\s?to|attendees?|guests?|invitees?|roommates?|housemates?|students?|patients?|clients?|contact|contact\\s?person|organi[sz]er|host(?:ed)?\\s?by|prepared\\s?by|prepared\\s?for|from|to|who|person|member|members|teammates?|full\\s?name|first\\s?name)';
 const GIVEN = 'James|John|Mike|Michael|David|Dave|Chris|Dan|Daniel|Matt|Mark|Paul|Kevin|Brian|Steve|Tom|Tim|Jeff|Ryan|Eric|Jake|Josh|Ben|Sam|Alex|Nick|Tyler|Adam|Luke|Noah|Liam|Ethan|Mason|Lucas|Leo|Max|Jack|Henry|Oliver|Owen|Theo|Mary|Jen|Jennifer|Jessica|Sarah|Emily|Emma|Olivia|Ava|Mia|Sophia|Sophie|Grace|Chloe|Lily|Zoe|Hannah|Anna|Kate|Katie|Laura|Lisa|Megan|Rachel|Amy|Nina|Maya|Priya|Ravi|Raj|Wei|Maria|Carlos|Diego|Sofia|Elena|Marcus|Dana|Tara|Becca|Claire|Ellie|Nora|Ruby|Owen|Callum|Imogen|Bethany|Wes|Noor|Josie|Amara|Lucia|Tilly|Rob|Irene|Desmond|Hana|Talia|Valerie|Ruth|Colm|Maureen|Declan|Aoife|Sinead|Kieran|Ingrid|Peter|Felix|Jamal|Shreya|Marisol|Bea|Tomasz|Andrew|Anthony|Joe|Joseph|Robert|Bob|Bill|William|Will|Richard|Rick|Charlie|Charles|George|Frank|Greg|Scott|Sean|Shawn|Justin|Brandon|Jordan|Aaron|Nathan|Zach|Kyle|Evan|Ian|Simon|Martin|Oscar|Hugo|Arthur|Harry|Freddie|Toby|Isaac|Caleb|Elijah|Logan|Aiden|Jayden|Omar|Ali|Ahmed|Hassan|Yusuf|Ibrahim|Arjun|Rohan|Sanjay|Anil|Vikram|Ken|Kenji|Hiro|Yuki|Haruto|Mei|Ling|Chen|Juan|Jose|Luis|Miguel|Pedro|Pablo|Mateo|Andre|Pierre|Louis|Hans|Lars|Sven|Olga|Ivan|Natasha|Anya|Katya|Linda|Susan|Sue|Karen|Nancy|Betty|Helen|Sandra|Donna|Carol|Diane|Julie|Joyce|Judy|Janet|Alice|Rose|Rosa|Eva|Eve|Ella|Isla|Freya|Poppy|Daisy|Evie|Molly|Lucy|Lauren|Rebecca|Samantha|Sam|Nicole|Michelle|Stephanie|Ashley|Amanda|Melissa|Heather|Tiffany|Vanessa|Natalie|Victoria|Vicky|Charlotte|Amelia|Harper|Evelyn|Abigail|Abby|Madison|Aria|Layla|Leila|Fatima|Aisha|Zara|Yasmin|Ines|Camila|Valentina|Gabriela|Lena|Greta|Astrid|Ingrid|Fiona|Moira|Sheila|Bridget|Tess|Beth|Liz|Elizabeth|Margaret|Maggie|Peggy|Patty|Pat|Penny|Wendy|Holly|Hazel|Iris|Ivy|Jade|Jin|Minji|Jisoo|Yuna|Hana|Sora|Kai';
-const GIVEN_KO = '민지|지은|서연|민준|지훈|현우|수진|지영|은지|유진|지민|하은|서준|도윤|예준|시우|주원|하준|지호|준서|건우|우진|선우|연우|서윤|지우|서현|민서|하윤|윤서|지유|채원|수아|지아|다은|예은|수빈|소율|예린|지안|소윤|민재|현준|준혁|승현|성민|재현|동현|태현|영수|철수|영희|미영|정훈|상우|혜진|보람|나연|다현|유나|태민|준호|은영|경희|미경|성호|재민|하늘';
+const GIVEN_KO = '민지|지은|서연|민준|지훈|현우|수진|지영|은지|유진|지민|하은|서준|도윤|예준|시우|주원|하준|지호|준서|건우|우진|선우|연우|서윤|지우|서현|민서|하윤|윤서|지유|채원|수아|지아|다은|예은|수빈|소율|예린|지안|소윤|민재|현준|준혁|승현|성민|동현|태현|영수|철수|영희|미영|정훈|상우|혜진|나연|다현|유나|태민|준호|은영|경희|미경|성호|재민';
 
 const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string) => boolean> = {
   name: any(
     new RegExp(`(?:^|\\n|[,(\\s])${LABEL}\\s*[:：]\\s*(?:${SURNAME}[가-힣]{1,3}(?![가-힣])|(?:${GIVEN})\\b|[A-Z][a-z]+ [A-Z][a-z]+)`, 'i'),
     new RegExp(`(?<![가-힣])${NOT_NAMED}[가-힣]{2,4}\\s?(?:님|씨)(?=[\\s,.!?의이가은는을를께에과와도]|$)`, 'm'),
-    new RegExp(`(?<![가-힣])${SURNAME}[가-힣]{0,2}\\s?${RANK}(?:님)?(?![가-힣]{2})`),
+    new RegExp(`(?<![가-힣\\d])(?:${SURNAME}[가-힣]{2}\\s?|${SURNAME}\\s?)${RANK}(?:님)?(?![가-힣]{2})`),
     new RegExp(`(?<![가-힣])(?:${GIVEN_KO})(?:이|아|야|랑|이랑|이가|이는|이의|한테|에게|이한테)?(?=[\\s,.!?:~♥]|$)`, 'm'),
     /\bmy name is\b|\bI['’]m [A-Z][a-z]+\b(?! (?:going|not|a|an|the)\b)|\bI am [A-Z][a-z]+ [A-Z][a-z]+/,
     /제 이름은|저는\s?[가-힣]{2,4}\s?(?:입니다|이에요|예요|라고)/,
@@ -89,13 +93,15 @@ const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string
     /\b(?:Mrs|Mr|Ms|Miss|Coach|Pastor|Rev|Nurse|Prof)\.? [A-Z][a-z]+/,
     /\b(?:Ask|Tell|Ring|Call|Text|Email|Thank|Remind|Meet|With|From|Invite) [A-Z][a-z]+\b(?! (?:Of|The|And)\b)(?=[ ,.'’](?:[a-z]|$))/m,
     // A list of particular people: who does what, and when.
-    /당번|순번|자리\s?(?:뽑기|배치)|반\s?배정|조\s?(?:편성|짜기)|명단|\d학년\s?\d반|우리\s?반|동아리|동호회|교회|성당|구역\s?모임|조모임|\broster\b|\brota\b|\brotation\b|\bsign-?up sheet\b|\bauditions?\b|\bcarpool\b|\bpotluck\b|\bcongregation\b|\bbook club\b|\bteam ?mates?\b/i,
+    /당번|순번|자리\s?(?:뽑기|배치)|반\s?배정|조\s?(?:편성|짜기)|명단|\d학년\s?\d반|우리\s?반|동아리|동호회|교회|성당|구역\s?모임|조모임|\broster\b|\brota\b|\b(?:chores?|duty|shift|snacks?|dish(?:es)?|pick-?up|carpool|on-?call)\s+rotation\b|\brotation (?:schedule|list|sheet)\b|\bsign-?up sheet\b|\bauditions?\b|\bcarpool\b|\bpotluck\b|\bcongregation\b|\bbook club\b|\bteam ?mates?\b/i,
     (t) => new Set([...t.matchAll(new RegExp(`\\b(?:${GIVEN})\\b`, 'g'))].map((m) => m[0])).size >= 3,
     (t) => new Set([...t.matchAll(new RegExp(`(?<=^|\\n|: )${SURNAME}[가-힣]{2}(?=$|\\n)`, 'g'))].map((m) => m[0])).size >= 5,
     // Names set out as names: a table of them, or a list with commas.
     (t) => /이름|명단|참석|출석|담당|멤버|조원|팀원/.test(t) && (t.match(new RegExp(`^(?:[^\\n:]{1,12}: )?${SURNAME}[가-힣]{2}$`, 'gm')) ?? []).length >= 3,
     /(?:[A-Z][a-zà-ÿ]+(?: [A-Z][a-zà-ÿ]+(?:-[A-Z][a-z]+)?)?(?: \(\d+\))?, ){2,}(?:and |& )?[A-Z][a-zà-ÿ]+ [A-Z][a-zà-ÿ]+/,
-    /\bguest list\b|\bseating (?:plan|chart)\b|\bRSVP\b|\bcurriculum vitae\b|\br[ée]sum[ée]\b|이력서|자기소개서|경력\s?사항|명함|\bbusiness card\b|\bhire me\b|\broommates?\b|룸메/i),
+    /\bguest list\b|\bseating (?:plan|chart)\b|\bRSVP\b|\bcurriculum vitae\b|\br(?:ésum[ée]|esumé)\b|이력서|자기소개서|경력\s?사항|명함|\bbusiness card\b|\bhire me\b|\broommates?\b|룸메/i,
+    // The word alone is a button of a game.
+    (t) => /\bresume\b/i.test(t) && /\bexperience\b/i.test(t) && /\beducation\b/i.test(t)),
   family: any(
     CLOSE, mine(KIN), /(?:엄마|아빠|여보|자기야|할머니|할아버지|어머니|아버지)\s?(?:께|에게|한테|사랑|고마|생신|칠순|환갑|팔순|보고|야|,|!|♥)/,
     /생일\s?(?:을\s?)?(?:진심으로\s?)?축하|생신|돌잔치|첫\s?돌|백일\s?(?:잔치|상)|청첩장|결혼(?:합니다|해요|식에)|저희\s?(?:두|둘)\s?사람|신랑|집안일|알림장|등원|하원|육아\s?(?:일기|기록)|수유/,
@@ -116,27 +122,30 @@ const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string
     /대외비|사내|내부\s?(?:용|자료|공유|검토|보고|문서)|기밀|외부\s?(?:공유|유출)\s?금지|\bconfidential\b|\binternal(?:\s|-)(?:only|use|roadmap|doc|memo|draft|review|dashboard|tool)|\bdo not (?:share|distribute|forward)\b|\bnot for distribution\b|\bunder NDA\b|\bpre-?release\b|\bunannounced\b|\bembargo/i,
     mine('매출|고객사|고객|실적|팀|로드맵|회사|분기|제안|거래처|신제품|출시|revenue|customers?|clients?|pipeline|roadmap|sprint|team|quarter|OKRs?|churn|launch|deck|boss|manager|company|office|investors?|runway|headcount'),
     /회의록|미팅\s?(?:노트|메모)|안건|액션\s?아이템|제안서|견적|원가|마진|순이익|시급|알바|매입|단가|발주|공급처|주간\s?보고|업무\s?(?:보고|분장|일지)|영업\s?(?:현황|실적)|거래처|고객사|인수인계|인사\s?평가|채용\s?현황|투자\s?유치|수주|납품|당사|자사|\d분기\s?(?:매출|실적|목표|계획)/,
-    /\bmeeting (?:notes|minutes)\b|\baction items?\b|\bstand-?up\b|\bretrospective\b|\b1:1s?\b|\bstatement of work\b|\bprepared for\b|\bproposal (?:for|to)\b|\bsales (?:pipeline|dashboard|team)\b|\bQ[1-4] (?:targets?|goals?|plan|roadmap|forecast|review|launch|revenue)\b|\bhand-?off\b|\bon-?call\b|\bMRR\b|\bARR\b|\bpost-?mortem\b|\bheadcount\b|\brunway\b|\bterm sheet\b|\bperformance review\b|코드명|대리점|경쟁사|출시\s?일정|미공개|대외비|\blayoffs?\b|\broles (?:are|will be) (?:affected|cut)\b|\ball-hands\b|\btalking points\b|\bproposal\b|\bcost price\b|\bwholesale\b|\bsuppliers?\b|\bpayroll\b|\bprofit margins?\b|\bretro\b|\bthe client\b|\bquotas?\b|\bre-?org\b|\brenewals?\b|\bforecast call\b|\bgross margin\b|\bprocurement\b|\blegal (?:has|needs|cleared|signs?)\b|\bthe agency\b|\bon signature\b|\b\w+['’]s (?:boss|manager)\b/i),
+    /\bmeeting (?:notes|minutes)\b|\baction items?\b|\bstand-?up\b|\bretrospective\b|\b1:1s\b|\b1:1 (?:with|meeting|notes|agenda)\b|1:1\s?(?:면담|미팅)|\bstatement of work\b|\bprepared for\b|\bproposal (?:for|to)\b|\bsales (?:pipeline|dashboard|team)\b|\bQ[1-4] (?:targets?|goals?|plan|roadmap|forecast|review|launch|revenue)\b|\bhand-?off\b|\bon-?call\b|\bMRR\b|\bARR\b|\bpost-?mortem\b|\bheadcount\b|\b(?:months?|weeks?) of runway\b|\bterm sheet\b|\bperformance review\b|코드명|대리점|경쟁사|출시\s?일정|미공개|대외비|\blayoffs?\b|\broles (?:are|will be) (?:affected|cut)\b|\ball-hands\b|\btalking points\b|\bproposal\b|\bcost price\b|\bwholesale\b|\bsuppliers?\b|\bpayroll\b|\bprofit margins?\b|\bretro\b|\bthe client\b|\bquotas?\b|\bre-?org\b|\brenewals?\b|\bforecast call\b|\bgross margin\b|\bprocurement\b|\blegal (?:has|needs|cleared|signs?)\b|\bthe agency\b|\bon signature\b|\b\w+['’]s (?:boss|manager)\b/i),
   own: (t) => {
     if (/일기(?!예보)|\bdiary\b|\bdear diary\b|\bjournal entry\b|\btoday I\b|버킷\s?리스트|\bbucket list\b|비밀번호|\bpassword\s?[:：]|\bwi-?fi\b|와이파이/i.test(t)) return true;
     // Days with no year, or the clock, set down one after another: somebody's log or plan.
     const days = new Set([...t.matchAll(/(?<![\d/.])(?:1[0-2]|0?[1-9])\/(?:3[01]|[12]\d|0?[1-9])(?![\d/])|(?<!년\s?)(?<!\d)\d{1,2}월\s?\d{1,2}일|\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? \d{1,2}(?: [A-Z][a-z]{2})?\b/g)].map((m) => m[0])).size;
     if (days >= 3 || new Set([...t.matchAll(/(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/g)].map((m) => m[0])).size >= 4) return true;
     // Said by somebody of their own things more than once: no way to tell whose, so it is theirs to say.
-    const en = [...t.matchAll(/\b(?:I['’](?:m|ve|d|ll)|I [a-z]+|[Mm]y|[Ww]e['’](?:re|ve|ll|d)|[Ww]e (?:went|had|met|are|were|need|want|found|just|didn['’]t)|[Oo]ur|us)\b(?! (?:solar|sun|galaxy|planet|species|ancestors|universe|world|Earth|own Milky))/g)].length;
+    const en = [...t.matchAll(/\b(?:I['’](?:m|ve|d|ll)|I [a-z]+|[Mm]y|[Ww]e['’](?:re|ve|ll|d)|[Ww]e (?:went|had|met|are|were|need|want|found|just|didn['’]t)|[Oo]ur)\b(?! (?:solar|sun|galaxy|planet|species|ancestors|universe|world|Earth|own Milky))/g)].length;
     const ko = [...t.matchAll(/(?<![가-힣])(?:내가|나는|나의|제가|저는|저의|저희|내|우리(?!나라|\s?(?:은하|몸|나라|말|태양계|눈|뇌|조상|인류|행성|사회|역사)))(?=\s|[^가-힣]|는|가|의|집)/g)].length;
     return en >= 2 || ko >= 2;
   },
 };
 
 const STREET = /(?<!\d)\d{1,5}[A-Z]?\s+(?:[NSEW]\.?\s+)?[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,3}\s+(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Ct|Court|Way|Pl|Place|Terrace|Close)\b/g;
-const STREET_KO = /[가-힣]{1,6}(?:로|길)\s?\d{1,4}(?:번길|길)?(?:\s?\d{1,3})?(?:-\d{1,3})?(?![\d가-힣%])|[가-힣]{1,5}(?:동|읍|면|리)\s\d{1,4}(?:-\d{1,3})?(?:번지)?(?![\d가-힣%])/g;
+/** A road or a village with its number, written as an address is: after its district, with a branch or a second number, or as a lot. */
+const STREET_KO = /[가-힣]{1,6}(?:로|길) ?\d{1,4}(?:번길|길)(?: ?\d{1,3})?(?:-\d{1,3})?(?![\d가-힣%])|[가-힣]{1,6}(?:로|길) ?\d{1,4}-\d{1,3}(?![\d가-힣%])|[가-힣]{2,6}(?:로|길) ?\d{1,4},? \d{1,4}[층호](?![선차기])|[가-힣]{1,5}(?:시|군|구|읍|면|동) [가-힣]{1,6}(?:로|길) ?\d{1,4}(?![\d가-힣%])|[가-힣]{1,5}(?:동|읍|면|리) (?:\d{1,4}-\d{1,3}(?:번지)?|\d{1,4}번지)(?![\d%])/g;
+/** The same with nothing around it, `새창로 14`, reads as a count too, `투영도로 3`: an address where somebody is asked over, or lives. */
+const ROAD_KO = /[가-힣]{2,6}(?:로|길) ?\d{1,4}(?![\d가-힣%])/, OVER = /주소|오세요|오시|와\s?주세요|이사|사는\s?곳|(?:우리|저희|내|제|친구|부모님)\s?집|집들이|만나(?:요|자)/;
 const HOME = any(/\d{1,4}\s?동\s?\d{2,4}\s?호|[가-힣]+(?:아파트|빌라|오피스텔|원룸)\s?\d|\b(?:Apt|Apartment|Unit|Suite)\.?\s?#?\d+[A-Z]?\b/i,
-  /열쇠|현관문|집이?\s?비(?:어|워|는)|\d+단지|빌라|아파트\s?\d|\d{3,4}호(?![선차기])|\bspare key\b|\bkeys? (?:is|are) (?:under|in|with|behind)\b|\bnobody is home\b|\bour (?:drive|street|building|front door)\b|집\s?주소|집\s?(?:현관|에서\s?출발)|현관\s?(?:비밀번호|비번)|공동\s?현관|오시는\s?길|찾아오시는|숙소|체크인|예약\s?번호|\b(?:home address|door code|gate code|lockbox|key code|check-?in|confirmation (?:number|code|#)|booking (?:ref|reference|number|code)|our (?:house|place|apartment|flat|airbnb|hotel)|my (?:house|place|apartment|flat|address|street)|pick me up|flight [A-Z]{2}\s?\d{2,4}|flat \d+|check out by|leave it (?:at|by|behind|with)|delivery person|Hotel [A-Z]\w+)\b|집\s?앞|나동|택배|배달\s?기사/i);
+  /열쇠|현관문|집이?\s?비(?:어|워|는)|\d+단지|빌라|아파트\s?\d|(?<!(?:공지|제|통권|고시|공고|훈령|법률|특허|호외)\s?)(?<!\d)\d{3,4}호(?![선차기])|\bspare key\b|\bkeys? (?:is|are) (?:under|in|with|behind)\b|\bnobody is home\b|\bour (?:drive|street|building|front door)\b|집\s?주소|집\s?(?:현관|에서\s?출발)|현관\s?(?:비밀번호|비번)|공동\s?현관|오시는\s?길|찾아오시는|숙소|체크(?:인|아웃)(?=[^\n]{0,8}\d)|예약\s?번호|\b(?:home address|door code|gate code|lockbox|key code|check-?in(?=[^\n]{0,12}\d)|confirmation (?:number|code|#)|booking (?:ref|reference|number|code)|our (?:house|place|apartment|flat|airbnb|hotel)|my (?:house|place|apartment|flat|address|street)|pick me up|flight [A-Z]{2}\s?\d{2,4}|flat \d+|check out by|leave it (?:at|by|behind|with)|delivery person|Hotel [A-Z]\w+)\b|집\s?앞|나동|택배|배달\s?기사/i);
 /** One address is somebody's until it is said whose; a list of them is a list of places. */
-const placed = (t: string): boolean => { const n = new Set([...t.matchAll(STREET), ...t.matchAll(STREET_KO)].map((m) => m[0])).size; return HOME(t) || (n > 0 && n < 4) || WALK.test(t) && SPOT.test(t); };
+const placed = (t: string): boolean => { const n = new Set([...t.matchAll(STREET), ...t.matchAll(STREET_KO)].map((m) => m[0])).size; return HOME(t) || (n > 0 && n < 4) || (n === 0 && ROAD_KO.test(t) && OVER.test(t)) || WALK.test(t) && SPOT.test(t); };
 /** A point to within a few steps, in a work about where somebody goes. */
-const SPOT = /-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}|"?(?:lat|lng|lon)\w*"?: -?\d{1,3}\.\d{4,}/i, WALK = /산책|러닝|달리기|조깅|출근|퇴근|등교|통학|집|\b(?:walk|run|jog|commute|home|route|school)\b/i;
+const SPOT = /(?<![\d.])-?(?:[1-8]\d\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}|\d\.\d{4,}\s*,\s*-?1?\d\d\.\d{4,})|\b(?:lat|lng|lon|latitude|longitude)"?\s*:\s*-?\d{1,3}\.\d{4,}/i, WALK = /산책|러닝|달리기|조깅|출근|퇴근|등교|통학|집|\b(?:walk|run|jog|commute|home|route|school)\b/i;
 
 const MEDIA = /\.(?:jpe?g|png|webp|avif|heic|heif|gif|bmp|tiff?|mp4|mov|m4v|webm|mp3|m4a|wav|ogg|oga|opus|aac|flac|pdf|docx?|xlsx?|pptx?|hwpx?)$/i;
 /** Named as a phone, a camera or a chat names what it saved. */
@@ -150,7 +159,9 @@ export function personalIn(w: Work): Kind[] {
   // A point in its data is a number, and no word of it.
   if (placed(t) || (w.data != null && WALK.test(t) && SPOT.test(JSON.stringify(w.data)))) seen.add('address');
   for (const [k, is] of Object.entries(RULES)) if (is(t)) seen.add(k as Kind);
-  const media = w.files.filter((f) => MEDIA.test(f.name));
+  // A picture made for its card and shown nowhere in the page is of the work, and none that is in it.
+  const shown = (name: string): boolean => w.html.includes(name) || w.files.some((f) => /\.(?:m?js|css|json)$/i.test(f.name) && f.bytes && new TextDecoder().decode(f.bytes).includes(name));
+  const media = w.files.filter((f) => MEDIA.test(f.name) && (!/^cover\.\w+$/i.test(f.name) || shown(f.name)));
   if (media.some((f) => TAKEN.test(f.name) || DOCUMENT.test(f.name)) || (media.length && !w.credit?.trim())) seen.add('picture');
   return (Object.keys(KINDS) as Kind[]).filter((k) => seen.has(k));
 }

@@ -670,13 +670,13 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await kept(env.DB, tiffin.id, by, now);
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine, or goes by itself (above).
   // One whose look is still to come goes there once it passes.
-  // By itself, ten minutes from now, where the agent and tiffin's own reading both saw nothing of somebody's own (byitself.ts).
+  // By itself, ten minutes from now, unless the agent or tiffin's own reading saw something of somebody's own (byitself.ts).
   const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}`, html, data: b.data, files: assets, credit: terms.provenance?.attribution }) : [];
   const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env), keepsMine = mayGo && await onlyMe(env.DB, personId);
   const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
   if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now);
-  // A take is seen in the Lounge with its first page: one that is not said to be free of it takes a page that went by itself out again.
-  if (takeOf && by.startsWith('app:') && (!said || said.length || own.length) && await env.DB.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(takeOf).first()) await asksFor(env.DB, takeOf, [...new Set([...(said ?? []), ...own])], now);
+  // A take is seen in the Lounge with its first page: one that holds something of it takes a page that went by itself out again.
+  if (takeOf && by.startsWith('app:') && (said === null || said?.length || own.length) && await env.DB.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(takeOf).first()) await asksFor(env.DB, takeOf, [...new Set([...(said ?? []), ...own])], now);
   const wish = auto ? auto.sends : b.lounge === true, lounge = wish && !asks;
   if (lounge) await toLounge(env.DB, id, true, now);
   // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).

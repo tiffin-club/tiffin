@@ -4,6 +4,22 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-26: on staging, an agent's silence no longer keeps a work in Mine
+
+**Why.** A new work went to the Lounge by itself only where its agent also said that nothing in it is somebody's own. Many agents
+say nothing at all, so works with nothing private in them stayed in Mine. tiffin's own reading also took code for words: a
+shader's numbers for a place, a game's Resume for a résumé, the picture made for a card for a photograph with no source.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), an agent that leaves `personal` out has seen nothing, and tiffin's
+own reading (`app-shell/src/make/personal.ts`) decides alone. A word in `personal` that cannot be read still keeps the work in Mine,
+and so does any kind either of them names. That reading no longer counts code kept in a string, a number after a Korean word that
+is no address, or a cover the page never shows. Where a page's file is put up through a link, the kinds its agent named are kept,
+and its word that there are none is not, as it has not seen the file. The ten minutes, the one press that stops it, the switch in
+Settings and the reading again just before it goes are as they were.
+
+**Effect.** For what an agent puts up on staging from now on. No work that is already up is sent anywhere by it. Held by
+`app-shell/tests/lounge-by-itself.test.ts`, `app-shell/tests/personal.test.ts` and `app-shell/tests/link-instead.test.ts`.
+
 ## 2026-12-26: on staging, a new work goes to the Lounge by itself
 
 **Why.** A work went to the Lounge only where its maker was asked and said yes, and many were never asked. A work with nothing
