@@ -53,7 +53,7 @@ import { UploadButton } from './UploadButton.js';
 import { refusal, useUpload } from './upload.js';
 import { kinOf, shelvesOf } from './shelves.js';
 import { barOf, chapterCount, hasChapters, ownsTiffin } from './chaptercount.js';
-import { alongTiffin, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover } from './mine-open.js';
+import { alongTiffin, coverBeside, entryOf, leftOn, lineOfCover, lineWith, pageOfCover, standsOn } from './mine-open.js';
 import { ChapterSheet } from './ChapterSheet.js';
 import { Place, type Beside } from './Place.js';
 import { Close, Halt, Mic, More as Ellipsis } from './icons.js';
@@ -161,6 +161,10 @@ export function App(): JSX.Element {
   const covers = useMemo(() => [...left.values()].reduce((c, l) => leftOn(c, l.chapters, l.id), kept), [kept, left]);
   // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
   const [sheetOf, setSheetOf] = useState(false);
+  /** The line opened from a card: out of the pile a work stands on in the Lounge (Pile.tsx), by its name in Mine, or from the rail over a work of theirs. */
+  const [spread, setSpread] = useState<{ page: string; line: Line; from?: DOMRect } | null>(null);
+  /** Either lies over the work on stage. */
+  const laidOver = sheetOf || spread !== null;
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
   const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
@@ -533,7 +537,7 @@ export function App(): JSX.Element {
   const first = useCallback(() => { if (!fronted()) lift.current?.now(); }, []);
   // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).
   const opened = useRef<string | null>(null), calm = useRef(true);
-  calm.current = quietFor({ focus: focus || reel !== null, curtain, profile: Boolean(profile), sheet: more || said || sheetOf });
+  calm.current = quietFor({ focus: focus || reel !== null, curtain, profile: Boolean(profile), sheet: more || said || laidOver });
   useEffect(() => {
     const read = (): Promise<string | null> => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json() as Promise<{ release?: string | null }>).then((b) => b.release ?? null, () => null);
     void read().then((r) => { opened.current = r; });
@@ -648,7 +652,7 @@ export function App(): JSX.Element {
   // The link's front is the lid of its box: it lifts off once the work under it has drawn (index.html #opening.lid).
   useEffect(() => { if (up === null || up !== sharedPage || !fronted()) return; document.getElementById('opening')?.classList.add('lid'); lift.current?.now(); }, [up]);
   useEffect(() => {
-    if (!chrome || more || said || sheetOf) return;
+    if (!chrome || more || said || laidOver) return;
     // Counted from when the page is there to be seen: while it loads, what it is stands with its cover.
     let t = window.setTimeout(function gone() {
       // Not from under the mouse on its way to one of them.
@@ -658,7 +662,7 @@ export function App(): JSX.Element {
       t = window.setTimeout(gone, CHROME_FOR);
     }, up !== page?.id ? CHROME_WAIT : CHROME_FOR);
     return () => clearTimeout(t);
-  }, [chrome, more, said, sheetOf, page?.id, up]);
+  }, [chrome, more, said, laidOver, page?.id, up]);
   // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
   // is on its way: what time there is to read it in is the wait's. It goes by itself or with the first touch, and a tap on it opens where their agents connect.
   // Not over a work a link brought (owner 12-24): that screen is the work's.
@@ -835,19 +839,23 @@ export function App(): JSX.Element {
     if (!on) { notify({ title: 'That page is not there now' }); return; }
     setProfile(false); setFocused({ line, id: on.id, mine: true }); setOver(true); setCurtain(a.state === 'done' ? 'closed' : 'open');
   };
-  /** The line opened from a card: out of the pile a work stands on in the Lounge (Pile.tsx), or by its name in Mine. */
-  const [spread, setSpread] = useState<{ page: string; line: Line; from: DOMRect } | null>(null);
-  const spreadOut = (p: PageInfo, from: DOMRect, asked = lineSoon(p.id)): void => void asked.then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
+  const spreadOut = (p: PageInfo, from?: DOMRect, asked = lineSoon(p.id)): void => void asked.then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
+  /** The versions of a work of theirs, asked for now: one may just have come. */
+  const versionsOf = (p: PageInfo, from?: DOMRect): void => spreadOut(p, from, lineNow(p.id));
+  // The work on stage, where it is all its tiffin holds.
+  const lined = page && covers.find((c) => c.tr === page.tr && c.lined);
+  // A work of the line goes on where the one it was opened from stood: Mine's leads back to Mine, and on to what is beside it there.
+  const inMine = focused ? focused.mine : tab === 'mine' || undefined;
   /** A work of the line, played in Focus. */
   const playIn = (id: string): void => {
-    const on = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); };
+    const on = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id, mine: inMine }); };
     const here = lounge.find((p) => p.id === id);
     if (here) { on(here); return; }
     void api.lone(id).then((r) => { if (r) on(r.page); else notify({ title: 'That page is not there now' }); });
   };
   /** A work of the line is what is to be changed: it plays, with the line to say it on. */
   const changeIn = (id: string): void => {
-    const say = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); if (withHermes) talkOver(); else askOver(); };
+    const say = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id, mine: inMine }); if (withHermes) talkOver(); else askOver(); };
     if (id === page?.id) { say(page); return; }
     void api.lone(id).then((r) => { if (r) say(r.page); else notify({ title: 'That page is not there now' }); });
   };
@@ -887,7 +895,7 @@ export function App(): JSX.Element {
   const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask) || sheetOf;
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask) || laidOver;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -1141,7 +1149,7 @@ export function App(): JSX.Element {
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
-  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-called={called ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !laidOver ? 'off' : undefined} data-called={called ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
@@ -1158,13 +1166,13 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers covers={covers} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused && !spread} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} onLine={(p, from) => spreadOut(p, from, lineNow(p.id))} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers covers={covers} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused && !spread} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} onLine={versionsOf} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || spread !== null || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || laidOver || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} game={game} onHand={inHand} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -1178,11 +1186,11 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
-        onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined}
+        onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined} versions={standsOn(lined)} onSpread={lined ? versionsOf : undefined}
         onTalk={mayTalk && withHermes ? () => talkOver() : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
-      {focus && page && !closed && <Place page={own || begun === page.id ? { ...page, subtitle: undefined, maker: undefined } : toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} onAll={hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
+      {focus && page && !closed && <Place page={own || begun === page.id ? { ...page, subtitle: undefined, maker: undefined } : toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} lined={Boolean(lined)} onAll={lined ? () => versionsOf(page) : hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
         {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.short : undefined} says={says} />}
       {likeFor && <LikeSignIn google={me?.google ? googleLike(likeFor, likeFor === sharedPage ? sharedKey : null) : undefined}
         onTest={me?.test ? () => { const to = likeBack(likeFor, likeFor === sharedPage ? sharedKey : null); setLikeFor(null); void api.testIn(to).then(() => location.assign(to)); } : undefined}

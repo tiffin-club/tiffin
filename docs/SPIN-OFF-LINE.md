@@ -13,7 +13,7 @@ taps the one to go on from, and says what to change. It is a way to point, not a
 
 1. A page's Details show its line small, once it has more than one step; a tap opens it. It stands on the version playing now.
 2. A tap on a version, or a finger drawn along the line, shows that version large, with its own words on what changed. The way back to the original is drawn in the accent.
-3. Under its picture a step is named: by its maker, where it is someone else's; else by what was said to the work it came of, or what changed; by a number only where neither is known. Chosen, it shows both, a line each. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
+3. Under its picture a step is named: by its maker, where it is someone else's; else by what was said to the work it came of, or what changed; by a number only where neither is known. A name is never cut: where it has not the room whole, the step says which it is, `Original`, `Spin-off` or its number (`stepIn`, `app-shell/web/src/lineway.ts`). Chosen, it shows both, a line each. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
 4. **Change it**, on a step that plays now, brings that work up on the stage with the line to say it on, as over any work.
 5. **Spin off from here**, on a version that no longer plays, copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
 
@@ -37,6 +37,9 @@ A tiffin whose pages are all one line is one card there: the latest work of it, 
 - One page changed several times has a line and no pile: its name opens it all the same.
 - The pile holds what the line would tell its person: their own, private ones and other takes too, and anyone else's that stands in the Lounge or that its maker showed them.
 - A tiffin with a page that is not of the line is several works, and is laid out as before.
+- **As it plays**, its versions are one press away: on the rail, where Chapters would be, and by its name at the foot. A step played from there still belongs to Mine, and Escape leads back to its card.
+
+![One work in Mine on the others of its line, the same work playing with its versions on the rail, and its line](qa/2026-12-26-mine-one-work/phone.jpg)
 
 ## In an AI app's message
 

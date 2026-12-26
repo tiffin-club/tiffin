@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, type Line, type LineNode } from './api.js';
 import { copySoon } from './copy-soon.js';
 import { Check, Close, Fork, PlayMark } from './icons.js';
-import { before, deepOf, goes, layOf, sayOver, stepName, wayOf } from './lineway.js';
+import { before, deepOf, goes, layOf, sayOver, stepIn, wayOf } from './lineway.js';
 import { nameOf } from './madeby.js';
 import { backCloses } from './opener.js';
 
@@ -18,6 +18,15 @@ import { backCloses } from './opener.js';
 /** How often the line is asked again while a place waits, and for how long. */
 const AGAIN = 5000, WAITS = 20 * 60_000;
 const whose = (n: LineNode): string => n.maker ?? (n.by === 'person' ? 'You' : n.by === 'tiffin' ? 'tiffin' : nameOf((n.by ?? '').replace(/^app:/, '')));
+
+/** How wide words stand in the type of `el`; `size`, of a token of the sheet's, for a name under a step, which is not drawn yet. */
+let pen: CanvasRenderingContext2D | null = null;
+const wideIn = (el: Element, words: string, size?: string): number => {
+  const s = getComputedStyle(el);
+  pen ??= document.createElement('canvas').getContext('2d')!;
+  pen.font = `500 ${size ? s.getPropertyValue(size) : s.fontSize} ${s.fontFamily}`;
+  return pen.measureText(words).width;
+};
 
 /** The line at rest, in Details: only seen, and the whole of it a button. */
 export function LineRow({ line, onOpen }: { line: Line; onOpen: () => void }): JSX.Element {
@@ -37,7 +46,7 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
   const [line, setLine] = useState(first), [at, setAt] = useState(first.at ?? first.nodes[0]!.handle), [last, setLast] = useState<string | null>(null);
   // The step a new work was asked for from: its place waits, under the last row.
   const [grown, setGrown] = useState<string | null>(null), [did, setDid] = useState(false);
-  const map = useRef<HTMLDivElement>(null), [room, setRoom] = useState<[number, number] | null>(null);
+  const map = useRef<HTMLDivElement>(null), named = useRef<HTMLHeadingElement>(null), [room, setRoom] = useState<[number, number] | null>(null);
   const nodes = line.nodes, now = nodes.find((n) => n.handle === at) ?? nodes[0]!, was = nodes.find((n) => n.handle === last), from = grown ? nodes.find((n) => n.handle === grown) : undefined;
   const next = from && { row: 1 + Math.max(...nodes.map((n) => n.row)), col: from.col + 1 };
   const pick = (n: LineNode, focus = false): void => {
@@ -71,7 +80,8 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   });
-  useEffect(() => { map.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true }); }, []);
+  // Its keys are its own from the start: over a work that plays, they were the work's.
+  useEffect(() => { map.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true }); }, [room !== null]);
   // A new work stands in the place that waits for it as soon as an agent has put it up.
   useEffect(() => {
     if (!grown) return;
@@ -92,6 +102,10 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
     setGrown(at);
   };
   const lay = room && layOf(nodes, room[0], room[1], next ? { rows: next.row + 1, cols: 1 + Math.max(next.col, ...nodes.map((n) => n.col)) } : {});
+  const fits = (words: string): boolean => wideIn(map.current!, words, '--fs-1') < lay!.w + 2 * sayOver(lay!);
+  // A name of the line in two lines keeps the room of two for all of them, under the words of a shorter one: nothing moves as the steps are gone through.
+  const twice = (n: LineNode): boolean => Boolean(room && named.current && wideIn(named.current, n.title) > named.current.clientWidth);
+  const two = twice(now), spare = !two && nodes.some(twice);
   const over = (all: number, has: number, mid: number): number => (all <= has ? 0 : Math.max(has - all, Math.min(0, has / 2 - mid)));
   const seen = next ?? now;
   const move = lay && room ? [over(lay.wide, room[0], lay.x(seen.col) + lay.w / 2), over(lay.deep, room[1], lay.y(seen.row) + lay.h / 2)] as const : [0, 0] as const;
@@ -115,7 +129,7 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
       {now.current && <a className="ln-play tap" href={`/?p=${now.page_id}`} onClick={onWork && ((e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onWork(now.page_id); })}><PlayMark />Play</a>}
     </div>
     <button className="ln-close tap" type="button" aria-label="Close" onClick={onClose}><Close /></button>
-    <div className="ln-what" aria-live="polite"><h1>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
+    <div className="ln-what" aria-live="polite" data-spare={spare || undefined}><h1 ref={named} data-two={two || undefined}>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
     <div className="ln-map" ref={map} role="radiogroup" aria-label="Every version, and what was made from it" onPointerMove={drawn}>
       {lay && <div className="ln-in" style={{ transform: `translate(${move[0]}px, ${move[1]}px)`, '--over': `${sayOver(lay)}px` } as CSSProperties}>
         <svg aria-hidden="true">
@@ -125,7 +139,7 @@ export function LineView({ line: first, page, viaKey, from: pile, onChange, onWo
         {nodes.map((n) => <button key={n.handle} className="ln-node" type="button" role="radio" aria-checked={n === now} tabIndex={n === now ? 0 : -1} data-gone={n.gone} data-current={n.current || undefined}
           aria-label={`${n.title}${n.version === null ? `, by ${n.maker ?? ''}` : `, version ${n.version}`}${n.words ?? n.changed ? `: ${n.words ?? n.changed}` : ''}`} onClick={() => (n === now && n.current && onWork ? onWork(n.page_id) : pick(n))}
           style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)`, animationDelay: `${n.col * 60}ms` }}>
-          {n.picture && <img src={n.picture} alt="" draggable={false} />}<b>{stepName(n)}</b></button>)}
+          {n.picture && <img src={n.picture} alt="" draggable={false} />}<b>{stepIn(n, fits)}</b></button>)}
         {next && <span className="ln-next" aria-hidden="true" style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(next.col)}px, ${lay.y(next.row)}px)` }} />}
       </div>}
     </div>

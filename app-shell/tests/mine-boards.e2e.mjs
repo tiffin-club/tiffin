@@ -53,6 +53,15 @@ try {
   if (await line.locator('.ln-node').count() !== 2 || await line.locator('h1').textContent() !== 'Storm from the shore') fail('the line is not both, standing on the latest');
   await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not close the line'));
   await card.locator('.cover-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('its picture did not play'));
+  // As it plays, its versions are on the rail where chapters would be; one played from there is still of Mine, with the same button.
+  const versions = p.locator('.rail').getByRole('button', { name: 'Versions' }), rail = async () => { for (let i = 0; i < 12 && await p.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await p.mouse.move(150 + i * 7, 300); await p.waitForTimeout(250); } };
+  await p.waitForTimeout(900); await rail(); if (await p.locator('.rail').getByRole('button', { name: 'Chapters' }).count()) fail('one work in its versions has chapters on the rail'); await shot(p, 'plays');
+  const size = await versions.boundingBox(); if (!size || size.width < 44 || size.height < 44) fail(`its versions are not a whole tap on the rail: ${JSON.stringify(size)}`);
+  await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the rail did not open its versions')); await p.waitForTimeout(500);
+  await p.keyboard.press('ArrowLeft'); if (await line.locator('h1').textContent() !== 'Storm') fail('left does not lead to the original'); await line.getByText('Play', { exact: true }).click(); await line.waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('the version before did not play'));
+  await p.waitForTimeout(900); await rail(); await versions.click(); await line.waitFor({ timeout: 4000 }).catch(() => fail('the version before has lost its versions'));
+  if (await line.locator('h1').textContent() !== 'Storm') fail('the version before is not what plays');
+  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 });
   await p.waitForTimeout(900); await p.evaluate(() => history.back()); await p.waitForTimeout(900);
   if (await p.locator('.mgrid').count() || !(await card.count())) fail('leaving it did not lead back to its card');
   // Over all of them laid out, the step back closes the line alone.

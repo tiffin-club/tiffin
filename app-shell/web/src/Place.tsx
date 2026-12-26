@@ -21,12 +21,12 @@ function Face({ src }: { src: string }): JSX.Element {
  * Over them, for whoever comes by a link and knows neither: what the work is, in its maker's one line, and who made it. What
  * a work does not say of itself is left out. Above it all, the model and thinking level it was made with (owner 2026-12-24).
  */
-export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false, says }: {
+export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, named = false, lined, says }: {
   /** What may be said to the work, and how that stands (AskTalk.tsx AskSay). */ says?: ReactNode;
   /** The page says its name itself: it is not said again. */ named?: boolean;
   page: PageInfo; /** Opened from Living: what changed in it, where its tiffin's name stands. */ line?: string; /** The page among its tiffin's chapters, from 0 (-1 where it is not yet known), of `n`. */ at: number; n: number;
   prev: Beside | null; next: Beside | null; onTurn: (step: 1 | -1) => void;
-  /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void; /** Opens its maker's page. */ onMaker?: () => void;
+  /** Lays the tiffin out; none for a tiffin with nothing more to show. */ onAll?: () => void; /** It is one work in its versions, and that opens them. */ lined?: boolean; /** Opens its maker's page. */ onMaker?: () => void;
 }): JSX.Element | null {
   // Asked of the work itself, so one reached by a link, a chapter or Mine says it as one from the Lounge does.
   const [asked, setAsked] = useState<{ id: string; of: PageInfo['madeWith'] | null }>();
@@ -46,7 +46,7 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
   };
   // Its tiffin is named only where that is another name than its own.
   const where = line || (page.tiffin === page.title ? '' : page.tiffin), count = n > 1 && at >= 0 ? `${at + 1}/${n}` : '';
-  const label = `${page.title}, ${at >= 0 ? `chapter ${at + 1} of ${n} of ` : ''}${page.tiffin}. Every chapter`;
+  const label = `${page.title}, ${at >= 0 ? `chapter ${at + 1} of ${n} of ` : ''}${page.tiffin}. ${lined ? 'Its versions' : 'Every chapter'}`;
   // Beside its maker's name there is room for one more word: its place in its tiffin, or the tiffin where that is the way to it.
   const by = Boolean(page.maker && onMaker), beside = by && !line && (count || !onAll) ? '' : where;
   const place = (beside || count) && <span>{beside && <em>{beside}</em>}{count && <span>{count}</span>}</span>;
