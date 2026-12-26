@@ -393,7 +393,8 @@ What a person says to a work while it plays ("warmer light"), kept until an AI o
 (src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
 taken when an app of theirs calls for it (`take_ask`), by one app at a time, and ends made, not made and why, or stopped by the person. Of their own
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
-asking. Others who play the work see who is at it, and with which AI, never the words.
+asking. While it waits, it names the AIs the person has connected, the one that called last first: whose turn it is, and no
+claim that any of them is on it. Others who play the work see who is at it, and with which AI, never the words.
 An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. Sent is not taken: that
 app has the words, and is on it only once it calls for the ask.
 What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,

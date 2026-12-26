@@ -35,11 +35,13 @@ export const toHand = (asks: readonly Ask[], now = Date.now()): Ask[] => asks.fi
 export const cameOf = (a: Ask): string => a.said ?? 'Changed';
 /** What came back from the one it was shown to. */
 export const backLine = (a: Ask): string => (!a.to?.shown ? '' : a.to.liked ? `${a.to.name} likes it` : a.to.seen ? `${a.to.name} has seen it` : `Shown to ${a.to.name}`);
+/** Whom it waits for: the AIs they have connected (handsOf), by name, the one that called last first. */
+const forOf = (ais: readonly string[]): string => (!ais.length ? 'your AI' : ais.length < 3 ? ais.join(' or ') : `${ais[0]} or ${ais.length - 1} more`);
 /** An ask in one line. */
-export function lineOf(a: Ask, now = Date.now()): string {
+export function lineOf(a: Ask, ais: readonly string[] = [], now = Date.now()): string {
   const app = a.app ? nameOf(a.app) : 'Your AI';
   switch (a.state) {
-    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : 'Waiting for your AI';
+    case 'waiting': return a.told ? `Sent to ${nameOf(a.told.app)}` : `Waiting for ${forOf(ais)}`;
     case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
@@ -60,13 +62,22 @@ export const heldLine = (a: Ask): string => (a.made?.check === 'waits' ? 'Yours 
 
 /** What the person's AI is told, whole: they said it already, here. All that waits goes at once. */
 export const handed = (asks: readonly Ask[]): string => `Take ask ${asks.map((a) => `${a.id} from tiffin: "${a.words}"`).join(', then ask ')}`;
-/** The way to one of their apps with the ask: its chat opened with the words in it, or the words copied where its address takes none. */
-export function handTo(app: AgentLink, a: readonly Ask[]): { open: string; copy: string | null } {
+/** One of theirs that can be handed an ask, and the way to its chat where tiffin knows one. */
+export interface Hand { name: string; link?: AgentLink }
+/** The way to it with the ask: its chat opened with the words in it, or the words copied where its address takes none, or where none is known. */
+export function handTo({ link: app }: Hand, a: readonly Ask[]): { open: string | null; copy: string | null } {
   const q = encodeURIComponent(handed(a));
-  return app.id === 'claude' ? { open: `https://claude.ai/new?q=${q}`, copy: null } : app.id === 'chatgpt' ? { open: `https://chatgpt.com/?q=${q}`, copy: null } : { open: app.chat, copy: handed(a) };
+  return !app ? { open: null, copy: handed(a) } : app.id === 'claude' ? { open: `https://claude.ai/new?q=${q}`, copy: null } : app.id === 'chatgpt' ? { open: `https://chatgpt.com/?q=${q}`, copy: null } : { open: app.chat, copy: handed(a) };
 }
-/** The apps the person has connected that can be handed one, in the dial's order. */
-export const handsOf = (apps: readonly { name: string; live: boolean }[]): AgentLink[] => AGENT_LINKS.filter((l) => apps.some((x) => x.live && !/^google$/i.test(x.name.trim()) && l.seen.test(x.name)));
+/** The AIs the person has connected, each once: the one that called last first, then in the order they came. */
+export function handsOf(apps: readonly { name: string; live: boolean; at?: number }[]): Hand[] {
+  const hands: Hand[] = [];
+  for (const x of apps.filter((y) => y.live && !/^google$/i.test(y.name.trim())).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
+    const link = AGENT_LINKS.find((l) => l.seen.test(x.name)), name = link?.name ?? x.name;
+    if (!hands.some((h) => h.name === name)) hands.push(link ? { name, link } : { name });
+  }
+  return hands;
+}
 
 /** The app that can hear what they say and does not yet: its chat, opened with what to ask it for. None while one hears already. */
 export function toHear(apps: readonly { name: string; live: boolean; hears?: 'on' | 'can' }[]): { app: AgentLink; open: string } | null {

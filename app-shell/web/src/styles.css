@@ -1751,7 +1751,9 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* An ask no app has yet: the person's own apps, each one press from it, and all that is open over the dial of agents (AskTalk.tsx). */
 .ask-hands { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-hands :is(a, button) { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: var(--r-m); background: var(--raised); color: var(--t1); font-size: var(--fs-3); font-weight: 500; text-decoration: none; touch-action: manipulation; }
-.ask-hands a { padding-left: 12px; }
+.ask-hands a, .ask-hands :has(> span) { padding: 0 12px; }
+.ask-hands button { min-width: 0; max-width: 100%; }
+.ask-hands span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .ask-hands :is(a, button):hover, .ask-list button:hover { background: var(--hover); } }
 .ask-list { margin: 0 0 16px; padding: 0; list-style: none; }
 .ask-list button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--r-s); text-align: left; color: var(--t1); touch-action: manipulation; }
