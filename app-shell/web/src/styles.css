@@ -9,6 +9,7 @@
   --head: 56px;
   --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.32, .72, 0, 1);
   /* The back of a turned page: paper, a step off the dark ground, a warm white in the light look. */
   --leaf: #cfcabd;
   --leaf: #d9d5cb;
@@ -182,7 +183,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
 .tabs [data-fresh]::before { content: ''; position: absolute; top: 8px; right: 20px; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--accent); }
-.tabs .thumb { position: absolute; left: 4px; top: 4px; width: var(--seg); height: 36px; border-radius: var(--r-full); background: var(--t1); transition: transform 300ms var(--ease), opacity 200ms var(--ease); }
+.tabs .thumb { position: absolute; left: 4px; top: 4px; width: var(--seg); height: 36px; border-radius: var(--r-full); background: var(--t1); transition: transform 420ms var(--spring), opacity 200ms var(--ease); }
 .tabs[data-tab='mine'] .thumb, .tabs[data-living][data-tab='lounge'] .thumb { transform: translateX(var(--seg)); }
 .tabs[data-living][data-tab='mine'] .thumb { transform: translateX(calc(var(--seg) * 2)); }
 /* On a link's page that does not open (Shut.tsx) neither is where the person is. */
@@ -237,7 +238,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-ask > * { pointer-events: auto; }
 :is(:root:has(.more-menu), .app:has(.pause), .scene[data-under]) .focus-ask > * { pointer-events: none; }
 .ask-bar { min-width: 0; height: 48px; display: flex; align-items: center; border-radius: var(--r-l); color: #fff; font-size: var(--fs-2); line-height: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.ask-bar:not([data-is='idle']) { padding: 0 4px; background: rgba(22, 22, 24, .88); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.ask-bar:not([data-is='idle']) { padding: 0 4px; background: #161618; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .app[data-back] .ask-bar { flex: 1; padding: 0 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
 .app:not([data-back]) .ask-bar[data-is='idle']:not(:hover, :focus-within) { opacity: var(--faint-mark); }
 @keyframes turn-in { from { opacity: 0; transform: translateY(12px); } }
@@ -338,7 +339,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-close { flex: none; width: 44px; height: 48px; display: grid; place-items: center; }
 .saying-close i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .saying-close svg { width: 18px; height: 18px; }
-.saying-line label { flex: 1; min-width: 0; height: 48px; padding: 0 4px 0 8px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-l); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.saying-line label { flex: 1; min-width: 0; height: 48px; padding: 0 4px 0 12px; display: flex; align-items: center; gap: 4px; border-radius: var(--r-l); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .saying-line label > .ask-face { width: 32px; height: 32px; background: var(--raised); color: var(--t1); font-size: var(--fs-3); animation: yes-in 200ms var(--ease) backwards; }
 .saying-line label > .ask-face svg { width: 20px; height: 20px; }
 .saying-line input { flex: 1; min-width: 0; height: 44px; padding: 0 0 0 4px; border: 0; outline: 0; background: none; color: inherit; font-size: var(--fs-4); text-overflow: ellipsis; }
@@ -346,6 +347,25 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-line label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .saying-line label button i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--t1); color: var(--on-t1); }
 .saying-line label button:disabled { opacity: .4; }
+/* One body (onebody.ts): the field begins as the bar it came of and ends as the bar it becomes. Its right end is a pill of its own that
+   travels; its place, the ✕ and the mark are the same in both. */
+@supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .144, .408, .653, .829, .937, .993, 1.015, 1.02, 1.017, 1.011, 1.007, 1.003, 1.001, 1); } }
+@keyframes end-out { from { transform: translateX(var(--d)); } }
+@keyframes end-in { from { transform: translateX(var(--d)); opacity: 1; } 70% { opacity: 1; } to { opacity: 0; } }
+@keyframes goes-down { from { transform: translateY(var(--dy)); } }
+@keyframes goes-in { from { transform: translateX(var(--arrow)); opacity: 1; } 60% { opacity: 1; } to { transform: translateX(6px) scale(.4); opacity: 0; } }
+.saying form[data-one], .saying form[data-one] label > .ask-face { animation: none; }
+.saying form[data-one] .saying-more { animation: turn-in 240ms var(--ease) backwards; }
+.saying-line label[data-from] { position: relative; isolation: isolate; overflow: hidden; background: none; box-shadow: none; animation: goes-down 420ms var(--spring) backwards; }
+.saying-line label[data-from]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); animation: end-out 420ms var(--spring) backwards; }
+.saying-line label[data-from] > :not(.ask-face) { animation: fade 240ms var(--ease) backwards; }
+.ask-bar[data-from] { position: relative; isolation: isolate; animation: goes-down 420ms var(--spring) backwards; }
+.ask-bar[data-from]::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #161618; animation: end-in 420ms var(--spring) both; }
+.app[data-back] .ask-bar[data-from]::after { background: var(--card); }
+.ask-bar[data-from] .ask-on > :not(.ask-mark), .ask-bar[data-from] > :not(.ask-on) { animation: fade 240ms var(--ease) backwards; }
+.ask-bar[data-from='sent'] .ask-on > :not(.ask-mark), .ask-bar[data-from='sent'] > :not(.ask-on) { animation-delay: 200ms; }
+/* What was said goes to the AI it was said to. */
+.ask-bar[data-from='sent']::before { content: ''; position: absolute; left: 0; top: 6px; width: 36px; height: 36px; border-radius: var(--r-full); background: #f5f5f7; animation: goes-in 320ms cubic-bezier(.3, 0, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .pin, .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }

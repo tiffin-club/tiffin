@@ -1,5 +1,5 @@
 import type { ReportReason } from './report.js';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { flushSync } from 'react-dom';
 import { onTake, takenNow } from './inplace.js';
 import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
@@ -65,6 +65,7 @@ import { titleParts } from './titleparts.js';
 import { feel } from './feel.js';
 import { RAIL_OUT_MS, type Tap } from './wave.js';
 import { Rail } from './Rail.js';
+import { leaves, stays, takesPlace } from './onebody.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
 import { addressOf, linkOf, loungeAddress, loungeAt, titleOf } from './stand.js';
@@ -751,8 +752,9 @@ export function App(): JSX.Element {
   const talkOver = (speak = false): void => { hear.current = speak; setOver(true); setCurtain('open'); };
   /** The line over the work on stage (AskLine.tsx), and the AI they chose for it: it takes the keys at once (iOS gives them to the press itself). `words`: said before, to be said again. */
   const [saying, setSaying] = useState<{ to: string | null; words?: string } | null>(null);
-  const askOver = (to: string | null = null, words?: string): void => { flushSync(() => { setOver(false); setCurtain('closed'); if (!lineUp) setAround(null); setSaying({ to, ...(words ? { words } : {}) }); }); document.querySelector<HTMLInputElement>('.saying input')?.focus({ preventScroll: true }); };
+  const askOver = (to: string | null = null, words?: string): void => { leaves(document.querySelector('.focus-ask .ask-bar')); flushSync(() => { setOver(false); setCurtain('closed'); if (!lineUp) setAround(null); setSaying({ to, ...(words ? { words } : {}) }); }); document.querySelector<HTMLInputElement>('.saying input')?.focus({ preventScroll: true }); };
   const unsay = useCallback(() => setSaying(null), []);
+  useLayoutEffect(() => { if (saying) return; stays(document.querySelectorAll<HTMLElement>('.focus-exit, .focus-ask, .ask-bar')); takesPlace(document.querySelector<HTMLElement>(".focus-ask .ask-bar:is(.app[data-back] *, :not([data-is='idle']))")); }, [!saying]);
   /** They have said something to a work once: from then on the marks of their AIs say enough. */
   const [spoke, setSpoke] = useState(() => localStorage.getItem(SPOKE) === '1');
   /*
@@ -766,7 +768,7 @@ export function App(): JSX.Element {
   const [news, setNews] = useState<Ask | null>(null);
   /** The change of their page that they were last shown here, which waits for their word: another one comes in over what plays. */
   const heldAt = useRef<{ page: string; change: string | null } | null>(null);
-  const { on: asks, of: asksOf, again: asksAgain } = useAsks(askPage, askKey, Boolean(me?.person), (a) => {
+  const { on: asks, of: asksOf, again: asksAgain, add: asksAdd } = useAsks(askPage, askKey, Boolean(me?.person), (a) => {
     setNews(a);
     if (a.state !== 'done' || !a.made || !page) return;
     if (a.made.change) return;
@@ -893,7 +895,8 @@ export function App(): JSX.Element {
   /** It went: the line is put away, and how it stands is said over the row. */
   const went = async (r: { ask?: Ask; error?: string }, to: string | null): Promise<boolean> => {
     if (!r.ask) { notify({ title: r.error === 'ASK_LIMIT' ? 'Too many wait already' : r.error === 'NOT_CONNECTED' && to ? `${nameOf(to)} is not connected now` : 'That did not go through' }); return false; }
-    setSaying(null); setSpoke(true); localStorage.setItem(SPOKE, '1'); setNews(null); told.again(); await asksAgain(); return true;
+    // What becomes of the words is there as the line goes, in its place.
+    asksAdd(r.ask); setSaying(null); setSpoke(true); localStorage.setItem(SPOKE, '1'); setNews(null); told.again(); await asksAgain(); return true;
   };
   const sayTo = async (words: string, to: string | null): Promise<boolean> => {
     if (!askPage) return false;

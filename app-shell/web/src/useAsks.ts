@@ -3,7 +3,7 @@ import { api, type AiApp, type PageInfo } from './api.js';
 import { allOf, isOpen, paceOf, type Ask, type AsksOn, type Sent, type Told } from './asking.js';
 
 /** The asks of the page on stage, asked after while it is there and the app is in sight; `again` reads them now. */
-export function useAsks(page: PageInfo | null, key: string | null, signedIn: boolean, /** An ask that was open came to its end while its work was on the stage. */ onEnd: (a: Ask) => void): { on: AsksOn | null; /** The page it was read for. */ of: string | null; again: () => Promise<AsksOn | null> } {
+export function useAsks(page: PageInfo | null, key: string | null, signedIn: boolean, /** An ask that was open came to its end while its work was on the stage. */ onEnd: (a: Ask) => void): { on: AsksOn | null; /** The page it was read for. */ of: string | null; again: () => Promise<AsksOn | null>; /** One just said to it, there before it is read again. */ add: (a: Ask) => void } {
   const [got, setGot] = useState<{ id: string; on: AsksOn } | null>(null), id = page?.id ?? null, 
     // A work and what came of it speak of the same asks: from one to the other nothing blinks.
     on = got && (got.id === id || allOf(got.on).some((a) => a.as === id || a.page === id || a.made?.page === id)) ? got.on : null;
@@ -25,7 +25,8 @@ export function useAsks(page: PageInfo | null, key: string | null, signedIn: boo
     document.addEventListener('visibilitychange', back);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, [id, key, signedIn, pace]);
-  return { on, of: got?.id ?? null, again: read };
+  const add = (a: Ask): void => setGot((g) => g && { ...g, on: { ...g.on, mine: [a, ...g.on.mine.filter((x) => x.id !== a.id)] } });
+  return { on, of: got?.id ?? null, again: read, add };
 }
 
 /** How often it is asked, in sight, while something of theirs is open, and while nothing is: what others show them comes then too. */
