@@ -52,9 +52,11 @@ tiffin is all a person ever sets up; no setting of their AI app is asked of them
 _Avoid_: manual upload, import
 
 **File in**:
-A page's file (its html, or a built app's zip) put in Mine by the person's own hand, with no agent and no form: chosen in
+A page's file (its html, a built app's zip, or a film) put in Mine by the person's own hand, with no agent and no form: chosen in
 Mine, or shared to tiffin from another app on an Android phone where tiffin is installed. It passes the same gate as an
-agent's upload and is named by its own title (src/connector/filein.ts).
+agent's upload and is named by its own title (src/connector/filein.ts). A film goes up as it is, as a page that plays it
+(src/connector/film.ts). tiffin's works are code a finger moves, and a film is a way in: an AI of theirs can take it apart
+and make what is in it again.
 _Avoid_: import, attach
 
 **Pairing line**:

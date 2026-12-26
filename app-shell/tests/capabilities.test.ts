@@ -333,6 +333,13 @@ describe('find_capabilities', () => {
     expect(capabilitiesFor('quakes', 'reading', true).reading!.how).toMatch(/watch_video/);
   });
 
+  it('says how a film they bring goes up, and how it is made again to be touched', () => {
+    expect(capabilitiesFor('a trailer', 'motion', false).rendering!.film_brought).toMatch(/goes up as it is[\s\S]*one a second[\s\S]*stays film[\s\S]*made_from/);
+    const line = capabilitiesFor('a trailer', undefined, false).rendering!.film_brought;
+    expect(line).toMatch(/kind motion/);
+    expect(line.length).toBeLessThan(500);
+  });
+
   it('a kind narrows the answer to it', () => {
     const a = capabilitiesFor('a spinning globe', '3d', false);
     expect(a.data).toBeUndefined();
