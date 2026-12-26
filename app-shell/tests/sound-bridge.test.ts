@@ -61,7 +61,7 @@ describe('what a page asks of the sound', () => {
   it('is on by default for a connected agent, which brings its own files, and asked of nobody who cannot (owner 12-26)', () => {
     expect(FRAME.in_the_page.sound).toBe(SOUND_ON);
     expect(SOUND_ON).toMatch(/^Sound is on by default: .*voice.*music.*sound of its place.*first tap.*no button to find/);
-    expect(SOUND_ON).toMatch(/One touch in the page turns it off.*not everyone hears.*can be seen too.*quiet needs none/);
+    expect(SOUND_ON).toMatch(/Give the page one touch that turns it off: tiffin draws no switch for it.*Not everyone hears.*can be seen too.*quiet needs none/);
     expect(SOUND_ON).not.toMatch(/optional|never required/i);
     expect(SOUND_ON.length).toBeLessThan(800);
     // The in-app maker is handed no recording: told the same, it could only answer with an oscillator.

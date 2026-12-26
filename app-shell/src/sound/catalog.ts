@@ -37,7 +37,7 @@ const SOUND_PLAYS = `a page's sound is its own, music and ambience as much as a 
 /** For the in-app maker, which is handed no recording: asked for sound, it could only draw one with an oscillator. */
 export const SOUND_NOTE = `Optional sound, never required: ${SOUND_PLAYS} The page stands whole in silence.`;
 /** For a connected agent, which brings its own files (owner 12-26: voice and background sound are on by default). */
-export const SOUND_ON = `Sound is on by default: a work here is heard as well as seen, by a voice that tells it, music under it or the sound of its place, and it begins with the person's first tap, with no button to find. An <audio autoplay loop> begins with that tap by itself. For the rest, ${SOUND_PLAYS} One touch in the page turns it off. A card plays in silence and not everyone hears, so what the sound says can be seen too. A page whose point is quiet needs none.`;
+export const SOUND_ON = `Sound is on by default: a work here is heard as well as seen, by a voice that tells it, music under it or the sound of its place, and it begins with the person's first tap, with no button to find. An <audio autoplay loop> begins with that tap by itself. For the rest, ${SOUND_PLAYS} Give the page one touch that turns it off: tiffin draws no switch for it. Not everyone hears, so what the sound says can be seen too. A page whose point is quiet needs none.`;
 
 /** Loudness the ingest tool brings each kind of file to (LUFS), before the engine's own quiet level is applied. */
 export const LUFS = { sfx: -16, ambience: -24 } as const;
