@@ -43,10 +43,10 @@ export const PUT_S = 20;
 interface Ask { at: number; tries: number; paid: number; next: string | null }
 
 /** Asks for a look at a page as it stands now, due in `wait` ms; one asked before, of the page as it was, is let go of, and a wish for the Lounge stays. */
-export async function askCheck(db: D1Database, page: string, o: { wait?: number; tries?: number; lounge?: boolean; /** The change it is a look at (src/page/next.ts), not the page as it plays. */ next?: string; /** That change waits for its owner's word too (src/page/confirm.ts). */ yours?: boolean; /** Nothing of its look is still to come. */ passed?: boolean; /** Asked by tiffin, not by a change: nothing of its maker's day is spent. */ free?: boolean } = {}, now = Date.now()): Promise<Ask> {
+export async function askCheck(db: D1Database, page: string, o: { wait?: number; tries?: number; lounge?: boolean; /** The change it is a look at (src/page/next.ts), not the page as it plays. */ next?: string; /** That change waits for its owner's word too (src/page/confirm.ts). */ yours?: boolean; /** Nothing of its look is still to come. */ passed?: boolean; /** What that one found, where it is over already. */ found?: Found | null; /** Asked by tiffin, not by a change: nothing of its maker's day is spent. */ free?: boolean } = {}, now = Date.now()): Promise<Ask> {
   const tries = o.tries ?? 0, next = o.next ?? null;
-  const r = await db.prepare("INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge, next, yours) VALUES (?1, ?8, ?2, ?3, ?4, ?5, ?6, ?7, ?9) ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, tries = excluded.tries, next_at = excluded.next_at, paid = excluded.paid, at = MAX(excluded.at, page_checks.at + 1), found = NULL, next = excluded.next, yours = excluded.yours, view = NULL, eye = NULL, lounge = MAX(excluded.lounge, page_checks.lounge) RETURNING at")
-    .bind(page, tries, now + (o.wait ?? 0), tries || o.free ? 1 : 0, now, o.lounge ? 1 : 0, next, o.passed ? 'passed' : 'waiting', next && o.yours ? 1 : 0).first<{ at: number }>();
+  const r = await db.prepare("INSERT INTO page_checks (page_id, state, tries, next_at, paid, at, lounge, next, yours, found) VALUES (?1, ?8, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10) ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, tries = excluded.tries, next_at = excluded.next_at, paid = excluded.paid, at = MAX(excluded.at, page_checks.at + 1), found = excluded.found, next = excluded.next, yours = excluded.yours, view = NULL, eye = NULL, lounge = MAX(excluded.lounge, page_checks.lounge) RETURNING at")
+    .bind(page, tries, now + (o.wait ?? 0), tries || o.free ? 1 : 0, now, o.lounge ? 1 : 0, next, o.passed ? 'passed' : 'waiting', next && o.yours ? 1 : 0, o.found ? JSON.stringify(o.found) : null).first<{ at: number }>();
   return { at: r!.at, tries, paid: tries || o.free ? 1 : 0, next };
 }
 
@@ -54,8 +54,9 @@ export async function askCheck(db: D1Database, page: string, o: { wait?: number;
 export const sendLook = (env: ChecksEnv, page: string, delaySeconds: number): Promise<void> =>
   Promise.resolve().then(() => env.LOOKS?.send({ look: page }, { delaySeconds })).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'looks.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
 
-/** A page whose change was played whole before it was kept: an ask of the page as it was is over, and a wish for the Lounge is granted. */
-export async function passedNow(db: D1Database, page: string, now = Date.now()): Promise<void> {
+/** A page played whole before it was kept: an ask of the page as it was is over, and a wish for the Lounge is granted. `found`: what that look came to. */
+export async function passedNow(db: D1Database, page: string, found: Found | null = null, now = Date.now()): Promise<void> {
+  if (found) { await askCheck(db, page, { passed: true, found }, now); await grant(db, page, now); return; }
   if (await db.prepare("UPDATE page_checks SET state = 'passed', at = MAX(?2, at + 1), found = NULL, next = NULL, yours = 0 WHERE page_id = ?1 RETURNING page_id").bind(page, now).first()) await grant(db, page, now);
 }
 const viewKey = (): string => crypto.randomUUID().replace(/-/g, '');
@@ -147,7 +148,7 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   const db = env.DB!, r2 = env.R2!, now = Date.now();
   const write = async (state: CheckState, next: number, paid: number, tries: number, /** Only while it waits for its owner's word. */ held = false): Promise<boolean> =>
     (await db.prepare("UPDATE page_checks SET state = ?1, next_at = ?2, paid = ?3, tries = ?4, found = ?5, eye = NULL, view = CASE WHEN ?1 = 'stuck' THEN ?9 END WHERE page_id = ?6 AND at = ?7 AND tries = ?8 AND state = 'waiting' AND yours >= ?10 RETURNING page_id")
-      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), codes: [...new Set([...seen.faults, ...(seen.polish ?? [])].map((f) => f.code))], ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries, viewKey(), held ? 1 : 0).first()) !== null;
+      .bind(state, next, paid, tries, JSON.stringify(foundOf(seen)), page, ask.at, ask.tries, viewKey(), held ? 1 : 0).first()) !== null;
   // Its maker's day is spent: it waits for the next one, and this was no try.
   if (seen.over) {
     const next = (Math.floor(now / 86_400_000) + 1) * 86_400_000;
@@ -187,7 +188,9 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   return { state };
 }
 
-interface Found { says: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
+/** What a look found, as the page's row keeps it. */
+export interface Found { says: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
+export const foundOf = (seen: Played): Found => ({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), codes: [...new Set([...seen.faults, ...(seen.polish ?? [])].map((f) => f.code))], ...(seen.devices ? { devices: seen.devices } : {}) });
 /** What a look says for an agent's craft and not for its maker to mend: a page may be still on purpose, and frames are timed with no GPU. */
 export const ADVICE = ['STILL', 'SLOW_FRAME'];
 /** How tiffin's look at a page stands, by kind of screen. */

@@ -7,7 +7,7 @@ import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm
 import { became } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
-import { askCheck, checkOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type LookMsg } from './checks.js';
+import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
@@ -552,7 +552,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
-  let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
+  let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
@@ -568,6 +568,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     rest?.catch(() => undefined);
     const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
     if (env.CSIDE && (rest || !seen.looked || seen.partial)) asks = { seen: got.seen };
+    else if (seen.looked && !seen.faults.length) over = foundOf(seen);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
     measured = seen.seen;
@@ -613,7 +614,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
       await putNext(env.R2, was.id, name, { ...change, ...(upon.length ? { upon } : {}), ...(pipe ? { pipe } : {}) }, body);
       if (!looks) await keepLook(env.R2, was.id, name, { looked: !unchecked, passed: !asks, gates: judged, ...(card ? { card } : {}) });
       if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest, next: name, yours });
-      else await askCheck(env.DB, was.id, { next: name, yours, passed: true });
+      else await askCheck(env.DB, was.id, { next: name, yours, passed: true, found: over });
       for (const old of [...(apart ? [apart.name] : []), ...under]) if (!upon.includes(old)) await dropNext(env.R2, was.id, old);
       await forgetUndone(env, was.id);
       // Whoever sent it has answered the wake that asked for it, if one did: it is not theirs to say when it is kept.
@@ -623,7 +624,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     }
     // One still kept apart is let go of first, so a look that ends now does not put it over this.
     if (apart) await askCheck(env.DB, was.id, { wait: OWN_MS });
-    const out = await landChange(env, was, change, body, { unchecked, judged, shot, card, whole: !asks });
+    const out = await landChange(env, was, change, body, { unchecked, judged, shot, card, whole: !asks, over });
     if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest });
     if (apart) {
       const names = [apart.name, ...(prior?.change.upon ?? [])];
@@ -683,6 +684,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
   if (asks) await keepLooking(env, id, { seen: asks.seen, rest, lounge: wish });
+  else if (over) await passedNow(env.DB, id, over);
   await drop();
   await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
@@ -736,7 +738,7 @@ interface Change {
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked;
 }
-interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean }
+interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean; /** What that one found. */ over?: Found | null }
 const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 /** Puts a change in the page's place. */
@@ -816,7 +818,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   await env.DB.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id).run().catch(() => undefined);
-  if (u.whole) await passedNow(env.DB, id);
+  if (u.whole) await passedNow(env.DB, id, u.over);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
   await recordChanger(env.DB, id, reportedOf(u.b.meta, u.b.model, u.b.thinking)).catch(() => undefined);
   await weigh(env, id, now);

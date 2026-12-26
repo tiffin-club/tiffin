@@ -79,7 +79,8 @@ describe('an upload is answered before its whole look is in', () => {
   it('waits for the whole look where the setting is 0, and where there is no queue', async () => {
     for (const more of [{ UPLOAD_WAIT_S: '0' }, { LOOKS: undefined }]) {
       const w = world({ phone: 40_000, rest: 5000 }, more), { out: [m], ms } = await w.put();
-      expect([(m as Out).checking, ms >= 45_000, w.count('page_checks')]).toEqual([undefined, true, 0]);
+      // It is over with the answer: nothing of it waits.
+      expect([(m as Out).checking, ms >= 45_000, w.row((m as Out).id)?.state]).toEqual([undefined, true, 'passed']);
     }
   });
 });
