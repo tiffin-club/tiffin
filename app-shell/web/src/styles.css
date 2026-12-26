@@ -737,7 +737,7 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .out-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }
 .out-link a { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--r-full); background: var(--t1); color: var(--deep); text-decoration: none; font-weight: 500; }
 /* The player curtain (Player.tsx; owner 2026-12-20: "커튼 꽉차게 베젤없게 핸들 필요없음", "유튜브 앱인앱"): the video full width under
-   the status bar, no bezel, no grip; a pull up on its foot shrinks it to a small window floating over the app, playing on. */
+   the status bar, no bezel, no grip; a press on the page under it, or a pull up on its foot, closes it upward, and a small window floats over the app, playing on. */
 .pcurtain { position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: var(--safe-top) 0 0; background: #000; transform-origin: 50% 0; animation: pc-drop 440ms var(--ease) backwards; }
 .pc-stage { position: relative; max-width: 960px; margin: 0 auto; }
 .pc-frame { position: relative; overflow: hidden; background: #000; aspect-ratio: 16 / 9; isolation: isolate; }
@@ -748,8 +748,11 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 /* no band: the video's edge is the joint, and the catch hangs below it over the app's top, so a thumb on the joint lands on it;
    it ends where the header begins (`.header` top), 44 px on an iPhone with a notch or island, shorter on one without */
 .pc-pull { position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: min(44px, calc(var(--safe-top) + 4px)); touch-action: none; cursor: grab; }
-/* The small window: in a corner, clear of the header and the rail; a tap grows it back, a carry moves it, a throw ends it. */
-.pcurtain[data-mini='true'] { left: auto; right: 12px; top: calc(var(--safe-top) + 64px); width: 176px; padding: 0; border-radius: var(--r-m); overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08); transform-origin: 100% 0; animation: pc-shrink 380ms var(--ease) both; }
+/* The small window: in a corner, clear of the header and the rail. It comes out of the edge the curtain went up through (from the foot,
+   where it stands there); a tap grows it back, a carry moves it, its ✕ ends it, and slid to a side it is tucked away there. */
+.pcurtain[data-mini='true'] { --out: calc(-100% - var(--safe-top) - 64px); left: auto; right: 12px; top: calc(var(--safe-top) + 64px); width: 176px; padding: 0; border-radius: var(--r-m); box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08); transform-origin: 100% 0; animation: pc-out 320ms var(--ease) backwards; }
+.pcurtain[data-mini='true'] .pc-stage { overflow: hidden; border-radius: inherit; }
+.pcurtain[data-mini='true']:is([data-corner='bl'], [data-corner='br']) { --out: calc(100% + var(--safe-bottom) + 84px); }
 .pcurtain[data-mini='true'][data-corner='tl'] { right: auto; left: 12px; transform-origin: 0 0; }
 .pcurtain[data-mini='true'][data-corner='bl'] { right: auto; left: 12px; top: auto; bottom: calc(var(--safe-bottom) + 84px); transform-origin: 0 100%; }
 .pcurtain[data-mini='true'][data-corner='br'] { top: auto; bottom: calc(var(--safe-bottom) + 84px); transform-origin: 100% 100%; }
@@ -759,9 +762,24 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .pcurtain[data-mini='true'] .pc-frame { aspect-ratio: 16 / 9; height: auto; }
 .pcurtain[data-mini='true'][data-kind='spotify'] .pc-frame, .pcurtain[data-mini='true'][data-kind='apple'] .pc-frame, .pcurtain[data-mini='true'][data-kind='soundcloud'] .pc-frame { aspect-ratio: auto; height: 80px; }
 .pc-hit { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; background: transparent; touch-action: none; cursor: grab; }
-@keyframes pc-shrink { from { scale: 2; opacity: .4; } }
+/* Its end, at its top right: 44 px to the finger, 28 drawn. */
+.pc-end { position: absolute; z-index: 4; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; touch-action: none; }
+.pc-end i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); background: rgba(0, 0, 0, .64); box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); color: #fff; }
+.pc-end:focus-visible { outline: none; }
+.pc-end:focus-visible i { box-shadow: 0 0 0 2px #fff; }
+/* Tucked away: 28 px of it stay in sight, playing on, with the way back drawn on them; the finger has 44. */
+.pcurtain[data-tuck='true'] { translate: calc(100% - 16px) 0; }
+.pcurtain[data-tuck='true']:is([data-corner='tl'], [data-corner='bl']) { translate: calc(16px - 100%) 0; }
+.pcurtain[data-tuck='true'] .pc-hit { left: -16px; width: calc(100% + 32px); }
+.pcurtain[data-tuck='true'] .pc-end { visibility: hidden; }
+.pc-back { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 28px; display: grid; place-items: center; border-radius: var(--r-m) 0 0 var(--r-m); background: rgba(0, 0, 0, .56); color: #fff; opacity: 0; pointer-events: none; transition: opacity 160ms var(--ease); }
+:is([data-corner='tl'], [data-corner='bl']) > .pc-back { left: auto; right: 0; border-radius: 0 var(--r-m) var(--r-m) 0; }
+[data-tuck='true'] > .pc-back { opacity: 1; }
+@keyframes pc-out { from { translate: 0 var(--out); } }
 body[data-player-open] .scene { translate: 0 var(--player-h, 0px); transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
 body[data-player]:not([data-player-open]) .scene { transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), translate 420ms var(--ease); }
+/* closing, the app rises with the curtain as one piece: the same time and ease (mini.ts LIFT_MS), over the scene's own inline duration (App.tsx) */
+body[data-player-lift] .scene { transition: translate 360ms var(--ease) !important; }
 .pc-full { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; opacity: 0; transition: opacity 160ms var(--ease); }
 .pc-full[data-shown='true'] { opacity: 1; }
 .pcurtain[data-full='true'] { z-index: 90; inset: 0; transform-origin: 50% 50%; padding: 0; background: #000; translate: none; scale: none; opacity: 1; animation: pc-turn 380ms var(--ease); }

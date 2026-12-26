@@ -76,6 +76,8 @@ import { STORE_CLIENT } from './store.gen.js';
  * {tiffin:'again'} loads it from its start.
  * The lens (src/play/lens.client.js) is a script of its own after the bridge: it says {tiffin:'lens', kind, lo, hi, least, most, w, h} as Focus
  * and the menu begin, and takes {tiffin:'look', on, yaw, pitch, near, x, y} from the camera (web/src/Camera.tsx).
+ * {tiffin:'under', on} (the player's curtain is down over the page, web/src/Player.tsx): a still press on the page is not the page's; it is
+ * said back as {tiffin:'under'}, and closes the curtain.
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
