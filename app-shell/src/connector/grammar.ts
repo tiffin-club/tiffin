@@ -14,4 +14,4 @@ const hash = (s: string): string => { let h = 0x811c9dc5; for (let i = 0; i < s.
 export const GRAMMAR = hash(JSON.stringify([FRAME, QUALITY_CHAPTER, EXEMPLARS]));
 
 /** The first step of every page, then what to read, each session. */
-export const BEGIN = `Before you design any page: 1. find_in_lounge for its subject, look at the works it names for study, and tell the person in a line or two what they do and which of it yours will match or go past. 2. Read find_capabilities with kind quality, and find_capabilities with kind frame. Do both each session, for they change (grammar ${GRAMMAR}); what you remember may be older.`;
+export const BEGIN = `Before you design any page: 1. find_in_lounge for its subject, look at the pictures of the works it names for study, and tell the person in a line or two what they do and which of it yours will match or go past. 2. Read find_capabilities with kind quality, and find_capabilities with kind frame. Do both each session, for they change (grammar ${GRAMMAR}); what you remember may be older.`;
