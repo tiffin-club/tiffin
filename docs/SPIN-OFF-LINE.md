@@ -47,6 +47,8 @@ On for a work in the Lounge, until its maker turns it off; off for every other p
 - **It is said as the work goes up**: on the app's notice, on the page's card in an AI app's message and in the agent's answer. The mark of a spin-off stands there, struck through where it is off, and one press turns it.
 - **A word of the maker's stands**: once they have turned it either way, nothing but they turns it again. Where they never said, it goes off again as the work leaves the Lounge.
 - **A work that was in the Lounge before** (2026-12-26) stays as its maker left it, shared again or changed.
+  Its maker opens all of theirs in one press, in Settings under My Tiffins, and the same press shuts exactly those again. One they
+  ever turned, or were asked about, is not among them. No agent has this press.
 - `spin_off` of `publish_page` and `update_page` says it with an upload; `update_page` with `id` and `spin_off` alone says it of a page that is up.
 
 ## What it reads

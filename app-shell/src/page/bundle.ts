@@ -63,7 +63,7 @@ import { cameFrom, lineOf, type From } from './line.js';
 import { madeFrom, madeWithOf, metaOf, recordChanger, recordGate, recordReported, reportedOf, type MadeWith } from './meta.js';
 import { audit } from './audit.js';
 import { bindingOf, datasetsFor, datasetsOn } from './datasets.js';
-import { opens, shuts, spinsAt } from './door.js';
+import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
@@ -1483,6 +1483,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (!p) return json({ error: 'SIGN_IN' }, 401);
   const body = writes ? await request.json().catch(() => undefined) : undefined;
 
+  // Whether others may make spin-offs of their works that were in the Lounge before (src/page/door.ts): all of them in one press, here alone, by the app's own cookie.
+  if (!id && url.searchParams.get('in') === 'spins') return json(method === 'GET' ? { left: await leftOf(env.DB, p.id, here) } : { ids: await turnAll(env.DB, p.id, here, plainObject(body) ? body.shut ?? null : null) });
   if (!id && method === 'POST') {
     const [out, status] = await publishPage(store, p.id, plainObject(body) ? body : {}, get);
     return json(out, status);

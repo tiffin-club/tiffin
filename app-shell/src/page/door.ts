@@ -24,3 +24,18 @@ export async function spinsAt(db: D1Database, id: string): Promise<boolean | nul
   if (!r || !(r.shown || r.going)) return null;
   return r.remix_ok === 1 || (!r.shown && r.remix_asked_at === null);
 }
+
+/** A person's own works that stand in the Lounge and were never opened, nor said a word of: those that were there before the Lounge opened a work by itself. */
+const BEFORE = `made_by = ?1 AND place = ?2 AND origin != 'share' AND remix_ok = 0 AND ${UNSAID} AND NOT (${OUT}) AND deleted_at IS NULL AND disabled_at IS NULL`;
+
+/** How many such works they have: the app shows one switch for all of them while there is any. */
+export const leftOf = async (db: D1Database, person: string, place: string): Promise<number> =>
+  (await db.prepare(`SELECT COUNT(*) AS n FROM pages WHERE ${BEFORE}`).bind(person, place).first<{ n: number }>())?.n ?? 0;
+
+/** Their one press: all of them opened, as a work that goes to the Lounge now is. What it opened is answered, and given back shuts exactly that. */
+export async function turnAll(db: D1Database, person: string, place: string, shut: unknown = null): Promise<string[]> {
+  const ids = Array.isArray(shut) ? shut.filter((x) => typeof x === 'string') : null;
+  const r = ids ? db.prepare(`UPDATE pages SET remix_ok = 0 WHERE made_by = ?1 AND place = ?2 AND remix_ok = 1 AND ${UNSAID} AND id IN (SELECT value FROM json_each(?3)) RETURNING id`).bind(person, place, JSON.stringify(ids))
+    : db.prepare(`UPDATE pages SET remix_ok = 1 WHERE ${BEFORE} RETURNING id`).bind(person, place);
+  return (await r.all<{ id: string }>()).results.map((x) => x.id);
+}

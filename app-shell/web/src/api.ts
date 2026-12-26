@@ -133,6 +133,9 @@ export const api = {
   starters: async (): Promise<Starter[]> => { const r = await fetch('/api/pages?in=starters', { credentials: 'same-origin' }); if (!r.ok) throw new Error('starters ' + r.status); return ((await r.json()) as { pages: Starter[] }).pages; },
   remix: async (id: string, key: string | null = null): Promise<{ id: string; title: string }> => post(`/api/pages/${id}/remix${key ? `?k=${encodeURIComponent(key)}` : ''}`, {}),
   allowRemix: async (id: string, on: boolean): Promise<{ on: boolean }> => post(`/api/pages/${id}/remixable`, { on }),
+  /** The person's works that were in the Lounge before it opened a work to spin-offs by itself: how many are shut, and all of them opened, or those given back shut again. */
+  spinsLeft: async (): Promise<number> => { const r = await fetch('/api/pages?in=spins', { credentials: 'same-origin' }); if (!r.ok) throw new Error('spins ' + r.status); return ((await r.json()) as { left: number }).left; },
+  spinAll: async (shut?: string[]): Promise<string[]> => (await post<{ ids: string[] }>('/api/pages?in=spins', shut ? { shut } : {})).ids,
   eraseForever: async (id: string): Promise<void> => { const r = await fetch(`/api/pages/${id}/forever`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('forever ' + r.status); },
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string, key: string | null = null): Promise<{ page: PageInfo; own: boolean } | null> => {

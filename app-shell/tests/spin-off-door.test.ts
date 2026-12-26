@@ -117,3 +117,23 @@ describe('the agent and the card', () => {
     expect(cards('https://staging.tiffin.club')[0]!.text).toContain("tool('page_action', { page: of, spins: !on })");
   });
 });
+
+describe('the works that were in the Lounge before', () => {
+  it('are opened by one press of their maker, but for any they said a word of, and shut again exactly as they were', async () => {
+    const w = world({ phone: 1000, rest: 1000 }), id = await made(w);
+    const add = (n: string, lounge: number | null, said: number | null, by = 'g_1', origin = 'person', of: string | null = null) => { w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, origin, place, lounge_at, remix_asked_at, copy_of) SELECT ?, track_id, ?, title, color, 1, 1, ?, place, ?, ?, ? FROM pages WHERE id = ?").run(n, by, origin, lounge, said, of, id); return n; };
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    const [was, no, linked, theirs, original] = [add('pg_was', 5, null), add('pg_no', 5, 9), add('pg_linked', null, null), add('pg_theirs', 5, null, 'g_2'), add('pg_original', null, null)];
+    const copy = add('pg_copy', 5, null, 'g_1', 'share', original);
+    const ok = () => [was, no, linked, theirs, original, copy].map((x) => (row(w, x) as { ok: number }).ok);
+    const all = async (body?: object): Promise<unknown> => (await w.timed(async () => (await w.web('/api/pages?in=spins', body ? { method: 'POST', body: JSON.stringify(body) } : {})).json())).out;
+    expect([await all(), ok()]).toEqual([{ left: 2 }, [0, 0, 0, 0, 0, 0]]);
+    const { ids } = await all({}) as { ids: string[] };
+    expect([ids.sort(), ok(), await all()]).toEqual([[original, was].sort(), [1, 0, 0, 0, 1, 0], { left: 0 }]);
+    expect(await other(w, copy)).toBe(true);
+    // One turned either way since is theirs, and is not swept back with the rest.
+    await allowRemix(w.db, 'g_1', was, true);
+    expect([await all({ shut: [...ids, theirs, no] }), ok()]).toEqual([{ ids: [original] }, [1, 0, 0, 0, 0, 0]]);
+    expect((await w.web('/api/pages?in=spins', {}, null)).status).toBe(401);
+  });
+});
