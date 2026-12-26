@@ -13,7 +13,7 @@ const EXPERIMENTS = [
   'src/worker.ts', 'src/page/make.ts', 'src/make/maker.ts', 'src/make/sound.ts', 'src/keep/', 'src/market/',
   'src/model/talk.ts', 'src/model/chatgpt.ts', 'src/model/rails/', 'src/model/visual.ts',
   'src/squirrel/routes.ts', 'src/squirrel/tools.ts', 'src/squirrel/issues.ts', 'src/squirrel/page.ts',
-  'src/hermes/', 'src/hear/', 'src/weather/', 'src/store/', 'src/page/dark.ts', 'src/page/loop.ts',
+  'src/hermes/', 'src/weather/', 'src/store/', 'src/page/dark.ts', 'src/page/loop.ts',
   'node_modules/@anthropic-ai/',
 ];
 /** The files whose code is in an entry's build, with their bytes in it. */
@@ -51,11 +51,14 @@ describe('the core', () => {
 
 describe('the app\'s page', () => {
   it('keeps what only the agent version shows in a file of its own, out of the first one', async () => {
-    const out = (await viteBuild({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, logLevel: 'silent', build: { write: false } })) as { output: { type: string; isEntry?: boolean; modules?: Record<string, { renderedLength: number }> }[] };
+    const out = (await viteBuild({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, logLevel: 'silent', build: { write: false } })) as { output: { type: string; isEntry?: boolean; facadeModuleId?: string | null; modules?: Record<string, { renderedLength: number }> }[] };
     const chunks = out.output.filter((o) => o.type === 'chunk'), drawn = (c: (typeof chunks)[number]) => Object.entries(c.modules ?? {}).filter(([, m]) => m.renderedLength > 0).map(([f]) => f.split('/').pop()!);
     const own = ['Extras.tsx', 'StageTalk.tsx', 'hearing.ts', 'HermesConnect.tsx', 'Plugins.tsx', 'Living.tsx'];
-    expect(chunks.filter((c) => c.isEntry)).toHaveLength(1);
-    expect(drawn(chunks.find((c) => c.isEntry)!).filter((f) => own.includes(f))).toEqual([]);
+    // Two pages are built: the app (index.html) and the TV's own shell (tv.html, src/app.ts /tv). What is counted here is the app's entry.
+    const app = chunks.filter((c) => c.isEntry && /\/web\/index\.html$/.test(c.facadeModuleId ?? ''));
+    expect(app).toHaveLength(1);
+    const entry = app[0]!;
+    expect(drawn(entry).filter((f) => own.includes(f))).toEqual([]);
     expect(own.filter((f) => !chunks.some((c) => !c.isEntry && drawn(c).includes(f)))).toEqual([]);
   }, 30_000);
 });

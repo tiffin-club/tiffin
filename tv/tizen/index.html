@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiffin</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f0f10; color: #ededed; font-family: 'SamsungOne', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif; }
+  main { height: 100%; display: grid; place-items: center; text-align: center; padding: 5vw; box-sizing: border-box; }
+  h1 { font-size: 3.2vmin; margin: 0 0 1.4vmin; }
+  p { font-size: 2.4vmin; color: #a1a1a6; margin: 0 0 2.4vmin; }
+  a { display: inline-block; padding: 1.6vmin 3vmin; border-radius: 999px; background: #e8b16a; color: #141414; font-weight: 800; font-size: 2.6vmin; text-decoration: none; }
+  a:focus { outline: 4px solid #fff; outline-offset: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Tiffin TV</h1>
+    <p>티핀을 여는 중입니다. 잠시만 기다려 주세요.</p>
+    <p id="why" hidden>자동으로 열리지 않으면 아래 버튼을 눌러 주세요.</p>
+    <a href="https://staging.tiffin.club/tv">티핀 TV 열기 →</a>
+  </div>
+</main>
+<script>
+  // Hosted Web App: the widget's content is the live page (config.xml <content src="https://staging.tiffin.club/tv"/>), so
+  // this file is only the fallback shown where the remote page does not come in. It sends the set on to the same address.
+  setTimeout(function () { location.replace('https://staging.tiffin.club/tv'); }, 60);
+  setTimeout(function () { document.getElementById('why').hidden = false; }, 4000);
+</script>
+</body>
+</html>

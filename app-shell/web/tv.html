@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko" class="tv-doc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiffin tv</title>
+<meta name="theme-color" content="#0f0f10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  /* The TV's own ground, before its bundle arrives: dark, full screen, nothing to scroll. */
+  html, body { margin: 0; height: 100%; background: #0f0f10; overflow: hidden; }
+  #tv-root { position: fixed; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="tv-root"></div>
+<script type="module" src="/src/tv/main.tsx"></script>
+</body>
+</html>
