@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
+import { connector } from '../src/connector/routes.js';
 import { PICK_APP_URI, PICK_CARD_URI } from '../src/connector/picker.js';
 import { allowRemix } from '../src/page/remix.js';
 import { d1 } from './d1.js';
@@ -119,8 +120,12 @@ describe('the picker in the message', () => {
     const at = async (uri: string) => (await w.ask('resources/read', { uri })).result.contents![0]!;
     expect((await at(PICK_CARD_URI)).mimeType).toBe('text/html+skybridge');
     expect((await at(PICK_APP_URI)).mimeType).toBe('text/html;profile=mcp-app');
-    // It loads pictures from tiffin and nothing from anywhere else.
-    expect((await at(PICK_APP_URI))._meta).toMatchObject({ ui: { csp: { connectDomains: [], resourceDomains: [ORIGIN] } } });
+    // It asks tiffin alone, and loads what a work playing in it may: tiffin's files and the libraries and typefaces a page may name.
+    const { ui } = (await at(PICK_APP_URI))._meta as { ui: { csp: { connectDomains: string[]; resourceDomains: string[] } } };
+    expect(ui.csp.connectDomains).toEqual([ORIGIN]);
+    expect(ui.csp.resourceDomains).toEqual(expect.arrayContaining([ORIGIN, 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com']));
+    // An app that kept an older tool list reads the same row at the address it knows.
+    for (const was of ['ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html', 'ui://tiffin/pick-v1.html']) expect(((await at(was)) as unknown as { text: string }).text).toContain('/mcp/play/');
   });
   it('says ui/initialize in every host, one that also gives window.openai among them', async () => {
     const w = await world();
@@ -128,10 +133,10 @@ describe('the picker in the message', () => {
     const script = /<script>([\s\S]*)<\/script>/.exec((read as unknown as { text: string }).text)![1]!;
     for (const openai of [undefined, { toolOutput: null, theme: 'dark' }]) {
       const sent: string[] = [];
-      const row = { getBoundingClientRect: () => ({ height: 0 }) };
+      const row = { getBoundingClientRect: () => ({ height: 0 }), style: { setProperty: () => {} }, setAttribute: () => {} };
       new Function('window', 'document', 'addEventListener', script)(
         { parent: { postMessage: (m: { method: string }) => sent.push(m.method) }, openai },
-        { getElementById: () => row, documentElement: { setAttribute: () => {} } },
+        { getElementById: () => row, documentElement: row },
         () => {},
       );
       expect(sent).toEqual(['ui/initialize']);
@@ -140,6 +145,30 @@ describe('the picker in the message', () => {
   it('writes what people wrote as text, and sends the page picked by its id and place, never by its title', () => {
     const src = readFileSync(new URL('../src/connector/picker.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
-    expect(src).toMatch(/'I pick number ' \+ \(i \+ 1\) \+ ' \(' \+ w\.page \+ '\)'/);
+    expect(src).toMatch(/'I pick number ' \+ \(i \+ 1\) \+ ' \(' \+ works\[i\]\.page \+ '\)'/);
+  });
+});
+
+/** What the row plays (src/connector/play.ts): the browser's side of it is held in tests/picker.e2e.mjs. */
+describe('GET /mcp/play', () => {
+  const R2 = { get: async (key: string) => (key.endsWith('/index.html') ? { text: async () => '<!doctype html><html><head><title>w</title></head><body><img src="koi.png"></body></html>' } : null) } as unknown as R2Bucket;
+  it('gives a Lounge work to anyone, whole, naming its own files in full and under the play floor', async () => {
+    const w = await world(), id = w.page({ title: 'koi' });
+    const r = (await connector(new Request(`${ORIGIN}/mcp/play/${id}`), { DB: w.db, R2 } as never))!;
+    expect([r.status, r.headers.get('access-control-allow-origin'), r.headers.get('cache-control'), r.headers.get('set-cookie')]).toEqual([200, '*', 'no-store', null]);
+    const { page, html } = await r.json() as { page: string; html: string };
+    expect(page).toBe(id);
+    expect(html).toContain(`<img src="${ORIGIN}/play/${id}/koi.png">`);
+    expect(html).toMatch(/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'none'/);
+  });
+  it('gives nothing else: not a page in Mine, nor its owner\'s to its owner, nor one taken down, in the Trash, held or of another place', async () => {
+    const w = await world();
+    const held = w.page({ title: 'held' });
+    w.raw.prepare("INSERT INTO page_reports (page_id, reporter, reason, at) VALUES (?, 'p1', 'child', 1)").run(held);
+    const ids = [w.page({ title: 'mine', lounge: null }), w.page({ title: 'down', extra: 'disabled_at = 1' }), w.page({ title: 'trash', extra: 'deleted_at = 1' }), w.page({ title: 'elsewhere', place: 'hermes' }), held, 'pg_zzzzzzzzzzzz'];
+    for (const id of ids) {
+      const r = (await connector(new Request(`${ORIGIN}/mcp/play/${id}`, { headers: { authorization: 'Bearer ' + T } }), { DB: w.db, R2 } as never))!;
+      expect([id, r.status, await r.json()]).toEqual([id, 404, { error: 'NOT_FOUND' }]);
+    }
   });
 });

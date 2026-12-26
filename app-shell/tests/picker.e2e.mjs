@@ -1,0 +1,84 @@
+// The row of covers in an AI app's message, in a real browser: a tap plays the work where the person is, the arrows go along the
+// row, and the way back is the row (src/connector/picker.ts). What an app may refuse is refused in turn.
+//   node tests/picker.e2e.mjs
+import { createRequire } from 'node:module';
+import { chat, read } from './_host/chat.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const HOME = 'https://tiffin.test';
+const { pickers, PICK_APP_URI } = await read('connector/picker.ts'), { away } = await read('play/away.ts'), { withBridge } = await read('play/bridge.ts');
+const view = pickers(HOME).find((p) => p.uri === PICK_APP_URI);
+const works = [1, 2, 3].map((n) => ({ page: `pg_00000000000${n}`, title: `Work ${n}`, maker: `maker${n}`, url: `${HOME}/?p=pg_00000000000${n}`, cover: `${HOME}/c${n}.png`, color: '#335577' }));
+const made = (n) => { const at = `${HOME}/play/pg_00000000000${n}/~v0123456789/`; return away(withBridge(`<!doctype html><html><head><base href="${at}"></head><body style="margin:0"><button id="b" style="width:200px;height:80px">0</button><a id="go" href="https://shop.test/">shop</a><img src="own.png"><script>var n=0;b.onclick=function(){b.textContent=++n;tiffin.action({n:n})};document.title='work ${n}';</script></body></html>`), at); };
+const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+const until = async (what, f) => { for (let i = 0; i < 80; i++) { if (await f().catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('never came: ' + what); };
+
+/** The last the app was asked by `method`, once it is `want`. */
+const last = (c, method, want, what) => until(what, async () => JSON.stringify((await c.said(method)).at(-1)) === JSON.stringify(want));
+
+const browser = await chromium.launch();
+const opened = async (gives, size = { width: 1200, height: 900 }) => {
+  const ctx = await browser.newContext({ viewport: size, hasTouch: true }), asked = [];
+  await ctx.route(HOME + '/**', (r) => {
+    const path = new URL(r.request().url()).pathname, n = /^\/mcp\/play\/pg_0+(\d)$/.exec(path)?.[1]; asked.push(path);
+    if (n) return n === '3' ? r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: { error: 'NOT_FOUND' } }) : r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { page: works[n - 1].page, html: made(n), data: null } });
+    return r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="3" height="4"><rect width="3" height="4" fill="#357"/></svg>' });
+  });
+  return { ...(await chat(ctx, view, { result: { structuredContent: { works } }, ...gives })), asked, close: () => ctx.close() };
+};
+const title = (v) => v.locator('#bar .name').textContent(), playing = (v) => v.locator('html').getAttribute('data-playing'), work = (v) => v.frameLocator('#stage iframe');
+try {
+  await Promise.all([
+    (async () => {
+      const c = await opened({}), v = c.view;
+      same(await v.locator('#row li').count(), 3, 'covers');
+      await v.getByRole('button', { name: 'Play Work 1' }).click();
+      await until('the work playing', async () => (await work(v).locator('#b').count()) === 1);
+      same([await title(v), (await c.said('ui/request-display-mode'))[0], await v.locator('html').getAttribute('data-mode')], ['Work 1', { mode: 'fullscreen' }, 'fullscreen'], 'beside the chat');
+      const beside = await v.locator('#stage').boundingBox(); if (beside.height < 700) throw new Error('the work has too little room beside the chat: ' + JSON.stringify(beside));
+      // It is in the person's hands: a press reaches it, and what it keeps comes back to it.
+      await new Promise((r) => setTimeout(r, 600));
+      await work(v).locator('#b').click(); await until('a press on the work', async () => (await work(v).locator('#b').textContent()) === '1');
+      same(c.asked.includes('/play/pg_000000000001/~v0123456789/own.png'), true, 'its own file, asked of tiffin');
+      await work(v).locator('#go').click();
+      await last(c, 'ui/open-link', { url: 'https://shop.test/' }, 'its link, handed to the app');
+      // Along the row: with Ctrl from inside the work, and by the arrows from the row.
+      await work(v).locator('#b').press('Control+ArrowRight');
+      await until('the next work', async () => (await title(v)) === 'Work 2');
+      await v.locator('li[aria-current] .play').press('ArrowLeft');
+      same(await title(v), 'Work 1', 'the one before');
+      await v.getByRole('button', { name: 'Pick Work 1' }).last().click();
+      await last(c, 'ui/message', { role: 'user', content: [{ type: 'text', text: 'I pick number 1 (pg_000000000001)' }] }, 'the pick');
+      // One that cannot play keeps its cover, and the way to it.
+      await v.getByRole('button', { name: 'Play Work 3' }).click();
+      await v.getByRole('button', { name: 'Play Work 3 on tiffin' }).click();
+      await last(c, 'ui/open-link', { url: works[2].url }, 'the way to it on tiffin');
+      await v.locator('li[aria-current] .play').press('Escape');
+      await until('the way back to the message', async () => (await v.locator('html').getAttribute('data-mode')) === 'inline');
+      same([await playing(v), await v.locator('#stage iframe').count()], [null, 0], 'back to the row');
+      // The panel shut, or taken by a newer work: nothing goes on playing unseen.
+      await v.getByRole('button', { name: 'Play Work 2' }).click(); await until('playing again', async () => (await work(v).locator('#b').count()) === 1);
+      await c.page.evaluate(() => window.stand('inline'));
+      await until('the row, after the panel shut', async () => (await playing(v)) === null && (await v.locator('#stage iframe').count()) === 0);
+      await c.close();
+    })(),
+    (async () => {
+      // An app with no room beside the chat: the work plays in the message, no taller than the app lets it.
+      const c = await opened({ modes: ['inline'], maxHeight: 560, refuseLink: true }, { width: 390, height: 844 }), v = c.view;
+      await v.getByRole('button', { name: 'Play Work 1' }).tap();
+      await until('the work in the message', async () => (await work(v).locator('#b').count()) === 1);
+      await until('its height', async () => (await c.said('ui/notifications/size-changed')).at(-1).height === 560);
+      same((await c.said('ui/request-display-mode')).length, 0, 'no room asked for where there is none');
+      for (const b of await v.locator('#bar button').all()) { const r = await b.boundingBox(); if (r.width < 44 || r.height < 44) throw new Error('a control under 44 px'); }
+      const room = await v.locator('#stage').boundingBox(); if (room.height < 400 || room.width < 340) throw new Error('the work has too little room: ' + JSON.stringify(room));
+      // An app that will not open a link: the address is there to take.
+      await v.getByRole('button', { name: 'Open on tiffin' }).tap();
+      await until('the address', async () => (await v.locator('#out').textContent()) === works[0].url);
+      await v.getByRole('button', { name: 'Back to the covers' }).tap();
+      same(await playing(v), null, 'back');
+      await until('the message as low as the row', async () => (await c.said('ui/notifications/size-changed')).at(-1).height < 300);
+      await c.close();
+    })(),
+  ]);
+  console.log('picker: a cover plays where it stands, the row goes on under it, and what an app refuses has a way round');
+} finally { await browser.close(); }

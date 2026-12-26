@@ -107,6 +107,9 @@ jobs:
       # A page in an AI app's message finds its own files, under a frame that refuses a <base> (src/play/away.ts).
       - name: A page in a chat finds its files
         run: node tests/away.e2e.mjs
+      # The row of covers in an AI app's message plays a work where it stands (src/connector/picker.ts).
+      - name: A cover in a chat plays there
+        run: node tests/picker.e2e.mjs
       # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
       - name: The gates judge as they should
         if: env.TARGET == 'production'
