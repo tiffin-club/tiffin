@@ -6,7 +6,7 @@ import { isSolid } from '../web/src/top.js';
  * Under the status bar of the iPhone home-screen app (IMG_2241/2244: the header blurred). iOS 26 looks for
  * a fixed element at the top edge, by hit-testing, to take the bar's colour from; where it finds none it lays a soft
  * blur over the page there, far enough down to take the header with it. The band under the status bar is that
- * element: fixed and solid in the page's colour (it takes no touches, as Campsite's, clean on the same phone).
+ * element: fixed and solid in the app's own colour (it takes no touches, as Campsite's, clean on the same phone).
  */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const rule = (sel: string): string => css.match(new RegExp(`^${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
@@ -15,10 +15,62 @@ describe('the band under the status bar', () => {
   it('is a fixed, solid band iOS can find at the top edge', () => {
     const s = rule('.status-strip');
     expect(s).toMatch(/position: fixed/);
-    expect(s).toMatch(/top: 0/);
-    expect(s).toMatch(/height: env\(safe-area-inset-top/);
+    expect(s).toMatch(/height: calc\(env\(safe-area-inset-top, 0px\) \+ 20px\)/);
     expect(s).toMatch(/background-color: inherit/);
     expect(s).toMatch(/pointer-events: none/);
+  });
+  // Safari looks 4 px from the top edge for a fixed box, as wide as the window and over 10 px tall, and takes its colour afresh
+  // each time. Where it finds only one the size of the window (.app) it reads the work inside and keeps the first colour it
+  // read: a red work's bar stayed red under the open curtain (owner 12-26). In a browser's window the safe top is 0.
+  it('is there for Safari to find where the safe top is 0, and not seen there', () => {
+    const s = rule('.status-strip'), top = Number(/top: (-?\d+)px/.exec(s)![1]), height = Number(/0px\) \+ (\d+)px\)/.exec(s)![1]);
+    expect(height).toBeGreaterThan(10);
+    expect(top + height).toBeGreaterThan(4);
+    // What is drawn ends at the safe top: the rest, over the work, is masked away.
+    const clear = Number(/ mask: linear-gradient\(#000, #000\) 0 0 \/ 100% calc\(100% - (\d+)px\) no-repeat/.exec(s)![1]);
+    expect(top + height - clear).toBe(0);
+    expect(s).toMatch(/-webkit-mask: linear-gradient/);
+    // Hidden, or nearly clear, Safari passes over it.
+    expect(s).not.toMatch(/opacity|visibility|display/);
+  });
+});
+
+/*
+ * The top layer is the platform's, whatever plays (owner 2026-12-26: "it depends on what you are playing… it's changing the
+ * color of the top layer of the app… The top layer of the color should just follow with the other themes as a platform
+ * provider"). It took the work's colour from 12-01 to 12-26, so that a bar left dark over a light page did not read as fog; the
+ * fog went by what is held below (the band is flat and solid, no wide clear box lies at the edge, the home-screen window
+ * starts under the bar), not by the colour.
+ */
+describe('the top layer keeps the app\u2019s own colour, whatever plays', () => {
+  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+  /** Every rule that gives html or body a background, with what it gives. */
+  const grounds = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^((?:html|body)[^{}]*)\{([^}]*)\}/gm)]
+    .filter(([, sel]) => sel!.split(',').some((x) => /(?:^|\s)(?:html|body)(?:\[[^\]]*\]|:has\([^)]*\))*$/.test(x.trim())))
+    .flatMap(([, sel, body]) => [...body!.matchAll(/background(?:-color)?: ([^;]+)/g)].map((m) => [sel!.trim(), m[1]!.trim()]));
+  it('html and body are the look\u2019s ground, or the talk\u2019s card under an open curtain, and nothing else', () => {
+    expect(grounds.length).toBeGreaterThan(1);
+    for (const [sel, bg] of grounds) expect(bg, sel).toBe(sel!.includes('data-curtain') ? 'var(--card)' : 'var(--deep)');
+  });
+  it('a work\u2019s colour goes only behind the work', () => {
+    const takes = css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('var(--tone')).map((l) => l.split('{')[0]!.trim());
+    expect(takes).toEqual(['.face[data-on]', '.player-stage']);
+  });
+  it('the browser\u2019s bar is painted again for the look, its tone and the curtain, not for the page', () => {
+    expect(app).toContain("o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tone'] })");
+    expect(app).toContain("o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain'] })");
+  });
+});
+
+/*
+ * The card inside a chat app (MCP) is held to the same: what frames a work there is the card's own, and no work's colour.
+ */
+describe('the card in a chat app keeps its own colour, whatever plays', () => {
+  const card = readFileSync(new URL('../src/connector/card.ts', import.meta.url), 'utf8'), view = readFileSync(new URL('../src/connector/view.ts', import.meta.url), 'utf8');
+  it('stands on nothing of its own, on a stage of one colour, and asks a work for none', () => {
+    expect(card).toMatch(/html,body\{[^}]*background:transparent/);
+    expect(card).toMatch(/#stage\{[^}]*background:#0f0f10/);
+    for (const src of [card, view]) { expect(src).not.toMatch(/style\.background/); expect(src).not.toMatch(/['"]tone['"]/); }
   });
 });
 
@@ -26,7 +78,7 @@ describe('the band under the status bar', () => {
  * The fog over the top of a light page ("still blurred, like fog"). Campsite's final fix, after #126, #135
  * and #162: nothing of the app washes the top of the work (its 130 px dark gradient read as a grey haze on a light page),
  * the controls up there carry their own dark disc instead, and the browser's own bar (theme-color) takes the same colour
- * as the band under the status bar (tone.ts there).
+ * as the band under the status bar.
  */
 const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8');
 
@@ -36,7 +88,7 @@ describe('the top of a page', () => {
     expect(rule('.shade')).toBe('');
   });
   // The header's readability on a light page is now by colour, not by a disc: see "controls over a page carry no disc".
-  it('gives the browser bar the colour the page shows at its top', async () => {
+  it('gives the browser bar body\u2019s colour, the band\u2019s own', async () => {
     const { paintTop } = await import('../web/src/top.js');
     let theme = '#0f0f10';
     const meta = { setAttribute: (_: string, v: string) => { theme = v; } };
@@ -47,15 +99,10 @@ describe('the top of a page', () => {
 });
 
 describe('the band under the profile', () => {
-  it('carries the profile’s deep colour, not the page’s tone behind it', () => {
-    expect(css).toMatch(/body\[data-profile\] \{ background: var\(--deep\); \}/);
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/toggleAttribute\('data-profile', Boolean\(profile\)\)/);
-  });
-  it("carries a maker's page's deep colour too (owner 12-21, IMG_2690: a black band over the @name page)", () => {
-    expect(css).toMatch(/body\[data-maker\] \{ background: var\(--deep\); \}/);
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/toggleAttribute\('data-maker', Boolean\(maker\)\)/);
-    expect(app).toMatch(/attributeFilter: \[[^\]]*'data-maker'/);
+  // The profile and a maker's @name page (owner 12-21, IMG_2690) cover the page in the deep colour: the band's own, with no rule of theirs.
+  it('carries the deep colour of what covers the page, the profile or a maker\u2019s page', () => {
+    expect(css).toMatch(/^html, body \{ background: var\(--deep\); \}/m);
+    for (const sel of ['.pf', '.maker']) expect(rule(sel), sel).toMatch(/background: var\(--deep\)/);
   });
 });
 
@@ -77,15 +124,14 @@ describe('no wide transparent box at the top edge', () => {
 });
 
 /*
- * Full-bleed under the status bar (IMG_2271: a light band and a blur over the weather page's dark sky). The
- * band is only as good as the colour it is told: it takes the page's own colour the moment the page is on stage, and the
- * bridge refines that from what it sees at the top. The bridge never answers "white" for what it could not find: that
- * painted a pale band over a dark page.
+ * The ground behind a page (.face, .player-stage), and whether what lies over the page is written dark or white (data-light-page),
+ * are only as good as the colour they are told: the page's own the moment it is on stage, refined by the bridge from what it
+ * sees at the top. The bridge never answers "white" for what it could not find: that painted a pale ground under a dark page.
  */
 const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
 const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
 
-describe('the band carries the page, edge to edge', () => {
+describe('the ground behind a page carries its colour', () => {
   it('starts from the page\u2019s own colour as it comes on stage', () => {
     expect(pages).toMatch(/useEffect\(\(\) => \{ if \(current\?\.color\) onTone\?\.\(current\.color\); \}, \[current\?\.id\]\)/);
   });
@@ -131,10 +177,10 @@ describe('controls over a page carry no disc', () => {
 });
 
 /*
- * The first seconds (Hermes on staging, device recording): the phone's home screen showed through behind the status
- * bar. A page's colour that is transparent painted html and body clear; only a solid colour may stand there.
+ * The first seconds (Hermes on staging, device recording): the phone's home screen showed through behind a page whose
+ * colour is transparent; only a solid colour may stand there.
  */
-describe('the colour under the status bar is always solid', () => {
+describe('the colour behind a page is always solid', () => {
   it('refuses a transparent colour and keeps an opaque one', () => {
     for (const c of ['', 'transparent', 'rgba(0, 0, 0, 0)', 'rgba(10, 20, 30, .5)', 'rgba(10 20 30 / 0)']) expect(isSolid(c), c).toBe(false);
     for (const c of ['#0f0f10', 'rgb(8, 14, 24)', 'rgba(8, 14, 24, 1)']) expect(isSolid(c), c).toBe(true);
@@ -144,7 +190,7 @@ describe('the colour under the status bar is always solid', () => {
   });
 });
 
-describe('the band does not take a colour from a layer still fading', () => {
+describe('no colour is taken from a layer still fading', () => {
   it('skips an element whose opacity is below solid when the bridge reads the top colour', () => {
     expect(bridge).toMatch(/function settled\(e\)/);
     expect(bridge).toMatch(/!shown\(all\[i\]\) \|\| !settled\(all\[i\]\)/);
@@ -152,10 +198,10 @@ describe('the band does not take a colour from a layer still fading', () => {
 });
 
 /*
- * A page that paints its top with a picture states no colour in CSS (a knitted page in the light look: the band
- * stayed the app's light grey over a navy page). The bridge then tells the average of the picture at the top.
+ * A page that paints its top with a picture states no colour in CSS (a knitted page in the light look: the ground
+ * stayed the app's light grey under a navy page). The bridge then tells the average of the picture at the top.
  */
-describe('the band takes the average of a picture where the page states no colour', () => {
+describe('a page that states no colour is taken for the average of its picture', () => {
   const src = bridge.match(/\/\/ pixelTone:start\n([\s\S]*?)\/\/ pixelTone:end/)![1]!;
   const load = (data: number[]) => {
     const g = { drawImage() {}, getImageData: () => ({ data: Uint8ClampedArray.from(data) }) };
@@ -226,13 +272,11 @@ describe('the top controls hang from the inset itself', () => {
 });
 
 /*
- * The band in the light look (IMG_2311 and IMG_2312, real iPhone: dark at 4:09, near-white over the same dark page at
- * 4:20). index.html's own style for the opening screen painted html and body #f2f2f7 in the light look, with a higher
- * specificity than the app's `html, body { background: var(--tone, var(--deep)) }`, so in the light look the band, html and
- * the status bar's tint were always the light ground and never the page's tone (staging, light look, dark page: tone
- * rgb(22, 28, 40), band rgb(242, 242, 247)). The opening's ground for html and body must give way to the app's rule.
+ * The band in the light look: index.html's own style for the opening screen paints html and body #f2f2f7 there, before the
+ * app's CSS is in. With a higher specificity than the app's `html, body` it kept the talk's card from the band under an open
+ * curtain; it must give way to the app's rules.
  */
-describe('the band follows the page in the light look', () => {
+describe('the opening\u2019s light ground gives way to the app\u2019s', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   it('lets the opening’s light ground for html and body lose to the app’s rule', () => {
     expect(html).toMatch(/:where\(html\[data-look='light'\], html\[data-look='light'\] body\) \{ background: #f2f2f7; \}/);

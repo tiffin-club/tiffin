@@ -75,22 +75,20 @@ html, body { position: fixed; inset: 0; overflow: hidden; width: 100%; }
 :root[data-shell='screen'] .app, :root[data-shell='screen'] .out, :root[data-shell='screen'] .ln, :root[data-shell='screen'] .pf, :root[data-shell='screen'] .veil, :root[data-shell='screen'] .pf-veil { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--screen-h); }
 :root[data-shell='screen'] .more-menu, :root[data-shell='screen'] .pf-sheet { position: absolute; }
 
-/* Under the status bar. A phone that draws the page there (safe top 62) gets iOS 26's own layer over it, above every
-   web layer: it blurs what is there and mixes it about half and half with the page's background colour. A flat band in
-   the page's own colour has nothing to blur or mix. body carries the colour of what is on top: the talk's card under an
-   open curtain, the player's black under the player. Where the window starts below the status bar the band is 0 tall.
-   It takes no touches, as Campsite's band (Campsite's top is clean on the same phone, tiffin's header
-   blurred with a hit-testable one; tests/status.test.ts). */
-.status-strip { position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: inherit; pointer-events: none; }
-/* iOS 26 tints that layer from html's background as well as body's (Campsite tone.ts paints both): html left in the
-   opening's black mixed it grey and its blur ran down over the header (home-screen app). */
-html, body { background: var(--tone, var(--deep)); }
+/* The top layer, the app's own (owner 12-26: "The top layer of the color should just follow with the other themes as a
+   platform provider"). body carries the look's ground, or the talk's card under an open curtain, and never a colour of the
+   work or the video that plays; the band under the status bar and the browser's bar (top.ts) take it from there. A work's
+   own colour stays behind the work (.face, .player-stage).
+   A phone that draws the page under the status bar gets iOS's own layer over it, which blurs what is there and mixes it
+   with html's and body's background: a flat band in that same colour has nothing to blur or mix. Where the window starts
+   below the bar, nothing of the band is seen.
+   Safari tints its bar from a fixed, full-width box taller than 10 px that it finds 4 px from the top edge, whether or not
+   the box takes touches; where the only one is the size of the window (.app) it reads the work under it and keeps the first
+   colour it read. So the band always reaches 8 px into the window and 12 px above it, and the mask leaves those 8 px clear:
+   Safari finds the band, and the work runs to the very edge. It takes no touches (tests/status.test.ts). */
+.status-strip { position: fixed; z-index: 2147483000; top: -12px; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) + 20px); background-color: inherit; -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 8px) no-repeat; mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 8px) no-repeat; pointer-events: none; }
+html, body { background: var(--deep); }
 html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
-html:has(> body[data-player-open]), body[data-player-open] { background: #0b0b0c; }
-/* The profile covers the page in the deep colour; the band must carry that, not the page's tone behind it (IMG_2258: Hermes). */
-/* So does a maker's @name page (Maker.tsx): the band over it was the page's tone, black on the installed app (IMG_2690). */
-html:has(> body[data-profile]), body[data-profile] { background: var(--deep); }
-html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 
 /* The scene: everything but the curtain. A curtain pushes it down to its own bottom edge. */
 .scene { position: absolute; inset: 0; overflow: hidden; background: var(--deep); transform-origin: 50% 0; will-change: transform; transition: transform var(--umbrella) var(--ease), border-radius var(--umbrella) var(--ease), background-color 320ms var(--ease), right var(--umbrella) var(--ease); }
