@@ -71,7 +71,7 @@ import { BOUNDARY } from '../make/boundary.js';
 import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
 import { HANDOVER, SLOW } from './handover.js';
-import { events, eventsOn } from './events.js';
+import { events, eventsOn, tellOfPage } from './events.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
@@ -906,6 +906,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
+    // Another AI of theirs may have asked to hear of a page just put up (events.ts). What answers an ask is the talk of those two.
+    if (name === 'publish_page' && !again && !ask) await tellOfPage(at, person, out.id, by.startsWith('app:') ? by.slice(4) : null, get);
     if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null });
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();

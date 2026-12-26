@@ -91,7 +91,7 @@ erDiagram
   apps ||--o{ app_paused : paused
   people ||--o{ app_steps : "whose app took it"
   apps ||--o{ app_steps : took
-  people ||--o{ event_subs : "whose words it hears"
+  people ||--o{ event_subs : "whose words or new pages it hears of"
   apps ||--o{ event_subs : "asked to hear"
   people ||--o{ ask_waits : "whose words it waits for"
   apps ||--o{ ask_waits : "waits"
@@ -173,7 +173,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `app_pairs` | `hash`, `person_id`, `expires_at`, `used_at`, `replaced_at` | a one-time pairing code a person hands to an agent that cannot open a sign-in page, as its SHA-256: five minutes, once, the newest unused one alone (`replaced_at`: when a newer one took its place); kept a day past its end, to tell a late agent why (src/connector/pair.ts) |
 | `pair_misses` | `id`, `at`, `reason`, `person_id`, `app`, `caller` | a pairing code that let nobody in: why, in one of tiffin's own words; whose, where the code was theirs; the name the agent gave; its network as a hash, for a day, by which guessing is held; never the code (src/connector/pair.ts). Kept 30 days; gone with the account |
 | `app_paused` | `person_id`, `app_id` | an app a person switched off: connected still, refused until switched on |
-| `event_subs` | `id`, `person_id`, `app_id`, `name`, `kid`, `iv`, `ct`, `made_at`, `checked_at`, `until`, `missed` | an app of a person's that asked to hear at once what they say in tiffin (MCP Events by webhook, src/connector/events.ts): where it is called and the key it signs with, sealed; gone with the connection |
+| `event_subs` | `id`, `person_id`, `app_id`, `name`, `kid`, `iv`, `ct`, `made_at`, `checked_at`, `until`, `missed` | an app of a person's that asked to hear at once what they say in tiffin, or of a page just put up (`name`; MCP Events by webhook, src/connector/events.ts): where it is called and the key it signs with, sealed; gone with the connection |
 | `ask_waits` | `hash`, `person_id`, `app_id`, `made_at`, `until`, `seen_at`, `told` | an address an app with none of its own waits at for what the person says in tiffin (src/connector/wait.ts): the hash of its key, till when it opens, when the app last came to it, and what it was given then, so that an answer that never reached it is given again; gone with the connection |
 | `app_steps` | `person_id`, `app_id`, `origin`, `step`, `at`, `n`, `note` | how far a connected AI app has come, a row per step (allowed, renewed, hello, list, done, bad, events, away): when last, how often, a word; never what was sent. Read by the doctor (src/connector/doctor.ts); gone with the connection or the account |
 | `upload_misses` | `id`, `at`, `person_id`, `app`, `tool`, `reason`, `size`, `place`, `upload` | an upload over the connector that did not go up: a page or file refused, a put_url that took no file, or an upload begun and never finished (`upload` its id, kept once); `reason`: one of tiffin's own codes; `place` NULL where not known; never what was sent (src/connector/misses.ts). Kept 30 days, at most 200 a person a day; gone with the account |

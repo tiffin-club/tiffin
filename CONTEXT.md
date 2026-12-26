@@ -437,6 +437,8 @@ of it until its person says those words, or their own, to that AI, as any **Ask*
 that AI's mark, where it was seen; as a dot on its face; and as its words on the line to it (web/src/AskLine.tsx, and the last two
 on tiffin's card in a chat). One AI has one on a page, its last. It is there for as long as the page is the one it was seen on,
 and goes with an ask in its words, or one that waits with that AI. **Hide** puts it away, and that AI leaves no other there until the page has changed.
+An AI may ask to hear of a page just put up (`page.created`, src/connector/events.ts), so it can look before anybody asks: by its own
+subscription, never by tiffin's choice, and not of a page it made or one that answers an **Ask**.
 Not a comment, which a person writes, and not what tiffin's own look finds (src/page/checks.ts).
 _Avoid_: comment, issue, suggestion, review, flag
 

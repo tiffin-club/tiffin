@@ -56,7 +56,7 @@ async function world() {
   const page = /id: (pg_[a-z0-9]+)/.exec((await ai('publish_page', { subject: 'Boats', title: 'Paper boats', html: floorPage('<p>boats</p>') })).content![0]!.text)![1]!;
   const app = async <T,>(path: string, body?: object): Promise<T> => {
     const rq = new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { cookie: 'tf_sess=cookie-of-Ana-123456', 'x-tiffin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    return await ((await asks(rq.clone(), env, get, nap)) ?? (await pages(rq, env))!).json() as T;
+    return await ((await asks(rq.clone(), env, get, nap)) ?? (await pages(rq, env, get))!).json() as T;
   };
   const say = async (words: string, to?: string): Promise<Ask> => (await app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words, ...(to ? { to } : {}) })).ask;
   const mine = async (): Promise<Ask[]> => (await app<{ mine: Ask[] }>(`/api/pages/${page}/asks`)).mine;
@@ -71,8 +71,9 @@ describe('an app that asks to hear what they say', () => {
   it('is told that tiffin has events, and which, where keys can be kept', async () => {
     const w = await world();
     expect((await w.rpc('initialize')).result!.capabilities).toMatchObject({ tools: {}, events: {} });
-    const [e, ...more] = (await w.rpc('events/list')).result!.events as { name: string; delivery: string[]; inputSchema: object; payloadSchema: { required: string[] } }[];
+    const [e, made, ...more] = (await w.rpc('events/list')).result!.events as { name: string; delivery: string[]; inputSchema: object; payloadSchema: { required: string[] } }[];
     expect(more).toEqual([]);
+    expect(made).toMatchObject({ name: 'page.created', delivery: ['webhook'], inputSchema: { type: 'object', additionalProperties: false }, payloadSchema: { required: ['page'] } });
     expect(e).toMatchObject({ name: 'ask.created', delivery: ['webhook'], inputSchema: { type: 'object', additionalProperties: false }, payloadSchema: { required: ['ask', 'page', 'words'] } });
     const bare = { ...w.env, VAULT_SECRET: undefined };
     expect((await w.rpc('initialize', {}, 'ChatGPT', bare)).result!.capabilities).not.toHaveProperty('events');
@@ -357,5 +358,72 @@ describe('what is known of each AI of theirs', () => {
   it('is what the app is told of them, and of someone signed out nothing', async () => {
     const w = await world(), at = async (cookie: string) => (await (await connector(new Request(ORIGIN + '/api/connectors', { headers: { cookie } }), w.env as never))!.json() as { apps: { name: string; did?: object }[] }).apps;
     expect((await at('tf_sess=cookie-of-Ana-123456')).find((a) => a.name === 'ChatGPT')!.did).toBeDefined(); expect(await at('')).toEqual([]);
+  });
+});
+
+/*
+ * A page just put up, told to the AIs of theirs that asked to hear of it, and to no other: so one of them can look at it first and leave
+ * its mark (src/ask/notice.ts). Hearing of a page is not hearing what is said.
+ */
+describe('an app that asks to hear of a page just put up', () => {
+  const up = async (w: Awaited<ReturnType<typeof world>>, title: string, app = 'Claude', more: object = {}): Promise<string> => /id: (pg_[a-z0-9]+)/.exec((await w.ai('publish_page', { subject: 'Boats', title, html: floorPage(`<p>${title}</p>`), ...more }, app)).content![0]!.text)![1]!;
+  const made = (w: Awaited<ReturnType<typeof world>>, url = URL_A, app = 'ChatGPT', secret = key(1)) => w.hear(url, { name: 'page.created' }, secret, app);
+
+  it('is told which page, and nothing else of it, whoever of theirs put it up', async () => {
+    const w = await world(); expect((await made(w)).result).toMatchObject({ cursor: null });
+    const id = await up(w, 'Tin boats'), [g, ...more] = w.events();
+    expect(more).toEqual([]);
+    expect(g!.body).toEqual({ eventId: id.replace('pg_', 'evt_'), name: 'page.created', timestamp: expect.any(String), data: { page: id }, cursor: null });
+    expect(g!.h.get('webhook-signature')).toBe(signed(g!, key(1)));
+    expect(g!.raw).not.toContain('Tin boats');
+    const own = await w.app<{ id: string }>('/api/pages', { subject: 'Boats', title: 'Reed boats', html: floorPage('<p>Reed boats</p>') });
+    expect(w.events().map((x) => x.body.data)).toEqual([{ page: id }, { page: own.id }]);
+  });
+
+  it('is not told of its own, of a change, of an answer to what they said, or of the same page sent again', async () => {
+    const w = await world(); await made(w);
+    await up(w, 'Tin boats', 'ChatGPT'); expect(w.events()).toEqual([]);
+    await up(w, 'Tin boats', 'Claude'); expect(w.events()).toEqual([]);
+    await w.ai('update_page', { id: w.page, html: floorPage('<p>boats, bigger</p>') }, 'Claude'); expect(w.events()).toEqual([]);
+    const a = await w.say('Snow on the boats'); await w.ai('take_ask', { id: a.id }, 'Claude');
+    await up(w, 'Snow boats', 'Claude', { made_from: w.page, ask: a.id }); expect(w.events()).toEqual([]);
+  });
+
+  it('reaches each that asked, not the first alone, and one that does not answer is tried again', async () => {
+    const w = await world(); await made(w, URL_A, 'ChatGPT'); w.raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_3', 'Gemini', '[]', 0)").run();
+    for (const kind of ['access', 'refresh']) w.raw.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, ?, ?, ?, ?)').run(hex(`${kind}-Gemini`.padEnd(32, '0')), kind, 'Ana', 'c_3', Date.now() + 3_600_000);
+    await made(w, URL_B, 'Gemini', key(2)); w.next.set(URL_B, [500]);
+    const id = await up(w, 'Tin boats'), all = w.events();
+    expect(all.map((g) => g.url).sort()).toEqual([URL_A, URL_B, URL_B]); expect(new Set(all.map((g) => g.body.eventId))).toEqual(new Set([id.replace('pg_', 'evt_')]));
+    expect(w.raw.prepare('SELECT SUM(missed) AS n FROM event_subs').get()).toEqual({ n: 0 });
+  });
+
+  it('is sent nothing more of a page that is gone before it is reached', async () => {
+    const w = await world(); await made(w); w.next.set(URL_A, ['down']);
+    const { tellPage } = await import('../src/connector/events.js');
+    await tellPage(w.env, 'Ana', { id: w.page, at: Date.now() }, null, w.get, async () => { w.raw.prepare('UPDATE pages SET deleted_at = 1 WHERE id = ?').run(w.page); });
+    expect(w.events()).toHaveLength(1);
+  });
+
+  it('does not hear what they say by it, and is not shown to', async () => {
+    const w = await world(); await made(w);
+    expect((await connected(w.db, 'Ana')).find((a) => a.name === 'ChatGPT')?.hears).not.toBe('on');
+    await w.say('Snow on the boats'); expect(w.events()).toEqual([]);
+    await w.hear(); expect(w.raw.prepare('SELECT name FROM event_subs ORDER BY name').all()).toEqual([{ name: 'ask.created' }, { name: 'page.created' }]);
+    expect((await connected(w.db, 'Ana')).find((a) => a.name === 'ChatGPT')?.hears).toBe('on');
+    // Ended, the other goes on.
+    await w.rpc('events/unsubscribe', { name: 'page.created', arguments: {}, delivery: { mode: 'webhook', url: URL_A } });
+    expect(w.raw.prepare('SELECT name FROM event_subs').all()).toEqual([{ name: 'ask.created' }]);
+    await up(w, 'Tin boats'); expect(w.events()).toEqual([]);
+  });
+
+  it('is only for one that may leave a mark on it', async () => {
+    const w = await world(); w.raw.prepare("UPDATE app_tokens SET scope = 'tiffins' WHERE app_id = 'c_2'").run();
+    expect((await w.rpc('events/list')).result!.events).toEqual([]); expect((await made(w)).error?.code).toBe(-32024);
+  });
+
+  it('keeps the name a subscription had before there were two', async () => {
+    const w = await world(), r = (await w.hear()).result as { id: string };
+    expect(r.id).toBe('sub_' + hex(JSON.stringify(['Ana', URL_A, 'ask.created', {}])).slice(0, 24));
   });
 });

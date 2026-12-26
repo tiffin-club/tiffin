@@ -5,6 +5,7 @@ import { dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, n
 import { asks as asksFor, begin, byItselfOn, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
+import { tellOfPage } from '../connector/events.js';
 import { noticesStay } from '../ask/notice.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
 import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
@@ -1577,6 +1578,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (!id && url.searchParams.get('in') === 'spins') return json(method === 'GET' ? { left: await leftOf(env.DB, p.id, here) } : { ids: await turnAll(env.DB, p.id, here, plainObject(body) ? body.shut ?? null : null) });
   if (!id && method === 'POST') {
     const [out, status] = await publishPage(store, p.id, plainObject(body) ? body : {}, get);
+    if (!('error' in out) && !('again' in out)) await tellOfPage(store, p.id, out.id, null, get);
     return json(out, status);
   }
   // The person's Trash (src/page/trash.ts): listed, brought back, or erased now. Only here, by the app's own cookie: no agent's
