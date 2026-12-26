@@ -120,6 +120,8 @@ const attr = (page, sel, name) => page.locator(sel).first().getAttribute(name).c
   check('gate: QR drawn client-side (SVG path, no external image)', modules > 100, `${modules} modules`);
   check('gate: QR carries https://staging.tiffin.club/tv/pair?c=XXXX', /^staging\.tiffin\.club\/tv\/pair\?c=\d{4}$/.test(qrFor) && qrFor.endsWith(code), qrFor);
   check('gate: 4-digit pairing code', /^\d{4}$/.test(code), code);
+  // The code and status come from POST /api/tv/pair (src/tv/tv.ts): wait for that answer (ready, or that the service did not answer) before reading the line.
+  await page.waitForFunction(() => document.querySelector('.tv-gate-status')?.getAttribute('data-pending') !== 'true', null, { timeout: 8000 }).catch(() => {});
   const gateStatus = await textOf(page, '.tv-gate-status');
   check('gate: status line says how pairing goes (phone claims → gate closes by itself), or that the service did not answer', /폰에서 연결|페어링 서버/.test(gateStatus), gateStatus);
   check('gate: 그냥 둘러보기 button is focused on open', await page.evaluate(() => document.activeElement?.classList.contains('tv-gate-go')));
@@ -223,7 +225,8 @@ const attr = (page, sel, name) => page.locator(sel).first().getAttribute(name).c
 
   // 7) Return (10009) at the root asks before leaving; ↩ again goes back
   // Let the command's toast go before the exit question, so the modal stands alone.
-  await page.waitForFunction(() => document.querySelector('.tv-toast') === null, null, { timeout: 12000 });
+  // A toast leaves after 3.4 s; the budget is wide because the next channel is a GPU-heavy page drawn in software here, which holds the renderer's timers back.
+  await page.waitForFunction(() => document.querySelector('.tv-toast') === null, null, { timeout: 30000 });
   await remote(page, 10009, 'Unidentified');
   await page.waitForSelector('.tv-scrim', { timeout: 4000 });
   await sleep(400);
