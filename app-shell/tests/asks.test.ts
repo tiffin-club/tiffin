@@ -181,4 +181,48 @@ describe('an ask', () => {
     for (let i = 0; i < 20; i++) await w.say(w.ana, id, `Ask ${i}`);
     expect((await w.ana.app(`/api/pages/${id}/asks`, { words: 'One more' })).status).toBe(429);
   });
+  it('is told to them anywhere in the app: while it is open, and once ended until they have seen it', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), all = async (who: typeof w.ana) => (await who.app<{ asks: (Ask & { title: string })[] }>('/api/asks')).body.asks;
+    const a = await w.say(w.ana, id, 'Warmer'), b = await w.say(w.ana, id, 'Slower');
+    expect((await all(w.ana)).map((x) => [x.title, x.state])).toEqual([['Paper boats', 'waiting'], ['Paper boats', 'waiting']]);
+    expect(await all(w.ben)).toEqual([]);
+    await w.ana.ai('update_page', { id, ask: a.id, html: floorPage('<p>warm</p>'), change_description: 'Warmer' }); await w.ana.app(`/api/asks/${b.id}/stop`, {});
+    expect((await all(w.ana)).map((x) => x.state)).toEqual(['done']);
+    expect((await w.ben.app(`/api/asks/${a.id}/seen`, {})).status).toBe(404);
+    expect((await w.ana.app<{ ask: Ask }>(`/api/asks/${a.id}/seen`, {})).body.ask.seen).toBe(true);
+    expect(await all(w.ana)).toEqual([]);
+  });
+});
+
+describe('the work they are watching', () => {
+  const may = async (who: { app: <T>(p: string) => Promise<{ body: T }> }, page: string): Promise<boolean> => (await who.app<{ may: boolean }>(`/api/pages/${page}/asks`)).body.may;
+  it('says whether something may be asked of it: their own, or one open to spin-offs', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour');
+    expect(await may(w.ana, id)).toBe(true); expect(await may(w.ben, seen)).toBe(true);
+    await allowRemix(w.db, 'Ana', id, false);
+    expect(await may(w.ana, id)).toBe(true); expect(await may(w.ben, seen)).toBe(false);
+  });
+  it('says it to someone who is not signed in, of a work that plays for them and of no other', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), shut = await w.put(w.ana, 'Diary'); await allowRemix(w.db, 'Ana', shut, true);
+    const out = async (page: string): Promise<unknown> => (await asks(new Request(`${ORIGIN}/api/pages/${page}/asks`), w.env))!.json();
+    expect(await out(seen)).toEqual({ may: true, mine: [], beside: [] });
+    expect(await out(shut)).toEqual({ error: 'NOT_FOUND' });
+    expect(id).not.toBe(seen);
+  });
+  it('plays to its maker alone as it was before what came, its own files with it', async () => {
+    const w = await world(), dot = (n: number) => [{ name: 'dot.txt', type: 'text/plain', base64: btoa(`dot ${n}`) }], id = await w.put(w.ana, 'Paper boats', { assets: dot(1), html: floorPage('<p>first</p>') }), said = await w.say(w.ana, id, 'Warmer');
+    await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>second</p>'), assets: dot(2), change_description: 'Warmer' });
+    expect((await w.on(w.ana, id)).mine[0]!.made).toEqual({ page: id, version: 2, before: 1 });
+    const get = async (p: string, path: string): Promise<[number, string]> => { const r = (await pages(new Request(ORIGIN + path, { headers: { cookie: `tf_sess=cookie-of-${p}-123456` } }), w.env))!; return [r.status, await r.text()]; };
+    const [now, was] = [await get('Ana', `/play/${id}`), await get('Ana', `/play/${id}?was=1`)];
+    expect(now[1]).toContain('second'); expect(was[1]).toContain('first'); expect(was[1]).not.toContain('second');
+    const base = /<base href="([^"]+)"/.exec(was[1])![1]!;
+    expect(base).toMatch(/~w1\.[\w-]{22}\/$/);
+    expect(await get('Ana', base + 'assets/dot.txt')).toEqual([200, 'dot 1']);
+    // Another version's files do not open by this one's key, nor one there never was, nor any of it to someone else.
+    expect((await get('Ana', base.replace('~w1.', '~w2.') + 'assets/dot.txt'))[0]).toBe(404);
+    expect((await get('Ana', `/play/${id}?was=9`))[0]).toBe(404);
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id);
+    expect((await get('Ben', `/play/${id}?was=1`))[1]).toContain('second');
+  });
 });

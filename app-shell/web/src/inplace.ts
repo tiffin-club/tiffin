@@ -60,8 +60,8 @@ export const versionOf = (p: { changed?: number; day?: number }): number | undef
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
  * (owner 12-21: Focus showed an iPhone the old page).
  */
-export const playSrc = (id: string, key?: string, safe?: string, v?: number): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker. */ was?: number): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 

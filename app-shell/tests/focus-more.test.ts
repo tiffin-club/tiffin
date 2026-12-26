@@ -19,13 +19,13 @@ describe('the ⋯ beside Focus’s ✕', () => {
   });
   it('stands beside the ✕, and goes with it under the pause menu, the More menu and a scene below', () => {
     expect(css).toMatch(/^\.focus-more \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 20px\); left: calc\(max\(12px, calc\(env\(safe-area-inset-left\) \+ 4px\)\) \+ 48px\);/m);
-    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
-    expect(css).toMatch(/:root:has\(\.more-menu\) :is\(\.focus-more, \.focus-say\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-grip\)/);
+    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
+    expect(css).toMatch(/:root:has\(\.more-menu\) :is\(\.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0; pointer-events: none; \}/);
+    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask, \.focus-grip\)/);
   });
-  it('rises with the ✕ when the page has words at the foot, the two measured as one mark', () => {
+  it('rises with the ✕ when the page has words at the foot, with what stands beside it, measured as one mark', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/w: \(more && e\.classList\.contains\('focus-exit'\) \? more\.offsetLeft \+ more\.offsetWidth - e\.offsetLeft : e\.offsetWidth\)/);
-    expect(pages).toMatch(/if \(e\.classList\.contains\('focus-exit'\)\) more\?\.style\.setProperty\('--foot-up', up\[i\] \+ 'px'\);/);
+    expect(pages).toMatch(/w: \(end && e\.classList\.contains\('focus-exit'\) \? end\.offsetLeft \+ end\.offsetWidth - e\.offsetLeft : e\.offsetWidth\)/);
+    expect(pages).toMatch(/if \(e\.classList\.contains\('focus-exit'\)\) for \(const m of \[more, says\]\) m\?\.style\.setProperty\('--foot-up', up\[i\] \+ 'px'\);/);
   });
 });

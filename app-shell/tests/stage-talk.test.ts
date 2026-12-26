@@ -89,14 +89,14 @@ describe('where it is', () => {
   const app = read('App.tsx'), pages = read('Pages.tsx'), rail = read('Rail.tsx'), css = read('styles.css');
   it('is over the person’s own page in Focus, where the place has agents: never on staging', () => {
     expect(app).toMatch(/const ofMine = Boolean\(agents && focus && [^;]*mine\.some\(\(p\) => p\.id === page\.id && !p\.kept\)\);/);
-    expect(app).toMatch(/onTalk=\{mayTalk \? \(\) => talkOver\(\) : undefined\}/);
+    expect(app).toMatch(/onTalk=\{mayTalk && withHermes \? \(\) => talkOver\(\) : undefined\}/);
     expect(app).toMatch(/e\.key === '\/' && mayTalkNow\.current/);
     expect(rail).toMatch(/\{onTalk && <button className="tap"/);
   });
   it('is over someone else’s work where that is open to spin-offs, on the same place alone, and is spoken to by one press', () => {
     expect(app).toMatch(/others = Boolean\(agents && seated && focus && [^;]*&& !ofMine\);/);
     expect(app).toMatch(/if \(on && d\?\.remix\) setOpens\(id\);/);
-    expect(app).toMatch(/mayTalk = ofMine \|\| Boolean\(others && page && \(opens === page\.id \|\| copy\)\);/);
+    expect(app).toMatch(/mayTalk = withHermes \? ofMine \|\| Boolean\(others && page && \(opens === page\.id \|\| copy\)\) : Boolean\(asks\?\.may\);/);
     expect(app).toMatch(/if \(agents && seated\) void extras\(\)\.then\(\(x\) => x\.hearingHere\(\)\)\.then\(setHears\);/);
     expect(app).toMatch(/\{mayTalk && seated && hears && !closed && !paused && <button className="focus-say tap"/);
   });

@@ -87,6 +87,12 @@ export async function pictureKey(env: LinkEnv, page: { id: string; link_gen: num
   return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.picture.${version}.${page.link_gen}`))).slice(0, 22) : null;
 }
 
+/** The key an earlier version's own files are asked for by while its maker plays it beside the one now: that version's alone, and gone with the page's link number. */
+export async function wasKey(env: LinkEnv, page: { id: string; link_gen: number }, version: number): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.was.${version}.${page.link_gen}`))).slice(0, 22) : null;
+}
+
 /** Production with no secret it can use: nothing private may open by a name alone (S3). */
 export const secretMissing = async (env: LinkEnv): Promise<boolean> => isProduction(env) && !(await hmacOf(env));
 

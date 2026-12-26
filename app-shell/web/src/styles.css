@@ -220,6 +220,33 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 :is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 :is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
 :root[data-light-page] :is(.focus-more, .focus-say) i { color: #1c1c1e; }
+/*
+ * What may be said to the work, and how that stands (AskTalk.tsx): in words, beside the ✕ and the ⋯. While the work's place is up it
+ * is the place's last row instead, for the two stand on one spot; on a wide screen there is room for both, and it never moves.
+ */
+.focus-ask { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 96px); translate: 0 calc(-1 * var(--foot-up, 0px)); max-width: calc(100% - max(12px, calc(env(safe-area-inset-left) + 4px)) - 112px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.app[data-chrome='off'] .focus-ask, .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-ask { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
+.app[data-chrome='off'] .focus-ask:has([data-is='idle']):not(:has(:focus-visible)) { opacity: .5; }
+.ask-say { display: flex; min-width: 0; }
+.ask-say button { position: relative; isolation: isolate; min-width: 44px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: var(--fs-2); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .92); touch-action: manipulation; }
+.ask-say button:first-child { min-width: 0; }
+.ask-say button + button { flex: none; justify-content: center; }
+.ask-say span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-say :is(.ask-face, img) { flex: none; margin-left: -4px; }
+.focus-ask .ask-say { gap: 4px; }
+.focus-ask .ask-say button::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+:root[data-light-page] .focus-ask .ask-say button { color: #1c1c1e; }
+.place-says { border-top: 1px solid rgb(255 255 255 / .12); }
+.place-says .ask-say { justify-content: space-between; }
+.place-says .ask-say button { padding: 0 16px; color: inherit; }
+.place-says .ask-say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.place-says .ask-say button:only-child { flex: 1; justify-content: center; }
+.ask-face, .ask-say img, .st-talk img.ask-face { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; }
+.ask-face svg { width: 16px; height: 16px; }
+@media (min-width: 1100px) {
+  .app[data-focus] .focus-ask { visibility: visible; pointer-events: auto; opacity: 1; }
+  .place-says { display: none; }
+}
 .app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: .5; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app .focus-more[data-on]:focus-visible { opacity: 1; }
 /* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
@@ -245,7 +272,7 @@ html:has(> body[data-maker]), body[data-maker] { background: var(--deep); }
 .phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
 .phone-ask b { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
-:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say) { opacity: 0 !important; pointer-events: none !important; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: words over the work as it stands, dimmed and never blurred, for it is still what is looked at. The row chosen is
    told by its mark and its white; the rows stand in the thumb's half of a phone. */
 .pause { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24vh 24px max(24px, var(--safe-bottom)); background: rgba(0, 0, 0, .72); color: #fff; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; animation: fade 160ms var(--ease); }
@@ -590,6 +617,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
   .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
   :is(.focus-more, .focus-say) { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 48px); }
+  .focus-ask { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 96px); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
@@ -598,7 +626,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .focus-more, .focus-say, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
+  .focus-exit, .focus-more, .focus-say, .focus-ask, .app:is([data-focus], [data-reel]) .header, .app[data-focus] .rail, .place, .focus-grip { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
@@ -817,7 +845,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row:hover { background: rgb(var(--ink) / .06); }
 .more-veil { background: transparent; animation: none; }
 /* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
-:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit, :root:has(.more-menu) :is(.focus-more, .focus-say) { opacity: 0; pointer-events: none; }
+:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit, :root:has(.more-menu) :is(.focus-more, .focus-say, .focus-ask) { opacity: 0; pointer-events: none; }
 /* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
 .more-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
 .more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: var(--fs-3); line-height: 22px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
@@ -1683,7 +1711,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-grip) { opacity: 0; pointer-events: none; }
+.scene[data-under] :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask, .focus-grip) { opacity: 0; pointer-events: none; }
+.scene[data-under] .app .focus-ask { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
 .st-how { margin: -12px 0 4px; text-align: center; font-size: var(--fs-3); line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
@@ -1702,6 +1731,18 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-act:last-child { margin-right: -8px; }
 .st-act:disabled { opacity: .4; }
 @media (hover: hover) { .st-act:hover, .st-next button:hover { background: var(--hover); } }
+/* An ask no app has yet: the person's own apps, each one press from it, and all that is open over the dial of agents (AskTalk.tsx). */
+.ask-hands { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-hands :is(a, button) { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: var(--r-m); background: var(--raised); color: var(--t1); font-size: var(--fs-3); font-weight: 500; text-decoration: none; touch-action: manipulation; }
+.ask-hands a { padding-left: 12px; }
+@media (hover: hover) { .ask-hands :is(a, button):hover, .ask-list button:hover { background: var(--hover); } }
+.ask-list { margin: 0 0 16px; padding: 0; list-style: none; }
+.ask-list button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--r-s); text-align: left; color: var(--t1); touch-action: manipulation; }
+.ask-list i { flex: none; width: 32px; height: 40px; border-radius: var(--r-s); }
+.ask-list span { min-width: 0; }
+.ask-list :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-list b { font-size: var(--fs-4); line-height: 20px; font-weight: 500; }
+.ask-list small { font-size: var(--fs-2); line-height: 20px; color: var(--t3); }
 .st-next { display: flex; flex-wrap: wrap; gap: 0 8px; margin: -8px -8px; }
 .st-next button { min-height: 44px; padding: 0 8px; font-size: var(--fs-3); line-height: 20px; color: var(--t1); text-align: left; border-radius: var(--r-s); touch-action: manipulation; }
 .st-ask { position: sticky; bottom: 0; z-index: 1; box-sizing: border-box; width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 4px 0 12px; border-radius: var(--r-m); background: var(--raised); color: var(--t1); text-align: left; }
