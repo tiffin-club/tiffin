@@ -51,10 +51,14 @@ export async function setStarter(db: D1Database, page: unknown, on: unknown, ran
   return { ok: true };
 }
 
+/** They asked something of it as they played it by its link, and that link is live still (src/ask/asks.ts): the AI that takes the ask holds no key. */
+const askedBy = async (db: D1Database, person: string, row: { id: string; link_gen: number }): Promise<boolean> =>
+  row.link_gen > 0 && Boolean(await db.prepare("SELECT 1 FROM asks WHERE person_id = ? AND seen_id = ? AND gen = ? AND state IN ('waiting', 'taken')").bind(person, row.id, row.link_gen).first());
+
 /** The page, where the person may play it (the Lounge, a link's `key`, or their own) and its maker lets others remix it; asked at every read. */
 export async function openTo(env: Pick<PageEnv, 'PLACE'> & { DB: D1Database }, person: string, id: string, key: string | null = null): Promise<Awaited<ReturnType<typeof rowOf>>> {
   const row = await rowOf(env.DB, id, env.PLACE ?? '');
-  return row && await canSee(env as LinkEnv & { DB: D1Database }, row, person, key) && await remixAllowed(env.DB, id) ? row : null;
+  return row && (await canSee(env as LinkEnv & { DB: D1Database }, row, person, key) || await askedBy(env.DB, person, row)) && await remixAllowed(env.DB, id) ? row : null;
 }
 
 const base64 = (b: ArrayBuffer): string => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };

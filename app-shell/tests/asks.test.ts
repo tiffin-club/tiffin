@@ -1,0 +1,184 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { asks, QUIET_MS, type Ask, type Beside } from '../src/ask/asks.js';
+import { mcp } from '../src/connector/mcp.js';
+import { pages } from '../src/page/bundle.js';
+import { copyIdOf, shareCopy } from '../src/page/copy.js';
+import { linkKey } from '../src/page/link.js';
+import { allowRemix } from '../src/page/remix.js';
+import { d1 } from './d1.js';
+import { floorPage } from './floor.js';
+
+/*
+ * What a person says to a work while it plays (src/ask/asks.ts): it waits for an AI of theirs, which takes it and sends the
+ * page it comes to. Two people, each with an app of their own, over the routes and the connector alone.
+ */
+const ORIGIN = 'https://staging.tiffin.club';
+const hex = (t: string): string => createHash('sha256').update(t).digest('hex');
+function bucket() {
+  const kept = new Map<string, Uint8Array>(), enc = (s: string): Uint8Array => new TextEncoder().encode(s), dec = (b: Uint8Array): string => new TextDecoder().decode(b);
+  const etag = (k: string): string => createHash('md5').update(kept.get(k)!).digest('hex');
+  return {
+    put: async (k: string, v: unknown) => { kept.set(k, v instanceof Uint8Array ? new Uint8Array(v) : v instanceof ArrayBuffer ? new Uint8Array(v) : enc(String(v))); return { etag: etag(k) }; },
+    get: async (k: string) => { const o = kept.get(k); return o ? { size: o.byteLength, etag: etag(k), httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => dec(o), json: async () => JSON.parse(dec(o)), body: new Blob([o.slice()]).stream() } : null; },
+    head: async (k: string) => (kept.has(k) ? { size: kept.get(k)!.byteLength } : null),
+    list: async (o: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(o.prefix)).map((key) => ({ key, size: kept.get(key)!.byteLength, etag: etag(key) })), truncated: false }),
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
+  } as unknown as R2Bucket;
+}
+type Out = { content: { text: string }[]; isError?: boolean };
+async function world() {
+  const { db, raw } = d1(), env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
+  raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0), ('c_2', 'ChatGPT', '[]', 0)").run();
+  for (const p of ['Ana', 'Ben']) {
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p + ' Long');
+    raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(hex(`cookie-of-${p}-123456`), p, Date.now() + 3_600_000);
+    for (const [app, id] of [['Claude', 'c_1'], ['ChatGPT', 'c_2']]) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, ?, ?)").run(hex(`${p}-${app}`.padEnd(32, '0')), p, id!, Date.now() + 3_600_000);
+  }
+  let n = 0;
+  /** A person, in the app, and with an AI of theirs. */
+  const person = (p: string) => ({
+    app: async <T,>(path: string, body?: object): Promise<{ status: number; body: T }> => {
+      const rq = new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { cookie: `tf_sess=cookie-of-${p}-123456`, 'x-tiffin': '1', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      const r = (await asks(rq.clone(), env)) ?? (await pages(rq, env))!;
+      return { status: r.status, body: await r.json() as T };
+    },
+    ai: async (name: string, args: object, app = 'Claude'): Promise<Out> => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + `${p}-${app}`.padEnd(32, '0'), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()) as { result: Out }).result,
+  });
+  const ana = person('Ana'), ben = person('Ben');
+  const put = async (who: typeof ana, title: string, more: object = {}): Promise<string> => /id: (pg_[a-z0-9]+)/.exec((await who.ai('publish_page', { subject: title, title, html: floorPage(`<p>${title}</p>`), ...more })).content[0]!.text)![1]!;
+  const say = async (who: typeof ana, page: string, words: string): Promise<Ask> => (await who.app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words })).body.ask;
+  const on = async (who: typeof ana, page: string): Promise<{ mine: Ask[]; beside: Beside[] }> => (await who.app<{ mine: Ask[]; beside: Beside[] }>(`/api/pages/${page}/asks`)).body;
+  /** Ana's work in the Lounge, open to spin-offs: its own id, and the one everyone plays it by. */
+  const open = async (title: string): Promise<[string, string]> => { const id = await put(ana, title); await shareCopy(env, 'Ana', id); await allowRemix(db, 'Ana', id, true); return [id, await copyIdOf(id)]; };
+  return { ana, ben, put, say, on, open, env, raw, db };
+}
+const text = (o: Out): string => o.content.map((c) => c.text ?? '').join('\n');
+
+describe('said to a page of their own', () => {
+  it('waits, is taken by the AI that calls for it, and is done when the page it sends is up', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    const said = await w.say(w.ana, id, '  Make the sea   warmer ');
+    expect(said).toMatchObject({ page: id, words: 'Make the sea warmer', state: 'waiting' }); expect(said.app).toBeUndefined();
+    // Any AI of theirs finds it, by the list it already reads too.
+    expect(text(await w.ana.ai('take_ask', {}))).toContain(`${said.id}, on ${id}`);
+    expect(text(await w.ana.ai('my_tiffins', {}))).toContain('"Make the sea warmer"');
+    expect((await w.on(w.ana, id)).mine[0]!.state).toBe('waiting');
+    const taken = await w.ana.ai('take_ask', { id: said.id });
+    expect(text(taken)).toContain('"Make the sea warmer"'); expect(text(taken)).toContain(`update_page, id ${id} and ask ${said.id}`);
+    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude' });
+    const up = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>dusk</p>'), change_description: 'The sea at dusk' });
+    expect(up.isError).toBeFalsy();
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', made: { page: id, version: 2 }, said: 'The sea at dusk' }]);
+    expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');
+  });
+  it('is known by the page alone, for an app whose list of tools is from before', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), said = await w.say(w.ana, id, 'Snow');
+    expect(text(await w.ana.ai('tiffin_pages', { tiffin: said.id }, 'ChatGPT'))).toContain('"Snow"');
+    await w.ana.ai('publish_page', { tiffin: `${id} update: It snows`, title: 'Paper boats', html: floorPage('<p>snow</p>') }, 'ChatGPT');
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'ChatGPT', said: 'It snows' }]);
+  });
+  it('two at once do not write over each other: the second reads the first’s change before its own goes up', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), a = await w.say(w.ana, id, 'Warmer'), b = await w.say(w.ana, id, 'Slower');
+    await w.ana.ai('take_ask', { id: a.id }); await w.ana.ai('take_ask', { id: b.id }, 'ChatGPT');
+    await w.ana.ai('update_page', { id, ask: a.id, html: floorPage('<p>warm</p>'), change_description: 'Warmer' });
+    const late = { id, ask: b.id, html: floorPage('<p>slow</p>'), change_description: 'Slower' };
+    const told = await w.ana.ai('update_page', late, 'ChatGPT');
+    expect(told.isError).toBe(true); expect(text(told)).toContain('the page moved on since you took this ask ("Warmer")');
+    expect((await w.on(w.ana, id)).mine.map((x) => x.state).sort()).toEqual(['done', 'taken']);
+    expect((await w.ana.ai('update_page', { ...late, html: floorPage('<p>warm and slow</p>') }, 'ChatGPT')).isError).toBeFalsy();
+    expect((await w.on(w.ana, id)).mine.map((x) => x.made?.version).sort()).toEqual([2, 3]);
+  });
+});
+
+describe('said to someone else’s work', () => {
+  it('makes nothing until their AI sends it, and then their own spin-off, of the version it read', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour');
+    const said = await w.say(w.ben, seen, 'Snow on the harbour');
+    expect(said).toMatchObject({ page: id, state: 'waiting' });
+    expect(w.raw.prepare("SELECT COUNT(*) AS n FROM pages WHERE made_by = 'Ben'").get()).toEqual({ n: 0 });
+    const taken = text(await w.ben.ai('take_ask', { id: said.id }));
+    expect(taken).toContain(`publish_page, made_from ${seen} and ask ${said.id}`);
+    expect(text(await w.ben.ai('get_page_source', { id: seen }))).toContain('Night harbour');
+    // Its maker changes it meanwhile: Ben's is of what his AI read, and both stand.
+    await w.ana.ai('update_page', { id, html: floorPage('<p>lamps</p>'), change_description: 'Lamps lit' });
+    const mine = await w.put(w.ben, 'Snow harbour', { made_from: seen, ask: said.id, change_description: 'Snow, and quieter' });
+    expect(w.raw.prepare('SELECT remixed_from AS f, remixed_version AS v FROM pages WHERE id = ?').get(mine)).toEqual({ f: id, v: 1 });
+    for (const page of [seen, mine]) expect((await w.on(w.ben, page)).mine).toMatchObject([{ state: 'done', made: { page: mine, version: 1 }, said: 'Snow, and quieter' }]);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ n: 2 });
+  });
+  it('is answered from an old list too, the ask where the tiffin’s id goes', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), said = await w.say(w.ben, seen, 'Snow');
+    expect(text(await w.ben.ai('tiffin_pages', { tiffin: said.id }, 'ChatGPT'))).toContain(`publish_page, tiffin "${said.id}"`);
+    expect((await w.ben.ai('publish_page', { tiffin: said.id, title: 'Snow harbour', html: floorPage('<p>snow</p>') }, 'ChatGPT')).isError).toBeFalsy();
+    expect((await w.on(w.ben, seen)).mine).toMatchObject([{ state: 'done', app: 'ChatGPT' }]);
+    expect(w.raw.prepare("SELECT remixed_from AS f FROM pages WHERE made_by = 'Ben'").get()).toEqual({ f: id });
+  });
+  it('is not taken of a work that is not open, and says so where they said it when it is shut meanwhile', async () => {
+    const w = await world(), shut = await w.put(w.ana, 'Diary');
+    expect((await w.ben.app(`/api/pages/${shut}/asks`, { words: 'Snow' })).status).toBe(404);
+    const [id, seen] = await w.open('Night harbour'), said = await w.say(w.ben, seen, 'Snow');
+    await allowRemix(w.db, 'Ana', id, false);
+    expect(text(await w.ben.ai('take_ask', { id: said.id }))).toContain('no longer lets others');
+    expect((await w.on(w.ben, seen)).mine).toMatchObject([{ state: 'failed', said: 'Its maker no longer lets others make spin-offs of it' }]);
+  });
+  it('played by a link, is read by the AI that takes the ask, for as long as the link lives and the ask is open', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Night harbour'); await allowRemix(w.db, 'Ana', id, true);
+    const k = await linkKey(w.env, id, 1);
+    expect((await w.ben.ai('get_page_source', { id })).isError).toBe(true);
+    const said = (await w.ben.app<{ ask: Ask }>(`/api/pages/${id}/asks?k=${k}`, { words: 'Snow' })).body.ask;
+    await w.ben.ai('take_ask', { id: said.id });
+    expect((await w.ben.ai('get_page_source', { id })).isError).toBeFalsy();
+    w.raw.prepare('UPDATE pages SET link_gen = -1 WHERE id = ?').run(id);
+    expect((await w.ben.ai('get_page_source', { id })).isError).toBe(true);
+    w.raw.prepare('UPDATE pages SET link_gen = 1 WHERE id = ?').run(id);
+    await w.ben.app(`/api/asks/${said.id}/stop`, {});
+    expect((await w.ben.ai('get_page_source', { id })).isError).toBe(true);
+  });
+  it('is known to the others there while an AI is at it: who, and with which, never what they said', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), said = await w.say(w.ben, seen, 'Snow, for my mother');
+    // Waiting is not being made: nothing is shown until an AI has it.
+    expect((await w.on(w.ana, id)).beside).toEqual([]);
+    await w.ben.ai('take_ask', { id: said.id });
+    const beside = await w.on(w.ana, id);
+    expect(beside).toMatchObject({ mine: [], beside: [{ name: 'Ben', app: 'Claude' }] });
+    expect(JSON.stringify(beside)).not.toContain('mother');
+    // Not heard from for a while, it is not said to be at it.
+    w.raw.prepare('UPDATE asks SET heard_at = heard_at - ?').run(QUIET_MS + 1);
+    expect((await w.on(w.ana, id)).beside).toEqual([]);
+    // Any call of that app's is word from it.
+    await w.ben.ai('find_capabilities', { about: 'snow' });
+    expect((await w.on(w.ana, id)).beside).toHaveLength(1);
+  });
+});
+
+describe('an ask', () => {
+  it('stopped, is told to the app that comes with it, and nothing goes up under it', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), said = await w.say(w.ana, id, 'Warmer');
+    await w.ana.ai('take_ask', { id: said.id });
+    expect((await w.ana.app<{ ask: Ask }>(`/api/asks/${said.id}/stop`, {})).body.ask.state).toBe('stopped');
+    const late = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>warm</p>'), change_description: 'Warmer' });
+    expect(late.isError).toBe(true); expect(text(late)).toContain('The person stopped this ask');
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'stopped' }]);
+    expect((await w.ana.app(`/api/asks/${said.id}/stop`, {})).status).toBe(404);
+  });
+  it('that cannot be made says why, where it was said', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), said = await w.say(w.ana, id, 'Play my voice');
+    await w.ana.ai('take_ask', { id: said.id, cannot: 'It needs a recording of your voice' });
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'failed', app: 'Claude', said: 'It needs a recording of your voice' }]);
+  });
+  it('is its person’s alone: no one else reads, takes, stops or answers it', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour'), said = await w.say(w.ana, id, 'Lamps');
+    expect((await w.ben.app(`/api/asks/${said.id}/stop`, {})).status).toBe(404);
+    expect((await w.ben.ai('take_ask', { id: said.id })).isError).toBe(true);
+    expect(text(await w.ben.ai('take_ask', {}))).toContain('Nothing they said');
+    expect((await w.ben.ai('publish_page', { subject: 'x', title: 'x', html: floorPage('<p>x</p>'), made_from: seen, ask: said.id })).isError).toBe(true);
+    expect((await w.on(w.ben, seen)).mine).toEqual([]);
+  });
+  it('has words, not too many, and not too many wait', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    for (const words of ['', '  ', 'x'.repeat(501)]) expect((await w.ana.app(`/api/pages/${id}/asks`, { words })).status).toBe(400);
+    for (let i = 0; i < 20; i++) await w.say(w.ana, id, `Ask ${i}`);
+    expect((await w.ana.app(`/api/pages/${id}/asks`, { words: 'One more' })).status).toBe(429);
+  });
+});
