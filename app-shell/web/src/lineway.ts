@@ -1,11 +1,25 @@
 import type { LineNode } from './api.js';
 
 /*
- * How the line of a work is drawn (LineView.tsx): where each version stands, the way from what it was made from, and where an
- * arrow key leads. The server gives each its step and its row (src/page/line.ts); here they take the room there is. No DOM.
+ * How the line of a work is drawn (LineStrip.tsx, and the same in an AI app's message, src/connector/view.ts LINE): where each version
+ * stands, the way from what it was made from, and where an arrow key leads. The server gives each its step and its row (src/page/line.ts). No DOM.
  */
 export interface Lay { w: number; h: number; x: (col: number) => number; y: (row: number) => number; /** What it takes in all; more than the room, and it moves under the one chosen. */ wide: number; deep: number }
 const RATIO = 0.62, EDGE = 8, SAY = 24, LEAST = 32;
+type At = Pick<LineNode, 'col' | 'row'>;
+
+/** Under the work on stage: every card a finger wide, however many there are; more than the room, and it is scrolled. */
+const CARD = { w: 44, h: 60, along: 20, down: 16, edge: 6 };
+export function stripOf(at: readonly At[]): Lay {
+  const { w, h, along, down, edge } = CARD, cols = Math.max(...at.map((n) => n.col)), rows = Math.max(...at.map((n) => n.row));
+  return { w, h, x: (c) => edge + c * (w + along), y: (r) => edge + r * (h + down), wide: 2 * edge + w + cols * (w + along), deep: 2 * edge + h + rows * (h + down) };
+}
+
+/** Where what is being made of a step will stand: of its maker's own page, after the last of its row; of anyone else's, in rows of their own. */
+export function growsOf(nodes: readonly LineNode[], from: LineNode, n: number, own: boolean): At[] {
+  const last = Math.max(...nodes.filter((o) => o.row === from.row).map((o) => o.col)), low = Math.max(...nodes.map((o) => o.row));
+  return Array.from({ length: n }, (_, i) => (own ? { col: last + 1 + i, row: from.row } : { col: from.col + 1, row: low + 1 + i }));
+}
 
 /** The least height in which this many rows stand whole. */
 export const deepOf = (rows: number): number => Math.ceil(2 * EDGE + rows * (LEAST / RATIO + SAY));
@@ -22,7 +36,7 @@ export const sayOver = ({ w, x }: Lay): number => Math.max(4, Math.min(10, (x(1)
 
 /** What a step is called under its picture: whose, where it is not the asker's; else what was said, or what changed; else where it stands. */
 export const stepName = (n: LineNode): string => n.maker ?? n.words ?? n.changed ?? stands(n);
-const stands = (n: LineNode): string => (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : `${n.version}`);
+export const stands = (n: LineNode): string => (n.version === null || n.version === 1 ? (n.made_from ? 'Spin-off' : 'Original') : `${n.version}`);
 /** The same, in the room there is: a name that has not the room whole is not cut, it says where the step stands. Chosen, it is said whole above. */
 export const stepIn = (n: LineNode, fits: (words: string) => boolean): string => (fits(stepName(n)) ? stepName(n) : stands(n));
 

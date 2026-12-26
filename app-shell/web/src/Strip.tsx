@@ -154,7 +154,7 @@ export const Strip = forwardRef<HTMLDivElement, {
           onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
-      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} near={far < 2} still={quiet} onSpread={onSpread} />}
+      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
         <div className="work-words"><b><Named t={p.title} /></b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
         <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>

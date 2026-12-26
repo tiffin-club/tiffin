@@ -252,12 +252,13 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // (the staging iPhone check, 12-15, kept the colour over a drawn page), while the element is, until the frame is made again.
   const [drew, setDrew] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
   const drewRef = useRef(drew); drewRef.current = drew;
-  const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
+  // Only of the frame that holds the page now: the clock of one already gone (below, onLoad) ended over the version that took its place, and hid it.
+  const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el && frames.current[id] === el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   /** The frame each page stands in whole, its files in and no loader of its own up (the bridge's 'settled'): until then its picture stays over it. */
   const [stood, setStood] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
   /** The frames that said they are still loading ('waiting'). */
   const waits = useRef(new WeakSet<HTMLIFrameElement>());
-  const stoodIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el) setStood((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
+  const stoodIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el && frames.current[id] === el) setStood((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
   useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
@@ -441,7 +442,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const giveKeys = (mine = false): void => {
     const el = current ? frames.current[current.id] : undefined, on = document.activeElement;
     if (!focusRef.current || coveredRef.current || pausedRef.current || !el || on === el) return;
-    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible')) return;
+    // The line under the work keeps them once a card of it was pressed: they go along it.
+    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible, .vers *')) return;
     el.focus({ preventScroll: true });
   };
   const giveRef = useRef(giveKeys); giveRef.current = giveKeys;

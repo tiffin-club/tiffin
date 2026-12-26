@@ -5,7 +5,7 @@ import { metaOf } from './meta.js';
 import { sourceFor } from './views.js';
 
 /*
- * One version of a page, pointed at in one line and read whole. A person copies the line from the page's Details and hands
+ * One version of a page, pointed at in one line and read whole. A person copies the line from under the page as it plays and hands
  * it to any agent of theirs; it holds the page's id and the version's number, and no key, so it opens nothing to anyone
  * else. It adds no state: what it reads is what the page's history, meta and origin already keep.
  */

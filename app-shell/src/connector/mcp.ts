@@ -656,11 +656,12 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
   const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask);
   if ('error' in t) return text(askSaid(t), true);
-  const read = old ? `tiffin_pages, tiffin "${t.page}"` : `get_page_source, id ${t.page}`;
+  // Said over an earlier version of it, that is the one to start from; what comes of it is still the page's next.
+  const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
   const how = t.own
-    ? `It is a page of their own: read it with ${read}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page} and ask ${ask}. What changed goes in change_description, in a line they would read.`}`
+    ? `${t.from ? `It is a page of their own, and they had an earlier version of it on the stage, ${at}: start from that one, not from the page as it is now. Read` : 'It is a page of their own: read'} it with ${read}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page} and ask ${ask}. What changed goes in change_description, in a line they would read.`}`
     : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
-  return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${t.page} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"\n\n${how}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, own: t.own, words: t.ask.words } };
+  return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${at} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"\n\n${how}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, ...(t.from ? { from: at } : {}), own: t.own, words: t.ask.words } };
 }
 const ASK_SAID = {
   NOT_FOUND: 'There is no such ask of this person\'s: take_ask with no id lists what waits.',
@@ -1006,10 +1007,10 @@ const DOES: Record<Scope, string> = { 'pages:create': 'put up pages', 'pages:edi
  * tiffin_pages and publish_page since 2026-12-13, so what a later tool does with a page is reached through it: tiffin_pages
  * reads the page as get_page_source does, and publish_page puts up a take of it (bundle.ts). A read stays behind a tool
  * marked as reading and a write behind one marked as writing, so the app asks its person as it should.
- * "pg_1", "pg_1 40000" (from there on), "pg_1 app.js", "pg_1 app.js 40000", "pg_1 data".
+ * "pg_1", "pg_1@3" (that version of it), "pg_1 40000" (from there on), "pg_1 app.js", "pg_1 app.js 40000", "pg_1 data".
  */
 export function pageAsked(v: unknown): { id: string; file?: string; offset: number } | null {
-  const [, id, file, offset] = /^\s*(pg_[a-z0-9]+)(?:\s+(\S.*?))??(?:\s+(\d+))?\s*$/i.exec(typeof v === 'string' ? v : '') ?? [];
+  const [, id, file, offset] = /^\s*(pg_[a-z0-9]+(?:@\d{1,9})?)(?:\s+(\S.*?))??(?:\s+(\d+))?\s*$/i.exec(typeof v === 'string' ? v : '') ?? [];
   return id ? { id, ...(file ? { file } : {}), offset: Number(offset ?? 0) } : null;
 }
 /**

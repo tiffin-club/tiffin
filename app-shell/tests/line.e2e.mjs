@@ -1,6 +1,6 @@
-// The line of a work, in a real browser on the real worker (wrangler dev, local D1/R2, its own empty state): Details shows it at
-// rest and opens it; a tap, a finger drawn along it and the arrow keys go from step to step; Spin off from here copies the
-// sentence, and the work an agent then puts up comes into the place that waits for it (web/src/LineView.tsx).
+// The line of a work, in a real browser on the real worker (wrangler dev, local D1/R2, its own empty state): Details shows it at rest and
+// opens it under the work as it plays; a card, the arrow keys and a sweep over the work each bring a version up; what is said there is said over
+// that version, its place waits in the line, and what comes stands in it; an earlier one is brought back (web/src/LineStrip.tsx).
 //   vite build && node tests/line.e2e.mjs        (SHOTS=<dir> to keep screenshots; PICTURES=<dir> of pictures to stand for the steps)
 import { execSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -37,9 +37,9 @@ try {
     const errors = []; app.on('pageerror', (e) => errors.push(e.message));
     const agent = async (tool, args) => { const r = await (await fetch(BASE + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: { model: 'claude', thinking: 'high', ...args } } }) })).json(); const said = r.result?.content?.[0]?.text ?? JSON.stringify(r); if (r.error || r.result?.isError) throw new Error(said); return said; };
     const make = async (title, i, more = {}) => { const pic = await drawn(i); return /id: (pg_[a-z0-9]+)/.exec(await agent('publish_page', { subject: `${title} ${name}`, title, html: html(`${title} ${name}`), assets: [pic], cover: pic.name, category: 'science', audience: 'a test', tags: ['line'], private: true, ...more }))[1]; };
-    const change = async (id, i, what) => { const pic = await drawn(i); await agent('update_page', { id, html: html(what), assets: [pic], cover: pic.name, change_description: what }); };
+    const change = async (id, i, what, more = {}) => { const pic = await drawn(i); await agent('update_page', { id, html: html(what), assets: [pic], cover: pic.name, change_description: what, ...more }); };
     const a = await make('How far is the storm', 0);
-    await change(a, 1, 'The bolt thins to a point where it lands'); await change(a, 2, 'With less motion asked for, the thunder still comes'); await change(a, 3, 'Thunder comes from the side it struck');
+    for (const [i, what] of ['The bolt thins to a point where it lands', 'With less motion asked for, the thunder still comes', 'Thunder comes from the side it struck'].entries()) { await change(a, i + 1, what); }
     const b = await make('The storm from the shore', 4, { made_from: `${a}@2` });
     await app.goto(`${BASE}/?p=${b}`); await app.waitForFunction(() => document.querySelector('.app')?.hasAttribute('data-focus'), null, { timeout: 8000 });
     if (o.colorScheme === 'light') await app.evaluate(() => { document.documentElement.dataset.look = 'light'; });
@@ -49,41 +49,46 @@ try {
     const row = app.getByRole('button', { name: /^The line of this work, 5 steps/ }); await row.waitFor({ timeout: 6000 });
     check((await row.boundingBox()).height >= 44, `${name}: Details shows the line at rest`); await shot('details');
     await row.click();
-    const view = app.getByRole('dialog', { name: /^The line of/ }), title = () => view.locator('h1').textContent(), says = () => view.locator('.ln-what p').textContent(), on = () => view.locator('[aria-checked=true]').getAttribute('aria-label').then((l) => /version (\d+)/.exec(l)?.[1]), names = () => view.locator('.ln-map button b').allTextContents();
-    await view.waitFor();
-    check(await title() === 'The storm from the shore' && await says() === 'Made from How far is the storm, version 2', `${name}: it opens on the work it was opened from, and says what that was made from`);
-    check(JSON.stringify(await names()) === JSON.stringify(['Original', '2', '3', '4', 'Spin-off']) && await view.locator('.ln-map button b').evaluateAll((es) => es.every((e) => e.scrollWidth <= e.clientWidth)), `${name}: where its words have not the room, a step says which it is, and none is cut ${JSON.stringify(await names())}`);
+    const view = app.getByRole('region', { name: 'Versions' }), cards = view.getByRole('radio'), says = () => view.locator('.vers-says b').textContent(), on = () => view.locator('[aria-checked=true]').getAttribute('data-at');
+    /** What plays on the stage now, by the words on its button. */
+    const plays = async () => { for (const f of app.frames().filter((x) => /\/play\/pg_/.test(x.url()))) { const el = await f.frameElement().catch(() => null), seen = await el?.evaluate((x) => { const c = getComputedStyle(x), r = x.getBoundingClientRect(); return c.opacity !== '0' && c.visibility !== 'hidden' && r.width > 100 && r.left < innerWidth && r.right > 0 && r.left >= 0; }).catch(() => false); if (seen) return (await f.evaluate(() => document.querySelector('button')?.textContent).catch(() => null)); } return null; };
+    const until = async (f, what) => { for (let i = 0; i < 80; i++) { if (await f()) return; await app.waitForTimeout(100); } check(false, `${name}: ${what} (${await plays()}, ${await on().catch(() => null)})`); };
+    await view.waitFor(); await app.locator('.more-menu').waitFor({ state: 'detached' }); await app.waitForTimeout(500);
+    check(await cards.count() === 5 && await on() === `${b}@1` && await says() === 'Spin-off' && await app.locator('.app[data-back]').count() === 1, `${name}: it opens under the work it was opened from, and Details are gone`);
     await shot('line');
-    const sizes = await view.evaluate((v) => ({ scroll: [v, ...v.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length, low: v.getBoundingClientRect().bottom <= innerHeight + 1, small: [...v.querySelectorAll('button, a')].filter((e) => { if (getComputedStyle(e).visibility === 'hidden') return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e, '::after'), more = s.content === 'none' ? [0, 0] : [-parseFloat(s.left) - parseFloat(s.right), -parseFloat(s.top) - parseFloat(s.bottom)]; return r.width + more[0] < 44 || r.height + more[1] < 44; }).map((e) => e.className + e.textContent) }));
-    check(sizes.scroll === 0 && sizes.low && sizes.small.length === 0, `${name}: one screen, no scroll, whole taps ${JSON.stringify(sizes.small)}`);
-    // Back along the line: the version it left, then on from there to the newest.
-    await app.keyboard.press('ArrowLeft'); check(await on() === '2' && await says() === 'The bolt thins to a point where it lands', `${name}: left leads to the version it was made from`);
-    await app.keyboard.press('ArrowRight'); await app.keyboard.press('ArrowRight'); check(await on() === '4', `${name}: right leads on along its page`);
-    await app.keyboard.press('ArrowDown'); check(await title() === 'The storm from the shore', `${name}: down leads to the row below`);
-    const mid = async (n) => { const r = await view.locator('.ln-map button').nth(n).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-    await app.mouse.move(...await mid(0)); await app.mouse.down(); for (const n of [1, 2]) await app.mouse.move(...await mid(n), { steps: 6 });
-    check(await on() === '3', `${name}: a finger drawn along the line goes from step to step`); await app.mouse.up();
-    await view.locator('.ln-map button').nth(1).click();
-    await view.getByRole('button', { name: 'Spin off from here' }).click();
-    await view.getByRole('button', { name: 'Copied for your agent' }).waitFor({ timeout: 4000 });
-    const copied = await app.evaluate(() => window.__copied);
-    check(copied === `Make me a spin-off of tiffin ${a}@2, as a new private page` && await view.locator('.ln-next').count() === 1, `${name}: the sentence is copied, and a place waits: ${copied} (of ${a}, ${await view.locator(".ln-next").count()})`);
-    await shot('waits');
-    // The agent it was handed to puts the new work up; nobody touches the screen.
-    const c = await make('The storm at sea', 5, { made_from: /pg_[a-z0-9]+@\d+/.exec(copied)[0] });
-    await app.waitForFunction(() => document.querySelector('.ln h1')?.textContent === 'The storm at sea', null, { timeout: 9000 });
-    check(await view.locator('.ln-next').count() === 0 && await view.locator('.ln-map button').count() === 6 && (await view.locator('.ln-play').getAttribute('href')) === `/?p=${c}`, `${name}: the new work comes into the place, and plays from there`);
-    await shot('came');
-    await app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' });
-    check(await app.locator('.more-menu').count() === 1, `${name}: Escape closes the line alone`);
-    await row.or(app.getByRole('button', { name: /^The line of this work/ })).first().click(); await view.waitFor(); await app.goBack(); await view.waitFor({ state: 'detached' });
-    check(await app.locator('.more-menu').count() === 1 && errors.length === 0, `${name}: so does the system back ${errors.join('; ')}`);
-    // What plays now is changed as over any work: it comes on the stage, with the line to say it on.
-    await app.getByRole('button', { name: /^The line of this work/ }).first().click(); await view.waitFor();
-    await view.locator('.ln-map button').nth(3).click(); check(await view.getByRole('button', { name: /^Copy/ }).count() === 0, `${name}: no id to copy`);
-    await view.getByRole('button', { name: 'Change it' }).click(); await view.waitFor({ state: 'detached' });
-    await app.locator('.saying input').waitFor({ timeout: 8000 }); await shot('change');
-    check(/^Change it/.test(await app.locator('.saying input').getAttribute('placeholder')) && /How far is the storm/.test(await app.locator('.saying').getAttribute('aria-label')), `${name}: Change it brings that work up with the line to say it on`);
+    const lies = await app.evaluate(() => {
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect(), v = box('.vers'), over = (r) => r && v.left < r.right - 1 && r.left < v.right - 1 && v.top < r.bottom - 1 && r.top < v.bottom - 1, work = [...document.querySelectorAll('.pages iframe')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 100 && r.left >= 0 && r.right <= innerWidth + 1);
+      return { on: Object.entries({ work, rail: box('.rail'), foot: box('.focus-ask'), exit: box('.focus-exit') }).filter(([, r]) => over(r)).map(([k]) => k), small: [...document.querySelectorAll('.vers button')].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, r.width, r.height]; }).filter(([, w, h]) => w < 43.9 || h < 43.9), page: document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth };
+    });
+    check(!lies.on.length && !lies.small.length && lies.page, `${name}: it lies on nothing, its taps are whole and the screen does not scroll ${JSON.stringify(lies)}`);
+    // A card brings its version up where the work was; the keys go along the line.
+    await view.locator(`[data-at="${a}@2"]`).click(); await until(async () => await plays() === 'The bolt thins to a point where it lands', 'a card did not bring its version up');
+    check(await on() === `${a}@2` && await says() === 'The bolt thins to a point where it lands' && await app.locator('.app[data-back]').count() === 1, `${name}: a card plays its version in the work's place`); await shot('earlier');
+    await view.locator(`[data-at="${a}@2"]`).focus(); await app.keyboard.press('ArrowRight'); await app.keyboard.press('ArrowRight');
+    check(await on() === `${a}@4`, `${name}: right leads on along its page`); await until(async () => await plays() === 'Thunder comes from the side it struck', 'the keys did not bring it up');
+    await app.keyboard.press('ArrowDown'); check(await on() === `${b}@1`, `${name}: down leads to the row below`); await until(async () => (await plays())?.startsWith('The storm from the shore'), 'the row below did not come up');
+    // A sweep over the work goes along the line, as it turns the works where no line is open.
+    const sweep = async (dx) => { const r = await app.locator('.back-to').boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await app.mouse.move(x, y); await app.mouse.down(); await app.mouse.move(x + dx / 2, y, { steps: 4 }); await app.mouse.move(x + dx, y, { steps: 4 }); await app.mouse.up(); };
+    await sweep(120); await until(async () => await on() === `${a}@2`, 'a sweep did not go back along the line'); await until(async () => await plays() === 'The bolt thins to a point where it lands', 'a sweep did not bring the version up'); check(true, `${name}: a sweep over the work goes along the line`);
+    await view.getByRole('button', { name: 'Copy this version for an agent' }).click(); await view.getByRole('button', { name: 'Copied' }).waitFor({ timeout: 4000 });
+    const copied = await app.evaluate(() => window.__copied); check(copied === `tiffin ${a}@2`, `${name}: its handle is copied, and no key: ${copied}`);
+    // Said there, it is said over that version: the AI is told which, and the place of what it makes waits in the line.
+    await app.locator('.focus-ask .ask-on').click(); await app.locator('.saying input').fill('Two bolts'); await app.keyboard.press('Enter'); await view.locator('.vers-next').waitFor({ timeout: 8000 });
+    check(await on() === `${a}@2`, `${name}: what is said keeps the version they said it over on the stage`); await shot('waits');
+    const ask = /(ask_[a-z0-9]+|as_[a-z0-9]+|[a-z]+_[a-z0-9]{8,}), on /.exec(await agent('take_ask', {}))[1], took = await agent('take_ask', { id: ask });
+    check(took.includes(`${a}@2: start from that one`), `${name}: the AI is told to start from that version`);
+    await change(a, 5, 'Two bolts, a breath apart', { ask }); await until(async () => await on() === `${a}@5` && await plays() === 'Two bolts, a breath apart', 'what came did not stand in the line and on the stage');
+    check(await view.locator('.vers-next').count() === 0, `${name}: what came stands in its place, and plays`); await shot('came');
+    // An earlier one is brought back by one press, as a version of its own.
+    await view.locator(`[data-at="${a}@1"]`).click(); await until(async () => await on() === `${a}@1`, 'the first version'); await view.getByRole('button', { name: 'Bring back' }).click();
+    await until(async () => await on() === `${a}@6`, 'the first version did not come back as the page'); check(await cards.count() === 7, `${name}: brought back, it is the page again and nothing is lost`); await shot('back');
+    // The step back and Escape put the line away alone, with the work as it is; then the work has the screen again.
+    await view.locator(`[data-at="${a}@3"]`).click(); await until(async () => await plays() === 'With less motion asked for, the thunder still comes', 'the third version');
+    await app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await until(async () => (await plays())?.startsWith('How far is the storm'), 'the work did not come back as it is');
+    check(await app.locator('.app[data-back]').count() === 1 && await app.locator('.place').count() === 1, `${name}: Escape puts the line away alone, and the work is as everyone has it`);
+    await app.locator('.rail-pile').click(); await view.waitFor(); await app.goBack(); await view.waitFor({ state: 'detached' });
+    check(await app.locator('.app[data-back]').count() === 1, `${name}: so does the step back`);
+    await app.locator('.rail-pile').click(); await view.waitFor(); await app.locator('.rail-pile').click(); await view.waitFor({ state: 'detached' }); check(true, `${name}: and the cards on the rail that brought it`);
     check(errors.length === 0, `${name}: nothing threw ${errors.join('; ')}`);
     await ctx.close();
   }));

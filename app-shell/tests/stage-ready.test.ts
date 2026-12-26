@@ -75,5 +75,7 @@ describe('what stands on the stage until the page has drawn', () => {
     expect(pages).toMatch(/useState<ReadonlyMap<string, HTMLIFrameElement>>/);
     expect(pages).not.toMatch(/drawn\([^)]*contentWindow/);
     expect(pages).not.toMatch(/drewIn\([^)]*(contentWindow|e\.source)/);
+    // The clock of a frame already gone does not speak for the version in its place (12-26: cards of a line pressed one after another).
+    for (const f of ['drewIn', 'stoodIn']) expect(pages).toMatch(new RegExp(`const ${f} = [^\\n]*if \\(el && frames\\.current\\[id\\] === el\\)`));
   });
 });

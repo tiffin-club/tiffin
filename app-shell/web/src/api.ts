@@ -11,7 +11,7 @@ import { WIN, type Heard } from './talked.js';
 export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
 /** One step in the line of a work, and the line (src/page/line.ts). */
-export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; maker?: string; changed: string | null; /** What was said to the work it came of. */ words?: string; picture?: string; made_from: string | null; gone?: true; open?: true; col: number; row: number }
+export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; maker?: string; changed: string | null; /** What was said to the work it came of. */ words?: string; picture?: string; made_from: string | null; gone?: true; open?: true; /** Its maker keeps it past the clock. */ kept?: true; col: number; row: number }
 export interface Line { at: string | null; nodes: LineNode[]; more: number }
 /** The others of a Lounge work's line there (src/page/line.ts pilesOf). */
 export interface Pile { n: number; root?: string; of: { cover?: string; color: string }[] }
@@ -259,7 +259,7 @@ export const api = {
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
   /** What was said to the page on stage (src/ask/asks.ts), and whether something may be; an ask kept, let go, or seen. */
   asksOn: async (page: string, key: string | null): Promise<AsksOn | null> => { const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? await r.json().catch(() => null) as AsksOn | null : null; },
-  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null, /** The earlier version of their own page it is said over. */ from: number | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}), ...(from ? { from } : {}) }).catch(() => ({ error: 'OFFLINE' })),
   /** What no AI is on, said to this one instead. */
   askTo: (id: string, to: string): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/to`, { to }).catch(() => ({ error: 'OFFLINE' })),
   /** What the person says of a change of their page that waits for them (src/page/confirm.ts); null where it did not go through. */

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LINE } from '../src/connector/view.js';
 import type { LineNode } from '../web/src/api.js';
-import { before, deepOf, goes, layOf, sayOver, stepIn, stepName, wayOf } from '../web/src/lineway.js';
+import { before, deepOf, goes, growsOf, layOf, sayOver, stepIn, stepName, stripOf, wayOf } from '../web/src/lineway.js';
 
-/* docs/SPIN-OFF-LINE.md: one picture of a line, and where a key leads in it (web/src/LineView.tsx draws it). */
+/* docs/SPIN-OFF-LINE.md: one picture of a line, and where a key leads in it (web/src/LineStrip.tsx draws it). */
 const step = (handle: string, col: number, row: number, made_from: string | null = null): LineNode => ({ page_id: handle.split('@')[0]!, version: 1, handle, title: 'T', at: 0, current: false, changed: null, made_from, col, row });
 const line = [step('a@1', 0, 0), step('a@2', 1, 0), step('a@3', 2, 0), step('b@1', 2, 1, 'a@2'), step('b@2', 3, 1), step('c@1', 1, 2, 'a@1')];
 const [a1, a2, a3, b1, b2, c1] = line as [LineNode, LineNode, LineNode, LineNode, LineNode, LineNode];
@@ -22,6 +22,18 @@ describe('the picture of a line', () => {
     const long = Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0));
     expect(layOf(long, 358, 253)).toMatchObject({ w: 32 });
     expect(layOf(long, 358, 253).wide).toBeGreaterThan(358);
+  });
+  it('stands under the work with every card a finger wide, however many there are, and none on another', () => {
+    for (const ns of [line, Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0))]) {
+      const lay = stripOf(ns), cols = Math.max(...ns.map((n) => n.col)), rows = Math.max(...ns.map((n) => n.row));
+      expect([lay.w >= 44, lay.h >= 44, lay.x(1) - lay.x(0) > lay.w, lay.y(1) - lay.y(0) > lay.h]).toEqual([true, true, true, true]);
+      expect([lay.x(cols) + lay.w < lay.wide, lay.y(rows) + lay.h < lay.deep]).toEqual([true, true]);
+    }
+  });
+  it('has the place of what is being made: after the last version of a page of theirs, and a row of its own for a spin-off', () => {
+    expect(growsOf(line, a1, 2, true)).toEqual([{ col: 3, row: 0 }, { col: 4, row: 0 }]);
+    expect(growsOf(line, b1, 1, false)).toEqual([{ col: 3, row: 3 }]);
+    expect(growsOf(line, a1, 0, true)).toEqual([]);
   });
   it('asks for the height in which every row stands whole', () => {
     for (const rows of [2, 5, 9]) {

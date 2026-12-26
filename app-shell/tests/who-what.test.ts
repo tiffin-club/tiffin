@@ -68,7 +68,7 @@ describe('the foot of Focus says it', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
     expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
-    expect(app).toMatch(/\{focus && page && !closed && <Place page=\{[^\n]*?toldOf\(page\)\}/);
+    expect(app).toMatch(/\{focus && page && !closed && !\(backed && lineUp && lineOn\.length > 0\) && <Place page=\{[^\n]*?toldOf\(page\)\}/);
   });
 });
 

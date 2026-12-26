@@ -20,11 +20,10 @@ describe('where a name breaks', () => {
   it('is left as it is anywhere else: a date, a dash of its own, a hyphen at an end', () => {
     for (const t of ['2026-12-26', 'v-2', 'ORBIT - SHIELD', '-Zero-', 'Corner Signal', '']) expect(html(t)).toBe(t);
   });
-  it('is how every name kept whole is written: a card of Mine, a tile of a maker, a work in the Lounge, a step of a line', () => {
+  it('is how every name kept whole is written: a card of Mine, a tile of a maker, a work in the Lounge', () => {
     const src = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
     expect(src('CoverGrid.tsx')).toMatch(/className="cover-name"><Named t=/);
     expect(src('Maker.tsx')).toMatch(/className="card-name"><Named t=/);
     expect(src('Strip.tsx')).toMatch(/className="work-words"><b><Named t=/);
-    expect(src('LineView.tsx')).toMatch(/<h1 [^>]*><Named t=/);
   });
 });

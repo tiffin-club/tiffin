@@ -50,7 +50,7 @@ const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin'
  * The curtain over a page playing in Focus (hermes.tiffin.club, the person's own page): a few words with Hermes about this
  * page. It opens on why the page is alive and what last moved it; the person asks about that, or for a change, and what comes
  * of it stands in the talk where it was asked while the stage shows it, in place (Pages.tsx `fresh`). What plays now can be
- * undone there, and what was undone brought back. No list of versions: that is in the page's Details.
+ * undone there, and what was undone brought back. No list of versions: that is the line under the page (LineStrip.tsx).
  *
  * Over someone else's work that is open to spin-offs, the first words make one of the person's own (`onSpin`) and are said
  * about that. The work goes on playing until Hermes has changed theirs, which then takes its place on the stage.
