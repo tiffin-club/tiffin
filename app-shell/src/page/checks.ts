@@ -147,7 +147,7 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   const db = env.DB!, r2 = env.R2!, now = Date.now();
   const write = async (state: CheckState, next: number, paid: number, tries: number, /** Only while it waits for its owner's word. */ held = false): Promise<boolean> =>
     (await db.prepare("UPDATE page_checks SET state = ?1, next_at = ?2, paid = ?3, tries = ?4, found = ?5, eye = NULL, view = CASE WHEN ?1 = 'stuck' THEN ?9 END WHERE page_id = ?6 AND at = ?7 AND tries = ?8 AND state = 'waiting' AND yours >= ?10 RETURNING page_id")
-      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries, viewKey(), held ? 1 : 0).first()) !== null;
+      .bind(state, next, paid, tries, JSON.stringify({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), codes: [...new Set([...seen.faults, ...(seen.polish ?? [])].map((f) => f.code))], ...(seen.devices ? { devices: seen.devices } : {}) } satisfies Found), page, ask.at, ask.tries, viewKey(), held ? 1 : 0).first()) !== null;
   // Its maker's day is spent: it waits for the next one, and this was no try.
   if (seen.over) {
     const next = (Math.floor(now / 86_400_000) + 1) * 86_400_000;
@@ -187,7 +187,12 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
   return { state };
 }
 
-interface Found { says: string[]; devices?: Devices }
+interface Found { says: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
+/** What the last look found of the page as its maker is shown it, by code: of the page, or of the change of it that waits for their word. */
+export async function fixesOf(db: D1Database, page: string): Promise<string[]> {
+  const r = await db.prepare("SELECT found FROM page_checks WHERE page_id = ? AND ((next IS NULL AND state IN ('passed', 'failed')) OR (yours = 1 AND state = 'passed'))").bind(page).first<{ found: string | null }>();
+  return r?.found ? (JSON.parse(r.found) as Found).codes ?? [] : [];
+}
 /** How a page's look stands, for its maker; null where it waits for none and none was asked. */
 export async function checkOf(db: D1Database, page: string): Promise<{ state: CheckState; lounge: boolean; /** The look is of a change kept apart, not of what plays. */ change: boolean; /** That change waits for its owner's word. */ yours: boolean } & Found | null> {
   const r = await db.prepare('SELECT state, next, yours, found, lounge FROM page_checks WHERE page_id = ?').bind(page).first<{ state: CheckState; next: string | null; yours: number; found: string | null; lounge: number }>();
