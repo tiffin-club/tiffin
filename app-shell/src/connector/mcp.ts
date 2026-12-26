@@ -1,5 +1,5 @@
 import { waitsFor } from '../page/confirm.js';
-import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others } from '../ask/asks.js';
+import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others, type RunsOn } from '../ask/asks.js';
 import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
@@ -328,6 +328,8 @@ const TOOLS = [
     description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id. Where they ask you to listen, or to wait for what they say, call it with wait.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
+      model: { type: 'string', maxLength: 80, description: 'With an id: the model you are, by the name or id its provider gives it. They see which one is at it. Where your settings do not tell you, leave it out' },
+      thinking: { type: 'string', maxLength: 24, description: 'Your thinking (reasoning) level as you were set, beside the model. Where your settings do not tell you, leave it out' },
       cannot: { type: 'string', maxLength: 200, description: 'Only where it cannot be made: why, in one line the person reads where they are' },
       wait: { type: 'boolean', description: 'With no id: also gives a command that waits in the background of your session and ends the moment they say something' },
     }, additionalProperties: false },
@@ -643,7 +645,7 @@ const EYES = [
 ] as const;
 
 /** What take_ask answers: the person's own words, and where what is made of them goes. */
-async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at, where it is asked for (wait.ts). */ wait: (() => Promise<string>) | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false): Promise<unknown> {
+async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at, where it is asked for (wait.ts). */ wait: (() => Promise<string>) | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false, /** What the app says it runs on. */ on: RunsOn = {}): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
   if (id === undefined || id === '') {
     const all = await waitingOf(env.DB, person, placeOf(env), app);
@@ -654,7 +656,7 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   if (!isAsk(id)) return text(ASK_SAID.NOT_FOUND, true);
   const ask = id.trim();
   if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
-  const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask);
+  const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask, on);
   if ('error' in t) return text(askSaid(t), true);
   // Said over an earlier version of it, that is the one to start from; what comes of it is still the page's next.
   const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
@@ -868,7 +870,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     await line?.keep(null);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
-    if (ask) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 'version' in out ? out.version ?? null : null, next: 'next' in out ? out.next as string : null, said: note });
+    if (ask) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 'version' in out ? out.version ?? null : null, next: 'next' in out ? out.next as string : null, said: note }, made);
     const c = out.changed;
     // A page changed to keep up from an API keeps up from now on, as one published so does (12-21: Brent crude, put up with no keep, stopped).
     // Of a change kept apart, its pipe comes with it as it takes the page's place (src/page/bundle.ts landNext).
@@ -907,7 +909,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
-    if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null });
+    if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null }, made ?? {});
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
@@ -1165,7 +1167,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
           return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
-        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === true ? () => startWait(env.DB!, who, origin) : null));
+        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === true ? () => startWait(env.DB!, who, origin) : null, false, madeSaid({ model: args.model, thinking: args.thinking }, app)));
         if (name === 'notice_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const n = await leaveNotice({ ...env, DB: env.DB!, R2: env.R2 }, who.person, app, args);

@@ -354,6 +354,16 @@ describe('what is known of each AI of theirs', () => {
     w.raw.prepare('UPDATE pages SET deleted_at = 1 WHERE id = ?').run(w.page); expect((await of(w)).did).toBeUndefined();
   });
 
+  it('says the model it last said it was, as it took an ask or as it sent a page, and never one it did not say', async () => {
+    const w = await world(), k = await w.say('Snow');
+    expect((await of(w)).runs).toBeUndefined();
+    await w.ai('take_ask', { id: k.id, model: 'claude-opus-5-6', thinking: 'medium' }, 'Claude');
+    expect((await of(w)).runs).toEqual({ model: 'claude-opus-5-6', thinking: 'medium', at: expect.any(Number) }); expect((await of(w, 'ChatGPT')).runs?.model).not.toBe('claude-opus-5-6');
+    // What sent it is what made it, where that is another.
+    await w.ai('update_page', { id: w.page, ask: k.id, html: floorPage('<p>boats in snow</p>'), change_description: 'It snows on the sea', model: 'claude-sonnet-5-6' }, 'Claude');
+    expect((await of(w)).runs).toEqual({ model: 'claude-sonnet-5-6', at: expect.any(Number) });
+  });
+
   it('is what the app is told of them, and of someone signed out nothing', async () => {
     const w = await world(), at = async (cookie: string) => (await (await connector(new Request(ORIGIN + '/api/connectors', { headers: { cookie } }), w.env as never))!.json() as { apps: { name: string; did?: object }[] }).apps;
     expect((await at('tf_sess=cookie-of-Ana-123456')).find((a) => a.name === 'ChatGPT')!.did).toBeDefined(); expect(await at('')).toEqual([]);

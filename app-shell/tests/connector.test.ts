@@ -192,8 +192,8 @@ describe('tiffin as an MCP server an AI app connects to', () => {
       .toBe(`KNIT-A is already in tiffin, made by someone else: ${ORIGIN}/?p=t-knit-example`);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM published').get()).toEqual(published);
 
-    // The app shows the person which apps they connected.
-    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'journal', 'comments'], at: expect.any(Number), did: { page: expect.any(String), title: expect.any(String), said: null, at: expect.any(Number) } }] });
+    // The app shows the person which apps they connected, each with the model it last said it was: here with a page it sent.
+    expect(await (await browser('/api/connectors')).json()).toEqual({ apps: [{ name: 'Claude', live: true, on: true, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'journal', 'comments'], at: expect.any(Number), did: { page: expect.any(String), title: expect.any(String), said: null, at: expect.any(Number) }, runs: { model: 'claude-opus-5-5', thinking: 'high', at: expect.any(Number) } }] });
 
     // A refresh token works once and is replaced.
     const again = { grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: reg.client_id };

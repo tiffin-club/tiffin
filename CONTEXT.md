@@ -403,14 +403,16 @@ page it comes to a change of that page; of someone else's, to a spin-off, which 
 asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
 quiet. Said to none, it is whichever comes for it. It is said on one line over the work, which
-plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark. While it waits, it names the AI it was said to, or those the person has
+plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press another's mark or write "@" and its name. While it waits, it names the AI it was said to, or those the person has
 connected, the one that called last first: whose turn it is, and no claim that any of them is on it. Others who play the work see who is at it, and with which AI, never the words.
 An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One with no address to
 be called at **waits** instead: `take_ask` with `wait` gives it a command that runs in the background of its session and ends
 with the words the moment they are said (src/connector/wait.ts). Sent is not taken: that app has the words, and is on it only
 once it calls for the ask.
 Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
-say it, the asks it took and is heard from on, and the last it put up (src/connector/team.ts). That an app is open somewhere is not
+say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level
+(src/connector/team.ts). That model is its word, given as it takes an ask or sends a page; which one runs, and what is left of its
+plan, are its own app's, and tiffin neither sets them nor says them. That an app is open somewhere is not
 known here, and is never said.
 What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,
 what they said, what changed, and the page, which plays for that maker and may be answered with a spin-off of theirs, whatever

@@ -65,12 +65,12 @@ describe('said to a page of their own', () => {
     expect(text(await w.ana.ai('take_ask', {}))).toContain(`${said.id}, on ${id}`);
     expect(text(await w.ana.ai('my_tiffins', {}))).toContain('"Make the sea warmer"');
     expect((await w.on(w.ana, id)).mine[0]!.state).toBe('waiting');
-    const taken = await w.ana.ai('take_ask', { id: said.id });
+    const taken = await w.ana.ai('take_ask', { id: said.id, model: 'claude-opus-5-6', thinking: 'medium' });
     expect(text(taken)).toContain('"Make the sea warmer"'); expect(text(taken)).toContain(`update_page, id ${id} and ask ${said.id}`);
-    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude' });
+    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude', model: 'claude-opus-5-6', thinking: 'medium' });
     const up = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>dusk</p>'), change_description: 'The sea at dusk' });
     expect(up.isError).toBeFalsy();
-    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', made: { page: id, version: null, before: 1, check: 'yours' }, said: 'The sea at dusk' }]);
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', model: 'claude-opus-5-6', made: { page: id, version: null, before: 1, check: 'yours' }, said: 'The sea at dusk' }]);
     await pressKeep(w.env, id);
     expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', made: { page: id, version: 2, before: 1 } }]);
     expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');

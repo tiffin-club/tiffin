@@ -2,6 +2,8 @@ import { useEffect, useState, type JSX } from 'react';
 import { markFor } from './agents.js';
 import { api, type AiApp, type Connection } from './api.js';
 import { McpLogo } from './Connect.js';
+import { ago } from './living.js';
+import { runsOn } from './modelname.js';
 
 /*
  * What is connected, one row each with a switch (as Claude's connectors list). The state is the switch's
@@ -28,11 +30,19 @@ export const face = (name: string): JSX.Element => {
 const MAY: [string, string][] = [['pages:create', 'Add'], ['pages:edit', 'Edit'], ['pages:trash', 'Trash'], ['datasets', 'Data'], ['journal', 'Journal'], ['comments', 'Comment']];
 export const mayOf = (may: readonly string[]): string => MAY.every(([x]) => may.includes(x)) ? 'Full access' : MAY.filter(([x]) => may.includes(x)).map(([, w]) => w).join(' · ') || 'View only';
 
-export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may' | 'hears'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
-  return <li data-on={app.on} data-asking={asking || undefined}>
+/**
+ * How what they say in tiffin gets to it, which is what connected comes to: it hears them as they say it, or it is they who open it, with their
+ * words in it (and then when it last came). Where it may send no page there is nothing to say to it, and what it may do is said instead.
+ */
+export const reachOf = (app: Pick<AiApp, 'may' | 'hears'>): string => (!app.may?.some((x) => x === 'pages:create' || x === 'pages:edit') ? mayOf(app.may ?? []) : app.hears === 'on' ? 'Hears you live' : 'You open it');
+
+export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp, 'name' | 'on' | 'may' | 'hears' | 'at' | 'runs'>; asking: boolean; onFlip: () => void; onAsk: () => void; onDrop: () => void }): JSX.Element {
+  // What it last said it was, with no word its own name has said: tiffin neither picks its model nor sees what is left of it.
+  const ran = runsOn(app.runs?.model, app.runs?.thinking), runs = ran?.startsWith(app.name + ' ') ? ran.slice(app.name.length + 1) : ran, last = app.hears !== 'on' && app.at ? ago(app.at) : null;
+  return <li data-on={app.on} data-asking={asking || undefined} data-live={app.hears === 'on' ? '' : undefined}>
     <span className="conn-face">{face(app.name)}</span>
     {/* How far it has come, and what to do where it stopped: the doctor's page (src/connector/doctor.ts). */}
-    <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{mayOf(app.may)}{app.hears === 'on' && ' · Gets what you say'}</small>}</a>
+    <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{reachOf(app)}{last && ` · ${last === 'now' ? 'just now' : `${last} ago`}`}</small>}{runs && <small>{runs}</small>}</a>
     {!asking && <button className="tap switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><i /></button>}
     {asking
       ? <button className="tap drop" type="button" onClick={onDrop}>Disconnect</button>

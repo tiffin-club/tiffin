@@ -329,6 +329,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-chip { position: relative; isolation: isolate; flex: none; height: 44px; margin-left: 4px; padding: 0 16px; display: flex; align-items: center; font-size: var(--fs-2); font-weight: 500; touch-action: manipulation; }
 .saying-chip::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: var(--r-full); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .saying-chip:active::before, .saying-chip:focus-visible::before { background: var(--raised); }
+/* Their AIs as "@" is written: by mark and name, the first of them the one Enter turns to. */
+.saying-ai { padding: 0 16px 0 12px; }
+.saying-ai:first-child::before { background: var(--raised); box-shadow: inset 0 0 0 1px var(--t3); }
+.saying-ai .ask-face { display: inline-grid; margin-right: 4px; vertical-align: middle; }
 .saying-chip span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saying-line { max-width: 480px; display: flex; align-items: center; gap: 4px; }
 .saying-close { flex: none; width: 44px; height: 48px; display: grid; place-items: center; }
@@ -811,9 +815,11 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
 
 /* Connected: a row each, its switch the only state. The knob slides and the track fills; no words. */
 .conns { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; border-radius: var(--r-m); background: var(--raised); }
-.conns li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px 0 16px; }
+.conns li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 12px 4px 16px; }
 .conns li + li { box-shadow: inset 0 1px 0 var(--line); }
-.conn-face { display: grid; place-items: center; width: 28px; color: var(--t2); transition: opacity 200ms var(--ease); }
+/* What they say reaches it by itself: the same mark as on the line over a work (.ask-mark). */
+.conns li[data-live] .conn-face::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--ok); }
+.conn-face { position: relative; display: grid; place-items: center; width: 28px; color: var(--t2); transition: opacity 200ms var(--ease); }
 .conn-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); color: var(--t1); transition: opacity 200ms var(--ease); }
 a.conn-name { min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-decoration: none; touch-action: manipulation; }
 a.conn-name:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; border-radius: var(--r-s); }
@@ -832,7 +838,7 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .conns li[data-asking] .drop { min-width: 112px; margin-right: 0; background: var(--red); color: var(--on-red); }
 .drop:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name, .drop { transition: none; } }
-/* What the app may do, under its name. */
+/* How what they say gets to it, when it last called, and what it said it runs on, under its name. */
 .conns .conn-name small { display: block; white-space: normal; color: var(--t3); font-size: var(--fs-1); line-height: 16px; }
 /* The Trash (Trash.tsx): an AI app's row, a page's colour for its face and the days it has left under its title. */
 .trash .conn-name small, .templates .conn-name small { display: block; color: var(--t3); font-size: var(--fs-1); }

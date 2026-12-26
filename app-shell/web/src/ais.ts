@@ -1,4 +1,5 @@
 import { AGENT_LINKS } from './agents.js';
+import { nameOf } from './madeby.js';
 import { allOf, handTo, isOpen, isQuiet, nowOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept, type Look, type Noticed } from './asking.js';
 
 /*
@@ -23,6 +24,21 @@ export function aisOf(apps: readonly App[], on: AsksOn | null, now = Date.now())
 export function aiFor(ais: readonly Ai[], apps: readonly App[], on: AsksOn | null): string | null {
   const last = on?.hands?.at(-1)?.app, at = (a: Ai): number => apps.find((x) => x.name === a.name)?.at ?? 0;
   return ais.find((a) => a.name === last)?.name ?? [...ais].sort((a, b) => at(b) - at(a))[0]?.name ?? null;
+}
+
+/**
+ * One of them called by name as the words are written: "@" and how the name begins. Whom it may be, the one called just that first, and the
+ * words without it. `sure`: no other can be meant, for what follows the name is no part of one. Null where none of theirs is called so, and
+ * it is only what they wrote.
+ */
+export function calledIn(text: string, ais: readonly Ai[]): { ais: Ai[]; rest: string; sure: boolean } | null {
+  const m = /(^|\s)@(\S[^@]*)?$/.exec(text); if (!m) return null;
+  const flat = (s: string): string => s.toLowerCase().replace(/\s+/g, ''), name = (a: Ai): string => flat(nameOf(a.name)), said = m[2] ?? '', before = text.slice(0, m.index) + m[1]!;
+  const may = ais.filter((a) => name(a).startsWith(flat(said))).sort((a, b) => Number(name(b) === flat(said)) - Number(name(a) === flat(said)));
+  if (may.length) return { ais: may, rest: before, sure: may.length === 1 && /\s$/.test(said) };
+  // A whole name, and the words go on: "@Claude warmer".
+  for (const gap of [...said.matchAll(/\s+/g)].reverse()) { const one = ais.find((a) => name(a) === flat(said.slice(0, gap.index))); if (one) return { ais: [one], rest: before + said.slice(gap.index + gap[0].length), sure: true }; }
+  return null;
 }
 
 /** The room a pin keeps to an edge and to another, in px of the page: a finger's, on a work set back a little; and how near in size a stage is to the screen a point was seen on. */
