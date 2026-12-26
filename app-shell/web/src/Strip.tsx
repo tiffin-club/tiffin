@@ -10,6 +10,7 @@ import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
 import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
+import { Pile, type Spread } from './Pile.js';
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
@@ -46,6 +47,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */
   onMaker?: (id: string) => void;
+  /** A press on what a work stands on: its line, spread. */
+  onSpread: Spread;
   /** Something covers the Lounge (Focus, the curtain, a sheet): what plays is held (inplace.ts). */
   quiet?: boolean;
   /** The app has just opened: the first work comes up from its own colour (opened.ts). */
@@ -56,7 +59,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   onStage: (id: string) => void;
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -144,12 +147,13 @@ export const Strip = forwardRef<HTMLDivElement, {
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
     const p = workOf(m), lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since;
     const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
-    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined}>
+    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
           onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
+      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} near={far < 2} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
         <div className="work-words"><b>{p.title}</b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
         <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>

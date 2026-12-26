@@ -20,13 +20,15 @@ import { ASK, DRAW, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
  * (ui/update-model-context), by its number and id and never by its title, and is given one tool of the view's own to turn
  * to another where they are looking. An app that has neither plays the row all the same.
  *
+ * A work with others in its line stands on them, as in the Lounge (docs/SPIN-OFF-LINE.md): a press there plays it with its line open.
+ *
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v5.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v6.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v6.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v7.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -51,6 +53,16 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .pick:hover span,.pick[aria-pressed=true] span{background:#ededed;color:#0f0f10}
 svg{display:block;width:16px;height:16px}
 #row[data-picked] li:not([data-on]){opacity:.4}
+/* What a work stands on: the cover gives the room it comes out in, so the names stay on one line. */
+li[data-pile]{--pile:24px;z-index:0}
+li[data-pile='1']{--pile:12px}
+li[data-pile] .cover{height:calc(208px - var(--pile))}
+li[data-pile] .play .name{margin-top:calc(var(--pile) + 8px)}
+li[data-pile] .pick{top:calc(160px - var(--pile))}
+.under{position:absolute;top:calc(208px - var(--pile));left:0;right:0;height:44px}
+.deck{position:absolute;z-index:-1;top:0;left:0;right:0;height:calc(208px - var(--pile));pointer-events:none}
+.deck i{position:absolute;left:calc(var(--k)*8px);right:calc(var(--k)*8px);bottom:calc(var(--k)*-12px);height:48px;border-radius:0 0 12px 12px;background:center/cover;box-shadow:0 0 0 1px light-dark(#fafafa,#141415);filter:brightness(calc(1 - var(--k)*.16));transition:transform .16s var(--ease)}
+.under:active+.deck i,.under:hover+.deck i{transform:translateY(calc(var(--k)*4px))}
 /* A work playing: it fills what is over its bar, and the covers go small under it. */
 html[data-playing],html[data-playing] body{height:var(--tall,640px)}
 html[data-playing][data-mode=fullscreen],html[data-playing][data-mode=fullscreen] body{height:100%}
@@ -72,11 +84,11 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar .pick:hover,#bar .pick{color:#ededed}
 html[data-playing] #row{gap:8px;padding:8px 12px;align-items:center}
 html[data-playing] li{flex-basis:54px;scroll-margin:12px}
-html[data-playing] li .name,html[data-playing] li .maker,html[data-playing] li .pick{display:none}
-html[data-playing] .cover{width:54px;height:72px;border-radius:8px}
+html[data-playing] li .name,html[data-playing] li .maker,html[data-playing] li .pick,html[data-playing] .under,html[data-playing] .deck{display:none}
+html[data-playing] li .cover{width:54px;height:72px;border-radius:8px}
 html[data-playing] .play{border-radius:8px}
 html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-offset:2px}
-${LINE_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe{transition:none}}
+${LINE_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#stage iframe,.deck i{transition:none}.under+.deck i{transform:none!important}}
 </style></head><body><main id="stage" hidden></main><div id="bar" hidden></div><ul id="row" aria-label="Works in the Lounge"></ul>
 <script>
 (function () {
@@ -84,7 +96,7 @@ ${LINE_CSS}@media (prefers-reduced-motion:reduce){li,.pick span,#bar button,#sta
   var host = window.parent, next = 1, waiting = {}, given = null, ready = false, mode = 'inline', offers = [], most = 0;
   var works = [], cards = [], picked = -1, on = -1, said = null, others = null, came = null;
   var id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false;
-  var over = null, step = null, steps = [];
+  var over = null, step = null, steps = [], spread = null;
 ${HOST}  function tall() { return Math.max(360, Math.min(640, most || 640)); }
   function fit() {
     if (on >= 0) root.style.setProperty('--tall', tall() + 'px');
@@ -124,7 +136,13 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function card(w, i) {
     var li = el('li'), open = press('play', 'Play ' + w.title, cover(w, 'cover'), function () { room('fullscreen'); play(i); }), p = plus(i);
     open.append(el('span', 'name', w.title), by(w));
-    li.append(open, p.button);
+    li.append(open);
+    if (w.line_of && w.line_of.pile.length) {
+      var deck = el('span', 'deck'); deck.setAttribute('aria-hidden', 'true'); li.setAttribute('data-pile', w.line_of.pile.length);
+      w.line_of.pile.forEach(function (c, k) { var u = el('i'); u.style.setProperty('--k', k + 1); if (c.charAt(0) === '#') tint(u, { color: c }); else u.style.backgroundImage = 'url("' + new URL(c).href + '")'; deck.prepend(u); });
+      li.append(press('under', w.title + ' and ' + w.line_of.n + ' more of its line', '', function () { spread = w.page; room('fullscreen'); play(i); }), deck);
+    }
+    li.append(p.button);
     return { li: li, open: open, plus: p };
   }
 
@@ -154,7 +172,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
   function none() { page = null; frame = null; stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }
   function shown(again) {
     var w = works[on], c;
-    if (!own()) { if (page.line) title(w); return; }
+    if (!own()) { if (page.line) title(w); if (spread === id && page.line) openLine(); spread = null; return; }
     w.url = page.url; w.title = page.title; title(w);
     c = card(w, on); c.li.setAttribute('aria-current', 'true'); cards[on].li.replaceWith(c.li); cards[on] = c;
     keep(); if (again) aware();
@@ -189,6 +207,7 @@ ${STAGE}${LINE}  function own() { return !!(works[on] && works[on].mine); }
     // A page of theirs has no picture yet: the work before it plays until it is there.
     var still = cover(w, ''), last = w.mine && frame && document.getElementById('still'); still.id = 'still';
     clearInterval(timer);
+    if (spread !== w.page) spread = null;
     on = i; id = w.page; inside = true;
     root.setAttribute('data-playing', ''); stage.hidden = bar.hidden = false;
     if (last) last.replaceWith(still); else { page = null; frame = null; stage.replaceChildren(still); }

@@ -16,7 +16,7 @@ import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opene
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
+import { api, type Line, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
 import { CardRows, More } from './More.js';
 import type { Hand } from './Leaves.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleLike, googleStart, likeBack, liking } from './fork.js';
@@ -36,9 +36,11 @@ import { Notice, type Note } from './Notice.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { NOTHING, type Shown } from './phone.js';
 import { RemixAsk } from './RemixAsk.js';
+import { LineView } from './LineView.js';
+import { lineSoon, type Spread } from './Pile.js';
 import { Pages, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
-import { endless, lineOfMagazines, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
+import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
 import { AskList, AskSay, AskTalk, type Flip } from './AskTalk.js';
@@ -409,7 +411,7 @@ export function App(): JSX.Element {
   // without an end; Focus goes along the first round, a tiffin's chapters in turn.
   // A followed maker's unread works come next (CONTEXT.md Follow).
   const magazines = useMemo(() => todayFirst(followedFirst(magazinesOf(lounge, readThen.current, featured?.id), readThen.current, featured?.id), readThen.current, Date.now(), featured?.id), [lounge, featured]);
-  const endlessMags = useMemo(() => endless(magazines), [magazines]);
+  const endlessMags = useMemo(() => endless(magazines, ROUNDS, oneEach(magazines, featured?.id)), [magazines]);
   const shelves = useMemo<Bay[]>(() => [{ id: 'lounge', pages: lineOfMagazines(magazines) }], [magazines]);
   // Their uploads read as the Lounge does (review 12-23: a series' 02 stood before its 01): the tiffin added to last first, each one's chapters first to latest.
   const mineShelves = useMemo<Bay[]>(() => [{ id: 'uploads', label: 'Uploads', pages: lineOfMagazines(magazinesOf(mine.filter((p) => !p.kept))) }, { id: 'saved', label: 'Saved', pages: mine.filter((p) => p.kept && !p.key) }, { id: 'shared', label: 'Shared with you', pages: mine.filter((p) => p.kept && p.key) }, { id: 'read', label: 'Read', pages: archiveOf(line, read) }, { id: 'remembered', label: 'Remembered', pages: rememberedOf(line, sigs, Date.now()) }], [mine, line, read, sigs]);
@@ -787,9 +789,19 @@ export function App(): JSX.Element {
     if (!on) { notify({ title: 'That page is not there now' }); return; }
     setProfile(false); setFocused({ line, id: on.id, mine: true }); setOver(true); setCurtain(a.state === 'done' ? 'closed' : 'open');
   };
+  /** The line spread out of the pile a work stands on in the Lounge (Pile.tsx). */
+  const [spread, setSpread] = useState<{ page: string; line: Line; from: DOMRect } | null>(null);
+  const spreadOut: Spread = (p, from) => void lineSoon(p.id).then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
+  /** A work of the line, played in Focus. */
+  const playIn = (id: string): void => {
+    const on = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); };
+    const here = lounge.find((p) => p.id === id);
+    if (here) { on(here); return; }
+    void api.lone(id).then((r) => { if (r) on(r.page); else notify({ title: 'That page is not there now' }); });
+  };
   /** A work of the line is what is to be changed: it plays, with the line to say it on. */
   const changeIn = (id: string): void => {
-    const say = (p: PageInfo): void => { setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); if (withHermes) talkOver(); else askOver(); };
+    const say = (p: PageInfo): void => { setSpread(null); setMore(false); setPick(null); setRailUp(false); if (!focus || p.id !== page?.id) setFocused({ line: [p], id: p.id }); if (withHermes) talkOver(); else askOver(); };
     if (id === page?.id) { say(page); return; }
     void api.lone(id).then((r) => { if (r) say(r.page); else notify({ title: 'That page is not there now' }); });
   };
@@ -1076,7 +1088,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} magazines={endlessMags} since={since} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || Boolean(spread) || tab !== 'lounge'} magazines={endlessMags} since={since} onSpread={spreadOut} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               reel={reeling ? reel : null} onReel={reelAt} reeling={{ turn: pageTurn, picked: railUp ? pick?.id : undefined, playing: focused ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: tapped, onOpen: (id, torn) => setFocused({ line: 'lounge', id, torn }) }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1123,7 +1135,7 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
         onShare={page.journal || lent ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
-        onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
+        onSpread={spreadOut} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
       {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
       {focus && page && !closed && !paused && games.has(page.id) && <i className="focus-grip" aria-hidden="true" />}
@@ -1150,7 +1162,7 @@ export function App(): JSX.Element {
     {more && page && <More from={onGrid ? 'card' : undefined} head={onGrid ? <CardRows page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk && { count: talk.count, onOpen: () => { setMore(false); talk.onOpen(); } }}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined} publish={own && !page.journal ? { on: inLounge, waits: isWaiting(page), onTap: () => send(page) } : undefined}
         onShare={page.journal || lent ? undefined : () => { void share(); setMore(false); }}
-        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says ? () => { setMore(false); askOver(); } : undefined} onChange={changeIn} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
+        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says ? () => { setMore(false); askOver(); } : undefined} onChange={changeIn} onWork={playIn} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
@@ -1172,6 +1184,7 @@ export function App(): JSX.Element {
       onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
+    {spread && <LineView key={spread.page} line={spread.line} page={spread.page} from={spread.from} onChange={changeIn} onWork={playIn} onClose={() => setSpread(null)} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
     {askRemix && <RemixAsk onAllow={() => void api.allowRemix(askRemix, true).catch(() => notify({ title: 'That did not go through' }))} onClose={shutAsk} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}

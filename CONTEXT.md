@@ -384,7 +384,7 @@ _Avoid_: starter (in the UI), example
 **Spin-off**:
 A new page someone made from another's, by its maker's yes: it is theirs, grows its own way and names the page it came
 from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
-them are one line. Its credits come with it (`src/page/remix.ts`). One noun everywhere, in the app and to agents; the
+them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`). One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 

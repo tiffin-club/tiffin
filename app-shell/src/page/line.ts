@@ -121,6 +121,30 @@ export async function lineOf(env: Env, page: string, asker: string | null): Prom
   return { at: rows.get(asked.id)!.find((s) => s.current)!.handle, nodes, more };
 }
 
+/** What stands with a work in the Lounge: the others of its line there. */
+export interface Pile { /** How many they are. */ n: number; /** The first work of the line, by its Lounge id, where that is another than this. */ root?: string; /** The latest of them, for the shape of it. */ of: { cover?: string; color: string }[] }
+const PILE_SHOWN = 2;
+
+/**
+ * The lines of the Lounge, each work with the others of its own: what anyone is told of them (told, of nobody), in one read. A work
+ * left out is not said to be, and nothing is joined through it, as in lineOf; an unchanged copy is one of them only where something was made from it.
+ */
+export async function pilesOf(db: D1Database, place: string, ids: readonly string[]): Promise<Map<string, Pile>> {
+  const all = new Map((await db.prepare(`${told()} AND q.id IS NOT NULL AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind('', place).all<Work>()).results.map((w) => [w.id, w]));
+  for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && ![...all.values()].some((o) => o.remixed_from === w.id)));) all.delete(bare.id);
+  const lines = new Map<string, Work[]>(), out = new Map<string, Pile>(), asked = new Set(ids);
+  for (const w of all.values()) {
+    let top = w;
+    for (let i = 0; i < DEEP && top.remixed_from && all.has(top.remixed_from); i++) top = all.get(top.remixed_from)!;
+    lines.set(top.id, [...(lines.get(top.id) ?? []), w]);
+  }
+  for (const [top, works] of lines) for (const w of works.length > 1 ? works : []) if (asked.has(w.seen!)) {
+    out.set(w.seen!, { n: works.length - 1, ...(w.id === top ? {} : { root: all.get(top)!.seen! }),
+      of: works.filter((o) => o !== w).slice(0, PILE_SHOWN).map((o) => ({ color: o.color, ...(o.seen_cover ? { cover: `/play/${o.seen}/assets/${o.seen_cover}` } : {}) })) });
+  }
+  return out;
+}
+
 /** A work's steps, the first first: every version kept of the asker's own; of anyone else's, the one that plays. */
 async function stepsOf(env: Env, w: Work, own: boolean, said: ReadonlyMap<string, { words: string; said: string | null }>): Promise<LineNode[]> {
   const place = { made_from: null, col: 0, row: 0 }, as = said.get(handleOf(w.id, 1)), at = own ? '' : w.shown ? await filesAt(env as LinkEnv & Env, { id: w.id, link_gen: w.link_gen ?? 0, lounge_at: null }) : `/play/${w.seen}/`;

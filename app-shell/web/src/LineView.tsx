@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, type Line, type LineNode } from './api.js';
 import { copySoon } from './copy-soon.js';
 import { Check, Close, Fork, PlayMark } from './icons.js';
-import { before, goes, layOf, sayOver, stepName, wayOf } from './lineway.js';
+import { before, deepOf, goes, layOf, sayOver, stepName, wayOf } from './lineway.js';
 import { nameOf } from './madeby.js';
 import { backCloses } from './opener.js';
 
@@ -30,7 +30,10 @@ export function LineRow({ line, onOpen }: { line: Line; onOpen: () => void }): J
   </button>;
 }
 
-export function LineView({ line: first, page, viaKey, onChange, onClose }: { line: Line; /** The page it was opened from, asked again by its key while a place waits. */ page: string; viaKey?: string | null; /** Says what to change in a work of the line, on the stage. */ onChange?: (page: string) => void; onClose: () => void }): JSX.Element {
+/** The steps come out of the pile they stood in (Pile.tsx), one after another, to their places. */
+const FLY = { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' } as const, FLY_STEP = 40, FLY_MOST = 6;
+
+export function LineView({ line: first, page, viaKey, from: pile, onChange, onWork, onClose }: { line: Line; /** Where the pile it was spread from stands. */ from?: DOMRect; /** Plays a work of the line in the app as it is. */ onWork?: (page: string) => void; /** The page it was opened from, asked again by its key while a place waits. */ page: string; viaKey?: string | null; /** Says what to change in a work of the line, on the stage. */ onChange?: (page: string) => void; onClose: () => void }): JSX.Element {
   const [line, setLine] = useState(first), [at, setAt] = useState(first.at ?? first.nodes[0]!.handle), [last, setLast] = useState<string | null>(null);
   // The step a new work was asked for from: its place waits, under the last row.
   const [grown, setGrown] = useState<string | null>(null), [did, setDid] = useState(false);
@@ -47,6 +50,14 @@ export function LineView({ line: first, page, viaKey, onChange, onClose }: { lin
     seen.observe(el); size();
     return () => seen.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const el = map.current;
+    if (!pile || !room || !el || el.dataset.flown || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.dataset.flown = '';
+    const steps = [...el.querySelectorAll<HTMLElement>('.ln-node')], places = steps.map((s) => s.getBoundingClientRect());
+    el.dataset.flies = '';
+    void Promise.allSettled(steps.map((s, i) => { const r = places[i]!; return s.animate([{ translate: `${pile.left + pile.width / 2 - r.left - r.width / 2}px ${pile.top + pile.height / 2 - r.top - r.height / 2}px`, scale: `${pile.width / r.width}`, opacity: 1 }, { translate: '0 0', scale: '1', opacity: 1 }], { ...FLY, delay: Math.min(i, FLY_MOST) * FLY_STEP }).finished; })).then(() => { delete el.dataset.flies; });
+  }, [room]);
   // The system back and Escape close this alone.
   useEffect(() => backCloses(onClose), []);
   useEffect(() => {
@@ -95,11 +106,13 @@ export function LineView({ line: first, page, viaKey, onChange, onClose }: { lin
   };
   const made = now.made_from ? nodes.find((n) => n.handle === now.made_from) : undefined;
   const says = now.changed ?? (made ? `Made from ${made.title}${made.version === null ? '' : `, version ${made.version}`}` : now.gone ? 'Kept no longer' : now.version === null || now.version === 1 ? 'The original' : 'Changed');
-  return createPortal(<div className="ln" role="dialog" aria-label={`The line of ${now.title}`}>
+  // More rows take more of the screen, so a line spread out is seen whole for as long as the screen has it.
+  const rows = next ? next.row + 1 : 1 + Math.max(...nodes.map((n) => n.row));
+  return createPortal(<div className="ln" role="dialog" aria-label={`The line of ${now.title}`} style={{ '--map': `${deepOf(rows)}px` } as CSSProperties}>
     <div className="ln-stage">
       {was?.picture && <img key={was.handle} src={was.picture} alt="" />}
       {now.picture && <img key={now.handle} data-now="" src={now.picture} alt="" />}
-      {now.current && <a className="ln-play tap" href={`/?p=${now.page_id}`}><PlayMark />Play</a>}
+      {now.current && <a className="ln-play tap" href={`/?p=${now.page_id}`} onClick={onWork && ((e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onWork(now.page_id); })}><PlayMark />Play</a>}
     </div>
     <button className="ln-close tap" type="button" aria-label="Close" onClick={onClose}><Close /></button>
     <div className="ln-what" aria-live="polite"><h1>{now.title}</h1><small>{whose(now)}{now.at ? ` · ${new Date(now.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}{line.more ? ` · ${line.more} more` : ''}</small><p data-words={now.words ? '' : undefined}>{now.words && <b>{now.words}</b>}<span>{says}</span></p></div>
@@ -110,7 +123,7 @@ export function LineView({ line: first, page, viaKey, onChange, onClose }: { lin
           {from && next && <path data-next="" d={wayOf(lay, from, next)} />}
         </svg>
         {nodes.map((n) => <button key={n.handle} className="ln-node" type="button" role="radio" aria-checked={n === now} tabIndex={n === now ? 0 : -1} data-gone={n.gone} data-current={n.current || undefined}
-          aria-label={`${n.title}${n.version === null ? `, by ${n.maker ?? ''}` : `, version ${n.version}`}${n.words ?? n.changed ? `: ${n.words ?? n.changed}` : ''}`} onClick={() => pick(n)}
+          aria-label={`${n.title}${n.version === null ? `, by ${n.maker ?? ''}` : `, version ${n.version}`}${n.words ?? n.changed ? `: ${n.words ?? n.changed}` : ''}`} onClick={() => (n === now && n.current && onWork ? onWork(n.page_id) : pick(n))}
           style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)`, animationDelay: `${n.col * 60}ms` }}>
           {n.picture && <img src={n.picture} alt="" draggable={false} />}<b>{stepName(n)}</b></button>)}
         {next && <span className="ln-next" aria-hidden="true" style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(next.col)}px, ${lay.y(next.row)}px)` }} />}

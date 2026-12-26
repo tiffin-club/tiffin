@@ -1,7 +1,7 @@
 # The line of a work
 
 Status: **read for real** (`app-shell/src/page/line.ts`, `app-shell/tests/line.test.ts`): the column, `made_from` and `GET /api/pages/{id}/line`, as
-said under "What it answers", and drawn in the app from a page's Details (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
+said under "What it answers", and drawn in the app from a page's Details and from its pile in the Lounge (`app-shell/web/src/LineView.tsx`, `app-shell/tests/line.e2e.mjs`) and in the chat. The words are
 `CONTEXT.md`'s: a **spin-off** is a page made from another, the page it came from is the **original**, and all of them are one **line**.
 
 A maker sees every version of a work and every work made from it as one picture, each by whose it is or by what was said and changed,
@@ -18,6 +18,16 @@ taps the one to go on from, and says what to change. It is a way to point, not a
 5. **Spin off from here**, on a version that no longer plays, copies one sentence with the version's Handle in it, for any agent of theirs. An empty place appears in the line where the new work will stand; it is filled when an agent has put it up.
 
 One screen, with no scroll, from 390 by 844 to 1440 by 900. A page keeps a row; a spin-off's row starts one step after the version it came from.
+
+## In the Lounge
+
+A work with others of its line in the Lounge stands on them: their covers come out from under it, two at most, the nearest first (`pilesOf`, `app-shell/src/page/line.ts`; `app-shell/web/src/Pile.tsx`). No word and no number says so.
+
+- **A press on them** spreads the line at once: its steps come out of the pile to their places, and Play plays any of them where the person was. The line is asked for while the work is near, so nothing is waited for at the press.
+- **A line has one place in the first round**, where the first of it to come stood, with the original on top. In the rounds after, each work of it has a card of its own on the same pile (`oneEach`, `app-shell/web/src/magazine.ts`).
+- **More rows take more of the screen**, up to 48% of its height, so that a spread line is seen whole.
+- The pile holds only works that stand in the Lounge, whoever asks: a private spin-off, one shown to its maker alone or one taken back is neither in it nor counted.
+- The reel has the same on its rail. In an AI app's message the Lounge row (`src/connector/picker.ts`) stands works on their piles too, and a press plays the work with its line open.
 
 ## In an AI app's message
 

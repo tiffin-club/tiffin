@@ -10,7 +10,7 @@
 import { sameDay } from './dates.js';
 
 /** What a chapter needs to be placed (api.ts PageInfo has it; kept apart so this stays free of the DOM). */
-export type Chapter = { id: string; tiffin: string; tr?: string; made?: number; feat?: { cat?: string; kind?: string } };
+export type Chapter = { id: string; tiffin: string; tr?: string; made?: number; feat?: { cat?: string; kind?: string }; /** What stands with it in the Lounge (src/page/line.ts). */ pile?: { root?: string } };
 /** One tiffin as the Lounge turns it: its chapters, first to latest, and the one it opens on. */
 export type Magazine<P extends Chapter = Chapter> = { key: string; tr: string; chapters: P[]; at: number };
 /** The chapter a magazine stands on in the Lounge. */
@@ -76,17 +76,34 @@ export function mixed<P extends Chapter>(mags: Magazine<P>[]): Magazine<P>[] {
   return out;
 }
 
+/**
+ * The first round gives a line one place (docs/SPIN-OFF-LINE.md): where the first of its works came in the person's order, and there
+ * stands the work the others were made from, with them under it. `lead`, prepared for the person, stays itself. The rounds after
+ * bring every work, so a spin-off has a card of its own there.
+ */
+export function oneEach<P extends Chapter>(mags: Magazine<P>[], lead?: string): Magazine<P>[] {
+  const at = new Map(mags.flatMap((m) => m.chapters.map((c, i) => [c.id, [m, i]] as const))), lines = new Set<string>(), tiffins = new Set<string>(), out: Magazine<P>[] = [];
+  for (const m of mags) {
+    const w = workOf(m), line = w.pile && (w.pile.root ?? w.id), first = w.id === lead ? undefined : at.get(w.pile?.root ?? '');
+    const on = first ? { ...first[0], at: first[1] } : m;
+    if ((line && lines.has(line)) || tiffins.has(on.tr)) continue;
+    if (line) lines.add(line);
+    tiffins.add(on.tr); out.push(on);
+  }
+  return out;
+}
+
 /** How many times the Lounge goes round after the first: enough that no one reaches its end. */
 export const ROUNDS = 40;
 
 /**
- * The Lounge without an end: the magazines in the person's order, then round after round of the same public Lounge, each
+ * The Lounge without an end: the magazines in the person's order (`first`, where that round is not all of them), then round after round of the same public Lounge, each
  * round starting one further along their order and its kinds mixed, each tiffin opening one chapter further on than the
  * round before, so every chapter comes to stand in the Lounge.
  */
-export function endless<P extends Chapter>(mags: Magazine<P>[], rounds = ROUNDS): Magazine<P>[] {
+export function endless<P extends Chapter>(mags: Magazine<P>[], rounds = ROUNDS, first = mags): Magazine<P>[] {
   if (!mags.length) return [];
-  const out = [...mags];
+  const out = [...first];
   for (let r = 1; r <= rounds; r++) {
     const turn = mags.map((_, i) => mags[(i + r) % mags.length]!);
     out.push(...mixed(turn).map((m) => ({ ...m, key: `${m.tr}~${r}`, at: (m.at + r) % m.chapters.length })));

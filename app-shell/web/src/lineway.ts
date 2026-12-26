@@ -5,10 +5,13 @@ import type { LineNode } from './api.js';
  * arrow key leads. The server gives each its step and its row (src/page/line.ts); here they take the room there is. No DOM.
  */
 export interface Lay { w: number; h: number; x: (col: number) => number; y: (row: number) => number; /** What it takes in all; more than the room, and it moves under the one chosen. */ wide: number; deep: number }
-const RATIO = 0.62, EDGE = 8;
+const RATIO = 0.62, EDGE = 8, SAY = 24, LEAST = 32;
+
+/** The least height in which this many rows stand whole. */
+export const deepOf = (rows: number): number => Math.ceil(2 * EDGE + rows * (LEAST / RATIO + SAY));
 
 /** `rows`: the rows in it, one more while a place waits for a new one. `say`: the room for the word under a picture. `least`: no picture is narrower. */
-export function layOf(nodes: readonly LineNode[], W: number, H: number, { rows = 1 + Math.max(...nodes.map((n) => n.row)), cols = 1 + Math.max(...nodes.map((n) => n.col)), say = 24, least = 32, gap = 16 } = {}): Lay {
+export function layOf(nodes: readonly LineNode[], W: number, H: number, { rows = 1 + Math.max(...nodes.map((n) => n.row)), cols = 1 + Math.max(...nodes.map((n) => n.col)), say = SAY, least = LEAST, gap = 16 } = {}): Lay {
   const w = Math.max(least, Math.min((W - 2 * EDGE - gap * (cols - 1)) / cols, ((H - 2 * EDGE) / rows - say) * RATIO, 160)), h = w / RATIO;
   const step = cols > 1 ? Math.max(w + gap, Math.min((W - 2 * EDGE - w) / (cols - 1), w * 1.9)) : 0;
   return { w, h, x: (c) => EDGE + c * step, y: (r) => EDGE + r * (h + say), wide: 2 * EDGE + w + step * (cols - 1), deep: 2 * EDGE + rows * (h + say) };

@@ -160,7 +160,8 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onChange }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onChange, onWork }: {
+  /** Plays a work of its line. */ onWork?: (page: string) => void;
   /** Says what to change in a work of its line, on the stage. */ onChange?: (page: string) => void;
   /** In Focus: the line to say what to change in it. */ onAsk?: () => void;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
@@ -250,6 +251,6 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </div>}
       </>}
     </div>
-    {lined && line && <LineView line={line} page={page.id} viaKey={page.key ?? viaKey} onChange={onChange} onClose={() => setLined(false)} />}
+    {lined && line && <LineView line={line} page={page.id} viaKey={page.key ?? viaKey} onChange={onChange} onWork={onWork} onClose={() => setLined(false)} />}
   </>;
 }
