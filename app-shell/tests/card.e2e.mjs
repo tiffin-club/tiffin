@@ -1,0 +1,84 @@
+// A page of the person's own in an AI app's message, in a real browser (src/connector/card.ts): in the message it plays and the
+// chat keeps its drags; a press gives it into their hands beside the chat; a change their agent makes comes up in that place.
+//   node tests/card.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+import { createRequire } from 'node:module';
+import { chat, read } from './_host/chat.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const HOME = 'https://tiffin.test';
+const { cards, APP_URI } = await read('connector/card.ts'), { away } = await read('play/away.ts'), { withBridge } = await read('play/bridge.ts');
+const view = cards(HOME).find((p) => p.uri === APP_URI);
+const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+const until = async (what, f, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('never came: ' + what); };
+const at = `${HOME}/play/pg_000000000001/~k/~v0123456789/`;
+const scene = (sky, sea, light, n) => away(withBridge(`<!doctype html><html><head><base href="${at}"><meta name="viewport" content="width=device-width"></head><body style="margin:0;height:100vh;overflow:hidden;background:${sky}"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;width:100%;height:100%"><circle cx="195" cy="330" r="54" fill="${light}"/><path d="M0 520h390v324H0z" fill="${sea}"/><path d="M165 520h60l40 324H125z" fill="${light}" opacity=".35"/></svg><button id="b" style="position:absolute;left:24px;bottom:24px;width:88px;height:48px;border:0;border-radius:10px;font:600 20px system-ui">0</button><script>var n=0,downs=0;addEventListener('pointerdown',function(){downs++;document.title='downs '+downs},true);b.onclick=function(){b.textContent=++n;tiffin.action({n:n})};document.body.dataset.is='${n}';</script></body></html>`), at);
+const DAY = { title: 'Low tide', url: `${HOME}/?p=pg_000000000001`, html: scene('#8fc3d9', '#2f6f86', '#fff3c4', 'day'), data: null, mine: {}, stamp: 'd.1', version: 1 };
+const NIGHT = { ...DAY, html: scene('#14213a', '#0b1424', '#e8ecf5', 'night'), stamp: `n.${'ab'.repeat(10)}`, version: undefined, said: 'It is night, and the moon has a path' };
+
+const browser = await chromium.launch();
+/** The card in a chat, over a tiffin that has `now.page`; `asked` is each tool the card called. */
+const opened = async (now, gives = {}, size = { width: 1200, height: 860 }, ctx) => {
+  const mine = !ctx; ctx ??= await browser.newContext({ viewport: size, hasTouch: true });
+  const asked = now.asked ??= [];
+  if (mine) {
+    await ctx.exposeFunction('tool', ({ name, arguments: a }) => { asked.push(name); if (name === 'page_action') return now.mayChange === false ? { isError: true, content: [] } : { structuredContent: { mine: a.set } }; return { structuredContent: a.have === now.page.stamp ? { same: a.have } : now.page }; });
+    await ctx.route(HOME + '/**', (r) => r.fulfill({ status: 404, body: '' }));
+  }
+  return { ...(await chat(ctx, view, { result: { structuredContent: { page: 'pg_000000000001', title: 'Low tide' } }, ...gives })), ctx, asked };
+};
+const work = (v) => v.frameLocator('#stage iframe >> nth=-1'), is = (v) => work(v).locator('body').getAttribute('data-is');
+const heard = async (c) => (await c.said('ui/update-model-context')).at(-1)?.content[0].text ?? '';
+const shot = async (c, name) => { if (process.env.SHOTS) { await c.page.waitForTimeout(500); await c.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
+try {
+  await Promise.all([
+    (async () => {
+      const now = { page: DAY }, c = await opened(now, { before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine, private.' }), v = c.view;
+      await until('the page playing', async () => (await is(v)) === 'day');
+      await shot(c, 'message');
+      // In the message nothing on the page is pressed: the first press is the card's own.
+      same(await v.locator('#stage').evaluate((s) => { const r = s.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).id; }), 'enter', 'what a finger meets in the message');
+      await v.getByRole('button', { name: 'Play Low tide' }).click();
+      await until('the room asked for', async () => (await c.said('ui/request-display-mode')).length === 1 && await v.locator('html').getAttribute('data-mode') === 'fullscreen');
+      same([(await c.said('ui/request-display-mode'))[0], await v.locator('html').getAttribute('data-mode')], [{ mode: 'fullscreen' }, 'fullscreen'], 'beside the chat');
+      await new Promise((r) => setTimeout(r, 600));
+      await work(v).locator('#b').click();
+      await until('a press on the page', async () => (await work(v).locator('#b').textContent()) === '1');
+      same(c.asked.includes('page_action'), true, 'what they did, kept');
+      await until('the agent told', async () => (await heard(c)).startsWith('The person is watching pg_000000000001@1,'));
+      await shot(c, 'beside');
+      // Their agent changes it, and the message that says so has a card of its own: what they watch is the change, in the same place, at once.
+      const place = await v.locator('#stage').boundingBox();
+      now.page = NIGHT;
+      const other = await opened(now, {}, undefined, c.ctx);
+      await until('the change', async () => (await is(v)) === 'night', 3000);
+      same([await v.locator('.said').textContent(), await v.locator('#stage').boundingBox()], [NIGHT.said, place], 'what changed, in the place they watch');
+      await until('the page before it gone', async () => (await v.locator('#stage iframe').count()) === 1);
+      await new Promise((r) => setTimeout(r, 300)); await work(v).locator('#b').click();
+      await until('the change in their hands', async () => (await work(v).locator('#b').textContent()) === '1');
+      await shot(c, 'changed');
+      // It takes the page's place under another stamp: nothing is loaded again.
+      now.page = { ...NIGHT, stamp: NIGHT.stamp };
+      same(await v.locator('#stage iframe').count(), 1, 'still the one');
+      // Taken up in the newer message, it is let go here.
+      await other.view.getByRole('button', { name: 'Play Low tide' }).click();
+      await until('one at a time', async () => (await v.locator('html').getAttribute('data-mode')) === 'inline' && await v.locator('#enter').isVisible());
+      await c.ctx.close();
+    })(),
+    (async () => {
+      // A phone's chat with no room beside it, and an app that was not let change pages.
+      const now = { page: DAY, mayChange: false }, c = await opened(now, { modes: ['inline'], maxHeight: 560, theme: 'dark' }, { width: 390, height: 844 }), v = c.view;
+      await until('the page playing', async () => (await is(v)) === 'day');
+      if ((await c.page.locator('#v').boundingBox()).height > 560) throw new Error('taller than the app lets it');
+      await v.getByRole('button', { name: 'Play Low tide' }).tap(); await new Promise((r) => setTimeout(r, 600));
+      await work(v).locator('#b').tap(); await until('a press, in the message', async () => (await work(v).locator('#b').textContent()) === '1');
+      await shot(c, 'phone');
+      // With no other card to say so, the change is found by asking.
+      now.page = NIGHT; await until('the change, asked for', async () => (await is(v)) === 'night', 9000);
+      await work(v).locator('#b').press('Escape');
+      await until('back to the chat', async () => await v.locator('#enter').isVisible());
+      same(await heard(c), 'The person has stopped watching pg_000000000001.', 'the agent told they have stopped');
+      await c.ctx.close();
+    })(),
+  ]);
+  console.log('card: ok');
+} finally { await browser.close(); }

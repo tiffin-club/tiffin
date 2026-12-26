@@ -1,4 +1,4 @@
-import { domains } from './card.js';
+import { ASK, DRAW, HOST, TELL, domains } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -79,18 +79,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
   var root = document.documentElement, row = document.getElementById('row'), stage = document.getElementById('stage'), bar = document.getElementById('bar');
   var host = window.parent, next = 1, waiting = {}, shown = null, ready = false, mode = 'inline', offers = [], most = 0;
   var works = [], cards = [], picked = -1, on = -1, frame = null, page = null, said = null, others = null;
-  function ai() { return window.openai || null; }
-  function send(m) { host.postMessage(m, '*'); }
-  function call(method, params) {
-    var id = next++;
-    return new Promise(function (resolve, reject) {
-      waiting[id] = function (r) { if (r.error || (r.result && r.result.isError)) reject(r.error || r.result); else resolve(r.result); };
-      send({ jsonrpc: '2.0', id: id, method: method, params: params });
-    });
-  }
-  function theme(t) { if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); }
-  function insets(i) { if (i) ['top', 'right', 'bottom', 'left'].forEach(function (k) { if (typeof i[k] === 'number') root.style.setProperty('--' + k, i[k] + 'px'); }); }
-  function tall() { return Math.max(360, Math.min(640, most || 640)); }
+${HOST}  function tall() { return Math.max(360, Math.min(640, most || 640)); }
   function fit() {
     if (on >= 0) root.style.setProperty('--tall', tall() + 'px');
     if (mode === 'fullscreen') return;
@@ -98,28 +87,13 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     if (ai() && ai().notifyIntrinsicHeight) ai().notifyIntrinsicHeight(h);
     if (ready) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: Math.max(1, Math.round(innerWidth || 390)), height: h } });
   }
-  function goOut(url) { return ai() && ai().openExternal ? Promise.resolve(ai().openExternal({ href: url })) : call('ui/open-link', { url: url }); }
-  function say(line) { return ai() && ai().sendFollowUpMessage ? Promise.resolve(ai().sendFollowUpMessage({ prompt: line })) : call('ui/message', { role: 'user', content: [{ type: 'text', text: line }] }); }
-  /** Asked in the press itself: an app gives the room beside the chat only to a press. */
-  function room(to) {
-    if (mode === to) return;
-    if (ai() && ai().requestDisplayMode) { Promise.resolve(ai().requestDisplayMode({ mode: to })).then(function (r) { stand(r && r.mode); }, function () {}); return; }
-    if (offers.indexOf(to) >= 0) call('ui/request-display-mode', { mode: to }).then(function (r) { stand(r && r.mode); }, function () {});
-  }
-  /** Where the view stands now. Back in the message (the panel closed, or a newer work took its place), it is the row again. */
+${ASK}  /** Where the view stands now. Back in the message (the panel closed, or a newer work took its place), it is the row again. */
   function stand(m) {
     if ((m !== 'inline' && m !== 'fullscreen') || m === mode) return;
     mode = m; root.setAttribute('data-mode', m);
     if (m === 'inline' && on >= 0) stop(); else fit();
   }
-  function mark(d) {
-    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
-    p.setAttribute('d', d); s.appendChild(p); return s;
-  }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function press(cls, label, inner, does) { var b = el('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); b.append(inner); b.onclick = does; return b; }
-  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.style.background = w.color; return e; }
+${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.style.background = w.color; return e; }
   function cover(w, cls) {
     if (!w.cover) return tint(el('span', cls), w);
     var c = tint(el('img', cls), w); c.alt = ''; c.onerror = function () { c.replaceWith(tint(el('span', cls), w)); }; c.src = w.cover; return c;
@@ -167,9 +141,7 @@ html[data-playing] li[aria-current] .cover{outline:2px solid var(--ink);outline-
     return now();
   }
 
-  function tell(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
-  function answer(m, ok, body) { tell({ tiffin: 'answer', n: m.n, ok: ok, body: body }); }
-  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
+${TELL}  /** The work does not play here: its cover stands, with the way to it on tiffin. An app that will not open that is given its address. */
   function elsewhere(w) {
     var b = press('', 'Play ' + w.title + ' on tiffin', 'Play on tiffin', function () {
       if (!b.hasAttribute('data-said')) goOut(w.url).catch(function () { b.setAttribute('data-said', ''); b.textContent = w.url; });
