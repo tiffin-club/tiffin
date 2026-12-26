@@ -397,8 +397,10 @@ asking. It may be said to one of their AIs by name: then it is that one's alone,
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
 quiet. Said to none, it is whichever comes for it. While it waits, it names the AI it was said to, or those the person has
 connected, the one that called last first: whose turn it is, and no claim that any of them is on it. Others who play the work see who is at it, and with which AI, never the words.
-An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. Sent is not taken: that
-app has the words, and is on it only once it calls for the ask.
+An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One with no address to
+be called at **waits** instead: `take_ask` with `wait` gives it a command that runs in the background of its session and ends
+with the words the moment they are said (src/connector/wait.ts). Sent is not taken: that app has the words, and is on it only
+once it calls for the ask.
 What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,
 what they said, what changed, and the page, which plays for that maker and may be answered with a spin-off of theirs, whatever
 it says to others. It is taken back or put away in one press too.

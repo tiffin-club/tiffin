@@ -7,7 +7,7 @@ import { appMay, sha, type Scope } from './oauth.js';
  * MCP Events, by webhook (developers.openai.com/apps-sdk/build/events): an app of a person's asks to hear what they say in
  * tiffin, and is called the moment they say it. It then takes the ask as any app does (take_ask), so being sent one is not
  * having taken it. One ask goes to one app: the one it was said to, and no other; or, said to none by name, the one that asked
- * last, or the next where that one cannot be reached.
+ * last, or the next where that one cannot be reached. An app with no address to be called at waits instead (wait.ts).
  *
  * An address is called over https alone, and never on through a redirect. Before anything of the person's is sent there, it
  * has answered a challenge signed with the key the app gave. Every call is signed so (Standard Webhooks), and is made only
@@ -116,7 +116,7 @@ export async function tellAsk(env: Env, person: string, ask: { id: string; as: s
     let left = false;
     for (const wait of TRIES) {
       if (wait) await nap(wait);
-      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND for_app IS ?").bind(ask.id, ask.for ?? null).first())) return;
+      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND told_app IS NULL AND for_app IS ?").bind(ask.id, ask.for ?? null).first())) return;
       const r = await call(get, way, s.id, id, body);
       if (typeof r === 'string') continue;
       shut(r);

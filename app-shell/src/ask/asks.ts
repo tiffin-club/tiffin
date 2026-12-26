@@ -210,6 +210,13 @@ export async function waitingOf(db: D1Database, person: string, place: string, a
     .bind(person, app, place, OPEN_MAX).all<Waiting>()).results;
 }
 
+/** Those that no app has been told of, told to this one now: each is told to one, once, until it is said to another. */
+export async function hearAsks(db: D1Database, person: string, place: string, app: string, now = Date.now()): Promise<Waiting[]> {
+  const ids = (await db.prepare(`UPDATE asks SET told_app = ?2, told_at = ?3 WHERE person_id = ?1 AND state = 'waiting' AND told_app IS NULL AND (for_app IS NULL OR for_app = ?2)
+    AND page_id IN (SELECT id FROM pages WHERE place = ?4 AND deleted_at IS NULL AND disabled_at IS NULL) RETURNING id`).bind(person, app, now, place).all<{ id: string }>()).results.map((r) => r.id);
+  return ids.length ? (await waitingOf(db, person, place, app)).filter((a) => ids.includes(a.id)) : [];
+}
+
 /** They said it to another of their AIs. */
 const others = (r: AskRow, app: string): r is AskRow & { for_app: string } => r.for_app !== null && r.for_app !== app;
 /** Another app of theirs is making it, and was heard from lately. */

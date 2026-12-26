@@ -1,4 +1,4 @@
-import { answersOf, arrived, failAsk, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others } from '../ask/asks.js';
+import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others } from '../ask/asks.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
@@ -74,6 +74,7 @@ import { BEST, FLOOR } from './frame.js';
 import { BEGIN, PHILOSOPHY } from './grammar.js';
 import { NAME } from '../model/persona.js';
 import { pluginNotice, TOLD_IN } from '../claude/serve.js';
+import { startWait, waits } from './wait.js';
 
 /*
  * tiffin's MCP server (Streamable HTTP, answered as plain JSON). An AI app the person connected hands tiffin what the
@@ -289,10 +290,11 @@ const TOOLS = [
   },
   {
     name: 'take_ask',
-    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id.',
+    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id. Where they ask you to listen, or to wait for what they say, call it with wait.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
       cannot: { type: 'string', maxLength: 200, description: 'Only where it cannot be made: why, in one line the person reads where they are' },
+      wait: { type: 'boolean', description: 'With no id: also gives a command that waits in the background of your session and ends the moment they say something' },
     }, additionalProperties: false },
     annotations: { title: 'What they said to a work', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -592,11 +594,13 @@ const EYES = [
 ] as const;
 
 /** What take_ask answers: the person's own words, and where what is made of them goes. */
-async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false): Promise<unknown> {
+async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at, where it is asked for (wait.ts). */ wait: (() => Promise<string>) | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
   if (id === undefined || id === '') {
     const all = await waitingOf(env.DB, person, placeOf(env), app);
-    return text(all.length ? `${waits(all)}\nCall this again with an id to take one.` : 'Nothing they said in tiffin waits for you.');
+    // What waits already is told here, and not again at the address.
+    if (wait) await hearAsks(env.DB, person, placeOf(env), app);
+    return text((all.length ? `${waits(all)}\nCall this again with an id to take one.` : 'Nothing they said in tiffin waits for you.') + (wait ? '\n\n' + await wait() : ''));
   }
   if (!isAsk(id)) return text(ASK_SAID.NOT_FOUND, true);
   const ask = id.trim();
@@ -609,7 +613,6 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
     : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
   return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${t.page} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"\n\n${how}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, own: t.own, words: t.ask.words } };
 }
-const waits = (all: Awaited<ReturnType<typeof waitingOf>>): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}"): "${a.words}"`)].join('\n');
 const ASK_SAID = {
   NOT_FOUND: 'There is no such ask of this person\'s: take_ask with no id lists what waits.',
   BAD_ASK: 'There is no such ask of this person\'s on that page: take_ask with no id lists what waits. Leave ask out where there is none.',
@@ -1078,7 +1081,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
           return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
-        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot));
+        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === true ? () => startWait(env.DB!, who, origin) : null));
         if (name === 'copy_template') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const [out] = await remixPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, String(args.page ?? ''), get);
@@ -1122,7 +1125,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, { ...(text(`Their Mine opens on these groups:\n${out.groups.map((g) => `${g.name}: ${g.n}`).join('\n')}${left}`) as object), structuredContent: { groups: out.groups, left_out: out.unknown, in_no_group: out.loose } });
         }
         // An ask too, for an app whose list of tools has no take_ask.
-        if (name === 'tiffin_pages' && isAsk(args.tiffin)) return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.tiffin, undefined, true));
+        if (name === 'tiffin_pages' && isAsk(args.tiffin)) return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.tiffin, undefined, null, true));
         const of = name === 'tiffin_pages' ? pageAsked(args.tiffin) : null;
         if (of) return ok(m.id, await readBack(env, who, origin, of.id, of.file, of.offset, true));
         if (name === 'tiffin_pages' || name === 'alignment' || name === 'align') {
