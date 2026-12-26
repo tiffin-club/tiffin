@@ -168,16 +168,17 @@ export function AskLine({ page, title, own, on, ais, to, words, hears, speak, on
   };
   useEffect(() => { if (speak && hears) hear(); return () => ear.current?.cancel(); }, []);
   useLayoutEffect(() => { const el = field.current; if (el && !text && !second && !heard) el.placeholder = roomFor(el, asksFor(own, to && nameOf(to)), own ? 'Change it' : 'Your spin-off'); });
-  const pass = passTo(on, to), ai = ais.find((a) => a.name === to), noticed = ai?.noticed, chips = offers(on, ai, text.trim()), who = to && nameOf(to);
+  // With another work on it, what is said is of the two: what was offered for the one alone waits until it is off again.
+  const ai = ais.find((a) => a.name === to), who = to && nameOf(to), pass = second ? null : passTo(on, to), undo = second ? undefined : onUndo, noticed = second ? undefined : ai?.noticed, chips = second ? [] : offers(on, ai, text.trim());
   return <div className="saying" role="dialog" aria-label={`Change ${title}`}>
     <button className="saying-out" type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} />
     <form ref={foot} data-hearing={heard ? '' : undefined} onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[0]!.name, called.rest); else void say(text); }}>
       {second && <OnIt key={second.page} s={second} from={from.current} goes={sending} onOff={() => put(null)} />}
       {row && others?.length ? <Seconds list={others} onPick={put} /> : called ? <div className="saying-more" role="group" aria-label="Your AIs">{called.ais.map((a) => <button key={a.name} className="saying-chip saying-ai tap" type="button" aria-label={calls(a)} onMouseDown={(e) => e.preventDefault()} onClick={() => turnTo(a.name, called.rest)}><span><Face app={a.name} />{nameOf(a.name)}</span></button>)}</div>
-        : (ais.length > 1 || pass || onUndo || noticed || chips.length > 0) && <div className="saying-more">
+        : (ais.length > 1 || pass || undo || noticed || chips.length > 0) && <div className="saying-more">
         {ais.filter((a) => a.name !== to).map((a) => <One key={a.name} a={a} onPick={() => { onTo(a.name); field.current?.focus({ preventScroll: true }); }} />)}
         {pass && to && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void onPass(pass, to)}><span>Give it “{pass.words}”</span></button>}
-        {onUndo && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={onUndo}><span>Undo the change</span></button>}
+        {undo && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={undo}><span>Undo the change</span></button>}
         {chips.map((w) => <button key={w} className="saying-chip tap" type="button" data-noticed={w === noticed?.words ? '' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void say(w)}><span>{w}</span></button>)}
         {noticed && <button className="saying-chip tap" type="button" aria-label={`Hide what ${who} noticed`} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (text.trim() === noticed.words) setText(''); onPutAway(noticed.app); }}><span>Hide</span></button>}
       </div>}
