@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { calledIn, lookSays, offers, passTo, pinsOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
 import { Face, Who } from './AskTalk.js';
 import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Look } from './asking.js';
-import { Check, Close, Copy, Past, Screen, Up } from './icons.js';
+import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
+import { Check, Close, Copy, Mic, Screen, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
 import { nameOf } from './madeby.js';
 import { leaves, takesPlace } from './onebody.js';
@@ -11,7 +12,8 @@ import { backCloses } from './opener.js';
 /*
  * What a person says to the work that plays, in one line at its foot (ais.ts). At rest the line is only the mark of the AI the next words
  * go to; the work called back, it has the width of the screen; pressed, it is written in where it stands, with the work playing on over it.
- * What was said and what came of it stand in that same line: there is never a second one over the work.
+ * What was said and what came of it stand in that same line: there is never a second one over the work. Said out loud (hearing.ts), the words
+ * are written in it as they are heard, and go once the person has gone quiet.
  */
 
 /** What came of an ask and what was, one press apart. */
@@ -35,9 +37,9 @@ function useLook(look: Look | null): Look | null {
  * stands: whose it is, the words, and the one thing to do about it. What was is a picture of it, one press from what came and back. A change
  * of their own page that they alone see yet has their yes in it: Keep. An AI that nothing reaches by itself is opened from it with their words.
  */
-export function AskBar({ on, ais, to, own, wide, first, news, flip, onSay, onShow, onKeep, onConnect, onCopied }: {
+export function AskBar({ on, ais, to, own, wide, first, news, flip, onSay, onSpeak, onShow, onKeep, onConnect, onCopied }: {
   on: AsksOn; /** Their AIs, once read; none where there is nobody to say it to from here. */ ais: readonly Ai[] | null; /** Whom the next words go to. */ to: string | null; own: boolean; /** The work stands back: there is room for the whole of it. */ wide: boolean; /** They have said nothing yet. */ first: boolean;
-  news: ReadonlySet<string>; flip: Flip | null; /** Writes in it; `words`: said before, to be said once more. */ onSay: (words?: string) => void; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
+  news: ReadonlySet<string>; flip: Flip | null; /** Writes in it; `words`: said before, to be said once more. */ onSay: (words?: string) => void; /** Hears them, where this place can. */ onSpeak?: (() => void) | undefined; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
 }): JSX.Element | null {
   const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [kept, setKept] = useState(false), [blank, setBlank] = useState<string | null>(null), rest = useLook(on.look ?? null);
   useEffect(() => { if (!kept) return; const t = setTimeout(() => setKept(false), KEPT_MS); return () => clearTimeout(t); }, [kept]);
@@ -46,7 +48,8 @@ export function AskBar({ on, ais, to, own, wide, first, news, flip, onSay, onSho
     if (!ais) return null;
     const who = to && nameOf(to), ai = ais.find((x) => x.name === to), says = wide ? (rest ? 'Change it' : asksFor(own, who)) : first || !who ? 'Change it' : null, noticed = ais.flatMap((x) => x.noticed ?? []);
     return <div className="ask-bar" data-is="idle"><button className="ask-on tap" type="button" aria-label={[asksFor(own, who), ...noticed.map(pinSays), ...(wide && rest ? [lookSays(rest)] : [])].join('. ')} title={who ? `Change it with ${who}` : undefined} onClick={() => onSay()}>
-      {to && <i className="ask-mark" data-hears={ai?.hears ? '' : undefined} data-noticed={noticed.length ? '' : undefined}><Face app={to} /></i>}{says && <span>{says}</span>}{wide && rest && <Looked look={rest} />}</button></div>;
+      {to && <i className="ask-mark" data-hears={ai?.hears ? '' : undefined} data-noticed={noticed.length ? '' : undefined}><Face app={to} /></i>}{says && <span>{says}</span>}{wide && rest && <Looked look={rest} />}</button>
+      {wide && onSpeak && <button className="ask-way tap" type="button" aria-label="Speak" onClick={onSpeak}><Mic /></button>}</div>;
   }
   const way = a && !a.by ? wayOf(a, ais ?? []) : null, app = a?.app ?? a?.told?.app ?? a?.for ?? (a ? undefined : k?.app), was = turns && flip!.was, unseen = was && a?.by && !a.seen;
   const has = a?.state === 'waiting' ? 'asked' : a?.state === 'taken' ? (isQuiet(a) ? 'quiet' : 'on') : undefined, pictured = turns && !unseen && flip!.picture && blank !== flip!.picture;
@@ -93,6 +96,8 @@ export function Pins({ ais, held, onPick }: { ais: readonly Ai[]; held?: string 
   return <div className="pins" ref={box}>{stage && pinsOf(ais, stage).map((p) => (held === undefined || held === p.app) && <button key={p.app} className="pin tap" type="button" style={{ left: p.x, top: p.y }} title={p.words} aria-label={pinSays(p)} tabIndex={held === undefined ? 0 : -1} onClick={() => onPick(p.app, p.words)}><i><Face app={p.app} /></i></button>)}</div>;
 }
 
+/** The most that is said at once. */
+const MOST = 500;
 /** What was begun and not said, by work: closed and opened again, it is there. */
 const drafts = new Map<string, string>();
 
@@ -100,9 +105,9 @@ const drafts = new Map<string, string>();
  * The line, over the work: the AI it goes to, the words, and the way to send them; over it the others, one press to turn to one, and what
  * can be said in one press; an AI is called in the words too, by "@" and its name. Nothing covers the work: it plays on, and a press on it puts the line away.
  */
-export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onPass, onPutAway, onPast, onUndo, onClose }: {
-  page: string; title: string; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; to: string | null; /** Said before, and to be said again. */ words?: string;
-  onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** To what was said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined; /** The change that waits for their word, taken back. */ onUndo?: () => void; onClose: () => void;
+export function AskLine({ page, title, own, on, ais, to, words, hears, speak, onMiss, onTo, onSay, onPass, onPutAway, onUndo, onClose }: {
+  page: string; title: string; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; to: string | null; /** Said before, and to be said again. */ words?: string; /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; onMiss: (why: Miss) => void;
+  onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** The change that waits for their word, taken back. */ onUndo?: () => void; onClose: () => void;
 }): JSX.Element {
   const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [sending, setSending] = useState(false), foot = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), body = useRef<HTMLLabelElement>(null), going = useRef(false);
   // It grows out of the bar, and the bar is what becomes of it.
@@ -135,12 +140,27 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
   const say = async (w: string): Promise<void> => {
     if (!w.trim() || sending) return;
     setSending(true); going.current = true; const ok = await onSay(w.trim(), to); setSending(false); going.current = false;
-    if (ok && w === text) drafts.delete(page);
+    if (ok && drafts.get(page)?.trim() === w.trim()) drafts.delete(page);
   };
+  /** What is being heard now. */
+  const [heard, setHeard] = useState<Words | null>(null), ear = useRef<Hearing | null>(null), level = useRef<HTMLButtonElement>(null);
+  const after = (more: string): string => [text.trim(), more.trim()].filter(Boolean).join(' ').slice(0, MOST);
+  /** Theirs to write on, with what was heard so far. */
+  const write = (): void => { if (!ear.current) return; ear.current.cancel(); ear.current = null; setText(after(whole(heard!))); setHeard(null); };
+  /** They have said it: it goes. */
+  const said = async (): Promise<void> => { const e = ear.current; if (!e) return; ear.current = null; setSending(true); const w = after(await e.stop()); setText(w); setHeard(null); setSending(false); void say(w); };
+  const now = useRef({ write, said }); now.current = { write, said };
+  const hear = (): void => {
+    if (ear.current) return;
+    // The keys go: the work is in sight while they speak.
+    field.current?.blur(); setHeard({ said: '', soon: '' });
+    ear.current = listen({ onWords: setHeard, onLevel: (v) => level.current?.style.setProperty('--level', String(v)), onRest: () => void now.current.said(), onEnd: () => now.current.write(), onMiss: (why) => { now.current.write(); onMiss(why); } });
+  };
+  useEffect(() => { if (speak && hears) hear(); return () => ear.current?.cancel(); }, []);
   const pass = passTo(on, to), ai = ais.find((a) => a.name === to), noticed = ai?.noticed, chips = offers(on, ai, text.trim()), who = to && nameOf(to);
   return <div className="saying" role="dialog" aria-label={`Change ${title}`}>
     <button className="saying-out" type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} />
-    <form ref={foot} onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[0]!.name, called.rest); else void say(text); }}>
+    <form ref={foot} data-hearing={heard ? '' : undefined} onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[0]!.name, called.rest); else void say(text); }}>
       {called ? <div className="saying-more" role="group" aria-label="Your AIs">{called.ais.map((a) => <button key={a.name} className="saying-chip saying-ai tap" type="button" aria-label={calls(a)} onMouseDown={(e) => e.preventDefault()} onClick={() => turnTo(a.name, called.rest)}><span><Face app={a.name} />{nameOf(a.name)}</span></button>)}</div>
         : (ais.length > 1 || pass || onUndo || noticed || chips.length > 0) && <div className="saying-more">
         {ais.filter((a) => a.name !== to).map((a) => <One key={a.name} a={a} onPick={() => { onTo(a.name); field.current?.focus({ preventScroll: true }); }} />)}
@@ -151,9 +171,11 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
       </div>}
       <div className="saying-line">
         <button className="saying-close tap" type="button" aria-label="Back to the work" onClick={onClose}><i><Close /></i></button>
-        <label ref={body}>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={500} onChange={(e) => { const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
-          {text.trim() ? <button key="send" className="tap" type="submit" aria-label="Send" disabled={sending} onMouseDown={(e) => e.preventDefault()}><i><Up /></i></button>
-            : onPast && <button key="past" className="tap" type="button" aria-label="What was said before" onClick={onPast}><Past /></button>}</label>
+        <label ref={body}>{to && <Face key={to} app={to} />}<input ref={field} value={text} maxLength={MOST} onFocus={write} onChange={(e) => { const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} placeholder={asksFor(own, who)} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${who ? `, to ${who}` : ''}`} enterKeyHint="send" autoComplete="off" />
+          {heard && <p>{after(whole(heard)) ? <>{after(heard.said)} <span>{heard.soon}</span></> : 'Listening'}</p>}
+          {heard ? <button key="ear" ref={level} className="tap" type="button" data-rests={heard.said && !heard.soon ? '' : undefined} aria-label={whole(heard) ? 'Send' : 'Stop listening'} disabled={sending} onClick={() => { if (whole(heard)) void said(); else write(); }}><i>{whole(heard) ? <Up /> : <Mic />}</i></button>
+            : text.trim() ? <button key="send" className="tap" type="submit" aria-label="Send" disabled={sending} onMouseDown={(e) => e.preventDefault()}><i><Up /></i></button>
+            : hears && <button key="mic" className="tap" type="button" aria-label="Speak" onMouseDown={(e) => e.preventDefault()} onClick={hear}><Mic /></button>}</label>
       </div>
     </form>
   </div>;

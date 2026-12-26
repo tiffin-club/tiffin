@@ -97,7 +97,7 @@ describe('where it is', () => {
     expect(app).toMatch(/others = Boolean\(agents && seated && focus && [^;]*&& !ofMine\);/);
     expect(app).toMatch(/if \(on && d\?\.remix\) setOpens\(id\);/);
     expect(app).toMatch(/mayTalk = withHermes \? ofMine \|\| Boolean\(others && page && \(opens === page\.id \|\| copy\)\) : Boolean\(asks\?\.may\);/);
-    expect(app).toMatch(/if \(agents && seated\) void extras\(\)\.then\(\(x\) => x\.hearingHere\(\)\)\.then\(setHears\);/);
+    expect(app).toMatch(/mayHear = Boolean\(agents \? seated : me\?\.person && focus\); useEffect\(\(\) => \{ if \(mayHear\) void hearingHere\(\)\.then\(setHears\);/);
     expect(app).toMatch(/\{mayTalk && seated && hears && !closed && !paused && <button className="focus-say tap"/);
   });
   it('makes one spin-off for one ask, and says what was said about that one', () => {

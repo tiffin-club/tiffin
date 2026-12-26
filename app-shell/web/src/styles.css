@@ -262,6 +262,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-bar .ask-words:has(.ask-look) span { -webkit-line-clamp: 1; }
 .ask-look { flex: none; display: flex; gap: 8px; }
 .ask-on > .ask-look { margin-left: auto; padding-right: 8px; }
+.ask-bar .ask-on:has(+ [aria-label='Speak']) { padding-right: 0; }
+.ask-bar .ask-on:has(+ [aria-label='Speak']) > .ask-look { gap: 4px; padding-right: 4px; }
 .ask-look > i { position: relative; display: grid; }
 .ask-look svg { width: 16px; height: 16px; stroke-width: 1.75; fill: currentColor; fill-opacity: .92; transition: opacity 180ms var(--ease); }
 .ask-look [data-has='unchecked'] svg { fill-opacity: 0; stroke-dasharray: 2.4 2.8; opacity: .6; }
@@ -347,6 +349,20 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-line label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .saying-line label button i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--t1); color: var(--on-t1); }
 .saying-line label button:disabled { opacity: .4; }
+.saying-line label > button > svg { width: 20px; height: 20px; }
+/* Heard: the words stand in the field as they come, the ones still to settle fainter, as many lines as they take. The disc breathes with
+   the voice; once they have gone quiet a ring closes on it, and as it is closed the words go. */
+.saying form[data-hearing] .saying-line { align-items: flex-end; }
+.saying form[data-hearing] label { position: relative; height: auto; min-height: 48px; align-items: flex-end; }
+.saying form[data-hearing] label > .ask-face { margin-bottom: 8px; }
+.saying form[data-hearing] input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.saying-line label > p { flex: 1; min-width: 0; margin: 0; padding: 12px 0 12px 4px; font-size: var(--fs-4); line-height: 24px; overflow-wrap: anywhere; pointer-events: none; }
+.saying-line label > p > span { color: var(--t2); }
+.saying form[data-hearing] label button { --level: 0; position: relative; isolation: isolate; margin-bottom: 2px; }
+.saying form[data-hearing] label button::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-full); background: var(--t1); opacity: .24; transform: scale(calc(1 + .4 * var(--level))); transition: transform 120ms var(--ease); }
+.saying form[data-hearing] label button[data-rests]::after { content: ''; position: absolute; inset: 4px; border-radius: var(--r-full); box-shadow: 0 0 0 2px var(--t1); animation: closes-on 1200ms linear both; }
+@keyframes closes-on { from { transform: scale(1.5); opacity: 0; } 20% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .saying form[data-hearing] label button::before { transition: none; } .saying form[data-hearing] label button[data-rests]::after { animation: none; } }
 /* One body (onebody.ts): the field begins as the bar it came of and ends as the bar it becomes. Its right end is a pill of its own that
    travels; its place, the ✕ and the mark are the same in both. */
 @supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .144, .408, .653, .829, .937, .993, 1.015, 1.02, 1.017, 1.011, 1.007, 1.003, 1.001, 1); } }

@@ -1,5 +1,5 @@
 /*
- * Hearing what the person says over a page (StageTalk.tsx, hermes.tiffin.club alone). The words are made by ElevenLabs Scribe,
+ * Hearing what the person says over a page (AskLine.tsx, and StageTalk.tsx where the place has agents). The words are made by ElevenLabs Scribe,
  * never by the browser's own speech recognition: the worker gives a token for one hearing (src/hear/hear.ts), and the
  * microphone's sound goes to Scribe's socket as 16 kHz 16-bit samples, as it comes. The microphone, the token and the socket
  * start side by side; sound taken before the socket is open waits in order and goes first.

@@ -3,7 +3,7 @@ import { api, type HermesLine, type HermesView, type PageChange, type PageInfo, 
 import { Brolly } from './Brolly.js';
 import { doingOf, hasGoneQuiet } from './hermes.js';
 import { HermesMark } from './HermesMark.js';
-import { hearingHere, listen, missSaid, whole, type Hearing, type Words } from './hearing.js';
+import { listen, missSaid, whole, type Hearing, type Words } from './hearing.js';
 import { Close, Mic, Up } from './icons.js';
 import { ago, sayOf } from './living.js';
 import { nameOf } from './madeby.js';
@@ -43,7 +43,6 @@ export function waitFor({ page: { id }, top, cursor }: Asked, came: (what: { cha
   void ask();
   return () => { on = false; clearTimeout(t); };
 }
-export { hearingHere };
 const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin' || by === 'pipe' || by === 'worker' ? 'tiffin' : nameOf(by.replace(/^app:/, '')));
 
 /*
