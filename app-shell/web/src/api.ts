@@ -259,7 +259,9 @@ export const api = {
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
   /** What was said to the page on stage (src/ask/asks.ts), and whether something may be; an ask kept, let go, or seen. */
   asksOn: async (page: string, key: string | null): Promise<AsksOn | null> => { const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? await r.json().catch(() => null) as AsksOn | null : null; },
-  ask: (page: string, words: string, key: string | null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words }).catch(() => ({ error: 'OFFLINE' })),
+  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  /** What no AI is on, said to this one instead. */
+  askTo: (id: string, to: string): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/to`, { to }).catch(() => ({ error: 'OFFLINE' })),
   /** What the person says of a change of their page that waits for them (src/page/confirm.ts); null where it did not go through. */
   change: (page: string, change: string, to: 'keep' | 'undo' | 'back'): Promise<{ kept?: boolean } | null> => post<{ ok?: true; kept?: boolean }>(`/api/pages/${page}/change`, { change, do: to }).then((r) => (r.ok ? r : null), () => null),
   asks: async (): Promise<{ asks: Told[]; shown: Sent[] } | null> => { const r = await fetch('/api/asks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { asks: Told[]; shown: Sent[] } : null; },

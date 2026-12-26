@@ -14,7 +14,7 @@ export interface Ask { id: string; page: string; as: string; words: string; at: 
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
 /** A change of their own page that they alone see until they keep it, whoever sent it (src/page/confirm.ts): its name, what it says, whose it is, and what it is seen against. */
 export interface Kept { change: string; said?: string; app?: string; before: number | string; ready: boolean }
-export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept }
+export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept; /** Of their own page: the AIs it has been in the hands of, each from the version it took it over at, and what tiffin's last look found of it, by code. */ hands?: { v: number; app: string }[]; fixes?: string[] }
 export type Told = Ask & { title: string; color: string; cover?: string };
 /** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
 export type Sent = Told & { of: string };

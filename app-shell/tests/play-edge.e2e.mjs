@@ -23,9 +23,9 @@ try {
   const wait = (ms) => app.waitForTimeout(ms);
   const attr = (k) => app.evaluate((k) => document.querySelector('.app').hasAttribute(k), k);
   /** What of the app's shows over the page now, and what of it takes a press. */
-  const marks = () => app.evaluate(() => ['.focus-exit', '.focus-more', '.focus-pause', '.focus-ask', '.focus-say', '.rail', '.place'].flatMap((q) => {
+  const marks = () => app.evaluate(() => ['.focus-exit', '.focus-more', '.focus-pause', '.focus-ask > *', '.focus-say', '.rail', '.place'].flatMap((q) => {
     const e = document.querySelector(q); if (!e) return [];
-    const c = getComputedStyle(e), r = e.getBoundingClientRect(), on = c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > .05;
+    const c = getComputedStyle(e), r = e.getBoundingClientRect(), on = r.width > 0 && c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > .05;
     return on ? [{ q, x: r.x, y: r.y, w: r.width, h: r.height, live: c.pointerEvents !== 'none' }] : [];
   }));
   const frame = async () => { for (const f of app.frames()) if (/\/play\/pg_/.test(f.url()) && await f.evaluate(() => Boolean(document.getElementById('ring'))).catch(() => false)) return f; throw new Error('no page on the stage'); };
@@ -62,9 +62,9 @@ try {
     // Called: the rail and the work's place, from the top edge, on the screen and off each other; then a press on the stick is the game's at once.
     const [, more] = await marks(); await tap(more.x + 22, more.y + 22); await wait(600);
     const up = await marks(), rail = up.find((m) => m.q === '.rail'), place = up.find((m) => m.q === '.place');
-    check(rail?.live && place?.live && up.some((m) => m.q === '.focus-pause') && !up.some((m) => m.q === '.focus-ask'), `${at}: ⋯ brings the rail, the pause and the work's place`);
+    check(rail?.live && place?.live && up.some((m) => m.q === '.focus-pause') && !up.some((m) => m.q === '.focus-ask > *'), `${at}: ⋯ brings the rail, the pause and the work's place`);
     for (const m of up) { if (m.x < 0 || m.y < 0 || m.x + m.w > w + .5 || m.y + m.h > h + .5) throw new Error(`${at}: ${m.q} is off the screen ${JSON.stringify(m)}`); for (const o of up) if (o !== m && hits(m, o)) throw new Error(`${at}: ${m.q} ${JSON.stringify(m)} lies on ${o.q} ${JSON.stringify(o)}`); }
-    check(await ana.says() === 'Change it', `${at}: what may be said to the work is the place's last row`); await ana.shot(`${at}-3-called`.replaceAll(' ', '-'));
+    check((await ana.row())?.length > 0, `${at}: what may be said to the work is the place's last row`); await ana.shot(`${at}-3-called`.replaceAll(' ', '-'));
     if (h > w) { for (const m of up) if (hits(m, ring) || hits(m, (await own())['#down'])) throw new Error(`${at}: called, ${m.q} lies on the stick or the button`); }
     const n = (await presses()).length; await tap(...stick); await wait(400);
     check((await presses()).length === n + 1 && (await marks()).length === 0 && await attr('data-focus'), `${at}: a press on the stick is the game's, and they go`);
@@ -76,7 +76,7 @@ try {
   for (const [w, h] of [[412, 830], [390, 844]]) {
     await open('quiet', w, h); await wait(3000);
     const ms = await clear(`${w}x${h} untold`);
-    check(ms.some((m) => m.q === '.focus-exit') && ms.some((m) => m.q === '.focus-ask'), `${w}x${h} untold: the foot stands clear of a stick with no words`); await ana.shot(`${w}x${h}-untold`);
+    check(ms.some((m) => m.q === '.focus-exit') && ms.some((m) => m.q === '.focus-ask > *'), `${w}x${h} untold: the foot stands clear of a stick with no words`); await ana.shot(`${w}x${h}-untold`);
     said.push(`${w}x${h} untold: ✕ y ${Math.round(ms[0].y)}`);
   }
   check(!ana.errors.length, 'nothing thrown ' + ana.errors.slice(0, 2));

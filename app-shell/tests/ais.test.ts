@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { aiFor, aisOf, fixesOf, handAt, passTo, rowOf, turnOf, wayOf, type App } from '../web/src/ais.js';
+import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
+
+/* The AIs at the foot of a work that plays (web/src/ais.ts): each state is one tiffin knows, and the one thing said over them. */
+const T = 1_000_000_000, ask = (x: Partial<Ask> = {}): Ask => ({ id: 'ak_000000000001', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: T, state: 'waiting', ...x });
+const on = (x: Partial<AsksOn> = {}): AsksOn => ({ may: true, mine: [], beside: [], shown: [], ...x });
+const APPS: App[] = [{ name: 'Aside', live: true, at: 30 }, { name: 'ChatGPT', live: true, hears: 'on', at: 10 }, { name: 'Claude Code', live: true, at: 20 }, { name: 'Claude', live: true, hears: 'can', at: 5 }];
+
+describe('who is at the foot of the work', () => {
+  it('is each AI they have connected that may change a page, by the name it connected with, always in one order', () => {
+    const more: App[] = [...APPS, { name: 'Google', live: true }, { name: 'Grok', live: false }, { name: 'Reader', live: true, may: ['tiffins'] }];
+    expect(aisOf(more, null).map((a) => a.name)).toEqual(['Claude', 'Claude Code', 'ChatGPT', 'Aside']);
+    expect(aisOf([...more].reverse(), null).map((a) => a.name)).toEqual(['Claude', 'Claude Code', 'ChatGPT', 'Aside']);
+  });
+  it('says one hears them only where what they say reaches it by itself', () => {
+    expect(aisOf(APPS, null).map((a) => a.hears)).toEqual([false, false, true, false]);
+  });
+  it('says one was asked till it takes it, that it is on it till it goes quiet, and nothing of what is over', () => {
+    const has = (a: Partial<Ask>, now = T + 1000) => aisOf(APPS, on({ mine: [ask(a)] }), now).filter((x) => x.has).map((x) => [x.name, x.has]);
+    expect(has({ for: 'Claude' })).toEqual([['Claude', 'asked']]);
+    expect(has({ told: { app: 'ChatGPT', at: T } })).toEqual([['ChatGPT', 'asked']]);
+    expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T })).toEqual([['Claude Code', 'on']]);
+    expect(has({ state: 'taken', app: 'Claude Code', taken: T, heard: T }, T + QUIET_MS + 1000)).toEqual([]);
+    expect(has({ state: 'done', app: 'Claude' })).toEqual([]);
+  });
+  it('is the ones there is room for, with whom the words go to and those at it among them', () => {
+    const ais = aisOf(APPS, on({ mine: [ask({ state: 'taken', app: 'Aside', taken: T, heard: T })] }), T);
+    expect(rowOf(ais, 4, 'ChatGPT')).toEqual({ row: ais, more: 0 });
+    const r = rowOf(ais, 3, 'ChatGPT'); expect([r.row.map((a) => a.name), r.more]).toEqual([['ChatGPT', 'Aside'], 2]);
+  });
+});
+
+describe('whom the next words go to', () => {
+  const ais = aisOf(APPS, null), hands = [{ v: 1, app: 'Aside' }, { v: 3, app: 'ChatGPT' }];
+  it('is the AI the page is in the hands of, and where that one is not here the one that called last', () => {
+    expect(aiFor(ais, APPS, on({ hands }))).toBe('ChatGPT');
+    expect(aiFor(ais, APPS, on({ hands: [{ v: 1, app: 'Grok' }] }))).toBe('Aside');
+    expect(aiFor(ais, APPS, on())).toBe('Aside'); expect(aiFor([], [], on())).toBeNull();
+  });
+  it('and what no AI is on can be given to another', () => {
+    const waits = ask({ for: 'Claude' }), busy = ask({ id: 'b', state: 'taken', app: 'Claude', taken: T, heard: T });
+    expect(passTo(on({ mine: [waits] }), 'ChatGPT', T)).toBe(waits); expect(passTo(on({ mine: [waits] }), 'Claude', T)).toBeNull();
+    expect(passTo(on({ mine: [busy] }), 'ChatGPT', T + 1000)).toBeNull(); expect(passTo(on({ mine: [busy] }), 'ChatGPT', T + QUIET_MS + 1000)).toBe(busy);
+    expect(passTo(on({ mine: [ask({ told: { app: 'ChatGPT', at: T } })] }), 'Claude', T + 1000)).toBeNull();
+  });
+  it('names what was the page before by the AI that had put it up', () => {
+    expect([1, 2, 3, 9].map((v) => handAt(on({ hands }), v))).toEqual(['Aside', 'Aside', 'ChatGPT', 'ChatGPT']);
+    expect(handAt(on({ hands }), 'abc')).toBeNull(); expect(handAt(on(), 1)).toBeNull();
+  });
+});
+
+describe('what can be said in one press', () => {
+  it('is what a look found of the page, three at most, and never twice; of a page nothing was found of, nothing', () => {
+    expect(fixesOf(on())).toEqual([]); expect(fixesOf(on({ fixes: ['NEW_CODE'] }))).toEqual([]);
+    const f = fixesOf(on({ fixes: ['POSTER', 'TEXT_WALL', 'LEANS_LEFT', 'WORD_BROKEN'] })); expect(f).toHaveLength(3);
+    expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion' })] }))).toEqual([]);
+    expect(fixesOf(on({ fixes: ['POSTER'], mine: [ask({ words: 'Give it a picture, and motion', state: 'done' })] }))).toHaveLength(1);
+  });
+  it('is the way to the AI that waits to be opened, and none where the words reach it by themselves', () => {
+    const ais = aisOf(APPS, null);
+    expect(wayOf(ask({ for: 'Claude' }), ais, T)).toMatchObject({ name: 'Claude', open: expect.stringMatching(/^https:\/\/claude\.ai\/new\?q=/) });
+    expect(wayOf(ask({ for: 'Aside' }), ais, T)).toMatchObject({ name: 'Aside', open: null, copy: expect.stringMatching(/^Take ask/) });
+    expect(wayOf(ask({ for: 'ChatGPT' }), ais, T + 1000)).toBeNull(); expect(wayOf(ask({ for: 'ChatGPT', told: { app: 'ChatGPT', at: T } }), ais, T + 1000)).toBeNull();
+    // It did not take it after all.
+    expect(wayOf(ask({ for: 'ChatGPT', told: { app: 'ChatGPT', at: T } }), ais, T + TOLD_MS)?.name).toBe('ChatGPT');
+    expect(wayOf(ask({ state: 'taken', app: 'Claude', taken: T, heard: T }), ais, T + 1000)).toBeNull(); expect(wayOf(null, ais, T)).toBeNull(); expect(wayOf(ask(), [], T)).toBeNull();
+  });
+});
+
+describe('the one thing said over them', () => {
+  const held: Kept = { change: 'n1', said: 'Calmer', app: 'Claude', before: 2, ready: true }, none = new Set<string>();
+  it('is the ask that moved last; two at once, the other shows on its mark', () => {
+    const a = ask({ id: 'a', state: 'taken', app: 'Claude', taken: T, heard: T }), b = ask({ id: 'b', state: 'taken', app: 'ChatGPT', taken: T + 5, heard: T + 5 }), o = on({ mine: [a, b] });
+    expect(turnOf(o, none, null)).toMatchObject({ is: 'taken', ask: b }); expect(aisOf(APPS, o, T + 9).filter((x) => x.has).map((x) => x.name)).toEqual(['Claude', 'ChatGPT']);
+  });
+  it('is a change that waits for their word before what is over, and an ask under way before that', () => {
+    const over = ask({ state: 'done', ended: T, made: { page: 'pg_1', version: 3 } }), open = ask({ id: 'c', at: T + 9 });
+    expect(turnOf(on({ held, mine: [over] }), none, { of: 'n1', was: false })).toMatchObject({ is: 'held', ask: null, held, turns: true });
+    expect(turnOf(on({ held, mine: [over, open] }), none, null)).toMatchObject({ is: 'waiting', ask: open, held });
+  });
+  it('turns to what was only of what it speaks of, and offers to show what came once', () => {
+    const came = ask({ state: 'done', ended: T, made: { page: 'pg_2', version: 1 }, to: { name: 'Ben' } }), o = on({ mine: [came] });
+    expect(turnOf(o, none, { of: came.id, was: false })).toMatchObject({ turns: true, shows: true });
+    expect(turnOf(o, none, { of: came.id, was: true })).toMatchObject({ turns: true, shows: false }); expect(turnOf(o, none, { of: 'other', was: false })).toMatchObject({ turns: false, shows: false });
+    expect(turnOf(on({ mine: [{ ...came, to: { name: 'Ben', shown: T } }] }), none, { of: came.id, was: false }).shows).toBe(false);
+  });
+  it('is who else is at the work where there is nothing of theirs, and nothing where there is nobody', () => {
+    expect(turnOf(on({ beside: [{ name: 'Ana', picture: '', app: 'Claude', since: T, maker: 0 }] }), none, null).is).toBe('beside'); expect(turnOf(on(), none, null).is).toBe('idle');
+  });
+});

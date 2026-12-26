@@ -43,8 +43,11 @@ import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js'
 import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
-import { AskList, AskSay, AskTalk, Waiting, type Flip } from './AskTalk.js';
-import { allOf, cameOf, handsOf, heldAsk, holdAsk, lineOf as askLine, nowOf, type Ask, type Kept, type Told } from './asking.js';
+import { aiFor, aisOf, handAt, turnOf } from './ais.js';
+import { AiRow, AskLine, AskSay, type Flip } from './AskLine.js';
+import { AskList, AskTalk, Waiting } from './AskTalk.js';
+import { nameOf } from './madeby.js';
+import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, type Ask, type Kept, type Told } from './asking.js';
 import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
@@ -85,6 +88,8 @@ export const CHROME_FOR = 3000;
 export const HANDS_OFF = 2000;
 /** Someone new is told what tiffin is once (`greets`). */
 const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
+/** They have said something to a work, on this device. */
+const SPOKE = 'tiffin.spoke';
 /** A page that never says it drew holds them no longer than this. */
 const CHROME_WAIT = 15_000;
 /** How long Share stands as a check once the link went (P1-3). */
@@ -747,8 +752,12 @@ export function App(): JSX.Element {
   useEffect(() => { if (agents && seated) void extras().then((x) => x.hearingHere()).then(setHears); }, [agents, seated]);
   const talking = over && curtain === 'open', talkNow = useRef(false); talkNow.current = talking;
   const talkOver = (speak = false): void => { hear.current = speak; setOver(true); setCurtain('open'); };
-  /** Opened on what is said to the work; to say something, with the line taking the keys at once (iOS gives them to the press itself). */
-  const askOver = (say = true): void => { flushSync(() => { setOver(true); setCurtain('open'); }); if (say) document.querySelector<HTMLInputElement>('.st-ask input')?.focus({ preventScroll: true }); };
+  /** The line over the work on stage (AskLine.tsx), and the AI they chose for it: it takes the keys at once (iOS gives them to the press itself). `words`: said before, to be said again. */
+  const [saying, setSaying] = useState<{ to: string | null; words?: string } | null>(null);
+  const askOver = (to: string | null = null, words?: string): void => { flushSync(() => { setOver(false); setCurtain('closed'); setChrome(false); setSaying({ to, ...(words ? { words } : {}) }); }); document.querySelector<HTMLInputElement>('.saying input')?.focus({ preventScroll: true }); };
+  const unsay = useCallback(() => setSaying(null), []);
+  /** They have said something to a work once: from then on the marks of their AIs say enough. */
+  const [spoke, setSpoke] = useState(() => localStorage.getItem(SPOKE) === '1');
   /*
    * What is said to the page on stage (CONTEXT.md Ask), wherever Hermes is not at hand to be spoken to itself: kept by tiffin, taken by
    * an AI of theirs, and what comes of it comes in here. Their own page changes in place. Of someone else's work it is a page of their
@@ -789,14 +798,15 @@ export function App(): JSX.Element {
   }, [asks, askPage?.id]);
   /** Nothing of it waits for them any more: Mine says so, and what plays plays on (its lists asked for again would load it anew). */
   const settled = (id: string): void => { setMine((a) => a.map((p) => (p.id === id && p.yours ? { ...p, yours: undefined } : p))); void mineTiffins().then(setCovers); };
-  /** Their yes: it takes the page's place for everyone, now or once its look is in. */
-  const keep = async (k: Kept): Promise<void> => {
-    if (!askPage) return;
+  /** Their yes: it takes the page's place for everyone, now or once its look is in. Whether that is now. */
+  const keep = async (k: Kept): Promise<boolean> => {
+    if (!askPage) return false;
     const id = askPage.id, r = await api.change(id, k.change, 'keep');
     await asksAgain();
-    if (!r) { notify({ title: 'That did not go through' }); return; }
+    if (!r) { notify({ title: 'That did not go through' }); return false; }
     setUndone(null); settled(id);
     if (!r.kept) notify({ title: 'Kept', line: 'It goes up once its check passes' });
+    return Boolean(r.kept);
   };
   /** The page as it was before a change that waits for their word, for them too; or that change again. */
   const undo = async (k: Kept, again: boolean): Promise<void> => {
@@ -808,15 +818,19 @@ export function App(): JSX.Element {
   };
   const askFlip = ((): Flip | null => {
     const a = cameLast, id = askPage?.id; if (!id) return null;
-    if (unkept) { const was = earlier === unkept.change; return { of: unkept.change, was, go: () => { setEarlier(was ? null : unkept.change); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : unkept.before); } }; }
+    /** The page as it was at a version, by its picture, and whose it was. */
+    const at = (v: number | string | undefined): Pick<Flip, 'picture' | 'hand'> => (typeof v === 'number' ? { picture: `/api/pages/${id}/versions/${v}/picture`, hand: handAt(asks, v) } : {});
+    if (unkept) { const was = earlier === unkept.change; return { of: unkept.change, was, ...at(unkept.before), go: () => { setEarlier(was ? null : unkept.change); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : unkept.before); } }; }
     if (!a) return null;
-    if (a.made!.page !== id) return { of: a.id, was: true, go: () => turnTo(a.made!.page, 1) };
-    if (a.page !== id) return prior?.of === a.id && prior.page ? { of: a.id, was: false, go: () => turnTo(a.as, -1, prior.page) } : null;
+    if (a.made!.page !== id) return { of: a.id, was: true, ...(askPage.cover ? { picture: askPage.cover } : {}), go: () => turnTo(a.made!.page, 1) };
+    if (a.page !== id) return prior?.of === a.id && prior.page ? { of: a.id, was: false, ...(prior.page.cover ? { picture: prior.page.cover } : {}), go: () => turnTo(a.as, -1, prior.page) } : null;
     const was = earlier === a.id, before = a.made!.before;
-    return !before ? null : { of: a.id, was, go: () => { setEarlier(was ? null : a.id); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : before); } };
+    return !before ? null : { of: a.id, was, ...at(before), go: () => { setEarlier(was ? null : a.id); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : before); } };
   })();
   const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) }));
-  const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending ? 'waits' : ''), ais = useMemo(() => (apps ? handsOf(apps).map((h) => h.name) : []), [apps]);
+  const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending ? 'waits' : askPage && !withHermes ? 'stage' : ''), names = useMemo(() => (apps ? handsOf(apps).map((h) => h.name) : []), [apps]);
+  /** Their AIs at the foot of the work, once read, and whom the next words go to. */
+  const ais = !me?.person ? [] : apps && aisOf(apps, asks), aiNow = saying?.to && ais?.some((x) => x.name === saying.to) ? saying.to : ais && apps ? aiFor(ais, apps, asks) : null;
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
   useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
@@ -837,7 +851,7 @@ export function App(): JSX.Element {
     const [was, came] = await Promise.all([api.lone(a.as, key), a.made && a.made.page !== a.as ? api.lone(a.made.page) : null]);
     const line = [was?.page, came?.page].filter((p) => p !== undefined), on = came?.page ?? was?.page;
     if (!on) { notify({ title: 'That page is not there now' }); return; }
-    setProfile(false); setFocused({ line, id: on.id, mine: true }); setOver(true); setCurtain(a.state === 'done' ? 'closed' : 'open');
+    setProfile(false); setFocused({ line, id: on.id, mine: true }); setOver(true); setCurtain('closed');
   };
   const spreadOut = (p: PageInfo, from?: DOMRect, asked = lineSoon(p.id)): void => void asked.then((line) => { if (line) setSpread({ page: p.id, line, from }); else notify({ title: 'That did not go through' }); });
   /** The versions of a work of theirs, asked for now: one may just have come. */
@@ -859,12 +873,15 @@ export function App(): JSX.Element {
     if (id === page?.id) { say(page); return; }
     void api.lone(id).then((r) => { if (r) say(r.page); else notify({ title: 'That page is not there now' }); });
   };
-  const sayTo = async (words: string): Promise<boolean> => {
+  /** It went: the line is put away, and how it stands is said over the row. */
+  const went = async (r: { ask?: Ask; error?: string }, to: string | null): Promise<boolean> => {
+    if (!r.ask) { notify({ title: r.error === 'ASK_LIMIT' ? 'Too many wait already' : r.error === 'NOT_CONNECTED' && to ? `${nameOf(to)} is not connected now` : 'That did not go through' }); return false; }
+    setSaying(null); setSpoke(true); localStorage.setItem(SPOKE, '1'); setNews(null); told.again(); await asksAgain(); return true;
+  };
+  const sayTo = async (words: string, to: string | null): Promise<boolean> => {
     if (!askPage) return false;
-    if (!me?.person) { holdAsk(sessionStorage, { page: askPage.id, key: askKey, words, at: Date.now() }); setOver(false); begin('hello'); return false; }
-    const r = await api.ask(askPage.id, words, askKey);
-    if (!r.ask) { notify({ title: r.error === 'ASK_LIMIT' ? 'Too many wait already' : 'That did not go through' }); return false; }
-    setNews(null); told.again(); await asksAgain(); return true;
+    if (!me?.person) { holdAsk(sessionStorage, { page: askPage.id, key: askKey, words, at: Date.now() }); setSaying(null); begin('hello'); return true; }
+    return went(await api.ask(askPage.id, words, askKey, to), to);
   };
   // Said before they were in: kept now that they are, and the work comes back with it.
   useEffect(() => {
@@ -872,12 +889,19 @@ export function App(): JSX.Element {
     void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); });
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
-  const says = askPage && asks?.may && (!withHermes || unkept) ? <AskSay on={withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }} ais={ais} news={newsOf} flip={askFlip} onOpen={withHermes ? () => talkOver() : askOver} onShow={(a) => void showTo(a, true)} onKeep={(k) => void keep(k)} /> : undefined;
+  const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
+  const spoken = askPage && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
+  const says = spoken ? <>
+    <AskSay on={spoken} ais={withHermes ? null : ais} news={newsOf} flip={askFlip} onOpen={withHermes ? () => talkOver() : talkOf} onAgain={(a) => askOver(null, a.words)} onShow={(a) => void showTo(a, true)} onKeep={keep} onConnect={connectAi} onCopied={copied} />
+    {!withHermes && <AiRow ais={ais} to={aiNow} first={!spoke && !spoken.mine.length} over={turn?.ask && !turn.ask.by && isOpen(turn.ask) ? turn.ask.app ?? turn.ask.told?.app ?? turn.ask.for ?? null : null} onPick={(to) => askOver(to)} />}
+  </> : undefined;
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
   // Over the person's own page, where the place has agents, it comes down to talk with Hermes about that page (StageTalk.tsx): Focus stays, playing.
   useEffect(() => { if ((curtain !== 'closed' && !over) || profile) setFocused(null); }, [curtain, profile, over]);
+  // The line goes with the work it is over.
+  const mute = !askPage || withHermes || Boolean(asks && asksOf === askPage.id && !asks.may); useEffect(() => { if (saying && mute) setSaying(null); }, [saying, mute]);
   useEffect(() => { if (talking && !mayTalk && (withHermes || asks || !askPage)) setCurtain('closed'); }, [talking, mayTalk]);
   useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
   // Down over the home too, the system's back folds it, as Escape does.
@@ -895,7 +919,7 @@ export function App(): JSX.Element {
   const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask) || laidOver;
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask || saying) || laidOver;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -1149,7 +1173,7 @@ export function App(): JSX.Element {
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
-  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !laidOver ? 'off' : undefined} data-called={called ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined}>
+  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !chrome : reeling && !railUp) && !more && !said && !laidOver ? 'off' : undefined} data-called={called ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
@@ -1175,7 +1199,7 @@ export function App(): JSX.Element {
           <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || spread !== null || Boolean(profile)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || laidOver || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
-            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} game={game} onHand={inHand} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
+            onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onTap={(touch) => { setBegun(playing.current); setCalled(true); setChrome((on) => !(touch && on)); }} onAway={() => { playing.current = page.id; setChrome(false); }} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
         </div>}
         {closed && <Shut why={closed} onLounge={toLounge} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -1215,15 +1239,16 @@ export function App(): JSX.Element {
       {/* What may be said to the work, and how that stands: here while its place is away, which says it otherwise (Place.tsx). */}
       {says && !paused && !talking && <div className="focus-ask">{says}</div>}
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}
-      <button className="focus-more tap" type="button" aria-label="Show actions" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => { setCalled(true); setChrome(true); }}><i><Ellipsis /></i></button>
+      <button className="focus-more tap" type="button" aria-label="Show actions" data-on={focus && page && !closed ? '' : undefined} data-news={game && turn && turn.is !== 'idle' ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={() => { setCalled(true); setChrome(true); }}><i><Ellipsis /></i></button>
       {paused && page && <Pause title={titleParts(page.title).name} under={Boolean(camera && lensNow)} onCamera={lensNow ? () => setCamera('held') : undefined} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); turner.current?.again(); }} onLeave={() => setFocused(null)} />}
       {paused && camera && lensNow && <Camera lens={lensNow} look={(eye) => turner.current?.look(eye)} running={camera === 'going'} onRun={(on) => setCamera(on ? 'going' : 'held')} onBack={() => setCamera(null)} />}
     </div>
     {stage === 'pushed' && <button className="curtain-back" type="button" aria-label="Back to the page" data-sound="none" style={{ top: bottom }} onClick={() => setCurtain('closed')} />}
-    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} apps={apps} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} undone={undone?.page === page.id ? undone.change : null} onSay={sayTo} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
+    <Curtain ko={ko} first={firstVisit && !over} docked={panel > 0} state={curtain} steps={over && page ? { over: { lines: [], body: !withHermes ? <AskTalk key={(asks && allOf(asks)[0]?.as) ?? page.id} onShow={(a, on) => void showTo(a, on)} onTurn={(a) => { setCurtain('closed'); turnTo(a.made!.page, 1); }} onHide={(a) => void api.hideAsk(a.id).then(() => { told.again(); return asksAgain(); })} title={page.title} own={mine.some((p) => p.id === page.id && !p.kept)} on={asks} apps={apps} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} undone={undone?.page === page.id ? undone.change : null} onSay={(words) => askOver(null, words)} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })}
         onBack={cameLast?.made!.version && cameLast.page === page.id ? async (a, again) => { const at = await api.bringBack(page.id, { version: a.made!.version! - (again ? 0 : 1) }); if (at === null) { notify({ title: 'That did not go through' }); return false; } freshOn(page.id, at); return true; } : undefined}
-        onConnect={() => { setOver(false); begin('home'); }} onCopied={(app) => notify({ title: `Copied. Paste it in ${app}` })} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} waiting={ofMine && <Waiting k={unkept ?? undefined} gone={undone?.page === page.id && undone.change.change !== unkept?.change ? undone.change : null} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} />} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
-        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={ais} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+        onConnect={connectAi} onCopied={copied} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} waiting={ofMine && <Waiting k={unkept ?? undefined} gone={undone?.page === page.id && undone.change.change !== unkept?.change ? undone.change : null} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} />} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
+        onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={names} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
+    {saying && askPage && !mute && <AskLine page={askPage.id} title={askPage.title} own={mine.some((p) => p.id === askPage.id && !p.kept)} on={asks} ais={ais ?? []} to={aiNow} words={saying.words} onTo={(to) => setSaying({ to })} onSay={sayTo} onPass={async (a, to) => went(await api.askTo(a.id, to), to)} {...(asks && (asks.held || allOf(asks).length) ? { onPast: talkOf } : {})} onClose={unsay} />}
     {said && page && <Comments page={page} me={asMe} onClose={() => setSaid(false)} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); begin('hello'); }} />}
     {beside && about && <Comments key={about.id} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => begin('hello')} />}
     {maker && <Maker page={maker} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}

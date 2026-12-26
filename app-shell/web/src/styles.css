@@ -218,50 +218,123 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-say { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 44px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease); }
 .app[data-chrome='off'] .focus-say:not(:focus-visible) { opacity: var(--faint-mark); }
 .app:has(.focus-say) { --mic: 44px; }
-:is(.focus-more, .focus-ask) { margin-left: var(--mic, 0px); }
+.focus-more { margin-left: var(--mic, 0px); }
 :is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
 :is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
 :root[data-light-page] :is(.focus-more, .focus-say) i { color: #1c1c1e; }
 /*
- * What may be said to the work, and how that stands (AskTalk.tsx): in words, beside the ✕ and the ⋯. While the work's place is up it
- * is the place's last row instead, for the two stand on one spot; on a wide screen there is room for both, and it never moves.
+ * The AIs a person has connected, at the foot of the work (AskLine.tsx): their row beside the ✕ and the ⋯, and over it, from the screen's
+ * edge, the one thing said of what they asked. While the work's place is up both are its last rows instead, for the two stand on one spot;
+ * on a wide screen there is room for both, and they never move. The box takes no touch: what is between its parts is the page's.
  */
-.focus-ask { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 94px); translate: 0 calc(-1 * var(--foot-up, 0px)); max-width: calc(100% - max(12px, calc(env(safe-area-inset-left) + 4px)) - 110px - var(--mic, 0px)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
-.app[data-chrome='off'] .focus-ask, .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-ask { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
-.app[data-chrome='off'] .focus-ask:has([data-is='idle']):not(:has(:focus-visible)) { opacity: var(--faint-mark); }
-.ask-say { display: flex; flex-wrap: wrap; min-width: 0; }
-.ask-say button { position: relative; isolation: isolate; min-width: 44px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: var(--fs-2); line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .92); touch-action: manipulation; }
-/* What is said keeps room to be read: where the presses beside it leave less, they stand under it, together. */
-.ask-say > button { flex: 1 1 168px; min-width: 0; max-width: max-content; }
-.ask-ways { flex: none; max-width: 100%; display: flex; }
-.ask-ways button { justify-content: center; }
-.ask-say span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ask-say :is(.ask-face, img) { flex: none; margin-left: -4px; }
-.focus-ask :is(.ask-say, .ask-ways) { gap: 4px; }
-.focus-ask .ask-say button::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
-:root[data-light-page] .focus-ask .ask-say button { color: #1c1c1e; }
+.focus-ask { --in: max(12px, calc(env(safe-area-inset-left) + 4px)); --beside: 92px; position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: var(--in); right: max(12px, calc(env(safe-area-inset-right) + 4px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; translate: 0 calc(-1 * var(--foot-up, 0px)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-ask > * { pointer-events: auto; }
+:is(:root:has(.more-menu), .app:has(.pause), .scene[data-under]) .focus-ask > * { pointer-events: none; }
+.focus-ask .ais, .focus-ask .ask-say:last-child { margin-left: calc(var(--beside) + var(--mic, 0px)); }
+.app[data-chrome='off'] .focus-ask, .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-ask { opacity: 1; visibility: visible; transition-delay: 240ms, 0s; }
+.app[data-chrome='off'] .focus-ask .ais:not(:hover, :focus-within) { opacity: var(--faint-mark); }
+/* What is said: on a ground of its own, dark enough for its words over any page, as the work's place is. */
+.ask-say { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; color: #fff; font-size: var(--fs-2); line-height: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.focus-ask .ask-say { min-height: 48px; border-radius: var(--r-l); background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); translate: 0 calc(-1 * var(--turn-up, 0px)); animation: turn-in 240ms var(--ease) backwards; }
+@keyframes turn-in { from { opacity: 0; transform: translateY(12px); } }
+.ask-say :is(button, a, p) { position: relative; isolation: isolate; min-width: 44px; min-height: 44px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: inherit; text-align: left; text-decoration: none; touch-action: manipulation; }
+/* The words keep a width they can be read in, and the ways to go from them stand under them where there is not that much. */
+.ask-say > button:not(.ask-was) { flex: 1 1 88px; min-width: 88px; }
+.ask-say:has(.ask-ways > * + *) > button:not(.ask-was) { flex-basis: 152px; min-width: 152px; }
+.ask-say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.ask-ways { flex: none; max-width: 100%; margin-left: auto; display: flex; }
+.ask-ways:empty { display: none; }
+.ask-ways :is(button, a) { justify-content: center; white-space: nowrap; }
+.ask-ways svg { width: 18px; height: 18px; }
+/* The page as it was, small and round: pressed, it is on the stage, and the ring round it is whole. */
+.ask-say .ask-was { flex: none; padding: 0 4px 0 8px; }
+.ask-was i:first-child { width: 36px; height: 36px; border-radius: var(--r-full); overflow: hidden; outline: 1px solid rgba(255, 255, 255, .4); outline-offset: -1px; transition: scale 200ms var(--ease); }
+.ask-was[aria-pressed='true'] i:first-child { outline: 2px solid #fff; outline-offset: 1px; }
+.ask-was img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.ask-was .ask-face { position: absolute; right: 0; bottom: 2px; background: #1c1c1e; color: #fff; }
+.ask-was .ask-face svg { width: 12px; height: 12px; }
+/* An AI's own state, by a dot on its mark: amber once it has what was said, hollow till it takes it. Nothing here moves by itself. */
+.ask-mark { position: relative; flex: none; }
+.ask-mark[data-has]::after, .ai > i::after { content: ''; position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 8px; height: 8px; border-radius: var(--r-full); border: 1.5px solid currentColor; }
+:is(.ask-mark, .ai)[data-has='asked']::after, .ai[data-has='asked'] > i::after { border-color: #f0a63c; background: none; }
+.ask-mark[data-has='on']::after, .ai[data-has='on'] > i::after { border-color: #f0a63c; background: #f0a63c; }
 /* Their yes to a change they alone see yet: the one press here that puts something up, and the one that is filled. */
-.ask-say button.ask-keep, :root[data-light-page] .focus-ask .ask-say button.ask-keep { padding: 0 16px; color: #1c1c1e; }
-.ask-say button.ask-keep::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border-radius: var(--r-full); background: #f4f4f5; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-light-page] .focus-ask .ask-say button.ask-keep { color: #f4f4f5; }
-:root[data-light-page] .focus-ask .ask-say button.ask-keep::before { background: #1c1c1e; }
+.ask-say button.ask-keep { padding: 0 20px; color: #1c1c1e; }
+.ask-say button.ask-keep::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-full); background: #f4f4f5; }
+.ask-yes { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-full); background: #6fd48b; color: #10301b; animation: yes-in 240ms var(--ease) backwards; }
+.ask-yes svg { width: 16px; height: 16px; }
+@keyframes yes-in { from { opacity: 0; transform: scale(.6); } }
 .place-says { border-top: 1px solid rgb(255 255 255 / .12); }
-.place-says .ask-say { justify-content: space-between; }
-.place-says .ask-say button { padding: 0 16px; color: inherit; }
-.place-says .ask-say button.ask-keep { color: #1c1c1e; }
-.place-says .ask-say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.place-says .ask-say > button { max-width: none; }
-.place-says .ask-say:has(.ask-ways button + button) > button { flex-basis: 100%; }
-.place-says .ask-ways:has(button + button) { flex: 1; justify-content: space-between; padding-right: 8px; }
-.place-says .ask-say > button:only-child { flex: 1; justify-content: center; }
-.ask-face, .ask-say img, .st-talk img.ask-face { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; }
+.place-says .ask-say { padding: 0 4px; }
+.place-says .ask-say > button:not(.ask-was) { flex-basis: 152px; }
+.place-says .ask-say:has(.ask-ways > * + *) > button:not(.ask-was) { flex-basis: 100%; }
+.place-says .ais { justify-content: center; }
+.place-says .ask-say + .ais { border-top: 1px solid rgb(255 255 255 / .12); }
+/* The row. One that hears what is said by itself stands whole, in glass, with a green dot; one that waits to be opened leans, bare. */
+.ais { display: flex; color: rgba(255, 255, 255, .92); }
+:root[data-light-page] :is(.focus-ask, .saying) .ais { color: #1c1c1e; }
+.ai { position: relative; isolation: isolate; flex: none; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; color: inherit; font-size: var(--fs-2); line-height: 20px; font-variant-numeric: tabular-nums; touch-action: manipulation; }
+.ai > i { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); font-style: normal; font-weight: 500; }
+.ai > i:empty, .ai[data-hears] > i, .ai > i:not(:has(.ask-face)) { background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.ai > i:not(:has(.ask-face))::after { display: none; }
+.ai:not([data-hears]) > i::after { top: 3px; right: 3px; }
+.ai[data-hears]:not([data-has]) > i::after { border-color: var(--ok); background: var(--ok); }
+.ai .ask-face svg { width: 18px; height: 18px; }
+.ai:not([data-hears]) .ask-face { transform: rotate(-12deg) scale(.88); }
+.ai:not([data-hears]) > i:has(.ask-face) { filter: drop-shadow(0 0 3px rgba(0, 0, 0, .5)); }
+:root[data-light-page] :is(.focus-ask, .saying) .ai:not([data-hears]) > i:has(.ask-face) { filter: none; }
+/* Its mark is in what is said, or on the line: the place it left. */
+.ai[data-out] > i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 1.5px dashed currentColor; opacity: .64; }
+.ai:has(b) { padding: 0 16px 0 8px; }
+.ai:has(b)::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.ai:has(b) > i { width: 28px; height: 28px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ai > b { font-weight: 500; }
+.ai > b:first-child { padding-left: 8px; }
+.ask-face, .st-talk img.ask-face, .ask-say img.ask-face { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; }
 .ask-face svg { width: 16px; height: 16px; }
+/* Over the work a letter stands on the ink of its place, whatever the app's look is. */
+:is(.ais, .ask-say, .saying-more) .ask-face[data-letter] { background: rgba(255, 255, 255, .92); color: #1c1c1e; }
+:root[data-light-page] :is(.focus-ask .ais, .saying-more) .ask-face[data-letter] { background: #1c1c1e; color: #fff; }
 .ask-face[data-letter] { background: var(--t1); color: var(--on-t1); font-size: var(--fs-1); font-style: normal; font-weight: 500; line-height: 1; }
+/*
+ * The line, over the work (AskLine.tsx). The marks of the foot give it their place: ✕ stands where it stood and puts the line away, as a
+ * press on the work does. On a phone it stands on the keys.
+ */
+.app[data-saying] :is(.rail, .place, .focus-exit, .focus-pause, .focus-more, .focus-ask, .focus-grip, .phone-lit), .app[data-saying] .focus-ask > * { opacity: 0 !important; pointer-events: none !important; }
+.saying { position: fixed; z-index: 41; inset: 0; color: #fff; }
+:root[data-shell='screen'] .saying { position: absolute; }
+.saying-out { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
+.saying form { position: absolute; left: max(12px, calc(env(safe-area-inset-left) + 4px)); right: max(12px, calc(env(safe-area-inset-right) + 4px)); bottom: calc(var(--safe-bottom) + 18px); display: flex; flex-direction: column; gap: 8px; pointer-events: none; animation: turn-in 240ms var(--ease) backwards; }
+.saying form > * > * { pointer-events: auto; }
+.saying-more { align-self: flex-start; max-width: calc(100% + 24px); display: flex; margin: 0 -12px -8px; padding: 8px 12px 12px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; color: rgba(255, 255, 255, .92); pointer-events: auto; }
+.saying-more::-webkit-scrollbar { display: none; }
+:root[data-light-page] .saying-more { color: #1c1c1e; }
+.saying-chip { position: relative; isolation: isolate; flex: none; height: 44px; margin-left: 4px; padding: 0 16px; display: flex; align-items: center; color: #fff; font-size: var(--fs-2); font-weight: 500; touch-action: manipulation; }
+.saying-chip::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: var(--r-full); background: rgba(22, 22, 24, .68); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+.saying-chip:active::before, .saying-chip:focus-visible::before { background: rgba(22, 22, 24, .86); }
+.saying-chip span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saying-line { max-width: 480px; display: flex; align-items: center; gap: 4px; }
+.saying-close { flex: none; width: 44px; height: 48px; display: grid; place-items: center; color: rgba(255, 255, 255, .92); }
+.saying-close i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.saying-close svg { width: 18px; height: 18px; }
+:root[data-light-page] .saying-close { color: #1c1c1e; }
+.saying-line label { flex: 1; min-width: 0; height: 48px; padding: 0 4px 0 8px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-l); background: rgba(22, 22, 24, .72); box-shadow: var(--glass-edge); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+.saying-line label > .ask-face { width: 32px; height: 32px; background: rgba(255, 255, 255, .14); color: #fff; font-size: var(--fs-3); animation: yes-in 200ms var(--ease) backwards; }
+.saying-line label > .ask-face svg { width: 20px; height: 20px; }
+.saying-line input { flex: 1; min-width: 0; height: 44px; padding: 0 0 0 4px; border: 0; outline: 0; background: none; color: inherit; font-size: var(--fs-4); text-overflow: ellipsis; }
+.saying-line input::placeholder { color: rgba(255, 255, 255, .64); }
+.saying-line label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.saying-line label button i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: #f4f4f5; color: #1c1c1e; }
+.saying-line label button:disabled { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .focus-ask .ask-say, .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
 @media (min-width: 1100px) {
   /* Beside the work's place, which stands in the middle at the same height. */
-  .app[data-focus] .focus-ask { visibility: visible; pointer-events: auto; opacity: 1; max-width: calc(50% - 188px - 122px - 12px - var(--mic, 0px)); }
+  .app[data-focus] .focus-ask { visibility: visible; opacity: 1; right: auto; max-width: calc(50% - 188px - 24px); }
   .place-says { display: none; }
 }
+/* Over a game what waits is in the work's place, which a press on the ⋯ brings: a dot there says so. */
+.focus-more[data-news] i { position: relative; }
+.focus-more[data-news] i::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
 .app[data-chrome='off'] .focus-more[data-on], .app[data-focus]:not([data-called]):has(.rail[data-over]):not(:has(.place:not([data-short='none']))) .focus-more[data-on] { opacity: var(--faint-mark); visibility: visible; pointer-events: auto; transition-delay: 240ms, 0s; }
 .app .focus-more[data-on]:focus-visible { opacity: 1; }
 /* Over a game nothing but its top edge brings them: a grip there says so, only while they are away (owner 12-23). It takes no
@@ -665,7 +738,8 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
   .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
   :is(.focus-more, .focus-say) { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 48px); }
-  .focus-ask { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 96px); }
+  .focus-ask { --in: max(26px, calc(env(safe-area-inset-left) + 4px)); --beside: 96px; }
+  .saying form { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --umbrella: 1ms; }
