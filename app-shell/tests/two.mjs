@@ -2,7 +2,7 @@
 // own empty state): Ana on a phone, Ben at a desk. What their AIs call is really called, at /mcp, by the test that uses this
 // (ask.e2e.mjs, show.e2e.mjs). SHOTS=<dir> keeps screenshots.
 import { execSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +16,7 @@ export const work = (name, ground, ink) => `<!doctype html><html lang="en"><head
 export async function two(port) {
   const BASE = `http://localhost:${port}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-ask-');
   execSync(`npx wrangler d1 migrations apply DB --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
-  const dev = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'PAGES_PER_DAY:off', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
+  const dev = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'PAGES_PER_DAY:off', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
   const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
   const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
   const browser = await chromium.launch(), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };

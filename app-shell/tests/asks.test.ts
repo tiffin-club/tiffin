@@ -302,7 +302,7 @@ describe('the work they are watching', () => {
     expect(id).not.toBe(seen);
   });
   it('plays to its maker alone as it was before what came, its own files with it', async () => {
-    const w = await world(), dot = (n: number) => [{ name: 'dot.txt', type: 'text/plain', base64: btoa(`dot ${n}`) }], id = await w.put(w.ana, 'Paper boats', { assets: dot(1), html: floorPage('<p>first</p>') }), said = await w.say(w.ana, id, 'Warmer');
+    const w = await world(), dot = (n: number) => ['dot.txt', 'film/boats.mp4'].map((name) => ({ name, type: 'text/plain', base64: btoa(`dot ${n}`) })), id = await w.put(w.ana, 'Paper boats', { assets: dot(1), html: floorPage('<p>first</p>') }), said = await w.say(w.ana, id, 'Warmer');
     await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>second</p>'), assets: dot(2), change_description: 'Warmer' });
     expect((await w.on(w.ana, id)).mine[0]!.made).toEqual({ page: id, version: 2, before: 1 });
     const get = async (p: string, path: string): Promise<[number, string]> => { const r = (await pages(new Request(ORIGIN + path, { headers: { cookie: `tf_sess=cookie-of-${p}-123456` } }), w.env))!; return [r.status, await r.text()]; };
@@ -311,6 +311,12 @@ describe('the work they are watching', () => {
     const base = /<base href="([^"]+)"/.exec(was[1])![1]!;
     expect(base).toMatch(/~w1\.[\w-]{22}\/$/);
     expect(await get('Ana', base + 'assets/dot.txt')).toEqual([200, 'dot 1']);
+    // By the path the page names it by, as it plays now: beside its html, and in a folder of its own.
+    expect([await get('Ana', base + 'dot.txt'), await get('Ana', base + 'film/boats.mp4')]).toEqual([[200, 'dot 1'], [200, 'dot 1']]);
+    // In ranges where asked, as Safari asks for a film.
+    const part = async (range: string) => { const r = (await pages(new Request(ORIGIN + base + 'film/boats.mp4', { headers: { cookie: 'tf_sess=cookie-of-Ana-123456', range } }), w.env))!; return [r.status, r.headers.get('content-range'), await r.text()]; };
+    expect(await part('bytes=0-1')).toEqual([206, 'bytes 0-1/5', 'do']); expect(await part('bytes=4-')).toEqual([206, 'bytes 4-4/5', '1']); expect(await part('bytes=-2')).toEqual([206, 'bytes 3-4/5', ' 1']);
+    expect((await part('bytes=9-'))[0]).toBe(416);
     // Another version's files do not open by this one's key, nor one there never was, nor any of it to someone else.
     expect((await get('Ana', base.replace('~w1.', '~w2.') + 'assets/dot.txt'))[0]).toBe(404);
     expect((await get('Ana', `/play/${id}?was=9`))[0]).toBe(404);
