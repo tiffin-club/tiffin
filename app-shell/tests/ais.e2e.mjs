@@ -41,17 +41,17 @@ try {
     check(await p.app.evaluate(() => { const s = document.querySelector('.stage').getBoundingClientRect(), l = document.querySelector('.saying form').getBoundingClientRect(); return s.bottom <= l.top && s.width / innerWidth > .5 && document.querySelector('.pages iframe').offsetHeight === innerHeight; }), `${at}: the work is whole over the line, playing at its own size`);
     await p.over.getByRole('button', { name: /^Aside/ }).click(); check(await p.line.getAttribute('placeholder') === 'Change it with Aside' && await p.app.evaluate(() => document.activeElement?.matches('.saying input')), `${at}: one press turns to another, and the keys stay`); await p.shot('3-turned');
     await p.over.getByRole('button', { name: /^Claude/ }).click(); await p.over.getByRole('button', { name: 'Mend the words cut in two' }).click(); await p.over.waitFor({ state: 'detached' });
-    await until(async () => await p.says() === 'Waiting for Claude', 'said to it'); const mine = async () => (await p.j(`/api/pages/${page}/asks`)).mine;
+    await until(async () => await p.says() === 'Not with Claude yet', 'said to it'); const mine = async () => (await p.j(`/api/pages/${page}/asks`)).mine;
     check((await mine())[0].for === 'Claude' && (await mine())[0].words === 'Mend the words cut in two', `${at}: said to that one alone`);
-    check(await p.app.evaluate(() => document.querySelector('.ask-bar .ask-mark')?.dataset.has) === 'asked' && !(await p.way()), `${at}: its mark and what was said to it are the one line`); await p.shot('4-asked');
+    check(await p.app.evaluate(() => document.querySelector('.ask-bar .ask-mark')?.dataset.has) === 'unsent' && !(await p.way()), `${at}: kept for one that does not hear by itself, it is not said to be with it`); await p.shot('4-asked');
 
     // It has not come to it: given to another, in one press.
     await p.open('Aside'); await p.shot('5-pass'); await p.over.getByRole('button', { name: 'Give it “Mend the words cut in two”' }).click(); await p.over.waitFor({ state: 'detached' });
-    await until(async () => await p.says() === 'Waiting for Aside', 'given to another'); check((await mine()).length === 1 && (await mine())[0].for === 'Aside', `${at}: what no AI is on is given to another in one press, not said twice`);
+    await until(async () => await p.says() === 'Not with Aside yet', 'given to another'); check((await mine()).length === 1 && (await mine())[0].for === 'Aside', `${at}: what no AI is on is given to another in one press, not said twice`);
     check(/No ask|nothing|not/i.test(await p.ai('take_ask', { id: (await mine())[0].id })), `${at}: and the first can no longer take it`);
     await p.press('Copy for Aside'); check(await p.app.evaluate(() => navigator.clipboard.readText()) === `Take ask ${(await mine())[0].id} from tiffin: "Mend the words cut in two"`, `${at}: an AI nothing reaches by itself gets the words in one press`);
     // One that hears by itself: nothing to open.
-    await p.say('Slower waves', 'ChatGPT'); await until(async () => await p.says() === 'Waiting for ChatGPT', 'said to it');
+    await p.say('Slower waves', 'ChatGPT'); await until(async () => /^(Sending|Sent) to ChatGPT$/.test(await p.says()), 'on its way to one that hears');
     check(await p.app.evaluate(() => !document.querySelector('.focus-ask .ask-way')), `${at}: one that hears by itself is not to be opened`); await p.shot('6-hears');
 
     // Nine of them: one mark over the work still, and all in the line.

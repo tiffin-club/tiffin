@@ -1,7 +1,7 @@
 import { useState, type JSX } from 'react';
 import type { AiApp } from './api.js';
 import type { Flip } from './AskLine.js';
-import { backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, madeByOf, toHand, toHear, type Ask, type AsksOn, type Hand, type Kept, type Told } from './asking.js';
+import { backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, madeByOf, toHand, toHear, type Ask, type AsksOn, type Hand, type Hears, type Kept, type Told } from './asking.js';
 import { markFor } from './agents.js';
 import { mark } from './Connect.js';
 import { Copy } from './icons.js';
@@ -40,7 +40,7 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
   onConnect: () => void; onCopied: (app: string) => void;
 }): JSX.Element {
   const [undone, setUndone] = useState<string | null>(null);
-  const hands = apps && handsOf(apps), ais = hands?.map((h) => h.name) ?? [], list = on ? inTurn(on) : [], last = list.filter((a) => !a.by).at(-1), waits = toHand(list), hear = apps && toHear(apps);
+  const hands = apps && handsOf(apps), list = on ? inTurn(on) : [], last = list.filter((a) => !a.by).at(-1), waits = toHand(list), hear = apps && toHear(apps);
   const k = on?.held, ofIt = (a: Ask): boolean => k !== undefined && a.made?.change === k.change;
   /** What this one may take: said to it, or to none by name. */
   const its = (h: Hand): Ask[] => waits.filter((a) => !a.for || (h.link ? h.link.seen.test(a.for) : h.name === a.for));
@@ -57,7 +57,7 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
         <li key={a.id} data-is="ask">{a.by && <Who {...a.by} />}<p>{a.by && <b>{a.by.name}</b>}{a.words}</p></li>,
         <li key={a.id + a.state} data-is={isOpen(a) ? 'doing' : 'change'} data-by={a.by ? '' : undefined} data-now={a.state === 'done' && (k ? ofIt(a) : a === last) ? '' : undefined}>
           {isOpen(a) && (a.app ?? a.told) && <Face app={a.app ?? a.told!.app} />}
-          {isOpen(a) ? <p>{lineOf(a, ais)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {a.thinking && a.model ? `${levelName(a.thinking)} · ` : ''}{ago(a.taken)}</span> : null}</p>
+          {isOpen(a) ? <p>{lineOf(a, hands)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {a.thinking && a.model ? `${levelName(a.thinking)} · ` : ''}{ago(a.taken)}</span> : null}</p>
             : <p><b>{a.state === 'done' ? cameOf(a) : lineOf(a)}</b><span>{[madeByOf(a), ago(a.ended ?? a.at), heldLine(a), backLine(a)].filter(Boolean).join(' · ')}</span></p>}
           {isOpen(a) ? <button className="st-act tap" type="button" aria-label={`Stop: ${a.words}`} onClick={() => onStop(a)}>Stop</button>
             : <div className="st-acts">
@@ -80,7 +80,7 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
 }
 
 /** All that is open, over the dial of agents: which work, what was said to it, and how it stands. */
-export function AskList({ list, ais, onOpen }: { list: readonly Told[]; ais: readonly string[]; onOpen: (a: Told) => void }): JSX.Element | null {
+export function AskList({ list, ais, onOpen }: { list: readonly Told[]; ais: readonly Hears[] | null; onOpen: (a: Told) => void }): JSX.Element | null {
   return list.length === 0 ? null : <ul className="ask-list">{list.map((a) => <li key={a.id}><button className="tap" type="button" onClick={() => onOpen(a)}>
     <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b>{a.words}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
 }

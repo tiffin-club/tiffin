@@ -1,7 +1,7 @@
 import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo, Pile } from './api.js';
 import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
-import { type Ask, isOpen, isQuiet } from './asking.js';
+import { type Ask, type Hears, isOpen, standOf } from './asking.js';
 import { nameOf } from './madeby.js';
 import { type BoardCards, Boards } from './Boards.js';
 import { copySoon } from './copy-soon.js';
@@ -35,8 +35,8 @@ const COPIED_MS = 2400;
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
 
-export function MineCovers({ covers, asks, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
-  covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
+  covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
   /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
@@ -70,7 +70,7 @@ export function MineCovers({ covers, asks, received, lounge, looked, stage, play
   /** The AI at a tiffin of theirs, or the one it waits for. */
   const aiOn = (c: Cover): Pick<Card, 'ai'> => {
     const ids = new Set([c.id, ...(c.line ?? []).map((p) => p.id)]), a = asks.find((x) => isOpen(x) && (ids.has(x.page) || ids.has(x.as))), name = a && (a.app ?? a.told?.app ?? a.for);
-    return name ? { ai: { name: nameOf(name), has: a.state === 'waiting' ? 'asked' : isQuiet(a) ? 'quiet' : 'on' } } : {};
+    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : {};
   };
   /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
   const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);

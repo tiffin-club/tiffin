@@ -96,8 +96,12 @@ describe('the one line at the foot', () => {
   it('is one line whatever has been said: how it stands and the one thing to do, named in full to who does not see it', async () => {
     const waits = await bar({ mine: [ask({ for: 'Claude' })] });
     expect(waits.match(/class="ask-bar"/g)).toHaveLength(1);
-    expect(waits).toMatch(/data-has="asked"/); expect(waits).toMatch(/aria-label="Open Claude"[^>]*>Open</);
-    expect(await bar({ mine: [ask({})] }, { ais: [], to: null })).toMatch(/aria-label="Connect your AI">Connect</);
+    expect(waits).toMatch(/data-has="unsent"/); expect(waits).toMatch(/Not with Claude yet/); expect(waits).toMatch(/aria-label="Open Claude"[^>]*>Open</);
+    // One that no address opens has its words copied for it, said in a word and never by a mark alone.
+    expect(await bar({ mine: [ask({ for: 'Aside' })] })).toMatch(/Not with Aside yet.*aria-label="Copy for Aside"[^>]*>Copy</);
+    expect(await bar({ mine: [ask({})] }, { ais: [], to: null })).toMatch(/No AI connected yet.*aria-label="Connect your AI">Connect</);
+    // Not read yet, or nobody to say it to from here: it does not say that there is none.
+    expect(await bar({ mine: [ask({})] }, { ais: null, to: null })).toMatch(/Not with an AI yet/);
   });
   it('is not there where nobody can be spoken to from here and nothing was said', async () => {
     expect(await bar({}, { ais: null })).toBe('');

@@ -55,7 +55,7 @@ describe('the foot of a page in a chat', () => {
   it('comes with a page that has not changed too, so what waits is seen to move', async () => {
     const w = await world(), id = await w.put('Paper boats'), one = await w.card(id);
     const said = await w.ai('page_action', { page: id, ask: 'Warmer', to: 'Aside', press: one.press });
-    expect(said.structuredContent!.foot).toMatchObject({ is: 'waiting', text: 'Waiting for Aside', has: 'asked', by: { name: 'Aside' } });
+    expect(said.structuredContent!.foot).toMatchObject({ is: 'waiting', text: 'Not with Aside yet', has: 'unsent', by: { name: 'Aside' } });
     expect(said.structuredContent!.foot!.copy).toMatch(/^Take ask ak_[a-z0-9]{12} from tiffin: "Warmer"$/);
     const ask = (await w.db.prepare('SELECT id FROM asks').first<{ id: string }>())!.id;
     await w.ai('take_ask', { id: ask }, 'Aside');

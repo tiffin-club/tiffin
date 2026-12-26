@@ -329,6 +329,7 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 .was .face svg{width:12px;height:12px}
 .face[data-letter]{background:rgba(255,255,255,.92);color:#1c1c1e}
 .face[data-has]::after,.ring::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.face[data-has=unsent]::after{content:none}
 .face[data-has=asked]::after,.ai[data-has=asked] .ring::after{border-color:#f0a63c}
 .face[data-has=on]::after,.ai[data-has=on] .ring::after{border-color:#f0a63c;background:#f0a63c}
 .faces,.strip{display:flex;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none}

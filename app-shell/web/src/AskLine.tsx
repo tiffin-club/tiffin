@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { calledIn, lookSays, offers, passTo, pinsOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
 import { Face, Who } from './AskTalk.js';
-import { besideLine, isOpen, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Look, type Second } from './asking.js';
+import { besideLine, isOpen, lineOf, standOf, type Ask, type AsksOn, type Kept, type Look, type Second } from './asking.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
-import { Check, Close, Copy, Mic, Plus, Screen, Up } from './icons.js';
+import { Check, Close, Mic, Plus, Screen, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
 import { nameOf } from './madeby.js';
 import { leaves, takesPlace } from './onebody.js';
@@ -57,20 +57,20 @@ export function AskBar({ on, ais, to, own, wide, news, flip, onSay, onSpeak, onS
       {onSpeak && <button className="ask-way tap" type="button" aria-label="Speak" onClick={onSpeak}><Mic /></button>}</div>;
   }
   const way = a && !a.by ? wayOf(a, ais ?? []) : null, app = a?.app ?? a?.told?.app ?? a?.for ?? (a ? undefined : k?.app), was = turns && flip!.was, unseen = was && a?.by && !a.seen;
-  const has = a?.state === 'waiting' ? 'asked' : a?.state === 'taken' ? (isQuiet(a) ? 'quiet' : 'on') : undefined, pictured = turns && !unseen && flip!.picture && blank !== flip!.picture;
+  const has = a && isOpen(a) ? standOf(a, ais) : undefined, pictured = turns && !unseen && flip!.picture && blank !== flip!.picture;
   return <div className="ask-bar" data-is={is}>
     {pictured && <button className="ask-was tap" type="button" aria-label={was ? 'After' : 'Before'} aria-pressed={was} onClick={flip!.go}><i><img src={flip!.picture} alt="" onError={() => setBlank(flip!.picture!)} /></i>{flip!.hand && <Face app={flip!.hand} />}</button>}
     <button className="ask-on tap" type="button" onClick={() => onSay(is === 'failed' && !a?.by ? a!.words : undefined)}>
       {a?.with && isOpen(a) && <i className="ask-with" style={{ background: a.with.color }} title={a.with.title}>{a.with.cover && <img src={a.with.cover} alt="" />}</i>}
       {a?.by ? <Who {...a.by} /> : app ? !pictured && <i className="ask-mark" data-has={has}><Face app={app} /></i> : is === 'beside' ? <Who {...on.beside[0]!} /> : null}
       <i className="ask-words">
-        <span role="status">{was && !unseen ? 'Before' : a ? (a.by ? `${a.by.name}: ` : '') + lineOf(a, (ais ?? []).map((x) => nameOf(x.name))) : k ? k.said ?? 'Changed' : besideLine(on.beside)}</span>
+        <span role="status">{was && !unseen ? 'Before' : a ? (a.by ? `${a.by.name}: ` : '') + lineOf(a, ais) : k ? k.said ?? 'Changed' : besideLine(on.beside)}</span>
         {on.look && !was && (k || (a?.state === 'done' && !a.by)) && <Looked look={on.look} />}
       </i>
     </button>
     {turns && !pictured && <button className="ask-way tap" type="button" onClick={flip!.go}>{unseen ? 'Play' : was ? 'After' : 'Before'}</button>}
     {way && (way.open ? <a className="ask-way tap" href={way.open} target="_blank" rel="noopener" aria-label={`Open ${nameOf(way.name)}`} onClick={() => { if (way.copy) void navigator.clipboard?.writeText(way.copy).then(() => onCopied(nameOf(way.name)), () => undefined); }}>Open</a>
-      : <button className="ask-way tap" type="button" aria-label={`Copy for ${nameOf(way.name)}`} title={`Copy for ${nameOf(way.name)}`} onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}><Copy /></button>)}
+      : <button className="ask-way tap" type="button" aria-label={`Copy for ${nameOf(way.name)}`} title={`Copy for ${nameOf(way.name)}`} onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}>Copy</button>)}
     {a?.state === 'waiting' && ais?.length === 0 && <button className="ask-way tap" type="button" aria-label="Connect your AI" onClick={onConnect}>Connect</button>}
     {/* Of what is on the stage: beside the page as it was, a yes would read as said to that. */}
     {k && !was && <button className="ask-way ask-keep tap" type="button" onClick={() => void onKeep(k).then(setKept)}>Keep</button>}
