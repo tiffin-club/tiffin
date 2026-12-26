@@ -5,6 +5,8 @@ import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
 import { noteOf, noting } from './misses.js';
 import { fileIn } from './filein.js';
 import { openFrame } from './open.js';
+import { loungeWork } from './play.js';
+import { placeOf } from '../page/place.js';
 import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
 import { makePair, takePair, waits } from './pair.js';
@@ -55,6 +57,12 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
   if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), noting(env, finishWith(env, get)), dropsOf(env, soon, env.DB ? mayStill(env) : undefined, noteOf(env)), env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined, noteOf(env)) : new Response('Not found', { status: 404 });
+  // A work in the Lounge, for the row of covers in an AI app's message to play where it stands (src/connector/play.ts).
+  const work = path.match(/^\/mcp\/play\/(pg_[a-z0-9]{12,32})$/);
+  if (work && request.method === 'GET') {
+    const played = env.DB && env.R2 ? await loungeWork({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, work[1]!, at, placeOf(env)) : null;
+    return withCors(Response.json(played ?? { error: 'NOT_FOUND' }, { status: played ? 200 : 404, headers: { 'cache-control': 'no-store' } }));
+  }
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;

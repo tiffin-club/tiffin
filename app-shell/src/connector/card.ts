@@ -1,5 +1,6 @@
 import { away } from '../play/away.js';
-import { SCRIPT_HOSTS, playHeaders } from '../play/serve.js';
+import { SCRIPT_HOSTS } from '../play/serve.js';
+import { withFloorCsp } from './play.js';
 import { keepMine, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
 
@@ -31,7 +32,7 @@ export const APP_URI = 'ui://tiffin/page-app-v1.html';
 export const APP_MIME = 'text/html;profile=mcp-app';
 
 /** What the card may load: the page's libraries and typefaces, and tiffin's own files. It calls no server itself. */
-const domains = (origin: string): string[] => [origin, ...SCRIPT_HOSTS.map((h) => 'https://' + h), 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+export const domains = (origin: string): string[] => [origin, ...SCRIPT_HOSTS.map((h) => 'https://' + h), 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 /**
  * The card. It answers the bridge as the app does (Pages.tsx answer): load from what open_page gave, action through
@@ -203,17 +204,6 @@ export function appCard(origin: string): { uri: string; mimeType: string; text: 
       ui: { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false },
     },
   };
-}
-
-/** The play floor (src/play/serve.ts), written into the page itself: a frame from the card has no headers of its own. */
-function withFloorCsp(html: string, origin: string, id: string): string {
-  // Its files by every path it may name them (/play/<id>/assets/x.js, loop.mp4, img/pic.jpg), as the app serves it.
-  const csp = playHeaders(origin, { own: `${origin}/play/${id}/` }).get('content-security-policy')!
-    .split('; ').filter((d) => !/^(sandbox|frame-ancestors)\b/.test(d)).join('; ');
-  const put = `<meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, '&quot;')}">`;
-  const head = html.match(/<head\b[^>]*>/i);
-  if (head && head.index !== undefined) { const i = head.index + head[0].length; return html.slice(0, i) + put + html.slice(i); }
-  return '<head>' + put + '</head>' + html;
 }
 
 /** open_page: the page for the card, to its maker only. Anyone else, and a page that is not there, get the same nothing. */

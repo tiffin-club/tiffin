@@ -65,8 +65,8 @@ describe('a private page, opened in the chat that made it', () => {
     const init = await w.call(me, 'initialize', { protocolVersion: '2025-06-18' });
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
-    // The page's two, the Lounge picker's two, and the picker's address of before (lounge-find.test.ts).
-    expect(listed).toHaveLength(5);
+    // The page's two, the Lounge row's two, and the three addresses the row had before, still read.
+    expect(listed).toHaveLength(7);
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;
     expect(uri).toMatch(/^ui:\/\/tiffin\/page-v\d+\.html$/);
