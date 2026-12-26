@@ -52,8 +52,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. While the rail is away a faint `⋯`
-   beside `✕` brings it, so a page that keeps its taps (a game, a wall of buttons) never hides it for good (owner 12-23). `✕` stays at the top right, and the rail
-   beside the page (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
+   stands just where the rail keeps its own and brings it, so a page that keeps its taps (a game, a wall of buttons) never hides it for good (owner 12-23). `✕` stays at the foot on the left, and the rail
+   on the right (owner 2026-12-20): Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps
    Favorite, Details (Export, Stop link), Hide, Move to Mine (from the Lounge), Delete, or Report on someone else's page.
    `✕` and the work's place are never over the page's own words: on a page that keeps no safe box they sit down together
    under a last line that brushes them, or, with no room below, each stands up as far as it needs (12-22, `safe.ts` `footAt`; the bridge says where the words are, never what they say).
@@ -63,11 +63,12 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    The rail, `✕` and the page's place come up on a still tap on the page's ground, and go on the next one or by themselves.
    They stand up clear of the page's words and controls, and a tap on a control of the page's never brings them (12-23).
    The page's controls are what it listens to a finger on, words or none (a stick, a pad, a dial).
-   **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole foot of the screen, and all of the app's hangs from the top edge
-   (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; `safe.ts` `topAt`, `Pages.tsx` `hang`).
-   - Hands off it, `✕` and `⋯` stand on the top edge: in its middle, or beside what the game has there, or down a side; never in the lower half, so the way out is always in sight.
-   - While a finger, a mouse's button or a key is down on it, and for 2 s after, they are a small grip there and take no press: a second finger where they stood is the game's.
-   - `⋯`, or a tap on the grip, brings the rail and the work's place under them, with the pause in `⋯`'s place. The first press or key on the game sends them away; no other tap or mouse on it brings them.
+   **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
+   (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
+   - Hands off it, `✕` and `⋯` stand where they stand over any work, one at each side of the foot, and go up that side clear of the game's
+     controls, on one line where both have to. Nothing of the app's stands on the top of the screen but the pause, once called.
+   - While a finger, a mouse's button or a key is down on it, and for 2 s after, they are gone and take no press: a second finger where they stood is the game's.
+   - `⋯`, or a tap at the game's top edge, brings the rail and the work's place, clear of its controls, and the pause. The first press or key on the game sends them away; no other tap or mouse on it brings them.
      An Escape the game keeps for itself brings them too; one it does not opens the menu.
    - What stands in the foot's row on another page (what may be said to the work) is the last row of the work's place here, never at the foot.
    What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.

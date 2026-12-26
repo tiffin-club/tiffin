@@ -84,7 +84,7 @@ import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf
 export const VIEWED_AFTER = 2000;
 /** How long the rail and ✕ stay in Focus after the tap that brought them (owner 12-21), as a video's controls do. */
 export const CHROME_FOR = 3000;
-/** How long after the last finger left a game ✕ and ⋯ come back out of the grip. */
+/** How long after the last finger left a game ✕ and ⋯ come back. */
 export const HANDS_OFF = 2000;
 /** Someone new is told what tiffin is once (`greets`). */
 const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
@@ -641,11 +641,11 @@ export function App(): JSX.Element {
   const [selfNamed, setSelfNamed] = useState<string | null>(null);
   /** The game in Focus that has been played: what it is was said as it opened, and is not said over it again (owner 12-23). */
   const [begun, setBegun] = useState<string | null>(null), playing = useRef<string | null>(null);
-  /** The pages that say they are games: over one, a grip at the top edge says where the app's marks come from (owner 12-23). */
+  /** The pages that say they are games: the app's marks are away while one is in the hands (owner 12-23). */
   const [games, setGames] = useState<ReadonlySet<string>>(new Set());
-  /** The work in Focus is a game: it says so, or its category does. Its foot is its own; the app's marks hang from the top edge (Pages.tsx hang). */
+  /** The work in Focus is a game: it says so, or its category does. The app's marks keep off its controls (Pages.tsx clearFoot), and are away while it is in the hands. */
   const game = Boolean(focus && page && !closed && (games.has(page.id) || page.feat?.cat === 'games'));
-  /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago. Only the grip shows then, and nothing of the app's takes a press. */
+  /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago. Nothing of the app's shows then, or takes a press. */
   const [hands, setHands] = useState(false), lifted = useRef(0);
   const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), HANDS_OFF); };
   useEffect(() => () => { clearTimeout(lifted.current); setHands(false); }, [focus, page?.id]);
@@ -1229,8 +1229,6 @@ export function App(): JSX.Element {
         onShare={page.journal || lent ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
         onSpread={spreadOut} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
-      {/* Where a game's own top edge brings these back: a sign only, the edge itself hears the tap, the mouse and the pull (bridge, atTop). */}
-      {game && !paused && <i className="focus-grip" aria-hidden="true" />}
       {focus && page && !closed && !paused && <PhoneLit key={page.id} on={phone.on} onStop={(of) => turner.current?.phone.stop(of)} />}
       <button className="focus-pause tap" type="button" aria-label="Pause" data-on={focus && page && !closed ? '' : undefined} tabIndex={focus ? 0 : -1} aria-hidden={!focus} onClick={pause}><i><Halt /></i></button>
       <button className="focus-exit tap" type="button" aria-label="Close" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => (focus ? setFocused(null) : setReel(null))}><i><Close /></i></button>

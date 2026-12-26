@@ -1,5 +1,5 @@
-// Over a game the foot of the screen is the game's, and the app's marks hang from its top edge (docs/INTERACTION_SPEC.md §0.4; owner 12-26: they
-// lay on a stick). In a real browser with real touches, on the real worker: a person's own game on the sizes of common phones, upright and on its side.
+// Over a game ✕ and ⋯ stand in the bottom corners, up their side clear of its stick and buttons, and never on its top; while it is in the hands
+// nothing of the app's is there (docs/INTERACTION_SPEC.md §0.4; owner 12-26: they lay on a stick). In a real browser with real touches, on the real worker: a person's own game on the sizes of common phones, upright and on its side.
 //   vite build && node tests/play-edge.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { readFileSync } from 'node:fs';
 import { check, two, until } from './two.mjs';
@@ -9,7 +9,7 @@ const GAME = readFileSync(new URL('./fixtures/pages/stick.html', import.meta.url
 const WORKS = {
   game: GAME,
   snow: GAME.replace('#C4623F; color: #fff', '#F4F5F2; color: #1c1c1e').replace('Six barrels', 'Six barrels in snow'),
-  // Words from side to side along the top: the marks go down a side.
+  // Words from side to side along the top.
   full: GAME.replace('<b>ARENA</b>', '<b style="white-space:nowrap;overflow:hidden">ARENA OF THE SIX BARRELS AND ALL THE LONG WAY ROUND TO THE SEVENTH AND EIGHTH AND BACK</b>').replace('top: 28px', 'top: 8px').replace('Six barrels', 'Six barrels, a full row'),
   // One that does not say it is a game: ✕ and what stands beside it keep the foot, and stand clear of a stick with no words.
   quiet: GAME.replace(/<meta name="tiffin-mode"[^>]*>/, '').replace('Six barrels', 'Six barrels untold'),
@@ -42,15 +42,15 @@ try {
     const at = `${w}x${h} ${k}`;
     await open(k, w, h);
     check(await attr('data-game'), `${at}: known for a game`);
-    // Hands off it: ✕ and ⋯ alone, clear of all it has, in the upper part, each a press of 44.
+    // Hands off it: ✕ and ⋯ alone, clear of all it has, each at its own side below the top, each a press of 44.
     const rest = await clear(at + ', at rest');
-    check(rest.length === 2 && rest.every((m) => m.live && m.w >= 44 && m.h >= 44 && m.y + m.h <= h * .5), `${at}: ✕ and ⋯, 44 each, clear of its words and controls: ${rest.map((m) => `${m.q} ${Math.round(m.x)},${Math.round(m.y)}`).join(' ')}`);
-    said.push(`${at}: x ${Math.round(rest[0].x)}-${Math.round(rest[1].x + rest[1].w)} y ${Math.round(rest[0].y)}-${Math.round(rest[0].y + rest[0].h)}`);
+    check(rest.length === 2 && rest.every((m) => m.live && m.w >= 44 && m.h >= 44 && m.y >= 112) && rest[0].x + 44 < w / 4 && rest[1].x > w * 3 / 4, `${at}: ✕ and ⋯, 44 each, clear of its words and controls: ${rest.map((m) => `${m.q} ${Math.round(m.x)},${Math.round(m.y)}`).join(' ')}`);
+    said.push(`${at}: ${rest.map((m) => `${m.q} ${Math.round(m.x)},${Math.round(m.y)}`).join(' ')}`);
     await ana.shot(`${at}-1-rest`.replaceAll(' ', '-'));
     // Every other point of the screen is the game's, but for the sweep's 16 px at each side.
     const strays = await app.evaluate(() => { const out = []; for (let y = 2; y < innerHeight; y += 14) for (let x = 18; x < innerWidth - 17; x += 14) { const e = document.elementFromPoint(x, y); if (e?.tagName !== 'IFRAME' && !e?.closest('.focus-exit, .focus-more')) out.push(`${x},${y} ${e?.className}`); } return out; });
     check(!strays.length, `${at}: the rest of the screen is the game's ${strays.slice(0, 3)}`);
-    // The stick held: they go into the grip, and a second finger just where ✕ stood is the game's.
+    // The stick held: they are gone, and a second finger just where ✕ stood is the game's.
     const ring = (await own())['#ring'], stick = [ring.x + ring.w / 2, ring.y + ring.h / 2], x = [rest[0].x + 22, rest[0].y + 22], before = (await presses()).length;
     await touch('touchStart', stick); await touch('touchMove', [stick[0] + 20, stick[1] - 10]); await wait(60);
     await touch('touchStart', [stick[0] + 20, stick[1] - 10], x); await wait(80); await touch('touchMove', [stick[0] + 21, stick[1] - 10]); await wait(400);
@@ -59,7 +59,7 @@ try {
     await wait(2200); check((await marks()).length === 0, `${at}: nor however long it is held`);
     await touch('touchEnd'); await wait(2600);
     check((await clear(at + ', let go')).length === 2, `${at}: let go, the way out is back`);
-    // Called: the rail and the work's place, from the top edge, on the screen and off each other; then a press on the stick is the game's at once.
+    // Called: the rail, the pause and the work's place, on the screen and off each other; then a press on the stick is the game's at once.
     const [, more] = await marks(); await tap(more.x + 22, more.y + 22); await wait(600);
     const up = await marks(), rail = up.find((m) => m.q === '.rail'), place = up.find((m) => m.q === '.place');
     check(rail?.live && place?.live && up.some((m) => m.q === '.focus-pause') && !up.some((m) => m.q === '.focus-ask > *'), `${at}: ⋯ brings the rail, the pause and the work's place`);
