@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
+import { connector } from '../src/connector/routes.js';
 import { pages } from '../src/page/bundle.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
+import { COVER_NAME } from '../src/page/covers.js';
 import { LINE_WORKS, type LineNode } from '../src/page/line.js';
+import { filesKey, filesOpen } from '../src/page/link.js';
 import { allowRemix } from '../src/page/remix.js';
 import { trashPage } from '../src/page/trash.js';
 import { d1 } from './d1.js';
@@ -137,5 +140,40 @@ describe('the line of a work', () => {
     const many = (await w.app('p1', b + '/line')).body;
     // The one asked for is never what is left out.
     expect([many.at, new Set(many.nodes.map((x) => x.page_id)).size, many.more]).toEqual([`${b}@1`, LINE_WORKS + 1, 2]);
+  });
+
+  it('goes with a page into the chat, its pictures by addresses that open one picture each, and only while the link they were given under is the page\'s', async () => {
+    const w = await world(), get = (path: string) => connector(new Request(new URL(path, ORIGIN)), w.env as never);
+    const chat = async (who: Who, page: string) => (await w.says(who, 'open_page', { page })).structuredContent as { line?: { at: string; nodes: LineNode[] } } | undefined;
+    const pictured = async (id: string, what: string): Promise<void> => { await w.env.R2.put(`pages/${id}/assets/${COVER_NAME}`, what); w.raw.prepare('UPDATE pages SET cover = ? WHERE id = ?').run(COVER_NAME, id); };
+    const a = await w.make('p1', 'Storm');
+    await pictured(a, 'thin');
+    // One step is no line.
+    expect(await chat('p1', a)).not.toHaveProperty('line');
+    await w.change('p1', a, 'louder'); await pictured(a, 'loud');
+    const { line } = (await chat('p1', a))!, [one, two] = line!.nodes.map((n) => n.picture!);
+    expect([line!.at, line!.nodes.map((n) => n.handle)]).toEqual([`${a}@2`, [`${a}@1`, `${a}@2`]]);
+    const seen = async (url: string) => { const r = (await get(url))!; return [r.status, r.status === 200 ? await r.text() : null]; };
+    expect([await seen(one!), await seen(two!)]).toEqual([[200, 'thin'], [200, 'loud']]);
+    const r = (await get(one!))!;
+    expect([r.headers.get('cross-origin-resource-policy'), r.headers.get('content-security-policy')]).toEqual(['cross-origin', "sandbox; default-src 'none'; style-src 'unsafe-inline'"]);
+    // A key opens its own picture: not another version's, and the key the page's files go by, which a shared link's page holds, opens none.
+    const key = one!.split('/').pop()!, gen = (w.raw.prepare('SELECT link_gen FROM pages WHERE id = ?').get(a) as { link_gen: number }).link_gen, files = (await filesKey(w.env, a, gen))!;
+    expect([await seen(two!.replace(/[^/]+$/, key)), await seen(one!.replace(key, files))]).toEqual([[404, null], [404, null]]);
+    expect(await filesOpen(w.env, { id: a, link_gen: gen }, key)).toBe(false);
+    // Someone else's connection is given nothing of it.
+    expect(await chat('p2', a)).toBeUndefined();
+    w.raw.prepare('UPDATE pages SET link_gen = -link_gen - 1 WHERE id = ?').run(a);
+    expect(await seen(one!)).toEqual([404, null]);
+  });
+  it('goes with a Lounge work to anyone, and tells only what anyone may see', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm'), up = async (who: Who, id: string): Promise<string> => { await shareCopy(w.env, who, id); return copyIdOf(id); };
+    await w.change('p1', a, 'louder'); await allowRemix(w.env.DB, 'p1', a, true);
+    const lounge = await up('p1', a), play = async () => (await (await connector(new Request(`${ORIGIN}/mcp/play/${lounge}`), w.env as never))!.json()) as { page: string; line?: { at: string; nodes: LineNode[] } };
+    // Its maker's versions, and a spin-off still private, are not told.
+    const b = await w.make('p2', 'Shore', { made_from: lounge, private: true });
+    expect(await play()).not.toHaveProperty('line');
+    const other = await up('p2', b);
+    expect((await play()).line!.nodes.map((n) => [n.handle, n.version, n.made_from])).toEqual([[lounge, null, null], [other, null, lounge]]);
   });
 });

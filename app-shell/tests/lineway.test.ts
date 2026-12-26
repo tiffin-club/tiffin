@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LINE } from '../src/connector/view.js';
 import type { LineNode } from '../web/src/api.js';
 import { before, goes, layOf, wayOf } from '../web/src/lineway.js';
 
@@ -26,5 +27,17 @@ describe('the picture of a line', () => {
     const lay = layOf(line, 358, 253);
     expect(wayOf(lay, a1, a2)).toMatch(/^M[\d.]+ [\d.]+H[\d.]+$/);
     expect(wayOf(lay, a2, b1)).toMatch(/^M[\d.]+ [\d.]+V[\d.]+Q.+H[\d.]+$/);
+  });
+  it('is the same picture in an AI app\'s message, and the keys lead the same way', () => {
+    const chat = new Function(LINE + 'return { lay: lineLay, before: lineBefore, way: lineWay, goes: lineGoes };')() as { lay: typeof layOf; before: typeof before; way: typeof wayOf; goes: typeof goes };
+    const long = Array.from({ length: 24 }, (_, i) => step(`d@${i}`, i, 0));
+    for (const ns of [line, long, [a1]]) for (const [W, H] of [[358, 253], [320, 132], [900, 248]] as const) {
+      const ours = layOf(ns, W, H), theirs = chat.lay(ns, W, H), at = (l: typeof ours) => ns.map((n) => [l.x(n.col), l.y(n.row), before(ns, n) ? wayOf(l, before(ns, n)!, n) : null]);
+      expect([theirs.w, theirs.h, theirs.wide, theirs.deep, at(theirs)]).toEqual([ours.w, ours.h, ours.wide, ours.deep, at(ours)]);
+      for (const n of ns) {
+        expect([chat.before(ns, n), before(ns, n) && chat.way(ours, before(ns, n)!, n)]).toEqual([before(ns, n), before(ns, n) && wayOf(ours, before(ns, n)!, n)]);
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) expect(chat.goes(ns, n, key)).toEqual(goes(ns, n, key));
+      }
+    }
   });
 });
