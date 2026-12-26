@@ -5,5 +5,5 @@
     "types": ["@cloudflare/workers-types", "node"], "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/meanwhile.test.ts", "tests/sound-engine.test.ts", "tests/turn-setting.test.ts", "tests/listen.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/save-mark.test.ts", "tests/pause.test.ts", "tests/camera.test.ts"]
+  "exclude": ["tests/meanwhile.test.ts", "tests/sound-engine.test.ts", "tests/turn-setting.test.ts", "tests/listen.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts", "tests/pause.test.ts", "tests/camera.test.ts"]
 }

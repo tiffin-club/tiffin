@@ -19,9 +19,9 @@ describe('the ⋯ beside Focus’s ✕', () => {
   });
   it('stands beside the ✕, and goes with it under the pause menu, the More menu and a scene below', () => {
     expect(css).toMatch(/^\.focus-more \{[^}]*bottom: calc\(var\(--safe-bottom\) \+ 20px\); left: calc\(max\(12px, calc\(env\(safe-area-inset-left\) \+ 4px\)\) \+ 48px\);/m);
-    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
-    expect(css).toMatch(/:root:has\(\.more-menu\) \.focus-more[^{]*\{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-more, \.focus-grip\)/);
+    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
+    expect(css).toMatch(/:root:has\(\.more-menu\) :is\(\.focus-more, \.focus-say\) \{ opacity: 0; pointer-events: none; \}/);
+    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.focus-exit, \.focus-pause, \.focus-more, \.focus-say, \.focus-grip\)/);
   });
   it('rises with the ✕ when the page has words at the foot, the two measured as one mark', () => {
     const pages = read('../web/src/Pages.tsx');

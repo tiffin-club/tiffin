@@ -8,7 +8,7 @@ import { seatName } from './seat.js';
 /* What only the agent version shows (hermes.tiffin.club, `me.agents`), in a file of its own: no other place fetches it (later.ts). */
 export { Living } from './Living.js';
 export { Plugins } from './Plugins.js';
-export { readAhead, StageTalk } from './StageTalk.js';
+export { hearingHere, readAhead, StageTalk, waitFor } from './StageTalk.js';
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 const PLUS = <svg {...I} width={14} height={14} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>;

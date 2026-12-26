@@ -27,6 +27,9 @@ export const ASKS = 2;
 
 const own = (by: string): boolean => !['person', 'pipe', 'tiffin', 'worker'].includes(by);
 
+/** An agent has worked on it since it was made. */
+export const workedOn = (changes: readonly { by: string }[]): boolean => changes.some((c) => own(c.by));
+
 /** A change in words. One brought back says which change it took away, where that is what it did. */
 function wordsOf(c: Change, i: number, all: readonly Change[]): string {
   const said = sayOf(c.line, c.moved), to = c.via === 'restore' ? Number(/^판 (\d+)로 되돌림$/.exec(c.line)?.[1]) : NaN;

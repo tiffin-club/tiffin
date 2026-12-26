@@ -32,7 +32,7 @@ describe('the talk over a page', () => {
     expect(read('StageTalk.tsx')).toMatch(/if \(at === null\) \{ setGoing\(null\); onFail\(\); return; \}/);
   });
   it('is read as the page comes to Focus, so the curtain comes down with its words on it', () => {
-    expect(read('App.tsx')).toMatch(/if \(mayTalk && page && hermes\) void extras\(\)\.then\(\(x\) => x\.readAhead\(page\.id, hermes\.seats\.length > 0\)\);/);
+    expect(read('App.tsx')).toMatch(/if \(ofMine && page && hermes\) void extras\(\)\.then\(\(x\) => x\.readAhead\(page\.id, hermes\.seats\.length > 0\)\);/);
   });
   it('undoes what plays by the change before it, and says which change was taken away', () => {
     const did = change(3, { by: 'hermes', line: 'Night blue sky' }), undone = change(4, { via: 'restore', line: LINES.back(2) });
@@ -88,10 +88,22 @@ describe('why the page is alive', () => {
 describe('where it is', () => {
   const app = read('App.tsx'), pages = read('Pages.tsx'), rail = read('Rail.tsx'), css = read('styles.css');
   it('is over the person’s own page in Focus, where the place has agents: never on staging', () => {
-    expect(app).toMatch(/const mayTalk = Boolean\(agents && focus && [^;]*mine\.some\(\(p\) => p\.id === page\.id && !p\.kept\)\);/);
-    expect(app).toMatch(/onTalk=\{mayTalk \? talkOver : undefined\}/);
+    expect(app).toMatch(/const ofMine = Boolean\(agents && focus && [^;]*mine\.some\(\(p\) => p\.id === page\.id && !p\.kept\)\);/);
+    expect(app).toMatch(/onTalk=\{mayTalk \? \(\) => talkOver\(\) : undefined\}/);
     expect(app).toMatch(/e\.key === '\/' && mayTalkNow\.current/);
     expect(rail).toMatch(/\{onTalk && <button className="tap"/);
+  });
+  it('is over someone else’s work where that is open to spin-offs, on the same place alone, and is spoken to by one press', () => {
+    expect(app).toMatch(/others = Boolean\(agents && seated && focus && [^;]*&& !ofMine\);/);
+    expect(app).toMatch(/if \(on && d\?\.remix\) setOpens\(id\);/);
+    expect(app).toMatch(/mayTalk = ofMine \|\| Boolean\(others && page && \(opens === page\.id \|\| copy\)\);/);
+    expect(app).toMatch(/if \(agents && seated\) void extras\(\)\.then\(\(x\) => x\.hearingHere\(\)\)\.then\(setHears\);/);
+    expect(app).toMatch(/\{mayTalk && seated && hears && !closed && !paused && <button className="focus-say tap"/);
+  });
+  it('makes one spin-off for one ask, and says what was said about that one', () => {
+    expect(app).toMatch(/spinning\.current \?\?= api\.remix\(/);
+    expect(read('StageTalk.tsx')).toMatch(/to = onSpin \? await onSpin\(\) : id;\n\s+const ok = to !== null && await api\.hermesSay\(words\.trim\(\), to\);/);
+    expect(read('StageTalk.tsx')).toMatch(/if \(!ok\) \{ setSending\(null\); setText\(words\); onFail\(\); return; \}/);
   });
   it('asks after Hermes only where the place has agents: staging has no such route to ask', () => {
     expect(app).toMatch(/if \(agents\) void api\.hermes\(\)\.then\(setHermes\); else setHermes\(null\);/);

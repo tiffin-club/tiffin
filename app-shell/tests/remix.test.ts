@@ -76,6 +76,7 @@ describe('a template', () => {
     expect(dec(w.kept.get(`pages/${mine}/index.html`))).toContain('<p>tide</p>');
     // Its history starts with where it came from, uploaded by the person; the template is as it was.
     expect(w.raw.prepare('SELECT version, by, message FROM page_versions WHERE page_id = ?').all(mine)).toEqual([{ version: 1, by: 'person', message: 'Spin-off of Tide clock' }]);
+    expect(w.raw.prepare('SELECT line FROM page_changes WHERE page_id = ?').all(mine)).toEqual([{ line: 'Spin-off of Tide clock' }]);
     expect(w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(lounge)).toEqual({ made_by: 'p1' });
     // Its Details say so, to anyone.
     const k = (await w.two(`/api/pages/${mine}/details`)).body;

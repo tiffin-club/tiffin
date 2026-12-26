@@ -394,7 +394,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   /** The address each loaded page was given when it was loaded, kept while it is: a page loads told the box of the mode it lands in. */
   const srcs = useRef<Record<string, string>>({});
   const withAt = (src: string, at: string | null | undefined): string => (at ? `${src}${src.includes('?') ? '&' : '?'}at=${at}` : src);
-  const srcOf = (p: PageInfo): string => (srcs.current[p.id] ??= withAt(playSrc(p.id, p.key, now, versionOf(p)), p.id === 'weather' ? here : null));
+  // It stays as it is while a page is loaded; one loaded anew is asked for as it is now.
+  const srcOf = (p: PageInfo): string => ((frames.current[p.id] && srcs.current[p.id]) || (srcs.current[p.id] = withAt(playSrc(p.id, p.key, now, versionOf(p)), p.id === 'weather' ? here : null)));
   // Read as it is told: what hears the pages' words was set before the box was measured.
   const box = useRef(safe); box.current = safe;
   const tellSafe = (w: Window | null | undefined): void => { if (box.current) w?.postMessage({ tiffin: 'safe', ...box.current }, '*'); };
