@@ -401,6 +401,9 @@ An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent**
 be called at **waits** instead: `take_ask` with `wait` gives it a command that runs in the background of its session and ends
 with the words the moment they are said (src/connector/wait.ts). Sent is not taken: that app has the words, and is on it only
 once it calls for the ask.
+Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
+say it, the asks it took and is heard from on, and the last it put up (src/connector/team.ts). That an app is open somewhere is not
+known here, and is never said.
 What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,
 what they said, what changed, and the page, which plays for that maker and may be answered with a spin-off of theirs, whatever
 it says to others. It is taken back or put away in one press too.

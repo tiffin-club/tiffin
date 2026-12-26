@@ -9,6 +9,7 @@ import { loungeWork, versionPicture } from './play.js';
 import { placeOf } from '../page/place.js';
 import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
+import { team } from './team.js';
 import { waitFor } from './wait.js';
 import { makePair, takePair, waits } from './pair.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
@@ -27,7 +28,7 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   if (open) return open;
   if (path === '/api/connectors' && request.method === 'GET') {
     const p = env.DB ? await personOf(request, env.DB) : null;
-    return Response.json({ apps: p ? await connected(env.DB!, p.id) : [] }, { headers: { 'cache-control': 'no-store' } });
+    return Response.json({ apps: p ? await team(env.DB!, p.id, env.PLACE ?? '') : [] }, { headers: { 'cache-control': 'no-store' } });
   }
   // The person's own switch on an app they connected: { name, on } switches it off or on, DELETE { name } disconnects it.
   if (path === '/api/connectors' && (request.method === 'POST' || request.method === 'DELETE')) {
@@ -39,7 +40,7 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     if (!name || (request.method === 'POST' && typeof b?.on !== 'boolean')) return Response.json({ error: 'BAD_REQUEST' }, { status: 400 });
     const done = await switchApp(env.DB!, p.id, name, request.method === 'DELETE' ? 'disconnect' : b!.on ? 'on' : 'off');
     if (!done) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-    return Response.json({ apps: await connected(env.DB!, p.id) }, { headers: { 'cache-control': 'no-store' } });
+    return Response.json({ apps: await team(env.DB!, p.id, env.PLACE ?? '') }, { headers: { 'cache-control': 'no-store' } });
   }
   // A one-time code for an agent that has no sign-in page to open (src/connector/pair.ts).
   if (path === '/api/connectors/pair' && request.method === 'GET') {
