@@ -3,6 +3,7 @@ import { onPhone, type Look } from './critic.js';
 import { TEXT_WALL } from './geometry.js';
 import { blockFaults } from './blocks.js';
 import { asksOf, type Evidence } from './evidence.js';
+import { NO_AUDIO_ASSET } from './audio.js';
 
 /*
  * What preview_page reads of a page's quality before a person has to (2026-12-24). Two lists, kept apart on purpose.
@@ -76,7 +77,7 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   // Sound: whether any of it was recorded, and whether there is any at all (owner 12-26: it is on by default). Data and prose are not read for it.
   const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
   if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
-  else if (!/<(?:audio|video)\b/i.test(html) && !SOUNDS_SOMEHOW.test(code) && readWhole(html, files)) add('sound', false, '', 'it is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)');
+  else if (!/<(?:audio|video)\b/i.test(html) && !SOUNDS_SOMEHOW.test(code) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
   add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);

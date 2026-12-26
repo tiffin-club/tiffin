@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KINDS } from '../src/connector/capabilities.js';
+import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { FRAME } from '../src/connector/frame.js';
 import { LIBRARIES, SESSION } from '../src/connector/tools.js';
 import { HOSTED_FONTS } from '../src/play/fonts.js';
@@ -69,7 +70,8 @@ describe('the see-it-play skill', () => {
   it('runs its script in the session and names only tools the server lists', () => {
     expect(skill).toMatch(/scripts\/frames\.mjs/);
     for (const t of skill.matchAll(/`([a-z]+_[a-z_]+)[ `]/g)) expect(mcp, t[1]).toMatch(new RegExp(`name: '${t[1]}'`));
-    expect(mcp).toMatch(/Where your session can run a browser \(Playwright\), play the page there yourself before you publish it/);
+    expect(mcp).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
+    expect(DIRECTIVES_TEXT).toMatch(/IF your session runs a browser \(Playwright\) -> play the page there yourself at 390x844/);
   });
 
   it('plays a page with the library hosts tiffin serves it with (12-22: one had been added on the server alone)', () => {

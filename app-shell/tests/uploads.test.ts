@@ -272,7 +272,9 @@ describe('what the agent is told about where a page plays', () => {
     expect(JSON.stringify(await w.list())).not.toMatch(/no folders|flat,|plain file name/);
     expect(pub.description).toMatch(/img\/pic\.jpg/);
     const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*iPhone[^\n]*Safari/);
+    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
+    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
+    expect(DIRECTIVES_TEXT).toMatch(/play on iPhone Safari at 390x844 by touch/);
   });
 });
 

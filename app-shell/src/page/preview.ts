@@ -14,6 +14,7 @@ import { threeFaults } from '../make/gate.js';
 import type { MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
 import { fontsFromSource } from '../play/googlefonts.js';
+import { audioAdvice } from '../make/audio.js';
 import { looksADay, spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
 
@@ -131,7 +132,8 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
   const once = polishOf(html, files, look).map((p) => p.says);
   // What no screen shows of a 3D page (a view sized once, three from a CDN) is said too, after what the screens found (make/gate.ts).
-  const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says)])];
+  const audio = audioAdvice(html, files);
+  const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says), ...(audio ? [audio] : [])])];
   const wall = defects.find((d) => d.kind === 'TEXT_WALL'), quality = qualityOf(html, files, data, { frames: frames.map((f) => ({ words: f.words, moved: f.moved, touch: f.touch !== undefined })), wall: wall ? wall.px.replace(/ on one screen$/, '') : null, measured, evidence: { cut: strings(out('cut')), dead: strings(out('dead')) } });
   const refused = kept ? null : found[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
   return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, quality, cut: o.cut === true, refused, once, found: kept ? found : found.slice(1), devices };
