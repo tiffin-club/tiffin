@@ -267,6 +267,8 @@ export const api = {
   asks: async (): Promise<{ asks: Told[]; shown: Sent[] } | null> => { const r = await fetch('/api/asks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { asks: Told[]; shown: Sent[] } : null; },
   /** To the maker of the work it was made from, or taken back; and what was shown to this person, put away. */
   showAsk: (id: string, on: boolean): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/${on ? 'show' : 'unshow'}`, {}).catch(() => ({ error: 'OFFLINE' })),
+  /** What this AI noticed in the page, put away. */
+  putNotice: (page: string, to: string): Promise<unknown> => post(`/api/pages/${page}/noticed`, { to }).catch(() => null),
   hideAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/hide`, {}).catch(() => null),
   stopAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/stop`, {}).catch(() => null),
   seenAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/seen`, {}).catch(() => null),

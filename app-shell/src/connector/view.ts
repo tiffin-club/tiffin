@@ -199,8 +199,8 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
   }
   /** One of them: whole where what is said reaches it by itself, and with what it has of this page. \`out\`: its mark is in the line, or in what is said over the row. */
   function one(a, out, word) {
-    var ring = el('i', 'ring'), b = press('ai', !a ? 'Change it' : word ? 'Change it, with ' + a.say : a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened'), a ? ring : '', function () { if (a) to = a.name; sayIn(); });
-    if (a) { if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); if (a.has) b.setAttribute('data-has', a.has); }
+    var ring = el('i', 'ring'), b = press('ai', !a ? 'Change it' : (word ? 'Change it, with ' + a.say : a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened')) + (a.noticed ? ', noticed: ' + a.noticed : ''), a ? ring : '', function () { if (a) to = a.name; sayIn(); });
+    if (a) { if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); b.toggleAttribute('data-noticed', Boolean(a.noticed)); if (a.has) b.setAttribute('data-has', a.has); }
     if (word) b.append(el('b', '', 'Change it'));
     return b;
   }
@@ -260,7 +260,10 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
   function sayDraw(f) {
     var a = who(f), hold = function (b) { b.onmousedown = function (e) { e.preventDefault(); }; return b; }, chip = function (w, does) { var b = hold(press('chip', w, el('span', '', w), does)); return b; };
     var is = JSON.stringify([a, f.ais, f.fixes]); if (strip.drawn === is) return; strip.drawn = is;
-    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a, false)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat((f.fixes || []).map(function (w) { return chip(w, function () { speak(w); }); })));
+    // What this one noticed itself, then what the look found, three in all.
+    var of = page.id, saw = a && a.noticed, offers = (saw ? [saw] : []).concat((f.fixes || []).filter(function (w) { return w !== saw; })).slice(0, 3), away = saw && chip('Hide', function () { act(of, { hide: a.name }).then(function (o) { if (o && o.foot !== undefined && page && page.id === of) footNow(o.foot); }); });
+    if (away) away.setAttribute('aria-label', 'Hide what ' + a.say + ' noticed');
+    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a, false)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat(offers.map(function (w) { var b = chip(w, function () { speak(w); }); b.toggleAttribute('data-noticed', w === saw); return b; }), saw ? [away] : []));
     var old = whom.querySelector('.face'); if (old) old.remove(); if (a) whom.prepend(face(a));
     field.placeholder = own() ? 'Change it' + (a ? ' with ' + a.say : '') : 'Change it, as your spin-off'; field.setAttribute('aria-label', 'Say what to change in ' + page.title + (own() ? '' : ', as your own spin-off') + (a ? ', to ' + a.say : ''));
   }
@@ -343,6 +346,11 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 #foot .ai:has(b){padding:0 16px 0 8px}
 #foot .ai>b:first-child{padding-left:8px}
 .ai b{font-weight:500}
+.ai[data-noticed]:not([data-out])::after,.chip[data-noticed] span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ai[data-noticed]:not([data-out])::after{position:absolute;top:3px;left:3px}
+.ai[data-noticed]:not([data-hears],[data-out])::after{top:9px;left:9px}
+#foot .ai[data-noticed]:has(b)::after{top:5px;left:5px}
+.chip[data-noticed] span::before{display:inline-block;margin-right:8px;vertical-align:1px}
 .ai:has(b)::before{content:"";position:absolute;z-index:-1;inset:4px 0;border-radius:999px;${GLASS}}
 .ai:has(b) .ring{width:28px;height:28px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #stage #foot[data-saying]{inset:0;height:100%;justify-content:flex-end}

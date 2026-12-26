@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
-import { fixesOf, lookSays, passTo, rowOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { fixesOf, lookSays, offers, passTo, pinsOf, rowOf, SCREENS, turnOf, wayOf, type Ai } from './ais.js';
 import { Face, Who } from './AskTalk.js';
 import { besideLine, isQuiet, lineOf, type Ask, type AsksOn, type Kept, type Look } from './asking.js';
 import { Check, Close, Copy, Past, Screen, Up } from './icons.js';
@@ -62,10 +62,10 @@ export function AskSay({ on, ais, news, flip, onOpen, onLine, onAgain, onShow, o
 }
 
 const STATE = { on: 'on it', asked: 'asked' } as const;
-const calls = (a: Ai): string => [nameOf(a.name), a.has ? STATE[a.has] : a.hears ? 'hears you' : 'waits to be opened'].join(', ');
+const saw = (a: Ai): string => (a.noticed ? `, noticed: ${a.noticed.words}` : ''), calls = (a: Ai): string => nameOf(a.name) + ', ' + (a.has ? STATE[a.has] : a.hears ? 'hears you' : 'waits to be opened') + saw(a);
 /** One of them: whole where what is said reaches it by itself, and with what it has of this work. `out`: its mark is in the line, or in what is said over the row. */
 const One = ({ a, out, word, picked, onPick }: { a: Ai; out: boolean; word?: string; picked?: boolean; onPick: () => void }): JSX.Element =>
-  <button className="ai tap" type="button" data-hears={a.hears ? '' : undefined} data-has={a.has} data-out={out ? '' : undefined} aria-label={word ? `${word}, with ${nameOf(a.name)}` : calls(a)} title={nameOf(a.name)} aria-pressed={picked} onMouseDown={(e) => e.preventDefault()} onClick={onPick}><i>{!out && <Face app={a.name} />}</i>{word && <b>{word}</b>}</button>;
+  <button className="ai tap" type="button" data-hears={a.hears ? '' : undefined} data-has={a.has} data-noticed={a.noticed ? '' : undefined} data-out={out ? '' : undefined} aria-label={word ? `${word}, with ${nameOf(a.name)}${saw(a)}` : calls(a)} title={nameOf(a.name)} aria-pressed={picked} onMouseDown={(e) => e.preventDefault()} onClick={onPick}><i>{!out && <Face app={a.name} />}</i>{word && <b>{word}</b>}</button>;
 
 /** The row of them. With none connected, or before they are in, it is the words alone; the first time, the words stand beside the one that would take them. */
 export function AiRow({ ais, to, first, over, onPick }: { ais: readonly Ai[] | null; /** Whom the next words go to. */ to: string | null; /** They have said nothing yet. */ first: boolean; /** The one whose mark is in what is said over the row. */ over: string | null; onPick: (to: string | null) => void }): JSX.Element | null {
@@ -78,6 +78,22 @@ export function AiRow({ ais, to, first, over, onPick }: { ais: readonly Ai[] | n
   </div>;
 }
 
+/**
+ * What their AIs noticed, on the work itself: each by its mark, at the point it was seen. A press on one names that AI and brings the
+ * line with its words in it, theirs to change; nothing is said, and nothing made, by the pin. `held`: the line is up, to this one: its pin
+ * alone stays, to show what the words are about.
+ */
+export function Pins({ ais, held, onPick }: { ais: readonly Ai[]; held?: string | null; onPick: (app: string, words: string) => void }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null), [stage, setStage] = useState<{ w: number; h: number; foot: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current!, foot = document.querySelector('.focus-ask');
+    const at = (): void => { const b = el.getBoundingClientRect(); setStage((s) => (held !== undefined && s ? s : { w: b.width, h: b.height, foot: (foot?.getBoundingClientRect().top ?? b.bottom) - b.top })); };
+    const seen = new ResizeObserver(at); seen.observe(el); if (foot) seen.observe(foot); at();
+    return () => seen.disconnect();
+  }, [held !== undefined]);
+  return <div className="pins" ref={box}>{stage && pinsOf(ais, stage).map((p) => (held === undefined || held === p.app) && <button key={p.app} className="pin tap" type="button" style={{ left: p.x, top: p.y }} title={p.words} aria-label={`${nameOf(p.app)} noticed: ${p.words}`} tabIndex={held === undefined ? 0 : -1} onClick={() => onPick(p.app, p.words)}><i><Face app={p.app} /></i></button>)}</div>;
+}
+
 /** What was begun and not said, by work: closed and opened again, it is there. */
 const drafts = new Map<string, string>();
 
@@ -85,12 +101,13 @@ const drafts = new Map<string, string>();
  * The line, over the work: the AI it goes to, the words, and the way to send them; over it the others, one press to turn to one, and what
  * can be said in one press. Nothing covers the work: it plays on, and a press on it puts the line away.
  */
-export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onPass, onPast, onClose }: {
+export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onPass, onPutAway, onPast, onClose }: {
   page: string; title: string; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; to: string | null; /** Said before, and to be said again. */ words?: string;
-  onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** To what was said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined; onClose: () => void;
+  onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** To what was said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined; onClose: () => void;
 }): JSX.Element {
   const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [sending, setSending] = useState(false), foot = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (text.trim()) drafts.set(page, text); else drafts.delete(page); }, [text, page]);
+  // Words that were put there and not touched are nobody's draft.
+  const given = useRef(words); useEffect(() => { if (text.trim() && text !== given.current) drafts.set(page, text); else drafts.delete(page); }, [text, page]);
   // On the keys, as the comments' field stands (keyboard.ts lift). Where the window itself shrinks to them (a Home Screen app), the work
   // keeps the height it had, under them: it is not laid out anew for a line that is written over it, nor as the keys go.
   useEffect(() => {
@@ -117,14 +134,15 @@ export function AskLine({ page, title, own, on, ais, to, words, onTo, onSay, onP
     setSending(true); const ok = await onSay(w.trim(), to); setSending(false);
     if (ok && w === text) drafts.delete(page);
   };
-  const pass = passTo(on, to), fixes = fixesOf(on), who = to && nameOf(to);
+  const pass = passTo(on, to), ai = ais.find((a) => a.name === to), noticed = ai?.noticed, chips = offers(on, ai, text.trim()), who = to && nameOf(to);
   return <div className="saying" role="dialog" aria-label={`Change ${title}`}>
     <button className="saying-out" type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} />
     <form ref={foot} onSubmit={(e) => { e.preventDefault(); void say(text); }}>
-      {(ais.length > 1 || pass || fixes.length > 0) && <div className="saying-more">
+      {(ais.length > 1 || pass || noticed || chips.length > 0) && <div className="saying-more">
         {ais.length > 1 && ais.map((a) => <One key={a.name} a={a} out={a.name === to} picked={a.name === to} onPick={() => { onTo(a.name); field.current?.focus({ preventScroll: true }); }} />)}
         {pass && to && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void onPass(pass, to)}><span>Give it “{pass.words}”</span></button>}
-        {fixes.map((w) => <button key={w} className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void say(w)}><span>{w}</span></button>)}
+        {chips.map((w) => <button key={w} className="saying-chip tap" type="button" data-noticed={w === noticed?.words ? '' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void say(w)}><span>{w}</span></button>)}
+        {noticed && <button className="saying-chip tap" type="button" aria-label={`Hide what ${who} noticed`} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (text.trim() === noticed.words) setText(''); onPutAway(noticed.app); }}><span>Hide</span></button>}
       </div>}
       <div className="saying-line">
         <button className="saying-close tap" type="button" aria-label="Back to the work" onClick={onClose}><i><Close /></i></button>

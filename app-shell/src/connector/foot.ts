@@ -3,6 +3,7 @@ import { markFor } from '../../web/src/agents.js';
 import { handed, isQuiet, lineOf, type Look } from '../../web/src/asking.js';
 import { nameOf } from '../../web/src/madeby.js';
 import { askOf, asksOn, tellOf } from '../ask/asks.js';
+import { putNotice } from '../ask/notice.js';
 import { change } from '../page/confirm.js';
 import { pictureKey, pressed, type LinkEnv } from '../page/link.js';
 import { latest } from '../page/versions.js';
@@ -21,7 +22,7 @@ type Env = { DB: D1Database; R2: R2Bucket } & LinkEnv;
 export interface Chat { app: string; origin: string }
 export interface Face { name: string; /** What it is called. */ say: string; /** Its mark, a 24 x 24 path. */ face?: string }
 export interface Foot {
-  ais: (Face & { /** What is said to it reaches it by itself. */ hears?: true; has?: 'asked' | 'on'; /** The one this chat is with. */ here?: true })[];
+  ais: (Face & { /** What is said to it reaches it by itself. */ hears?: true; has?: 'asked' | 'on'; /** The one this chat is with. */ here?: true; /** What it noticed in this page, in the words of what it would do. */ noticed?: string })[];
   /** Whom the next words go to, before they choose. */
   to: string | null;
   fixes: string[];
@@ -48,7 +49,7 @@ export async function footOf(env: Env, person: string, page: { id: string; link_
   const at = k ? k.before : a ? (a.state === 'done' && a.made?.page === page.id ? a.made.before : undefined) : ((await latest(env.DB, page.id))?.version ?? 1) - 1;
   const key = typeof at === 'number' ? await pictureKey(env, page, at) : null, hand = handAt(on, at);
   return {
-    ais: ais.map((x) => ({ ...faceOf(x.name), ...(x.hears || x.name === chat.app ? { hears: true as const } : {}), ...(x.has ? { has: x.has } : {}), ...(x.name === chat.app ? { here: true as const } : {}) })),
+    ais: ais.map((x) => ({ ...faceOf(x.name), ...(x.hears || x.name === chat.app ? { hears: true as const } : {}), ...(x.has ? { has: x.has } : {}), ...(x.name === chat.app ? { here: true as const } : {}), ...(x.noticed ? { noticed: x.noticed.words } : {}) })),
     to: aiFor(ais, apps, on), fixes: fixesOf(on), is: is as Foot['is'],
     ...(a ? { text: lineOf(a, ais.map((x) => nameOf(x.name))) } : k ? { text: k.said ?? 'Changed' } : {}), ...(app ? { by: faceOf(app) } : {}),
     ...(a?.state === 'waiting' ? { has: 'asked' as const } : a?.state === 'taken' ? { has: isQuiet(a) ? 'quiet' as const : 'on' as const } : {}),
@@ -58,8 +59,8 @@ export async function footOf(env: Env, person: string, page: { id: string; link_
   };
 }
 
-/** What its maker pressed there: their yes to a change or its undoing, by its name; or words for one of their AIs. Taken only with what the card was given beside the page. */
-export async function onFoot(env: Env, person: string, page: { id: string; link_gen: number }, args: { keep?: unknown; undo?: unknown; ask?: unknown; to?: unknown; press?: unknown }, place: string, chat: Chat): Promise<{ foot: Foot | null; kept?: boolean } | { error: string }> {
+/** What its maker pressed there: their yes to a change or its undoing, by its name; words for one of their AIs; or what one of them noticed, put away. Taken only with what the card was given beside the page. */
+export async function onFoot(env: Env, person: string, page: { id: string; link_gen: number }, args: { keep?: unknown; undo?: unknown; ask?: unknown; to?: unknown; hide?: unknown; press?: unknown }, place: string, chat: Chat): Promise<{ foot: Foot | null; kept?: boolean } | { error: string }> {
   if (!(await pressed(env, page.id, person, chat.app, args.press))) return { error: 'PRESS' };
   const at = { ...env, PLACE: place } as Env, foot = (): Promise<Foot | null> => footOf(env, person, page, place, chat);
   if (args.ask !== undefined) {
@@ -68,6 +69,7 @@ export async function onFoot(env: Env, person: string, page: { id: string; link_
     await tellOf(at, person, out.ask);
     return { foot: await foot() };
   }
+  if (args.hide !== undefined) { await putNotice(env.DB, person, page.id, args.hide); return { foot: await foot() }; }
   const [out] = await change(at, page.id, args.keep !== undefined ? { change: args.keep, do: 'keep' } : { change: args.undo, do: 'undo' }, place);
   return 'error' in out ? out : { foot: await foot(), ...(out.kept === undefined ? {} : { kept: out.kept }) };
 }

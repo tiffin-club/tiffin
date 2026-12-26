@@ -16,7 +16,9 @@ export interface Beside { name: string; picture: string; app: string; since: num
 export interface Kept { change: string; said?: string; app?: string; before: number | string; ready: boolean }
 /** tiffin's look at a page, on each kind of screen (src/page/checks.ts lookOn): it plays there, something was found there, or it has not been looked at there. */
 export interface Look { is: 'waiting' | 'passed' | 'failed' | 'stuck'; on: Record<'phone' | 'tablet' | 'web', 'ok' | 'fix' | 'unchecked'> }
-export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept; /** Of their own page: the AIs it has been in the hands of, each from the version it took it over at, and tiffin's last look at it: what it found, by code, and how it stands. */ hands?: { v: number; app: string }[]; fixes?: string[]; look?: Look }
+/** What an AI of theirs noticed in a page of theirs (src/ask/notice.ts), in the words of what it would do. `at`: the point on the page, on the screen it was seen on, in px. */
+export interface Noticed { app: string; words: string; at?: { x: number; y: number; w: number; h: number } }
+export interface AsksOn { may: boolean; mine: Ask[]; beside: Beside[]; shown: Ask[]; held?: Kept; /** Of their own page: the AIs it has been in the hands of, each from the version it took it over at, and tiffin's last look at it: what it found, by code, and how it stands. */ hands?: { v: number; app: string }[]; fixes?: string[]; look?: Look; noticed?: Noticed[] }
 export type Told = Ask & { title: string; color: string; cover?: string };
 /** What someone showed this person, wherever they are: of which work of theirs, and its picture. */
 export type Sent = Told & { of: string };

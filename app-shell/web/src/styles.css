@@ -293,6 +293,20 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ai:not([data-hears]) > i:has(.ask-face) { filter: drop-shadow(0 0 3px rgba(0, 0, 0, .5)); }
 :root[data-light-page] :is(.focus-ask, .saying) .ai:not([data-hears]) > i:has(.ask-face) { filter: none; }
 /* Its mark is in what is said, or on the line: the place it left. */
+/* What an AI noticed: its pin on the work; a full dot on its face, across from how it is reached, and before its words on the line. */
+.pins { position: absolute; z-index: 10; inset: 0; overflow: hidden; pointer-events: none; }
+.pin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; color: #fff; pointer-events: auto; touch-action: manipulation; animation: fade 240ms var(--ease) backwards; }
+.pin > i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); background: #1c1c1e; box-shadow: 0 0 0 2px #fff, 0 1px 2px 2px rgba(0, 0, 0, .24); font-style: normal; transition: transform 160ms var(--ease); }
+.pin:active > i { transform: scale(.96); }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible > i { outline: 2px solid var(--accent); outline-offset: 4px; }
+.pin .ask-face svg { width: 16px; height: 16px; }
+.pin .ask-face[data-letter] { background: none; color: #fff; }
+.app[data-saying] .pin { pointer-events: none; }
+.ai[data-noticed]:not([data-out]) > i::before, .saying-chip[data-noticed] span::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-full); background: currentColor; }
+.ai[data-noticed]:not([data-out]) > i::before { position: absolute; top: -3px; left: -3px; }
+.ai[data-noticed]:not([data-hears], [data-out]) > i::before { top: 3px; left: 3px; }
+.saying-chip[data-noticed] span::before { display: inline-block; margin-right: 8px; vertical-align: 1px; }
 .ai[data-out] > i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 1.5px dashed currentColor; opacity: .64; }
 .ai:has(b) { padding: 0 16px 0 8px; }
 .ai:has(b)::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: var(--r-full); background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
@@ -335,7 +349,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-line label button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .saying-line label button i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: #f4f4f5; color: #1c1c1e; }
 .saying-line label button:disabled { opacity: .4; }
-@media (prefers-reduced-motion: reduce) { .focus-ask .ask-say, .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pin, .focus-ask .ask-say, .ask-yes, .saying form, .saying-line label > .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
 @media (min-width: 1100px) {
   /* Beside the work's place, which stands in the middle at the same height. */
   .app[data-focus] .focus-ask { visibility: visible; opacity: 1; right: auto; max-width: calc(50% - 188px - 24px); }

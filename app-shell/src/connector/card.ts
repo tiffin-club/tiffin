@@ -32,10 +32,10 @@ import { allowRemix } from '../page/remix.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v9.html';
-export const APP_URI = 'ui://tiffin/page-app-v9.html';
+export const CARD_URI = 'ui://tiffin/page-v10.html';
+export const APP_URI = 'ui://tiffin/page-app-v10.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -279,7 +279,7 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
 export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown } & Parameters<typeof onFoot>[3], place: string, chat?: Chat): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | Awaited<ReturnType<typeof onFoot>> | null> {
   const db = env.DB, row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
-  if (chat && (args.keep !== undefined || args.undo !== undefined || args.ask !== undefined)) return onFoot(env, person, (await rowOf(db, row.id, place))!, args, place, chat);
+  if (chat && (args.keep !== undefined || args.undo !== undefined || args.ask !== undefined || args.hide !== undefined)) return onFoot(env, person, (await rowOf(db, row.id, place))!, args, place, chat);
   if (typeof args.spins === 'boolean') return (await allowRemix(db, person, row.id, args.spins)) ? { spins: args.spins } : null;
   // Only a work that was to go by itself, or was kept back, has its place in the Lounge on the card (byitself.ts).
   if (typeof args.lounge === 'boolean') {
