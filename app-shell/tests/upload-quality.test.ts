@@ -41,7 +41,7 @@ describe('an upload by a connected agent', () => {
   it('hears generated tones in a script sent beside the page, keeps it, and is content once an instrument is brought', async () => {
     const w = await twinWorld(), b64 = (s: string): string => Buffer.from(s).toString('base64');
     const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide song', html: plain('<script src="song.js"></script>'), assets: [{ name: 'song.js', base64: b64('const c = new AudioContext(), o = c.createOscillator(); o.start();') }] });
-    expect(up.error).toBe(false); expect(up.text).toContain('- sound: every sound in it is generated');
+    expect(up.error).toBe(false); expect(up.text).toContain('- sound: the sound its code makes is all generated');
     const id = up.text.match(/id: (pg_[a-z0-9]+)/)![1]!, note = readFileSync(new URL('../craft/piano/62.m4a', import.meta.url)).toString('base64');
     const changed = await w.tool('staging', 'update_page', { id, html: plain('<audio src="62.m4a"></audio>'), assets: [{ name: '62.m4a', base64: note }], change_description: 'A piano' });
     expect(changed.error, changed.text).toBe(false); expect(changed.text).toContain('measured checks passed'); expect(changed.text).not.toContain('- sound:');

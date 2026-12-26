@@ -48,6 +48,8 @@ describe('the quality read of a preview', () => {
     // Recordings, and whatever shapes them, are the real thing: the two demos of the craft recipes, a file played, a clip.
     for (const n of ['clair-de-lune', 'storm-count']) expect(says(good + demo(n), [{ name: 'a.m4a' }])?.ok, n).toBe(true);
     expect(says(good + beeps + '<audio src="harp.mp3"></audio>', [{ name: 'harp.mp3' }])?.ok).toBe(true);
+    expect(says(good + '<script>fetch("https://cdn.jsdelivr.net/gh/a/b/harp.m4a"); ctx.createOscillator()</script>')?.ok).toBe(true);
+    expect(says(good + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>')?.ok).toBe(true);
     // A silent page is not measured for it, and a word in its text is no sound.
     expect(says(good)).toBeUndefined(); expect(says(good + '<p>createOscillator is a method</p>')).toBeUndefined();
     expect(says(good + '<video src="a.mp4" muted></video>', [{ name: 'a.mp4' }])).toBeUndefined();
