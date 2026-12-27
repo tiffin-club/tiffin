@@ -73,7 +73,7 @@ import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
 import { addressOf, linkOf, loungeAddress, loungeAt, titleOf } from './stand.js';
 import { homeOf } from './leave.js';
-import { arrive, namesPage, type Closed } from './arrive.js';
+import { arrive, namesPage, type Arrived, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Maker } from './Maker.js';
@@ -366,13 +366,27 @@ export function App(): JSX.Element {
   const [shows, setShows] = useState(false);
   /** The page a link named that no feed brings (someone else's, sent by its link; an older one of the person's): it stands on its shelf. */
   const named = useRef<{ page: PageInfo; own: boolean } | null>(null);
-  useEffect(() => {
-    void arriving?.then((a) => {
-      if (a && 'page' in a) named.current = { page: a.page, own: a.own };
-      else if (a) { setClosed(a.closed); wanted.current = null; }
-      setLanded(true);
-    });
+  const arrived = useCallback((a: Arrived): void => {
+    // With no answer the page is still wanted, and no feed is asked: nothing else plays in its place.
+    if ('page' in a) { named.current = { page: a.page, own: a.own }; setClosed(null); }
+    else { setClosed(a.closed); if (a.closed === 'unanswered') return; wanted.current = null; }
+    setLanded(true);
   }, []);
+  useEffect(() => { void arriving?.then(arrived); }, []);
+  /** The page is being asked for again: by a press on its place, or by itself as the network or the person comes back. */
+  const [asking, setAsking] = useState(false);
+  const shutNow = useRef(closed); shutNow.current = closed;
+  const askAgain = useCallback((): void => {
+    setAsking(true);
+    // They may have gone on to the Lounge meanwhile: then it stays theirs.
+    void arrive(sharedPage!, sharedKey).then((a) => { setAsking(false); if (shutNow.current === 'unanswered') arrived(a); });
+  }, []);
+  useEffect(() => {
+    if (closed !== 'unanswered' || asking) return;
+    const back = (): void => { if (!document.hidden) askAgain(); };
+    addEventListener('online', back); document.addEventListener('visibilitychange', back);
+    return () => { removeEventListener('online', back); document.removeEventListener('visibilitychange', back); };
+  }, [closed, asking]);
   /** Signed out on a private page's link: one sign-in, then joining or Google sends the person back to that page (src/account/auth.ts `then`). */
   const wayBack = (m: { google: boolean; test: boolean }, id: string): Way | undefined => {
     const then = addressOf(id, 'page');
@@ -381,7 +395,7 @@ export function App(): JSX.Element {
     return undefined;
   };
   /** Out of a shut stage: the address names no page any more. */
-  const unshut = (): void => { setClosed(null); history.replaceState(null, '', '/'); };
+  const unshut = (): void => { setClosed(null); wanted.current = null; setLanded(true); history.replaceState(null, '', '/'); };
   const toLounge = (): void => { unshut(); setTab('lounge'); };
   // Both shelves, asked again when who is signed in changes or something moved (a save, a send to the Lounge, an undo).
   const [fresh, setFresh] = useState(0);
@@ -1276,7 +1290,7 @@ export function App(): JSX.Element {
         {pinned && !paused && !talking && <Pins key={page!.id} ais={ais!} held={saying ? aiNow : undefined} onPick={askOver} />}
         {backed && !saying && <BackTo title={page!.title} onBack={() => setAround(null)} onTurn={(step) => (lineUp && theLine ? lineHand.current?.go(step) : turner.current?.key(step))} />}
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
-        {closed && <Shut why={closed} onLounge={toLounge} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
+        {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}

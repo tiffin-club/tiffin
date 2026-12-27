@@ -24,9 +24,22 @@ describe('a link that names a page', () => {
     expect(await arrive('pg_2f416v716511605g1g', null, answer(404, { error: 'NOT_FOUND' }))).toEqual({ closed: 'missing' });
   });
 
-  it('with no answer (offline, a server fault) it leaves the app to open as it would', async () => {
-    expect(await arrive('pg_2f416v716511605g1g', null, async () => { throw new TypeError('offline'); })).toBeNull();
-    expect(await arrive('pg_2f416v716511605g1g', null, answer(500, {}))).toBeNull();
+  // Owner 12-28: a link to a page in someone's Mine opened the Lounge's first work when its request was cut or answered 5xx.
+  it('with no answer (cut, a server fault) it asks twice more, and then holds the page\'s place: never another page', async () => {
+    const id = 'pg_2f416v716511605g1g', now = [0, 0];
+    let n = 0;
+    expect(await arrive(id, null, async () => { n++; throw new TypeError('cut'); }, now)).toEqual({ closed: 'unanswered' });
+    expect(n).toBe(3);
+    for (const s of [500, 503, 429]) expect(await arrive(id, null, answer(s, {}), now)).toEqual({ closed: 'unanswered' });
+    // A body cut on the way is no answer either.
+    expect(await arrive(id, null, async () => new Response('{"look":{"ti'), now)).toEqual({ closed: 'unanswered' });
+  });
+
+  it('opens it, or says why not, as soon as one of them is answered', async () => {
+    const id = 'pg_2f416v716511605g1g', then = (...all: (() => Promise<Response>)[]) => async () => all.shift()!();
+    const cut = async (): Promise<Response> => { throw new TypeError('cut'); };
+    expect(await arrive(id, null, then(cut, answer(200, { look })), [0, 0])).toMatchObject({ page: { id }, own: false });
+    expect(await arrive(id, null, then(answer(503, {}), cut, answer(403, {})), [0, 0])).toEqual({ closed: 'private' });
   });
 });
 
@@ -37,6 +50,13 @@ describe('the app on a link that names a page', async () => {
   it('asks for no feed until the link is answered', () => {
     expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, sharedKey\) : null;/);
     expect(app.match(/if \(!landed \|\| !asked\) return;/g)?.length).toBe(1);
+  });
+  it('with no answer asks for no feed, keeps the page wanted, and asks again at a press or as the network or the person comes back', () => {
+    expect(app).toMatch(/if \(a\.closed === 'unanswered'\) return; wanted\.current = null; \}\s+setLanded\(true\);/);
+    expect(app).toMatch(/again=\{closed === 'unanswered' \? \{ onTap: askAgain, going: asking \} : undefined\}/);
+    expect(app).toMatch(/addEventListener\('online', back\); document\.addEventListener\('visibilitychange', back\);/);
+    // Only their own way out leads to the Lounge.
+    expect(app).toMatch(/const unshut = \(\): void => \{ setClosed\(null\); wanted\.current = null; setLanded\(true\); history\.replaceState\(null, '', '\/'\); \};/);
   });
   it('mounts no page while the stage is shut, and keeps the address it came by', () => {
     expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage" data-torn=/);

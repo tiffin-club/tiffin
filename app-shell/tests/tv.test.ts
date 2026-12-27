@@ -91,7 +91,8 @@ describe('a page asked for by its link', () => {
     expect(r).toEqual({ page: { id: 'pg_0i052a433t682x5u70', title: '티핀은 도대체 뭐 하는 곳인가', tiffin: '🎬 티핀 만물쇼', color: '#16110d', changed: 1798273020950 } });
     const keyed = await arrival('pg_0i052a433t682x5u70', 'g1.' + 'C'.repeat(43), get(200, { own: { title: 'Mine', tiffin: 't', color: '#000' } }) as never) as { page: TvPage };
     expect(keyed.page.key).toBe('g1.' + 'C'.repeat(43));
-    expect(await arrival('pg_0i052a433t682x5u70', null, (async () => { throw new Error('offline'); }) as never)).toBeNull();
+    expect(await arrival('pg_0i052a433t682x5u70', null, (async () => { throw new Error('offline'); }) as never, [0, 0])).toEqual({ closed: 'unanswered' });
+    expect(await arrival('pg_0i052a433t682x5u70', null, get(503) as never, [0, 0])).toEqual({ closed: 'unanswered' });
   });
 });
 
