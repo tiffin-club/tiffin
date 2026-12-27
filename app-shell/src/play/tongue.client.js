@@ -15,7 +15,7 @@ import { filled, keyOf } from '../tongue/key.ts';
   const SPACED = !/^(?:ja|zh)/.test(to);
   const SKIP = /^(?:script|style|noscript|template|title|textarea)$/i, INLINE = /^(?:a|b|i|u|s|em|strong|span|mark|small|sub|sup|code|q|cite|time|label|ruby)$/i;
   /** What is a name or the person's own: left as it is. */
-  const OWN = '[contenteditable],[translate="no"],.notranslate';
+  const KEPT = '[translate="no"],.notranslate', OWN = '[contenteditable],' + KEPT;
   const JOINED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u, LETTER = /[\p{L}\p{N}]/u, CURSOR = /[\u2588-\u258f|_]$/;
   const PLACE = /\{\d+\}/g, NBSP = '\u00a0', MOST = 4000, CELLS = 120, STEP = 5;
   /** By node: what the page wrote and what stands there for it. And by element, for text the page adds to. */
@@ -114,7 +114,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     const t = e.getAttribute(k), had = told.get(e) || {};
     if (!t || had[k] === t || e.matches('[role=progressbar]')) return;
     const out = said(t);
-    if (out === null || out === t || e.closest('[translate="no"],.notranslate')) return;
+    if (out === null || out === t || e.closest(KEPT)) return;
     had[k] = out;
     told.set(e, had);
     e.setAttribute(k, out);
@@ -126,7 +126,10 @@ import { filled, keyOf } from '../tongue/key.ts';
    * is drawn smaller, down to SMALL, and then narrower. A letter alone is a picture of itself.
    */
   const SMALL = 0.6, EDGE = 0.04;
-  const drawn = (t) => (words.size && typeof t === 'string' && letters(t).length > 1 ? said(t) : null);
+  function drawn(t, canvas) {
+    const w = words.size && typeof t === 'string' && letters(t).length > 1 ? said(t) : null;
+    return w !== null && canvas.closest && canvas.closest(KEPT) ? null : w;
+  }
   /** How far a text may go from where it is anchored, in the canvas's own measure; none told where it is turned. */
   function room(x2d, x) {
     const m = x2d.getTransform(), wide = x2d.canvas.width, at = m.a * x + m.e, by = Math.abs(m.a), edge = wide * EDGE;
@@ -139,11 +142,11 @@ import { filled, keyOf } from '../tongue/key.ts';
   [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D].forEach((C) => {
     if (!C) return;
     const own = C.prototype, measure = own.measureText;
-    own.measureText = function(t) { const w = drawn(t); return measure.call(this, w === null ? t : w); };
+    own.measureText = function(t) { const w = drawn(t, this.canvas); return measure.call(this, w === null ? t : w); };
     ['fillText', 'strokeText'].forEach((k) => {
       const draw = own[k];
       own[k] = function(t, x, y, most) {
-        const w = drawn(t);
+        const w = drawn(t, this.canvas);
         if (w === null) return draw.apply(this, arguments);
         const has = measure.call(this, w).width, may = Math.max(measure.call(this, t).width, Math.min(room(this, x), most === undefined ? Infinity : most));
         if (has <= may) return most === undefined ? draw.call(this, w, x, y) : draw.call(this, w, x, y, most);

@@ -85,6 +85,10 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // Turned off in a page with no translation, and never for a letter drawn alone: it is a picture of itself.
     expect(await played('', same('점', 'Dot'), { words: { '점': 'Dot' } })).toBe(false);
   });
+  it('leaves a canvas its maker keeps as it is', async () => {
+    const wide = (id: string): string => `document.getElementById('${id}').getContext('2d').measureText('다시 시작').width`;
+    expect(await played('<canvas id="a"></canvas><canvas id="b" translate="no"></canvas><p class="notranslate"><canvas id="c"></canvas></p>', `[${wide('a')}===${wide('b')},${wide('b')}===${wide('c')}]`)).toEqual([false, true]);
+  });
   it('stays inside its canvas where the page\'s own words did', async () => {
     const right = (align: string, x: number): string => `(()=>{const c=document.createElement('canvas');c.width=300;c.height=60;const x=c.getContext('2d');x.scale(2,2);x.font='20px sans-serif';x.textAlign='${align}';x.fillText('점수',${x},22);const d=x.getImageData(0,0,300,60).data;const ink=(from,to)=>{for(let i=from;i<to;i++)for(let y=0;y<60;y++)if(d[(y*300+i)*4+3]>40)return true;return false};return [ink(0,2),ink(298,300),ink(20,280)].join()})()`;
     const words = { '점수': 'A score that is far too long for this small canvas' };
