@@ -85,7 +85,8 @@ try {
   const told = await less.call('publish_page', one); holds('an app not let upload is told where to allow it', told.refused && told.text.includes('/mcp/doctor'), told.text.slice(0, 200));
   const allow = async (p) => { const page = (await p.ask('/mcp/doctor')).text, csrf = /name="csrf" value="([^"]+)"/.exec(page)?.[1] ?? ''; return p.ask('/mcp/doctor', 'POST', new URLSearchParams({ csrf, app: less.client_id, act: 'allow', scope: 'pages:create' }), { 'content-type': 'application/x-www-form-urlencoded' }); };
   await allow(other); holds('another person cannot allow it', (await less.call('publish_page', one)).refused);
-  await allow(maker); const up = await less.call('publish_page', one); holds('allowed, it uploads with nothing connected again', !up.refused && /pg_[a-z0-9]{12}/.test(up.text), up.text.slice(0, 300));
+  // An app's page is played by preview_page before publish_page (2026-12-27: src/page/previewed.ts); the person's allow let both in.
+  await allow(maker); const seen = await less.call('preview_page', { html: one.html }), up = await less.call('publish_page', one); holds('allowed, it uploads with nothing connected again', !up.refused && /pg_[a-z0-9]{12}/.test(up.text), `${up.text.slice(0, 300)} ${seen.text.slice(0, 200)}`);
   holds('and may do no more than that', (await less.call('delete_page', { id: c })).refused);
   const all = await connect(other, 'Safety check, all', ['pages:create', 'pages:edit', 'pages:trash']);
   for (const [tool, args] of [['get_page_source', { id: c }], ['update_page', { id: c, html: html('Changed') }], ['delete_page', { id: c }]]) { const r = await all.call(tool, args); holds(`another person's app is refused ${tool}`, r.refused && !/tide turns/.test(r.text), r.text.slice(0, 160)); }
