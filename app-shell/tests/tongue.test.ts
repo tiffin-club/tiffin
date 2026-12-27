@@ -47,8 +47,10 @@ describe('the words in a work\'s files', () => {
     expect(g).toEqual({ shown: ['봄'], carried: ['여름', '가을', '겨울', '다시 봄'] });
   });
   it('are kept once each, what is shown first, up to a limit', () => {
-    expect(keysOf(['점수 10', '시작'], ['점수 20', '끝'])).toEqual(['점수 {0}', '시작', '끝']);
-    expect(keysOf(Array.from({ length: 60 }, (_, i) => String.fromCodePoint(0xac00 + i).repeat(1000))).join('').length).toBeLessThanOrEqual(MOST_LETTERS);
+    expect(keysOf(['점수 10', '시작'], ['점수 20', '끝'])).toEqual({ keys: ['점수 {0}', '시작', '끝'], nums: { '점수 {0}': ['10'] } });
+    // A template's place says nothing of what goes there; the work as it plays does.
+    expect(keysOf(['0년 0월', '점수 0'], ['2027년 1월'])).toEqual({ keys: ['{0}년 {1}월', '점수 {0}'], nums: { '{0}년 {1}월': ['2027', '1'] } });
+    expect(keysOf(Array.from({ length: 60 }, (_, i) => String.fromCodePoint(0xac00 + i).repeat(1000))).keys.join('').length).toBeLessThanOrEqual(MOST_LETTERS);
   });
 });
 
@@ -105,6 +107,9 @@ describe('a translation', () => {
   it('is asked for in two halves where one answer is too long, and holds nothing of a refusal', async () => {
     const a = answers(out([], 'max_tokens'), out([{ i: 0, t: 'Start' }]), out([{ i: 0, t: 'End' }]));
     expect([...(await translate(env, { title: '', to: 'en', words: ['시작', '끝'] }, a.get)).said]).toEqual([['시작', 'Start'], ['끝', 'End']]);
+    const n = answers(out([]));
+    await translate(env, { title: '', to: 'zh-Hans', words: ['Jan {0}, {1}', 'Speed'], nums: { 'Jan {0}, {1}': ['27', '2024'] } }, n.get);
+    expect(JSON.parse(n.sent[0]!.messages[0].content).words).toEqual([{ i: 0, s: 'Jan {0}, {1}', eg: 'Jan 27, 2024' }, { i: 1, s: 'Speed' }]);
     expect((await translate(env, { title: '', to: 'en', words: ['시작'] }, answers({ stop_reason: 'refusal', content: [] }).get)).said.size).toBe(0);
     await expect(translate(env, { title: '', to: 'en', words: ['시작'] }, answers({ status: 529 }).get)).rejects.toThrow('529');
   });

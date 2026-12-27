@@ -12,7 +12,9 @@ import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, send
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { wordsAt } from '../tongue/keep.js';
+import { wordsAt, wordsFor } from '../tongue/keep.js';
+import { tongueOf } from '../tongue/which.js';
+import { withTongue } from '../play/tongue.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
@@ -1404,7 +1406,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|line|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|change|restore|untrash|forever|remix|remixable))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|line|words|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|change|restore|untrash|forever|remix|remixable))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1510,13 +1512,17 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const own = viewerId === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
-    const shown = await playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html);
+    const [shown, given] = await Promise.all([
+      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
+      // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
+      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
+    ]);
     if (!shown) return new Response('Not found', { status: 404 });
     // Only a paired TV's frame key lets a page be framed from the local package's file:// origin (a browser ignores that source).
     const headers = playHeaders(url.origin, { own: `${url.origin}/play/${id}/` }, { fileFrame: Boolean(tvf) && viewerId === tvf!.userId });
     headers.set('vary', 'Sec-Fetch-Dest, Cookie');
     headers.set('cache-control', 'no-cache, private');
-    return new Response(shown.html, { headers });
+    return new Response(given ? withTongue(shown.html, given) : shown.html, { headers });
   }
 
   if (up) {
@@ -1617,6 +1623,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const viewer = await personOf(request, env.DB);
     if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     return live({ ...env, DB: env.DB }, request, id, { get, owner: viewer?.id === row.made_by });
+  }
+  // The page's words in one tongue as far as they are made, for a page that plays and waits for them (web/src/tongue.ts).
+  if (id && what === 'words' && method === 'GET') {
+    const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]), k = url.searchParams.get('k');
+    if (!row || !(await canSee(env, row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
+    return json(await wordsFor(env, row, viewer?.id ?? null, k, tongueOf(url.searchParams.get('hl') ?? '')) ?? { words: {}, wait: false });
   }
   // A view, a page's Details and its line are for whoever it plays for, signed in or not (src/page/views.ts, line.ts).
   if (id && ((what === 'view' && method === 'POST') || ((what === 'details' || what === 'line') && method === 'GET'))) {

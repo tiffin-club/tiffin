@@ -123,9 +123,10 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
-Its files stay as they were sent. It is made of a work in the Lounge, or one opened by its link, never of one that is only
-in its owner's Mine; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German. tiffin
-itself is a name and stays (src/tongue/).
+Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
+It is made of a work in the Lounge, or one opened by its link, never of one that is only in its owner's Mine, where its maker
+sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
+tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 _Avoid_: localization, subtitle
 
 **Views**:

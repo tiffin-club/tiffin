@@ -55,13 +55,16 @@ export const mayLoad = (cards: Iterable<{ staged: number; stands: boolean }>): n
 /** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
 export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
 
+let tongue: string | null = null;
+/** The tongue this device reads (tongue.ts), named in the address of every page from now on; none until it is told. */
+export const readIn = (to: string | null): void => { tongue = to; };
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
  * (owner 12-21: Focus showed an iPhone the old page).
  */
 export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(tongue ? [`hl=${tongue}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 
