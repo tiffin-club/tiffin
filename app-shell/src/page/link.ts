@@ -85,6 +85,12 @@ export async function filesOpen(env: LinkEnv, page: { id: string; link_gen: numb
   return want !== null && same(key, want);
 }
 
+/** The key a page's html is asked for whole by (source.ts): given to its maker's agent alone, as the files key is in the html of whoever plays the page. Gone with the page's link number. */
+export async function sourceKey(env: LinkEnv, page: { id: string; link_gen: number }): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.source.${page.link_gen}`))).slice(0, 22) : null;
+}
+
 /** The key a picture of one version is asked for by, in a view that sends no cookie (src/connector/play.ts): it opens that picture alone, and goes with the page's link number as its files do. */
 export async function pictureKey(env: LinkEnv, page: { id: string; link_gen: number }, version: number): Promise<string | null> {
   const h = await hmacOf(env);

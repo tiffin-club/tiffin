@@ -1,7 +1,7 @@
 import { plain } from '../safety/outside.js';
 import { MADE_BLOCK } from './meta.js';
 import { childHeld } from './report.js';
-import { filesAt, type LinkEnv } from './link.js';
+import { filesAt, sourceKey, type LinkEnv } from './link.js';
 import { nextFile, nextFiles, nextOf } from './next.js';
 import { fileOf } from './paths.js';
 import { kindOf, liftInline, rooted, type Row } from './bundle.js';
@@ -26,7 +26,7 @@ export const LINK = 'link';
 
 type Env = LinkEnv & { DB: D1Database; R2: R2Bucket };
 export interface Source {
-  title: string; url: string;
+  title: string; /** Its html whole, by a key of its own; null without the secret that signs one. */ url: string | null;
   /** Every file it has (a page may have a thousand), each at `filesUrl` and its path. */
   filesUrl: string; files: { path: string; bytes: number }[]; dataChars: number;
   what: string; text: string; from: number; to: number; of: number;
@@ -84,8 +84,8 @@ export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin
   if (whole === null) return { error: 'NOT_FOUND' };
   const piece = pieceOf(whole, offset);
   if (!piece) return { error: 'BAD_OFFSET' };
-  const files = await nextFiles(env.R2, row.id, next);
-  return { title: row.title, url: at + SOURCE_FILE, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', ...piece };
+  const [files, k] = await Promise.all([nextFiles(env.R2, row.id, next), sourceKey(env, row)]);
+  return { title: row.title, url: k && `${at}${SOURCE_FILE}?s=${k}`, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', ...piece };
 }
 
 /**
@@ -105,5 +105,5 @@ export async function versionSource(env: Env, id: string, v: Version, now: Versi
   return piece ? { files: Object.entries(v.files).map(([p, f]) => ({ path: p, same: now.files[p] === f })), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
 }
 
-/** Where the html is served whole, as text, under the page's own files address (bundle.ts). No file of a page is .html. */
+/** Where the html is served whole, as text, under the page's own files address, with its key (link.ts sourceKey, bundle.ts). No file of a page is .html. */
 export const SOURCE_FILE = 'source.html';

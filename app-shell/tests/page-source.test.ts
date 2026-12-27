@@ -139,6 +139,12 @@ describe('get_page_source', () => {
     }
   });
 
+  it('opens to no key where there is no secret to sign one', async () => {
+    const w = await world(), id = await w.made(floorPage('<p>no secret</p>')), env = { ...w.env, VAULT_SECRET: '' };
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
+    for (const q of ['', '?s=']) expect((await pages(new Request(`${ORIGIN}/play/${id}/source.html${q}`), env as never))!.status).toBe(404);
+  });
+
   it('shuts the source_url given before when its maker stops its link', async () => {
     const w = await world(), id = await w.made(floorPage('<p>stopped</p>'));
     w.raw.prepare('UPDATE pages SET lounge_at = 1').run();

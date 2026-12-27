@@ -19,7 +19,7 @@ import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
 import { hiddenOf } from './chapters.js';
 import { same } from '../safety/same.js';
-import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, wasKey, type LinkEnv } from './link.js';
+import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, sourceKey, wasKey, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
 import { detailsOf, view, VISITOR, type ViewMsg } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
@@ -1391,8 +1391,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         return o ? new Response(await o.arrayBuffer(), { headers: { 'content-type': 'image/webp', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
           : new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
       }
-      // The page's html as its maker's agent may send it again (source.ts), as text: whoever has this address plays the page.
+      // The page's html as its maker's agent may send it again (source.ts), as text: by the key that agent was given, in the Lounge too.
       if (file === SOURCE_FILE) {
+        const want = await sourceKey(env, row);
+        if (want === null || !same(url.searchParams.get('s') ?? '', want)) return GONE();
         const html = await sourceHtml(env.R2, id, apart?.[1] ?? null);
         return html === null ? new Response('Not found', { status: 404 }) : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" } });
       }
