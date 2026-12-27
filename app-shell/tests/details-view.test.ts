@@ -84,3 +84,18 @@ describe('the line of a work, in Details', () => {
     expect(show([step('pg_a@1', 0, 0)])).not.toContain('ln-row');
   });
 });
+
+/* Owner 2026-12-27: the GitHub repository a page is built from (src/page/repo.ts). */
+describe('Details of a page with a repository', () => {
+  const REPO = 'https://github.com/ana/harbour';
+  const base = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null }, view = (d: object, more: object = {}): string => renderToStaticMarkup(createElement(DetailsView, { d: { ...base, ...d }, ...more }));
+  it('links to it by its name, for anyone', () => {
+    expect(view({ repo: REPO })).toMatch(/GitHub · <a href="https:\/\/github\.com\/ana\/harbour" target="_blank" rel="noopener noreferrer nofollow ugc">ana\/harbour<\/a>/);
+    expect(view({})).not.toMatch(/GitHub/);
+  });
+  it('lets its maker alone add or change it', () => {
+    const own = { onRepo: async () => null };
+    expect(view({}, own)).toContain('Add GitHub link'); expect(view({ repo: REPO }, own)).toContain('Change GitHub link');
+    expect(view({ repo: REPO })).not.toMatch(/(Add|Change) GitHub link/);
+  });
+});

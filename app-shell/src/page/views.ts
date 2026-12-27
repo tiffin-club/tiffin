@@ -70,6 +70,8 @@ export interface Details {
   original?: { id: string; title: string };
   /** What it sells, and whose work and money is in it, as its upload said (terms.ts). Never the brief it was made to. */
   commerce?: Commerce; provenance?: Provenance;
+  /** The repository it is built from (repo.ts), as its maker said it. A spin-off names only its own. */
+  repo?: string;
 }
 
 /** A page's Details, as the asker may see them. */
