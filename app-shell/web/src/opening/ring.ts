@@ -111,7 +111,10 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   let sway = 0, lean = 0, leanTo = 0, bar = 0, drag: { x: number; at: number; id: number; moved: boolean } | null = null;
 
   /* ---------- where things stand ---------- */
+  /** Where the ring goes when only the words under it have changed their height. */
+  let to: Pick<Cam, 'F' | 'cy' | 'rx'> | null = null;
   function size(): void {
+    const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
     W = page.clientWidth; H = page.clientHeight; wide = W >= 760 && W > H;
     const own = devicePixelRatio || 1; dpr = Math.max(Math.min(own, wide ? 1.5 : 2), Math.min(own, wide ? 2 : 3) * scaleBy);
     const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -123,6 +126,10 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     cam = { ...cam, D, F: unit * D, cx: W / 2, cy: base, rx: wide ? Math.min(3.3, W / unit * .40) : W / unit * .425, rz: wide ? 2.4 : 3.1, tilt: wide ? .25 : .47, small: wide ? .84 : .70,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
       top: top?.() ?? { s: hw / BOX.w, x: 24, y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2 } };
+    to = null;
+    if (was) { to = { F: cam.F, cy: cam.cy, rx: cam.rx }; cam = { ...cam, F: was.F, cy: was.cy, rx: was.rx }; }
+    // Too little room over the words for things to be seen: they are left out.
+    canvas.style.visibility = room < 100 ? 'hidden' : '';
     aim(); dirty = true;
   }
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
@@ -181,7 +188,9 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   function turnTo(n: number): void { const it = front(n); if (n !== goal && it && it.fade < 0) it.fade = 0; was = pos; goal = n; stepAt = heldAt = T; }
   function tick(dt: number): void {
     const t0 = T; T += dt; clock += dt;
-    lean += (leanTo - lean) * Math.min(1, dt * 4); sway = Math.sin(clock * .42) * .028 + lean * .07; aim();
+    lean += (leanTo - lean) * Math.min(1, dt * 4);
+    if (to) { const k = Math.min(1, dt * 9), n = { F: mix(cam.F, to.F, k), cy: mix(cam.cy, to.cy, k), rx: mix(cam.rx, to.rx, k) }, there = Math.abs(n.cy - to.cy) < .5; cam = { ...cam, ...(there ? to : n) }; if (there) to = null; dirty = true; }
+    sway = Math.sin(clock * .42) * .028 + lean * .07; aim();
     for (const it of items) {
       if (it.age >= 0) it.age += dt * (!live && it.age < 1.2 ? it.pace : 1);
       if (it.fade >= 0) it.fade += dt;
@@ -260,7 +269,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   const lost = (): void => { S = null; canvas.hidden = true; set(); };
   const look = new MutationObserver(() => { dirty = true; });
   look.observe(document.documentElement, { attributeFilter: ['data-look'] });
-  const fits = new ResizeObserver(again); fits.observe(page);
+  const fits = new ResizeObserver(again); fits.observe(page); fits.observe(copy);
   const at: [EventTarget, string, (e: never) => void][] = [[canvas, 'pointerdown', down], [window, 'pointermove', move], [canvas, 'pointerup', drop], [canvas, 'pointercancel', drop], [page, 'keydown', key], [canvas, 'webglcontextlost', lost]];
   for (const [t, k, f] of at) t.addEventListener(k, f as (e: Event) => void);
 
