@@ -39,6 +39,7 @@
     "e2e:turning": "vite build && node tests/turning.e2e.mjs",
     "e2e:paste": "vite build && node tests/paste-agent.e2e.mjs",
     "e2e:after-signin": "vite build && node tests/after-signin.e2e.mjs",
+    "e2e:none-left": "vite build && node tests/none-left.e2e.mjs",
     "e2e:profile": "vite build && node tests/profile.e2e.mjs",
     "e2e:remix": "vite build && node tests/remix-ask.e2e.mjs",
     "e2e:player": "vite build && node tests/player.e2e.mjs",

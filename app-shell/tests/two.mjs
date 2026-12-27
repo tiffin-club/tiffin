@@ -27,6 +27,8 @@ export async function two(port) {
   const person = async (name, o) => {
     const ctx = await browser.newContext({ colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'], ...o }), app = await ctx.newPage(), errors = [], token = name.padEnd(32, 'x');
     app.on('pageerror', (e) => errors.push(e.message));
+    // Not a first look: the sign-in that greets a new device (web/src/opening/when.ts) would draw under all of this.
+    await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } });
     const j = (path, method = 'GET', body) => app.evaluate(async ([p, m, b]) => (await fetch(p, { method: m, headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, ...(b ? { body: JSON.stringify(b) } : {}) })).json().catch(() => null), [path, method, body]);
     await app.goto(BASE + '/'); await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
     const email = (await j('/api/me')).person.email;

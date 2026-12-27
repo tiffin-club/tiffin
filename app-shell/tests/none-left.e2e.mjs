@@ -1,0 +1,32 @@
+// One agent at least (web/src/one-agent.ts), in a real browser on the real worker: a new account that leaves in the middle of connecting is
+// back at the same step, one whose agents are all gone is brought to connecting as they speak to a work, and what they said is kept.
+//   vite build && node tests/none-left.e2e.mjs        (SHOTS=<dir> to keep screenshots, SWAP=1 at a desk)
+import { check, two, until, work } from './two.mjs';
+
+const { BASE, sql, ana, connect, put, done } = await two(8871);
+try {
+  await ana.app.emulateMedia({ reducedMotion: 'reduce' });
+  const room = ana.app.locator('.signin.room[aria-label="Bring your agent"]'), pair = room.locator('.pair'), line = room.locator('.pair-line'), email = 'ana.new@example.com';
+  const boats = await put(ana, 'Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
+  // As an account is that Google has just made: no agent yet.
+  sql(`UPDATE people SET email = '${email}', agent_at = NULL WHERE email = '${ana.email}'`); ana.email = email;
+  await ana.app.goto(BASE + '/'); await room.waitFor(); check(true, 'a new account is at its first agent'); await ana.shot('1-new');
+  await pair.click(); await line.waitFor(); await ana.app.reload(); await room.waitFor(); await ana.app.waitForTimeout(800);
+  check(await line.count() === 0 && await pair.isVisible(), 'gone in the middle of it and back, they are at the same step, with a line to take anew'); await ana.shot('2-back');
+  await pair.click(); await line.waitFor(); const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await line.innerText())[0];
+  await ana.app.goto('about:blank');
+  check((await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name: 'Pickle' }) })).ok, 'the agent takes the line while they are away');
+  await ana.app.goto(BASE + '/'); await ana.app.waitForTimeout(2500); check(await room.count() === 0, 'back again, they are in'); await ana.shot('3-in');
+
+  // Its keys run out.
+  sql('DELETE FROM app_tokens');
+  await ana.play(boats); check(await room.count() === 0, 'with none left, a work is there to watch all the same');
+  await ana.open(); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
+  await room.waitFor({ timeout: 10000 }); await ana.app.waitForTimeout(1500); check(await room.getByRole('button', { name: 'Back to the work' }).isVisible(), 'as they speak to it, they are brought to connecting'); await ana.shot('4-none-left');
+  await ana.app.keyboard.press('Escape'); await room.waitFor({ state: 'detached' });
+  check((await ana.stage())?.id === boats && await ana.says() === 'No AI connected yet', 'one Escape, and the work is there with what they said: ' + await ana.says()); await ana.shot('5-kept');
+  await ana.app.getByRole('button', { name: 'Connect your AI' }).first().click(); await room.waitFor();
+  connect(ana); await room.waitFor({ state: 'detached', timeout: 10000 });
+  await until(async () => await ana.says() === 'Not with Claude yet', 'their words, and whose they are now'); check(true, 'connected, the work comes back by itself, and their words go on'); await ana.shot('6-on');
+  check(!ana.errors.length, 'nothing broke: ' + ana.errors.join(' | '));
+} finally { await done(); }

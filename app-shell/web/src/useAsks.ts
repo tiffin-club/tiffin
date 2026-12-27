@@ -55,13 +55,15 @@ export function useTold(signedIn: boolean, here: (a: Ask) => boolean, onCame: (a
 
 /** How often they are read again while in sight: whether one hears what is said is known for a minute or so. */
 const APPS_MS = 30_000;
+/** And while they are connecting one, and the screen waits for it (App.tsx noneIn). */
+const COMES_MS = 3000;
 /** The AIs the person has connected: read where one can be spoken to, or an ask waits for one (`why`, not '' and new each time), again while that is so, and when they are back from connecting one. */
 export function useApps(why: string): AiApp[] | null {
   const [apps, setApps] = useState<AiApp[] | null>(null);
   useEffect(() => {
     if (!why) return;
     const read = (): void => { if (!document.hidden) void api.apps().then(setApps, () => undefined); };
-    read(); const t = setInterval(read, APPS_MS); document.addEventListener('visibilitychange', read);
+    read(); const t = setInterval(read, why === 'comes' ? COMES_MS : APPS_MS); document.addEventListener('visibilitychange', read);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', read); };
   }, [why]);
   return apps;
