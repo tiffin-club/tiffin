@@ -28,9 +28,9 @@ ${button('ask', 'Connect an agent')}</form>
 export async function frontDoor(request: Request, env: ConnectorEnv, origin: string, limit?: Limit): Promise<Response> {
   const db = env.DB!, mine = cookieOf(request, KEEPS);
   if (request.method === 'POST') {
-    // Pressed on this page, and not by another site's form.
-    const from = request.headers.get('origin');
-    if (from && from !== origin) return again();
+    // Pressed on this page, and not by another site's form. A page that sends no referrer has its form say `Origin: null`.
+    const site = request.headers.get('sec-fetch-site'), from = request.headers.get('origin');
+    if (site ? site !== 'same-origin' : from && from !== 'null' && from !== origin) return again();
     const form = await request.formData().catch(() => null), act = form?.get('do');
     if (act === 'ask') {
       if (limit && !(await limit.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return start('Too many asked from here just now. Wait a minute, then press it again.');
