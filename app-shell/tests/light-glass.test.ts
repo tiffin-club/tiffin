@@ -43,21 +43,14 @@ describe('the app’s glass is one material that takes the page’s light', () =
       expect(Math.max(...a)).toBeLessThanOrEqual(most);
     }
   });
-  it('a bright rim along its top, and the blur keeps the colour under it', () => {
-    for (const v of [light, dark]) {
-      expect(/--glass-edge: inset 0 1px 0 rgba\(255, 255, 255, \.\d+\)/.test(v)).toBe(true);
-      expect(/--glass-filter: blur\(10px\) (?:brightness\(\.\d+\) )?saturate\((?:[1-9]|\d\.\d+)\);/.test(v)).toBe(true);
-    }
+  it('the blur keeps the colour under it', () => {
+    for (const v of [light, dark]) expect(/--glass-filter: blur\(10px\) (?:brightness\(\.\d+\) )?saturate\((?:[1-9]|\d\.\d+)\);/.test(v)).toBe(true);
   });
   /** What the material makes of a grey that is behind it, 0 to 1, and how white words or marks read on that. */
   const over = (v: string, fill: number, dims: number, grey: number): number => { const l = grey * dims * (1 - alphas(v)[1]!) + fill * alphas(v)[1]!; return l; };
   const lum = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), onIt = (c: number): number => 1.05 / (lum(c) + 0.05);
-  it('is lit from straight above, as much at its foot as along its top, with a dark line down its sides', () => {
-    for (const v of [light, dark]) {
-      const rim = [.../--glass-edge: [^;]*/.exec(v)![0].matchAll(/inset 0 (-?1px) 0 (rgba\([^)]*\))/g)].map((m) => [m[1], m[2]]);
-      expect(rim).toEqual([['1px', rim[0]![1]], ['-1px', rim[0]![1]]]);
-      expect(v).toMatch(/, 1px 0 0 -\.4px rgba\(0, 0, 0, \.\d+\), -1px 0 0 -\.4px rgba\(0, 0, 0, \.\d+\)/);
-    }
+  it('wears one hair of light all round and one faint shadow: no double rim, nothing that stands up from the work', () => {
+    for (const v of [light, dark]) expect(/--glass-edge: [^;]*/.exec(v)![0]).toMatch(/^--glass-edge: inset 0 0 0 \.75px rgba\(255, 255, 255, \.\d+\), 0 1px 10px rgba\(0, 0, 0, \.\d+\)$/);
   });
   it('keeps a white mark at 3:1 and more over the whitest thing that can pass under the dark one', () => {
     const fill = /--glass-fill: ([^;]*);/.exec(dark)![1]!, dims = Number(/brightness\((\.\d+)\)/.exec(dark)![1]);

@@ -32,7 +32,7 @@
 :root {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .13));
   --glass-filter: blur(10px) brightness(.42) saturate(3);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(255, 255, 255, .42), inset 0 5px 5px -4px rgba(255, 255, 255, .12), inset 0 -5px 5px -4px rgba(255, 255, 255, .12), 1px 0 0 -.4px rgba(0, 0, 0, .4), -1px 0 0 -.4px rgba(0, 0, 0, .4), 0 8px 48px rgba(0, 0, 0, .18);
+  --glass-edge: inset 0 0 0 .75px rgba(255, 255, 255, .16), 0 1px 10px rgba(0, 0, 0, .24);
   --panel-fill: rgba(51, 51, 51, .7);
   --panel-filter: blur(10px) brightness(.5) saturate(2);
   --panel-edge: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .28), 0 8px 48px rgba(0, 0, 0, .18);
@@ -230,7 +230,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 :root[data-light-foot] :is(.focus-exit, .focus-say, .focus-ask, .camera), :root[data-light-more] .focus-more, :root[data-floor][data-look='light'], :root[data-light-page] {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .16));
   --glass-filter: blur(10px) saturate(1.7);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .95), inset 0 5px 5px -4px rgba(255, 255, 255, .8), inset 0 -5px 5px -4px rgba(255, 255, 255, .8), 1px 0 0 -.4px rgba(0, 0, 0, .38), -1px 0 0 -.4px rgba(0, 0, 0, .38), 0 0 0 .5px rgba(0, 0, 0, .12), 0 8px 48px rgba(0, 0, 0, .12);
+  --glass-edge: inset 0 0 0 .75px rgba(255, 255, 255, .6), 0 1px 10px rgba(0, 0, 0, .07);
 }
 
 /* The rail beside a page, and what the page is, at its foot. */
