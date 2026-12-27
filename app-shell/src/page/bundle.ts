@@ -12,7 +12,7 @@ import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, send
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { wordsAt, wordsFor } from '../tongue/keep.js';
+import { inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
@@ -1615,7 +1615,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       viewer?.id === row.made_by ? env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null,
     ]);
     const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
-    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look, ...(viewer?.id === row.made_by ? { own: out ? { ...look, hidden: true } : look } : {}) });
+    // Its maker is told its name as they gave it; anyone else, in the tongue they ask in.
+    const own = viewer?.id === row.made_by, seen = own ? look : (await inTongue(env.DB, [{ id, ...look }], tongueOf(url.searchParams.get('hl') ?? '')))[0]!;
+    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });
   }
   // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
   if (id && what === 'live' && method === 'GET') {

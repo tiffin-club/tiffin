@@ -33,7 +33,7 @@ export function Place({ page, line, at, n, prev, next, onTurn, onAll, onMaker, n
     return <button className="place-way tap" type="button" data-step={step} disabled={!to} aria-label={label} title={to ? label : undefined} onClick={() => onTurn(step)}><Back /></button>;
   };
   // Its tiffin is named only where that is another name than its own.
-  const where = line || (page.tiffin === page.title ? '' : page.tiffin), count = n > 1 && at >= 0 ? `${at + 1}/${n}` : '';
+  const where = line || (page.tiffin === (page.written ?? page.title) ? '' : page.tiffin), count = n > 1 && at >= 0 ? `${at + 1}/${n}` : '';
   const words = <><b>{page.title}</b>{(where || count) && <span>{where && <em>{where}</em>}{count && <span>{count}</span>}</span>}</>;
   return <nav className="place" data-named={named ? '' : undefined} aria-label="This work">
     {made && <p className="place-made">{made}</p>}

@@ -187,6 +187,14 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
   return wait || Object.keys(words).length ? { to, words, wait } : null;
 }
 
+/** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`): what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
+export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
+  const ids = to ? pages.filter((p) => !p.key).map((p) => p.id) : [], parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+  const rows = (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT w.page_id AS id, json_extract(w.made, ?) AS made FROM page_words w WHERE w.page_id IN (${part.map(() => '?').join(',')}) AND w.version = ${VERSION('w.page_id')}`).bind(`$."${to}"`, ...part).all<{ id: string; made: string | null }>()).results))).flat();
+  const names = new Map(rows.map((r) => [r.id, r.made ? JSON.parse(r.made) as Made : null]));
+  return pages.map((p) => { const n = names.get(p.id); return n?.title || n?.subtitle ? { ...p, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}) } : p; });
+}
+
 /** Sends the queue's word, where there is a queue; the clock reads the Lounge either way. */
 export const sendWords = (env: WordsEnv, page: string, to?: Tongue): Promise<void> =>
   Promise.resolve().then(() => (wordsOn(env) ? env.WORDS?.send({ words: page, ...(to ? { to } : {}) }) : undefined)).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'words.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
