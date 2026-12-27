@@ -61,9 +61,11 @@ describe('the frame, readable with no tool and no sign-in', () => {
     expect(where.every((i) => i >= 0)).toBe(true);
     expect([...where].sort((a, b) => a - b)).toEqual(where);
     expect(t.indexOf('IF the person says put it on tiffin')).toBeLessThan(t.indexOf('## 1. DONE'));
-    // a line per fact: no paragraph, and shorter than the prose page it replaces
+    // a line per fact: no paragraph, and short. The cap was 11,000 before the owner's 2026-12-27 additions: the Viral
+    // Pacing & Retention Rules, Gather → Craft → Publish, the Spin-off input swap, get_model_guide and the Brand Kit line
+    // (about 1,700 characters, each a line of its own).
     expect(Math.max(...t.split('\n').map((l) => l.length))).toBeLessThan(320);
-    expect(t.length).toBeLessThan(11000);
+    expect(t.length).toBeLessThan(13000);
   });
   it('answers what the agent asked: how large, in what form, how its data gets in, and where to upload', async () => {
     const text = await (await go('/llms.txt')).text();

@@ -48,7 +48,7 @@ describe('IF / THEN directives', () => {
     for (const line of DIRECTIVES) expect(openText(ORIGIN)).toContain(line);
     // The own-TTS rule, the 390x844 check and the warning code are the same everywhere an agent reads them.
     for (const text of [instructions, skillText(ORIGIN), openText(ORIGIN)]) {
-      expect(text).toMatch(/Google\/Gemini TTS ko-kr-podcaster-9/);
+      expect(text).toMatch(/zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
       expect(text).toMatch(/NO house TTS key/);
       expect(text).toMatch(/\.mp3\/\.wav/);
       expect(text).toMatch(/iPhone Safari at 390x844 by touch/);
@@ -68,7 +68,7 @@ describe('IF / THEN directives', () => {
     const tool = (name: string): Tool => tools.find((t) => t.name === name)!;
     for (const name of ['publish_page', 'update_page']) {
       const assets = tool(name).inputSchema.properties.assets!.description!;
-      expect(assets, name).toMatch(/connected TTS.*Google\/Gemini TTS ko-kr-podcaster-9/);
+      expect(assets, name).toMatch(/zero-key open-source TTS such as Kokoro 82M.*NO house TTS key/);
       expect(assets, name).toMatch(/NO house TTS key/);
       expect(assets, name).toMatch(/\.mp3\/\.wav\/\.m4a\/\.ogg/);
       expect(assets, name).toContain('<audio src="...">');
@@ -100,7 +100,7 @@ describe('IF / THEN directives', () => {
     expect(hasAudio('<script>const a = new Audio("voice.ogg")</script>')).toBe(true);
     expect(audioAdvice('<p>High 06:12</p>')).toBe(NO_AUDIO_ASSET);
     expect(audioAdvice('<audio src="voice.mp3"></audio>')).toBeNull();
-    expect(NO_AUDIO_ASSET).toMatch(/^NO_AUDIO_ASSET: If this work benefits from narration\/podcast\/sound.*own connected TTS plugin.*Gemini TTS ko-kr-podcaster-9.*bundle\/update_page.*\.mp3\/\.wav\/\.m4a\/\.ogg.*NO house TTS key/);
+    expect(NO_AUDIO_ASSET).toMatch(/^NO_AUDIO_ASSET: If this work benefits from narration\/podcast\/sound.*zero-key open-source TTS.*Kokoro 82M.*\.mp3\/\.wav\/\.m4a\/\.ogg.*bundle\/update_page.*NO house TTS key/);
 
     const ask = { at: [1.5], touch: [] as [number, number][][] }, { names } = previewLoad(ask);
     const out = { ok: true, outputs: names.map((n) => (n.startsWith('atshot') ? '/9j/' + 'A'.repeat(40) : n === 'geometry' || n === 'voids' || n === 'errs' || n === 'after' ? [] : null)) };

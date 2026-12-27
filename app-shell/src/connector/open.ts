@@ -1,7 +1,7 @@
 import { FRAME } from './frame.js';
 import { hostOf, placeLine } from './mcp.js';
 import { SKILL_PATH, skillText } from './skill.js';
-import { DIRECTIVES_TEXT } from './directives.js';
+import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_RULES_BRIEF } from './directives.js';
 import { whereSaid, WHERE } from '../page/byitself.js';
 
 /*
@@ -73,13 +73,15 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - longer than the screen: scroll inside one scroll box in the page
 
 ## 5. TOOLS — call contract
-- find_capabilities({about, kind}): frame | quality | craft | motion | design | 3d | data | pictures | sound | reading -> current rules, recipes, assets as data
+- find_capabilities({about, kind}): frame | quality | craft | motion | design | 3d | data | pictures | sound | reading | brand | guide -> current rules, recipes, assets as data
 - preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames at each second, words, touch result, errors, devices, quality, advice; keeps nothing
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes, [{find, put, file}]
 - set_page_data({id, data}): new data, same link
 - start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args run on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
 - get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made in this conversation
+- get_model_guide({model}) -> find_capabilities kind guide: concept, Viral Pacing & Retention Rules, free TTS/CC0 BGM, Brand Kit + remix_policy, recipes, Liquid Glass tokens
+- brand: find_capabilities({about, kind: "brand"}) -> BRAND_KIT_SCHEMA, REMIX_POLICY_SCHEMA, example; publish_page({... brand_kit}) judges it
 - find_in_lounge({about, category}): works to study + opening/finger pictures; template-marked -> copy_template
 - read_comments({id}) | comment_page({id, saw, better}): comments under a Lounge work
 - my_tiffins: existing tiffins (tr_...); publish_page({tiffin:"tr_..."}) for the subject's tiffin
@@ -119,6 +121,16 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - tiffin = one subject's magazine; page = one chapter; order = publish order; new chapter on a kept subject -> my_tiffins -> that tr_... id, never a new tiffin
 - fields: subject, title, subtitle, category, tags[], audience, personal[] (what in it is somebody's own)
 - full frame, quality, recipes: find_capabilities({kind:"frame" | "quality" | "craft"})
+
+## 10. VIRAL PACING & RETENTION — on every work
+${list(VIRAL_RULES_BRIEF)}
+- preview_page and publish_page name each rule a page breaks (V1 to V5) with its exact fix.
+
+## 11. GATHER → CRAFT → PUBLISH — recurring editions
+- ${GATHER_CRAFT_PUBLISH}
+
+## 12. SPIN-OFF INPUT SWAP
+- ${SPIN_OFF_SWAP}
 `;
 }
 

@@ -26,8 +26,7 @@ describe('/mcp/skill', () => {
     const t = skillText(at);
     expect(t).toMatch(/You can send a POST request: [^]*takes an MCP server[^]*You can read this and send nothing: /);
     expect(t).toContain(`connect you at ${at}/?agents`);
-    // The shared IF / THEN directives name TTS providers as tools an agent may already have connected (Google/Gemini TTS);
-    // no app is addressed or named as the reader.
+    // The shared IF / THEN directives name the free open TTS and CC0 BGM an agent brings with no key; no app is named as the reader.
     expect(t).toContain(DIRECTIVES_TEXT);
     expect(t).toContain(TTS_DIRECTIVE);
     expect(t.replace(DIRECTIVES_TEXT, '')).not.toMatch(/claude|chatgpt|openai|gemini|grok|muse|pickle|cursor/i);
@@ -35,8 +34,8 @@ describe('/mcp/skill', () => {
   it('carries the same IF / THEN directives as the connector, with the agent\'s own connected TTS and no house key', () => {
     const t = skillText(at);
     for (const line of DIRECTIVES_TEXT.split('\n')) expect(t.split(line)).toHaveLength(2);
-    expect(t).toMatch(/IF a work needs voice, story, music or the sound of its place -> attach your own connected TTS audio \(e\.g\. Google\/Gemini TTS ko-kr-podcaster-9\)/);
-    expect(t).toMatch(/Platform provides NO house TTS key/);
+    expect(t).toMatch(/IF a work needs voice, story, music or the sound of its place -> zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
+    expect(t).toMatch(/NO house TTS key/);
     expect(t).toContain(SOUND_DIRECTIVE);
     expect(t).toContain(ENDING_DIRECTIVE);
     expect(t).toMatch(/NO sound-on button/);

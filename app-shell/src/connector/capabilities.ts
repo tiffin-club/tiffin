@@ -16,6 +16,8 @@ import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
 import { SPEC, SPEC_LINE } from '../make/blocks.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
+import { BRAND_KIT, BRAND_KIT_LINE } from './brand.js';
+import { GUIDE_LINE, modelGuide, type ModelGuide } from './guide.js';
 
 /*
  * What tiffin can give a page on a subject (find_capabilities, 2026-12-21): a connected agent asks when it wants, and is
@@ -38,8 +40,11 @@ import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
  * - design: the names of looks and effects a person may ask by, and the kinds of place a design is looked for
  *   (src/connector/design.ts). Kind motion carries it too.
  * - craft: recipes with their code, by stage of the making (src/connector/craft.ts).
+ * - brand: a Brand Kit and its remix policy as typed JSON Schema with an anonymous example (src/connector/brand.ts).
+ * - guide: the model guide — concept, Viral Pacing & Retention Rules, free audio, Brand Kit, recipes, Liquid Glass tokens
+ *   (src/connector/guide.ts); the get_model_guide tool answers the same.
  */
-export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft'] as const;
+export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft', 'brand', 'guide'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -239,6 +244,8 @@ export interface Capabilities {
   sound?: typeof SOUNDS | string;
   design?: typeof DESIGN | string;
   craft?: ReturnType<typeof craftFor> | string;
+  brand?: typeof BRAND_KIT | string;
+  guide?: ModelGuide | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
@@ -307,6 +314,8 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
   // Kind sound brings the recipes for sound with it: where a recording is and what plays it are one question.
   if (!kind || kind === 'craft' || kind === 'sound') out.craft = kind ? craftFor(kind === 'sound' ? 'sound' : s) : CRAFT_LINE;
+  if (!kind || kind === 'brand') out.brand = kind ? BRAND_KIT : BRAND_KIT_LINE;
+  if (!kind || kind === 'guide') out.guide = kind ? modelGuide() : GUIDE_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;

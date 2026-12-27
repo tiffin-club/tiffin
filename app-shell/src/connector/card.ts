@@ -10,6 +10,7 @@ import { standsOf, type Stands } from '../page/byitself.js';
 import { SEEN } from '../../web/src/seen-in.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
+import { idsOf, madeFrom } from '../page/copy.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -75,7 +76,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar svg{display:block;width:16px;height:16px}
-#bar :is(#spins,#lounge,#keep) svg{width:20px;height:20px}#bar :is(#lounge,#keep){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar #spins[aria-pressed=true]{color:var(--ink)}
+#bar :is(#spins,#lounge,#onlyme) svg{width:20px;height:20px}#bar :is(#lounge,#onlyme){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar #spins[aria-pressed=true]{color:var(--ink)}
 ${LINE_CSS}${FOOT_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
 <script>
@@ -126,11 +127,11 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
     if (!s) return [];
     if (s.lounge === 'goes') { var g = sends('lounge', 'Going to the Lounge. Press to stop', mark('M9.5 9.5h5v5h-5z'), false), ring = g.querySelector('svg'); ring.insertAdjacentHTML('afterbegin', '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'); return [g]; }
     var up = 'M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6';
-    if (s.lounge === 'asks') return [sends('keep', 'Keep it in Mine', mark('M9 11V8a3 3 0 0 1 6 0v3M8 11h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z'), false), sends('lounge', 'Send it to the Lounge', mark(up), true)];
-    return [s.lounge === 'in' ? sends('lounge', 'In the Lounge. Press to take it out', mark('M8 9.5l3 3 5.5-6M5 13v6h14v-6'), false) : s.lounge === 'waits' ? sends('lounge', 'Going to the Lounge once its check passes. Press to stop', mark('M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6'), false) : sends('lounge', 'Send it to the Lounge', mark(up), true)];
+    if (s.lounge === 'asks') return [sends('onlyme', 'Only me', mark('M9 11V8a3 3 0 0 1 6 0v3M8 11h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z'), false), sends('lounge', 'Show everyone', mark(up), true)];
+    return [s.lounge === 'in' ? sends('lounge', 'In the Lounge. Press to take it out', mark('M8 9.5l3 3 5.5-6M5 13v6h14v-6'), false) : s.lounge === 'waits' ? sends('lounge', 'Going to the Lounge once its check passes. Press to stop', mark('M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6'), false) : sends('lounge', 'Show everyone', mark(up), true)];
   }
   var SEEN = ${JSON.stringify(SEEN)};
-  function saidOf() { var s = !theirs[page.id] && stands[page.id]; return s && s.lounge === 'goes' ? 'Going to the Lounge' : own() && page.foot && page.foot.change ? 'Yours alone until you keep it' : s && s.lounge === 'asks' ? 'Keep? ' + s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : page.said || ''; }
+  function saidOf() { var s = !theirs[page.id] && stands[page.id]; return s && s.lounge === 'goes' ? 'Going to the Lounge' : own() && page.foot && page.foot.change ? 'Yours alone until you show everyone' : s && s.lounge === 'asks' ? 'Show everyone? ' + s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : page.said || ''; }
   function own() { return !theirs[page.id]; }
   function open() { return !!(theirs[page.id] && theirs[page.id].open); }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
@@ -151,7 +152,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
     var at = page.id + (page.version ? '@' + page.version : '');
     if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
     return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Keep on it there or in tiffin. ' : '')
+      + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Show everyone on it there or in tiffin. ' : '')
       + (own() || open() ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
@@ -244,8 +245,26 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
 
 /** How a page of theirs stands towards the Lounge, said again each time it is asked for: `spins`, whether others may make spin-offs of it, where it is there or on its way. */
 export interface Door extends Stands { spins?: boolean; /** What stands at its foot, in a chat (foot.ts). */ foot?: Foot }
-export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line }
+/** What the Lounge counts of a page: hearts, views (its maker's own), and every spin-off of it that is in the Lounge. */
+export interface Counts { likes: number; views: number; spin_offs: number }
+/** What the person can press on the card here, by the words they read: Show everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
+export interface Controls { /** The name of the change that waits for their word: Show everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
+export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+/** A page's hearts, views and spin-offs, in three reads beside the card's own; never one of the page's own views, as in the app (views.ts). */
+const countsOf = async (db: D1Database, id: string): Promise<Counts> => {
+  const ids = await idsOf(db, id);
+  const [likes, views, made] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'").bind(...ids).first<{ n: number }>(),
+    db.prepare('SELECT COUNT(*) AS n FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)').bind(...ids).first<{ n: number }>(),
+    madeFrom(db, [id]),
+  ]);
+  return { likes: likes?.n ?? 0, views: views?.n ?? 0, spin_offs: made.get(id) ?? 0 };
+};
+/** The controls the card offers for a page, as the words a person reads on it: Show everyone, Change, Spin-off, To the Lounge. */
+const controlsOf = (foot: Foot | null, spins: boolean | null, stands: Stands): Controls => ({
+  ...(foot?.change ? { show_everyone: foot.change } : {}), ...(foot ? { change: true as const } : {}), ...(spins === null ? {} : { spin_off: spins }), ...(stands.lounge ? { to_the_lounge: stands.lounge } : {}),
+});
 
 /**
  * open_page: the page for the card, to its maker only. Anyone else, and a page that is not there, get the same nothing. As in
@@ -269,10 +288,10 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
   if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door };
-  const [line, mine, last] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
+  const [line, mine, last, counts] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
-    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>()]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...door };
+    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env.DB, row.id)]);
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), counts, controls: controlsOf(foot, spins, stands), ...door };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

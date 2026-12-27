@@ -28,6 +28,7 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
   my_tiffins: { k: R, world: false },
   group_tiffins: { k: A, world: false },
   find_capabilities: { k: R, world: false },
+  get_model_guide: { k: R, world: false },
   find_in_lounge: { k: R, world: false },
   read_comments: { k: R, world: false },
   comment_page: { k: A, world: true },
@@ -64,14 +65,14 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
 };
 
 describe('every listed tool says what it may do', () => {
-  it('lists 28 tools where datasets are hidden (owner 12-21), none of them a dataset\'s, and publish takes none', async () => {
+  it('lists 29 tools where datasets are hidden (owner 12-21), none of them a dataset\'s, and publish takes none', async () => {
     const tools = await listed(false, false);
-    expect(tools.length).toBe(28);
+    expect(tools.length).toBe(29);
     expect(tools.filter((t) => t.name.includes('dataset'))).toEqual([]);
     for (const t of tools) expect([t.name, 'datasets' in (t.inputSchema.properties ?? {})]).toEqual([t.name, false]);
   });
-  it('lists 33 tools where datasets are on, 36 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
-    expect((await listed(false)).length).toBe(33);
+  it('lists 34 tools where datasets are on, 37 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(34);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
     for (const t of tools) {
