@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { pages, patchData, revertPage, updatePage } from '../src/page/bundle.js';
+import { sourceKey } from '../src/page/link.js';
 import { withOwnImports } from '../src/play/imports.js';
 import { FILES_MS } from '../src/page/playing.js';
 import { d1 } from './d1.js';
@@ -225,9 +226,10 @@ describe('a page\'s file asked for again', () => {
     expect(await text(whole)).toBe('console.log(22)');
     expect(whole.headers.get('content-range')).toBeNull();
   });
-  it('gives the page\'s source under the stamp, and its import() calls the stamped files', async () => {
+  it('gives the page\'s source under the stamp to its key alone, and its import() calls the stamped files', async () => {
     const w = await world(), id = await published(w), base = await baseOf(w, id);
-    expect(await text(await w.anon(base + 'source.html'))).toContain('<canvas>');
+    expect((await w.anon(base + 'source.html')).status).toBe(404);
+    expect(await text(await w.anon(`${base}source.html?s=${await sourceKey(w.env, { id, link_gen: 1 })}`))).toContain('<canvas>');
     const html = withOwnImports('<script type="module">import("./fx.js")</script>', base);
     expect(JSON.parse(/importmap">(.*?)<\/script>/.exec(html)![1]!)).toEqual({ imports: { '/play/': base, [`/play/${id}/`]: base, [base]: base } });
   });

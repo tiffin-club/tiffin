@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { filmPage } from '../src/connector/film.js';
 import { mcp } from '../src/connector/mcp.js';
 import { liftInline, pages, rooted } from '../src/page/bundle.js';
 import { allowRemix } from '../src/page/remix.js';
+import { FILES_MS } from '../src/page/playing.js';
 import { PIECE } from '../src/page/source.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
@@ -112,6 +113,39 @@ describe('get_page_source', () => {
     expect(r.headers.get('content-type')).toMatch(/^text\/plain/);
     expect(await r.text()).toBe(html);
     expect((await pages(new Request(`${ORIGIN}/play/${id}/source.html`), w.env as never))!.status).toBe(404);
+    // The files address is in the html of whoever plays it by its link: that alone does not open the source.
+    expect((await pages(new Request(url.split('?')[0]!), w.env as never))!.status).toBe(404);
+  });
+
+  it('gives a Lounge work\'s source_url to its maker\'s agent alone, whether others may make spin-offs of it or not', async () => {
+    const w = await world(), html = floorPage('<p>low tide</p>'), id = await w.made(html), other = await w.made(floorPage('<p>other</p>'));
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
+    const get = async (url: string): Promise<Response> => (await pages(new Request(url), w.env as never))!;
+    const urlOf = async (page: string): Promise<string> => (await w.call(CLAUDE, 'get_page_source', { id: page })).head.match(/source_url: (\S+)/)![1]!;
+    for (const on of [false, true]) {
+      await allowRemix(w.env.DB, 'pA', id, on);
+      const url = await urlOf(id), bare = url.split('?')[0]!;
+      expect(await (await get(url)).text(), `its maker's agent, spin-offs ${on}`).toBe(html);
+      for (const at of [`${ORIGIN}/play/${id}/source.html`, bare, `${bare}?s=`, `${bare}?s=${'A'.repeat(22)}`, `${bare}?${(await urlOf(other)).split('?')[1]}`]) {
+        const r = await get(at);
+        expect(r.status, `${at}, spin-offs ${on}`).toBe(404);
+        expect(await r.text()).not.toContain('low tide');
+      }
+      // It still plays for anyone, and another person's agent reads it through tiffin only where its maker allows it.
+      expect((await get(`${ORIGIN}/play/${id}`)).status).toBe(200);
+      const read = await w.call(OTHER, 'get_page_source', { id });
+      expect(read.bad).toBe(!on);
+      expect(read.head + read.body).not.toContain('source_url');
+    }
+  });
+
+  it('shuts the source_url given before when its maker stops its link', async () => {
+    const w = await world(), id = await w.made(floorPage('<p>stopped</p>'));
+    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
+    const url = (await w.call(CLAUDE, 'get_page_source', { id })).head.match(/source_url: (\S+)/)![1]!;
+    w.raw.prepare('UPDATE pages SET link_gen = -1 WHERE id = ?').run(id);
+    vi.useFakeTimers({ now: Date.now() + FILES_MS, toFake: ['Date'] });
+    try { expect((await pages(new Request(url), w.env as never))!.status).toBe(404); } finally { vi.useRealTimers(); }
   });
 
   it('is refused for another person\'s page, and for a journal page without the journal', async () => {
