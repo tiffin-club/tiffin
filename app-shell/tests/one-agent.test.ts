@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { hold } from '../src/account/held.js';
@@ -76,6 +77,12 @@ describe('when the last of them has gone', () => {
     expect(noneLeft({ ...at, ais: null })).toBe(false);
     expect(noneLeft({ ...at, ais: [{ name: 'Codex' }] })).toBe(false);
     expect(noneLeft({ ...at, person: false })).toBe(false);
+  });
+  it('leads back to the work by Escape, and by itself soon after one is in', () => {
+    const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
+    expect(read('App.tsx')).toMatch(/sheet\.current = [^;]*\|\| noneIn \|\|/);
+    expect(read('App.tsx')).toMatch(/bringing \? 'comes'/);
+    expect(read('useAsks.ts')).toMatch(/why === 'comes' \? COMES_MS : APPS_MS/);
   });
   it('is seen as gone once its keys have run out', async () => {
     await join();
