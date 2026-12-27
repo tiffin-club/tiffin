@@ -7,7 +7,7 @@ import type { MeterEnv } from '../make/meter.js';
 import { keysOf, linesOf, wordsIn } from './gather.js';
 import { hear, LINE } from './hear.js';
 import { filled, keyOf } from './key.js';
-import { calls, ENGINE, translate, type EngineEnv } from './translate.js';
+import { calls, ENGINE, translate, unread, type EngineEnv } from './translate.js';
 import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './which.js';
 
 /*
@@ -85,6 +85,14 @@ async function spend(db: D1Database, n: number, now: number): Promise<boolean> {
   return (r?.n ?? 0) <= CALLS_A_DAY;
 }
 
+/** Longer than this is a line, not a name; and as many of them as go with one call. */
+const NAME_LETTERS = 24, NAMES_KEPT = 40;
+/** The names of a work that these strings may hold: its own, and each short string put before that one of them has in it. */
+function namesIn(title: string, ask: readonly string[], words: Readonly<Record<string, string>>): Record<string, string> {
+  const own = keyOf(title)?.key, all = ask.join('\n');
+  return Object.fromEntries(Object.entries(words).filter(([k, w]) => w && (k === own || (k.length > 1 && k.length <= NAME_LETTERS && !k.includes('{') && all.includes(k)))).slice(0, NAMES_KEPT));
+}
+
 /** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
 async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
   const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
@@ -93,10 +101,10 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const ask of asks) {
-    const a = await translate(env, { title: page.title, to, words: ask, nums: g.nums }, get), left = ask.filter((k) => !a.said.has(k));
-    // What did not come back is asked for once more, and then stands as it is.
-    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums }, get) : null;
-    for (const k of ask) words[k] = a.said.get(k) ?? b?.said.get(k) ?? '';
+    const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
+    // What did not come back, or came back unread, is asked for once more. What is still not there stands as it is.
+    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums, known, again: true }, get) : null;
+    for (const k of ask) { const was = a.said.get(k), now = b?.said.get(k); words[k] = now && (!was || !unread(k, now, to)) ? now : was ?? ''; }
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   }
