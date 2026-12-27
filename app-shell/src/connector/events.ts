@@ -106,6 +106,8 @@ const wayOf = async (env: Env, person: string, s: Sub): Promise<Way | null> => {
 /** What they just said, sent to an app of theirs that asked to hear it. Nothing is said to have it but one that answered. */
 export async function tellAsk(env: Env, person: string, ask: { id: string; as: string; words: string; at: number; for?: string }, get: Get, nap: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), /** Said to another since: an event of its own, so one that had it before hears of it too. */ again = false): Promise<void> {
   if (!eventsOn(env)) return;
+  // What they add to what one has already: only that one is told.
+  const more = Boolean(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'taken'").bind(ask.id).first());
   const subs = (await env.DB.prepare('SELECT s.*, a.name AS app FROM event_subs s JOIN apps a ON a.id = s.app_id WHERE s.person_id = ?1 AND s.name = ?2 AND (s.until IS NULL OR s.until > ?3) AND (?4 IS NULL OR a.name = ?4) ORDER BY s.made_at DESC, s.id').bind(person, ASKED, Date.now(), ask.for ?? null).all<Sub>()).results;
   const id = ask.id.replace('ak_', 'evt_') + (again ? '_' + Date.now().toString(36) : ''), body = JSON.stringify({ eventId: id, name: ASKED, timestamp: new Date(ask.at).toISOString(), data: { ask: ask.id, page: ask.as, words: ask.words }, cursor: null });
   const drop = (s: Sub): Promise<unknown> => env.DB.prepare('DELETE FROM event_subs WHERE id = ?').bind(s.id).run();
@@ -116,7 +118,7 @@ export async function tellAsk(env: Env, person: string, ask: { id: string; as: s
     let left = false;
     for (const wait of TRIES) {
       if (wait) await nap(wait);
-      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND told_app IS NULL AND for_app IS ?").bind(ask.id, ask.for ?? null).first())) return;
+      if (!(await (more ? env.DB.prepare("SELECT 1 FROM ask_lines WHERE ask_id = ? AND who = 'person' AND told_at IS NULL").bind(ask.id) : env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND told_app IS NULL AND for_app IS ?").bind(ask.id, ask.for ?? null)).first())) return;
       const r = await call(get, way, s.id, id, body);
       if (typeof r === 'string') continue;
       shut(r);

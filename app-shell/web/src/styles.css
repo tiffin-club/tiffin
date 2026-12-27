@@ -372,8 +372,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
  * More than a line of them, and whatever is heard, stands large on the screen itself: the work goes out of focus toward the foot, its own
  * colour comes up from there, and the words are written on that, six lines at most. The field under them is of the same colour.
  */
-.saying[data-full] { --t1: var(--ink); --t2: color-mix(in srgb, var(--ink) 72%, transparent); --on-t1: var(--work); --raised: color-mix(in srgb, var(--ink) 12%, transparent); --pill: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .1)); --pill-edge: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent), inset 0 1px 6px rgba(255, 255, 255, .16); --pill-filter: none; }
-.saying[data-full][data-ink='dark'] { --pill: linear-gradient(rgba(255, 255, 255, .44), rgba(255, 255, 255, .28)); --pill-edge: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent), inset 0 1px 6px rgba(255, 255, 255, .6); }
+:is(.saying[data-full], .room, .room ~ .saying) { --t1: var(--ink); --t2: color-mix(in srgb, var(--ink) 72%, transparent); --on-t1: var(--work); --raised: color-mix(in srgb, var(--ink) 12%, transparent); --pill: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .1)); --pill-edge: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent), inset 0 1px 6px rgba(255, 255, 255, .16); --pill-filter: none; }
+:is(.saying[data-full], .room, .room ~ .saying)[data-ink='dark'] { --pill: linear-gradient(rgba(255, 255, 255, .44), rgba(255, 255, 255, .28)); --pill-edge: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent), inset 0 1px 6px rgba(255, 255, 255, .6); }
 .saying-fog { --glow: color-mix(in oklab, var(--work), #fff 18%); position: absolute; left: -100vw; right: -100vw; bottom: -240px; height: max(calc(100% + 440px), calc(62dvh + 240px)); }
 [data-ink='dark'] .saying-fog { --glow: var(--work); }
 @supports (color: oklch(from red l c h)) { .saying-fog { --glow: oklch(from var(--work) max(l, min(l + .1, .5)) calc(c * 1.3 + .015) h); } [data-ink='dark'] .saying-fog { --glow: oklch(from var(--work) l calc(c * 1.7 + .02) h); } }
@@ -447,6 +447,52 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 /* What was said goes to the AI it was said to. */
 .ask-bar[data-from='sent']::before { content: ''; position: absolute; left: 0; top: 6px; width: 36px; height: 36px; border-radius: var(--r-full); background: #f5f5f7; animation: goes-in 320ms cubic-bezier(.3, 0, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .pin, .ask-yes, .saying-foot, .saying-to .ask-face { animation: none; } .ask-was i:first-child { transition: none; } }
+/*
+ * The room (Room.tsx): the whole screen with the AI they said something to. The work's picture has what the words leave of it, under them its
+ * colour is the ground, and all that is said stands from the foot up. Far apart is what is another matter (24 and more), close what is one (8 and less).
+ */
+.room { position: fixed; z-index: 40; inset: 0; overflow: clip; outline: 0; color: var(--t1); }
+:root[data-shell='screen'] .room { position: absolute; }
+.room-work { position: absolute; inset: 0; width: 100%; cursor: default; }
+.room[data-is='done'] .room-work { cursor: pointer; }
+.room-ground { position: absolute; z-index: -1; left: -100vw; right: -100vw; top: -200px; bottom: -100vh; background: linear-gradient(transparent, color-mix(in srgb, var(--work) 28%, transparent) 56px, color-mix(in srgb, var(--work) 72%, transparent) 120px, var(--work) 184px); pointer-events: none !important; }
+.app:has(> .room) :is(.focus-pause, .phone-lit, .pins) { opacity: 0; }
+.room-stop { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 12px); right: max(12px, calc(env(safe-area-inset-right) + 4px)); height: 44px; display: grid; place-items: center; }
+.room-stop i { height: 36px; padding: 0 16px; display: grid; place-items: center; border-radius: var(--r-full); font-style: normal; font-size: var(--fs-3); font-weight: 500; color: #fff; background: var(--panel-fill); box-shadow: var(--panel-edge); -webkit-backdrop-filter: var(--panel-filter); backdrop-filter: var(--panel-filter); }
+.room-body { position: absolute; left: 0; right: 0; bottom: var(--foot, calc(var(--safe-bottom) + 14px)); max-height: 72%; box-sizing: content-box; max-width: 720px; margin: 0 auto; padding: 0 max(12px, calc(env(safe-area-inset-right) + 4px)) 0 max(12px, calc(env(safe-area-inset-left) + 4px)); display: flex; flex-direction: column; gap: 24px; pointer-events: none; }
+.room-body > * { pointer-events: auto; }
+.room header { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 0 12px; }
+.room header .ask-face { width: 56px; height: 56px; background: var(--t1); color: var(--on-t1); font-size: var(--fs-6); }
+.room header .ask-face svg { width: 32px; height: 32px; }
+.room h2 { margin: 0; font-size: var(--fs-7); line-height: 32px; font-weight: 500; text-wrap: balance; }
+.room header p { margin: 4px 0 0; font-size: var(--fs-3); line-height: 20px; color: var(--t2); animation: fade 320ms var(--ease); }
+.room-talk { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0 12px; list-style: none; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.room-talk::-webkit-scrollbar { display: none; }
+.room-talk li { max-width: 88%; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-4); line-height: 24px; color: var(--t2); animation: room-in 320ms var(--ease) backwards; }
+.room-talk li[data-by='me'] { align-self: flex-end; align-items: flex-end; margin-right: -12px; color: var(--t1); }
+.room-talk li[data-loud] { max-width: 100%; font-size: var(--fs-5); line-height: 28px; color: var(--t1); }
+.room-talk p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.room-talk [data-by='me'] p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding: 8px 16px; border-radius: 20px; background: var(--raised); cursor: pointer; }
+.room-talk [data-by='me'] p[data-whole] { display: block; }
+/* Over, there is what came of it, and the rest of the screen is the work's. */
+.room[data-is='done'] .room-talk li:not([data-loud]) { display: none; }
+.room-talk small { padding: 0 16px; font-size: var(--fs-1); line-height: 16px; color: var(--t2); }
+@keyframes room-in { from { opacity: 0; transform: translateY(12px); } }
+.room footer { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.room-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 48px; }
+.room-acts > * { flex: 1 1 auto; min-height: 52px; padding: 0 20px; display: grid; place-items: center; border-radius: var(--r-full); font-size: var(--fs-4); font-weight: 500; background: var(--raised); color: var(--t1); text-decoration: none; touch-action: manipulation; transition: transform 160ms var(--ease); }
+.room-acts > [data-main] { background: var(--t1); color: var(--on-t1); }
+.room-acts > :active { transform: scale(.98); }
+.saying-field > .room-say { flex: 1; width: auto; min-width: 0; height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 12px; font-size: var(--fs-4); text-align: left; color: var(--t2); }
+.room-say .ask-face { width: 36px; height: 36px; background: var(--raised); color: var(--t1); font-size: var(--fs-3); }
+.room-say .ask-face svg { width: 22px; height: 22px; }
+.room-say span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room .saying-field > button.tap { width: 48px; }
+/* The field over it is this one, in its place. */
+.app[data-saying] .room footer { visibility: hidden; }
+.app[data-saying] .room-acts { display: none; }
+.room:has(~ .saying[data-full]) .room-body { opacity: 0; transition: opacity 200ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .room-talk li, .room header p { animation: none; } }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }
 .focus-more[data-news] i::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }

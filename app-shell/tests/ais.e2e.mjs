@@ -50,7 +50,7 @@ try {
     await p.over.getByRole('button', { name: 'Mend the words cut in two' }).click(); await p.over.waitFor({ state: 'detached' });
     await until(async () => await p.says() === 'Not with Claude yet', 'said to it'); const mine = async () => (await p.j(`/api/pages/${page}/asks`)).mine;
     check((await mine())[0].for === 'Claude' && (await mine())[0].words === 'Mend the words cut in two', `${at}: said to that one alone`);
-    check(await p.app.evaluate(() => document.querySelector('.ask-bar .ask-mark')?.dataset.has) === 'unsent' && !(await p.way()), `${at}: kept for one that does not hear by itself, it is not said to be with it`); await p.shot('4-asked');
+    check(await p.app.evaluate(() => document.querySelector('.room')?.dataset.is) === 'unsent' && !(await p.way()), `${at}: kept for one that does not hear by itself, it is not said to be with it`); await p.shot('4-asked');
 
     // It has not come to it: given to another, in one press.
     await p.open('Aside'); await p.shot('5-pass'); await p.over.getByRole('button', { name: 'Give it “Mend the words cut in two”' }).click(); await p.over.waitFor({ state: 'detached' });
@@ -59,7 +59,7 @@ try {
     await p.press('Copy for Aside'); check(await p.app.evaluate(() => navigator.clipboard.readText()) === `Take ask ${(await mine())[0].id} from tiffin: "Mend the words cut in two"`, `${at}: an AI nothing reaches by itself gets the words in one press`);
     // One that hears by itself: nothing to open.
     await p.say('Slower waves', 'ChatGPT'); await until(async () => /^(Sending|Sent) to ChatGPT$/.test(await p.says()), 'on its way to one that hears');
-    check(await p.app.evaluate(() => !document.querySelector('.focus-ask .ask-way')), `${at}: one that hears by itself is not to be opened`); await p.shot('6-hears');
+    check(await p.app.evaluate(() => document.querySelector('.room [data-main]')?.textContent) === 'Watch something else', `${at}: one that hears by itself is not to be opened`); await p.shot('6-hears');
 
     // Nine of them: one mark over the work still, and all in the line.
     join(p, ['c_4', 'c_5', 'c_6', 'c_7', 'c_8', 'c_9']); await back(p); await p.app.waitForTimeout(1200); await p.shot('7-many');

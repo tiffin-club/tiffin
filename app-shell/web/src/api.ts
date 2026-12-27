@@ -272,6 +272,8 @@ export const api = {
   /** What this AI noticed in the page, put away. */
   putNotice: (page: string, to: string): Promise<unknown> => post(`/api/pages/${page}/noticed`, { to }).catch(() => null),
   hideAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/hide`, {}).catch(() => null),
+  /** Added to what they said, for the AI that has it. */
+  addTo: (id: string, words: string): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/more`, { words }).catch(() => ({ error: 'OFFLINE' })),
   stopAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/stop`, {}).catch(() => null),
   seenAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/seen`, {}).catch(() => null),
   apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },

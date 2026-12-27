@@ -1,4 +1,5 @@
 import { hearAsks, untell, type Waiting } from '../ask/asks.js';
+import { addedSaid, hearMore, keyOf, unhear } from '../ask/talk.js';
 import { quoted } from '../safety/outside.js';
 import { NEED } from './events.js';
 import { appMay, sha, WAITS_MS } from './oauth.js';
@@ -42,12 +43,12 @@ export async function waitFor(request: Request, env: { DB?: D1Database; PLACE?: 
   if (!w || await appMay(db, w.person_id, w.app_id, NEED, now) !== 'may') return answer(410, 'This address no longer opens. take_ask gives another, while the person has you connected to tiffin.');
   // The line may have dropped under the last answer: what was in it and is not taken is given again, once.
   const last: string[] = w.told ? JSON.parse(w.told) : [];
-  if (last.length) await untell(db, w.person_id, w.app, last);
+  if (last.length) await Promise.all([untell(db, w.person_id, w.app, last), unhear(db, last)]);
   const gave = (ids: string[]): Promise<unknown> => db.prepare('UPDATE ask_waits SET told = ? WHERE hash = ?').bind(ids.length ? JSON.stringify(ids) : null, hash).run();
   for (let i = 0; i < looks; i++) {
     if (i) await nap(LOOK_MS);
-    const said = await hearAsks(db, w.person_id, env.PLACE ?? '', w.app);
-    if (said.length) { await gave(said.map((a) => a.id).filter((id) => !last.includes(id))); return answer(200, waits(said)); }
+    const [said, more] = await Promise.all([hearAsks(db, w.person_id, env.PLACE ?? '', w.app), hearMore(db, w.person_id, w.app)]);
+    if (said.length || more.length) { await gave([...said.map((a) => a.id), ...more.map(keyOf)].filter((id) => !last.includes(id))); return answer(200, [...(said.length ? [waits(said)] : []), ...(more.length ? [addedSaid(more)] : [])].join('\n')); }
   }
   if (last.length) await gave([]);
   return answer(204);

@@ -113,8 +113,8 @@ const drafts = new Map<string, string>(), brought = new Map<string, Second>();
  * work's own colour as it comes up from the foot. A press on the face opens all of theirs (Door.tsx), and so does "@" in the words, with how
  * a name begins. Over it is what can be said in one press. A press on the work puts it away.
  */
-export function AskLine({ page, title, color: stands, cover, own, on, ais, mates, to, words, hears, speak, held, onMiss, pageKey, seen, bring, onTo, onSay, onPass, onPutAway, onUndo, onConnect, onClose }: {
-  page: string; title: string; /** What its page stands on, and its picture, where it has one. */ color: string; cover?: string | undefined; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; /** The same, with what each is at; none where nobody is signed in. */ mates: readonly Mate[] | null; to: string | null; /** Said before, and to be said again. */ words?: string; /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; /** By a finger that is still down, which came down at this height. */ held?: number | undefined; onMiss: (why: Miss) => void;
+export function AskLine({ page, title, color: stands, cover, own, on, ais, mates, to, words, hears, speak, held, bare = false, onMiss, pageKey, seen, bring, onTo, onSay, onPass, onPutAway, onUndo, onConnect, onClose }: {
+  page: string; title: string; /** What its page stands on, and its picture, where it has one. */ color: string; cover?: string | undefined; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; on: AsksOn | null; ais: readonly Ai[]; /** The same, with what each is at; none where nobody is signed in. */ mates: readonly Mate[] | null; to: string | null; /** Said before, and to be said again. */ words?: string; /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; /** By a finger that is still down, which came down at this height. */ held?: number | undefined; /** Over the room (Room.tsx): what is said there is offered to another of them, and nothing else is. */ bare?: boolean; onMiss: (why: Miss) => void;
   /** The key its link carries. */ pageKey: string | null; /** What they had on the stage before it, the last first; none where nobody is signed in, who has nothing to put with it. */ seen: readonly string[] | null; /** Opened to put another work with it. */ bring?: boolean | undefined;
   onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null) => Promise<boolean>; /** What no AI is on, to this one. */ onPass: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** The change that waits for their word, taken back. */ onUndo?: () => void; onConnect: () => void; onClose: () => void;
 }): JSX.Element {
@@ -133,11 +133,11 @@ export function AskLine({ page, title, color: stands, cover, own, on, ais, mates
       const typing = document.activeElement === field.current; if (innerWidth !== wide) { wide = innerWidth; calm = 0; }
       if (!typing || !calm) calm = Math.max(calm, innerHeight, vv.height);
       const l = lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
-      el.style.bottom = l ? l.bottom + 8 + 'px' : ''; hold();
+      el.style.bottom = l ? l.bottom + 8 + 'px' : ''; hold(); document.querySelector<HTMLElement>('.room')?.style.setProperty('--foot', el.style.bottom);
     };
     const free = (): void => { if (!hold()) removeEventListener('resize', free); };
     follow(); vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow); addEventListener('resize', follow);
-    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); removeEventListener('resize', follow); addEventListener('resize', free); free(); };
+    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); removeEventListener('resize', follow); addEventListener('resize', free); free(); document.querySelector<HTMLElement>('.room')?.style.removeProperty('--foot'); };
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); onClose(); } };
@@ -201,12 +201,12 @@ export function AskLine({ page, title, color: stands, cover, own, on, ais, mates
       <div className="saying-fog" aria-hidden="true"><i /><i /><i /><b /><u /></div>
       {second && <OnIt key={second.page} s={second} from={from.current} goes={sending} onOff={() => put(null)} />}
       {row && others?.length ? <Seconds list={others} onPick={put} /> : mates && (choosing || called) ? <Choose mates={mates} to={to} called={called && { names: called.ais.map((a) => a.name), at }} onPick={(name) => turnTo(name, called ? called.rest : text)} onConnect={onConnect} />
-        : !heard && (pass || undo || noticed || chips.length > 0 || pairs) && <div className="saying-more">
+        : !heard && (bare ? pass : pass || undo || noticed || chips.length > 0 || pairs) && <div className="saying-more">
         {pass && to && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void onPass(pass, to)}><span>Give it “{pass.words}”</span></button>}
-        {undo && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={undo}><span>Undo the change</span></button>}
+        {!bare && <>{undo && <button className="saying-chip tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={undo}><span>Undo the change</span></button>}
         {chips.map((w) => <button key={w} className="saying-chip tap" type="button" data-noticed={w === noticed?.words ? '' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void say(w)}><span>{w}</span></button>)}
         {noticed && <button className="saying-chip tap" type="button" aria-label={`Hide what ${who} noticed`} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (text.trim() === noticed.words) setText(''); onPutAway(noticed.app); }}><span>Hide</span></button>}
-        {pairs && <button className="saying-chip saying-with tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setRow(true)}><span><Beside />Put another work with it</span></button>}
+        {pairs && <button className="saying-chip saying-with tap" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setRow(true)}><span><Beside />Put another work with it</span></button>}</>}
       </div>}
       {heard && <p className="saying-said" role="status" data-none={after(whole(heard)) ? undefined : ''} onClick={() => field.current?.focus({ preventScroll: true })}>{after(whole(heard)) ? <>{after(heard.said)} <span>{heard.soon}</span></> : 'Listening'}</p>}
       <textarea ref={field} rows={1} value={text} maxLength={MOST} onFocus={write}

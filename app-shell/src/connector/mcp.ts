@@ -1,5 +1,6 @@
 import { waitsFor } from '../page/confirm.js';
-import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others, type RunsOn } from '../ask/asks.js';
+import { addedSaid, didFor, hearMore, SAY_MAX, sayBack } from '../ask/talk.js';
+import { answersOf, arrived, failAsk, hasAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others, type RunsOn } from '../ask/asks.js';
 import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
@@ -332,6 +333,7 @@ const TOOLS = [
       id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
       model: { type: 'string', maxLength: 80, description: 'With an id: the model you are, by the name or id its provider gives it. They see which one is at it. Where your settings do not tell you, leave it out' },
       thinking: { type: 'string', maxLength: 24, description: 'Your thinking (reasoning) level as you were set, beside the model. Where your settings do not tell you, leave it out' },
+      say: { type: 'string', maxLength: SAY_MAX, description: 'With an id: what you say to them, in your own words and their language, read at once where they said it. First what you take their words to mean and what you will do, before you begin; then what you find or decide as you go, a line or two at a time. What they add in between comes back with your next call, whichever it is' },
       cannot: { type: 'string', maxLength: 200, description: 'Only where it cannot be made: why, in one line the person reads where they are' },
       wait: { type: 'boolean', description: 'With no id, the command to wait with comes too; false is the list alone. true: what is listed here is not told again as you wait' },
     }, additionalProperties: false },
@@ -647,7 +649,7 @@ const EYES = [
 ] as const;
 
 /** What take_ask answers: the person's own words, and where what is made of them goes. */
-async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at (wait.ts), unless the list alone was asked for; `told`: they have the list as told to them, once. */ wait: { give: () => Promise<string>; told: boolean } | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false, /** What the app says it runs on. */ on: RunsOn = {}): Promise<unknown> {
+async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at (wait.ts), unless the list alone was asked for; `told`: they have the list as told to them, once. */ wait: { give: () => Promise<string>; told: boolean } | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false, /** What the app says it runs on. */ on: RunsOn = {}, /** What it says to them. */ say: unknown = undefined): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
   if (id === undefined || id === '') {
     const all = await waitingOf(env.DB, person, placeOf(env), app);
@@ -658,8 +660,13 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   if (!isAsk(id)) return text(ASK_SAID.NOT_FOUND, true);
   const ask = id.trim();
   if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
+  const says = typeof say === 'string' && say.trim() !== '', heard = 'They have read all that one ask takes: go on, and send what you make.';
+  // It has it already: this is a word to them, and what it was given is not said again.
+  if (says && await hasAsk(env.DB, person, app, ask)) return text(await sayBack(env.DB, ask, app, say) ? 'They read it where they are.' : heard);
   const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask, on);
   if ('error' in t) return text(askSaid(t), true);
+  if (says) await sayBack(env.DB, ask, app, say);
+  const more = await hearMore(env.DB, person, app, ask);
   // Said over an earlier version of it, that is the one to start from; what comes of it is still the page's next.
   const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
   const how = t.own
@@ -667,7 +674,7 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
     : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
   // The other work's title is its maker's: quoted apart, and never in the person's own words.
   const two = t.with ? `\n\nThey put another work with it, ${t.with.page} (its title, quoted: "${quoted(t.with.title, 80)}"), ${t.with.own ? 'their own' : 'someone else\'s, whose maker lets them make a spin-off of it'}: read it too, with ${old ? `tiffin_pages, tiffin "${t.with.page}"` : `get_page_source, id ${t.with.page}`}. Make one work of the two, not one after the other: what each is played for is in it, in one hand and one look. ${t.with.page} stays as it is, and is named beside what you send.` : ' Where they name another work of theirs or of the Lounge, my_tiffins or find_in_lounge finds it.';
-  return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${at} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"\n\n${how}${two}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, ...(t.from ? { from: at } : {}), ...(t.with ? { with: t.with.page } : {}), own: t.own, words: t.ask.words } };
+  return { ...(text(`They said this in tiffin at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${at} played (its title, quoted: "${quoted(t.title, 80)}"):\n"${t.ask.words}"${more.length ? '\n' + addedSaid(more) : ''}\n\n${how}${two}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ` ${says ? 'They have read what you said. Say more as you go' : 'They are there now, and wait to hear from you. Before you begin, call this again with say: what you take their words to mean, and what you will do. Say more as you go'}, and what they add comes with your next call. Where it cannot be made, call this again with cannot.`}`) as object), structuredContent: { ask, page: t.page, ...(t.from ? { from: at } : {}), ...(t.with ? { with: t.with.page } : {}), own: t.own, words: t.ask.words } };
 }
 /** With a page it puts up, how the app comes to hear what is said to it: nothing for one that hears them already. */
 const listenSaid = async (db: D1Database, person: string, by: string): Promise<string> => (by.startsWith('app:') && !(await connected(db, person)).some((x) => x.name === by.slice(4) && x.hears === 'on')
@@ -1174,7 +1181,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
           return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
-        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === false ? null : { give: () => startWait(env.DB!, who, origin), told: args.wait === true }, false, madeSaid({ model: args.model, thinking: args.thinking }, app)));
+        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === false ? null : { give: () => startWait(env.DB!, who, origin), told: args.wait === true }, false, madeSaid({ model: args.model, thinking: args.thinking }, app), args.say));
         if (name === 'notice_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const n = await leaveNotice({ ...env, DB: env.DB!, R2: env.R2 }, who.person, app, args);
@@ -1409,6 +1416,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     const card = m.method === 'tools/call' && CARD_TOOLS.has(String(m.params?.name));
     if (m.method === 'tools/call' && !card) await heardFrom(env.DB!, who.person, app);
     const out = await one(m).catch(async (e) => { if (m.method === 'tools/call') { await keepStep(env.DB!, who, origin, 'bad', 'it broke here'); await missed(env, who, m.params, undefined); } throw e; }) as { result?: { content?: unknown[]; isError?: boolean }; error?: unknown } | null;
+    // What it did for what they said, seen where they said it; and what they added since, with the answer to whatever it called.
+    if (m.method === 'tools/call' && !card && env.DB) {
+      const p = m.params as { name?: unknown; arguments?: Record<string, unknown> } | undefined;
+      if (out?.result && !out.result.isError) await didFor(env.DB, who.person, app, String(p?.name), p?.arguments ?? {});
+      const more = Array.isArray(out?.result?.content) ? await hearMore(env.DB, who.person, app) : [];
+      if (more.length) out!.result!.content!.push({ type: 'text', text: `${addedSaid(more)}\nTake it into what you are making for them, and tell them with take_ask, its id and say, that you have it.` });
+    }
     // How far this app has come, for the doctor (doctor.ts): the step and a word, nothing of what it sent.
     const step = (s: Step, note = ''): Promise<void> => keepStep(env.DB!, who, origin, s, note), c = (m.params as { clientInfo?: unknown } | undefined)?.clientInfo as { name?: unknown; version?: unknown } | undefined;
     if (m.method === 'initialize') await step('hello', `${String(c?.name ?? '').slice(0, 40)} ${String(c?.version ?? '').slice(0, 16)}`.trim());
