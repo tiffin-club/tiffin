@@ -59,8 +59,15 @@ describe('/connect, for an agent that came by its own browser', () => {
     expect(await see()).toContain('did not let you in');
   });
   it('takes no form sent from another site', async () => {
-    const r = await ask('/connect', { do: 'ask', client_name: 'Muse' }, undefined, { origin: 'https://other.example' });
-    expect([r.status, jar.size]).toEqual([303, 0]);
+    for (const more of [{ origin: 'https://other.example' }, { origin: 'null', 'sec-fetch-site': 'cross-site' }]) {
+      const r = await ask('/connect', { do: 'ask', client_name: 'Muse' }, undefined, more);
+      expect([r.status, jar.size]).toEqual([303, 0]);
+    }
+  });
+  it('takes its own as a browser sends it: the page gives no referrer, so its form says no origin', async () => {
+    expect((await ask('/connect')).headers.get('referrer-policy')).toBe('no-referrer');
+    await ask('/connect', { do: 'ask', client_name: 'Muse' }, undefined, { origin: 'null', 'sec-fetch-site': 'same-origin' });
+    expect(await see()).toContain('Waiting for your person');
   });
   it('is named on tiffin itself: a real link in the page, one in its head, and words where no script runs', () => {
     const shell = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
