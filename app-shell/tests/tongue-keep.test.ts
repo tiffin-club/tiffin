@@ -86,6 +86,13 @@ describe('the translations of a work', () => {
     expect(Object.keys(w.calls.at(-1)!.known!)).not.toContain('가말');
   });
 
+  it('leave a piece of the work\'s name as its translated title has it', async () => {
+    const w = world(); w.page('pg_link', { title: 'Copperline Gym — Tea House (Walk-In)', html: '<html><body><b>COPPERLINE</b><b>Gym</b><p>Gym floor access</p><p>Tea House</p><p>Gymnast</p><p>(Walk-In)</p></body></html>' }); w.box.said = [];
+    w.engine.says = (s) => ({ 'Copperline Gym — Tea House (Walk-In)': 'Copperline Gym — 찻집 (Walk-In)', COPPERLINE: '코퍼라인', Gym: '짐', 'Gym floor access': '운동 공간 이용', 'Tea House': '찻집', Gymnast: '체조 선수', '(Walk-In)': '(예약 없이)' })[s] ?? null;
+    await w.make('pg_link', 'ko');
+    expect(w.dictionary('pg_link', 'ko')).toEqual({ 'Copperline Gym — Tea House (Walk-In)': 'Copperline Gym — 찻집 (Walk-In)', COPPERLINE: '', Gym: '', 'Gym floor access': '운동 공간 이용', 'Tea House': '찻집', Gymnast: '체조 선수', '(Walk-In)': '' });
+  });
+
   it('leave a string as it is where none came back, asked for twice', async () => {
     const w = world(); w.page('pg_link'); w.engine.says = (s) => (s === '다시 시작' ? null : s === '깊이 {0} m' ? 'deep' : 'said');
     await w.make('pg_link', 'en');
