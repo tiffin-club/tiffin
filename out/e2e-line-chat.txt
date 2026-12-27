@@ -1,0 +1,2 @@
+line in the chat: ok
+exit 0

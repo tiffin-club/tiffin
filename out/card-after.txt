@@ -3,27 +3,27 @@ ok a cover played in the row is silent
 ok a work with nothing to be heard has no button
 ok video, light, 390: it plays in the message and is silent, with a button
 ok audio, dark, 1200: it plays in the message and is silent, with a button
-ok video, light, 390: the button is 44 px, off the work, and leaves its name room (202 px)
-ok Web Audio, light, 1200: it plays in the message and is silent, with a button
 ok Audio, dark, 390: it plays in the message and is silent, with a button
+ok Web Audio, light, 1200: it plays in the message and is silent, with a button
+ok video, light, 390: the button is 44 px, off the work, and leaves its name room (202 px)
 ok audio, dark, 1200: the button is 44 px, off the work, and leaves its name room (532 px)
-ok Web Audio, light, 1200: the button is 44 px, off the work, and leaves its name room (532 px)
 ok Audio, dark, 390: the button is 44 px, off the work, and leaves its name room (202 px)
+ok Web Audio, light, 1200: the button is 44 px, off the work, and leaves its name room (532 px)
 ok video, light, 390: one press, and it is heard
-ok audio, dark, 1200: one press, and it is heard
 ok back in sight, it waits for a press
 ok Audio, dark, 390: one press, and it is heard
+ok audio, dark, 1200: one press, and it is heard
 ok Web Audio, light, 1200: one press, and it is heard
 ok a card that only comes, silent, leaves this one be
 ok another card is listened to: this one is silent
-ok video, light, 390: a key turns it off
 ok the next work of the row is silent again
-ok audio, dark, 1200: a key turns it off
+ok video, light, 390: a key turns it off
 ok Audio, dark, 390: a key turns it off
+ok audio, dark, 1200: a key turns it off
 ok Web Audio, light, 1200: a key turns it off
 ok video, light, 390: large, a press on the work leaves it silent
-ok audio, dark, 1200: large, a press on the work leaves it silent
 ok Audio, dark, 390: large, a press on the work leaves it silent
 ok Web Audio, light, 1200: large, a press on the work leaves it silent
+ok audio, dark, 1200: large, a press on the work leaves it silent
 ok Web Audio, light, 1200: a change to it keeps the sound they turned on
 card-sound: ok

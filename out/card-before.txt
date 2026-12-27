@@ -1,17 +1,8 @@
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
-
-locator.waitFor: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator('#v').contentFrame().locator('#row li, iframe').first()
-
-    at chat (/home/runner/work/tiffin/tiffin/before/app-shell/tests/_host/chat.mjs:55:68)
-    at async file:///home/runner/work/tiffin/tiffin/ev/ev/card-before.mjs:9:13 {
-  log: [
-    "  - waiting for locator('#v').contentFrame().locator('#row li, iframe').first()"
-  ],
-  name: 'TimeoutError'
-}
-
-Node.js v22.24.0
+webaudio light inline {"on":true,"why":["running:0.400","clip:on"]}
+webaudio light full {"on":true,"why":["running:0.400","clip:on"]}
+audio dark inline {"on":true,"why":["AUDIO:playing:open"]}
+audio dark full {"on":true,"why":["AUDIO:playing:open"]}
+video light inline {"on":true,"why":["VIDEO:playing:open"]}
+video light full {"on":true,"why":["VIDEO:playing:open"]}
+detached dark inline {"on":true,"why":["AUDIO:playing:open"]}
+detached dark full {"on":true,"why":["AUDIO:playing:open"]}
