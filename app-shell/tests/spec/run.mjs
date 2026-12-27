@@ -38,7 +38,7 @@ const browser = await chromium.launch();
 let dev;
 
 async function mockPage(look) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, userAgent: UA, colorScheme: look });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, userAgent: UA, colorScheme: look, reducedMotion: 'reduce' });
   await ctx.route('https://cdn.jsdelivr.net/**', fonts);
   const p = await ctx.newPage();
   await p.goto(pathToFileURL(page).href);
@@ -54,7 +54,7 @@ async function mockPage(look) {
 
 async function toMock(p, scene) {
   await p.evaluate((s) => window.mock.goto(0, s), scene);
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(scene === 'full' ? 5000 : 2500);
   await p.evaluate(() => document.fonts.ready);
 }
 
@@ -79,7 +79,7 @@ async function appStart() {
 }
 
 async function appPage(look, works) {
-  const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 1, userAgent: UA, hasTouch: true, isMobile: true, colorScheme: look, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 1, userAgent: UA, hasTouch: true, isMobile: true, colorScheme: look, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await ctx.route(BASE + '/api/feed?tab=lounge*', (r) => r.fulfill({ json: { pages: works.map((w) => ({ id: w.id, title: w.title, tiffin: 'Fixed', color: '#12202B', likes: 0, cover: `/fixed/${w.id}` })) } }));
   await ctx.route(BASE + '/fixed/*', (r) => { const [head, data] = works.find((x) => r.request().url().endsWith(x.id)).src.split(','); return r.fulfill({ contentType: head.slice(5).split(';')[0], body: Buffer.from(data, 'base64') }); });
   await ctx.route(new RegExp('^' + BASE + '/play/pg_'), (r) => {
@@ -120,14 +120,17 @@ const differ = async (p, a, b) => p.evaluate(async ([a, b, fn, tol]) => {
 async function pressed(p, sel) {
   const el = p.locator(sel).locator('visible=true').first();
   if (!(await el.count())) return null;
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   const b = await el.boundingBox();
   await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700);
   const at = await el.evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return { x: +m.a.toFixed(3), y: +m.d.toFixed(3), back: getComputedStyle(e).transitionDuration.split(',')[0] }; });
-  await p.mouse.move(0, 0); await p.mouse.up();
+  await p.mouse.move(0, 0); await p.mouse.up(); await p.emulateMedia({ reducedMotion: 'reduce' });
   return at;
 }
 
+// How much of the screen spec's part list is judged here. The list is read where it lies, like the mock.
+const ITEMS = process.env.SPEC_ITEMS ? JSON.parse(readFileSync(process.env.SPEC_ITEMS, 'utf8')) : null;
 const lines = [], tally = { matched: 0, differs: 0, later: 0 };
 try {
   if (!SELF) await appStart();
@@ -171,7 +174,7 @@ try {
   await browser.close();
   if (dev) process.kill(-dev.pid, 'SIGTERM');
 }
-const head = `# Screens beside the mock (simulated iPhone, 390x844)\n\nParts judged up to step ${STEP}: ${tally.matched} match, ${tally.differs} differ. Later steps: ${tally.later}, not yet.`;
+const head = `# Screens beside the mock (simulated iPhone, 390x844)\n\nParts judged up to step ${STEP}: ${tally.matched} match, ${tally.differs} differ. Later steps: ${tally.later}, not yet.${ITEMS ? `\nThe spec lists ${ITEMS.length} parts across its scenes; ${new Set(PARTS.filter((x) => x.step <= STEP).map((x) => x.name)).size} are judged by name here. The rest are not measured yet.` : ''}`;
 writeFileSync(join(OUT, 'report.md'), head + '\n' + lines.join('\n') + '\n');
 console.log(head);
 process.exitCode = tally.differs ? 1 : 0;
