@@ -19,6 +19,7 @@ describe('when the sign-in is the first screen', () => {
     expect(nobodyIn({ ...out, person: { name: 'A', googleName: 'A', email: '', picture: '', topics: [] } })).toBe(false);
     // Back from Google, an account still to agree to: the birth date and the agreement are not covered.
     expect(nobodyIn({ ...out, joining: { name: 'A', email: '' } })).toBe(false);
+    expect(nobodyIn({ ...out, asking: { email: '', state: 'asked' } })).toBe(false);
     expect(nobodyIn({ ...out, age: 'no' })).toBe(false);
     expect(nobodyIn({ ...out, google: false })).toBe(false);
   });

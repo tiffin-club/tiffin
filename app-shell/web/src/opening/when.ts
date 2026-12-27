@@ -22,5 +22,8 @@ export const GREET_MS = 4000;
 /** Whether it may be, before the server is asked: the mark waits for the answer only then. */
 export const mayGreet = (c: Came): boolean => !c.kept && !c.link && !c.errand && !c.back;
 
-/** Whether nobody is here: neither signed in, nor back from Google with an account still to agree to, nor told to come back at a later age; and there is a way in. */
-export const nobodyIn = (me: Pick<Me, 'person' | 'joining' | 'age' | 'google' | 'test'>): boolean => !me.person && !me.joining && me.age !== 'no' && Boolean(me.google || me.test);
+/**
+ * Whether nobody is here: neither signed in, nor known to Google with an account still to agree to or an ask still to be answered,
+ * nor told to come back at a later age; and there is a way in.
+ */
+export const nobodyIn = (me: Pick<Me, 'person' | 'joining' | 'asking' | 'age' | 'google' | 'test'>): boolean => !me.person && !me.joining && !me.asking && me.age !== 'no' && Boolean(me.google || me.test);
