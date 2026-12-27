@@ -57,3 +57,9 @@ export function needs(key: string, to: Tongue, { main, latin }: Speech): boolean
   if (to === main) return !latinOnly && (from === 'ko' || from === 'ja' || from === null || main === latin);
   return true;
 }
+
+/**
+ * How translation plays on tiffin, as one platform fact for what agents are told (/mcp/skill, /llms.txt, get_model_guide):
+ * what tiffin does to the page, never a rule for how its code is written (src/play/tongue.client.js, CONTEXT.md Translation).
+ */
+export const TRANSLATION_FACT = 'in the Lounge and on a share link a work is shown in its viewer\'s language (ko, en, ja, zh-Hans, zh-Hant, es, fr, de): tiffin replaces its DOM text nodes; text drawn on canvas or WebGL, or in pictures, and text under [translate="no"] or .notranslate, stays as written';

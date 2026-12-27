@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BRAND_KIT, BRAND_KIT_EXAMPLE, BRAND_KIT_SCHEMA, REMIX_POLICY_SCHEMA, brandKitErrors } from '../src/connector/brand.js';
 import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { modelGuide } from '../src/connector/guide.js';
+import { TRANSLATION_FACT } from '../src/tongue/which.js';
 import { GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES, VIRAL_RULES_BRIEF } from '../src/connector/directives.js';
 import { skillText } from '../src/connector/skill.js';
 import { openText } from '../src/connector/open.js';
@@ -73,6 +74,21 @@ describe('get_model_guide and kind guide', () => {
     expect(got.model).toBe('a-model-5');
     expect(got.viral_rules).toHaveLength(5);
     expect((await w.tool('staging', 'get_model_guide', {})).text).toContain('"model":"any"');
+  });
+});
+
+describe('the translation platform fact', () => {
+  it('is one line in /mcp/skill, /llms.txt and get_model_guide: DOM text is translated, canvas and translate="no" stand as written', () => {
+    for (const text of [skillText(AT), openText(AT), modelGuide().said]) {
+      expect(text).toContain(TRANSLATION_FACT);
+      expect(text).toMatch(/replaces its DOM text nodes/);
+      expect(text).toMatch(/text drawn on canvas or WebGL, or in pictures/);
+      expect(text).toMatch(/\[translate="no"\] or \.notranslate, stays as written/);
+    }
+    expect(modelGuide().translation).toBe(TRANSLATION_FACT);
+    expect(TRANSLATION_FACT.length).toBeLessThan(300);
+    // A platform fact of the page, never a rule for how its code is written.
+    expect(TRANSLATION_FACT).not.toMatch(/\b(must|never|always|should)\b/i);
   });
 });
 

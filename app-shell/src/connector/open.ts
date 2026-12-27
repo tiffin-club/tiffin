@@ -3,6 +3,7 @@ import { hostOf, placeLine } from './mcp.js';
 import { SKILL_PATH, skillText } from './skill.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_RULES_BRIEF } from './directives.js';
 import { whereSaid, WHERE } from '../page/byitself.js';
+import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
  * What tiffin holds a page to, for an agent that has no tiffin tool in its session (12-23: one asked to fit a work to
@@ -55,6 +56,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - first frame: window.__INITIAL_DATA__ = publish_page(data), any JSON
 - updates: tiffin.live((data, said) => {})  // window event "tiffindata"
 - data only, same link: set_page_data({id, data})
+- translation: ${TRANSLATION_FACT}
 - clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)

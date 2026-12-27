@@ -71,6 +71,25 @@ const getBrowser = async () => {
 
 const frames = (page) => page.evaluate('new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){r(true)})})})').catch(() => false);
 
+/**
+ * After a load's time ran out: what the page was doing then, raced against a short cap so it never holds the answer.
+ * One frame's length, from two requestAnimationFrame callbacks in a row, and the canvases' pixel sizes; `answered: false`
+ * where the page's main thread did not get to it (a script or one frame still running).
+ */
+async function afterCut(page, cap = 1500) {
+  const probe = page.evaluate(`new Promise(function(done){
+    var cs=[].slice.call(document.querySelectorAll('canvas')).slice(0,4).map(function(c){return [c.width,c.height]});
+    var at=0;
+    function tick(){ if(!at){ at=performance.now(); requestAnimationFrame(tick); return } done({ answered: true, frameMs: Math.round(performance.now()-at), canvas: cs }) }
+    requestAnimationFrame(tick);
+  })`).catch(() => null);
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r(null), cap); });
+  const got = await Promise.race([probe, late]);
+  clearTimeout(timer);
+  return got ?? { answered: false, capMs: cap };
+}
+
 /** Waits until the page has settled, never longer than cap; says what settled it. */
 async function settle(page, kind, cap, inflight, words = false) {
   const t = performance.now(), end = t + cap;
@@ -82,9 +101,12 @@ async function settle(page, kind, cap, inflight, words = false) {
       if (s.d) return { by: 'drawn', ms: Math.round(performance.now() - t) };
       // A work that reports its clock and has run a few frames is playing; that is enough to measure it.
       if (s.c > 0 && s.c === calls) return { by: 'clock', ms: Math.round(performance.now() - t) };
-      calls = s.c; await frames(page); await new Promise((r) => setTimeout(r, 120));
+      calls = s.c;
+      // Its time for settling is over (a heavy page can take longer than the cap to answer once): no frame is waited for past it.
+      if (performance.now() >= end) break;
+      await frames(page); await new Promise((r) => setTimeout(r, 120));
     }
-    return { by: 'cap', ms: cap };
+    return { by: 'cap', ms: Math.round(performance.now() - t) };
   }
   // A web page settles when its network is idle and its words have stopped changing: scores, tables and rankings are
   // often filled in by scripts after the page itself has loaded, and a page read before that holds empty slots.
@@ -100,7 +122,7 @@ async function settle(page, kind, cap, inflight, words = false) {
     if (webSettled({ now, quietSince, sameSince, size, words })) return { by: 'idle', ms: Math.round(now - t) };
     await new Promise((r) => setTimeout(r, 50));
   }
-  return { by: 'cap', ms: cap };
+  return { by: 'cap', ms: Math.round(performance.now() - t) };
 }
 
 /**
@@ -142,6 +164,8 @@ async function one(b, l, page0, files = new Map()) {
   // Every address the page reached for code or data, let through or not: a page that waits on a site is seen, not
   // silently aborted (G1). Fonts, pictures and styles are the page's look, not its bundle, and are not logged.
   const inflight = { n: 0 }, pending = new Map(), errors = [], asked = new Set();
+  // Where the load was when it stopped: open (its load event), settle, steps (cutAt names the step), compare.
+  let stage = 'start';
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
@@ -171,6 +195,7 @@ async function one(b, l, page0, files = new Map()) {
     page.on('pageerror', (e) => errors.push(String(e.message ?? e).slice(0, 160)));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_BLOCKED|ERR_FAILED|net::/i.test(m.text())) errors.push(m.text().slice(0, 160)); });
     const html = typeof l.html === 'string' ? l.html : typeof l.url === 'string' ? null : page0;
+    stage = 'open';
     if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 }).catch((e) => {
       // Said with what it waited on: a request that hangs and a page that is busy need different cures.
       if (e?.name !== 'TimeoutError') throw e;
@@ -179,7 +204,9 @@ async function one(b, l, page0, files = new Map()) {
     else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: Math.min(15_000, Math.max(3000, +l.openMs || 15_000)) });
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
+    stage = 'settle';
     const settled = await settle(page, l.net === 'work' ? 'work' : 'web', Math.min(8000, Math.max(200, +l.settleMs || 3000)), inflight, l.settle === 'words');
+    stage = 'steps';
     const outputs = [], steps = l.steps ?? [], end = +l.maxMs > 0 ? t0 + +l.maxMs : Infinity;
     let cdp = null;
     const step = async (s) => {
@@ -208,7 +235,7 @@ async function one(b, l, page0, files = new Map()) {
       } else outputs.push(null);
     };
     // With maxMs a step that never answers (a page in an endless loop) is left behind, and what came before it still comes back.
-    let cut = false;
+    let cut = false, cutAt = -1, cutMs = 0;
     for (const [i, s] of steps.entries()) {
       if (end === Infinity) { await step(s); continue; }
       let timer;
@@ -217,13 +244,16 @@ async function one(b, l, page0, files = new Map()) {
       run.catch(() => undefined);
       cut = await Promise.race([run, late]);
       clearTimeout(timer);
-      if (cut) { outputs.length = Math.min(outputs.length, i); break; }
+      if (cut) { cutAt = i; cutMs = Math.round(performance.now() - t0); outputs.length = Math.min(outputs.length, i); break; }
     }
     const done = cut ? [...outputs, ...Array(steps.length - outputs.length).fill(null)] : outputs;
+    // What the page was doing at the cut, before anything else shares its browser: one frame's length and its canvases.
+    const after = cut ? await afterCut(page) : undefined;
+    stage = 'compare';
     const seen = l.compare ? await compared(b, steps.flatMap((s, i) => (s.shot ? [done[i]] : []))) : undefined;
-    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs: done, errors, asked: [...asked], ...(cut ? { cut } : {}), ...(seen ? { seen } : {}) };
+    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs: done, errors, asked: [...asked], ms: Math.round(performance.now() - t0), ...(cut ? { cut, cutAt, cutMs } : {}), ...(after ? { after } : {}), ...(seen ? { seen } : {}) };
   } catch (e) {
-    return { ok: false, error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
+    return { ok: false, stage, ms: Math.round(performance.now() - t0), error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
   } finally { await Promise.race([context.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3000).unref())]); }
 }
 
