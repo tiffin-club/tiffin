@@ -11,6 +11,7 @@ import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
 import { team } from './team.js';
 import { waitFor } from './wait.js';
+import { ring, type BellEnv } from './bell.js';
 import { makePair, takePair, waits } from './pair.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
@@ -21,7 +22,7 @@ import { authorize, connected, metadata, register, switchApp, token } from './oa
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-expose-headers': 'www-authenticate' };
 const withCors = (r: Response): Response => { const h = new Headers(r.headers); for (const [k, v] of Object.entries(CORS)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }); };
 
-export async function connector(request: Request, env: McpEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
+export async function connector(request: Request, env: McpEnv & BellEnv & { RUNS?: unknown; UPLOAD_LIMIT?: Limit; REGISTER_LIMIT?: Limit }, get: Fetch = fetch): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   const at = env.APP_ORIGIN ?? new URL(request.url).origin;
   const open = openFrame(request, at, env);
@@ -40,6 +41,8 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
     if (!name || (request.method === 'POST' && typeof b?.on !== 'boolean')) return Response.json({ error: 'BAD_REQUEST' }, { status: 400 });
     const done = await switchApp(env.DB!, p.id, name, request.method === 'DELETE' ? 'disconnect' : b!.on ? 'on' : 'off');
     if (!done) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+    // One that waits is let go at once.
+    if (!b?.on) await ring(env, p.id);
     return Response.json({ apps: await team(env.DB!, p.id, env.PLACE ?? '') }, { headers: { 'cache-control': 'no-store' } });
   }
   // A one-time code for an agent that has no sign-in page to open (src/connector/pair.ts).
@@ -71,7 +74,7 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   // A version's picture, for the line of a page in its maker's own chat.
   const shot = path.match(/^\/mcp\/picture\/(pg_[a-z0-9]{12,32})\/(\d{1,9})\/([A-Za-z0-9_-]{22})$/);
   if (shot && request.method === 'GET') return (env.DB && env.R2 ? await versionPicture({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, shot[1]!, Number(shot[2]), shot[3]!, placeOf(env)) : null) ?? new Response('Not found', { status: 404 });
-  if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
+  if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN, BELL: env.BELL }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
   if (!env.DB) return new Response('Not found', { status: 404 });

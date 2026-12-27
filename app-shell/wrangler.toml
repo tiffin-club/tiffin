@@ -71,6 +71,12 @@ bucket_name = "tiffin-us"
 binding = "CSIDE"
 service = "tiffin-cside-production"
 
+# The bell rung for a person's app that waits (bell/, src/connector/bell.ts), production's own.
+[[durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell-production"
+
 # Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. Without it a
 # link carries its cover as it is.
 [images]
@@ -160,6 +166,11 @@ binding = "IMAGES"
 binding = "CSIDE"
 service = "tiffin-cside"
 
+[[env.staging.durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell"
+
 [[env.staging.queues.producers]]
 binding = "RUNS"
 queue = "tiffin-runs-staging"
@@ -246,6 +257,11 @@ binding = "IMAGES"
 [[env.hermes.services]]
 binding = "CSIDE"
 service = "tiffin-cside"
+
+[[env.hermes.durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell"
 
 [[env.hermes.queues.producers]]
 binding = "RUNS"
