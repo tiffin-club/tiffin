@@ -1,29 +1,61 @@
 import { describe, expect, it } from 'vitest';
 import { BEST, FRAME } from '../src/connector/frame.js';
 import { BEGIN, PHILOSOPHY } from '../src/connector/grammar.js';
+import { DIRECTIVES } from '../src/connector/directives.js';
 import { openText } from '../src/connector/open.js';
-import { VIEWPORTS, WIDE } from '../src/make/critic.js';
+import { TTS_DIRECTIVE } from '../src/make/audio.js';
+import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { MAGAZINE, QUALITY, REPORTED, TAGGED } from '../src/make/magazine.js';
+import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
 import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 
 /*
  * An agent with no tiffin tool in its session reads what tiffin holds a page to, with no sign-in (12-23: one was asked to
  * fit a work to tiffin, found no address to read, and asked the person for one). The whole Worker answers here.
+ * Owner 12-27: the page is a spec an agent parses top down, not prose: IF / THEN first, then the limits and the code it
+ * writes. These hold it to the numbers the gate and publish_page use and to that shape.
  */
 const at = 'https://staging.tiffin.club';
 const go = (path: string, headers: Record<string, string> = {}, method = 'GET'): Promise<Response> => handle(new Request(at + path, { method, headers }), { DB: d1().db, APP_ORIGIN: at } as never);
 
 describe('the frame, readable with no tool and no sign-in', () => {
-  it('is served as text, from the very lines find_capabilities gives', async () => {
+  it('is served as text, with the same screens, limits and contract as find_capabilities kind frame', async () => {
     const r = await go('/llms.txt'), text = await r.text();
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toMatch(/^text\/plain/);
-    for (const line of [...Object.values(FRAME.holds), ...Object.values(FRAME.in_the_page), ...Object.values(FRAME.going_up), FRAME.sizes.how, MAGAZINE, TAGGED]) expect(text).toContain(line);
+    // the screens and limits are the gate's and publish_page's own numbers, never typed again
+    expect(FRAME.sizes.screens).toEqual([...VIEWPORTS, { name: WIDE_NAME, ...WIDE }]);
+    expect(FRAME.sizes.files).toEqual({ html_bytes: PAGE_HTML_MAX, one_file_bytes: PAGE_ASSET_MAX, all_bytes: PAGE_ALL_MAX, files: PAGE_FILES_MAX });
+    for (const s of FRAME.sizes.screens) expect(text).toContain(`${s.width} by ${s.height}`);
+    for (const n of ['390x844 touch', '1440x900', '10 MB', '16 MB', '30 MB', `${PAGE_FILES_MAX} files`]) expect(text).toContain(n);
+    // one directive list, whole, and what the agent must bring for narration
+    for (const line of DIRECTIVES) expect(text).toContain(line);
+    expect(text).toContain(TTS_DIRECTIVE);
+    // the page's JS contract
+    for (const n of ['window.__INITIAL_DATA__', 'tiffin.live(', 'window.tiffinTime(', 'tiffinhold', 'tiffinresume', 'tiffinseek', 'event.detail.t', 'tiffin.action(', 'tiffin.load()', 'tiffin.supports(']) expect(text).toContain(n);
+    // the bans the owner asked to see, and the target they replace
+    for (const n of ['NO fixed bars', 'NO close button', 'NO .tk-glass', 'NO desktop-only', 'NO_AUDIO_ASSET', 'single-screen', 'bundle']) expect(text).toContain(n);
+    // the tools it points to and the endpoints it reads from
+    for (const n of ['preview_page', 'publish_page', 'update_page', 'set_page_data', 'find_capabilities', 'start_page_upload', 'append_page_chunk', 'get_page_source']) expect(text).toContain(n);
+    for (const p of ['/mcp', '/mcp/skill', '/oauth/pair', '/oauth/token']) expect(text).toContain(at + p);
   });
-  it('holds the spec alone: nothing of what tiffin is or of what makes a page good', () => {
+  it('holds the spec alone: nothing of what tiffin is or of what makes a page good, and none of the prose it replaced', () => {
     const text = openText(at);
-    for (const line of [BEST, PHILOSOPHY, BEGIN, REPORTED, QUALITY, ...FRAME.how_people_read.lines, FRAME.how_people_read.change, ...FRAME.how_people_read.empty]) expect(text).not.toContain(line);
+    for (const line of [BEST, PHILOSOPHY, BEGIN, REPORTED, QUALITY, MAGAZINE, TAGGED, ...FRAME.how_people_read.lines, FRAME.how_people_read.change, ...FRAME.how_people_read.empty]) expect(text).not.toContain(line);
+    // the long paragraphs of kind frame are not copied: the spec line replaces them
+    for (const line of [FRAME.sizes.how, FRAME.holds.plays, FRAME.holds.card, FRAME.holds.app, FRAME.holds.links, FRAME.in_the_page.data, FRAME.in_the_page.clock]) expect(text).not.toContain(line);
+  });
+  it('reads top down as a spec: IF / THEN first, then DONE, CONNECT, RUNTIME, LIMITS, TOOLS, UPLOAD, GATE, BANS, TIFFIN', () => {
+    const t = openText(at);
+    const heads = ['## 0. IF / THEN', '## 1. DONE', '## 2. CONNECT', '## 3. RUNTIME', '## 4. LIMITS', '## 5. TOOLS', '## 6. UPLOAD', '## 7. GATE', '## 8. BANS', '## 9. TIFFIN'];
+    const where = heads.map((h) => t.indexOf(h));
+    expect(where.every((i) => i >= 0)).toBe(true);
+    expect([...where].sort((a, b) => a - b)).toEqual(where);
+    expect(t.indexOf('IF the person says put it on tiffin')).toBeLessThan(t.indexOf('## 1. DONE'));
+    // a line per fact: no paragraph, and shorter than the prose page it replaces
+    expect(Math.max(...t.split('\n').map((l) => l.length))).toBeLessThan(320);
+    expect(t.length).toBeLessThan(11000);
   });
   it('answers what the agent asked: how large, in what form, how its data gets in, and where to upload', async () => {
     const text = await (await go('/llms.txt')).text();
