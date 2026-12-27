@@ -48,8 +48,25 @@ export const DRAW = `  function mark(d) {
  * `page` (what it holds of it), `frame`, `inside` (in the person's hands), `asking`, `more`, `timer` and `until`, and says how a page is
  * loaded (`load`), whether it is the person's (`own`), what stands where it did not come (`none`), and what is drawn when it has (`shown`).
  * It stands with FOOT, whose the rest of what it names is.
+ *
+ * In a chat a work starts silent (owner 12-28), and one button in the bar gives it its sound: there once the work has something to
+ * be heard (src/play/sound.ts says how the page is kept silent, and when it has). Out of sight, or as another work is played, it is
+ * silent again. A view that takes this has `bar`, whose first is `.what`, draws `soundButton` after it, and has `others`, the chat's other works.
  */
-export const STAGE = `  function tell(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
+export const STAGE = `  var loud = false, sounds = false, rang = null;
+  function soundMark() { return mark('M4.5 9.5v5H8l4.5 3.8V5.7L8 9.5z' + (loud ? 'M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.6l4.8 4.8M20.8 9.6L16 14.4')); }
+  function soundButton() {
+    if (!sounds || rang !== id) return '';
+    var b = press('', 'Sound', soundMark(), function () { sound(!loud); }); b.id = 'sound'; b.setAttribute('aria-pressed', String(loud)); return b;
+  }
+  function sound(on) {
+    if (on === loud) return;
+    loud = on; if (on && others) others.postMessage('sound');
+    tell({ tiffin: 'sound', on: on });
+    var b = document.getElementById('sound'); if (b) { b.setAttribute('aria-pressed', String(on)); b.replaceChildren(soundMark()); }
+  }
+  if (window.IntersectionObserver) new IntersectionObserver(function (l) { if (l[l.length - 1].intersectionRatio < .2) sound(false); }, { threshold: [0, .2] }).observe(stage);
+  function tell(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
   function answer(m, ok, body) { tell({ tiffin: 'answer', n: m.n, ok: ok, body: body }); }
   function tool(name, args) { return ai() && ai().callTool ? Promise.resolve(ai().callTool(name, args)) : call('tools/call', { name: name, arguments: args }); }
   function got(r) { return (r && !r.isError && (r.structuredContent || (r.result && r.result.structuredContent))) || null; }
@@ -82,13 +99,14 @@ export const STAGE = `  function tell(m) { if (frame && frame.contentWindow) fra
     fresh = again && page.id === of && !quiet; quiet = was = false;
     if (over) closeLine();
     if (again && page.id !== of) sayOut();
+    if (rang !== of) { sound(false); sounds = false; rang = of; }
     page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot };
     mount(p.html); shown(again); footNow(p.foot);
   }
   function mount(html) {
     var f = document.createElement('iframe');
     game = false;
-    f.title = page.title; f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock'); f.setAttribute('allow', 'autoplay; fullscreen');
+    f.name = loud ? 'tiffin-loud' : 'tiffin-quiet'; f.title = page.title; f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock'); f.setAttribute('allow', 'autoplay; fullscreen');
     f.addEventListener('load', function () { if (frame === f) begin(); });
     f.srcdoc = html; frame = f; stage.append(f);
   }
@@ -108,6 +126,7 @@ export const STAGE = `  function tell(m) { if (frame && frame.contentWindow) fra
   /** What the page in the frame asks of the view, but for a key. */
   function asks(m) {
     if (m.tiffin === 'ready') begin();
+    else if (m.tiffin === 'sounds') { if (!sounds) { sounds = true; var b = bar.querySelector('.what'); if (b) b.after(soundButton()); } }
     else if (m.tiffin === 'play') { game = true; footDraw(); }
     else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:/.test(m.url)) goOut(m.url).catch(function () {});
     else if (m.tiffin === 'ask' && typeof m.n === 'number' && page) {

@@ -110,6 +110,9 @@ jobs:
       # The row of covers in an AI app's message plays a work where it stands (src/connector/picker.ts).
       - name: A cover in a chat plays there
         run: node tests/picker.e2e.mjs
+      # A work in a chat is silent until the card's one button is pressed (src/play/sound.ts, src/connector/view.ts).
+      - name: A work in a chat starts silent
+        run: node tests/card-sound.e2e.mjs
       # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
       - name: The gates judge as they should
         if: env.TARGET == 'production'

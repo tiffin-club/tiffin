@@ -77,7 +77,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data, personal})
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
-- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch)
+- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - single-screen: 100% x 100% viewport; 390x844 touch (min) .. 1440x900 (max); html <= 10 MB; one file <= 16 MB; total <= 30 MB; <= 1000 files
 - one call ~64 KB -> start_page_upload + put_url (or append_page_chunk 40-50 KB) -> publish_page({upload_id}); bundle = one zip of the built folder

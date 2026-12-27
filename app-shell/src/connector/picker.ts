@@ -28,10 +28,10 @@ import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from 
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v11.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v12.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v12.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v13.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v12.html', 'ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -86,6 +86,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar .pick:hover,#bar .pick{color:#ededed}
+#bar #sound svg{width:20px;height:20px}#bar #sound[aria-pressed=true]{color:var(--ink)}
 html[data-playing] #row{gap:8px;padding:8px 12px;align-items:center}
 html[data-playing] li{flex-basis:54px;scroll-margin:12px}
 html[data-playing] li .name,html[data-playing] li .maker,html[data-playing] li .pick,html[data-playing] .under,html[data-playing] .deck{display:none}
@@ -200,7 +201,7 @@ ${STAGE}${FOOT}${LINE}  function own() { return !!(works[on] && works[on].mine);
   }
   function title(w) {
     var what = el('div', 'what'); what.append(el('span', 'name', w.title), by(w));
-    bar.replaceChildren(what,
+    bar.replaceChildren(what, soundButton(),
       page && page.id === w.page ? lineButton() : '', press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
       said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
   }
@@ -283,7 +284,7 @@ ${STAGE}${FOOT}${LINE}  function own() { return !!(works[on] && works[on].mine);
   }
   // One work plays at a time in a chat: a row that starts one asks the others to stop theirs.
   try {
-    others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (on >= 0) back(); };
+    others = new BroadcastChannel('tiffin-playing'); others.onmessage = function (e) { if (e.data === 'sound') sound(false); else if (on >= 0) back(); };
     came = new BroadcastChannel('tiffin-came'); came.onmessage = function (e) {
       var d = e.data;
       if (on < 0 || !d || typeof d.page !== 'string') return;

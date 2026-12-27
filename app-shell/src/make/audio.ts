@@ -9,8 +9,8 @@
  * Rewritten 2026-12-27 (owner): the default is free, zero-key audio — open-source TTS and CC0 / royalty-free BGM —
  * never a harsh synthetic Web Audio beep. The synth is the last fallback for an interactive or game work and nothing more.
  */
-/** Sound on by default: heard from the first tap, no sound-on button, no mute wall, one tap off. One text, read wherever an agent reads tiffin. */
-export const SOUND_DIRECTIVE = 'IF a page has sound -> ON from the first tap: NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.';
+/** Sound on by default: heard from the first tap, no sound-on button, no mute wall, one tap off; in a chat's card the platform keeps it silent until its own button is pressed (src/play/sound.ts, owner 12-28). One text, read wherever an agent reads tiffin. */
+export const SOUND_DIRECTIVE = 'IF sound -> ON from the first tap: NO sound-on button, NO tap-to-start or mute wall; one tap turns it off. In chats, tiffin unmutes it.';
 /** The IF / THEN line for the audio a work needs: zero-key open-source voice and CC0 music, never tiffin's key and never a beep by default. */
 export const TTS_DIRECTIVE = 'IF a work needs voice, story, music or the sound of its place -> zero-key open TTS (Kokoro 82M: EN/JA/ZH; Qwen3-TTS or Piper: Korean + 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5) as .mp3/.wav/.m4a/.ogg via assets. NO house TTS key.';
 /** The handbook's Part 10, as a last fallback: an interactive or game work with no audio file of its own may make its sound in Web Audio, from the first tap. */

@@ -33,10 +33,10 @@ import { idsOf, madeFrom } from '../page/copy.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v11.html';
-export const APP_URI = 'ui://tiffin/page-app-v11.html';
+export const CARD_URI = 'ui://tiffin/page-v12.html';
+export const APP_URI = 'ui://tiffin/page-app-v12.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -47,7 +47,7 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  * over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back to its own when
  * they leave. It answers the bridge as the app does (Pages.tsx answer): load from what
  * open_page gave, action through page_action. At its foot stand the maker's AIs, what waits for their word and the page as it was
- * (view.ts FOOT, foot.ts), in the message as beside the chat. Shut, it says only that the page is its maker's.
+ * (view.ts FOOT, foot.ts), in the message as beside the chat. It starts silent, with one button for its sound (view.ts STAGE). Shut, it says only that the page is its maker's.
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -76,7 +76,7 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar svg{display:block;width:16px;height:16px}
-#bar :is(#spins,#lounge,#onlyme) svg{width:20px;height:20px}#bar :is(#lounge,#onlyme){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar #spins[aria-pressed=true]{color:var(--ink)}
+#bar :is(#spins,#lounge,#onlyme,#sound) svg{width:20px;height:20px}#bar :is(#lounge,#onlyme){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar :is(#spins,#sound)[aria-pressed=true]{color:var(--ink)}
 ${LINE_CSS}${FOOT_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
 </style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
 <script>
@@ -143,7 +143,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
     var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', saidOf()));
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + page.title);
     bar.hidden = false;
-    bar.replaceChildren.apply(bar, [what].concat(loungeButtons(), [spinButton(), lineButton(),
+    bar.replaceChildren.apply(bar, [what, soundButton()].concat(loungeButtons(), [spinButton(), lineButton(),
       press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(page.url).catch(function () {}); }),
       inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into)]));
   }
@@ -211,7 +211,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
   }
   // One work is in the person's hands at a time in a chat, and a card that has just come says which page it is of, and what that was made from.
   try {
-    others = new BroadcastChannel('tiffin-playing'); others.onmessage = function () { if (inside) { if (mode === 'fullscreen') room('inline'); leave(); } };
+    others = new BroadcastChannel('tiffin-playing'); others.onmessage = function (e) { sound(false); if (e.data !== 'sound' && inside) { if (mode === 'fullscreen') room('inline'); leave(); } };
     came = new BroadcastChannel('tiffin-came'); came.onmessage = function (e) {
       var d = e.data;
       // A change to this page comes up in every card of it; what was made from it, in the one they watch.
