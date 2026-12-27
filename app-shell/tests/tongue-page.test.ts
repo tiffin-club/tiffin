@@ -51,10 +51,11 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('has what its script writes later, and puts nothing of its own in the page', async () => {
     expect(await played('<b id="s"></b><p id="k"></p><script>setTimeout(()=>{s.textContent="다시 시작";k.innerHTML="<i>남은 숨</i>"},50)</script>', '[document.body.innerText.trim(), document.scripts[0].textContent.includes("__tiffinWritten"), document.querySelectorAll("script[type=\\"application/json\\"]").length, document.querySelector("i").outerHTML].join("|")')).toBe('Start again\n\nBreath left|false|0|<i>Breath left</i>');
   });
+  const ENDS = 'JSON.stringify([...document.querySelectorAll("[data-t]")].map((e)=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(parseFloat(getComputedStyle(e).fontSize)*10)/10]}))';
+  const lines = async (words: Record<string, string>, body: string, { app = '', ms = 700 } = {}): Promise<number[][]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style>${body}`, ENDS, { words }, { ms, app }) as string);
   it('is set smaller where it would leave the screen and the page\'s own would not, with the line it is in', async () => {
     const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view', 라이트: 'Headlights', '주행 시작': 'Start the drive', 도장: 'Paintwork', 엔진음: 'Engine sound', 흐름: 'A line that goes by and goes by and goes by and goes by' };
-    const ends = 'JSON.stringify([...document.querySelectorAll("[data-t]")].map((e)=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(parseFloat(getComputedStyle(e).fontSize)*10)/10]}))';
-    const at = async (body: string, app = ''): Promise<number[][]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style>${body}`, ends, { words }, { ms: 500, app }) as string);
+    const at = (body: string, app = ''): Promise<number[][]> => lines(words, body, { app });
     const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>', [title] = await at(TITLE);
     expect(title![0]).toBe(20); expect(title![1]).toBeLessThanOrEqual(391); expect(title![2]).toBeLessThan(40); expect(title![2]).toBeGreaterThanOrEqual(24);
     expect(title![1]).toBeLessThan(388);
@@ -66,6 +67,19 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect((await at('<p data-t style="font-size:20px">시점</p><p data-t style="font-size:20px;white-space:nowrap;margin-left:360px">흐름</p><div style="overflow-x:auto;width:200px"><p data-t style="font-size:20px;white-space:nowrap">흐름</p></div>')).map((r) => r[2])).toEqual([20, 20, 20]);
     // The screen turned, it has its own size again.
     expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
+  });
+  it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
+    const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
+    const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>';
+    // Laid out by a script that comes later.
+    expect((await at('<style>:root{--u:4px}h1{font-size:calc(10*var(--u));white-space:nowrap;margin:20px}</style><h1 data-t>검은 수확</h1><script>setTimeout(()=>document.documentElement.style.setProperty("--u","1.5px"),500)</script>'))[0]![2]).toBe(15);
+    // One that comes in large and lands on the screen.
+    expect((await at('<style>@keyframes in{from{transform:scale(4)}}</style><main><h1 data-t style="font-size:24px;white-space:nowrap;text-align:center;animation:in .8s">시점</h1></main>'))[0]![2]).toBe(24);
+    // What stands elsewhere on the page keeps its size.
+    const [title, below] = await at(`<main>${TITLE}<p data-t style="font-size:20px">시점</p></main>`);
+    expect(title![2]).toBeLessThan(40); expect(below![2]).toBe(20);
+    // A page that eases every change is measured where the change ends.
+    expect((await at(TITLE.replace('style="', 'style="transition:all 1s;')))[0]![2]).toBe(title![2]);
   });
   it('keeps the letters of a line it does not know, each set by itself; a word of one letter is still a word', async () => {
     const cells = (s: string): string => `<div>${[...s].map((c) => `<span>${c}</span>`).join('')}</div>`, words = { 뚜: 'Deckel', 껑: 'Deckel,', 월: 'Mo', 화: 'Di', 원: 'Won' };
