@@ -101,7 +101,7 @@ describe('an agent that comes first', () => {
   it('is said to add to the Lounge too, where works go there by themselves', async () => {
     const a = await asks('Codex');
     expect(await page(a)).toContain('Add private pages to your Mine');
-    env.LOUNGE_BY_ITSELF = '1';
+    env.LOUNGE_BY_ITSELF = 'on';
     expect(await page(a)).toContain('Add pages to your Mine and the Lounge');
   });
   it('switched off before and let in anew, starts again: what it held before stays ended', async () => {
