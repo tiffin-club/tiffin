@@ -51,6 +51,22 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('has what its script writes later, and puts nothing of its own in the page', async () => {
     expect(await played('<b id="s"></b><p id="k"></p><script>setTimeout(()=>{s.textContent="다시 시작";k.innerHTML="<i>남은 숨</i>"},50)</script>', '[document.body.innerText.trim(), document.scripts[0].textContent.includes("__tiffinWritten"), document.querySelectorAll("script[type=\\"application/json\\"]").length, document.querySelector("i").outerHTML].join("|")')).toBe('Start again\n\nBreath left|false|0|<i>Breath left</i>');
   });
+  it('is set smaller where it would leave the screen and the page\'s own would not, with the line it is in', async () => {
+    const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view', 라이트: 'Headlights', '주행 시작': 'Start the drive', 도장: 'Paintwork', 엔진음: 'Engine sound', 흐름: 'A line that goes by and goes by and goes by and goes by' };
+    const ends = 'JSON.stringify([...document.querySelectorAll("[data-t]")].map((e)=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(parseFloat(getComputedStyle(e).fontSize)*10)/10]}))';
+    const at = async (body: string, app = ''): Promise<number[][]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style>${body}`, ends, { words }, { ms: 500, app }) as string);
+    const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>', [title] = await at(TITLE);
+    expect(title![0]).toBe(20); expect(title![1]).toBeLessThanOrEqual(391); expect(title![2]).toBeLessThan(40); expect(title![2]).toBeGreaterThanOrEqual(24);
+    expect(title![1]).toBeLessThan(388);
+    // A row of them is one size.
+    const row = await at(`<div style="display:flex;justify-content:center;gap:16px;white-space:nowrap">${['시점', '라이트', '주행 시작', '도장', '엔진음'].map((t) => `<span data-t style="font-size:15px;flex:none">${t}</span>`).join('')}</div>`);
+    expect(Math.min(...row.map((r) => r[0]!))).toBeGreaterThanOrEqual(-1); expect(Math.max(...row.map((r) => r[1]!))).toBeLessThanOrEqual(391);
+    expect(new Set(row.map((r) => r[2])).size).toBe(1);
+    // One that fits, one that goes off as the page wrote it, and one that is swept sideways stand as they are.
+    expect((await at('<p data-t style="font-size:20px">시점</p><p data-t style="font-size:20px;white-space:nowrap;margin-left:360px">흐름</p><div style="overflow-x:auto;width:200px"><p data-t style="font-size:20px;white-space:nowrap">흐름</p></div>')).map((r) => r[2])).toEqual([20, 20, 20]);
+    // The screen turned, it has its own size again.
+    expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
+  });
   it('keeps the letters of a line it does not know, each set by itself; a word of one letter is still a word', async () => {
     const cells = (s: string): string => `<div>${[...s].map((c) => `<span>${c}</span>`).join('')}</div>`, words = { 뚜: 'Deckel', 껑: 'Deckel,', 월: 'Mo', 화: 'Di', 원: 'Won' };
     expect(await played(cells('뚜껑고분오름신호') + cells('월화'), TEXT, { words })).toBe('뚜껑고분오름신호\nMo Di');
