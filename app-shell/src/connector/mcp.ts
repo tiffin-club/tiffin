@@ -487,7 +487,7 @@ const TOOLS = [
   // P0-2 (2026-12-21): a page's history, read and brought back. A restore is a new version; no version is ever removed by it.
   {
     name: 'list_page_versions',
-    description: 'A page\'s history, newest first: each version\'s number, who made it (the person, an app by name, tiffin), how, when, and its line on what changed. Its last ten are kept, none older than 30 days, and always the current one.',
+    description: 'A page\'s history, newest first: each version\'s number, who made it (the person, an app by name, tiffin), how, when, and its line on what changed. Every one is kept for as long as the page is.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'My page\'s history', readOnlyHint: true, openWorldHint: false },
   },

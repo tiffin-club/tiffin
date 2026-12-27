@@ -85,7 +85,7 @@ export async function changeOfVersions(db: D1Database, page: string): Promise<Ma
   return new Map(results.map((r) => [r.version, r.id]));
 }
 
-/** The clock's tick (versions.ts purgeVersions): what is past its keeping goes. */
+/** The clock's tick: what is past its keeping goes. */
 export async function purgeChanges(db: D1Database, now = Date.now()): Promise<void> {
   await db.prepare(`DELETE FROM page_changes WHERE id IN (SELECT id FROM (SELECT id, at, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY id DESC) AS n FROM page_changes) WHERE n > ?1 OR (n > 1 AND at < ?2) LIMIT ?3)`)
     .bind(CHANGES_KEPT, now - CHANGES_DAYS * 86_400_000, CHANGES_PURGE).run();

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { forgetPages, patchData } from '../src/page/bundle.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
-import { purgeVersions } from '../src/page/versions.js';
+import worker from '../src/worker.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
 import { pressKeep } from './press-keep.js';
@@ -11,7 +11,7 @@ import { pressKeep } from './press-keep.js';
 /*
  * Owner 2026-12-21: every change to a page is a version that its owner, or an agent of theirs, can
  * read and bring back. Bringing one back is a new version; none is lost by it. A file is kept apart (vers/) only when it
- * is about to be overwritten, so a page that never changes costs nothing more; the clock keeps ten, none past 30 days.
+ * is about to be overwritten, so a page that never changes costs nothing more. Owner 2026-12-27: the clock takes none out.
  */
 const ORIGIN = 'https://staging.tiffin.club', T1 = 'a'.repeat(32), T2 = 'b'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -141,20 +141,19 @@ describe('a page\'s versions', () => {
     expect(w.html(id)).toContain('third');
   });
 
-  it('keeps ten, none past 30 days but the current one, and the bytes only a kept version names', async () => {
+  it('keeps every version, however many and however old, with the bytes each names', async () => {
     const w = await world();
-    const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'T', html: floorPage('<p>v1</p>') }));
-    for (let i = 2; i <= 12; i++) { await w.one('update_page', { id, html: floorPage(`<p>v${i}</p>`), change_description: 'v' + i }); await pressKeep(w.env, id); }
-    expect(w.blobs(id)).toHaveLength(11);
-    await purgeVersions(w.env as never);
-    expect(w.raw.prepare('SELECT MIN(version) AS lo, COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ lo: 1, n: 11 });
-    // The first and v3..v11 are kept apart; v2 is gone; v12 is the page itself.
-    expect(w.blobs(id)).toHaveLength(10);
-    const old = Date.now() + 40 * 86_400_000;
-    await purgeVersions(w.env as never, old);
-    expect(w.raw.prepare('SELECT version FROM page_versions WHERE page_id = ?').all(id)).toEqual([{ version: 1 }, { version: 12 }]);
-    expect(w.blobs(id)).toHaveLength(1);
-    expect(w.html(id)).toContain('v12');
+    const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'T', html: floorPage('<p>v1.</p>') }));
+    for (let i = 2; i <= 12; i++) { await w.one('update_page', { id, html: floorPage(`<p>v${i}.</p>`), change_description: 'v' + i }); await pressKeep(w.env, id); }
+    const tick = async (): Promise<void> => { const waits: Promise<unknown>[] = []; await worker.scheduled({} as ScheduledController, { ...w.env, ASSETS: {} } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p.catch(() => undefined)) } as never); await Promise.all(waits); };
+    const kept = (): unknown => [w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id), w.blobs(id).length];
+    await tick();
+    expect(kept()).toEqual([{ n: 12 }, 11]);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 40 * 86_400_000 });
+    try { await tick(); } finally { vi.useRealTimers(); }
+    expect(kept()).toEqual([{ n: 12 }, 11]);
+    expect((await w.one('revert_page', { id, version: 2 })).isError).toBeFalsy();
+    expect(w.html(id)).toContain('v2.');
   });
 
   it('stays out of the Lounge copy, and goes with the page', async () => {

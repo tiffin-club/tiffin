@@ -1,12 +1,12 @@
-import { changeRow, purgeChanges, type Change } from './changes.js';
-import { VERSIONS_DAYS, VERSIONS_KEPT, VERSIONS_PURGE_PAGES } from './limits.js';
+import { changeRow, type Change } from './changes.js';
 
 /*
  * A page's versions (owner 2026-12-21). Every change to a page (put up, updated, new data,
  * restored) is a version: who made it, how, a line on what changed, and its files named by content. A page's files live
  * where they always have (pages/{id}/), as the current version has them; the bytes of a file about to be overwritten are
  * kept first, once, at vers/{id}/{content id}. So a page that never changes costs nothing more, and a file the same in ten
- * versions is kept once. A content id is the file's SHA-256, or `e:` and its R2 etag where tiffin never held its bytes
+ * versions is kept once. Every version stays as long as its page does (owner 2026-12-27): only erasing the page takes them.
+ * A content id is the file's SHA-256, or `e:` and its R2 etag where tiffin never held its bytes
  * (a file streamed in, a page older than its history).
  */
 
@@ -16,7 +16,7 @@ export interface Version {
   version: number; title: string; subtitle: string | null; cover: string | null; color: string;
   html: string; sent: string | null; data: string | null; files: Files;
   by: string; via: Via; message: string | null; at: number;
-  /** Its maker keeps it past the clock. */ kept: boolean; /** tiffin's picture of the page as it then was, by content; '' where none could be shot. */ shot: string | null;
+  /** Marked by its maker. */ kept: boolean; /** tiffin's picture of the page as it then was, by content; '' where none could be shot. */ shot: string | null;
 }
 /** What a version is made of: the page as it now stands, and who changed it. */
 export type Next = Omit<Version, 'version' | 'at' | 'kept' | 'shot'>;
@@ -121,9 +121,6 @@ export async function bytesOf(r2: R2Bucket, page: string, path: string, id: stri
   return at ? r2.get(file(page, at)) : null;
 }
 
-/** Every content id a set of versions names. */
-const named = (vs: Version[]): Set<string> => new Set(vs.flatMap((v) => [v.html, v.sent, v.shot, ...Object.values(v.files)].filter((x): x is string => Boolean(x))));
-
 /** Keeps a picture tiffin shot of a page with every version of the html it was shot of that has none yet. */
 export async function keepShot(env: { DB: D1Database; R2: R2Bucket }, page: string, html: string, bytes: ArrayBuffer | Uint8Array): Promise<void> {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), id = await shaOf(b);
@@ -131,35 +128,6 @@ export async function keepShot(env: { DB: D1Database; R2: R2Bucket }, page: stri
   await env.DB.prepare('UPDATE page_versions SET shot = ? WHERE page_id = ? AND html_sha = ? AND shot IS NULL').bind(id, page, html).run();
 }
 
-/** Its maker keeps a version past the clock, or lets it go as the others do; false where the page has no such version. */
+/** Its maker marks a version, or takes the mark off; false where the page has no such version. */
 export const keepVersion = async (db: D1Database, page: string, version: number, on: boolean): Promise<boolean> =>
   !!(await db.prepare('UPDATE page_versions SET kept = ? WHERE page_id = ? AND version = ? RETURNING version').bind(on ? 1 : 0, page, version).first());
-
-/**
- * The clock's tick: a page keeps its last VERSIONS_KEPT versions, none older than VERSIONS_DAYS, and always its current
- * one, its first (the oldest there is) and those its maker keeps; the bytes kept for the rest go, unless a version that stays names them. A few pages a tick.
- */
-export async function purgeVersions(env: { DB: D1Database; R2: R2Bucket }, now = Date.now()): Promise<{ page: string; dropped: number }[]> {
-  await purgeChanges(env.DB, now);
-  const before = now - VERSIONS_DAYS * 86_400_000;
-  const pages = ((await env.DB.prepare(`SELECT DISTINCT page_id FROM (SELECT page_id, at, kept, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY version DESC) AS n, ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY version) AS up FROM page_versions)
-    WHERE n > 1 AND up > 1 AND kept = 0 AND (n > ?1 OR at < ?2) LIMIT ?3`)
-    .bind(VERSIONS_KEPT, before, VERSIONS_PURGE_PAGES).all<{ page_id: string }>()).results ?? []).map((r) => r.page_id);
-  const out: { page: string; dropped: number }[] = [];
-  for (const page of pages) {
-    const all = await versionsOf(env.DB, page);
-    const stay = all.filter((v, i) => i === 0 || i === all.length - 1 || v.kept || (i < VERSIONS_KEPT && v.at >= before));
-    const go = all.filter((v) => !stay.includes(v));
-    if (!go.length) continue;
-    await env.DB.prepare(`DELETE FROM page_versions WHERE page_id = ? AND version IN (${go.map(() => '?').join(',')})`).bind(page, ...go.map((v) => v.version)).run();
-    const keep = named(stay);
-    for (let cursor: string | undefined, more = true; more;) {
-      const l = await env.R2.list({ prefix: `vers/${page}/`, ...(cursor ? { cursor } : {}) });
-      const drop = l.objects.map((o) => o.key).filter((k) => !keep.has(k.slice(`vers/${page}/`.length)));
-      if (drop.length) await env.R2.delete(drop);
-      more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-    }
-    out.push({ page, dropped: go.length });
-  }
-  return out;
-}

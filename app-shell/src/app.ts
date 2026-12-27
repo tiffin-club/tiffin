@@ -2,7 +2,7 @@ import { subscriptions } from './page/subscriptions.js';
 import { preflight, twinCors } from './page/twin-cors.js';
 import { maintainDue, maintainers } from './page/maintainer.js';
 import { pipesDue } from './page/pipes.js';
-import { purgeVersions } from './page/versions.js';
+import { purgeChanges } from './page/changes.js';
 import { purgeTrash } from './page/trash.js';
 import { goDue, goNow, isGo, type GoMsg } from './page/byitself.js';
 import { checkPage, checksDue, isLook, type LookMsg } from './page/checks.js';
@@ -192,8 +192,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
       // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'lounge-due', () => goDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'lounge_by_itself', pages: d.length })); }));
-      // A page's versions past ten, or older than 30 days, and the bytes no version names any more (src/page/versions.ts).
-      if (db && env.R2) ctx.waitUntil(once(db, 'versions', () => purgeVersions({ DB: db, R2: env.R2! })).then((v) => { if (v?.length) console.log(JSON.stringify({ event: 'versions_purged', pages: v.length, dropped: v.reduce((n, x) => n + x.dropped, 0) })); }));
+      // The lines a page's changes were told in, past their keeping (src/page/changes.ts); its versions all stay (src/page/versions.ts).
+      if (db) ctx.waitUntil(once(db, 'changes', () => purgeChanges(db)));
       // A page 30 days in the Trash is erased (src/page/trash.ts).
       // Pages from before prints were kept get theirs, a few a time (src/page/origin.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'prints', () => backfillPrints({ DB: db, R2: env.R2! })).then((n) => { if (n) console.log(JSON.stringify({ event: 'prints_backfilled', pages: n })); }));
