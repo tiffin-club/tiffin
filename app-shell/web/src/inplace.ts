@@ -100,7 +100,11 @@ export const pressedNow = (): unknown => lastCard;
 export const takenNow = (): string | null => taken?.id ?? null;
 /** The frame Focus holds now. */
 export const takenFrame = (): unknown => taken?.frame ?? null;
-/** Hears each take and give back (for useSyncExternalStore). */
+let coming = false;
+/** A new version of the work on stage is on its way in over it (Pages.tsx freshen), or stands or has been left: it has the line to itself, and the cards behind it are asked for anew after it. */
+export function comes(on: boolean): void { if (coming === on) return; coming = on; for (const f of heard) f(); }
+export const isComing = (): boolean => coming;
+/** Hears each take and give back, and `comes` (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
 /**

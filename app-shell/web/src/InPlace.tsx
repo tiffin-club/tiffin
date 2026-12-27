@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -53,8 +53,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
   const stands = run === 'held' && (quiet || shown || warm);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
-  // The tongue it is asked for in; one Focus holds stays as it is until it is given back.
-  const asked = useSyncExternalStore(onRead, tongueAsked), hl = useRef(asked); if (!mine) hl.current = asked;
+  // The tongue it is asked for in; one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
+  const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked); if (!mine && !coming) hl.current = asked;
   // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts), or is asked for in another tongue: a new address loads, not yet drawn.
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
