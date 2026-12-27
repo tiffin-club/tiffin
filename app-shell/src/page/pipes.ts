@@ -47,6 +47,7 @@ export async function movePipes(env: Env, person: string, read: readonly Read[],
     if (next === null) continue;
     const [out] = await patchData(env, person, page, next, 'pipe', null, Object.keys(into));
     if (!('error' in out)) moved++;
+    else console.error(JSON.stringify({ level: 'error', event: 'pipe_refused', page, why: out.error, at: out.faults?.map((f) => `${f.code} ${f.at}`).slice(0, 5) }));
   }
   return moved;
 }

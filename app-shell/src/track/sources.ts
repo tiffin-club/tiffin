@@ -117,7 +117,10 @@ export const LIVE_FLOOR = 30, LIVE_MOST = 3600;
 /**
  * A pipe's next data for its page: the page's data as it is, with each mapped field set to what the source picked. Null when
  * nothing moved or what was read is not the picked JSON; a value the source did not give (null) leaves the field as it was.
+ * A number stays in the kind the page holds it in, in quotes or not: in the other one it is refused as another shape (shapeFaults).
  */
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const inKind = (was: unknown, v: unknown): unknown => (typeof was === 'string' && typeof v === 'number' && NUMBER.test(was) ? String(v) : typeof was === 'number' && typeof v === 'string' && NUMBER.test(v) ? Number(v) : v);
 export function pipeInto(data: unknown, text: string, into: Record<string, string>): unknown | null {
   let picked: Record<string, unknown>;
   try { picked = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
@@ -125,11 +128,12 @@ export function pipeInto(data: unknown, text: string, into: Record<string, strin
   const next = JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
   let moved = false;
   for (const [to, from] of Object.entries(into)) {
-    const v = picked[from];
-    if (v === null || v === undefined) continue;
+    const got = picked[from];
+    if (got === null || got === undefined) continue;
     const keys = to.split('.'), last = keys.pop()!;
     let o: Record<string, unknown> = next;
     for (const k of keys) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k] as Record<string, unknown>; }
+    const v = inKind(o[last], got);
     if (JSON.stringify(o[last]) !== JSON.stringify(v)) { o[last] = v; moved = true; }
   }
   return moved ? next : null;
@@ -215,7 +219,7 @@ function at(v: unknown, pick: string): unknown {
   const i = typeof found === 'string' ? found.indexOf(marker) : -1;
   if (i < 0) return undefined;
   const word = (found as string).slice(i + marker.length).split(/[\s,;|"]+/, Number(n) + 1).filter(Boolean)[Number(n) - 1];
-  return word !== undefined && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(word) ? Number(word) : word;
+  return word !== undefined && NUMBER.test(word) ? Number(word) : word;
 }
 
 const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
