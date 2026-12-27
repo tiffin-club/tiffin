@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { leadGlass } from './leadglass.js';
 import { tintOf } from './initial.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
@@ -14,6 +15,13 @@ import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
 import { Named } from './Named.js';
 import { jellied } from './jelly.js';
+
+/** Play gives under a finger, and has the bending glass under it. */
+const pressed = (el: HTMLButtonElement | null): (() => void) | void => {
+  if (!el) return;
+  const give = jellied(el), glass = leadGlass(el);
+  return () => { give?.(); glass?.(); };
+};
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
@@ -156,7 +164,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
           onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
-        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={jellied} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
+        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
       {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}

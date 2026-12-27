@@ -2195,3 +2195,11 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .face[data-face='profile'][data-on], .face[data-face='profile'][data-lean] { background: var(--bench); }
 /* The letter that stands in for a face is white on its own colour. */
 span.face-me, span.work-face, span.maker-face { color: #fff; }
+
+/* The bending glass (glass.ts) lies over the picture and under the marks; it takes no touch. Over a work that plays, the plain glass. */
+.glass { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.slot[data-glass] .lead-play::before { display: none; }
+.slot[data-glass] .lead-play { color: var(--ink-on); }
+.slot:has(.card-live[data-drawn]) .glass { display: none; }
+.slot:has(.card-live[data-drawn]) .lead-play::before { display: block; }
+.slot:has(.card-live[data-drawn]) .lead-play { color: #fff; }

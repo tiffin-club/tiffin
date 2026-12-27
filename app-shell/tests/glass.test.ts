@@ -1,0 +1,24 @@
+// The glass that bends what stands behind it (owner: it bends while a work plays too; one flat skin with one hair of light).
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { FRAG, GL } from '../web/src/glass.js';
+
+const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+describe('the bending glass', () => {
+  it('draws nothing where no glass stands, so the work under it stays itself', () => {
+    expect(FRAG).toContain('void main() {');
+    const main = FRAG.slice(FRAG.indexOf('void main() {'));
+    expect(main).toContain('vec4 o = vec4(0.);');
+    expect(main).not.toContain('o = vec4(ground(p, 0.) * k, k)');
+    expect(main).not.toContain('o.rgb *= 1.');
+  });
+  it('is one skin with one hair of light', () => { expect(FRAG.match(/single hair of light/g)).toHaveLength(1); expect(GL).toEqual({ z: 0, q: 1 }); });
+  it('keeps the plain glass until a picture is drawn, and gives way to it again over a work that plays', () => {
+    const css = read('../web/src/styles.css');
+    expect(css).toContain('.slot[data-glass] .lead-play::before { display: none; }');
+    expect(css).toContain('.slot:has(.card-live[data-drawn]) .glass { display: none; }');
+    expect(css).toContain('.slot:has(.card-live[data-drawn]) .lead-play::before { display: block; }');
+    expect(css).toMatch(/\.glass \{[^}]*pointer-events: none/);
+  });
+});
