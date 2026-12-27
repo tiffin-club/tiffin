@@ -17,7 +17,7 @@ import { filled, keyOf } from '../tongue/key.ts';
   /** What is a name or the person's own: left as it is. */
   const KEPT = '[translate="no"],.notranslate', OWN = '[contenteditable],' + KEPT;
   const JOINED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u, LETTER = /[\p{L}\p{N}]/u, CURSOR = /[\u2588-\u258f|_]$/;
-  const PLACE = /\{\d+\}/g, NBSP = '\u00a0', MOST = 4000, CELLS = 120, STEP = 5;
+  const PLACE = /\{\d+\}/g, NBSP = '\u00a0', MOST = 4000, CELLS = 120, WEEK = 7, STEP = 5;
   /** By node: what the page wrote and what stands there for it. And by element, for text the page adds to. */
   const was = new WeakMap(), last = new WeakMap(), tries = new WeakMap();
   let words = new Map(), found = new Map(), order = null, bare = null;
@@ -92,6 +92,13 @@ import { filled, keyOf } from '../tongue/key.ts';
     return false;
   }
 
+  /** One of many letters side by side whose line is not known: put into another tongue one by one they would say nothing. */
+  function spelt(p) {
+    let many = 0;
+    for (let e = p.parentElement.firstElementChild; e && many <= WEEK; e = e.nextElementSibling) if (letters(e.textContent).length === 1 && /\p{L}/u.test(e.textContent)) many++;
+    return many > WEEK;
+  }
+
   function put(n) {
     const p = n.parentElement, w = was.get(n);
     if (!p || SKIP.test(p.tagName) || (w && w.says === n.data) || !/\S/.test(n.data)) return;
@@ -99,7 +106,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     const alone = p.childNodes.length === 1, before = alone ? last.get(p) : undefined;
     // The page read its own text back, and wrote it again with more after it.
     if (before && before.says !== before.was && t !== before.was && t.startsWith(before.says)) t = before.was + t.slice(before.says.length);
-    if (letters(t).length === 1 && p.parentElement && lettered(n)) return;
+    if (letters(t).length === 1 && p.parentElement && (lettered(n) || spelt(p))) return;
     let out = said(t);
     if (out === null) out = typed(t, before);
     if (out !== null && p.closest(OWN)) out = null;

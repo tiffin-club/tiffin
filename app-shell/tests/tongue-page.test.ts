@@ -51,6 +51,11 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('has what its script writes later, and puts nothing of its own in the page', async () => {
     expect(await played('<b id="s"></b><p id="k"></p><script>setTimeout(()=>{s.textContent="다시 시작";k.innerHTML="<i>남은 숨</i>"},50)</script>', '[document.body.innerText.trim(), document.scripts[0].textContent.includes("__tiffinWritten"), document.querySelectorAll("script[type=\\"application/json\\"]").length, document.querySelector("i").outerHTML].join("|")')).toBe('Start again\n\nBreath left|false|0|<i>Breath left</i>');
   });
+  it('keeps the letters of a line it does not know, each set by itself; a word of one letter is still a word', async () => {
+    const cells = (s: string): string => `<div>${[...s].map((c) => `<span>${c}</span>`).join('')}</div>`, words = { 뚜: 'Deckel', 껑: 'Deckel,', 월: 'Mo', 화: 'Di', 원: 'Won' };
+    expect(await played(cells('뚜껑고분오름신호') + cells('월화'), TEXT, { words })).toBe('뚜껑고분오름신호\nMo Di');
+    expect(await played('<p><b>3,000</b><i>원</i></p>', TEXT, { words })).toBe('3,000 Won');
+  });
   it('is text and never markup', async () => {
     expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
   });
