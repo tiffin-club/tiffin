@@ -115,52 +115,91 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (out === null) was.delete(n); else write(n, t, out);
   }
   /**
-   * A line that leaves the screen to a side in this tongue, where the page's own would not, is set smaller with the lines of
-   * its row, down to SMALL. It is looked at as it comes on the screen, and again where the screen is of another width.
+   * A line that leaves the screen to a side in this tongue, where the page's own would not, is set smaller with the lines
+   * beside it, down to SMALL. It is looked at once it stands still, and again from its own size where it has come to stand
+   * otherwise: a page lays itself out late, and moves.
    */
-  const SMALL = 0.6, ROW = 24, sized = new Map(), goes = new WeakMap();
-  let wide = innerWidth;
+  const SMALL = 0.6, due = new Map(), sized = new Map(), goes = new WeakMap();
+  let looks = 0;
   /** How far a box is off the screen, to either side. */
   const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
-  function textOff(e) { const g = document.createRange(); g.selectNodeContents(e); return off(g.getBoundingClientRect()); }
-  function putIn(root) {
-    const all = [], w = document.createTreeWalker(root, 4);
-    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && p.says === n.data && p.says !== p.was) all.push(n); }
-    return all;
+  function box(e) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }
+  const textOff = (e) => off(box(e));
+  /** Where a line stands, and how the page sets what it is in. */
+  function stands(e) {
+    const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
+    return [innerWidth, innerHeight, r.left, r.width, o && o.width, o && o.height, p && getComputedStyle(p).fontSize].join();
+  }
+  function beside(e) {
+    let row = e;
+    while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
+    const at = box(e), all = new Set([e]), w = document.createTreeWalker(row, 4);
+    for (let n; (n = w.nextNode()); ) {
+      const p = was.get(n), l = n.parentElement;
+      if (!p || p.says !== n.data || p.says === p.was || all.has(l)) continue;
+      const r = box(l);
+      if (Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > Math.min(r.height, at.height) / 2) all.add(l);
+    }
+    return [...all];
+  }
+  /** Sets styles where an element's own easing does not hold them back. */
+  function set(lines, how) {
+    const eased = lines.map((l) => [l.style.getPropertyValue('transition'), l.style.getPropertyPriority('transition')]);
+    lines.forEach((l) => l.style.setProperty('transition', 'none', 'important'));
+    how();
+    lines.forEach((l) => getComputedStyle(l).fontSize);
+    lines.forEach((l, i) => l.style.setProperty('transition', ...eased[i]));
+  }
+  const stays = ([l, , , px]) => l.style.getPropertyPriority('font-size') === 'important' && l.style.getPropertyValue('font-size') === px;
+  /** The size the page gives a line now, under the one it was given here. */
+  function pageSize([l, own, how, px]) {
+    let now = '';
+    set([l], () => { l.style.setProperty('font-size', own, how); now = getComputedStyle(l).fontSize; l.style.setProperty('font-size', px, 'important'); });
+    return now;
+  }
+  /** The page's own sizes again, but for a line the page has since set itself. */
+  function undo(e) {
+    const { lines } = sized.get(e);
+    sized.delete(e);
+    set(lines.map(([l]) => l), () => lines.forEach((h) => { if (stays(h)) h[0].style.setProperty('font-size', h[1], h[2]); else goes.set(e, (goes.get(e) || 0) + 1); }));
   }
   function fit(e) {
-    if (sized.has(e) || goes.get(e) > 3 || textOff(e) <= 1) return;
+    if (goes.get(e) > 3 || [...sized.values()].some((g) => g.lines.some(([l]) => l === e)) || textOff(e) <= 1) return;
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    let row = e;
-    while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
-    let texts = putIn(row);
-    if (texts.length > ROW) texts = putIn(e);
-    const puts = texts.map((n) => [n, was.get(n)]);
-    puts.forEach(([n, w]) => { n.data = w.was; });
-    const own = textOff(e);
-    puts.forEach(([n, w]) => { n.data = w.says; });
-    if (own <= 1) {
-      // As near the edge as the page's own came, or a little from it.
-      const most = Math.max(own, -innerWidth * EDGE / 2), over = () => textOff(e) > most || lines.some(([l]) => textOff(l) > 1);
-      const lines = [...new Set(texts.map((n) => n.parentElement))].filter((l) => !sized.has(l)).map((l) => [l, parseFloat(getComputedStyle(l).fontSize)]);
-      lines.forEach(([l]) => sized.set(l, [l.style.getPropertyValue('font-size'), l.style.getPropertyPriority('font-size')]));
-      for (let s = 0.95; s >= SMALL - 0.01 && over(); s -= 0.05) lines.forEach(([l, px]) => l.style.setProperty('font-size', px * s + 'px', 'important'));
-    } else {
-      // The page itself sends it past the edge. One that goes by all the time is not looked at each time.
-      goes.set(e, (goes.get(e) || 0) + 1);
-    }
+    const lines = beside(e), full = textOff(e), puts = [];
+    lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
+    puts.forEach(([n, p]) => { n.data = p.was; });
+    const own = lines.map(textOff);
+    puts.forEach(([n, p]) => { n.data = p.says; });
+    // As near the edge as the page's own came, or a little from it. What the page itself sends past the edge is let go.
+    const most = Math.max(own[0], -innerWidth * EDGE / 2), over = () => lines.some((l, i) => own[i] <= 1 && textOff(l) > (i ? 1 : most));
+    const held = lines.map((l) => [l, l.style.getPropertyValue('font-size'), l.style.getPropertyPriority('font-size'), '']);
+    if (own[0] <= 1) set(lines, () => {
+      const px = lines.map((l) => parseFloat(getComputedStyle(l).fontSize));
+      for (let s = 0.95; s >= SMALL - 0.01 && over(); s -= 0.05) lines.forEach((l, i) => { l.style.setProperty('font-size', px[i] * s + 'px', 'important'); held[i][3] = l.style.getPropertyValue('font-size'); });
+      sized.set(e, { lines: held, size: px[0] + 'px' });
+    });
+    // Not one that a smaller size would bring back either.
+    const back = own[0] <= 1 && textOff(e) < full - 1;
+    if (sized.has(e) && !back) undo(e);
+    if (back) sized.get(e).at = stands(e); else goes.set(e, (goes.get(e) || 0) + 1);
     eye.takeRecords();
   }
-  const sides = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) fit(e.target); }), { threshold: [0, 0.25, 0.5, 0.75, 1] });
-  addEventListener('resize', () => {
-    if (innerWidth === wide) return;
-    wide = innerWidth;
-    const all = [...sized];
-    sized.clear();
-    all.forEach(([l, [px, how]]) => { l.style.setProperty('font-size', px, how); if (l.isConnected) { sides.unobserve(l); sides.observe(l); } });
-  });
+  function look() {
+    looks = 0;
+    sized.forEach((g, e) => { if (!e.isConnected) sized.delete(e); else if (stands(e) !== g.at || !stays(g.lines[0]) || pageSize(g.lines[0]) !== g.size) { undo(e); g.lines.forEach(([l]) => due.set(l, {})); } });
+    due.forEach((d, e) => {
+      const at = e.isConnected && stands(e);
+      if (at && at !== d.at && (d.n = (d.n || 0) + 1) < 50) d.at = at; else { due.delete(e); if (at === d.at) fit(e); }
+    });
+    if (due.size || sized.size) looks = setTimeout(look, due.size ? 60 : 500);
+  }
+  const sides = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting && textOff(e.target) > 1 && !due.has(e.target)) due.set(e.target, { at: stands(e.target) }); });
+    if (due.size) { clearTimeout(looks); looks = setTimeout(look, 60); }
+  }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
 
   /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
   const LABELS = ['placeholder', 'aria-label', 'title', 'alt'], LABELLED = '[placeholder],[aria-label],[title],[alt]';
