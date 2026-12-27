@@ -49,6 +49,12 @@ describe('a play in another tongue', () => {
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true, words: { '다시 시작': 'Am:다시 시작' } });
     expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
   });
+  it('answers before its translation has been asked for', async () => {
+    const after: Promise<unknown>[] = [], w = await open({ WAIT: (p: Promise<unknown>) => { after.push(p); }, WORDS: { send: () => new Promise(() => {}) } } as never); w.page('pg_aaaaaaaaaaaa', { lounge: true });
+    const slow = new Promise((r) => { setTimeout(() => r('still waiting'), 400); });
+    expect(await Promise.race([w.given('/play/pg_aaaaaaaaaaaa?hl=en'), slow])).toMatchObject({ wait: true });
+    expect(after).toHaveLength(1);
+  });
   it('waits on while a changed work is being made again, though it was made before', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2); w.kept.set('pages/pg_aaaaaaaaaaaa/index.html', '<!doctype html><html><body><p>새로 쓴 말</p></body></html>');
     // Taken up, and the engine is down: the go is on the new version, and nothing of it is made.

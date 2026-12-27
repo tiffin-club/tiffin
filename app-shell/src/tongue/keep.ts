@@ -20,7 +20,7 @@ import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './
  * reads the rows, so a word lost is only later. A changed page keeps the translations it had, string by string, and only
  * the strings that are new to it are asked for.
  */
-export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg> }
+export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg>; /** Work that goes on after the answer (src/app.ts). */ WAIT?: (p: Promise<unknown>) => void }
 /** The queue's word: this page now, and where it is not in the Lounge, the tongue it was opened in. */
 export interface WordsMsg { readonly words: string; readonly to?: Tongue }
 export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
@@ -182,7 +182,7 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
     jsonOf<Dictionary>(env.R2!, tongueAt(page.id, to)),
   ]);
   const wait = !row?.fresh || !(JSON.parse(row.made) as MadeBy)[to];
-  if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) await sendWords(env, page.id, page.lounge_at === null ? to : undefined);
+  if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, page.lounge_at === null ? to : undefined); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w));
   return wait || Object.keys(words).length ? { to, words, wait } : null;
 }
