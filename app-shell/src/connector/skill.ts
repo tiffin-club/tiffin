@@ -60,7 +60,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - scope: add pages, change them, comment on works in the Lounge under your person's name; anything else a tool needs, its answer says with the address where your person allows it
 
 ## 5. RUNTIME + LIMITS — full spec: ${origin}/llms.txt
-- data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data})
+- data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data, personal})
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
 - sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch)

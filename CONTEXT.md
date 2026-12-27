@@ -373,6 +373,9 @@ that keeps it in Mine (`src/page/byitself.ts`). An agent that says nothing has s
 company's matters stays in Mine, and says so on its rail. One press sends a work as its owner sees it, a change still
 waiting for them kept with it, and nothing is asked (`web/src/lounge-send.ts`). Its owner moves it back to Mine, or deletes it, from its ⋯ in the
 Lounge itself; one taken back never goes there by itself again. In Settings they keep all their new works in Mine at once.
+A work kept up with new data each day is read each day. A day with something of somebody's own in it stays with its owner, and
+everyone else goes on with the last one; Keep shows it to everyone, and the next day with none goes out by itself
+(`patchData` in `src/page/bundle.ts`).
 _Avoid_: Discover, explore
 
 **Reel**:

@@ -19,6 +19,8 @@ money, or a company's matters. Where your agent says nothing, tiffin's own readi
 to yourself, and it stays in Mine. tiffin reads the work for this by
 rules and keeps only what kind of thing it saw. It can be wrong, so look at a work before it goes. You can take a work out of
 the Lounge at any time, and it does not go back by itself. You can keep all your new works in Mine, in Settings.
+Where your agent brings new data to a work in the Lounge, that data is read in the same way: where something of somebody's own is
+seen in it, you alone have it, and everyone else sees the work with the data it had before, until you show it or newer data comes.
 
 (Kept: `app-shell/src/page/byitself.ts`, `app-shell/src/make/personal.ts`. On staging alone.)
 

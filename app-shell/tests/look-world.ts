@@ -25,16 +25,16 @@ const head = async (b: string | ReadableStream<Uint8Array>): Promise<string> => 
   return new TextDecoder().decode(new Uint8Array(all, 4, new DataView(all).getUint32(0)));
 };
 export function world(b: Box, more: Record<string, unknown> = {}) {
-  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), waits: Promise<unknown>[] = [], sent: { look: string; delay?: number }[] = [], n = { calls: 0 };
+  const { db, raw } = d1(), kept = new Map<string, Uint8Array>(), notes = new Map<string, Record<string, string> | undefined>(), waits: Promise<unknown>[] = [], sent: { look: string; delay?: number }[] = [], n = { calls: 0 };
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'a@x.example', 'A', '', 1)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_1', 'c_1', ?)").run(createHash('sha256').update(T).digest('hex'), Date.now() + 90 * 86_400_000);
   raw.prepare("INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, 'g_1', ?)").run(createHash('sha256').update(COOKIE).digest('hex'), Date.now() + 90 * 86_400_000);
   const text = (k: string): string => new TextDecoder().decode(kept.get(k));
   const R2 = {
-    put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v as ArrayBuffer)); return {}; },
+    put: async (k: string, v: unknown, o?: { customMetadata?: Record<string, string> }) => { notes.set(k, o?.customMetadata); kept.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v as ArrayBuffer)); return {}; },
     get: async (k: string) => (kept.has(k) ? { text: async () => text(k), json: async () => JSON.parse(text(k)), arrayBuffer: async () => kept.get(k)!.slice().buffer, body: new Blob([kept.get(k)!.slice()]).stream(), size: kept.get(k)!.length, httpMetadata: {} } : null),
-    head: async (k: string) => (kept.has(k) ? {} : null),
+    head: async (k: string) => (kept.has(k) ? { customMetadata: notes.get(k) } : null),
     delete: async (k: string | string[]) => { for (const one of [k].flat()) kept.delete(one); },
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
   } as unknown as R2Bucket;
