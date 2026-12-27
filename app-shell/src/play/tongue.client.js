@@ -106,16 +106,67 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
     if (out === null) was.delete(n); else write(n, t, out);
   }
+  /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
+  const LABELS = ['placeholder', 'aria-label', 'title', 'alt'], LABELLED = '[placeholder],[aria-label],[title],[alt]';
+  const told = new WeakMap();
+  function label(e, k) {
+    const t = e.getAttribute(k), had = told.get(e) || {};
+    if (!t || had[k] === t || e.matches('[role=progressbar]')) return;
+    const out = said(t);
+    if (out === null || out === t || e.closest('[translate="no"],.notranslate')) return;
+    had[k] = out;
+    told.set(e, had);
+    e.setAttribute(k, out);
+  }
+  const labels = (e) => LABELS.forEach((k) => label(e, k));
+
+  /**
+   * What is drawn on a canvas: the translation where the text would be. A canvas breaks no line, so one that would leave it
+   * is drawn smaller, down to SMALL, and then narrower. A letter alone is a picture of itself.
+   */
+  const SMALL = 0.6, EDGE = 0.04;
+  const drawn = (t) => (words.size && typeof t === 'string' && letters(t).length > 1 ? said(t) : null);
+  /** How far a text may go from where it is anchored, in the canvas's own measure; none told where it is turned. */
+  function room(x2d, x) {
+    const m = x2d.getTransform(), wide = x2d.canvas.width, at = m.a * x + m.e, by = Math.abs(m.a), edge = wide * EDGE;
+    if (m.b || m.c || !by || at < 0 || at > wide) return Infinity;
+    const right = wide - at, side = x2d.textAlign, rtl = x2d.direction === 'rtl';
+    if (side === 'center') return Math.max(0, 2 * (Math.min(at, right) - Math.min(edge, at, right) / 2)) / by;
+    const back = side === 'right' || side === (rtl ? 'start' : 'end');
+    return Math.max(0, back ? at - Math.min(edge, right) : right - Math.min(edge, at)) / by;
+  }
+  [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D].forEach((C) => {
+    if (!C) return;
+    const own = C.prototype, measure = own.measureText;
+    own.measureText = function(t) { const w = drawn(t); return measure.call(this, w === null ? t : w); };
+    ['fillText', 'strokeText'].forEach((k) => {
+      const draw = own[k];
+      own[k] = function(t, x, y, most) {
+        const w = drawn(t);
+        if (w === null) return draw.apply(this, arguments);
+        const has = measure.call(this, w).width, may = Math.max(measure.call(this, t).width, Math.min(room(this, x), most === undefined ? Infinity : most));
+        if (has <= may) return most === undefined ? draw.call(this, w, x, y) : draw.call(this, w, x, y, most);
+        const s = Math.max(SMALL, may / has);
+        this.save();
+        this.transform(s, 0, 0, s, x - x * s, y - y * s);
+        draw.call(this, w, x, y, may / s);
+        this.restore();
+      };
+    });
+  });
+
   function walk(root) {
     const all = [], w = document.createTreeWalker(root, 4);
     while (w.nextNode()) all.push(w.currentNode);
     all.forEach(put);
+    if (root.matches && root.matches(LABELLED)) labels(root);
+    root.querySelectorAll(LABELLED).forEach(labels);
   }
   const eye = new MutationObserver((ms) => {
     if (!words.size) return;
-    for (const m of ms) if (m.type === 'characterData') put(m.target); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
+    for (const m of ms) if (m.type === 'characterData') put(m.target); else if (m.type === 'attributes') label(m.target, m.attributeName); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
   });
-  const watch = (root) => eye.observe(root, { subtree: true, childList: true, characterData: true });
+  const watch = (root) => eye.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: LABELS });
   const roots = [document], shadow = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function(o) { const r = shadow.call(this, o); roots.push(new WeakRef(r)); watch(r); return r; };
 
