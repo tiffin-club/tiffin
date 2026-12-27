@@ -1,11 +1,17 @@
 name: tiffin bell
 run-name: The bell
-# The bell an app with no address of its own waits by (bell/): one for staging, one for production.
+# The bell an app with no address of its own waits by (bell/). A merge deploys staging's; production's goes out only when a
+# person runs this and asks for it, before the first production release that rings it.
 on:
   push:
     branches: [main]
     paths: ['bell/**', '.github/workflows/bell.yml']
   workflow_dispatch:
+    inputs:
+      production:
+        description: Deploy production's bell too
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -28,4 +34,5 @@ jobs:
         with:
           node-version: 22
       - run: npx wrangler@4 deploy
-      - run: npx wrangler@4 deploy --env production
+      - if: inputs.production
+        run: npx wrangler@4 deploy --env production
