@@ -40,7 +40,7 @@
 /* Colour, as tokens. Light or dark is set on html (look.ts): the phone's own setting, or the person's switch in the profile. What sits
    over a page, a clip or a camera is made for dark whatever the phone says, so it keeps the dark set. */
 :root, .header:has(.tabs[data-tab='none']), .notice, .pcurtain, .visual, .line, .att .x, .shut {
-  --deep: #111112; --page: #111112; --card: #1c1c1e; --raised: #262627;
+  --bench: #18181a; --deep: #111112; --page: #111112; --card: #1c1c1e; --raised: #262627;
   --t1: #f2f2ef; --t2: #b0b0ab; --t3: #92928d; --ink: 242 242 239; --line: rgb(var(--ink) / .14);
   --on-t1: #111112; --on-accent: #141414; --knob: #fff; --well: #111112;
   --say: #262627; --say-ink: #f2f2ef; --me: #f2f2ef; --on-me: #111112; --peak: #fff; --hover: #2a2a2d; --track: #3a3a3e;
@@ -56,14 +56,14 @@
    dark look only (the root's own are left out where the look is light; a chip keeps its own anywhere), and not what sits over a page, which keeps the plain dark set above. A chip wears
    its own by data-tone. The talk's bubble is the raised step, the well the deepest. */
 .tones [data-tone='graphite'], :root:not([data-look='light'])[data-tone='graphite'] { --deep: #111112; --page: #111112; --card: #1c1c1e; --raised: #262627; --say: #262627; --well: #111112; }
-.tones [data-tone='espresso'], :root:not([data-look='light'])[data-tone='espresso'] { --deep: #14100c; --page: #1b1410; --card: #251e17; --raised: #33291f; --say: #33291f; --well: #14100c; }
-.tones [data-tone='navy'], :root:not([data-look='light'])[data-tone='navy'] { --deep: #0d1019; --page: #121622; --card: #1a1f2e; --raised: #252b3d; --say: #252b3d; --well: #0d1019; }
-.tones [data-tone='aubergine'], :root:not([data-look='light'])[data-tone='aubergine'] { --deep: #120d18; --page: #1a0f1d; --card: #23182e; --raised: #2e213c; --say: #2e213c; --well: #120d18; }
+.tones [data-tone='espresso'], :root:not([data-look='light'])[data-tone='espresso'] { --bench: var(--deep); --deep: #14100c; --page: #1b1410; --card: #251e17; --raised: #33291f; --say: #33291f; --well: #14100c; }
+.tones [data-tone='navy'], :root:not([data-look='light'])[data-tone='navy'] { --bench: var(--deep); --deep: #0d1019; --page: #121622; --card: #1a1f2e; --raised: #252b3d; --say: #252b3d; --well: #0d1019; }
+.tones [data-tone='aubergine'], :root:not([data-look='light'])[data-tone='aubergine'] { --bench: var(--deep); --deep: #120d18; --page: #1a0f1d; --card: #23182e; --raised: #2e213c; --say: #2e213c; --well: #120d18; }
 /* Light is set on html (look.ts), by the phone's own setting or the person's choice.
    Apple's grouped light: the ground is system grey, groups and the talk's card are white, labels step down in three. */
 :root[data-look='light'] {
   --leaf: #f4f0e6;
-  --deep: #f6f6f4; --page: #f6f6f4; --card: #fff; --raised: #ececea; --well: #fff;
+  --bench: #ecece8; --deep: #f6f6f4; --page: #f6f6f4; --card: #fff; --raised: #ececea; --well: #fff;
   --t1: #161614; --t2: #565651; --t3: #6c6c66; --ink: 22 22 20; --line: rgb(var(--ink) / .12);
   --on-t1: #fff; --peak: #000; --hover: #e9e9e6; --track: #d1d1cc; --knob: #fff;
   --accent: #d97757; --red: #c8353a; --on-red: #fff; --ok: #2f9e5f; --glyph: #48484a;
@@ -2190,3 +2190,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .work:first-child .work-words b { font-size: var(--fs-10); line-height: 57px; }
   .work:first-child .work-more { top: 20px; }
 }
+
+/* Mine lies on its own ground, a step under the Lounge's (the design's bench). */
+.face[data-face='profile'][data-on], .face[data-face='profile'][data-lean] { background: var(--bench); }
+/* The letter that stands in for a face is white on its own colour. */
+span.face-me, span.work-face, span.maker-face { color: #fff; }

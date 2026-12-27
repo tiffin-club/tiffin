@@ -1,4 +1,5 @@
 import { useEffect, useState, type JSX } from 'react';
+import { tintOf } from './initial.js';
 import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Eye, Followers, Fork, Pin, Works } from './icons.js';
@@ -40,7 +41,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
   return <div className="maker" role="dialog" aria-label={m ? `@${m.name}` : 'Maker'}>
     <header className="maker-head">
       {m && <>
-        {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true">{m.name.slice(0, 1)}</span>}
+        {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true" style={{ background: tintOf(m.name) }}>{m.name.slice(0, 1)}</span>}
         <div className="maker-who">
           <h2>@{m.name}</h2>
           <p className="maker-count" aria-label={`${m.pages.length} works, ${m.views} views, ${m.remixes} spin-offs, ${m.followers} followers`}><Works /><b>{m.pages.length}</b><Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>

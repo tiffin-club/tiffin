@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { tintOf } from './initial.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { isShot } from './ready.js';
@@ -160,7 +161,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       </div>
       {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
-        <div className="work-words"><b><Named t={p.title} /></b>{i === 0 && p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{i === 0 && (p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true">{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
+        <div className="work-words"><b><Named t={p.title} /></b>{i === 0 && p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{i === 0 && (p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
         <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}>{i === 0 ? <LeadMore /> : <Dots />}</button>
         {i === 0 && lead && <div className="work-counts">
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
+import { tintOf } from './initial.js';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
 import { Close, Dots, Heart, Person, Send, ThumbDown, ThumbUp, Trash } from './icons.js';
 import { lift } from './keyboard.js';
@@ -16,7 +17,7 @@ const ago = (at: number): string => { const s = (Date.now() - at) / 1000; return
 const Chevron = ({ up }: { up: boolean }): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ transform: up ? 'rotate(180deg)' : 'none' }}><path d="m6 9 6 6 6-6" /></svg>;
 const Face = ({ name, picture, size }: { name: string; picture: string; size: number }): JSX.Element => picture
   ? <img className="c-face" style={{ width: size, height: size }} src={picture} alt="" referrerPolicy="no-referrer" />
-  : <span className="c-face" style={{ width: size, height: size, fontSize: size * .42 }}>{name.charAt(0).toUpperCase()}</span>;
+  : <span className="c-face" style={{ width: size, height: size, fontSize: size * .42, background: tintOf(name), color: '#fff' }}>{name.charAt(0).toUpperCase()}</span>;
 
 /** What was begun and not sent, by page: turning to the next work and back finds it, and a new release waits for it. */
 const drafts = new Map<string, string>();

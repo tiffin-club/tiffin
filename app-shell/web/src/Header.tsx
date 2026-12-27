@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { tintOf } from './initial.js';
 import type { Me } from './api.js';
 import { Bubble, Person } from './icons.js';
 import { McpLogo } from './Connect.js';
@@ -21,7 +22,7 @@ export function Header({ living = false, fresh = 0, tab, onTab, onMark, onAgents
     <div className="end">
       {say && <button className="round say-btn tap" type="button" aria-label="Comments" title="Comments" aria-expanded={say.on} onClick={say.onTap}><Bubble size={22} />{say.count > 0 && <span>{say.count.toLocaleString('en-US')}</span>}</button>}
       <button className="round tap" type="button" aria-label="Connect your agents" data-sound="none" onClick={onAgents}><McpLogo size={20} /></button>
-      <button className="round tap" type="button" aria-label="You" onClick={onPerson}>{p ? (p.picture ? <img className="face-me" src={p.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true">{p.name.slice(0, 1)}</span>) : <Person />}</button>
+      <button className="round tap" type="button" aria-label="You" onClick={onPerson}>{p ? (p.picture ? <img className="face-me" src={p.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true" style={{ background: tintOf(p.name) }}>{p.name.slice(0, 1)}</span>) : <Person />}</button>
     </div>
   </header>;
 }
