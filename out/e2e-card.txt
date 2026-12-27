@@ -1,0 +1,2 @@
+card: ok
+exit 0

@@ -1,0 +1,84 @@
+[22m[39m{"level":"warn","event":"page.refused","run":"run_3e506z2o2q4a1a2d6a6h6v69","code":"PAGE_FAILED","at":"order","gates":[],"faults":["the palette color #c8553d is used"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_3e506z2o2q4a1a2d6a6h6v69","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":1,"stage":2,"refused":9},"total":10}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_3f1s123q1w2567573n2s6x2j","code":"PAGE_FAILED","at":"order","gates":[],"faults":["the palette color #c8553d is used"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_3f1s123q1w2567573n2s6x2j","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":1,"stage":2,"refused":8},"total":9}
+[22m[39m{"level":"info","event":"page.repair","run":"run_133g0b0r504f434s486j6714","line":"the page throws: ReferenceError: THREE is not defined","changed":false,"kept":false,"ms":11}
+[22m[39m{"level":"info","event":"page.looked","run":"run_133g0b0r504f434s486j6714","path":"one-call","failed":["the page throws: ReferenceError: THREE is not defined"],"rounds":1}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_133g0b0r504f434s486j6714","code":"PAGE_FAILED","at":"look","gates":["g2"],"faults":["the page throws: ReferenceError: THREE is not defined"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_133g0b0r504f434s486j6714","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":2,"pictures":3,"stage":3,"gate":17,"refused":18},"total":18}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_3o2x6r062f0a3s2b0r5e6f0f","code":"PAGE_FAILED","at":"order","gates":[],"faults":["no linear timing: ease every animation and transition with cubic-bezier(0.22, 1, 0.36, 1) or a spring"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_3o2x6r062f0a3s2b0r5e6f0f","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":1,"write":2,"stage":3,"refused":7},"total":7}
+[22m[39m{"level":"info","event":"run.timing","run":"run_1y0b4b0l4t6m0f4i5b3k0m46","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":1,"write":2,"stage":3,"refused":9},"total":9}
+[22m[39m{"level":"info","event":"run.timing","run":"run_4e480a6x6i2i6g025w4s2q27","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":1,"write":2,"stage":4,"check":6},"total":7}
+[22m[39m{"level":"info","event":"run.timing","run":"run_5g3772501b305m454y5m5j57","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":1,"stage":2,"check":4},"total":5}
+[22m[39m{"level":"info","event":"run.timing","run":"run_0f271a54584a154w550r0l50","kind":"make","ok":false,"code":"CHECK_FAILED","first":{"tiffin":0,"check":0},"total":1}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_5y3u630j2v2p7131335l3c70","code":"PAGE_FAILED","at":"publish","gates":[],"faults":["the page throws: TypeError: Cannot read properties of null (reading 'boom')"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_5y3u630j2v2p7131335l3c70","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"check":0,"refused":6},"total":6}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_5g6t402q30673c43074o4963","code":"PAGE_FAILED","at":"order","gates":[],"faults":["the palette color #c8553d is used"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_5g6t402q30673c43074o4963","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":2,"stage":6,"refused":25},"total":25}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_0z1e4i2r513p3t6y146s6x4n","code":"PAGE_FAILED","at":"look","gates":["g2"],"faults":["the page throws: x is not defined"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_0z1e4i2r513p3t6y146s6x4n","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":7,"pictures":7,"stage":8,"gate":66,"refused":70},"total":71}
+[22m[39m{"level":"warn","event":"page.refused","run":"run_116x5z5m6u41254n272o3829","code":"PAGE_FAILED","at":"order","gates":[],"faults":["the link https://www.ravelry.com/patterns/popular is on the page","a link runs no script: use a button with a handler"]}
+[22m[39m{"level":"info","event":"run.timing","run":"run_116x5z5m6u41254n272o3829","kind":"make","ok":false,"code":"PAGE_FAILED","first":{"tiffin":0,"write":3,"pictures":3,"stage":4,"refused":10},"total":10}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2n1h2b2w6c5n1m5434","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_5y4z1h3h37065m350a","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2j3o0e22240h3u6l47","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3n340l5n5t590k2u4s","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_5m3r5r4b351d6h176c","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1r716d2b4m0v2o4l01","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_584z2t333u011p0d05","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2445002b5n24484a3z","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2v2z17042l4a4u1k3r","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3l3a706z2z6e1y646g","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_686s3m12361k6m0t5d","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_0j322g73622t1p0s5t","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_6c3n6n0q1d5y633u1b","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_0p43555f1e1g4d2l1q","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_4x600v282m1d6i4958","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2r56211s2v614n6r0i","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_5d3m1r04241b4n4t3x","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_5q1t2402596l0o4j31","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3q5h63250r604m4b4g","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1m3d3w0y4t3d6f5g2e","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2h6i5k0v542d6x723q","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3q6e2r3p1i0x381a4s","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_602t2c0s3q5l6f3w6e","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3g0x5l5o4l1n0p0q2e","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_284k131s341k053817","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1z2j3e4b1j3r5q5h4j","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_0n6a5y5w194y1p1l5m","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_0h0u10122l1r2q7358","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_413z312y0p53340b1z","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3u0e116462213f0w3y","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1l1e156x182l333l0o","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_6624700e3554582918","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3o6g1n09600s0e1j5x","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1u491l3f1r3p3a1b45","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_4a0e131p4d1q2j6437","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_6g0y2q3i0f4o5v1j0w","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_253w571h3i1h3y4525","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_010u21195n3a1u0q1g","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2b270h2m3i374t562q","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_5q162o1j540k4o3j5p","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2j5x1c601j1v3i0i15","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_0a4m2j0r6v675d0c4p","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3f6h2d2v4f443z6a1m","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_6e6y354p1e6r4l656a","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2u18730d6s0c6r423i","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3e6j1m611324075g2t","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3u0w555y4i5n4w694s","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2y0u4b046m693x3h0w","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_3r2f3a0y6o5z6t1u6t","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2b5u0q3f592y2b5a1x","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_2b5u0q3f592y2b5a1x","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"error","event":"prints.backfill","page":"pg_2b5u0q3f592y2b5a1x","error":"TypeError: env.R2.list is not a function"}
+[22m[39m{"event":"kept","kept":[{"tiffin":"tr_4g1q692p1m2i006e1p","outcome":"failed","changed":0,"error":"MODEL_FAILED"}]}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_532f34684f6j390528","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_1b3y314r2c5m4r534k","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"warn","event":"page.weigh","page":"pg_71283y0i3g67042s01","error":"TypeError: r2.list is not a function"}
+[22m[39m{"level":"error","event":"card.failed","page":"pg_abcdefghijkl","error":"Error: 9422"}
+[22m[39m{"level":"info","event":"run.timing","run":"run_032d1i396l3g1d4y3t132n02","kind":"make","ok":false,"code":"PAGE_FAILED","first":{},"total":2}
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m tests/canvas-html.test.ts[2m > [22ma page drawn into a canvas, where the browser has no HTML-in-Canvas[2m > [22mstays out of the way where the browser has it
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4128 passed[39m[22m[2m | [22m[33m12 skipped[39m[90m (4141)[39m
+::error file=/home/runner/work/tiffin/tiffin/card/app-shell/tests/canvas-html.test.ts,title=tests/canvas-html.test.ts > a page drawn into a canvas%2C where the browser has no HTML-in-Canvas > stays out of the way where the browser has it,line=228,column=90::AssertionError: expected 'function(){var e=Y(this);e&&(e.want=!…' to contain '[native code]'%0A%0AExpected: "[native code]"%0AReceived: "function(){var e=Y(this);e&&(e.want=!0,le())}"%0A%0A ❯ tests/canvas-html.test.ts:228:90%0A%0A

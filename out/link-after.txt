@@ -1,0 +1,23 @@
+ok a phone, cut: asked three times, no feed asked, the address as it came
+ok a phone, cut: no other work plays, and no tab is lit
+ok a phone, cut: its place is the button that asks again
+ok a desk, cut: asked three times, no feed asked, the address as it came
+ok a desk, cut: no other work plays, and no tab is lit
+ok a desk, answered 503: asked three times, no feed asked, the address as it came
+ok a desk, answered 503: no other work plays, and no tab is lit
+ok a desk, cut: its place is the button that asks again
+ok a phone, answered 503: asked three times, no feed asked, the address as it came
+ok a phone, answered 503: no other work plays, and no tab is lit
+ok a desk, answered 503: its place is the button that asks again
+ok a phone, answered 503: its place is the button that asks again
+ok a phone, cut: asked again with no answer, it stays
+ok a phone, cut: back on the network, the page itself opens
+ok a desk, cut: asked again with no answer, it stays
+ok a phone, answered 503: asked again with no answer, it stays
+ok a desk, answered 503: asked again with no answer, it stays
+ok a phone, answered 503: answered that it is its maker's, the lock
+ok a desk, cut: back on the network, the page itself opens
+ok a desk, answered 503: answered that it is its maker's, the lock
+ok a phone, cut: a press beside it goes to the Lounge
+ok a desk, cut: a press beside it goes to the Lounge
+link: ok

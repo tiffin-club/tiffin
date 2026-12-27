@@ -1,0 +1,12 @@
+file:///home/runner/work/tiffin/tiffin/card/app-shell/tests/card-foot.e2e.mjs:12
+const until = async (what, f, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('never came: ' + what); };
+                                                                                                                                                                                                    ^
+
+Error: never came: the change on both
+    at until (file:///home/runner/work/tiffin/tiffin/card/app-shell/tests/card-foot.e2e.mjs:12:197)
+    at async file:///home/runner/work/tiffin/tiffin/card/app-shell/tests/card-foot.e2e.mjs:111:7
+    at async Promise.all (index 1)
+    at async file:///home/runner/work/tiffin/tiffin/card/app-shell/tests/card-foot.e2e.mjs:44:3
+
+Node.js v22.24.0
+exit 1

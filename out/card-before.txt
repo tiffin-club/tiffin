@@ -1,0 +1,17 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#v').contentFrame().locator('#row li, iframe').first()
+
+    at chat (/home/runner/work/tiffin/tiffin/before/app-shell/tests/_host/chat.mjs:55:68)
+    at async file:///home/runner/work/tiffin/tiffin/ev/ev/card-before.mjs:9:13 {
+  log: [
+    "  - waiting for locator('#v').contentFrame().locator('#row li, iframe').first()"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.24.0
