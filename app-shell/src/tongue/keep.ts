@@ -93,6 +93,13 @@ function namesIn(title: string, ask: readonly string[], words: Readonly<Record<s
   return Object.fromEntries(Object.entries(words).filter(([k, w]) => w && (k === own || (k.length > 1 && k.length <= NAME_LETTERS && !k.includes('{') && all.includes(k)))).slice(0, NAMES_KEPT));
 }
 
+/** Whether a string in Latin letters is a piece of the work's name that its translated title still has: a logo set over two lines. */
+function ofItsName(s: string, title: string, put: string): boolean {
+  if (s === title || !/^[\p{Script=Latin}\p{P}\p{Zs}]+$/u.test(s)) return false;
+  const words = (t: string): string => ` ${t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `, piece = words(s);
+  return words(title).includes(piece) && words(put).includes(piece);
+}
+
 /** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
 async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
   const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
@@ -105,6 +112,8 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
     // What did not come back, or came back unread, is asked for once more. What is still not there stands as it is.
     const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums, known, again: true }, get) : null;
     for (const k of ask) { const was = a.said.get(k), now = b?.said.get(k); words[k] = now && (!was || !unread(k, now, to)) ? now : was ?? ''; }
+    const own = keyOf(page.title)?.key ?? '';
+    for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   }
