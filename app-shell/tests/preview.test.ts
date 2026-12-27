@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { EXEMPLARS } from '../src/connector/exemplars.js';
-import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
+import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
+import { wasPreviewed } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
 import { sentTo } from './box.js';
 
@@ -34,7 +35,7 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
   const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;
-  return { raw, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
+  return { raw, db, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
 }
 /** The box as it answers: every step by what it is. */
 const answers = (over: (s: Record<string, unknown>) => unknown = () => undefined) => (b: Sent): Response => {
@@ -67,7 +68,61 @@ describe('preview_page', () => {
     expect(w.sent[0]!.page).toContain('window.__INITIAL_DATA__={"a":1}');
     expect(w.sent[0]!.files.map((f) => f.name)).toEqual(['img/a.txt']);
     expect(w.sent[0]!.loads[0]!.maxMs).toBeLessThan(45_000);
-    expect(w.boxes).toEqual(['preview-p1']);
+    // The phone screen plays alone first; the tablet and the web follow it in a load of their own, inside the same call time.
+    expect(w.sent.map((s) => s.loads.length)).toEqual([1, 2]);
+    expect(w.sent[1]!.loads.every((l) => l.maxMs <= PREVIEW_MS)).toBe(true);
+    expect(w.boxes).toEqual(['preview-p1', 'preview-p1']);
+  });
+
+  it('a look whose time ran out before a picture says where the time went, and still counts as previewed', async () => {
+    const w = await world(() => Response.json({ outs: [{ ok: true, cut: true, cutAt: 1, ms: 34_020, loadMs: 2_400, after: { answered: true, frameMs: 4_200, canvas: [[780, 1688]] }, outputs: [], errors: [], asked: [] }] }));
+    const r = await w.call({ html: HTML }) as Said & { structuredContent?: { error: string; stopped: { stage: string; skipped: string[] } } };
+    expect(r.isError).toBe(true);
+    const said = text(r);
+    expect(said).toMatch(/^The page was not seen in time: .*preview browser \(Chromium, software WebGL, no GPU\)/);
+    expect(said).toMatch(/Where the time went: the page opened in 2\.4 s; the look's 34 s ran out 31\.6 s after that while the browser was at step at0: playing to 1\.5 s\./);
+    expect(said).toMatch(/At the cut one frame of the page took 4200 ms in this browser; canvas 780×1688 px\./);
+    expect(said).toMatch(/software WebGL \(no GPU\)/);
+    expect(said).toMatch(/Not played: tablet and web \(the phone look used the time\)\./);
+    expect(said).toMatch(/publish_page is not blocked by this timeout/);
+    // The phone look used the call's time: the tablet and the web are not asked for.
+    expect(w.sent).toHaveLength(1);
+    expect(r.structuredContent).toMatchObject({ error: 'PREVIEW_TIMEOUT', stopped: { stage: 'at0', skipped: ['tablet', 'web'] } });
+    expect(await wasPreviewed(w.db, 'p1', { html: HTML })).toBe(true);
+  });
+
+  it('a look cut after its first picture keeps what it saw and says where it stopped', async () => {
+    const ask = askOf({})!, { names } = previewLoad(ask);
+    const shot = Array.from(names).filter((n) => /shot\d+$/.test(n))[0]!;
+    const w = await world(() => Response.json({ outs: [{ ok: true, cut: true, cutAt: names.indexOf('atshot1'), ms: 34_100, loadMs: 2_000, after: { answered: false, capMs: 1_500 }, outputs: names.map((n) => (n === shot ? JPG : n === 'at0' ? [3.1, false] : null)), errors: [], asked: [], seen: [{ moved: null, flat: false }] }] }));
+    const r = await w.call({ html: HTML }) as Said & { structuredContent: { cut?: boolean; stopped?: { stage: string } } };
+    expect(r.isError, text(r)).toBeUndefined();
+    expect(text(r)).toMatch(/The time ran out before everything asked was seen; what follows is what was\./);
+    expect(text(r)).toMatch(/while the browser was at step atshot1: taking the picture at 6 s\./);
+    expect(text(r)).toMatch(/At the cut the page had not finished: its main thread did not answer within 1\.5 s/);
+    expect(text(r)).toMatch(/Not played: tablet and web \(the phone look used the time\)\./);
+    expect(r.content.filter((c) => c.type === 'image')).toHaveLength(1);
+    expect(r.structuredContent.stopped).toMatchObject({ stage: 'atshot1', doing: 'taking the picture at 6 s' });
+    expect(w.sent).toHaveLength(1);
+  });
+
+  it('a page that did not fire its load event in 20 s is told as an opening timeout, with the box\'s own words', async () => {
+    const w = await world(() => Response.json({ outs: [{ ok: false, stage: 'open', ms: 20_160, error: 'the page did not open in 20 s, waited on no request: the page itself was busy', errors: [], asked: [] }] }));
+    const r = await w.call({ html: HTML }) as Said & { structuredContent?: { error: string; stopped: { stage: string } } };
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/Where it stopped: opening the page \(its load event\), before any step of the look\. The browser said: the page did not open in 20 s, waited on no request: the page itself was busy\. 20\.2 s in all\./);
+    expect(text(r)).not.toMatch(/Not played:/);
+    expect(r.structuredContent).toMatchObject({ error: 'PREVIEW_TIMEOUT', stopped: { stage: 'open', ms: 20_160 } });
+    expect(await wasPreviewed(w.db, 'p1', { html: HTML })).toBe(true);
+  });
+
+  it('a box that did not answer within the call\'s wait is a timeout that says how long it waited', async () => {
+    const w = await world(() => { throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }); });
+    const r = await w.call({ html: HTML }) as Said & { structuredContent?: { error: string; stopped: { stage: string; maxMs: number } } };
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(new RegExp(`The call waited ${(WAIT_MS / 1000).toFixed(1)} s for tiffin's preview browser and no answer came`));
+    expect(text(r)).toMatch(/publish_page is not blocked by this timeout/);
+    expect(r.structuredContent).toMatchObject({ error: 'PREVIEW_TIMEOUT', stopped: { stage: 'box', maxMs: WAIT_MS } });
   });
 
   it('says the one thing to fix first, and sets the page beside the work it was made against', async () => {

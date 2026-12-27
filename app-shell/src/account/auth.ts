@@ -120,11 +120,23 @@ interface Pending { verifier: string; nonce: string; device: string }
 interface Asking { email: string; name: string; csrf: string }
 /** Asks waiting for the owner at once; past it a new one is not kept. */
 const ASK_S = 3600, ASKS_WAITING = 200;
+type Answer = 'asked' | 'approved' | 'rejected';
+/** What this browser's account was told, once Google has said whose it is; `state` null: it has not asked yet. */
+async function askingOf(db: D1Database, device: string | null): Promise<(Asking & { state: Answer | null }) | null> {
+  const asking = device ? await held<Asking>(db, 'invite:' + device) : null; if (!asking) return null;
+  return { ...asking, state: (await db.prepare('SELECT state FROM invites WHERE email = ?').bind(asking.email).first<{ state: Answer }>())?.state ?? null };
+}
+/** Asks once: an address that has asked stays as it was answered. This browser goes on knowing it, for as long as it would be signed in. */
+async function askIn(db: D1Database, device: string, { email, name, csrf }: Asking): Promise<void> {
+  await db.prepare("INSERT INTO invites (email, name, asked_at, state) SELECT ?, ?, ?, 'asked' WHERE (SELECT COUNT(*) FROM invites WHERE state = 'asked') < ? ON CONFLICT (email) DO NOTHING")
+    .bind(email, name, Date.now(), ASKS_WAITING).run();
+  await hold(db, 'invite:' + device, { email, name, csrf } satisfies Asking, SESSION_S);
+}
 
 /** Answers the sign-in and account routes; null for anything else. */
 export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff|invite)|api\/(me|age|join|about|auth\/handoff))$/.test(path)) return null;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff|invite)|api\/(me|age|join|invite|about|auth\/handoff))$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
   // A write must come from the app itself: a custom header a form on another site cannot send.
@@ -137,12 +149,14 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/api/me' && request.method === 'GET') {
     const person = await personOf(request, db);
     const more = person && await db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>();
-    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
+    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device), asking = person || joining || !isTwin(env) ? null : await askingOf(db, had);
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
         // How their pages turn (profile.ts /api/turn); null: never chosen on the account.
         turn: more?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
+      // Not let in yet: whose account it is, and how their ask stands.
+      ...(asking ? { asking: { email: asking.email, state: asking.state } } : {}),
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
       // A new account brings an agent before it goes on (owner 2026-12-27, web/src/OneAgent.tsx); the test sign-in's does not.
       ...(more && more.agent_at === null && !person!.email.endsWith('@' + TEST_DOMAIN) ? { needsAgent: true } : {}),
@@ -155,17 +169,21 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
 
   // A twin's closed sign-in: asking to be let in. Only for the address Google just verified on this device.
   if (path === '/auth/invite' && isTwin(env)) {
-    const asking = had ? await held<Asking>(db, 'invite:' + had) : null;
+    const asking = await askingOf(db, had);
     const again = new Response(null, { status: 303, headers: { location: `${env.APP_ORIGIN}/auth/invite`, 'cache-control': 'no-store' } });
     if (request.method === 'POST') {
       const form = await request.formData().catch(() => null);
-      if (!asking || form?.get('csrf') !== asking.csrf) return again;
-      await db.prepare("INSERT INTO invites (email, name, asked_at, state) SELECT ?, ?, ?, 'asked' WHERE (SELECT COUNT(*) FROM invites WHERE state = 'asked') < ? ON CONFLICT (email) DO NOTHING")
-        .bind(asking.email, asking.name, Date.now(), ASKS_WAITING).run();
+      if (asking && form?.get('csrf') === asking.csrf) await askIn(db, had!, asking);
       return again;
     }
-    const row = asking ? await db.prepare('SELECT state FROM invites WHERE email = ?').bind(asking.email).first<{ state: 'asked' | 'approved' | 'rejected' }>() : null;
-    return invitePage(asking, row?.state ?? null, minted);
+    return invitePage(asking, asking?.state ?? null, minted);
+  }
+  // The same ask, from the app.
+  if (path === '/api/invite' && request.method === 'POST' && isTwin(env)) {
+    const asking = await askingOf(db, had);
+    if (!asking) return json({ error: 'SIGN_IN' }, 401);
+    await askIn(db, had!, asking);
+    return json({ asking: { email: asking.email, state: (await askingOf(db, had))?.state ?? null } });
   }
 
   if (path === '/auth/google/start' && request.method === 'GET') {
@@ -290,9 +308,11 @@ async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, dev
   if (!(await letsIn(db, env, claims.email))) {
     // Where they were going stays held (then:), so once approved the same way in lands there.
     await chooseNext(db, device);
-    await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, ASK_S);
+    const asked = await db.prepare('SELECT 1 FROM invites WHERE email = ?').bind(claims.email).first();
+    await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, asked ? SESSION_S : ASK_S);
     return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/auth/invite`, 'cache-control': 'no-store' } });
   }
+  await drop(db, 'invite:' + device);
   const id = 'g_' + claims.sub;
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {

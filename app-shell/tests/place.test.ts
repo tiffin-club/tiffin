@@ -44,7 +44,7 @@ describe('the place in Focus', () => {
     expect(rule).toContain('display: flex'); expect(rule).not.toMatch(/background|backdrop|box-shadow/);
   });
   it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
-    expect(place).toMatch(/const where = line \|\| \(page\.tiffin === page\.title \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
+    expect(place).toMatch(/const where = line \|\| \(page\.tiffin === \(page\.written \?\? page\.title\) \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
     expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} lined=\{Boolean\(lined\)\} onAll=\{lined \? \(\) => lineUnder\(page\) : hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
   });
   it('has a button each way, 44 px, which says where it leads and shows no picture of it (owner 12-26)', () => {

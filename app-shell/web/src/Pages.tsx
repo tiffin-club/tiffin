@@ -463,7 +463,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   useEffect(() => giveBack, []);
   // The new version has drawn: it is shown over the old one, which goes once it is covered.
   const up = Boolean(current && drawn(stood, current.id, frames.current[current.id]));
-  useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.title).name }, '*'); }, [up, current?.id, focus]);
+  useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.written ?? current.title).name }, '*'); }, [up, current?.id, focus]);
   const came = Boolean(swap && drawn(stood, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
   useLayoutEffect(() => () => { if (earlierOf.current) { delete srcs.current[earlierOf.current]; earlierOf.current = null; } }, [current?.id]);

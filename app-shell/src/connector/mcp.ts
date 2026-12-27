@@ -65,7 +65,7 @@ import { hold, looksADay, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
 import { howPeopleRead } from '../make/kept.js';
 import { ON_IPHONE, SHOT, WIDE } from '../make/critic.js';
-import { AT_MOST, PLAY_MOST, TABLET, TOUCHES_MOST, previewPage, type Frame, type Preview } from '../page/preview.js';
+import { AT_MOST, PLAY_MOST, TABLET, TIMEOUT_NEXT, TOUCHES_MOST, previewPage, stoppedLines, type Frame, type Preview } from '../page/preview.js';
 import { qualitySaid, uploadSaid, type UploadQuality } from '../make/reads.js';
 import { devicesSaid, type Devices } from '../make/devices.js';
 import { metaLine, metasOf } from '../page/meta.js';
@@ -794,6 +794,7 @@ export const SAID: Record<string, string> = {
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
   PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
+  PREVIEW_TIMEOUT: 'The page was not seen in time: tiffin\'s preview browser (Chromium, software WebGL, no GPU) did not finish playing it in the time one call has. Nothing of its quality or gates was measured, so this says nothing about whether publish_page would keep it.',
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
   NO_UPLOAD: 'There is no upload of this person\'s by that id (an upload is held for a day, for the person who started it). Start it again with start_page_upload.',
   BAD_UPLOAD: 'Give kind, html, asset or bundle, and for an asset its path, such as lake.jpg or img/lake.jpg.',
@@ -1037,7 +1038,7 @@ async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin
 export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
   { type: 'text', text: [...(v.first ? [`Fix this first: ${v.first}`] : []), ...worstLines(v.worst), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
     v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
-    ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
+    ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.', ...(v.stopped ? stoppedLines(v.stopped) : [])] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
@@ -1046,7 +1047,7 @@ export const previewSaid = (v: Preview, beside: Beside | null = null): { content
   // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
   pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, as it opens and after a finger`] : [])],
   ...(beside ? { beside: { page: beside.exemplar.page, url: beside.found.url, title: beside.found.title, why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } } : {}),
-  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
+  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
@@ -1450,11 +1451,12 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
           const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
           if ('error' in v) {
-            // A box that did not answer says nothing about the page: the agent asked for the preview, so the page is recorded as
-            // previewed and its publish is not refused for a look that could not be had (src/page/previewed.ts); anything else
-            // refused (the page's own faults, a bad ask) is no preview.
-            if (v.error === 'PREVIEW_DOWN') await rememberPreview(env.DB!, who.person, up.args);
-            return ok(m.id, text([SAID[v.error] ?? v.error, ...faultLines(v.faults ?? [])].join('\n'), true));
+            // A box that did not answer, or a look that ran out of time, says nothing about the page: the agent asked for the
+            // preview, so the page is recorded as previewed and its publish is not refused for a look that could not be had
+            // (src/page/previewed.ts); anything else refused (the page's own faults, a bad ask) is no preview.
+            if (v.error === 'PREVIEW_DOWN' || v.error === 'PREVIEW_TIMEOUT') await rememberPreview(env.DB!, who.person, up.args);
+            const lines = [SAID[v.error] ?? v.error, ...(v.stopped ? stoppedLines(v.stopped) : []), ...(v.error === 'PREVIEW_TIMEOUT' ? [TIMEOUT_NEXT] : []), ...faultLines(v.faults ?? [])];
+            return ok(m.id, { ...(text(lines.join('\n'), true) as object), ...(v.error === 'PREVIEW_TIMEOUT' && v.stopped ? { structuredContent: { error: v.error, stopped: v.stopped } } : {}) });
           }
           // It has been through preview_page: publish_page of the same page goes through (src/page/previewed.ts).
           await rememberPreview(env.DB!, who.person, up.args);

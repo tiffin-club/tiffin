@@ -54,6 +54,10 @@ describe('the frame, readable with no tool and no sign-in', () => {
     // the long paragraphs of kind frame are not copied: the spec line replaces them
     for (const line of [FRAME.sizes.how, FRAME.holds.plays, FRAME.holds.card, FRAME.holds.app, FRAME.holds.links, FRAME.in_the_page.data, FRAME.in_the_page.clock]) expect(text).not.toContain(line);
   });
+  it('says how a work reads well in its viewer\'s language, with and without a tool', async () => {
+    const text = await (await go('/llms.txt')).text();
+    for (const t of [text, FRAME.in_the_page.read]) for (const w of ['navigator.language', '<html lang>', 'text in the page']) expect(t, w).toContain(w);
+  });
   it('reads top down as a spec: IF / THEN first, then DONE, CONNECT, RUNTIME, LIMITS, TOOLS, UPLOAD, GATE, BANS, TIFFIN', () => {
     const t = openText(at);
     const heads = ['## 0. IF / THEN', '## 1. DONE', '## 2. CONNECT', '## 3. RUNTIME', '## 4. LIMITS', '## 5. TOOLS', '## 6. UPLOAD', '## 7. GATE', '## 8. BANS', '## 9. TIFFIN'];
@@ -63,9 +67,9 @@ describe('the frame, readable with no tool and no sign-in', () => {
     expect(t.indexOf('IF the person says put it on tiffin')).toBeLessThan(t.indexOf('## 1. DONE'));
     // a line per fact: no paragraph, and short. The cap was 11,000 before the owner's 2026-12-27 additions: the Viral
     // Pacing & Retention Rules, Gather → Craft → Publish, the Spin-off input swap, get_model_guide and the Brand Kit line
-    // (about 1,700 characters, each a line of its own).
+    // (about 1,700 characters, each a line of its own), and 13,500 with the translation platform fact (12-28, one line).
     expect(Math.max(...t.split('\n').map((l) => l.length))).toBeLessThan(320);
-    expect(t.length).toBeLessThan(13000);
+    expect(t.length).toBeLessThan(13500);
   });
   it('answers what the agent asked: how large, in what form, how its data gets in, and where to upload', async () => {
     const text = await (await go('/llms.txt')).text();

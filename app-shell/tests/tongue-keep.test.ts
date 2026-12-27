@@ -1,47 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { erasePage } from '../src/page/bundle.js';
 import { BOX } from '../src/tongue/hear.js';
-import { CALLS_A_DAY, HOLD_MS, isWords, makeWords, sendWords, tongueAt, wordsAt, wordsDue, type Dictionary, type WordsEnv, type WordsMsg } from '../src/tongue/keep.js';
+import { CALLS_A_DAY, HOLD_MS, isWords, sendWords, wordsAt, wordsDue } from '../src/tongue/keep.js';
 import { ENGINE } from '../src/tongue/translate.js';
 import { TONGUES } from '../src/tongue/which.js';
 import worker from '../src/core.js';
-import { d1 } from './d1.js';
+import { HTML, NOW, world } from './tongue-world.js';
 
 /*
  * A work's translations, kept beside it (src/tongue/keep.ts): made once for a work in the Lounge, only of what is new when
  * it changes, never of a work in its owner's Mine alone, and gone with the page.
  */
-const NOW = Date.UTC(2026, 11, 27, 9), HTML = '<!doctype html><html lang="en"><head><title>x</title></head><body><h1>해녀의 한 숨</h1><button>다시 시작</button><p>LISTEN</p><script>say("남은 숨")</script></body></html>';
-type Call = { into: string; words: string[] };
-function world(over: Partial<WordsEnv> = {}) {
-  const { db, raw } = d1(), kept = new Map<string, string>(), calls: Call[] = [], heard: string[] = [], sent: WordsMsg[] = [];
-  const engine = { down: false, says: (s: string, into: string): string | null => `${into.slice(0, 2)}:${s}` }, box: { said: string[] | null } = { said: ['해녀의 한 숨', '깊이 12 m'] };
-  raw.prepare("INSERT INTO people (id, email, created_at) VALUES ('p1', 'p1@example.com', 0)").run();
-  raw.prepare("INSERT INTO tracks (id, person_id, key, subject, cadence, made_at, asked_at) VALUES ('tr_1', 'p1', 'k', 's', 'weekly', 0, 0)").run();
-  const R2 = {
-    put: async (k: string, v: string) => { kept.set(k, v); return {}; },
-    get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)!, json: async () => JSON.parse(kept.get(k)!), arrayBuffer: async () => new TextEncoder().encode(kept.get(k)!).buffer } : null),
-    delete: async (k: string | string[]) => { for (const one of [k].flat()) kept.delete(one); },
-    list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
-  } as unknown as R2Bucket;
-  const CSIDE = { fetch: async (_u: string, init: RequestInit) => { heard.push(new Headers(init.headers).get('x-box')!); return box.said ? Response.json({ outs: [{ ok: true, outputs: [box.said] }] }) : new Response('', { status: 504 }); } } as unknown as Fetcher;
-  const env: WordsEnv = { DB: db, R2, CSIDE, ANTHROPIC_API_KEY: 'k', WORDS: { send: async (m: WordsMsg) => { sent.push(m); } } as unknown as Queue<WordsMsg>, ...over };
-  const get = (async (_u: string, init: RequestInit) => {
-    if (engine.down) return new Response('busy', { status: 529 });
-    const { into, words } = JSON.parse((JSON.parse(String(init.body)) as { messages: { content: string }[] }).messages[0]!.content) as { into: string; words: { i: number; s: string }[] };
-    calls.push({ into, words: words.map((w) => w.s) });
-    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ out: words.map(({ i, s }) => ({ i, t: engine.says(s, into) })).filter((x) => x.t !== null) }) }] });
-  }) as unknown as typeof fetch;
-  const page = (id: string, o: { lounge?: boolean; link?: number; html?: string; title?: string } = {}) => {
-    raw.prepare('INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, lounge_at, link_gen) VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?)').run(id, 'tr_1', 'p1', o.title ?? '해녀의 한 숨', '#000', o.lounge ? 5 : null, o.link ?? 1);
-    kept.set(`pages/${id}/index.html`, o.html ?? HTML); version(id, 1);
-  };
-  const version = (id: string, v: number) => raw.prepare("INSERT INTO page_versions (page_id, version, title, color, html_sha, files, by, via, at) VALUES (?, ?, 't', '#000', 'h', '{}', 'person', 'app', 1)").run(id, v);
-  const row = (id: string) => raw.prepare('SELECT * FROM page_words WHERE page_id = ?').get(id) as { version: number; engine: string; state: string; made: string; asked: string; goes: number; next_at: number | null } | undefined;
-  const dictionary = (id: string, to: (typeof TONGUES)[number]) => (kept.has(tongueAt(id, to)) ? (JSON.parse(kept.get(tongueAt(id, to))!) as Dictionary).words : null);
-  return { env, raw, kept, calls, heard, sent, engine, box, page, version, row, dictionary, make: (id: string, to?: (typeof TONGUES)[number], now = NOW) => makeWords(env, id, to, now, get) };
-}
-
 describe('the translations of a work', () => {
   it('are made of a work in the Lounge, in every tongue but its own, once', async () => {
     const w = world(); w.page('pg_a', { lounge: true });
@@ -54,8 +23,9 @@ describe('the translations of a work', () => {
     expect([r.state, r.version, r.engine, r.goes, r.next_at]).toEqual(['ready', 1, ENGINE, 0, null]);
     expect(Object.keys(made).sort()).toEqual([...TONGUES].sort());
     expect([made.ko, made.ja]).toEqual([{ n: 0 }, { n: 5, title: 'Ja:해녀의 한 숨' }]);
-    const n = w.calls.length;
-    expect(n).toBe(TONGUES.length - 1);
+    // Its files' words first, then what only playing it told.
+    const n = w.calls.length, ja = w.calls.filter((c) => c.into === 'Japanese').map((c) => c.words);
+    expect([n, ja]).toEqual([2 * (TONGUES.length - 1), [['해녀의 한 숨', '다시 시작', 'LISTEN', '남은 숨'], ['깊이 {0} m']]]);
     expect(await w.make('pg_a')).toBe('idle');
     expect([w.calls.length, w.heard.length]).toEqual([n, 1]);
   });
@@ -72,7 +42,7 @@ describe('the translations of a work', () => {
     expect(await w.make('pg_link', 'ja')).toBe('ready');
     expect(await w.make('pg_link', 'ja')).toBe('idle');
     expect(await w.make('pg_link', 'en')).toBe('ready');
-    expect([w.heard.length, w.calls.map((c) => c.into)]).toEqual([1, ['Japanese', 'American English']]);
+    expect([w.heard.length, w.calls.map((c) => c.into)]).toEqual([1, ['Japanese', 'Japanese', 'American English']]);
   });
 
   it('keep what they had when the work changes, and ask only for what is new', async () => {
@@ -101,7 +71,7 @@ describe('the translations of a work', () => {
     const w = world(); w.page('pg_link'); w.engine.says = (s) => (s === '다시 시작' ? null : s === '깊이 {0} m' ? 'deep' : 'said');
     await w.make('pg_link', 'en');
     expect(w.dictionary('pg_link', 'en')).toMatchObject({ '다시 시작': '', '깊이 {0} m': '', '남은 숨': 'said' });
-    expect(w.calls.map((c) => c.words.length)).toEqual([4, 2]);
+    expect(w.calls.map((c) => c.words.length)).toEqual([3, 1, 1, 1]);
   });
 
   it('are made from the work\'s files where no box plays it, and it is played another time', async () => {
@@ -122,7 +92,7 @@ describe('the translations of a work', () => {
     expect(await w.make('pg_link', 'ja')).toBe('idle');
     expect([w.calls, JSON.parse(w.row('pg_link')!.asked)]).toEqual([[], ['ja']]);
     expect(await w.make('pg_link', 'en', NOW + HOLD_MS)).toBe('ready');
-    expect(w.calls.map((c) => c.into).sort()).toEqual(['American English', 'Japanese']);
+    expect([...new Set(w.calls.map((c) => c.into))].sort()).toEqual(['American English', 'Japanese']);
   });
 
   it('wait for the next day where the day\'s are all asked for', async () => {

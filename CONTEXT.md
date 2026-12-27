@@ -123,9 +123,10 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
-Its files stay as they were sent. It is made of a work in the Lounge, or one opened by its link, never of one that is only
-in its owner's Mine; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German. tiffin
-itself is a name and stays (src/tongue/).
+Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
+It is made of a work in the Lounge, or one opened by its link, never of one that is only in its owner's Mine, where its maker
+sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
+tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 _Avoid_: localization, subtitle
 
 **Views**:
@@ -313,7 +314,8 @@ A page played once on a phone in C-Side for the agent that made it, before anyth
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
 names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
 also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
-data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, still counts);
+data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, or a look
+that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the time went, still count);
 a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 

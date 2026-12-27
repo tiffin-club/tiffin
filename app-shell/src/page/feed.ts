@@ -10,13 +10,15 @@ import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
 import { pilesOf, type Pile } from './line.js';
+import { inTongue } from '../tongue/keep.js';
+import { tongueOf } from '../tongue/which.js';
 
 /*
  * What the app lists: the Lounge, Mine, what a person marked, a maker's page and a tiffin's chapters. It knows uploaded pages
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */
@@ -120,6 +122,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
       const groups = await groupsOf(db, all.map((x) => x.id));
       pages = [...new Set(ids.flatMap((id) => all.filter((x) => groups.get(x.id)!.includes(id))))];
     } else pages = nest(pages, takes);
+    // Everyone's are named in the tongue of who asks; Mine as its person made it.
+    if (!mine) pages = await inTongue(db, pages, tongueOf(url.searchParams.get('hl') ?? ''));
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = await asking;
     // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
