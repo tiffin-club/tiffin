@@ -1,4 +1,6 @@
 import { ring, type BellEnv } from './bell.js';
+import { CALL, calledOf, dropCall, keepCall, WHEN_CALLED } from './calls.js';
+import { vaultOn, type VaultEnv } from '../model/vault.js';
 import { deviceCookie, personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
@@ -113,25 +115,28 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16p
 .way{display:flex;align-items:center}.way i{flex:none;width:12px;height:12px;border-radius:6px;background:#ededed}.way i+i{margin-left:0}.way span{flex:1;height:2px;background:#ededed}.way .no{background:none;box-shadow:inset 0 0 0 2px #ff6961}.way .far{background:none;box-shadow:inset 0 0 0 2px #48484b}.way .cut{background:#2c2c2f}
 .say{display:flex;flex-direction:column;gap:4px}form{margin:0}button,summary{display:grid;place-items:center;width:100%;height:44px;border:0;border-radius:12px;background:#2c2c2f;color:#ededed;font:500 15px system-ui;cursor:pointer;touch-action:manipulation;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 summary{list-style:none;background:none;color:#a1a1a6}summary::-webkit-details-marker{display:none}details[open] summary{display:none}.go{background:#ededed;color:#0f0f10}.end{background:#ff6961;color:#0f0f10}
-button:active,summary:active{transform:scale(.98)}:focus-visible{outline:2px solid #ededed;outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
+textarea{width:100%;resize:none;border:0;border-radius:12px;padding:12px;background:#0f0f10;color:#ededed;font:16px/22px system-ui;margin:0 0 8px}form.say button+button{margin-top:4px}button:active,summary:active{transform:scale(.98)}:focus-visible{outline:2px solid #ededed;outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
 const JS = `for(const t of document.querySelectorAll('time'))t.textContent=new Date(t.dateTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 for(const b of document.querySelectorAll('[data-copy]'))b.onclick=()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied'});`;
 
 const NAMES = ['Allowed', 'Reached tiffin', 'Given its tools', 'Used one'];
-function row(l: Link, csrf: string): string {
+function row(l: Link, csrf: string, /** Where it can be called (calls.ts): not yet, asked to be, or it has been. */ call: 'no' | 'set' | 'got' | null): string {
   const { state, reached } = diagnose(l), [what, todo] = said(l, state), ok = state === 'well', more = lacking(l); // still offered after a later call that only read
   // The mark it stopped at: the first one missing, or the last one reached where that one is what failed.
   const stop = ok || state === 'unknown' || state === 'granted' ? 4 : ['off', 'ended', 'away', 'short', 'erring'].includes(state) ? Math.min(reached, 3) : reached;
   const act = (a: string, cls: string, word: string, scope = ''): string => `<form method="post" action="/mcp/doctor"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}">${scope && `<input type="hidden" name="scope" value="${esc(scope)}">`}<button class="${cls}" name="act" value="${a}">${word}</button></form>`;
+  // An app that starts work when its address is called: the two that it shows, pasted together, and what it is to do then.
+  const calls = !call || !l.live || !l.on ? '' : call === 'no' ? `<details><summary>Call it when I speak</summary><form method="post" action="/mcp/doctor" class="say"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="app" value="${esc(l.id)}"><textarea name="call" rows="3" required aria-label="Its webhook address and key" placeholder="Its webhook address and key" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="go" name="act" value="call">Call it</button><button type="button" data-copy="${esc(WHEN_CALLED)}">Copy what it should do</button></form></details>`
+    : `<div class="say"><h2>${call === 'got' ? 'Called when you speak' : 'Called the next time you speak'}</h2></div><details><summary>Stop calling it</summary>${act('uncall', 'end', 'Stop calling it')}</details>`;
   const way = NAMES.map((_, i) => `${i ? `<span${i > Math.min(reached - 1, stop) ? ' class="cut"' : ''}></span>` : ''}<i${i === stop ? ' class="no"' : i >= reached ? ' class="far"' : ''}></i>`).join('');
   return `<li data-state="${state}"><div class="app">${appMark(l.name, l.back)}<div><h2>${esc(l.app)}</h2><time datetime="${new Date(l.made).toISOString()}"></time></div></div>
 <div class="way" role="img" aria-label="${NAMES.map((n, i) => `${n}: ${i < reached && i !== stop ? 'yes' : 'no'}`).join(', ')}">${way}</div>
 <div class="say"><h2>${esc(what)}${ok ? ` <time datetime="${new Date(l.steps.done!.at).toISOString()}"></time>` : ''}</h2>${todo ? `<p>${esc(todo)}</p>` : ''}</div>
-${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('allow', 'go', `Let it ${more.map((x) => MAY[x]).join(' and ')}`, more.join(' ')) : ''}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
+${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('allow', 'go', `Let it ${more.map((x) => MAY[x]).join(' and ')}`, more.join(' ')) : ''}${calls}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
 }
 
 /** GET: the page. POST: the person's own tap on one connection, switched on, let do what it was refused, or disconnected. `tools`: the list as it stands (mcp.ts listStamp). */
-export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string } & BellEnv, tools: string): Promise<Response> {
+export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string } & BellEnv & VaultEnv, tools: string): Promise<Response> {
   const db = env.DB, origin = env.APP_ORIGIN ?? '', person = await personOf(request, db);
   if (request.method === 'POST') {
     const f = await request.formData().catch(() => null), act = String(f?.get('act') ?? '');
@@ -139,6 +144,8 @@ export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN
     if (!c || !person || c.person !== person.id) return new Response('Open the page again', { status: 403 });
     if (act === 'on' || act === 'disconnect') await switchOne(db, person.id, String(f?.get('app') ?? ''), act);
     if (act === 'disconnect') await ring(env, person.id);
+    if (act === 'uncall') await dropCall(db, person.id, String(f?.get('app') ?? ''));
+    if (act === 'call') { const way = calledOf(String(f?.get('call') ?? '')); if (!way) return new Response('That holds no https address and key. Go back and paste both, as your app shows them.', { status: 400 }); await keepCall(env, person.id, String(f?.get('app') ?? ''), way); }
     if (act === 'allow') { const add = String(f?.get('scope') ?? '').split(' '); await allowMore(db, person.id, String(f?.get('app') ?? ''), SCOPES.filter((x) => add.includes(x)), origin); }
     return new Response(null, { status: 303, headers: { location: '/mcp/doctor', 'cache-control': 'no-store' } });
   }
@@ -148,12 +155,14 @@ export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN
     await hold(db, 'then:' + device, '/mcp/doctor', 600);
     return signInPage(set, 'Sign in to check your AI apps', 'You’ll come back here.', new URL(request.url).searchParams.get('auth_error'));
   }
+  const called = (await db.prepare('SELECT app_id, checked_at FROM event_subs WHERE person_id = ? AND name = ?').bind(person.id, CALL).all<{ app_id: string; checked_at: number }>()).results;
+  const callOf = (l: Link): 'no' | 'set' | 'got' | null => { const c = called.find((x) => x.app_id === l.id); return c ? c.checked_at ? 'got' : 'set' : vaultOn(env) && !l.steps.events ? 'no' : null; };
   const links = await linksOf(db, person.id, origin), csrf = randomId(24), nonce = crypto.randomUUID();
   if (links.length) await hold(db, 'dcsrf:' + csrf, { person: person.id }, 3600);
   const none = `<div class="say"><h2>No AI app is connected to this account</h2><p>In your AI app, disconnect tiffin and connect it again. The screen that asks you to allow it must name the account above.</p></div><button class="go" type="button" data-copy="${esc(origin)}/mcp">Copy tiffin’s address</button>`;
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0f0f10">
 <title>Your AI apps on tiffin</title><style>${CSS}</style></head><body><main><header><img class="mark" src="/wordmark.png" alt="tiffin"><a href="/" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></header>
-<h1>${esc(person.email)}</h1>${links.length ? `<ul>${links.map((l) => row(l, csrf)).join('')}</ul>` : none}
+<h1>${esc(person.email)}</h1>${links.length ? `<ul>${links.map((l) => row(l, csrf, callOf(l))).join('')}</ul>` : none}
 <button type="button" data-copy="${esc(report(links, origin, tools, Date.now()))}">Copy report</button></main><script nonce="${nonce}">${JS}</script></body></html>`, { headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
     'content-security-policy': `default-src 'none'; img-src 'self'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,

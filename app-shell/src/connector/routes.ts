@@ -81,7 +81,7 @@ export async function connector(request: Request, env: McpEnv & BellEnv & { RUNS
   // An agent that came first, on its person's own screen (src/connector/knock.ts).
   const asks = path.match(KNOCK);
   if (asks && env.DB && (request.method === 'GET' || request.method === 'POST')) return door(request, env, asks[1]!);
-  if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN, BELL: env.BELL }, await listStamp(env));
+  if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN, BELL: env.BELL, VAULT_SECRET: env.VAULT_SECRET }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
   if (!env.DB) return new Response('Not found', { status: 404 });
