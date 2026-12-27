@@ -1,0 +1,15 @@
+release 32dcfc66648a5735dfb3f1663d7bb6be0e9e952f
+{"id":"pg_3j4v4o2a190i4t456j","title":"Icon of the Seas","button":true,"heardBefore":false,"heardAfter":true,"shot":1}
+{"id":"pg_5z3621446w595r373q","title":"대피라미드, 도면에서 실험까지","button":true,"heardBefore":false,"heardAfter":true,"shot":2}
+{"id":"pg_2y6y102o0c523h2z0c","title":"품, 아무도 들지 않는 하루","button":true,"heardBefore":false,"heardAfter":true,"shot":3}
+{"id":"pg_3t6z1o3f012u633u3b","title":"Plenty of Room","button":true,"heardBefore":false,"heardAfter":true,"shot":null}
+{"id":"pg_4j3x5b5u3f130a0m05","title":"에펠탑, 도면에서 오늘까지","button":true,"heardBefore":false,"heardAfter":true,"shot":null}
+{"id":"pg_456y3t4v6r6g1a2836","title":"부르즈 할리파, 도면에서 새해까지","button":true,"heardBefore":false,"heardAfter":true,"shot":null}
+{"id":"pg_5u4z1t025m5e67574b","title":"ARRAKIS · 검은 수확","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_345c3p600u173d5v40","title":"몰트북 데일리 창간호 — 백 명 중 일곱","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_454b661i066u0m0i6f","title":"FORMA VIVA — 3D 직교 투영 공간 추론","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_4f4f0l10432g23376s","title":"두 개의 부리 · Two Bills","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_094c4d0h266g2b1f6p","title":"LUMEN FORM — 광학 카우스틱 시네마","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_6s650z2i5c0m1e1z45","title":"Maison Levain — Bakery Tour","button":true,"heardBefore":false,"heardAfter":false,"shot":null}
+{"id":"pg_4g3g370a153t6w5b6k","title":"신호를 지켜라 — VERLET SWARM","button":false,"heardBefore":false,"heardAfter":null,"shot":null}
+{"id":"pg_214s0w1o6a2243056m","title":"치주물루 유나이티드, 물 건너 2위","button":false,"heardBefore":false,"heardAfter":null,"shot":null}

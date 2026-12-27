@@ -1,0 +1,10 @@
+release 32dcfc66648a5735dfb3f1663d7bb6be0e9e952f
+staging 1440 503 {"at":"/?p=pg_606b30667115366j18","shut":"unanswered","frames":0}
+staging 1440 cut {"at":"/?p=pg_606b30667115366j18","shut":"unanswered","frames":0}
+staging 390 503 {"at":"/?p=pg_606b30667115366j18","shut":"unanswered","frames":0}
+staging 390 cut {"at":"/?p=pg_606b30667115366j18","shut":"unanswered","frames":0}
+staging 1440 whole {"at":"/?p=pg_606b30667115366j18","shut":"private","frames":1}
+staging 390 whole {"at":"/?p=pg_606b30667115366j18","shut":"private","frames":1}
+tv cut "TIFFIN TV\n페이지를 불러오지 못했어요\nOK\n다시 시도\n↩\n공개 Lounge" /tv?p=pg_606b30667115366j18
+tv answered "TIFFIN TV\n이 페이지는 비공개예요\n\nOK를 누르면 공개 Lounge를 바로 볼 수 있어요.\n\nOK\n공개 Lounge 둘러보기\n↩\n종료"
+phone pressed again {"at":"/?p=pg_606b30667115366j18","shut":"private"}
