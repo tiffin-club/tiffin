@@ -71,6 +71,29 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('leaves what is the person\'s own, a name the page marks, and its code', async () => {
     expect(await played('<p contenteditable>점수</p><p translate="no">점수</p><style>.점수{}</style><textarea>점수</textarea>', '[...document.body.querySelectorAll("p,style,textarea")].slice(0,4).map(e=>e.textContent).join("|")')).toBe('점수|점수|.점수{}|점수');
   });
+  it('is on a canvas as it is in the page: drawn, stroked and measured, each number its own', async () => {
+    // What is drawn is told by its picture: the page's words and their translation leave the same one.
+    const same = (draw: string, as: string, set = ''): string => `(()=>{const pic=(t,go)=>{const c=document.createElement('canvas');c.width=390;c.height=80;const x=c.getContext('2d');x.font='20px sans-serif';${set}go(x,t);return c.toDataURL()};const go=(x,t)=>{x.fillText(t,20,30);x.strokeText(t,20,60)};return pic(${JSON.stringify(draw)},go)===pic(${JSON.stringify(as)},go)})()`;
+    expect(await played('', same('해녀의 한 숨', "The haenyeo's breath"))).toBe(true);
+    expect(await played('', same('12초 남음', '12 seconds left'))).toBe(true);
+    expect(await played('', same('모르는 말', '모르는 말'))).toBe(true);
+    expect(await played('', "(()=>{const x=document.createElement('canvas').getContext('2d');return x.measureText('다시 시작').width===x.measureText('Start again').width})()")).toBe(true);
+    // Turned off in a page with no translation, and never for a letter drawn alone: it is a picture of itself.
+    expect(await played('', same('점', 'Dot'), { words: { '점': 'Dot' } })).toBe(false);
+  });
+  it('stays inside its canvas where the page\'s own words did', async () => {
+    const right = (align: string, x: number): string => `(()=>{const c=document.createElement('canvas');c.width=300;c.height=60;const x=c.getContext('2d');x.scale(2,2);x.font='20px sans-serif';x.textAlign='${align}';x.fillText('점수',${x},22);const d=x.getImageData(0,0,300,60).data;const ink=(from,to)=>{for(let i=from;i<to;i++)for(let y=0;y<60;y++)if(d[(y*300+i)*4+3]>40)return true;return false};return [ink(0,2),ink(298,300),ink(20,280)].join()})()`;
+    const words = { '점수': 'A score that is far too long for this small canvas' };
+    expect(await played('', right('left', 4), { words })).toBe('false,false,true');
+    expect(await played('', right('center', 75), { words })).toBe('false,false,true');
+    expect(await played('', right('right', 146), { words })).toBe('false,false,true');
+  });
+  it('has the labels a screen shows and a reader says, those set later too, and none a page keeps to itself', async () => {
+    const ask = '[...document.querySelectorAll("[data-t]")].map(e=>["placeholder","aria-label","title","alt"].map(a=>e.getAttribute(a)).filter(Boolean).join("+")).join("|")';
+    expect(await played('<input data-t placeholder="남은 숨"><button data-t aria-label="다시 시작" title="점수">x</button><img data-t alt="해녀의 한 숨"><p data-t translate="no" title="점수"></p><i data-t id="late"></i><script>setTimeout(()=>{late.setAttribute("aria-label","점수");late.setAttribute("title","모르는 말")},40)</script>', ask))
+      .toBe("Breath left|Start again+Score|The haenyeo's breath|점수|Score+모르는 말");
+    expect(await played('<button data-t aria-label="점수"></button>', '[document.querySelector("button").getAttribute("aria-label"),document.querySelectorAll("img").length].join("|")', { words: { '점수': '"><img src=x>' } })).toBe('"><img src=x>|0');
+  });
   it('says its own name to the bridge as it was written', async () => {
     expect(await played('<h1>해녀의 한 숨</h1>', 'window.__tiffinWritten(document.querySelector("h1").firstChild)')).toBe('해녀의 한 숨');
   });
