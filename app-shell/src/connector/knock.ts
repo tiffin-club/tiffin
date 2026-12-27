@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { held, hold, take } from '../account/held.js';
+import { byItselfOn } from '../page/byitself.js';
 import { doorPage, knockPage } from './consent.js';
 import { nameOf, sha, signInFirst, switchOne, type ConnectorEnv } from './oauth.js';
 import { joined, PAIRED } from './pair.js';
@@ -78,5 +79,5 @@ export async function door(request: Request, env: ConnectorEnv, id: string, now 
   }
   const csrf = randomId(24);
   await hold(db, 'kcsrf:' + csrf, { id, person: person.id }, LIVES_S, now);
-  return knockPage({ app: k.name, code: k.code, from: k.from, minutes: Math.floor((now - k.at) / 60_000), who: person.email, csrf, id, scopes: PAIRED });
+  return knockPage({ app: k.name, code: k.code, from: k.from, minutes: Math.floor((now - k.at) / 60_000), who: person.email, csrf, id, scopes: PAIRED, lounge: byItselfOn(env) });
 }

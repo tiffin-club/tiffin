@@ -89,13 +89,16 @@ const CAN: Record<string, string> = {
   comments: 'Comment in the Lounge, publicly, as you',
 };
 
+/** As above, where works go to the Lounge by themselves (src/page/byitself.ts): an app may do more than add to Mine. */
+const canSay = (x: string, lounge = false): string => (lounge && x === 'pages:create' ? 'Add pages to your Mine and the Lounge' : CAN[x]!);
+
 export function consentPage(p: { app: string; /** The callback this request's answer goes to, as the app registered it. */ back: string; who: string; csrf: string; scopes: readonly string[]; /** Allow came with no box: asked again by buttons alone. */ none?: boolean; /** Works go to the Lounge by themselves here (src/page/byitself.ts), so an app may do more than add to Mine. */ lounge?: boolean }): Response {
   // An app we cannot tell from its callback is headed as that, the name it gave itself is said to be only that, and where
   // its answers go is said once, in full: on a shared host the path is what tells whose it is.
   const known = knownApp(p.back);
   let goes = hostOf(p.back);
   if (!known) try { const u = new URL(p.back); goes = u.host + (u.pathname === '/' ? '' : u.pathname); } catch { /* as given */ }
-  const can = (x: string): string => (p.lounge && x === 'pages:create' ? 'Add pages to your Mine and the Lounge' : CAN[x]!);
+  const can = (x: string): string => canSay(x, p.lounge);
   return page('Connect to tiffin', `<div class="pair" aria-hidden="true"><span class="disc">${appMark(p.app, p.back)}</span><span class="wire"></span>${TIFFIN}</div>
 <h1>${p.none ? 'Nothing was ticked' : `${known ? esc(known.name) : 'An unverified app'} wants to upload to your tiffin`}</h1>${known ? '' : `
 <p class="who">It calls itself “${esc(p.app)}”</p>`}
@@ -111,7 +114,7 @@ ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these
  * An agent that came first (knock.ts), on its person's own screen: who it says it is, the four letters it showed them, where
  * it asked from, and what it may do. Nothing about it is vouched for: no mark, and its name is said to be only its own word.
  */
-export function knockPage(p: { app: string; code: string; from: string; minutes: number; who: string; csrf: string; id: string; scopes: readonly string[] }): Response {
+export function knockPage(p: { app: string; code: string; from: string; minutes: number; who: string; csrf: string; id: string; scopes: readonly string[]; lounge?: boolean }): Response {
   const asked = `Asked ${p.minutes < 1 ? 'just now' : p.minutes === 1 ? 'a minute ago' : `${p.minutes} minutes ago`}${p.from ? ` from ${p.from}` : ''}`;
   return page('Let your agent in', `<div class="pair" aria-hidden="true"><span class="disc"><b>${esc(p.app.slice(0, 1))}</b></span><span class="wire"></span>${TIFFIN}</div>
 <h1>Let your agent in?</h1>
@@ -119,7 +122,7 @@ export function knockPage(p: { app: string; code: string; from: string; minutes:
 <p class="letters" aria-label="${esc([...p.code].join(' '))}">${esc(p.code)}</p>
 <p>Your agent shows the same letters. If you did not ask one to come, choose Not mine.</p>
 <form method="post" action="/in/${esc(p.id)}"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
-<fieldset><p class="may">It may</p>${p.scopes.map((x) => `<p class="can">${esc(CAN[x]!)}</p>`).join('')}
+<fieldset><p class="may">It may</p>${p.scopes.map((x) => `<p class="can">${esc(canSay(x, p.lounge))}</p>`).join('')}
 <p class="always">It always sees your tiffins and the pages in them. Stop it any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 <button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Not mine</button></form>`);
 }
