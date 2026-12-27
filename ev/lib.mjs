@@ -28,6 +28,6 @@ export const EAR = () => {
     for (const m of made) { if (/UklGRnQAAABXQVZF/.test(m.src)) { why.push('clip:' + (m.paused ? 'off' : 'on')); continue; } const l = !m.paused && !muted.call(m) && m.volume > 0; why.push(`${m.tagName}:${m.paused ? 'paused' : 'playing'}:${muted.call(m) ? 'muted' : 'open'}`); if (l) on = true; }
     return { on, why }; };
 };
-export const launch = () => chromium.launch();
+export const launch = () => chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 export const ear = async (v) => { const f = v.locator('#stage iframe').last(); const h = await (await f.elementHandle()).contentFrame(); return h.evaluate(() => window.__ear()); };
 export const page = (kind, id = 'pg_000000000001', title = 'Low tide', extra = {}) => ({ title, url: `${HOME}/?p=${id}`, html: scene(kind, title, ...(extra.sky ?? [])), data: null, mine: {}, stamp: kind + '.1', version: 1, ...extra.o });
