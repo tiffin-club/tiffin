@@ -63,6 +63,12 @@ function even(P: V3[], n = 96): V3[] {
   return o;
 }
 const ARCS = even(arc(0, 0, 1, PI / 2 + HALF, PI / 2 - HALF, 64).map(([x, y]): V3 => [x, y, 0]));
+/** Whether a point is inside an outline, its ends taken as joined. */
+export function within([x, y]: [number, number], P: [number, number][]): boolean {
+  let yes = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i]!, [c, d] = P[j]!; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) yes = !yes; }
+  return yes;
+}
 function thread(P: V3[]): Mesh {
   const v: number[] = [], ix: number[] = [];
   P.forEach((p, i) => {
@@ -143,7 +149,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /* ---------- the picture ---------- */
   function draw(): void {
     if (!S) return;
-    const dark = document.documentElement.dataset.look !== 'light', ink: V3 = dark ? [.949, .949, .937] : [.086, .086, .078], things: Thing[] = [], lines: Line[] = [];
+    const dark = document.documentElement.dataset.look !== 'light', ink: V3 = dark ? [.949, .949, .937] : [.086, .086, .078], things: Thing[] = [], drawn: { P: V3[]; z: number; w: number; a: number; alone: boolean }[] = [];
     for (const it of items) {
       const st = it.state(); if (!st) continue;
       if (it.real < 1) { st.made *= sm(seg(it.real, .25, 1)); st.line = Math.max(st.line, 1 - sm(seg(it.real, .45, 1))); }
@@ -153,8 +159,16 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       if (st.line <= .004) continue;
       const m = V.mul(M, R), leaving = it.start && it.age < .5 && it.fade < 0 ? it.start : null, e = st.morph, sw = Math.sin(e * PI) * .34 * Math.sign(d), up = Math.sin(e * PI) * .30;
       const P = it.line.map(([x, y, z], i): V3 => { const q = (r: number): number => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!, a = leaving?.[i]; return a ? [mix(a[0], q(0), e) + sw, mix(a[1], q(1), e) + up, mix(a[2], q(2), e)] : [q(0), q(1), q(2)]; });
-      lines.push({ ...thread(P), w: Math.max(.9, 1.15 * dpr) * (it.start && it.age < .5 ? mix(2.8, 1, cl(it.age / .4)) : 1), c: ink, a: st.line * (1 - p.fog * .7) });
+      drawn.push({ P, z: p.z, w: Math.max(.9, 1.15 * dpr) * (it.start && it.age < .5 ? mix(2.8, 1, cl(it.age / .4)) : 1), a: st.line * (1 - p.fog * .7), alone: it.real < 1 });
     }
+    // Lines alone hide what is behind them, as the things they stand for do.
+    const shape = (P: V3[]): [number, number][] => P.map(([x, y, z]) => { const m = cam.vp, w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!; return [(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w, (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w]; });
+    const alone = drawn.filter((l) => l.alone).map((l) => ({ l, on: shape(l.P) }));
+    const lines = drawn.flatMap((l): Line[] => {
+      const front = l.alone ? alone.filter((o) => o.l.z > l.z + .01) : [], on = front.length ? shape(l.P) : [], runs: V3[][] = [[]];
+      l.P.forEach((q, i) => { if (front.some((o) => within(on[i]!, o.on))) { if (runs[runs.length - 1]!.length) runs.push([]); } else runs[runs.length - 1]!.push(q); });
+      return runs.filter((run) => run.length > 1).map((run) => ({ ...thread(run), w: l.w, c: ink, a: l.a }));
+    });
     things.sort((a, b) => a.M[14]! - b.M[14]!);
     S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines });
   }

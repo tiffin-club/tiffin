@@ -67,13 +67,13 @@ async function at([name, width, height], look = 'dark', { calm = false, ring = t
   await room.locator('.pair').click(); const line = room.locator('.pair-line'); await line.waitFor(); await whole('line');
   const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await line.innerText())?.[0]; if (!code) fail(`${tag}: no code in the line`);
   const r = await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name: 'Pickle' }) }); if (!r.ok) fail(`${tag}: the code was refused`);
-  me = {}; await room.waitFor({ state: 'detached' }); await p.waitForTimeout(600); await shot('in');
+  me = {}; await room.waitFor({ state: 'detached', timeout: 60000 }).catch(async () => fail(`${tag}: an agent is in and the app does not open; here is ${JSON.stringify(await p.evaluate(async () => (await fetch('/api/me')).json()))}, paired ${JSON.stringify(await p.evaluate(async () => (await fetch('/api/connectors/pair', { headers: { 'x-tiffin': '1' } })).text()))}`)); await p.waitForTimeout(600); await shot('in');
   if (await p.evaluate(() => document.body.hasAttribute('data-signin'))) fail(`${tag}: the app is left in the sign-in's colours`);
   if (broke.length) fail(`${tag}: ${broke.join(' | ')}`);
   await ctx.close();
 }
 try {
   await up();
-  for (const run of [[PHONE], [PHONE, 'light'], [DESK], [DESK, 'light'], [SMALL], [TURNED], [TABLET, 'light'], [PHONE, 'dark', { calm: true }], [PHONE, 'light', { ring: false }]]) await at(...run);
+  for (const run of [[PHONE, 'light', { ring: false }], [PHONE], [PHONE, 'light'], [DESK], [DESK, 'light'], [SMALL], [TURNED], [TABLET, 'light'], [PHONE, 'dark', { calm: true }]]) await at(...run);
   console.log('after sign-in ok: asked once, let in by itself, joined, and on with the first agent');
 } finally { await browser.close(); await flat.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

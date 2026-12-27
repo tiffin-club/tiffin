@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { within } from '../web/src/opening/ring.js';
 
 /* What follows the sign-in stands where it stood (web/src/opening/Room.tsx): the ask to be let in, joining, and a first agent. */
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
@@ -19,6 +20,13 @@ describe('the ring after the sign-in', () => {
   it('is brought after the words, which stand without it', () => {
     expect(room).toMatch(/import\('\.\/ring\.js'\)/);
     expect(room + asking + one).not.toMatch(/^import [^\n]*ring\.js/m);
+  });
+});
+
+describe('lines alone', () => {
+  it('hide what is behind them', () => {
+    const box: [number, number][] = [[0, 0], [0, 1], [1, 1], [1, 0]];
+    expect([within([.5, .5], box), within([1.5, .5], box), within([.5, -.1], box)]).toEqual([true, false, false]);
   });
 });
 
