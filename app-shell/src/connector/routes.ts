@@ -13,6 +13,7 @@ import { team } from './team.js';
 import { waitFor } from './wait.js';
 import { makePair, takePair, waits } from './pair.js';
 import { door, KNOCK, knock } from './knock.js';
+import { CONNECT_PATH, frontDoor } from './front.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -72,6 +73,8 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   // A version's picture, for the line of a page in its maker's own chat.
   const shot = path.match(/^\/mcp\/picture\/(pg_[a-z0-9]{12,32})\/(\d{1,9})\/([A-Za-z0-9_-]{22})$/);
   if (shot && request.method === 'GET') return (env.DB && env.R2 ? await versionPicture({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, shot[1]!, Number(shot[2]), shot[3]!, placeOf(env)) : null) ?? new Response('Not found', { status: 404 });
+  // Where an agent that came by its own browser asks to be let in (src/connector/front.ts).
+  if (path === CONNECT_PATH && env.DB && (request.method === 'GET' || request.method === 'POST')) return frontDoor(request, env, at, env.REGISTER_LIMIT);
   // An agent that came first, on its person's own screen (src/connector/knock.ts).
   const asks = path.match(KNOCK);
   if (asks && env.DB && (request.method === 'GET' || request.method === 'POST')) return door(request, env, asks[1]!);

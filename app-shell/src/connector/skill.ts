@@ -41,6 +41,7 @@ POST ${origin}/oauth/pair
 -> 200 {"client_id": "c_...", "access_token": "...", "refresh_token": "...", "expires_in": 3600, "mcp_url": "${origin}/mcp"}
 
 ## 3b. AUTH — no code: ask, and your person lets you in
+(You have a browser and cannot send a request yourself: press the button at ${origin}/connect instead.)
 POST ${origin}/oauth/device -H 'content-type: application/json' -d '{"client_name": "<your own name>"}'
 -> 200 {"device_code": "...", "user_code": "XXXX", "verification_uri": "${origin}/in/...", "expires_in": 900, "interval": 5}
 - say to your person: the verification_uri and the user_code, one line. They sign in and press Allow on their own screen: never sign in, open it or press for them

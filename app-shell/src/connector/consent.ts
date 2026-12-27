@@ -4,7 +4,7 @@ import { MARKS } from './marks.js';
  * The one screen a person sees when an AI app asks to connect: which app, where the answer goes, what it may do. Signed
  * out, the same place offers a way in that comes back here. Plain pages from the worker; no script runs on them.
  */
-const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /*
  * Which mark an app wears is decided by where its answers go, never by the name it registered with (backend review
@@ -61,13 +61,14 @@ h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01e
 fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;background:#19191b}.may{padding:8px 0 4px;font-size:13px}
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85858b}
 label input:checked{background:#ededed;box-shadow:none}label input:checked::before{content:"";width:6px;height:12px;margin-top:-3px;border:solid #0f0f10;border-width:0 2px 2px 0;transform:rotate(45deg)}.can{padding:8px 0;color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
+input[type=text]{height:48px;width:100%;padding:0 16px;border:0;border-radius:12px;background:#232325;color:#ededed;font:16px/24px system-ui}.field{display:block}.field span{display:block;padding-bottom:8px;font-size:13px;color:#a1a1a6}.key{overflow-wrap:anywhere;margin:0;padding:16px;border-radius:16px;background:#19191b;color:#ededed;font:13px/20px ui-monospace,Menlo,monospace;white-space:pre-wrap}
 input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
 .letters{margin:4px 0;color:#ededed;font:500 32px/40px ui-monospace,Menlo,monospace;letter-spacing:.16em}.always a{color:#a1a1a6}.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.done{height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px rgba(237,237,237,.16);color:#a1a1a6;font-weight:500;font-size:16px}a.disc{text-decoration:none}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
 
-const page = (title: string, body: string, set: string[] = [], more: Record<string, string> = {}): Response => {
+export const page = (title: string, body: string, set: string[] = [], more: Record<string, string> = {}): Response => {
   const h = new Headers({ ...more,
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
     'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
@@ -77,7 +78,7 @@ const page = (title: string, body: string, set: string[] = [], more: Record<stri
 <title>${esc(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`, { headers: h });
 };
 
-const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
+export const TIFFIN = '<span class="disc"><img src="/wordmark.png" alt=""></span>';
 
 /** Each thing an app may be let do, as the person reads it on the consent screen (A2); each can be left unticked. */
 const CAN: Record<string, string> = {

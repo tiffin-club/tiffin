@@ -18,7 +18,7 @@ import { joined, PAIRED } from './pair.js';
  *   held kdev: the agent's code, as its hash → the request     held kask: the request     held kcsrf: the form, once
  */
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
-const LIVES_S = 900, EVERY_S = 5;
+export const LIVES_S = 900, EVERY_S = 5;
 export const KNOCK = /^\/in\/([A-Za-z0-9_-]{22})$/;
 // No 0/O, 1/I/L, 2/Z, 5/S, 8/B: four letters a person compares at a glance.
 const LETTERS = 'ACDEFGHJKMNPQRTUVWXY34679';
@@ -35,12 +35,23 @@ async function calls(request: Request): Promise<string> {
   try { return nameOf((JSON.parse(text) as { client_name?: unknown } | null)?.client_name); } catch { return nameOf(new URLSearchParams(text).get('client_name') ?? undefined); }
 }
 
-/** An agent asks: what it keeps, and what it gives its person. */
-export async function knock(request: Request, db: D1Database, origin: string, now = Date.now()): Promise<Response> {
-  const cf = (request as { cf?: { city?: unknown; country?: unknown } }).cf, name = await calls(request);
-  const id = randomId(16), device = randomId(32), code = letters(), url = `${origin}/in/${id}`;
+const waits = (origin: string, id: string): string => `${origin}/in/${id}`;
+/** A request, held: the code its agent keeps, and the link and four letters for its person. */
+export async function begin(request: Request, db: D1Database, origin: string, name: string, now = Date.now()): Promise<{ device: string; code: string; url: string }> {
+  const cf = (request as { cf?: { city?: unknown; country?: unknown } }).cf, id = randomId(16), device = randomId(32), code = letters();
   await hold(db, 'kask:' + id, { name, code, from: [cf?.city, cf?.country].filter((x) => typeof x === 'string' && x).join(', '), at: now, state: 'asks' } satisfies Knock, LIVES_S, now);
   await hold(db, 'kdev:' + await sha(device), id, LIVES_S, now);
+  return { device, code, url: waits(origin, id) };
+}
+/** How the request a code began stands; null once it is over. */
+export async function stands(db: D1Database, device: string, origin: string, now = Date.now()): Promise<{ state: Knock['state']; code: string; url: string } | null> {
+  const id = await held<string>(db, 'kdev:' + await sha(device), now), k = id && await held<Knock>(db, 'kask:' + id, now);
+  return id && k ? { state: k.state, code: k.code, url: waits(origin, id) } : null;
+}
+
+/** An agent asks: what it keeps, and what it gives its person. */
+export async function knock(request: Request, db: D1Database, origin: string, now = Date.now()): Promise<Response> {
+  const { device, code, url } = await begin(request, db, origin, await calls(request), now);
   return json({
     device_code: device, user_code: code, verification_uri: url, verification_uri_complete: url, expires_in: LIVES_S, interval: EVERY_S,
     next: `Give your person this link and these four letters, and nothing else: ${url} ${code}. They sign in there and allow you themselves; never open it for them. Then ask ${origin}/oauth/token every ${EVERY_S} seconds with grant_type=${DEVICE_GRANT} and your device_code, which you keep to yourself.`,
