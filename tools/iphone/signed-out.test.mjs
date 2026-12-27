@@ -1,13 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { judgeCalls, judgeLounge, judgePrivate, openEach, SIZES } from './signed-out.mjs';
+import { judgeCalls, judgeLounge, judgePrivate, judgeSignIn, openEach, SIZES } from './signed-out.mjs';
 
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: true, signIns: 0 }), []);
   assert.equal(judgeLounge({ shut: 'private', lit: 'Lounge', playing: false, signIns: 1 }).length, 3);
   // A Lounge with no work yet has none to play.
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: false, signIns: 0 }, 0), []);
+});
+
+test('the sign-in, first: one way in, one press past it, the app under it out of reach', () => {
+  assert.deepEqual(judgeSignIn({ ways: 1, closes: true, under: true, over: 0 }), []);
+  assert.equal(judgeSignIn({ ways: 0, closes: false, under: false, over: 12 }).length, 4);
 });
 
 test("a private page's link signed out: its own card, no tab lit, nothing behind, one sign-in", () => {

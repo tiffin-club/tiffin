@@ -24,6 +24,29 @@ export function judgeLounge(s, works = 1) {
   return wrong;
 }
 
+/** The sign-in, the first screen of a device that has not opened tiffin (app-shell/web/src/opening): one way in, and one press past it. */
+export function judgeSignIn(s) {
+  const wrong = [];
+  if (s.ways !== 1) wrong.push(`it offers ${s.ways} ways in, not one`);
+  if (!s.closes) wrong.push('it has no Close');
+  if (!s.under) wrong.push('the app under it can be reached');
+  if (s.over > 0) wrong.push(`it is ${s.over}px wider than the screen`);
+  return wrong;
+}
+
+/** Past it, as a person goes: the Close. Where the Lounge came first (a slow answer), there is nothing to go past. */
+async function pastSignIn(page, shot) {
+  await page.waitForFunction(() => { const m = document.querySelector('#opening'); return !m || m.classList.contains('gone'); }, null, { timeout: 12000 }).catch(() => undefined);
+  if (!(await page.locator('.signin').count())) return null;
+  await page.waitForTimeout(6000); await shot('sign-in');
+  const seen = await page.evaluate(() => ({
+    ways: document.querySelectorAll('.signin-go').length, closes: !!document.querySelector('.signin [aria-label="Close"]'),
+    under: !!document.querySelector('.app')?.inert, over: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+  }));
+  await page.locator('.signin [aria-label="Close"]').click();
+  return seen;
+}
+
 /** P0-3 (audit 12-21): what a Lounge page's link must be signed out: none of its calls to tiffin answered 4xx or 5xx. */
 export function judgeCalls(failed) {
   return failed.map((f) => `${f.status} ${f.method} ${f.path}`);
@@ -92,7 +115,10 @@ async function main(argv) {
     const settle = async () => { await page.waitForTimeout(2500); };
     const feed = await (await ctx.request.get(base + '/api/feed?tab=lounge', version ? { headers: { 'cloudflare-workers-version-overrides': version } } : {})).json().catch(() => ({ pages: [] }));
     const ids = [...new Set((feed.pages ?? []).map((p) => p.id).filter((x) => /^pg_/.test(x)))].slice(0, most);
-    await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await settle(); await shot('lounge');
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    const first = await pastSignIn(page, shot);
+    if (first) say(`the sign-in, first (${size.name})`, judgeSignIn(first)); else console.log(`note: the Lounge came before the sign-in (${size.name})`);
+    await settle(); await shot('lounge');
     say(`the Lounge, signed out (${size.name})`, judgeLounge(await read(page), ids.length));
     if (id) {
       await page.goto(`${base}/?p=${id}`, { waitUntil: 'domcontentloaded' }); await settle(); await shot('private-link');

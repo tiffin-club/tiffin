@@ -1,0 +1,34 @@
+/* Signing in (SignIn.tsx): its own floor and ink, whatever tone the app has, so that the objets stand in the light they were made for. */
+.signin { --floor: #111112; --ink: #f2f2ef; position: fixed; z-index: 2147482990; inset: 0; padding-top: env(safe-area-inset-top); overflow: hidden; overscroll-behavior: contain; outline: none; background: var(--floor); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html[data-look='light'] .signin { --floor: #f6f6f4; --ink: #161614; }
+/* The home-screen app's own height (styles.css, data-shell). */
+:root[data-shell='screen'] .signin { position: absolute; bottom: auto; height: var(--screen-h); }
+/* The band under the status bar takes body's colour (styles.css, .status-strip). */
+body[data-signin], html:has(> body[data-signin]) { background: #111112; }
+html[data-look='light'] body[data-signin], html[data-look='light']:has(> body[data-signin]) { background: #f6f6f4; }
+.signin > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.signin > canvas:active { cursor: grabbing; }
+.signin > canvas[hidden] { display: none; }
+.signin-name { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; pointer-events: none; will-change: transform; }
+.signin-copy { position: absolute; left: 24px; right: 24px; bottom: max(32px, calc(env(safe-area-inset-bottom) + 16px)); display: grid; justify-items: center; gap: 28px; text-align: center; pointer-events: none; }
+.signin h1 { margin: 0; max-width: 8em; font-size: 40px; line-height: 44px; font-weight: 500; letter-spacing: -.02em; text-wrap: balance; }
+.signin-go { pointer-events: auto; box-sizing: border-box; width: 100%; max-width: 400px; height: 56px; padding: 0 24px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; background: var(--ink); color: var(--floor); font: inherit; font-size: 16px; font-weight: 500; text-decoration: none; cursor: pointer; touch-action: manipulation; transition: transform 160ms cubic-bezier(.22, 1, .36, 1), opacity 160ms cubic-bezier(.22, 1, .36, 1); }
+.signin-go i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; }
+.signin-go:active { transform: scale(.975); }
+.signin-end { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 4px); right: 12px; display: flex; gap: 4px; }
+.signin-end button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: inherit; cursor: pointer; touch-action: manipulation; opacity: .72; transition: transform 160ms cubic-bezier(.22, 1, .36, 1), opacity 160ms cubic-bezier(.22, 1, .36, 1); }
+.signin-end svg { width: 20px; height: 20px; }
+.signin-end button:active { transform: scale(.94); }
+.signin :is(a, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) { .signin-go:hover { opacity: .9; } .signin-end button:hover { opacity: 1; } }
+/* Asked for over the app, it comes in with its ring whole; as the first screen it is under the mark, which leaves it (index.html #opening). */
+.signin:not([data-first]) { animation: signin-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
+.signin:not([data-first]) > canvas { transition: opacity 240ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes signin-in { from { opacity: 0; } }
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+  .signin-copy { bottom: clamp(28px, 7.2dvh, 72px); gap: clamp(20px, 3.4dvh, 32px); }
+  .signin h1 { max-width: none; font-size: clamp(40px, 4.2vw, 60px); line-height: 1.05; }
+  .signin-go { width: 300px; height: 52px; }
+}
+@media (max-height: 560px) { .signin h1 { font-size: 28px; line-height: 32px; } .signin-copy { gap: 14px; bottom: 16px; } .signin-go { height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .signin, .signin * { animation: none !important; transition-duration: .01ms !important; } }

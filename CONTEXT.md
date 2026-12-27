@@ -190,7 +190,7 @@ the card's one button turns it on (owner 2026-12-28): the platform's to do, so a
 (SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
 started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
 no longer named so, and a silent page is named and not refused. The app itself is silent (owner 2026-12-16,
-tests/sound-off.test.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
+tests/sound-off.test.ts), but for a few notes on real instruments while someone signs in (web/src/opening/notes.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
 unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
 window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work
 (src/make/sound.ts), that page's own file.
