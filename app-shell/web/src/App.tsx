@@ -1145,8 +1145,9 @@ export function App(): JSX.Element {
   /** A page kept in Living, or let go: the row says it at once, a refusal is said. */
   const keepIn = (p: PageInfo, on: boolean): void => { void living.keep(p.id, on, p.key ?? (p.id === sharedPage ? sharedKey : null)).then((ok) => { if (!ok) notify({ title: 'That did not go through' }); }); };
   // Marking needs an account: someone not signed in is brought to the curtain, where signing in is.
-  const mark = (kind: keyof Marks, yes: boolean): void => {
-    if (!page) return;
+  const mark = (kind: keyof Marks, yes: boolean, of: PageInfo | null | undefined = page): void => {
+    if (!of) return;
+    const page = of;
     if (!me?.person) { setMore(false); if (kind === 'like' && yes && page.id.startsWith('pg_')) setLikeFor(page.id); else begin('hello'); return; }
     const id = page.id, put = (y: boolean) => setMarks((m) => ({ ...m, [kind]: y ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
     put(yes);
@@ -1274,7 +1275,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} magazines={endlessMags} since={since} onSpread={(p) => lineUnder(p, 'lounge')} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p, 'lounge')} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               reel={reeling ? reel : null} onReel={reelAt} reeling={{ turn: pageTurn, picked: railUp ? pick?.id : undefined, playing: focused ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: tapped, onOpen: (id, torn) => setFocused({ line: 'lounge', id, torn }) }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>

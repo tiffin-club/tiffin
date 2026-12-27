@@ -26,7 +26,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 /** Points of the works in sight, under the header, that something other than the work itself covers. */
 const covered = (app) => app.evaluate(() => {
-  const out = [], head = Math.max(...[...document.querySelectorAll('.header > *')].map((e) => e.getBoundingClientRect().bottom));
+  const out = [], head = Math.max(...[...document.querySelectorAll('.header > :not(.tabs)')].map((e) => e.getBoundingClientRect().bottom));
   let n = 0;
   for (const s of document.querySelectorAll('.slot')) {
     const r = s.getBoundingClientRect(), top = Math.max(r.top, head + 8), low = Math.min(r.bottom, innerHeight);
@@ -34,6 +34,8 @@ const covered = (app) => app.evaluate(() => {
       // A corner is round: the ground shows there.
       if (Math.min(x - r.left, r.right - x) < 16 && Math.min(y - r.top, r.bottom - y) < 16) continue;
       n++; const e = document.elementFromPoint(x, y);
+      // The two places lie over the works at the foot, by design.
+      if (e?.closest('.tabs')) continue;
       if (!s.contains(e)) out.push(`${e?.className || e?.tagName} at ${Math.round(x)},${Math.round(y)}`);
     }
   }

@@ -54,3 +54,16 @@ export class Jelly {
   }
   free(): void { this.to([...REST]); }
 }
+
+/** A part that gives under the finger and comes along when dragged: given to React as its ref. */
+export function jellied(el: HTMLElement | null): (() => void) | void {
+  if (!el) return;
+  const j = new Jelly(([a, b, x, y]) => { el.style.transform = a === 1 && b === 1 && !x && !y ? '' : `translate(${x}px,${y}px) scale(${a},${b})`; });
+  let at: [number, number] | null = null;
+  const down = (e: PointerEvent): void => { at = [e.clientX, e.clientY]; j.to(held(0, 0, el.offsetWidth, el.offsetHeight)); };
+  const move = (e: PointerEvent): void => { if (at && e.buttons) j.to(held(e.clientX - at[0], e.clientY - at[1], el.offsetWidth, el.offsetHeight)); };
+  const up = (): void => { if (at) { at = null; j.free(); } };
+  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, up);
+  return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.removeEventListener(n, up); };
+}

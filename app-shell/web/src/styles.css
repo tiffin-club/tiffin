@@ -5,7 +5,7 @@
 :root {
   /* The scale every rule below draws from, held by tests/scale.test.ts: eight sizes of type, four corners, and space in steps
      of 4 px (or 1 to 2 px between two lines that belong together). Only a figure drawn in CSS measures itself. */
-  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px;
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px;
   --head: 56px;
   --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -2137,3 +2137,56 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .ln-row .ln-node img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .ln-row .ln-node[data-gone] { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
 .ln-row .ln-node[data-now] { overflow: visible; box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---- The Lounge's first card and the header over it, as the design draws them (phone 390x844, web 1440x900). ---- */
+.app { --head: 52px; }
+.feed { padding-top: 12px; }
+/* On a phone what stands at the foot of Mine keeps over the two places. */
+@media (max-width: 599px) { .mgrid, .mshelves { padding-bottom: calc(max(28px, env(safe-area-inset-bottom)) + 64px); } }
+.header { top: var(--safe-top); height: 0; grid-template-rows: 0; }
+.header > *, .header .mark, .header .end > * { height: 52px; }
+.header .mark img { height: 24px; }
+.header .end { align-items: center; grid-column: 3; }
+.header .end .round[aria-label='You'] { width: 48px; height: 48px; align-self: center; }
+.header .end .round[aria-label='You'] .face-me { width: 32px; height: 32px; }
+.feed { --gap: 16px; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); padding-bottom: calc(var(--safe-bottom) + 140px); }
+.work .slot[data-lead] { --tall: min(calc((100cqw - 48px) * 1.25), 60dvh); border-radius: var(--r-m); }
+.work .slot[data-lead] .card { border-radius: var(--r-m); background-position: center; }
+.lead-play { position: absolute; z-index: 3; left: 20px; bottom: 20px; width: 132px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font: 500 var(--fs-9)/22px var(--font); color: #fff; touch-action: manipulation; isolation: isolate; }
+.lead-play::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .42), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+.work:first-child .work-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'line line' 'maker counts'; align-items: center; gap: 0; padding-top: 14px; position: relative; margin-bottom: 32px; }
+.work:first-child .work-words { display: contents; }
+.work:first-child .work-words b { grid-area: name; margin-right: 36px; align-self: start; font-size: var(--fs-7); line-height: 33px; letter-spacing: -.015em; -webkit-line-clamp: 2; }
+.work-line { grid-area: line; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.work:first-child .work-maker { grid-area: maker; justify-self: stretch; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 4px; font-size: var(--fs-2); line-height: 18px; }
+.work-face { order: -1; flex: none; width: 28px; height: 28px; border-radius: var(--r-full); object-fit: cover; display: grid; place-items: center; background: var(--t2); color: var(--deep); font: 500 var(--fs-2)/1 var(--font); }
+.work:first-child .work-more { position: absolute; top: 9px; right: -12px; margin: 0; border-radius: 50%; color: var(--t2); }
+.work-counts { grid-area: counts; display: flex; margin-top: 4px; margin-right: -10px; color: var(--t2); }
+.work-counts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
+.work-counts b { font-weight: 400; }
+.work-counts button[aria-label='Like']:active { transform: scale(1.2, .84); }
+.work-counts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
+/* The two places stand at the foot of a phone, in the middle of a wide screen's top. */
+.tabs { --seg: 104px; position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 11; height: 56px; }
+.tabs button { height: 48px; font-size: var(--fs-3); line-height: 22px; }
+.tabs .thumb { height: 48px; }
+.tabs:active .thumb { top: 2px; height: 52px; }
+.tabs[data-living] { --seg: 72px; }
+@media (min-width: 600px) {
+  .header { top: max(var(--safe-top), 28px); left: 52px; right: 64px; }
+  .lead-play { left: 28px; bottom: 28px; }
+  .tabs { top: max(var(--safe-top), 28px); bottom: auto; height: 52px; }
+  .tabs button, .tabs .thumb { height: 44px; }
+  .tabs:active .thumb { top: 2px; height: 48px; }
+  .app { --head: 72px; }
+  .feed { padding-top: 28px; }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .feed { padding-left: 64px; padding-right: 64px; }
+  .work:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: auto 304px; column-gap: 32px; align-items: end; justify-content: start; }
+  .work:first-child .slot[data-lead] { --tall: min(660px, calc(100dvh - 240px)); aspect-ratio: auto; height: calc(var(--tall) - var(--pile, 0px)); width: calc((var(--tall) - var(--pile, 0px)) * .8); }
+  .work:first-child .work-pile { grid-column: 1; grid-row: 2; }
+  .work:first-child .work-say { grid-column: 2; grid-row: 1; margin-bottom: 0; }
+  .work:first-child .work-words b { font-size: var(--fs-10); line-height: 57px; }
+  .work:first-child .work-more { top: 20px; }
+}
