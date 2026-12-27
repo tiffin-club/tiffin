@@ -118,7 +118,7 @@ describe('get_page_source', () => {
   });
 
   it('gives a Lounge work\'s source_url to its maker\'s agent alone, whether others may make spin-offs of it or not', async () => {
-    const w = await world(), html = floorPage('<p>low tide</p>'), id = await w.made(html), other = await w.made(floorPage('<p>other</p>'));
+    const w = await world(), html = floorPage('<p>low tide</p>'), id = await w.made(html), other = await w.made(floorPage('<p>other</p>'), { subject: 'Boats', title: 'Paper boats' });
     w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
     const get = async (url: string): Promise<Response> => (await pages(new Request(url), w.env as never))!;
     const urlOf = async (page: string): Promise<string> => (await w.call(CLAUDE, 'get_page_source', { id: page })).head.match(/source_url: (\S+)/)![1]!;
