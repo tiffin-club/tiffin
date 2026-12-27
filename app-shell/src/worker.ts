@@ -107,6 +107,6 @@ function clock(env: Env, ctx: ExecutionContext): void {
   else ctx.waitUntil(once(db, 'keep', () => keepDue(env)).then((kept) => { if (kept?.length) console.log(JSON.stringify({ event: 'kept', kept })); }));
 }
 
-const app = appOf({ tools: MORE, routes, clock, run });
+const app = appOf({ tools: MORE, routes, clock, keeps: houseOn, run });
 export const handle = app.handle;
 export default app.worker;

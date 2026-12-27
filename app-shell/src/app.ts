@@ -1,6 +1,7 @@
 import { subscriptions } from './page/subscriptions.js';
 import { preflight, twinCors } from './page/twin-cors.js';
 import { maintainDue, maintainers } from './page/maintainer.js';
+import { pipesDue } from './page/pipes.js';
 import { purgeVersions } from './page/versions.js';
 import { purgeTrash } from './page/trash.js';
 import { goDue, goNow, isGo, type GoMsg } from './page/byitself.js';
@@ -103,6 +104,7 @@ export interface More {
   /** Tools for the connector (src/connector/more.ts). */ tools?: readonly MoreTools[];
   /** Its own addresses; null for anything else. */ routes?(request: Request, env: Env): Promise<Response | null>;
   /** What it does on the clock's tick; a place on another's data does this alone (src/page/place.ts). */ clock?(env: Env, ctx: ExecutionContext): void;
+  /** Whether its clock keeps tiffins with a model, which moves their pipes too (src/keep/keeper.ts). */ keeps?(env: Env): boolean;
   /** One run off the queue, acknowledged or tried again by it. */ run?(env: Env, m: Message<RunMsg>): Promise<void>;
 }
 
@@ -171,6 +173,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     /** The clock's tick (wrangler.toml triggers): what tiffin does for its pages on its own, then what the place adds. */
     async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
       env = metered(await tuned(env));
+      // Pages whose data comes from an API are moved by their pipes, a day apart (src/page/pipes.ts): each place's own, so before the next line.
+      if (env.DB && env.R2 && !more.keeps?.(env)) ctx.waitUntil(once(env.DB, 'pipes' + (env.PLACE ?? ''), () => pipesDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'piped', tiffins: d.length, moved: d.reduce((n, x) => n + x.moved, 0), unread: d.filter((x) => !x.read).map((x) => x.tiffin) })); }));
       // Hermes stands on staging's data, which staging's clock keeps for both.
       if (env.PLACE) { more.clock?.(env, ctx); return; }
       // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.

@@ -195,7 +195,7 @@ dead_letter_queue = "tiffin-views-staging-dlq"
 
 # hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same commit and on staging's
 # data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs queue makes the runs asked for
-# here; the keeper's tick stays with staging, which keeps the same tiffins. Secrets as staging's.
+# here. Each place moves its own pages' pipes (src/page/pipes.ts). Secrets as staging's.
 [env.hermes]
 main = "src/worker.ts"
 name = "tiffin-hermes"
