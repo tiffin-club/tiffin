@@ -66,7 +66,7 @@ describe('said to a page of their own', () => {
     expect(text(await w.ana.ai('my_tiffins', {}))).toContain('"Make the sea warmer"');
     expect((await w.on(w.ana, id)).mine[0]!.state).toBe('waiting');
     const taken = await w.ana.ai('take_ask', { id: said.id, model: 'claude-opus-5-6', thinking: 'medium' });
-    expect(text(taken)).toContain('"Make the sea warmer"'); expect(text(taken)).toContain(`update_page, id ${id} and ask ${said.id}`);
+    expect(text(taken)).toContain('"Make the sea warmer"'); expect(text(taken)).toContain(`update_page, id ${id}, ask ${said.id} and edits`);
     expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude', model: 'claude-opus-5-6', thinking: 'medium' });
     const up = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>dusk</p>'), change_description: 'The sea at dusk' });
     expect(up.isError).toBeFalsy();
@@ -81,8 +81,11 @@ describe('said to a page of their own', () => {
     const over = async (from: unknown, page = id, who = w.ana): Promise<Ask> => (await who.app<{ ask: Ask }>(`/api/pages/${page}/asks`, { words: 'Two more boats', from })).body.ask;
     const first = await over(1); expect(first).toMatchObject({ from: 1 });
     const taken = await w.ana.ai('take_ask', { id: first.id });
-    expect(text(taken)).toContain(`${id}@1: start from that one`); expect(text(taken)).toContain(`update_page, id ${id} and ask ${first.id}`);
+    expect(text(taken)).toContain(`${id}@1: start from that one`); expect(text(taken)).toContain(`update_page, id ${id}, ask ${first.id} and edits`);
     expect(text(await w.ana.ai('get_page_source', { id: `${id}@1` }))).toContain('<p>Paper boats</p>');
+    // What changes of it, sent alone, goes into that one too.
+    expect(text(await w.ana.ai('update_page', { id, ask: first.id, change_description: 'More', edits: [{ find: '<p>Paper boats</p>', put: '<p>More boats</p>' }] }))).toContain('has your change');
+    expect(text(await w.ana.ai('get_page_source', { id, find: ['boats</p>'] }))).toContain('<p>More boats</p>');
     // The one everyone has, one that is not there, and no number at all: the page as it is, and nothing said of versions.
     for (const from of [2, 9, '1', null]) { const a = await over(from); expect(a.from).toBeUndefined(); expect(text(await w.ana.ai('take_ask', { id: a.id }))).not.toContain('start from that one'); }
   });

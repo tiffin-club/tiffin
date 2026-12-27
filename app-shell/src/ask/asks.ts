@@ -291,9 +291,9 @@ export async function failAsk(db: D1Database, person: string, app: string, id: s
 export const heardFrom = async (db: D1Database, person: string, app: string, now = Date.now()): Promise<void> => { await db.prepare("UPDATE asks SET heard_at = ?3 WHERE person_id = ?1 AND app = ?2 AND state = 'taken'").bind(person, app, now).run(); };
 
 /** What a page an app is about to send answers: the ask it names; or, from an app whose list of tools has no `ask`, the one it took of that page, or the only one open there. */
-export interface Answers { id: string; page: string; /** What the app read it as. */ seen: string; version: number | null; /** The change that stood when it was taken. */ apart: string | null }
+export interface Answers { id: string; page: string; /** What the app read it as. */ seen: string; version: number | null; /** The change that stood when it was taken. */ apart: string | null; /** The earlier version it was said over, which is the one it is made from. */ from: number | null }
 export async function answersOf(env: Env, person: string, app: string, page: string | null, named: unknown, now = Date.now()): Promise<Answers | null | { error: 'BAD_ASK' | 'STOPPED' | 'ENDED' | 'TAKEN' } | Others> {
-  const of = (r: AskRow): Answers => ({ id: r.id, page: r.page_id, seen: r.seen_id, version: r.version, apart: r.apart });
+  const of = (r: AskRow): Answers => ({ id: r.id, page: r.page_id, seen: r.seen_id, version: r.version, apart: r.apart, from: r.from_version ?? null });
   if (named !== undefined && named !== null && named !== '') {
     const r = isAsk(named) ? await env.DB.prepare('SELECT * FROM asks WHERE id = ? AND person_id = ?').bind(named.trim(), person).first<AskRow>() : null;
     if (!r || (page !== null && r.page_id !== page)) return { error: 'BAD_ASK' };

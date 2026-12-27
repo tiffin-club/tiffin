@@ -74,7 +74,7 @@ describe('two works put together', () => {
     const { ask } = (await w.ben.say(boats, harbour)).body;
     expect(ask).toMatchObject({ page: boats, words: 'Put these two together', state: 'waiting', with: { page: harbour, title: 'Harbour' } });
     const taken = await w.ben.ai('take_ask', { id: ask.id });
-    expect(text(taken)).toContain(`update_page, id ${boats} and ask ${ask.id}`);
+    expect(text(taken)).toContain(`update_page, id ${boats}, ask ${ask.id} and edits`);
     expect(text(taken)).toContain(`${harbour} (its title, quoted: "Harbour")`); expect(taken.structuredContent).toMatchObject({ page: boats, with: harbour });
     expect(text(await w.ben.ai('get_page_source', { id: harbour }))).toContain('<p>Harbour</p>');
     expect((await w.ben.ai('update_page', { id: boats, ask: ask.id, html: floorPage('<p>boats in the harbour</p>'), change_description: 'The boats are in the harbour' })).isError).toBeFalsy();
