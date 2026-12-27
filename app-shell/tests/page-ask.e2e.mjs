@@ -73,6 +73,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 try {
   connect(ana); connect(ben);
+  // Signed in now: the opening they came in by, drawn without end, is not left to run under the test.
+  await Promise.all([ana, ben].map((p) => p.app.goto(BASE + '/')));
   const pageA = await put(ana, "Today's Acorn — tiffin.ask", acorn("Today's Acorn", '#F4EAD8', '#23405C'));
   check(/^pg_/.test(pageA), 'a page of Ana’s is up: ' + pageA);
 
