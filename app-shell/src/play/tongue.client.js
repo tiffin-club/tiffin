@@ -28,8 +28,9 @@ import { filled, keyOf } from '../tongue/key.ts';
   function said(t) {
     let out = found.get(t);
     if (out !== undefined) return out;
-    const k = keyOf(t), w = k && words.get(k.key);
-    out = w ? /^\s*/.exec(t)[0] + filled(w, k.nums) + /\s*$/.exec(t)[0] : null;
+    // A count alone needs no words, only its size as this tongue writes it.
+    const k = keyOf(t), w = k && (/\p{L}/u.test(k.key) ? words.get(k.key) : k.key);
+    out = w ? /^\s*/.exec(t)[0] + filled(w, k.nums, to) + /\s*$/.exec(t)[0] : null;
     if (found.size > MOST) found.clear();
     found.set(t, out);
     return out;
@@ -44,7 +45,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     let a = 0, b = order.length;
     while (a < b) { const m = (a + b) >> 1; if (order[m] < k.key) a = m + 1; else b = m; }
     if (a === order.length || !order[a].startsWith(k.key)) return null;
-    const w = [...filled(words.get(order[a]), k.nums).replace(PLACE, '')];
+    const w = [...filled(words.get(order[a]), k.nums, to).replace(PLACE, '')];
     return w.slice(0, Math.ceil(w.length * k.key.length / order[a].length)).join('') + end;
   }
   /** What is written right before a node on its line, with no space between: its last letter as the page wrote it. */

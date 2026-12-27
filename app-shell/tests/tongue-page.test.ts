@@ -71,6 +71,10 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('leaves what is the person\'s own, a name the page marks, and its code', async () => {
     expect(await played('<p contenteditable>점수</p><p translate="no">점수</p><style>.점수{}</style><textarea>점수</textarea>', '[...document.body.querySelectorAll("p,style,textarea")].slice(0,4).map(e=>e.textContent).join("|")')).toBe('점수|점수|.점수{}|점수');
   });
+  it('counts as its viewer\'s tongue counts, a number that runs too', async () => {
+    const words = { '{0} 명': '{0} people' };
+    expect(await played('<p>100만 명</p><p>45만</p><p id="n">0만 명</p><script>setTimeout(()=>{n.textContent="4천 명"},40)</script>', '[...document.querySelectorAll("p")].map(e=>e.textContent).join("|")', { words })).toBe('1 million people|450,000|4,000 people');
+  });
   it('is on a canvas as it is in the page: drawn, stroked and measured, each number its own', async () => {
     // What is drawn is told by its picture: the page's words and their translation leave the same one.
     const same = (draw: string, as: string, set = ''): string => `(()=>{const pic=(t,go)=>{const c=document.createElement('canvas');c.width=390;c.height=80;const x=c.getContext('2d');x.font='20px sans-serif';${set}go(x,t);return c.toDataURL()};const go=(x,t)=>{x.fillText(t,20,30);x.strokeText(t,20,60)};return pic(${JSON.stringify(draw)},go)===pic(${JSON.stringify(as)},go)})()`;
