@@ -16,7 +16,7 @@ export interface Came {
   back: boolean;
 }
 
-/** How long the mark waits for the answer and for the sign-in to be drawn (ms); the Lounge comes then, and nothing takes its place. */
+/** How long the mark waits for the answer and for the sign-in to be drawn (ms). Where the Lounge came, nothing takes its place. */
 export const GREET_MS = 4000;
 
 /** Whether it may be, before the server is asked: the mark waits for the answer only then. */

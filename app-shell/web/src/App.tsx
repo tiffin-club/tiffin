@@ -572,11 +572,11 @@ export function App(): JSX.Element {
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
     }, fronted() ? FRONT_MS : SPLASH_MS);
-    // A first look: the mark gives way to the sign-in once that is drawn, and to the Lounge where it is not to be or takes too long.
+    // A first look: the mark gives way to the sign-in once that is drawn, and after GREET_MS to whichever is there, the sign-in or the Lounge.
     if (mayBeFirst) {
       const known = new Promise<void>((r) => { settle.current = () => { r(); setUnknown(false); }; });
       lift.current.hold(known);
-      window.setTimeout(() => { if (lift.current?.gone()) return; setSigning(null); settle.current(); }, GREET_MS);
+      window.setTimeout(() => settle.current(), GREET_MS);
     }
     // The kept Lounge is drawn already: nothing to wait for.
     if (lounge.length) lift.current.now();

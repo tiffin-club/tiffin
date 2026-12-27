@@ -49,7 +49,7 @@ describe('the mark waits for what stands under it', () => {
   });
   it('gives up in time, and the sign-in never takes the place of a Lounge that shows', () => {
     expect(GREET_MS).toBeLessThanOrEqual(4000);
-    expect(app).toMatch(/if \(lift\.current\?\.gone\(\)\) return; setSigning\(null\); settle\.current\(\); \}, GREET_MS\)/);
+    expect(app).toMatch(/window\.setTimeout\(\(\) => settle\.current\(\), GREET_MS\)/);
     expect(app).toMatch(/if \(!lift\.current\?\.gone\(\)\) setSigning\(\{ Page: x\.default, first: true \}\)/);
   });
 });

@@ -413,7 +413,8 @@ export class Studio {
     const g = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
     if (!g) throw new Error('no webgl2');
     this.g = g;
-    const mk = (a: string, b: string): Program => {
+    // All are sent to be compiled before any is asked about, so that a phone may work on them side by side.
+    const mk = (a: string, b: string): (() => Program) => {
       const p = g.createProgram();
       for (const [t, s] of [
         [g.VERTEX_SHADER, a],
@@ -425,18 +426,21 @@ export class Studio {
         g.attachShader(p, h);
       }
       g.linkProgram(p);
-      if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) ?? 'not linked');
-      const u: Program['u'] = {};
-      for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
-        const n = g.getActiveUniform(p, i)!.name;
-        u[n] = g.getUniformLocation(p, n);
-      }
-      return { p, u };
+      return () => {
+        if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) ?? 'not linked');
+        const u: Program['u'] = {};
+        for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
+          const n = g.getActiveUniform(p, i)!.name;
+          u[n] = g.getUniformLocation(p, n);
+        }
+        return { p, u };
+      };
     };
-    this.body = mk(VS, FS);
-    this.cast = mk(SVS, SFS);
-    this.ground = mk(GVS, GFS);
-    this.thread = mk(LVS, LFS);
+    const body = mk(VS, FS), cast = mk(SVS, SFS), ground = mk(GVS, GFS), thread = mk(LVS, LFS);
+    this.body = body();
+    this.cast = cast();
+    this.ground = ground();
+    this.thread = thread();
     this.quad = this.mesh({ v: [-1, -1, 0, 0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 0, 0, 0], ix: [0, 1, 2, 0, 2, 3], lathe: 0 });
     this.dyn = this.mesh({ v: [0, 0, 0, 0, 0, 0, 0, 0], ix: [0], lathe: 0 }, true);
     const S = this.S;
