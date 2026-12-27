@@ -310,7 +310,7 @@ async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, dev
     await chooseNext(db, device);
     const asked = await db.prepare('SELECT 1 FROM invites WHERE email = ?').bind(claims.email).first();
     await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, asked ? SESSION_S : ASK_S);
-    return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/auth/invite`, 'cache-control': 'no-store' } });
+    return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?auth=ask`, 'cache-control': 'no-store' } });
   }
   await drop(db, 'invite:' + device);
   const id = 'g_' + claims.sub;

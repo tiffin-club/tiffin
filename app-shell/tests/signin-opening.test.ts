@@ -61,7 +61,7 @@ describe('the sign-in screen', () => {
     expect(app).toMatch(/const way = steps\.hello!\.choices\?\.\[0\]/);
   });
   it('has the app under it at rest and out of reach, and no notice or reload over it', () => {
-    expect(app).toMatch(/<div className="app" inert=\{Boolean\(signing && way\)\}/);
+    expect(app).toMatch(/<div className="app" inert=\{Boolean\(signing && way \|\| joining\)\}/);
     expect(app).toMatch(/quiet=\{focus [^}]*\|\| signing !== null\}/);
     expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && .* && !unknown && !signing && /);
     expect(app).toMatch(/sheet: more \|\| said \|\| sheetOf \|\| signing !== null \}\);\n  useEffect/);

@@ -1,6 +1,8 @@
 import { arc, lin, Studio, V, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
+import { BOX } from './name.js';
 import type { Cue } from './notes.js';
+import { within } from './within.js';
 
 /*
  * How the sign-in moves. The arc of the name leaves it again and again, and each arc becomes something made; they stand in one
@@ -8,8 +10,7 @@ import type { Cue } from './notes.js';
  * another metal. The ring turns by itself, by a hand, or by the arrow keys; a tap on what is at the front has it do what it is
  * for. Drawn on WebGL 2 (draw.ts); where there is none, or with less motion asked for, the page stands whole and still.
  */
-/** The mark's own units: its box, and the circle the canopy over its double f is a part of. */
-export const BOX = { x: 20.5, y: 20.2, w: 684.5, h: 288 };
+/** The circle the canopy over the double f of the name is a part of, in the mark's own units (name.ts). */
 const ARC = { x: 423.4, y: 170.8, r: 150.6 };
 /** Where the name stands on the screen: its top left corner, and how large. */
 export interface Place { x: number; y: number; s: number }
@@ -21,6 +22,8 @@ const ORDER = ['fan', 'sphere', 'lamp', 'jar', 'parasol', 'clock'] as const, N =
 const BEATS = [{ i: 1, at: .66, pace: .62 }, { i: 5, at: 1.50, pace: .74 }, { i: 2, at: 2.02, pace: .88 }, { i: 4, at: 2.40, pace: 1 }, { i: 3, at: 2.70, pace: 1.1 }, { i: 0, at: 3.06, pace: .92 }];
 /** The page is whole (s); from then on each one has the front for HOLD, and a step of the ring takes STEP. */
 export const SET = 4.05;
+/** How long the whole ring takes from lines to made (s). */
+export const MADE_S = 1.4;
 const HOLD = 3.9, STEP = .82, NAME_GOES = 3.16, NAME_COMES = .6;
 
 export interface Parts { page: HTMLElement; canvas: HTMLCanvasElement; name: SVGElement; copy: HTMLElement; title: HTMLElement }
@@ -32,6 +35,8 @@ export interface Opts {
   /** And here once the ring is whole: where the app's header has it. */
   top?: () => Place | undefined;
   calm: boolean;
+  /** Whether they stand made; where not, as lines alone: something is waited for. Asked each frame; they turn from one to the other one after another. */
+  made?: () => boolean;
   /** The first picture can be shown: everything is in the graphics memory. */
   onReady: () => void;
   onCue: (c: Cue, volume: number) => void;
@@ -71,7 +76,7 @@ function thread(P: V3[]): Mesh {
 
 /** One of the ring: what it is, the look it has now, and how long ago it was made. */
 class Objet {
-  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null;
+  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null; /** 0 its line alone, 1 made. */ real = 1;
   constructor(k: (typeof ORDER)[number], readonly i: number, S: Studio) { this.o = OBJETS[k](S); this.line = even(this.o.line()); this.t = i * 1.7; }
   /** Made again: another stone, another metal, a little taller or wider. Never the same one twice running. */
   make(look = this.look + 1): void {
@@ -90,17 +95,21 @@ class Objet {
 interface Cam { D: number; F: number; cx: number; cy: number; rx: number; rz: number; tilt: number; small: number; rest: Place; top: Place; eye: V3; f: V3; s: V3; u: V3; vp: M4 }
 
 /** Runs the sign-in on its parts until `stop`. */
-export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, onReady, onCue }: Opts): { stop: () => void; isWhole: () => boolean } {
+export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, made = () => true, onReady, onCue }: Opts): { stop: () => void; isWhole: () => boolean } {
   let S: Studio | null = null, items: Objet[] = [];
   try { const s = S = new Studio(canvas); items = ORDER.map((k, i) => new Objet(k, i, s)); } catch { S = null; canvas.hidden = true; }
 
   let W = 0, H = 0, wide = false, dpr = 1, scaleBy = 1, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
   /** The ring's turn, in steps: where it is, where it goes, and since when; `heldAt`, when the one at the front came there. */
   let pos = 0, goal = 0, was = 0, stepAt = -9, heldAt = SET + .2;
+  let asMade = made(), madeAt = -9;
   let sway = 0, lean = 0, leanTo = 0, bar = 0, drag: { x: number; at: number; id: number; moved: boolean } | null = null;
 
   /* ---------- where things stand ---------- */
+  /** Where the ring goes when only the words under it have changed their height. */
+  let to: Pick<Cam, 'F' | 'cy' | 'rx'> | null = null;
   function size(): void {
+    const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
     W = page.clientWidth; H = page.clientHeight; wide = W >= 760 && W > H;
     const own = devicePixelRatio || 1; dpr = Math.max(Math.min(own, wide ? 1.5 : 2), Math.min(own, wide ? 2 : 3) * scaleBy);
     const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -112,6 +121,10 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     cam = { ...cam, D, F: unit * D, cx: W / 2, cy: base, rx: wide ? Math.min(3.3, W / unit * .40) : W / unit * .425, rz: wide ? 2.4 : 3.1, tilt: wide ? .25 : .47, small: wide ? .84 : .70,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
       top: top?.() ?? { s: hw / BOX.w, x: 24, y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2 } };
+    to = null;
+    if (was) { to = { F: cam.F, cy: cam.cy, rx: cam.rx }; cam = { ...cam, F: was.F, cy: was.cy, rx: was.rx }; }
+    // Too little room over the words for things to be seen: they are left out.
+    canvas.style.visibility = room < 100 ? 'hidden' : '';
     aim(); dirty = true;
   }
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
@@ -138,17 +151,26 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /* ---------- the picture ---------- */
   function draw(): void {
     if (!S) return;
-    const dark = document.documentElement.dataset.look !== 'light', ink: V3 = dark ? [.949, .949, .937] : [.086, .086, .078], things: Thing[] = [], lines: Line[] = [];
+    const dark = document.documentElement.dataset.look !== 'light', ink: V3 = dark ? [.949, .949, .937] : [.086, .086, .078], things: Thing[] = [], drawn: { P: V3[]; z: number; w: number; a: number; alone: boolean }[] = [];
     for (const it of items) {
       const st = it.state(); if (!st) continue;
+      if (it.real < 1) { st.made *= sm(seg(it.real, .25, 1)); st.line = Math.max(st.line, 1 - sm(seg(it.real, .45, 1))); }
       const d = near(it.i - pos), p = slot(d), o = it.o, k = o.size ?? 1, act = it.play === null ? st.act : st.act * foldOf(it.play), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
       const M = V.mul(V.at(p.x, 0, p.z), V.size(p.k)), R = V.all(V.rz(-(o.lean ?? 0)), V.ry(o.face + p.turn), V.size(it.w * k, it.h * k, it.w * k));
       if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, parts: o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
       if (st.line <= .004) continue;
       const m = V.mul(M, R), leaving = it.start && it.age < .5 && it.fade < 0 ? it.start : null, e = st.morph, sw = Math.sin(e * PI) * .34 * Math.sign(d), up = Math.sin(e * PI) * .30;
       const P = it.line.map(([x, y, z], i): V3 => { const q = (r: number): number => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!, a = leaving?.[i]; return a ? [mix(a[0], q(0), e) + sw, mix(a[1], q(1), e) + up, mix(a[2], q(2), e)] : [q(0), q(1), q(2)]; });
-      lines.push({ ...thread(P), w: Math.max(.9, 1.15 * dpr) * (it.start && it.age < .5 ? mix(2.8, 1, cl(it.age / .4)) : 1), c: ink, a: st.line * (1 - p.fog * .7) });
+      drawn.push({ P, z: p.z, w: Math.max(.9, 1.15 * dpr) * (it.start && it.age < .5 ? mix(2.8, 1, cl(it.age / .4)) : 1), a: st.line * (1 - p.fog * .7), alone: it.real < 1 });
     }
+    // Lines alone hide what is behind them, as the things they stand for do.
+    const shape = (P: V3[]): [number, number][] => P.map(([x, y, z]) => { const m = cam.vp, w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!; return [(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w, (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w]; });
+    const alone = drawn.filter((l) => l.alone).map((l) => ({ l, on: shape(l.P) }));
+    const lines = drawn.flatMap((l): Line[] => {
+      const front = l.alone ? alone.filter((o) => o.l.z > l.z + .01) : [], on = front.length ? shape(l.P) : [], runs: V3[][] = [[]];
+      l.P.forEach((q, i) => { if (front.some((o) => within(on[i]!, o.on))) { if (runs[runs.length - 1]!.length) runs.push([]); } else runs[runs.length - 1]!.push(q); });
+      return runs.filter((run) => run.length > 1).map((run) => ({ ...thread(run), w: l.w, c: ink, a: l.a }));
+    });
     things.sort((a, b) => a.M[14]! - b.M[14]!);
     S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines });
   }
@@ -161,12 +183,16 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   function turnTo(n: number): void { const it = front(n); if (n !== goal && it && it.fade < 0) it.fade = 0; was = pos; goal = n; stepAt = heldAt = T; }
   function tick(dt: number): void {
     const t0 = T; T += dt; clock += dt;
-    lean += (leanTo - lean) * Math.min(1, dt * 4); sway = Math.sin(clock * .42) * .028 + lean * .07; aim();
+    lean += (leanTo - lean) * Math.min(1, dt * 4);
+    if (to) { const k = Math.min(1, dt * 9), n = { F: mix(cam.F, to.F, k), cy: mix(cam.cy, to.cy, k), rx: mix(cam.rx, to.rx, k) }, there = Math.abs(n.cy - to.cy) < .5; cam = { ...cam, ...(there ? to : n) }; if (there) to = null; dirty = true; }
+    sway = Math.sin(clock * .42) * .028 + lean * .07; aim();
     for (const it of items) {
       if (it.age >= 0) it.age += dt * (!live && it.age < 1.2 ? it.pace : 1);
       if (it.fade >= 0) it.fade += dt;
       if (it.play !== null) { it.play += dt / 1.5; if (it.play >= 1) it.play = null; }
       it.t += dt;
+      // The one at the front first, then the others, further and further round.
+      if (T - madeAt > Math.abs(near(it.i - pos)) * .16) it.real = cl(it.real + (asMade ? dt / .9 : -dt / .7));
     }
     if (!live) {
       const k = from ? ease(T / NAME_COMES) : 1;
@@ -223,10 +249,11 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     }
     if (!last) { last = n; canvas.style.opacity = ''; onReady(); }
     const dt = Math.min(.05, (n - last) / 1000); last = n;
+    if (made() !== asMade) { asMade = !asMade; madeAt = T; dirty = true; if (calm) for (const it of items) it.real = asMade ? 1 : 0; }
     if (calm && live) { if (dirty) { draw(); dirty = false; } return; }
     tick(dt);
     // At rest, every other frame is enough.
-    const busy = Boolean(drag) || !live || T - stepAt < 3; odd = !odd;
+    const busy = Boolean(drag) || !live || T - stepAt < 3 || T - madeAt < MADE_S; odd = !odd;
     if (!busy && odd && !dirty) return;
     // Fewer points only where it really cannot keep up.
     if (busy && dt > 0) { slow = slow * .94 + dt * .06; if (++seen > 60 && slow > .042 && scaleBy > .5) { scaleBy *= .8; seen = 0; size(); } }
@@ -237,10 +264,11 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   const lost = (): void => { S = null; canvas.hidden = true; set(); };
   const look = new MutationObserver(() => { dirty = true; });
   look.observe(document.documentElement, { attributeFilter: ['data-look'] });
-  const fits = new ResizeObserver(again); fits.observe(page);
+  const fits = new ResizeObserver(again); fits.observe(page); fits.observe(copy);
   const at: [EventTarget, string, (e: never) => void][] = [[canvas, 'pointerdown', down], [window, 'pointermove', move], [canvas, 'pointerup', drop], [canvas, 'pointercancel', drop], [page, 'keydown', key], [canvas, 'webglcontextlost', lost]];
   for (const [t, k, f] of at) t.addEventListener(k, f as (e: Event) => void);
 
+  for (const it of items) it.real = asMade ? 1 : 0;
   size();
   if (whole || calm || !S) set(); else { if (from) put(from); else mark(0); say(0); }
   raf = requestAnimationFrame(frame);
