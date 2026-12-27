@@ -118,9 +118,9 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
     FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND ${up()}`).bind(id).first<Page & { had: number | null; engine: string | null; state: string | null; made: string | null }>();
   if (!page || !page.lounge && (page.link_gen < 1 || !to)) return 'idle';
   if (page.state === 'ready' && page.had === page.version && page.engine === ENGINE) { const m = JSON.parse(page.made!) as MadeBy; if ((page.lounge ? TONGUES : [to!]).every((t) => m[t])) return 'idle'; }
-  // Taken for this go alone. A new version or a new engine begins its goes again.
+  // Taken for this go alone. A new version or a new engine begins its goes again, with nothing made of it.
   const row = await db.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'making', ?4, '{}', 1, ?5, ?6)
-    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, version = ?2, engine = ?3, next_at = ?5, at = ?6
+    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, made = CASE WHEN version = ?2 AND engine = ?3 THEN made ELSE '{}' END, version = ?2, engine = ?3, next_at = ?5, at = ?6
       WHERE state != 'making' OR next_at <= ?6 RETURNING asked, made, goes`)
     .bind(id, page.version, ENGINE, JSON.stringify(to ? [to] : []), now + HOLD_MS, now).first<{ asked: string; made: string; goes: number }>();
   // Being made: the tongue is written down, and whoever makes it sees it at the end.

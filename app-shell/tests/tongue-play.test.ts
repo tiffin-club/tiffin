@@ -49,6 +49,12 @@ describe('a play in another tongue', () => {
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true, words: { '다시 시작': 'Am:다시 시작' } });
     expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
   });
+  it('waits on while a changed work is being made again, though it was made before', async () => {
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2);
+    // Taken up, and the engine is down: the go is on the new version, and nothing of it is made.
+    w.engine.down = true; await w.make('pg_aaaaaaaaaaaa').catch(() => undefined);
+    expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true });
+  });
   it('is made of a shared link in the tongue it is opened in, and is nobody\'s who has no link', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa'); const k = await w.key('pg_aaaaaaaaaaaa');
     expect((await w.get('/play/pg_aaaaaaaaaaaa?hl=ja')).status).toBe(404);
