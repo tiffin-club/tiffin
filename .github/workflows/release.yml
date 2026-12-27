@@ -293,7 +293,7 @@ jobs:
   # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas. In Playwright's own image, which
   # holds WebKit and its libraries: fetched with apt on the runner, 140 MB came at 20 KB/s some days and spent the job's 20 minutes (12-22).
   # The image is the version pwa-stage's playwright-core is.
-  # It opens the Lounge (?at=, web/src/stand.ts): a browser that has not opened tiffin gets the sign-in at `/`, which the job above looks at.
+  # It opens the Lounge (?at=, web/src/stand.ts): a browser that has not opened tiffin gets the sign-in at `/`, which signed-out looks at.
   iphone-webkit:
     needs: release
     if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'

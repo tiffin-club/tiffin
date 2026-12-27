@@ -10,12 +10,13 @@ html[data-look='light'] body[data-signin], html[data-look='light']:has(> body[da
 .signin > canvas:active { cursor: grabbing; }
 .signin > canvas[hidden] { display: none; }
 .signin-name { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; pointer-events: none; will-change: transform; }
-.signin-copy { position: absolute; left: 24px; right: 24px; bottom: max(32px, calc(env(safe-area-inset-bottom) + 16px)); display: grid; justify-items: center; gap: 28px; text-align: center; pointer-events: none; }
+/* As far in on one side as on the other, so that it stays under the name where only one side of the screen is the phone's (iPhone Duo, or turned). */
+.signin-copy { --side: max(24px, calc(env(safe-area-inset-left) + 8px), calc(env(safe-area-inset-right) + 8px)); position: absolute; left: var(--side); right: var(--side); bottom: max(32px, calc(env(safe-area-inset-bottom) + 16px)); display: grid; justify-items: center; gap: 28px; text-align: center; pointer-events: none; }
 .signin h1 { margin: 0; max-width: 8em; font-size: 40px; line-height: 44px; font-weight: 500; letter-spacing: -.02em; text-wrap: balance; }
 .signin-go { pointer-events: auto; box-sizing: border-box; width: 100%; max-width: 400px; height: 56px; padding: 0 24px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; background: var(--ink); color: var(--floor); font: inherit; font-size: 16px; font-weight: 500; text-decoration: none; cursor: pointer; touch-action: manipulation; transition: transform 160ms cubic-bezier(.22, 1, .36, 1), opacity 160ms cubic-bezier(.22, 1, .36, 1); }
 .signin-go i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; }
 .signin-go:active { transform: scale(.975); }
-.signin-end { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 4px); right: 12px; display: flex; gap: 4px; }
+.signin-end { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 4px); right: max(12px, calc(env(safe-area-inset-right) + 4px)); display: flex; gap: 4px; }
 .signin-end button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: inherit; cursor: pointer; touch-action: manipulation; opacity: .72; transition: transform 160ms cubic-bezier(.22, 1, .36, 1), opacity 160ms cubic-bezier(.22, 1, .36, 1); }
 .signin-end svg { width: 20px; height: 20px; }
 .signin-end button:active { transform: scale(.94); }

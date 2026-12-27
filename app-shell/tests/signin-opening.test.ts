@@ -101,4 +101,8 @@ describe('the sign-in screen', () => {
     expect(css).toMatch(/\.signin-go \{[^}]*height: 56px;/);
     expect(css).toMatch(/\.signin > canvas \{[^}]*touch-action: pan-y;/);
   });
+  it('keeps clear of the sides a phone keeps for itself (iPhone Duo, a phone turned), the name and its line still in the middle', () => {
+    expect(css).toMatch(/\.signin-copy \{ --side: max\(24px, calc\(env\(safe-area-inset-left\) \+ 8px\), calc\(env\(safe-area-inset-right\) \+ 8px\)\);[^}]*left: var\(--side\); right: var\(--side\);/);
+    expect(css).toMatch(/\.signin-end \{[^}]*right: max\(12px, calc\(env\(safe-area-inset-right\) \+ 4px\)\);/);
+  });
 });
