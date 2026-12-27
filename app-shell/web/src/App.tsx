@@ -1284,6 +1284,8 @@ export function App(): JSX.Element {
   /** The work the column beside the stage is about: Focus's, or in the Lounge the one whose rail asked for it, else the one that plays; none on Mine. */
   const about = closed ? undefined : focused ? (commentable ? page : undefined) : tab === 'lounge' ? lounge.find((p) => p.id === (talked ?? stand)) : undefined;
   const beside = Boolean(panel && column && about && curtain === 'closed' && !profile && !maker);
+  // The Lounge's first work carries its own Comments on the card: the header keeps its button for the others.
+  const leadId = endlessMags[0] ? workOf(endlessMags[0]).id : undefined;
   shut.current = () => { if (beside) setColumn(false); return beside; };
   slash.current = () => { if (!about) return false; setColumn('write'); document.querySelector<HTMLInputElement>('.comments input')?.focus(); return true; };
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
@@ -1328,7 +1330,7 @@ export function App(): JSX.Element {
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}

@@ -28,3 +28,14 @@ describe('the bending glass', () => {
     expect(css).toMatch(/\.glass \{[^}]*pointer-events: none/);
   });
 });
+
+describe("the first card as measured against the design", () => {
+  const css = read('../web/src/styles.css');
+  it("stands 8px further under the phone's status bar", () => { expect(css).toContain('.header { top: calc(var(--safe-top) + 8px); height: 0; grid-template-rows: 0; }'); expect(css).toContain('.app { --head: 60px; }'); });
+  it('keeps its picture sharp on a wide screen, with its line set tight and its dots at 20', () => {
+    expect(css).toContain('.work:first-child .slot[data-lead] > .card::before { content: none; }');
+    expect(css).toContain('.work:first-child .work-line { letter-spacing: -.015em; }');
+    expect(read('../web/src/icons.tsx')).toContain('export const LeadMore = (): JSX.Element => <svg width="20" height="20"');
+  });
+  it('has no second Comments button over itself', () => { expect(read('../web/src/App.tsx')).toContain('(beside || about.id !== leadId)'); });
+});

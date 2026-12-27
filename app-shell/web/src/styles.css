@@ -2139,11 +2139,11 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .ln-row .ln-node[data-now] { overflow: visible; box-shadow: 0 0 0 2px var(--accent); }
 
 /* ---- The Lounge's first card and the header over it, as the design draws them (phone 390x844, web 1440x900). ---- */
-.app { --head: 52px; }
+.app { --head: 60px; }
 .feed { padding-top: 12px; }
 /* On a phone what stands at the foot of Mine keeps over the two places. */
 @media (max-width: 599px) { .mgrid, .mshelves { padding-bottom: calc(max(28px, env(safe-area-inset-bottom)) + 64px); } }
-.header { top: var(--safe-top); height: 0; grid-template-rows: 0; }
+.header { top: calc(var(--safe-top) + 8px); height: 0; grid-template-rows: 0; }
 .header > *, .header .mark, .header .end > * { height: 52px; }
 .header .mark img { height: 24px; }
 .header .end { align-items: center; grid-column: 3; }
@@ -2189,6 +2189,10 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .work:first-child .work-say { grid-column: 2; grid-row: 1; margin-bottom: 0; }
   .work:first-child .work-words b { font-size: var(--fs-10); line-height: 57px; }
   .work:first-child .work-more { top: 20px; }
+  .work:first-child .work-line { letter-spacing: -.015em; }
+  /* The first card is a phone's shape here too, so its picture stands sharp (the soft one is for a wide place). */
+  .work:first-child .slot[data-lead] > .card { background-size: cover; }
+  .work:first-child .slot[data-lead] > .card::before { content: none; }
 }
 
 /* Mine lies on its own ground, a step under the Lounge's (the design's bench). */
