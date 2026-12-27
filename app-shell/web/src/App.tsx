@@ -1,7 +1,7 @@
 import type { ReportReason } from './report.js';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { flushSync } from 'react-dom';
-import { onTake, takenNow } from './inplace.js';
+import { onTake, takenNow, versionOf } from './inplace.js';
 import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
 import { usePosture, useViewportHeal } from './viewport.js';
@@ -11,6 +11,7 @@ import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import { shotFor } from './badge.js';
+import { asWritten, playAsWritten, renamed } from './tongue.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -1217,6 +1218,21 @@ export function App(): JSX.Element {
     }
     turner.current?.fresh(id, v, () => { setMine(now); setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f)); void living.again(id); });
   };
+  /**
+   * More's Original language: every work as its maker wrote it, or in this device's tongue again. The one on stage comes in
+   * over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew where they stand.
+   */
+  const turnTongue = (p: PageInfo): void => {
+    setMore(false); setEarlier(null); setStood(null); laid.current = '';
+    playAsWritten(!asWritten());
+    turner.current?.fresh(p.id, versionOf(p) ?? 0);
+    void Promise.all([feed('lounge').catch(() => []), api.lone(p.id, p.key ?? null)]).then(([all, one]) => {
+      if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
+      const now = <P extends PageInfo>(a: P[]): P[] => renamed(a, [...all, ...(one && !one.own ? [one.page] : [])]);
+      if (named.current) named.current = { ...named.current, page: now([named.current.page])[0]! };
+      setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
+    });
+  };
   /** What was last asked of Hermes. Gone on to something else, the person is told when it has come, and a tap leads to it. */
   const [owed, setOwed] = useState<Asked | null>(null), owes = Boolean(owed && !(over && page && (page.id === owed.page.id || copy?.id === owed.page.id)));
   useEffect(() => {
@@ -1452,6 +1468,7 @@ export function App(): JSX.Element {
         onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onBring={says && !withHermes && me?.person ? () => { setMore(false); askOver(null, undefined, false, true); } : undefined} onPast={!onGrid && !withHermes && asks && (asks.held || allOf(asks).length) ? () => { setMore(false); talkOf(); } : undefined} onLine={() => lineUnder(page, pick?.shelf)} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
+      written={!onGrid && on !== 'mine' && (asWritten() || page.tongue) ? { on: asWritten(), onTap: () => turnTongue(page) } : undefined}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
       onHide={on === 'mine' && tab === 'mine' && !(shows && inLounge) ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}

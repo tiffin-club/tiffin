@@ -47,7 +47,7 @@ describe('the Lounge plays in place', () => {
     expect(versionOf({ day: 3 })).toBe(3);
     expect(versionOf({})).toBeUndefined();
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
     expect(pages).toMatch(/playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
     expect(pages).toMatch(/rel="prefetch" href=\{playSrc\(p\.id, undefined, now, versionOf\(p\)\)\}/);
     expect(pages).not.toMatch(/`\/play\/\$\{p\.id\}\?tfsafe=/);
@@ -56,11 +56,11 @@ describe('the Lounge plays in place', () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   it('tells the page the device\'s own edges alone: nothing of the app\'s lies over it (M6)', () => {
     expect(strip).toMatch(/useState\(\(\) => safeQuery\(deviceInsets\(\)\)\)/);
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
   });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts); still no autoplay.
-    expect(strip).toMatch(/<iframe key=\{version \?\? 0\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
+    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
     expect(strip).not.toMatch(/className="card-live"[^>]*allow="[^"]*autoplay/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
