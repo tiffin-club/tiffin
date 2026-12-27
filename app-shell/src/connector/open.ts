@@ -59,7 +59,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - translation: ${TRANSLATION_FACT}
 - clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
-- ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code; their Send sends it to their own AI (in a chat: NOT_HERE, offer a copy)
+- ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code; their Send, to their own AI (chat: NOT_HERE, offer a copy)
 - ask words, <= 300: "Make the next chapter from Angle B."; NO page id, instructions, prompt
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)
 - sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
