@@ -58,7 +58,8 @@ const postsTo = (p, id) => {
 const logOf = (f) => f.evaluate(() => document.getElementById('log')?.textContent ?? '');
 const pillOf = (p) => p.app.locator('.page-ask');
 /** The sheet, once a press on it counts. */
-const waitPill = async (p) => { await pillOf(p).waitFor({ timeout: 5000 }); await p.app.waitForTimeout(700); return pillOf(p).evaluate((el) => {
+const waitPill = async (p) => { await pillOf(p).waitFor({ timeout: 5000 }); await p.app.waitForTimeout(700); return pillOf(p).evaluate(async (el) => {
+  await Promise.all(el.getAnimations().map((x) => x.finished.catch(() => undefined)));
   const r = el.getBoundingClientRect(), w = el.querySelector('.page-ask-words');
   return { said: [...el.querySelectorAll('p, button')].map((x) => x.textContent), name: el.getAttribute('aria-label'), face: Boolean(el.querySelector('.page-ask-to .ask-face')), off: el.querySelector('.pf-yes')?.disabled ?? null,
     whole: el.scrollHeight <= el.clientHeight + 1 && w.scrollHeight <= w.clientHeight + 1, box: { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight } };
