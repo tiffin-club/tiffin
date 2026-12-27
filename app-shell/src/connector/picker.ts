@@ -1,4 +1,4 @@
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, typed } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -35,10 +35,10 @@ const WAS = { card: ['ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', '
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:light dark;--ink:light-dark(#171717,#ededed);--soft:light-dark(#525252,#a1a1a6);--line:light-dark(rgba(23,23,23,.1),rgba(237,237,237,.1));--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light dark;--ink:light-dark(#161614,#f2f2ef);--soft:light-dark(#565651,#b0b0ab);--line:light-dark(rgba(22,22,20,.12),rgba(255,255,255,.14));--ease:cubic-bezier(.22,1,.36,1)}
 html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;background:transparent;color:var(--ink);font:14px/20px -apple-system,system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;background:transparent;color:var(--ink);font:14px/20px Pretendard,-apple-system,system-ui,sans-serif;overflow:hidden}
 #row{display:flex;gap:12px;margin:0;padding:4px;list-style:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;touch-action:pan-x pan-y}
 #row::-webkit-scrollbar{display:none}
 li{position:relative;flex:0 0 156px;min-width:0;scroll-snap-align:start;scroll-margin:4px;transition:opacity .16s var(--ease)}
@@ -47,13 +47,13 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
 .play{display:block;width:100%;text-align:left;border-radius:12px}
 .cover{display:block;width:156px;height:208px;border-radius:12px;object-fit:cover;object-position:top;border:1px solid var(--line);background-clip:padding-box}
-.new{display:grid;place-items:center;background:var(--ink);color:light-dark(#fafafa,#141415);font-size:28px;font-weight:500}
+.new{display:grid;place-items:center;background:var(--ink);color:light-dark(#f6f6f4,#111112);font-size:28px;font-weight:500}
 .name,.maker{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name{margin-top:8px;font-weight:500}
 .maker{font-size:12px;line-height:16px;color:var(--soft);min-height:16px}
 .pick{position:absolute;top:160px;right:4px;width:44px;height:44px;display:grid;place-items:center}
-.pick span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#0f0f10;color:#ededed;border:1px solid rgba(237,237,237,.16);transition:background-color .16s var(--ease),color .16s var(--ease)}
-.pick:hover span,.pick[aria-pressed=true] span{background:#ededed;color:#0f0f10}
+.pick span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#111112;color:#f2f2ef;border:1px solid rgba(237,237,237,.16);transition:background-color .16s var(--ease),color .16s var(--ease)}
+.pick:hover span,.pick[aria-pressed=true] span{background:#f2f2ef;color:#111112}
 svg{display:block;width:16px;height:16px}
 #row[data-picked] li:not([data-on]){opacity:.4}
 /* What a work stands on: the cover gives the room it comes out in, so the names stay on one line. */
@@ -64,19 +64,19 @@ li[data-pile] .play .name{margin-top:calc(var(--pile) + 8px)}
 li[data-pile] .pick{top:calc(160px - var(--pile))}
 .under{position:absolute;top:calc(208px - var(--pile));left:0;right:0;height:44px}
 .deck{position:absolute;z-index:-1;top:0;left:0;right:0;height:calc(208px - var(--pile));pointer-events:none}
-.deck i{position:absolute;left:calc(var(--k)*8px);right:calc(var(--k)*8px);bottom:calc(var(--k)*-12px);height:48px;border-radius:0 0 12px 12px;background:center/cover;box-shadow:0 0 0 1px light-dark(#fafafa,#141415);filter:brightness(calc(1 - var(--k)*.16));transition:transform .16s var(--ease)}
+.deck i{position:absolute;left:calc(var(--k)*8px);right:calc(var(--k)*8px);bottom:calc(var(--k)*-12px);height:48px;border-radius:0 0 12px 12px;background:center/cover;box-shadow:0 0 0 1px light-dark(#f6f6f4,#111112);filter:brightness(calc(1 - var(--k)*.16));transition:transform .16s var(--ease)}
 .under:active+.deck i,.under:hover+.deck i{transform:translateY(calc(var(--k)*4px))}
 /* A work playing: it fills what is over its bar, and the covers go small under it. */
 html[data-playing],html[data-playing] body{height:var(--tall,640px)}
 html[data-playing][data-mode=fullscreen],html[data-playing][data-mode=fullscreen] body{height:100%}
 html[data-playing] body{display:grid;grid-template:minmax(0,1fr) 52px 88px/minmax(0,1fr);padding:var(--top,0px) var(--right,0px) var(--bottom,0px) var(--left,0px)}
-#stage{position:relative;overflow:hidden;border-radius:14px;background:#0f0f10}
+#stage{position:relative;overflow:hidden;border-radius:14px;background:#111112}
 html[data-mode=fullscreen] #stage{border-radius:0}
 #stage>*{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 #still{object-fit:cover;object-position:top}
 #stage iframe{opacity:0;transition:opacity .3s var(--ease)}
 #stage iframe.on{opacity:1}
-#stage #out{inset:auto 16px 16px;width:auto;height:44px;padding:0 16px;border-radius:10px;background:#ededed;color:#0f0f10;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage #out{inset:auto 16px 16px;width:auto;height:44px;padding:0 16px;border-radius:10px;background:#f2f2ef;color:#111112;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stage iframe.on~#out{inset:16px 16px auto}
 #stage #out[data-said]{height:auto;min-height:44px;padding:12px 16px;white-space:normal;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;cursor:text}
 #bar{display:flex;align-items:center;padding:0 4px 0 12px}
@@ -310,7 +310,7 @@ export function pickers(origin: string): { uri: string; mimeType: string; text: 
   const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
   const meta = { 'openai/widgetDescription': 'Works from the Lounge, for the person to play or pick.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
-    ...[PICK_CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: PICKER, _meta: meta })),
-    ...[PICK_APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: 'text/html;profile=mcp-app', text: PICKER, _meta: { ui } })),
+    ...[PICK_CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: typed(PICKER, origin), _meta: meta })),
+    ...[PICK_APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: 'text/html;profile=mcp-app', text: typed(PICKER, origin), _meta: { ui } })),
   ];
 }

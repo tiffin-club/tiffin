@@ -118,8 +118,9 @@ const differ = async (p, a, b) => p.evaluate(async ([a, b, fn, tol]) => {
 
 /** The scale a part holds while pressed, and how long it takes back. */
 async function pressed(p, sel) {
-  const el = p.locator(sel).first();
+  const el = p.locator(sel).locator('visible=true').first();
   if (!(await el.count())) return null;
+  await el.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   const b = await el.boundingBox();
   await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(700);
   const at = await el.evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return { x: +m.a.toFixed(3), y: +m.d.toFixed(3), back: getComputedStyle(e).transitionDuration.split(',')[0] }; });

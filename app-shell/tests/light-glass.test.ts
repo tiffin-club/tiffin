@@ -17,16 +17,20 @@ const alphas = (fill: string): number[] => [...fill.matchAll(/rgba\(255, 255, 25
 const from = css.indexOf(':root {\n  --glass-fill'), dark = css.slice(from, css.indexOf('}', from)), light = block(':root[data-light-page]');
 
 describe('the app’s glass is one material that takes the page’s light', () => {
-  for (const sel of ['.tabs', '.focus-exit i']) {
+  it('.tabs, over tiffin\'s own ground, is one flat glass of the look: a hairline all round and one faint shadow, no lit double rim', () => {
+    expect(block('.tabs')).toMatch(/background: var\(--lg-fill\); box-shadow: var\(--lg-edge\); -webkit-backdrop-filter: var\(--lg-filter\); backdrop-filter: var\(--lg-filter\)/);
+    for (const edge of css.match(/--lg-edge: [^;]*/g)!) expect(edge).toMatch(/^--lg-edge: inset 0 0 0 \.75px rgb\(255 255 255 \/ \.\d+\), 0 1px 10px rgb\(0 0 0 \/ \.\d+\)$/);
+  });
+  for (const sel of ['.focus-exit i']) {
     it(`${sel.trim()} wears it, with the -webkit- blur iOS needs`, () => {
       const r = block(sel);
       expect(r).toMatch(/background: var\(--glass-fill\); box-shadow: var\(--glass-edge\); -webkit-backdrop-filter: var\(--glass-filter\); backdrop-filter: var\(--glass-filter\)/);
     });
   }
-  it('the thumb slides under the place they are on, by transform alone, and stands still where less motion is asked', () => {
-    expect(block('.tabs .thumb')).toMatch(/transition: transform 420ms var\(--spring\), opacity 200ms var\(--ease\)/);
-    expect(css).toContain(".tabs[data-tab='mine'] .thumb, .tabs[data-living][data-tab='lounge'] .thumb { transform: translateX(var(--seg)); }");
-    expect(css).toContain('@media (prefers-reduced-motion: reduce) { .tabs .thumb, .tabs button { transition: none; } }');
+  it('the thumb stretches to the place they are on, its leading edge first, nothing laid out anew, and stands still where less motion is asked', () => {
+    expect(block('.tabs .thumb')).toMatch(/clip-path: inset\(0 var\(--tr\) 0 var\(--tl\) round var\(--r-full\)\); transition: --tl 500ms var\(--jump\), --tr 260ms var\(--ease\)/);
+    expect(css).toContain(".tabs[data-tab='mine'], .tabs[data-living][data-tab='lounge'] { --i: 1; }");
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { .tabs .thumb { transition: none !important; } }');
     expect(readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8')).toContain('<i className="thumb" aria-hidden="true" />');
   });
   it('no control paints a glass of its own over it on a light page', () => {

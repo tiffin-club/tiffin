@@ -16,7 +16,7 @@ export const PARTS = [
   { step: 5, scene: 'lounge', name: 'name of a work', mock: '.roll .nm', app: '.work-name, .card-name', only: ['box', 'type', 'color'] },
   // Settings: its ground, its group title, its row and its one-of-three.
   { step: 2, scene: 'me', name: 'settings: ground', mock: '.dev', app: '.pf', only: ['ground'] },
-  { step: 2, scene: 'me', name: 'settings: group title', mock: '.set h3', app: '.pf-label', only: ['type', 'color'] },
+  { step: 2, scene: 'me', name: 'settings: group title', mock: '.set h3', app: '.pf-sec h2', only: ['type', 'color'] },
   { step: 2, scene: 'me-look', name: 'one of three: track', mock: '.seg', app: '.pf-seg', only: ['ground', 'radius'] },
   { step: 2, scene: 'me-look', name: 'one of three: chosen', mock: '.seg button[aria-pressed="true"]', app: '.pf-seg button[aria-checked="true"], .pf-seg button[aria-selected="true"]', only: ['ground', 'radius', 'type', 'color'] },
   { step: 2, scene: 'me-look', name: 'one of three: other', mock: '.seg button[aria-pressed="false"]', app: '.pf-seg button[aria-checked="false"], .pf-seg button[aria-selected="false"]', only: ['type', 'color'] },

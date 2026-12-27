@@ -1,6 +1,6 @@
 import { away } from '../play/away.js';
 import { chatLine, withFloorCsp } from './play.js';
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, typed } from './view.js';
 import { footOf, onFoot, type Chat, type Foot } from './foot.js';
 import { asItWas, keepMine, loungeWord, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
@@ -51,16 +51,16 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:light dark;--ink:light-dark(#171717,#ededed);--soft:light-dark(#525252,#a1a1a6);--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light dark;--ink:light-dark(#161614,#f2f2ef);--soft:light-dark(#565651,#b0b0ab);--ease:cubic-bezier(.22,1,.36,1)}
 html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:var(--tall,1px);background:transparent;color:var(--ink);font:14px/20px -apple-system,system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:var(--tall,1px);background:transparent;color:var(--ink);font:14px/20px Pretendard,-apple-system,system-ui,sans-serif;overflow:hidden}
 html[data-mode=fullscreen],html[data-mode=fullscreen] body,html[data-fill],html[data-fill] body{height:100%}
 body{display:grid;grid-template:minmax(0,1fr) 52px/minmax(0,1fr);padding:var(--top,0px) var(--right,0px) var(--bottom,0px) var(--left,0px)}
 button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
-#stage{position:relative;overflow:hidden;border-radius:14px;background:#0f0f10;color:#ededed}
+#stage{position:relative;overflow:hidden;border-radius:14px;background:#111112;color:#f2f2ef}
 html[data-mode=fullscreen] #stage{border-radius:0}
 #stage>*{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 #stage iframe{opacity:0;transition:opacity .3s var(--ease)}
@@ -238,8 +238,8 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
   const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
   const meta = { 'openai/widgetDescription': 'The page itself, playing in the message for the person who made it.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
-    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: CARD, _meta: meta })),
-    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text: CARD, _meta: { ui } })),
+    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: typed(CARD, origin), _meta: meta })),
+    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text: typed(CARD, origin), _meta: { ui } })),
   ];
 }
 

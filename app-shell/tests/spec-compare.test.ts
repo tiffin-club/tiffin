@@ -20,7 +20,11 @@ describe('the side-by-side check of the screens tells a planted error', () => {
     expect(rgba('color(srgb 1 0 0 / 0.5)')).toEqual([255, 0, 0, 0.5]);
     expect(judge(part, { ...part, ground: 'rgba(255, 255, 255, 0.15)' })).toHaveLength(1);
   });
-  it('takes a corner rounder than the part for the part\'s own half height', () => expect(judge(part, { ...part, radius: 28 })).toEqual([]));
+  it('takes a corner rounder than the part for the part\'s own half height', () => {
+    expect(judge(part, { ...part, radius: 28 })).toEqual([]);
+    expect(judge(part, { ...part, h: 36, radius: 999 }, ['radius'])).toEqual([]);
+    expect(judge(part, { ...part, radius: 16 })).toHaveLength(1);
+  });
   it('counts a missing part and an extra one', () => {
     expect(judge(part, null)[0]).toContain('missing');
     expect(judge(null, part)[0]).toContain('extra');

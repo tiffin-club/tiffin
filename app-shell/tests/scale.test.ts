@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-/* The app's styles draw from one scale (styles.css :root): seven sizes of type, four corners, space in steps of 4 px. */
+/* The app's styles draw from one scale (styles.css :root): eight sizes of type, four corners, space in steps of 4 px. */
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim(), body: m[2]! }));
 /** A figure drawn in CSS (the small maps of Agents and of a work's line, tiffin's umbrella, a grip, a meter's bars) measures itself. */
@@ -10,8 +10,8 @@ const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filte
   .flatMap((r) => [...r.body.matchAll(prop)].map((m) => m[1]!.trim()).filter(bad).map((v) => `${r.sel}: ${v}`));
 
 describe('the scale', () => {
-  it('has seven sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
-    expect(new Set(css.match(/--fs-\d(?=:)/g)).size).toBe(7);
+  it('has eight sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
+    expect(new Set(css.match(/--fs-\d(?=:)/g)).size).toBe(8);
     expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d\)$/.test(v) && !/^clamp\(.*cqi/.test(v))).toEqual([]);
   });
   it('takes its size from the scale in a `font:` written whole, too', () => {

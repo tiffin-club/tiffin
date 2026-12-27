@@ -34,7 +34,8 @@ export function judge(mock, app, only = ['box', 'type', 'color', 'ground', 'radi
   }
   if (only.includes('color') && !sameColor(mock.color, app.color)) say('color', mock.color, app.color);
   if (only.includes('ground') && !sameColor(mock.ground, app.ground)) say('ground', mock.ground, app.ground);
-  if (only.includes('radius') && Math.abs(Math.min(mock.radius, mock.h / 2) - Math.min(app.radius, app.h / 2)) > TOL.px) say('radius', mock.radius, app.radius);
+  // Both round to the end is the same shape, whatever their heights.
+  if (only.includes('radius') && !(mock.radius >= mock.h / 2 && app.radius >= app.h / 2) && Math.abs(Math.min(mock.radius, mock.h / 2) - Math.min(app.radius, app.h / 2)) > TOL.px) say('radius', mock.radius, app.radius);
   return wrong;
 }
 

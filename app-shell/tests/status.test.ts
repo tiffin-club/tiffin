@@ -69,7 +69,7 @@ describe('the card in a chat app keeps its own colour, whatever plays', () => {
   const card = readFileSync(new URL('../src/connector/card.ts', import.meta.url), 'utf8'), view = readFileSync(new URL('../src/connector/view.ts', import.meta.url), 'utf8');
   it('stands on nothing of its own, on a stage of one colour, and asks a work for none', () => {
     expect(card).toMatch(/html,body\{[^}]*background:transparent/);
-    expect(card).toMatch(/#stage\{[^}]*background:#0f0f10/);
+    expect(card).toMatch(/#stage\{[^}]*background:#111112/);
     for (const src of [card, view]) { expect(src).not.toMatch(/style\.background/); expect(src).not.toMatch(/['"]tone['"]/); }
   });
 });
@@ -272,18 +272,18 @@ describe('the top controls hang from the inset itself', () => {
 });
 
 /*
- * The band in the light look: index.html's own style for the opening screen paints html and body #f2f2f7 there, before the
+ * The band in the light look: index.html's own style for the opening screen paints html and body #f6f6f4 there, before the
  * app's CSS is in. With a higher specificity than the app's `html, body` it kept the talk's card from the band under an open
  * curtain; it must give way to the app's rules.
  */
 describe('the opening\u2019s light ground gives way to the app\u2019s', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   it('lets the opening’s light ground for html and body lose to the app’s rule', () => {
-    expect(html).toMatch(/:where\(html\[data-look='light'\], html\[data-look='light'\] body\) \{ background: #f2f2f7; \}/);
+    expect(html).toMatch(/:where\(html\[data-look='light'\], html\[data-look='light'\] body\) \{ background: #f6f6f4; \}/);
     expect(html).not.toMatch(/^\s*html\[data-look='light'\], html\[data-look='light'\] body/m);
   });
   it('keeps the opening’s own light ground', () => {
-    expect(html).toMatch(/html\[data-look='light'\] #opening \{ background: #f2f2f7; \}/);
+    expect(html).toMatch(/html\[data-look='light'\] #opening \{ background: #f6f6f4; \}/);
   });
 });
 
