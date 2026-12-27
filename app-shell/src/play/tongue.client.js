@@ -20,7 +20,7 @@ import { filled, keyOf } from '../tongue/key.ts';
   const PLACE = /\{\d+\}/g, NBSP = '\u00a0', MOST = 4000, CELLS = 120, WEEK = 7, STEP = 5;
   /** By node: what the page wrote and what stands there for it. And by element, for text the page adds to. */
   const was = new WeakMap(), last = new WeakMap(), tries = new WeakMap();
-  let words = new Map(), found = new Map(), order = null, bare = null;
+  let words = new Map(), found = new Map(), order = null, bare = null, runs = new WeakMap();
 
   const letters = (s) => [...s.trim()];
   const close = (s) => s.replace(/\s+/g, '');
@@ -58,6 +58,12 @@ import { filled, keyOf } from '../tongue/key.ts';
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
   function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
 
+  /** What is known, by its letters without a space between them. */
+  function lines() {
+    if (!bare) { bare = new Map(); for (const [k, w] of words) if (!k.includes('{')) bare.set(close(k), w); }
+    return bare;
+  }
+
   /**
    * A line set one letter to an element, to move each by itself. The letters say nothing alone, so the line is looked up
    * whole, and its translation shared out over the same elements: a word to each, or, where each letter has its own place, as many letters to each.
@@ -75,8 +81,7 @@ import { filled, keyOf } from '../tongue/key.ts';
         if (one) cells.push(c); else if (c.data.includes(NBSP)) gaps.push(c);
       }
       if (cells.length < 2) continue;
-      if (!bare) { bare = new Map(); for (const [k, w] of words) if (!k.includes('{')) bare.set(close(k), w); }
-      const w = bare.get(close(cells.map(written).join('')));
+      const w = lines().get(close(cells.map(written).join('')));
       if (!w) continue;
       const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
       const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
@@ -90,6 +95,47 @@ import { filled, keyOf } from '../tongue/key.ts';
       return true;
     }
     return false;
+  }
+
+  /**
+   * Lines set one letter to an element, all of them in one place, each letter put where it goes by the page. They are told
+   * apart by the lines that are known, where those are nearly all of it. A letter's place is as wide as the letter was, so
+   * what comes in it is set smaller; a line that would be too small for that stays as the page wrote it.
+   */
+  function inRun(n) {
+    const row = n.parentElement.parentElement;
+    let run = runs.get(row);
+    if (run && run.has(n)) return run.get(n);
+    if (row.children.length <= WEEK || !/absolute|fixed/.test(getComputedStyle(n.parentElement).position)) return false;
+    const every = [...row.children].map((e) => e.firstChild).filter((c) => c && c.nodeType === 3 && !c.nextSibling), cells = every.filter((c) => letters(written(c)).length === 1);
+    const all = cells.map((c) => close(written(c))), text = all.join(''), long = [...new Set([...lines().keys()].map((k) => k.length))].filter((l) => l > 1).sort((a, b) => b - a), sets = [];
+    runs.set(row, (run = new Map(cells.map((c) => [c, false]))));
+    if (text.length !== cells.length || cells.length > MOST) return false;
+    let known = 0;
+    for (let i = 0; i < text.length; ) {
+      const l = long.find((l) => i + l <= text.length && lines().has(text.slice(i, i + l)));
+      if (l) { sets.push([i, l]); known += l; }
+      i += l || 1;
+    }
+    if (known < text.length * 0.7) return false;
+    const ink = document.createElement('canvas').getContext('2d'), css = getComputedStyle(n.parentElement), wide = (t) => ink.measureText(t).width;
+    ink.font = `${css.fontWeight} 100px ${css.fontFamily}`;
+    // How high its small letters are to its size: what it is set smaller by, under whatever size the page gives it.
+    const high = ink.measureText('x').actualBoundingBoxAscent / 100 || 0.5;
+    for (const [i, l] of sets) {
+      // The spaces the page left in it too: the words are other ones.
+      const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c).replace(/ /g, NBSP))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
+      if (!(small >= 0.45)) continue;
+      const mine = own.map(() => '');
+      let k = 0, end = rooms[0], at = 0;
+      for (const c of w) {
+        const to = at + wide(c) * room / wide(w);
+        while (k < own.length - 1 && (at + to) / 2 > end) end += rooms[++k];
+        mine[k] += c; at = to;
+      }
+      own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
+    }
+    return run.get(n);
   }
 
   /** One of many letters side by side whose line is not known: put into another tongue one by one they would say nothing. */
@@ -106,7 +152,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     const alone = p.childNodes.length === 1, before = alone ? last.get(p) : undefined;
     // The page read its own text back, and wrote it again with more after it.
     if (before && before.says !== before.was && t !== before.was && t.startsWith(before.says)) t = before.was + t.slice(before.says.length);
-    if (letters(t).length === 1 && p.parentElement && (lettered(n) || spelt(p))) return;
+    if (letters(t).length === 1 && p.parentElement && (lettered(n) || inRun(n) || spelt(p))) return;
     let out = said(t);
     if (out === null) out = typed(t, before);
     if (out !== null && p.closest(OWN)) out = null;
@@ -271,7 +317,7 @@ import { filled, keyOf } from '../tongue/key.ts';
 
   function take(more) {
     words = new Map(Object.entries(more).filter(([, w]) => typeof w === 'string' && w));
-    found = new Map(); order = bare = null;
+    found = new Map(); order = bare = null; runs = new WeakMap();
     if (!words.size) return;
     document.documentElement.lang = to;
     try {

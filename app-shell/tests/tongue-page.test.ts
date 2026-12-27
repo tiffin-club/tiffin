@@ -86,6 +86,16 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played(cells('뚜껑고분오름신호') + cells('월화'), TEXT, { words })).toBe('뚜껑고분오름신호\nMo Di');
     expect(await played('<p><b>3,000</b><i>원</i></p>', TEXT, { words })).toBe('3,000 Won');
   });
+  it('finds the lines in letters that all stand in one place, each set where the page put it, small enough for its place', async () => {
+    const LINES = ['뚜껑', '빗방울이 앉았다', '오름', '안개가 먼저 넘어가는', '고분', '풀을 덮고 누운'], words = { '빗방울이 앉았다': 'A raindrop', 오름: 'Oreum', '안개가 먼저 넘어가는': 'Fog crosses first', 고분: 'The burial mound of a king', '풀을 덮고 누운': 'Under the grass' };
+    const BUILD = `<div id="w"></div><script>${JSON.stringify(LINES)}.forEach((s,i)=>[...s].forEach((ch,j)=>{const e=document.createElement('span');e.textContent=ch;e.dataset.l=i;e.style.cssText='position:absolute;white-space:pre;font-size:20px;top:'+i*30+'px;left:'+j*20+'px';w.append(e)}))</script>`;
+    const [texts, small] = JSON.parse(await played(BUILD, 'JSON.stringify([[0,1,2,3,4,5].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].map((e)=>e.textContent).join("").replace(/\\s+/g,"")),[0,1,5].map((i)=>getComputedStyle(document.querySelector(`[data-l="${i}"]`)).fontSizeAdjust)])', { words }) as string);
+    // One not known, and one too long for its letters' places, stay as the page wrote them.
+    expect(texts).toEqual(['뚜껑', 'Araindrop', 'Oreum', 'Fogcrossesfirst', '고분', 'Underthegrass']);
+    expect(small[0]).toBe('none'); expect(Number(small[2])).toBeGreaterThan(0.2); expect(Number(small[2])).toBeLessThan(0.55);
+    // Letters that are no lines are not read as if they were.
+    expect(await played(`<div>${[...'가나오름다라마바사아자차카타'].map((c) => `<b>${c}</b>`).join('')}</div>`, TEXT, { words })).toBe('가나오름다라마바사아자차카타');
+  });
   it('is text and never markup', async () => {
     expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
   });
