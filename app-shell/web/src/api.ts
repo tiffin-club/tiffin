@@ -40,11 +40,13 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
   return ((await r.json()) as { pages: PageInfo[] }).pages.map((p) => (p.goes === undefined ? p : { ...p, goes: now + p.goes }));
 }
 
+export interface Asking { email: string; state: 'asked' | 'approved' | 'rejected' | null }
 export interface Me {
   /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean;
   person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
   /** A new account with no agent yet: it brings one before it goes on (OneAgent.tsx). */ needsAgent?: boolean;
   joining: { name: string; email: string } | null;
+  /** Known to Google and not let in yet: whose account it is, and how their ask stands (null: not asked). */ asking?: Asking;
   age: 'ok' | 'no' | null;
   google: boolean;
   test: boolean;
@@ -195,6 +197,7 @@ export const api = {
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
+  askIn: () => post<{ asking?: Asking; error?: string }>('/api/invite'),
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
