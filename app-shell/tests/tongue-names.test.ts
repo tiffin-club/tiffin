@@ -4,6 +4,8 @@ import { pages } from '../src/page/bundle.js';
 import { feed } from '../src/page/feed.js';
 import { linkKey } from '../src/page/link.js';
 import { found } from '../web/src/find.js';
+import { CALLS_A_DAY } from '../src/tongue/keep.js';
+import { ENGINE } from '../src/tongue/translate.js';
 import { linkedOf } from '../web/src/reach.js';
 import { world, put } from './tongue-world.js';
 
@@ -33,6 +35,15 @@ describe('a work\'s name', () => {
     expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: '해녀의 한 숨' }]);
     await w.make(ID); w.version(ID, 2);
     expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: '해녀의 한 숨' }]);
+  });
+  it('stands as it was made while a new engine makes it again', async () => {
+    const w = await open(); w.page(ID, { lounge: true }); await w.make(ID);
+    w.raw.prepare("UPDATE page_words SET engine = 'before'").run();
+    for (const [k, v] of w.kept) if (k.startsWith('tongues/')) w.kept.set(k, v.replace(`"engine":"${ENGINE}"`, '"engine":"before"'));
+    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('words', '2026-12-27', ?) ON CONFLICT(key, day) DO UPDATE SET n = excluded.n").run(CALLS_A_DAY);
+    expect(await w.make(ID)).toBe('later');
+    expect([w.row(ID)!.engine, w.row(ID)!.state]).toEqual([ENGINE, 'waiting']);
+    expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: put('Ja', '해녀의 한 숨'), written: '해녀의 한 숨' }]);
   });
   it('is as its maker gave it in Mine', async () => {
     const w = await open(); w.page(ID, { lounge: true }); await w.make(ID);
