@@ -1,0 +1,34 @@
+# Temporary: the ask sheet in a real browser, before and after, with its screens in the log. Never merged.
+name: ask-shots
+on:
+  push:
+    branches: [tmp/tiffin-ask-shots]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { is: before, ref: d4f68a2528e90d16da39169951029e8595f19293 }
+          - { is: after, ref: feat/tiffin-ask-bridge }
+    defaults:
+      run:
+        working-directory: app-shell
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app-shell/package-lock.json }
+      - run: npm ci
+      - run: |
+          npm i --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run build
+          sed -i 's/hasTouch: true }/hasTouch: true, deviceScaleFactor: 2 }/; s/viewport: { width: 1440, height: 900 } }/viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 }/' tests/two.mjs
+          sed -i "s/hasTouch: true, colorScheme/hasTouch: true, deviceScaleFactor: 2, colorScheme/; s/^const A = 'Angle A.*/const A = 'Make the next chapter from Angle A.';/; s/^const B = \"Angle B.*/const B = 'Make the next chapter from Angle B.';/; s/type: 'png'//; s/\${name}\.png/\${name}.jpg/; s/pillB.text.includes('Angle A ·')/pillB.text.includes(A)/" tests/page-ask.e2e.mjs
+          mkdir -p /tmp/shots && (SHOTS=/tmp/shots node tests/page-ask.e2e.mjs; echo "e2e exit $?" ) 2>&1 | tee /tmp/run.txt
+      - if: always()
+        run: for f in /tmp/shots/*.jpg; do echo "@@BEGIN $(basename $f)"; base64 -w 3000 "$f"; echo "@@END"; done
