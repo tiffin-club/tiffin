@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiFor, aisOf, calledIn, fixesOf, handAt, lookSays, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
+import { aiFor, aisOf, calledIn, fixesOf, handAt, lookSays, matesOf, offers, passTo, pinsOf, turnOf, wayOf, type Ai, type App } from '../web/src/ais.js';
 import { AXIS } from '../src/make/devices.js';
 import { ADVICE } from '../src/page/checks.js';
 import { QUIET_MS, TOLD_MS, type Ask, type AsksOn, type Kept } from '../web/src/asking.js';
@@ -36,6 +36,24 @@ describe('who is at the foot of the work', () => {
     expect(of('@Claude warmer')).toEqual({ ais: ['Claude'], rest: 'warmer', sure: true }); expect(of('Snow, @Claude Code by the sea')).toEqual({ ais: ['Claude Code'], rest: 'Snow, by the sea', sure: true });
     // Nobody of theirs: only what they wrote.
     for (const t of ['Warmer', 'ana@chat', '@nobody', 'at @ noon', '@ ']) expect(of(t)).toBeNull(); expect(calledIn('@', [])).toBeNull();
+  });
+});
+
+/* Owner 12-26: a workshop for the AIs one has, each brought to the work and given its part. A mark with a ring said nothing of whom one speaks to. */
+describe('the workshop: each of them by name, with what it is at', () => {
+  const mates = (x: Partial<AsksOn> = {}, now = T + 1000) => matesOf(aisOf(APPS, on(x), now), APPS, on(x), now), of = (name: string, x: Partial<AsksOn>, now?: number) => { const m = mates(x, now).find((a) => a.name === name)!; return [m.is, m.says, m.part]; };
+  it('says in words what a mark had to be learned for: who listens now, and when each of the others was last here', () => {
+    expect(mates({}, T).map((m) => [m.name, m.is, m.says])).toEqual([['ChatGPT', 'hears', 'Listening'], ['Aside', 'away', expect.stringMatching(/^Here .+/)], ['Claude Code', 'away', expect.stringMatching(/^Here .+/)], ['Claude', 'away', expect.stringMatching(/^Here .+/)]]);
+    expect(matesOf([{ name: 'New', hears: false }], [], null, T)[0]).toMatchObject({ is: 'away', says: 'Connected' });
+  });
+  it('and shows each its own part of this work, for as long as that is so', () => {
+    const two = { mine: [ask({ id: 'a', words: 'Warmer light', state: 'taken', app: 'Claude', taken: T, heard: T }), ask({ id: 'b', words: 'A shorter title', for: 'ChatGPT' })] };
+    expect(of('Claude', two)).toEqual(['on', 'On it', 'Warmer light']); expect(of('ChatGPT', two)).toEqual(['asked', 'Sent', 'A shorter title']);
+    expect(mates(two).slice(0, 2).map((m) => m.name)).toEqual(['Claude', 'ChatGPT']);
+    // What was said to one that hears nothing by itself is with it once they open it there; one that went quiet is not said to be on it.
+    expect(of('Aside', { mine: [ask({ for: 'Aside' })] })).toEqual(['unsent', 'Open it to start', 'Warmer']);
+    expect(of('Claude', two, T + QUIET_MS + 1000)[0]).toBe('away');
+    expect(of('Aside', { held: { change: 'c', app: 'Aside', before: 1, ready: true } })).toEqual(['came', 'Changed it', undefined]);
   });
 });
 

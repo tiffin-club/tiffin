@@ -1,4 +1,5 @@
 import { AGENT_LINKS } from './agents.js';
+import { ago } from './living.js';
 import { nameOf } from './madeby.js';
 import { allOf, handTo, isOpen, nowOf, standOf, TOLD_MS, toHand, type Ask, type AsksOn, type Kept, type Look, type Noticed } from './asking.js';
 
@@ -20,6 +21,20 @@ export function aisOf(apps: readonly App[], on: AsksOn | null, now = Date.now())
   return apps.filter((x) => x.live && !/^google$/i.test(x.name.trim()) && (!x.may || x.may.some((s) => s === 'pages:create' || s === 'pages:edit')))
     .map((x): Ai => { const h = has(x.name), n = noticed(x.name); return { name: x.name, hears: x.hears === 'on', ...(h ? { has: h } : {}), ...(n ? { noticed: n } : {}) }; }).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 }
+
+/** One of them in the list they are chosen from (Door.tsx): what it is at, said in words, and its part of this work. */
+export interface Mate extends Ai { is: 'on' | 'asked' | 'came' | 'unsent' | 'hears' | 'away'; says: string; /** What was said to it that is not over. */ part?: string }
+const MATE_SAYS = { on: 'On it', asked: 'Sent', came: 'Changed it', unsent: 'Open it to start', hears: 'Listening' } as const;
+/** Those with a part in this work first, then those that listen, then the one that was here last. */
+export function matesOf(ais: readonly Ai[], apps: readonly App[], on: AsksOn | null, now = Date.now()): Mate[] {
+  const at = (name: string): number => apps.find((x) => x.name === name)?.at ?? 0;
+  return ais.map((a): Mate => {
+    const its = on?.mine.find((k) => isOpen(k) && (k.app ?? k.told?.app ?? k.for) === a.name && !(k.state === 'taken' && !a.has));
+    const is = a.has ?? (its ? 'unsent' : on?.held?.app === a.name ? 'came' : a.hears ? 'hears' : 'away'), seen = at(a.name), since = ago(seen, now);
+    return { ...a, is, says: is !== 'away' ? MATE_SAYS[is] : !seen ? 'Connected' : since === 'now' ? 'Here just now' : `Here ${since} ago`, ...(its ? { part: its.words } : {}) };
+  }).sort((a, b) => rankOf(a) - rankOf(b) || Number(b.hears) - Number(a.hears) || at(b.name) - at(a.name));
+}
+const PARTS = ['came', 'on', 'asked', 'unsent'], rankOf = (m: Mate): number => (PARTS.includes(m.is) ? PARTS.indexOf(m.is) : PARTS.length);
 
 /** Whom what they say next goes to, before they choose: the AI the page is in the hands of; where it has none that is here, the one that called last. */
 export function aiFor(ais: readonly Ai[], apps: readonly App[], on: AsksOn | null): string | null {

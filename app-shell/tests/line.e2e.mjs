@@ -73,7 +73,7 @@ try {
     await view.getByRole('button', { name: 'Copy this version for an agent' }).click(); await view.getByRole('button', { name: 'Copied' }).waitFor({ timeout: 4000 });
     const copied = await app.evaluate(() => window.__copied); check(copied === `tiffin ${a}@2`, `${name}: its handle is copied, and no key: ${copied}`);
     // Said there, it is said over that version: the AI is told which, and the place of what it makes waits in the line.
-    await app.locator('.focus-ask .ask-on').click(); await app.locator('.saying input').fill('Two bolts'); await app.keyboard.press('Enter'); await view.locator('.vers-next').waitFor({ timeout: 8000 });
+    await app.locator('.focus-ask .ask-on').click(); await app.locator('.saying textarea').fill('Two bolts'); await app.keyboard.press('Enter'); await view.locator('.vers-next').waitFor({ timeout: 8000 });
     check(await on() === `${a}@2`, `${name}: what is said keeps the version they said it over on the stage`); await shot('waits');
     const ask = /(ask_[a-z0-9]+|as_[a-z0-9]+|[a-z]+_[a-z0-9]{8,}), on /.exec(await agent('take_ask', {}))[1], took = await agent('take_ask', { id: ask });
     check(took.includes(`${a}@2: start from that one`), `${name}: the AI is told to start from that version`);

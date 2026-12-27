@@ -52,7 +52,9 @@ export async function two(port) {
     const press = (label) => foot((on, l) => { (l ? [...on.querySelectorAll('button, a')].find((b) => b.textContent === l || b.getAttribute('aria-label') === l) : on.querySelector('.ask-on')).click(); return true; }, label);
     const line = app.getByRole('textbox', { name: /^Say what to change/ }), over = app.locator('.saying');
     /** To the line, and in it to one of their AIs by its name, where it is another. */
-    const open = async (to) => { if (!(await foot(() => true))) await back(); await until(() => foot(() => true), 'the way to say something'); await press(); await line.waitFor({ timeout: 6000 }); const other = to && over.locator(`.ai[title="${to}"]`); if (other && await other.count()) await other.click(); };
+    const open = async (to) => { if (!(await foot(() => true))) await back(); await until(() => foot(() => true), 'the way to say something'); await press(); await line.waitFor({ timeout: 6000 }); if (to) await turn(to); };
+    /** Its words go to another of their AIs: by the face it goes to now, and from the list that opens. */
+    const turn = async (to) => { const face = over.locator('.saying-to'); if (!(await face.count()) || await face.getAttribute('title') === `To ${to}`) return; await face.click(); await over.locator(`.ai[title^="${to} "]`).click(); };
     /** What was said to the work and what came of it. */
     const past = async () => { await back(); await app.locator('.app[data-back] .rail').getByRole('button', { name: 'More' }).click(); await app.getByRole('button', { name: 'What you said' }).click(); await app.locator('.st-talk').waitFor(); };
     /** The work set back, with what is the app's around it; and the screen given to it again. */
@@ -60,7 +62,7 @@ export async function two(port) {
     const whole = async () => { if (await app.locator('.back-to').count()) await app.locator('.back-to').click(); await app.waitForTimeout(500); };
     /** What of the line stands over the work while it is only watched: nothing, but for what has just happened. */
     const onWork = () => app.evaluate(() => document.querySelectorAll('.app:not([data-back]) .focus-ask').length);
-    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, way, onWork, press, open, past, back, whole, line, over, talk: app.locator('.st-talk'),
+    return { name, app, ctx, j, ai, email, token, errors, stage, shot, play, says, way, onWork, press, open, turn, past, back, whole, line, over, talk: app.locator('.st-talk'),
       quit: async () => { await app.keyboard.press('Escape'); await until(() => app.evaluate(() => document.querySelector('.curtain-body')?.inert), 'the curtain up'); },
       say: async (words, to) => { await open(to); await line.fill(words); await app.keyboard.press('Enter'); await over.waitFor({ state: 'detached', timeout: 6000 }); await until(says, 'how what was said stands'); } };
   };

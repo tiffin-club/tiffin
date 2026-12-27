@@ -52,11 +52,11 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
-   `⋯` on the right, and beside the `✕` one mark, a microphone, where the place can hear: a work is watched first (`over.ts`). How the last words stand is told in
+   `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
    its place as it happens, in one line (`AskLine.tsx`), and goes once it is read (6 s; what waits for their word stays until it is answered or the work is called back);
    after that, and on a later visit, a dot on the `⋯` tells of it. The whole line stands under the work set back.
    Both stand clear of the page's words and controls (what it listens to a finger on, words or none): under a last line that brushes them, or, with no
-   room below, as far up as they need (`safe.ts` `footAt`; the bridge says where things are, never what they say). The microphone and the line are over the work only where the
+   room below, as far up as they need (`safe.ts` `footAt`; the bridge says where things are, never what they say). The door and the line are over the work only where the
    page leaves the foot to them (`footFree`, each for its own width); over any other, and over every game, they wait behind the `⋯`, where a dot tells of what is new (owner 12-26: it lay on a page's own buttons).
    **Set back** (owner 12-26: panels lay on the work and on each other; `setback.ts`). `⋯`, or a still tap on the page's ground, sets the whole work back,
    playing on, seen smaller and never laid out anew. What is the app's stands around it on tiffin's own ground, and nothing of it lies on the work or on another part:
@@ -65,9 +65,11 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    **Its versions** (`LineStrip.tsx`, `docs/SPIN-OFF-LINE.md`) lie where its place stands, brought by the cards on the rail, its name or its Details: a press on one plays it there, a sweep along the work
    goes along them, and what is typed next is said over the one on the stage.
    A press on the work, or Escape, gives it the whole screen again; a sweep along it turns to the next work, as the two buttons do.
-   **Say what to change** by pressing the microphone, or the line under the work set back (`/` on a keyboard): it is written in where it stands, on the keys, the work set back above it and playing on. The other AIs, what can be said in
-   one press, and the works that can be put with it are in that line: one pressed lies on the corner of the work until it is said, and a press on it takes it off. What was said
-   before is a row of its More.
+   **Say what to change** by pressing the door, or the line under the work set back (`/` on a keyboard). The door draws out into a field on the keys, and the work keeps the whole screen above it, playing on.
+   It goes to the AI whose face stands in the field; a press on the face, or "@" in the words, opens the others by name. What can be said in one press and the works that can be put with it stand over the field: one pressed lies on
+   the corner of the work until it is said, and a press on it takes it off. What was said before is a row of its More.
+   **The field is one height.** More than a line of words, and all that is heard, leaves it for the screen: large, in no box, six lines at most and then they roll, over the work going out of focus and its own colour coming up from the foot.
+   The microphone in the field hears the words instead: Escape and `✕` take them back, `↑` sends them at once, and a rest does too. A finger held in the words is the phone's own (paste, select, copy): the app takes nothing of it.
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
    - Hands off it, `✕` and `⋯` alone stand over it, one at each side of the foot, and go up that side clear of the game's
