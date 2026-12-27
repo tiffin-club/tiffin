@@ -3,13 +3,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feed } from '../src/page/feed.js';
-import { api, feed as listed } from '../web/src/api.js';
 import { onRead, playSrc, readIn, tongueAsked } from '../web/src/inplace.js';
 import { linkedOf } from '../web/src/reach.js';
-import { asWritten, playAsWritten, renamed, tongueNow } from '../web/src/tongue.js';
 import { world } from './tongue-world.js';
 
 const { More } = (await import(/* @vite-ignore */ new URL('../web/src/More.tsx', import.meta.url).href)) as { More: (p: Record<string, unknown>) => null };
+interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true }
+const { asWritten, playAsWritten, renamed, tongueNow } = (await import(/* @vite-ignore */ new URL('../web/src/tongue.ts', import.meta.url).href)) as { asWritten: () => boolean; playAsWritten: (on: boolean) => void; renamed: (list: Named[], read: Named[]) => Named[]; tongueNow: () => string | null };
+const { api, feed: listed } = (await import(/* @vite-ignore */ new URL('../web/src/api.ts', import.meta.url).href)) as { api: { lone: (id: string, key: string) => Promise<unknown> }; feed: (tab: string) => Promise<unknown> };
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
 const noop = (): void => undefined;
 

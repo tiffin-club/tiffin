@@ -127,6 +127,8 @@ Its files stay as they were sent; as it plays, its words are put over its own fo
 It is made of a work in the Lounge, or one opened by its link, never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
+Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
+plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
 _Avoid_: localization, subtitle
 
 **Views**:

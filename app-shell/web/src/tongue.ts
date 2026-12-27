@@ -1,4 +1,5 @@
 import { tongueOf, type Tongue } from '../../src/tongue/which.js';
+import { readIn } from './inplace.js';
 
 /*
  * A work in the tongue its viewer reads (CONTEXT.md Translation). The tongue is this device's own: the first it lists that
@@ -6,6 +7,28 @@ import { tongueOf, type Tongue } from '../../src/tongue/which.js';
  * whose words are not all made yet says so ({tiffin:'tongue'}), and is told them as they come, while it plays on.
  */
 export const tongueHere = (langs: readonly string[] = navigator.languages): Tongue | null => langs.map(tongueOf).find((t) => t !== null) ?? null;
+
+/** Kept on this device while every work is to be played as its maker wrote it (More.tsx, Original language). */
+const AS_WRITTEN = 'tiffin.as-written';
+export const asWritten = (): boolean => localStorage.getItem(AS_WRITTEN) !== null;
+/** The tongue works are asked for in: this device's, or none while they are played as written. */
+export const tongueNow = (): Tongue | null => (asWritten() ? null : tongueHere());
+/** Every work as its maker wrote it from now on, or in this device's tongue again. */
+export function playAsWritten(on: boolean): void {
+  if (on) localStorage.setItem(AS_WRITTEN, '1'); else localStorage.removeItem(AS_WRITTEN);
+  readIn(tongueNow());
+}
+
+interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true }
+/** The works of a list as they stand, each named as it is in what was just read. */
+export function renamed<P extends Named>(list: readonly P[], read: readonly Named[]): P[] {
+  const now = new Map(read.map((p) => [p.id, p]));
+  return list.map((p) => {
+    const to = now.get(p.id); if (!to) return p;
+    const { written: _w, subtitle: _s, tongue: _t, ...rest } = p, { title, written, subtitle, tongue } = to;
+    return { ...rest, title, ...(written ? { written } : {}), ...(subtitle ? { subtitle } : {}), ...(tongue ? { tongue } : {}) } as P;
+  });
+}
 
 /** When a page that waits is asked for again, after it says so: a translation takes a minute or so to make. */
 export const ASKS_MS = [4000, 8000, 12_000, 20_000, 30_000, 60_000, 120_000] as const;

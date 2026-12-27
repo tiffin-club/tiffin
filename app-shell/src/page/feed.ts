@@ -18,7 +18,7 @@ import { tongueOf } from '../tongue/which.js';
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */

@@ -56,6 +56,8 @@ export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="1
 export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></I>;
 /** Plays the work this stands on. */
 export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l9-6z" fill="currentColor" /></svg>;
+/** Two tongues' letters: a work as it was written (More.tsx). */
+export const Letters = (): JSX.Element => <I><path d="M4 6h9M8.5 4v2M11 6c-.8 3.6-3 6.3-6.5 8M6 9c1 2.2 2.8 3.9 5 5M12.5 20l4-9.5 4 9.5M14 17h5" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 /** Two sliders: what can be set. */
 export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;

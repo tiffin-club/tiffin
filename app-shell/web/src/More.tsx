@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type Line, type PageInfo } from './api.js';
-import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check } from './icons.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check, Letters } from './icons.js';
 import { forkLabel } from './fork.js';
 import { publishSays } from './Rail.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -123,10 +123,11 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, onAsk, onBring, onPast, onLine }: {
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine }: {
   /** Plays it with its line laid under it. */ onLine: () => void;
   /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
+  /** A work played in this device's tongue, or any while they are played as written (tongue.ts): whether they are, and the tap that turns it over. */ written?: { on: boolean; onTap: () => void } | undefined;
   /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
@@ -190,6 +191,7 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
+        {written && <button className="row tap" type="button" aria-pressed={written.on} onClick={written.onTap}><span className="row-mark"><Letters /></span>Original language{written.on && <span className="row-tail"><Check /></span>}</button>}
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
