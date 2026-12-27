@@ -44,6 +44,13 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      and 'tiffindata' {data, set, at}.
  *   'credential'       someone typed into a field for a password, a one-time code or a card. The bridge let none of it in and the
  *                      page heard none of it (bridge.client.js, Credentials; tests/bridge-credential.test.ts); said once, never what was typed.
+ *   'ask', op:'ask'    the page called tiffin.ask(words, {label}): a tap in the page proposes 1 to 4000 characters for the person to
+ *                      send to their own connected AI. The page only proposes: the app shows the exact words in a compact pill above
+ *                      the foot (web/src/PageAsk.tsx, web/src/pageask.ts), and one tap (Send) posts /api/pages/{id}/asks as the viewer;
+ *                      nothing is posted by the page's own message. One prompt at a time, a cooldown, a dedupe of the same words and a
+ *                      per-minute ceiling; an ask belongs to the viewer (`person_id`) and reaches only the viewer's own connected apps,
+ *                      never the page maker's. Answered {tiffin:'answer', n, ok, body:{ask} | {error}}; codes NO_GESTURE, OFF_STAGE,
+ *                      BAD_WORDS, CANCELLED, BUSY, COOLDOWN, RATE_LIMITED, NO_AI, SIGN_IN, TIMEOUT, LEFT.
  *   'sensors', want, ask
  *                      in Focus, which motion sensors the page listens for ('orientation', 'motion'), and whether to ask the person
  *                      for them now: said in a tap, where the browser asks (an iPhone). The app hears the sensors, as a frame with
@@ -74,7 +81,7 @@ import { STORE_CLIENT } from './store.gen.js';
  * The story's life is the same in every page: a touch never stops it (owner 12-13); the app's pause holds it ('tiffinhold'),
  * and let go it goes on ('tiffinresume' {t}); a page that does not go on is sent to its end ('tiffinseek' past its
  * duration), so its front turns to its back (.face.back). A page someone has entered (window.tiffinInside) is left alone.
- * An ask (tiffin.load / action / feedback) is answered within 8 s, or fails with Error#code TIMEOUT; the app answers a page off
+ * An ask (tiffin.load / action / feedback / ask) is answered within 8 s, or fails with Error#code TIMEOUT; the app answers a page off
  * the stage at once with OFF_STAGE, and one taken off mid-ask with LEFT. {tiffin:'stage', on} sets window.tiffinOnStage and fires
  * 'tiffinstage'. While the app's pause holds a drawn page (not in focus), its requestAnimationFrame waits and its CSS animations
  * stand (data-tf-calm, 'tiffincalm'). {tiffin:'still', on} (the pause menu) holds it in Focus too, with its clock, timers and sound;

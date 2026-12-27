@@ -1218,6 +1218,9 @@
   //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
   //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
   //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  //   tiffin.ask(words, {label})    -> {ask}: asks the person to send the words to their own connected AI (PageAsk.tsx). The page only
+  //                                    proposes: the app shows the exact words, and the person's one tap (Send) posts them; never by
+  //                                    itself, never to the page's maker's agent. Asked in a tap (a gesture) while the person plays it.
   //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
   //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
   var asked = {}, n = 0;
@@ -1237,6 +1240,22 @@
     var x = new Error(message || code);
     x.code = code;
     return x;
+  }
+  // tiffin.ask(words, {label}): said in a tap by the person, as 1 to 4000 characters, and only while they play the page. The app
+  // decides (web/src/pageask.ts, PageAsk.tsx): one prompt at a time, a cooldown, a rate per minute, and only the person's tap sends.
+  var ASK_MOST = 4000, LABEL_MOST = 60, gestureAt = -1e9;
+  ["pointerdown", "mousedown", "touchstart", "keydown", "click"].forEach(function(k) {
+    ADD.call(window, k, function(e) { if (e.isTrusted !== false) gestureAt = performance.now(); }, { capture: true, passive: true });
+  });
+  function pageAsk(words, opts) {
+    if (typeof words !== "string") return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes words"));
+    var text = words.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (!text || Array.from(text).length > ASK_MOST) return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes 1 to " + ASK_MOST + " characters"));
+    if (!focused) return Promise.reject(failed("OFF_STAGE", "tiffin.ask() is asked while the person plays the page"));
+    var ua = navigator.userActivation, now = performance.now();
+    if (!(ua && ua.isActive === true) && now - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
+    var o = opts && typeof opts === "object" ? opts : {}, label = typeof o.label === "string" ? o.label.replace(/\s+/g, " ").trim().slice(0, LABEL_MOST) : "";
+    return ask("ask", label ? { words: text, label: label } : { words: text });
   }
   // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
   // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
@@ -1727,6 +1746,7 @@
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
     feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },
+    ask: pageAsk,
     // The journal's page (src/squirrel/): a command on its issue, checked by tiffin as the person's own (src/squirrel/commands.ts),
     // and the app's player for its voice, which plays in the app and not in the page; the app tells the page where it is
     // as {tiffin:'listen', op:'state', t, d, playing, rate}.

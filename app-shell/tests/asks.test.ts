@@ -185,6 +185,21 @@ describe('said to someone else’s work', () => {
     await w.ben.ai('find_capabilities', { about: 'snow' });
     expect((await w.on(w.ana, id)).beside).toHaveLength(1);
   });
+  it('is the viewer’s own ask, never the maker’s: a public viewer can only queue their own AI, and the same words stay one ask', async () => {
+    const w = await world(), [id, seen] = await w.open('Night harbour');
+    const said = await w.say(w.ben, seen, 'Angle A');
+    expect(w.raw.prepare('SELECT person_id, page_id, seen_id FROM asks WHERE id = ?').get(said.id)).toEqual({ person_id: 'Ben', page_id: id, seen_id: seen });
+    // Ana, its maker, has nothing waiting and nothing her AI can take; Ben's own AI has it.
+    expect((await w.on(w.ana, id)).mine).toEqual([]);
+    expect(text(await w.ana.ai('take_ask', {}))).not.toContain(said.id);
+    expect(text(await w.ben.ai('take_ask', {}))).toContain(said.id);
+    // The same button tapped again while it waits is that same ask: one row, one signal.
+    expect((await w.say(w.ben, seen, 'Angle A')).id).toBe(said.id);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM asks WHERE person_id = ?').get('Ben')).toEqual({ n: 1 });
+    // A different angle is its own ask, and a different viewer's same words are theirs.
+    expect((await w.say(w.ben, seen, 'Angle B')).id).not.toBe(said.id);
+    expect((await w.say(w.ana, id, 'Angle A')).id).not.toBe(said.id);
+  });
   it('is not kept up by a card left open in its chat: what the card asks by itself is no word from the AI', async () => {
     const w = await world(), [id, seen] = await w.open('Night harbour'), own = await w.put(w.ben, 'Snow globe'), said = await w.say(w.ben, seen, 'Snow');
     await w.ben.ai('take_ask', { id: said.id });
@@ -225,6 +240,16 @@ describe('an ask', () => {
     for (const words of ['', '  ', 'x'.repeat(4001)]) expect((await w.ana.app(`/api/pages/${id}/asks`, { words })).status).toBe(400);
     for (let i = 0; i < 20; i++) await w.say(w.ana, id, `Ask ${i}`);
     expect((await w.ana.app(`/api/pages/${id}/asks`, { words: 'One more' })).status).toBe(429);
+  });
+  it('the same words on the same work, while open, are one ask and one place in the queue; stopped, they are a new ask', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    const a = await w.say(w.ana, id, 'Warmer');
+    expect((await w.say(w.ana, id, 'Warmer')).id).toBe(a.id);
+    expect(w.raw.prepare('SELECT COUNT(*) AS n FROM asks WHERE page_id = ?').get(id)).toEqual({ n: 1 });
+    await w.ana.ai('take_ask', { id: a.id });
+    expect((await w.say(w.ana, id, 'Warmer')).id).toBe(a.id);
+    await w.ana.app(`/api/asks/${a.id}/stop`, {});
+    expect((await w.say(w.ana, id, 'Warmer')).id).not.toBe(a.id);
   });
   it('goes whole, lines and all: a pasted text is read as it was, by how it begins where asks are listed', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats'), brief = ['  Change   these:', '- the  light, warmer', '', '', '', '- ' + 'the sea, slower. '.repeat(60)].join('\r\n') + ' END';

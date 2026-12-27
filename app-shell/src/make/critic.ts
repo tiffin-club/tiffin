@@ -236,7 +236,7 @@ export const withoutKeptFonts = (html: string): string => html.replace(KEPT_LINK
  * throwing here alone, and what is seen is the way it plays without.
  */
 export const ALONE = `<script>window.tiffin=(function(){var no=function(){},wait=function(){return new Promise(no)};
-return{live:no,sound:no,ambience:no,listen:no,supports:function(){return false},hear:function(f){if(typeof f==='function')setTimeout(function(){f(null)});return no},load:wait,action:wait,feedback:wait,command:wait}})()</script>`;
+return{live:no,sound:no,ambience:no,listen:no,supports:function(){return false},hear:function(f){if(typeof f==='function')setTimeout(function(){f(null)});return no},load:wait,action:wait,feedback:wait,ask:wait,command:wait}})()</script>`;
 
 export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the

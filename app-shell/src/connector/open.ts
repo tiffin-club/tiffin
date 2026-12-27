@@ -57,6 +57,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - data only, same link: set_page_data({id, data})
 - clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
+- ask: tiffin.ask(words, {label}) -> {ask} | Error#code — a tap proposes; the person confirms and it posts to their own AI alone
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)
 - sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off

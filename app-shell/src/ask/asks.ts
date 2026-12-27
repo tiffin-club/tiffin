@@ -79,7 +79,7 @@ export const TOGETHER = 'Put these two together';
 /** Each with the work they put with it, while that is up. */
 const brought = async (env: Env, rows: readonly AskRow[], asks: Ask[]): Promise<Ask[]> => { const by = await secondsIn(env as LinkEnv & Env, rows.map((r) => r.with_id)); return asks.map((a, i) => { const s = by.get(rows[i]!.with_id ?? ''); return s ? { ...a, with: s } : a; }); };
 /** Kept, for an AI of theirs to take: the one it is said to, or whichever comes. */
-export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
+export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now()): Promise<{ ask: Ask; /** Already open: the same words on the same work, from the same person, and not told again. */ existing?: true } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
   const words = linesOf(said) || (second ? TOGETHER : '');
   if (!words || [...words].length > WORDS_MAX) return { error: 'BAD_WORDS' };
   const row = await askable(env, person, page, key);
@@ -90,6 +90,11 @@ export async function askOf(env: Env, person: string, page: string, said: unknow
   if (app === false) return { error: 'NOT_CONNECTED' };
   const of = await playing(env, page), gen = row.made_by !== person && row.lounge_at === null && await linkOpens(env as LinkEnv, { id: row.id, link_gen: row.link_gen ?? 0 }, key) ? row.link_gen : null;
   const from = row.made_by === person && typeof over === 'number' && over !== of.version && await versionOf(env.DB, of.id, over) ? over : null;
+  // The same words already waiting or being made, on the same work and by the same person: one ask, not a second. A button tapped
+  // again, a page retrying its own call or a person asking the same thing twice does not fill the queue nor call their AI again.
+  const same = await env.DB.prepare("SELECT * FROM asks WHERE person_id = ?1 AND page_id = ?2 AND seen_id = ?3 AND state IN ('waiting', 'taken') AND words = ?4 AND COALESCE(with_id, '') = ?5 AND COALESCE(from_version, 0) = ?6 AND COALESCE(for_app, '') = ?7 ORDER BY at DESC, id LIMIT 1")
+    .bind(person, of.id, row.id, words, other?.id ?? '', from ?? 0, app ?? '').first<AskRow>();
+  if (same) return { ask: (await brought(env, [same], [view(same)]))[0]!, existing: true };
   const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version, with_id) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11, ?12
     WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from, other?.id ?? null).first<AskRow>();
   return r ? { ask: (await brought(env, [r], [view(r)]))[0]! } : { error: 'ASK_LIMIT' };
@@ -362,8 +367,8 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
     if (what === 'noticed') return await putNotice(env.DB, p.id, page!, (await sent())?.to) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
     const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to, b?.from, b?.with);
     if ('error' in out) return json(out, REFUSED[out.error]);
-    await tellOf(at, p.id, out.ask, get, nap);
-    return json(out, 201);
+    if (!out.existing) await tellOf(at, p.id, out.ask, get, nap);
+    return json({ ask: out.ask }, 201);
   }
   if (what === 'seconds') return json({ seconds: p && await askable(at, p.id, page!, k) ? await secondsOf(at as LinkEnv & Env, p.id, page!, (url.searchParams.get('seen') ?? '').split(',')) : [] });
   const row = await rowOf(env.DB, page!, placeOf(env));

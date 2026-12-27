@@ -480,6 +480,23 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
 .phone-ask b { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
+/* What a page proposed with tiffin.ask() (PageAsk.tsx): a compact pill above the foot of the work, never over its words. Send is
+   the person's tap alone; the page cannot post by itself. It takes the pill glass of the app and stays above the foot's marks. */
+.page-ask { position: absolute; z-index: 19; left: 50%; bottom: calc(var(--safe-bottom) + 76px); translate: -50% 0; width: min(420px, calc(100% - 24px)); max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 96px); display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-l); background: var(--panel-fill); box-shadow: var(--panel-edge); -webkit-backdrop-filter: var(--panel-filter); backdrop-filter: var(--panel-filter); color: #fff; outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.page-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.page-ask-head b { min-width: 0; font-size: var(--fs-4); line-height: 20px; font-weight: 600; }
+.page-ask-label { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border-radius: var(--r-full); background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .86); font-size: var(--fs-1); line-height: 16px; font-weight: 500; }
+.page-ask-words { margin: 0; max-height: 96px; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; color: rgba(255, 255, 255, .92); font-size: var(--fs-3); line-height: 20px; }
+.page-ask-to { margin: 0; color: rgba(255, 255, 255, .72); font-size: var(--fs-2); line-height: 18px; }
+.page-ask-to[role='alert'] { color: #ffb4a8; }
+.page-ask-ways { display: flex; justify-content: flex-end; gap: 8px; }
+.page-ask-ways button { min-width: 44px; height: 44px; padding: 0 16px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; touch-action: manipulation; }
+.page-ask-cancel, .page-ask-connect { color: rgba(255, 255, 255, .86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+.page-ask-send { min-width: 88px; background: #f4f4f5; color: #1c1c1e; font-weight: 600; }
+.page-ask-send:disabled { opacity: .4; cursor: default; }
+.app[data-saying] .page-ask, .app:has(.pause) .page-ask, .app:has(.more-menu) .page-ask { opacity: 0; pointer-events: none; }
+@media (min-width: 720px) { .page-ask { left: max(26px, calc(env(safe-area-inset-left) + 4px)); translate: none; bottom: calc(var(--safe-bottom) + 84px); } }
+:root[data-shell='screen'] .page-ask { position: absolute; }
 :root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .vers, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: a panel over the work as it stands, dimmed and never blurred around it, for it is still what is looked at; the words are
    read over the panel, never over the work's own. The row chosen is told by its mark and its white; the rows stand in the thumb's half of a phone. */
