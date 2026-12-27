@@ -36,7 +36,7 @@ export function reasonOf(said: string): string {
   const first = said.split('\n', 1)[0]!;
   const code = Object.entries(SAID).filter(([, s]) => said.startsWith(s)).sort((a, b) => b[1].length - a[1].length)[0]?.[0]
     ?? OTHERS.find(([s]) => said.startsWith(s))?.[1] ?? (/^[A-Z][A-Z0-9_]{2,39}$/.test(first) ? first : 'OTHER');
-  const fault = code === 'CHECK_FAILED' || code === 'PREVIEW_REFUSED' ? /^([A-Z][A-Z0-9_]{2,39}) at /m.exec(said)?.[1] : undefined;
+  const fault = code === 'CHECK_FAILED' || code === 'PREVIEW_REFUSED' ? /^(?:\d{1,2}\. )?([A-Z][A-Z0-9_]{2,39}) at /m.exec(said)?.[1] : undefined;
   return fault ? `${code}:${fault}` : code;
 }
 

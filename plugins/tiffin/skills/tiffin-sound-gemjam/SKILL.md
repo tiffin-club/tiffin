@@ -20,6 +20,7 @@ page must do, then ask `find_capabilities` with kind `craft` and about set to an
 | fingers, computer keys, a MIDI keyboard | `piano-keys` |
 | how near someone came | `take-grading` |
 | hearing the harmony of a recording | `audio-chroma` |
+| no audio file: a button, a landing, a move, a success, night, in Web Audio from the first tap | `sound-sfx` |
 | written notation | `sheet-music` |
 
 What makes them work together:
@@ -29,6 +30,9 @@ What makes them work together:
 - **Beats, not seconds.** A clip is notes in beats, so the tempo can change while it plays.
 - **The first sound comes from a tap,** in the handler itself. Before one, a phone is silent and says nothing.
 - **One transport a page.** It stops when the page is held or hidden.
+- **A game or an interaction with no audio file still sounds:** `sound-sfx` plays a Web Audio synth in code from the first tap
+  (20 ms of filtered noise for a button; a 120→50 Hz tone in 150 ms plus a click for a landing). Sound is ON from the first
+  tap; no sound-on button.
 - **The music is the page.** `find_capabilities` with kind `sound` says where scores in the public domain are, with their
   notes as a file, and where instruments are recorded note by note. A piece of your own is as welcome: a line that goes
   somewhere, a left hand that moves, silence. Check it with `clipFaults`.

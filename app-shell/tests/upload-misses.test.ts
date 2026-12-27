@@ -163,6 +163,8 @@ describe('the reason, read back from the words', () => {
   });
   it('adds the first fault of a page that failed its check, and nothing of what the fault says', () => {
     expect(reasonOf(`${WORDS.CHECK_FAILED}\nfix this one line first: SECRET words\nSCRIPT_HOST at line 3: their own words`)).toBe('CHECK_FAILED:SCRIPT_HOST');
+    // Worst first, numbered (mcp refusedWith): the code after the number is read the same.
+    expect(reasonOf(`${WORDS.CHECK_FAILED}\n1. SECRET at html:3: file line 3 holds an API key; take it out\n2. AI_SLOP_ESSAY at html: 2,000 characters of prose`)).toBe('CHECK_FAILED:SECRET');
     expect(reasonOf('Words nobody listed, with theirs in it')).toBe('OTHER');
   });
 });

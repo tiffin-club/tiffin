@@ -99,7 +99,7 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
 }
 
 /** In the order they spoil a page: what a person cannot read or use, then what may be untrue, then what is thin. */
-const ORDER = ['text', 'edges', 'touch', 'leads_on', 'unspoken_choice', 'disclosure', 'components', 'asks', 'motion', 'sound', 'type'];
+export const ORDER = ['text', 'edges', 'touch', 'leads_on', 'unspoken_choice', 'disclosure', 'components', 'asks', 'motion', 'sound', 'type'];
 /** One thing, not a list. Whether a page wants a photograph is its maker's to judge, so `media` is never the first. */
 export function firstOf(checks: readonly QualityCheck[], asks: readonly string[]): string | null {
   for (const name of ORDER) { const c = checks.find((x) => x.name === name && !x.ok); if (c) return `${c.name}: ${c.says}`; if (name === 'asks' && asks.length) return asks[0]!; }

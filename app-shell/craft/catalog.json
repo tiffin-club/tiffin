@@ -658,6 +658,28 @@
     "Compare: from a reference, record the screen and take the times and the curve from its frames (motiscope does this in your session), then write the movement again with your own shapes.",
     "It can be interrupted at any moment, and stands still for a person who asks for less motion."
    ]
+  },
+  {
+   "id": "sound-sfx",
+   "item": "effects",
+   "category": "sound",
+   "stage": "build",
+   "tier": "A",
+   "license": "tiffin",
+   "offlineSafe": true,
+   "threeCompat": "does not use three.js",
+   "bundleBudgetKb": 5,
+   "whenToUse": "an interactive or game work has no TTS or audio file of its own: a button, a landing, a fast move, a success or a night background, made in Web Audio from the first tap",
+   "avoidWhen": "the sound is a recording of a real instrument, a place or a voice: kind sound and recipe sound-instrument carry those",
+   "sourceUrl": null,
+   "code": [
+    "sound-sfx"
+   ],
+   "how": [
+    "createSfx(ctx) gives click(), land(), whoosh(), success() and night(): a button is 20 ms of filtered noise, a landing a 120→50 Hz tone in 150 ms plus a click, a fast move 300 ms of noise whose filter opens and closes, a success two soft tones a fifth apart faded over 400 ms, night quiet low noise that slowly breathes.",
+    "The page's AudioContext starts on load and resumes in the first tap: const ctx = new AudioContext(); in the first pointerdown call ctx.resume() and createSfx(ctx). Sound is ON from the first tap, no sound-on button.",
+    "A phone speaker loses a low tone: every landing also needs its short click on top."
+   ]
   }
  ],
  "ten": {

@@ -38,6 +38,18 @@ export const QUALITY_CHAPTER = {
     'A work is heard as well as seen: its voice, its music or its place is on from the first tap, and it is the real thing, a recorded instrument playing music that goes somewhere, soft and loud, or the place itself. Kind sound and kind craft have both ready.',
     'A picture you generated says so on the page, and never stands as evidence of something that happened.',
   ],
+  must_not_appear: [
+    'A wall-of-text blog scroll: a long essay of paragraphs alone, with no scene, no figure and nothing that moves. Over about 1,600 characters of prose with no scene and no motion is refused (AI_SLOP_ESSAY).',
+    'Rounded SaaS cards repeated whatever the subject is, and generic gradients: purple-blue mesh, neon glow, a dark gradient behind everything.',
+    'Stock icons or emoji where the subject\'s own photograph or drawing belongs.',
+    'A long scroll: a page is one screen; what would be read again stands behind a tap, a turn or a scroll inside the card.',
+  ],
+  motion_budget: [
+    'Real time at 60 frames a second: one frame of the page\'s own work is under 16.7 ms; build geometry, materials and gradients once, never inside a frame.',
+    'One lead object per screen, and one leader per moment: start the rest 4 frames later.',
+    'A phone\'s pixel ratio is capped at 1.5 (2 on a laptop); 3D files in total are 2 MB or less; a 3D scene off screen pauses its frame loop and starts again when it shows.',
+    'Main content shows in 2.5 s or less, a tap answers in 200 ms or less, and layout shifts by 0.1 or less.',
+  ],
   rights: [
     'For each picture, clip and quotation, know whose it is, where it came from and what its licence allows. Credit it on the page, by it or in one list at the end.',
     'Where a licence is not known, link to the thing and do not copy it in. A public page is not a free one.',

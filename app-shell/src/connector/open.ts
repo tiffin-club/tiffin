@@ -41,7 +41,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 2. CONNECT — endpoint + auth
 - no tiffin tool in session:
-  - custom connector (MCP server): add ${origin}/mcp in your app, then sign in. Tools appear per conversation.
+  - custom connector (MCP server): add ${origin}/mcp in your app, then sign in.
   - Claude Code: claude mcp add --transport http ${hostOf(origin).startsWith('staging.') ? 'tiffin-staging' : 'tiffin'} ${origin}/mcp
   - fetch-only agent + pairing code from your person -> ${origin}${SKILL_PATH}
     POST ${origin}/oauth/pair {"code":"XXXX-XXXX-XXXX","client_name":"<your own name>"} -> access_token (1 h) + refresh_token (single use, 90 d)

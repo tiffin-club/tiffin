@@ -66,7 +66,7 @@ describe('find_capabilities, kind craft', () => {
   });
 
   it('filters by stage, category, tier and offline together, and anything else gives the index', () => {
-    expect(ask('sound tier a offline').recipes.map((r) => r.id)).toEqual(['sound-instrument', 'sound-transport', 'sound-phrasing', 'sound-theory', 'piano-roll', 'piano-keys', 'take-grading', 'audio-chroma']);
+    expect(ask('sound tier a offline').recipes.map((r) => r.id)).toEqual(['sound-instrument', 'sound-transport', 'sound-phrasing', 'sound-theory', 'piano-roll', 'piano-keys', 'take-grading', 'audio-chroma', 'sound-sfx']);
     expect(ask('build, 3d tier-b').recipes.map((r) => r.id)).toEqual(['anime-render', 'diorama']);
     expect(ask('tier c').recipes.map((r) => r.id)).toEqual(['design-refs', 'music-model']);
     for (const w of ['', 'a playable keyboard with a four-bar loop', 'constructor', 'build a house']) { const a = ask(w); expect(a.recipes, w).toHaveLength(RECIPES.length); expect(a.asked).toBeUndefined(); }

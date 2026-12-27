@@ -142,9 +142,11 @@ export const SCENARIOS = [
       const upload = s.sc?.upload_id ?? (s.text.match(/upload_id: (up_[A-Za-z0-9_-]+)/) ?? [null, null])[1];
       if (s.error || !url || !upload) return { pass: false, metrics: {}, note: `no upload: ${s.text.slice(0, 160)}` };
       const sent = await put(url, zip(files));
+      // publish_page of an app's page has to go through preview_page first (2026-12-27): the upload is the same page.
+      const seen = await call('preview_page', { upload_id: upload });
       const a = await call('publish_page', { ...base, title: `Bundle ${run}`, upload_id: upload });
       if (a.id) ctx.bundle = a.id;
-      return { pass: sent.ok && !a.error && Boolean(a.id), metrics: { put_status: sent.status, bytes: sent.bytes }, note: a.error ? a.text.slice(0, 200) : '' };
+      return { pass: sent.ok && !seen.error && !a.error && Boolean(a.id), metrics: { put_status: sent.status, bytes: sent.bytes, preview: !seen.error }, note: a.error ? a.text.slice(0, 200) : seen.error ? seen.text.slice(0, 200) : '' };
     },
   },
   {

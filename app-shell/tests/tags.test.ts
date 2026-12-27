@@ -59,7 +59,7 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(CHAPTER).toMatch(/read as well as played[\s\S]*sources[\s\S]*as many screens as the story needs/);
     const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
-    expect(DIRECTIVES_TEXT).toMatch(/IF preview_page is listed -> preview before publish_page: 390x844 frames, devices, advice\. IF NO_AUDIO_ASSET/);
+    expect(DIRECTIVES_TEXT).toMatch(/IF preview_page is listed -> preview_page BEFORE publish_page.*IF NO_AUDIO_ASSET/);
     expect(m).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
   });
   it('names no other brand than the players the app plays', async () => {

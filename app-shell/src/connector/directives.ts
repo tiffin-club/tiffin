@@ -1,23 +1,27 @@
-import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../make/audio.js';
+import { SOUND_DIRECTIVE, SYNTH_DIRECTIVE, TTS_DIRECTIVE } from '../make/audio.js';
 import { ENDING_DIRECTIVE } from '../make/ending.js';
 
 /*
  * What an agent is told to do as short IF / THEN lines (2026-12-27): prose an agent can skip is said as a condition it
  * can test. One list, quoted by initialize's instructions, /mcp/skill and /llms.txt, so the three cannot say different
- * things; tests/agent-frame.test.ts holds them to it.
+ * things; tests/agent-frame.test.ts holds them to it. Each line stays under 320 characters (tests/skill.test.ts).
  */
+/** The handbook's Parts 1, 4 and 9: one lead object, what must never appear (the slop), and the real-time budget. */
+export const LEAD_DIRECTIVE = 'IF you design -> ONE lead object; MUST NOT APPEAR: rounded SaaS cards, generic gradients, wall-of-text blog; 60 fps, pixelRatio ≤ 1.5 on phones, 3D ≤ 2 MB, paused off screen.';
 export const DIRECTIVES: readonly string[] = [
-  'IF you make or change a work and your session can leave a command running in the background -> take_ask, run what it gives: you hear what they say to it.',
+  'IF you make or change a work and your session can leave a command running in the background -> take_ask, run what it gives: you hear what they say.',
   'IF the person says put it on tiffin -> upload it with publish_page: whole html and its own files.',
   'IF an artifact or built app exists -> start_page_upload (kind bundle: one zip) or publish_page as it is.',
-  'IF html or a file is too large for one call (~64 KB) -> publish_page without html: it returns a link for the file.',
-  'IF the page is up -> update_page with its id (keeps the link); IF only data changes, or they want it each day -> set_page_data; IF not yours -> get_page_source first.',
+  'IF html or a file is too large for one call (~64 KB) -> publish_page without html: a link comes back.',
+  'IF the page is up -> update_page with its id (keeps the link); IF only data changes or daily -> set_page_data; IF not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,
+  SYNTH_DIRECTIVE,
   ENDING_DIRECTIVE,
-  'IF you publish -> play on iPhone Safari at 390x844 by touch. IF your session runs a browser (Playwright) -> play the page there yourself at 390x844, rebuild until it matches.',
-  'IF preview_page is listed -> preview before publish_page: 390x844 frames, devices, advice. IF NO_AUDIO_ASSET -> attach audio as above, preview again.',
-  'IF into a tiffin -> my_tiffins first: existing by tr_... id, new by subject (one chapter of its magazine).',
+  LEAD_DIRECTIVE,
+  'IF you publish -> play on iPhone Safari at 390x844 by touch; IF your session runs a browser (Playwright) -> play the page there yourself at 390x844.',
+  'IF preview_page is listed -> preview_page BEFORE publish_page (never played = refused): worst-first rows. IF NO_AUDIO_ASSET -> attach audio, or Web Audio synth.',
+  'IF into a tiffin -> my_tiffins first: existing tr_... id, or new subject (one chapter of its magazine).',
   'IF a call returns advice or a refusal -> apply the code and resend.',
 ];
 /**

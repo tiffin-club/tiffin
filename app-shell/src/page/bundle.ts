@@ -51,6 +51,7 @@ import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/charac
 import { pipedInto } from '../track/sources.js';
 import { heldBy, inspect, played, playedBy, playedSoon, uploadWaitMs, type Played } from '../make/inspect.js';
 import { POLISH_S, type Polish } from '../make/polish.js';
+import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
@@ -517,6 +518,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const along = from ? await carried(env, from, html, assets) : { assets: [], left: [] };
   assets.push(...along.assets, ...(prior?.assets ?? []).filter((a) => !houseShot(a.name) && !assets.some((x) => x.name === a.name)));
   if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
+  // A long scroll of prose alone, with no scene and nothing that moves, is refused before the look (src/make/slop.ts):
+  // the AI-slop essay a connected agent drops as a page. It is told the one line to fix first, never kept as it is.
+  if (!was && by.startsWith('app:')) {
+    const slop = slopOf(html, assets);
+    if (slop) return [{ error: 'CHECK_FAILED', faults: [{ code: 'AI_SLOP_ESSAY', at: 'html', says: slop.says }], repair: { line: slopFix(slop) } }, 422];
+  }
   // And in its own text files (scripts, styles, data), still before the look.
   const filesClean = hygiene('', assets);
   if (filesClean.refuse.length) return [{ error: 'CHECK_FAILED', faults: filesClean.refuse }, 422];

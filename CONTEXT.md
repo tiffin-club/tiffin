@@ -178,7 +178,9 @@ _Avoid_: widget, artifact, chart (it is any of these)
 A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
 tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
 (src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). A connected agent is told so
-(SOUND_ON, src/sound/catalog.ts) and a silent page is named to it (src/make/reads.ts); nothing refuses one. The app itself is silent (owner 2026-12-16,
+(SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
+started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
+no longer named so, and a silent page is named and not refused. The app itself is silent (owner 2026-12-16,
 tests/sound-off.test.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
 unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
 window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work
@@ -301,14 +303,19 @@ _Avoid_: harness, guide, playbook, recipe
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
-names the one thing to fix first, and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing.
+names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
+also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
+data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts); a person's own upload and a put_url's `then` are not
+held to it.
 _Avoid_: draft, dry run
 
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
-or wears tiffin's own glass controls. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
+prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
+`preview_page` (`PREVIEW_FIRST`). What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review

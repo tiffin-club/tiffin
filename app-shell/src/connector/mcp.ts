@@ -5,6 +5,8 @@ import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
+import { rememberPreview, wasPreviewed } from '../page/previewed.js';
+import { faultLines, worstLines, worstOfDevices, worstOfFault, worstRows } from '../make/director.js';
 import { findInLounge, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
@@ -152,18 +154,27 @@ const lookSaid = (c: Awaited<ReturnType<typeof checkOf>>): string => {
       : c.state === 'failed' ? `\nIts check found that it does not play as it should. Its link still works. Fix it and send it with update_page:${found}${lounge}`
         : '\ntiffin\'s own browser could not play it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). Nothing is known to be wrong with it: ask the person to open it on their phone and see that it plays.' + (c.lounge ? ' It waits for the Lounge: a person at tiffin opens it on a phone within a day.' : '');
 };
-/** A refusal, with what the look found by screen where it played. */
+/** A refusal, with what the look found by screen where it played. It is a hard refusal: kept false, the code, the one line to fix first, and the worst rows. */
 const refusedWith = (out: object, lines: string[]): unknown => {
-  const d = devicesIn(out);
-  return { ...(text([...lines, ...(d ? [devicesSaid(d)] : [])].join('\n'), true) as object), ...(d ? { structuredContent: { kept: false, devices: d } } : {}) };
+  const d = devicesIn(out), repair = judgedOf(out).repair, faults = (out as { faults?: { code: string; at: string; says: string }[] }).faults ?? [];
+  const worst = worstRows([...(faults.length ? [] : repair ? [{ problem: repair.line, where: 'the page as it was sent', fix: repair.line }] : []), ...faults.map(worstOfFault), ...worstOfDevices(d)]);
+  return { ...(text([...lines, ...(d ? [devicesSaid(d)] : [])].join('\n'), true) as object),
+    structuredContent: { kept: false, ...(typeof (out as { error?: unknown }).error === 'string' ? { refused: (out as { error: string }).error } : {}), ...(repair ? { fix_this_first: repair.line } : {}), ...(faults.length ? { faults: faults.slice(0, 5) } : {}), ...(worst.length ? { worst } : {}), ...(d ? { devices: d } : {}) } };
 };
+/** The lines of a refused page: what it was not kept for, the one line to fix first, then the worst first, five at most. */
+const refusalLines = (out: { error: string; faults?: { code: string; at: string; says: string }[]; gates?: Gates; repair?: { line: string } }): string[] => [
+  SAID[out.error] ?? out.error,
+  ...(out.repair ? [`fix this one line first: ${out.repair.line}`] : []),
+  ...faultLines(out.faults ?? []),
+  ...(out.gates ? [gatesLine(out.gates)] : []),
+];
 /**
  * What an app is told tiffin is, once, when it connects (the upload pivot, 2026-12-19): a plain account of uploading and
  * sharing. tiffin runs no curator voice through someone else's agent; the name and who it is are said near the start (owner 12-23).
  */
 const INSTRUCTIONS = 'tiffin keeps the web apps a person\'s agents make. ' + BEST + ' ' + PHILOSOPHY + ' ' + BEGIN + ' ' + NAME + '\n' + DIRECTIVES_TEXT + '\n' + WHERE.start[0] + ' whoever has the link plays it until the person stops it in tiffin.';
 /** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
-const SEEN_HERE = ' preview_page plays the page on tiffin\'s browser: your eyes where your session has none.';
+const SEEN_HERE = ' preview_page plays it in tiffin\'s browser where your session has none.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -766,6 +777,7 @@ export const SAID: Record<string, string> = {
   CAPTURE_GONE: 'A capture id is not held any more (they are held for an hour, for the person who captured them). Capture it again.',
   BAD_LOOK: 'Give a public https address of a page, or of a YouTube clip.',
   BAD_PREVIEW: `at is 1 to ${AT_MOST} seconds; touch is up to ${TOUCHES_MOST} paths, each 1 to 24 [x, y] points inside ${SHOT.width} by ${SHOT.height}.`,
+  PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html or upload_id, its assets and data), fix what its worst-first rows say, then call publish_page again.',
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
   PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
@@ -856,7 +868,7 @@ async function inPlace(env: McpEnv, name: string, args: Record<string, unknown>)
  * publish_page, update_page and set_page_data, as the tool call answers them. A put_url whose upload was started with
  * `then` runs the same call once its file arrives (src/connector/uploads.ts), so one approval publishes the page.
  */
-export async function pageCall(env: McpEnv, person: string, by: string, name: string, asked: Record<string, unknown>, get: Fetch = fetch, app?: string): Promise<unknown> {
+export async function pageCall(env: McpEnv, person: string, by: string, name: string, asked: Record<string, unknown>, get: Fetch = fetch, app?: string, /** A direct tool call of the app: a put_url's `then` (finishWith) is not, as its file is sent after the agent could last preview it. */ direct = true): Promise<unknown> {
   const args = await inPlace(env, name, asked);
   if (name === 'update_page') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -914,7 +926,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
     const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by);
-    if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
+    if ('error' in out) return refusedWith(out, refusalLines(out));
     await line?.keep(null);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
@@ -933,6 +945,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+    // The page must have been played by preview_page first (src/page/previewed.ts): the same page, person and files, within
+    // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload and a
+    // put_url's `then`, sent after the agent could last preview it, are not held to it.
+    if (name === 'publish_page' && direct && by.startsWith('app:') && env.CSIDE && env.DB && !(await wasPreviewed(env.DB, person, up.args))) {
+      return refusedWith({ error: 'PREVIEW_FIRST' }, [SAID.PREVIEW_FIRST!]);
+    }
     const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
     const given: Record<string, unknown> = { ...up.args, ...made };
     // A file the person put up themself says its own name, and is a tiffin of that name (src/connector/filein.ts).
@@ -956,7 +974,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       { type: 'text', text: `${SENT_BACK} Before keeping a new page, tiffin looks at it on a phone and sends it back once to the agent that made it, when it shows something people read as broken or empty. This is a craft check between tiffin and you, not a failure: nothing was kept, counted or shown to the person, and the upload is still yours to send. What the phone saw:\n${back.polish.map((p) => `- ${p.code}: ${p.says}`).join('\n')}${back.devices ? `\n${devicesSaid(back.devices)}` : ''}\n\nHow people on tiffin read a page, from what they kept and what they left:\n${howPeopleRead()}\n\n${BEST}\n\nThen publish it again. If it is meant to be this way, send it again with keep_as_is (one line on why) and it is kept as it is.${back.shots?.length ? '\nThe page as the phone showed it, at 6 s and at its end:' : ''}` },
       ...(back.shots ?? []).map((data) => ({ type: 'image', data, mimeType: 'image/jpeg' })),
     ], ...(back.devices ? { structuredContent: { kept: false, devices: back.devices } } : {}) };
-    if ('error' in out) return refusedWith(out, [SAID[out.error] ?? out.error, ...(judgedOf(out).repair ? [`fix this one line first: ${judgedOf(out).repair!.line}`] : []), ...(out.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`), ...(judgedOf(out).gates ? [gatesLine(judgedOf(out).gates!)] : [])]);
+    if ('error' in out) return refusedWith(out, refusalLines(out));
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
     if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null }, made ?? {});
@@ -996,13 +1014,12 @@ async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin
   const x = (named && study.find((s) => s.exemplar.page === named.page)) ?? study[0], [shot] = x ? await framesOf(env, origin, x.exemplar.page) : [];
   return x && shot ? { ...x, shot } : null;
 }
-/** What a preview says, each picture under its line: the one thing to fix first, what was seen, and the work it stands beside. */
+/** What a preview says, each picture under its line: the picky art director's worst-first rows, what was seen, and the work it stands beside. */
 export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
-  { type: 'text', text: [...(v.first ? [`Fix this first: ${v.first}`] : []), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
+  { type: 'text', text: [...(v.first ? [`Fix this first: ${v.first}`] : []), ...worstLines(v.worst), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
     v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.'] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
-    ...(v.found.length ? ['Also measured:', ...v.found.map((f) => '- ' + f)] : []),
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
   ...(beside ? [{ type: 'text', text: `Beside yours, as it opens and after a finger, not to use as an asset:\n${studyLines(beside.exemplar, beside.found)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
@@ -1010,12 +1027,12 @@ export const previewSaid = (v: Preview, beside: Beside | null = null): { content
   // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
   pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, as it opens and after a finger`] : [])],
   ...(beside ? { beside: { page: beside.exemplar.page, url: beside.found.url, title: beside.found.title, why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } } : {}),
-  kept: v.refused === null, refused: v.refused, once: v.once, ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
+  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
   const env = then.by.startsWith('app:') ? forApp(all, then.by.slice(4)) : all;
-  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app) as { content?: { type?: string; text?: string }[]; isError?: boolean; structuredContent?: { link?: unknown } };
+  const r = await pageCall(env, person, then.by, then.tool, then.args, get, then.app, false) as { content?: { type?: string; text?: string }[]; isError?: boolean; structuredContent?: { link?: unknown } };
   const link = r.structuredContent?.link;
   const said = r.content?.map((c) => c.text ?? '').filter(Boolean).join('\n') ?? '';
   // Sent back by the quiet return, the page is not up: curl hears that, and where to see the pictures it cannot carry.
@@ -1412,7 +1429,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const up = await fromUploads(env.R2, who.person, args);
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
           const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
-          if ('error' in v) return ok(m.id, text([SAID[v.error] ?? v.error, ...(v.faults ?? []).map((f) => `${f.code} at ${f.at}: ${f.says}`)].join('\n'), true));
+          if ('error' in v) return ok(m.id, text([SAID[v.error] ?? v.error, ...faultLines(v.faults ?? [])].join('\n'), true));
+          // It has been through preview_page: publish_page of the same page goes through (src/page/previewed.ts).
+          await rememberPreview(env.DB!, who.person, up.args);
           const titled = /<title[^>]*>([^<]*)/i.exec(String(up.args.html ?? ''))?.[1] ?? '';
           return ok(m.id, previewSaid(v, await besideOf({ ...env, DB: env.DB! }, who.person, origin, args.against, `${titled} ${v.frames.map((f) => f.words).join(' ')}`)));
         }
