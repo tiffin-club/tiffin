@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { hold } from '../src/account/held.js';
 import { connector } from '../src/connector/routes.js';
-import { bringsOne } from '../web/src/one-agent.js';
+import { bringsOne, noneLeft } from '../web/src/one-agent.js';
 import { d1 } from './d1.js';
 
 /*
@@ -65,5 +65,26 @@ describe('when it stands on the screen', () => {
   it('gives way to the work a link brought them to, and to their own page', () => {
     expect(bringsOne({ ...at, guest: true })).toBe(false);
     expect(bringsOne({ ...at, profile: true })).toBe(false);
+  });
+});
+
+describe('when the last of them has gone', () => {
+  const at = { bringing: true, person: true, ais: [], withHermes: false };
+  it('brings them to connecting as they speak, once it is known that none is left', () => {
+    expect(noneLeft(at)).toBe(true);
+    expect(noneLeft({ ...at, bringing: false })).toBe(false);
+    expect(noneLeft({ ...at, ais: null })).toBe(false);
+    expect(noneLeft({ ...at, ais: [{ name: 'Codex' }] })).toBe(false);
+    expect(noneLeft({ ...at, person: false })).toBe(false);
+  });
+  it('is seen as gone once its keys have run out', async () => {
+    await join();
+    const { code } = (await (await go('/api/connectors/pair', { method: 'POST', headers: { cookie, 'x-tiffin': '1' } })).json()) as { code: string };
+    await go('/oauth/pair', { method: 'POST', body: JSON.stringify({ code, client_name: 'Codex' }) });
+    const apps = async (): Promise<{ name: string; live: boolean }[]> => ((await (await go('/api/connectors', { headers: { cookie } })).json()) as { apps: { name: string; live: boolean }[] }).apps;
+    expect((await apps()).filter((a) => a.live).map((a) => a.name).join()).toBe('Codex');
+    // Its keys run out by themselves.
+    raw.prepare('UPDATE app_tokens SET expires_at = 1').run();
+    expect((await apps()).filter((a) => a.live).length).toBe(0);
   });
 });
