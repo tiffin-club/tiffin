@@ -4,6 +4,7 @@
  * Mine feeds, a page asked for by its link, the pairing code on the gate, the paired session (src/tv/tv.ts) and the
  * phone's remote calls. DOM-free but for fetch, so it is tested in Node.
  */
+import { untilSaid, type Closed } from '../arrive.js';
 
 /** 5% overscan: a set that crops its edges still shows every word the TV draws. Landscape 1920×1080 → 96/54; portrait 1080×1920 → 54/96. */
 export const SAFE = { top: 54, right: 96, bottom: 54, left: 96 } as const;
@@ -222,10 +223,13 @@ export async function tvAsks(page: string, get: Get = call): Promise<AskLite[]> 
   return Array.isArray(b?.mine) ? b.mine : [];
 }
 
-export type Opened = { page: TvPage } | { closed: 'private' | 'missing' };
+export type Opened = { page: TvPage } | { closed: Closed };
 
 /** A page named by the address (`/tv?p=<id>&k=<key>`), or why it does not open: the app's own rule (web/src/arrive.ts). */
-export async function arrival(id: string, key: string | null, get: Get = call): Promise<Opened | null> {
+export async function arrival(id: string, key: string | null, get: Get = call, waits?: readonly number[]): Promise<Opened> {
+  return (await untilSaid(() => answerOf(id, key, get), waits)) ?? { closed: 'unanswered' };
+}
+async function answerOf(id: string, key: string | null, get: Get): Promise<Opened | null> {
   const r = await get(apiUrl('/api/pages/' + encodeURIComponent(id) + (key ? '?k=' + encodeURIComponent(key) : '')), { credentials: API_ORIGIN ? 'omit' : 'same-origin' }).catch(() => null);
   if (!r) return null;
   if (r.status === 403) return { closed: 'private' };

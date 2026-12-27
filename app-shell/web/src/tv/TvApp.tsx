@@ -5,6 +5,7 @@ import { Stage, type SafeBox } from './Stage.js';
 import { ExitModal, Guide } from './Overlays.js';
 import { VoiceOverlay } from './VoiceOverlay.js';
 import { Kbd, Kicker } from './Bits.js';
+import type { Closed } from '../arrive.js';
 import { useVoice } from './useVoice.js';
 import { actionOf, exitTv, tizenOf, type TvAction } from './tvKeys.js';
 import {
@@ -60,7 +61,7 @@ export function TvApp({ query }: { query: TvQuery }): JSX.Element {
   const [origin, setOrigin] = useState<Tab>('lounge');
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [closed, setClosed] = useState<'private' | 'missing' | null>(null);
+  const [closed, setClosed] = useState<Closed | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
   const [exitFocus, setExitFocus] = useState<'cancel' | 'exit'>('cancel');
   const [guide, setGuide] = useState(query.guide);
@@ -136,16 +137,17 @@ export function TvApp({ query }: { query: TvQuery }): JSX.Element {
   }, [mode, feed.state, feed.pages]);
 
   // A page asked for by its address (`/tv?p=…&k=…`) opens first, before any feed: the app's own rule (arrive.ts).
+  const [asks, setAsks] = useState(0);
   useEffect(() => {
     if (!query.p) return;
     let live = true;
     void arrival(query.p, query.k).then((res) => {
       if (!live) return;
-      if (res && 'page' in res) { setPlaylist([res.page]); setAt(0); setPaused(false); setMode('stage'); pokeHud(); }
-      else { setClosed(res && 'closed' in res ? res.closed : 'missing'); setMode('closed'); hudOff(); }
+      if ('page' in res) { setPlaylist([res.page]); setAt(0); setPaused(false); setMode('stage'); pokeHud(); }
+      else { setClosed(res.closed); setMode('closed'); hudOff(); }
     });
     return () => { live = false; };
-  }, [query.p, query.k, pokeHud, hudOff]);
+  }, [query.p, query.k, asks, pokeHud, hudOff]);
 
   const browse = useCallback((which: Tab = 'lounge'): void => {
     shelfWants.current = null; setShelfFocus(0); setShelfFrom('gate'); setTab(which); setMode('shelf');
@@ -366,6 +368,9 @@ export function TvApp({ query }: { query: TvQuery }): JSX.Element {
     }
     if (mode === 'opening') return;
     if (mode === 'closed') {
+      // No answer came: OK asks for the same page again, and only the person's own way back leads elsewhere.
+      if (closed === 'unanswered' && a === 'ok') { setClosed(null); setMode('opening'); setAsks((n) => n + 1); return; }
+      if (closed === 'unanswered' && a === 'back') { setClosed(null); clearDirectUrl(); browse(pairedRef.current ? 'mine' : 'lounge'); return; }
       if (a === 'ok') { setClosed(null); clearDirectUrl(); browse(pairedRef.current ? 'mine' : 'lounge'); }
       else if (a === 'back') askExit();
       return;
@@ -457,9 +462,11 @@ export function TvApp({ query }: { query: TvQuery }): JSX.Element {
         <div className="tv-closed tv-safe">
           <div className="tv-glass tv-closed-card">
             <Kicker>TIFFIN TV</Kicker>
-            <h1>{closed === 'private' ? '이 페이지는 비공개예요' : '페이지를 찾을 수 없어요'}</h1>
-            <p><Kbd>OK</Kbd>를 누르면 공개 Lounge를 바로 볼 수 있어요.</p>
-            <div className="tv-hints"><span><Kbd>OK</Kbd> 공개 Lounge 둘러보기</span><span><Kbd>↩</Kbd> 종료</span></div>
+            <h1>{closed === 'private' ? '이 페이지는 비공개예요' : closed === 'unanswered' ? '페이지를 불러오지 못했어요' : '페이지를 찾을 수 없어요'}</h1>
+            {closed === 'unanswered'
+              ? <div className="tv-hints"><span><Kbd>OK</Kbd> 다시 시도</span><span><Kbd>↩</Kbd> 공개 Lounge</span></div>
+              : <><p><Kbd>OK</Kbd>를 누르면 공개 Lounge를 바로 볼 수 있어요.</p>
+                <div className="tv-hints"><span><Kbd>OK</Kbd> 공개 Lounge 둘러보기</span><span><Kbd>↩</Kbd> 종료</span></div></>}
           </div>
         </div>
       ) : null}

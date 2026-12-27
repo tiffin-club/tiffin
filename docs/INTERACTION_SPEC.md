@@ -162,7 +162,7 @@ and so does the thing's own button. The topmost first:
 | The camera | The pause menu it was opened from. |
 | The pause menu | The page, going on from where it stood. |
 | **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to the reel it was opened from, or to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
-| A shut stage (a link that does not open) | The Lounge. |
+| A shut stage (a link that does not open, or whose answer did not come) | The Lounge. |
 | The reel's rail | The reel, on that work. |
 | The reel | The grid, that work in sight. |
 | A tiffin or a shelf laid out in Mine | Mine's shelves, where they were. |

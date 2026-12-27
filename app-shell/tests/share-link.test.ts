@@ -15,7 +15,7 @@ describe('a page a link names, that no feed brought', () => {
     expect(linkedOf('pg_a', { error: 'NOT_FOUND' })).toBeNull();
   });
   it('someone else\'s opens in the Lounge, never in the opener\'s Mine; their own in Mine', () => {
-    expect(app).toMatch(/if \(a && 'page' in a\) named\.current = \{ page: a\.page, own: a\.own \};/);
+    expect(app).toMatch(/if \('page' in a\) \{ named\.current = \{ page: a\.page, own: a\.own \}; setClosed\(null\); \}/);
     expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(\(was\) => stand\(ordered \?\? was, false\)\);/);
   });
   it('a person\'s page is talked about while it is in the Lounge, and nowhere else (owner 12-22)', () => {
