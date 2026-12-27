@@ -487,7 +487,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .page-ask-to .ask-face { width: 48px; height: 48px; background: var(--raised); color: var(--t1); font-size: var(--fs-4); }
 .page-ask-to .ask-face svg { width: 28px; height: 28px; }
 .page-ask[data-gone] .page-ask-to { opacity: .4; }
-.page-ask p { margin: 0; padding: 0 8px; text-align: center; overflow-wrap: anywhere; }
+.page-ask p { margin: 0; padding: 0 8px; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 .page-ask-words { padding-bottom: 8px; color: var(--t1); font-size: var(--fs-5); line-height: 28px; font-weight: 500; text-wrap: balance; }
 .page-ask-words[data-long] { font-size: var(--fs-4); line-height: 24px; text-align: start; text-wrap: pretty; }
 .page-ask-said { color: var(--t2); font-size: var(--fs-3); line-height: 20px; }
@@ -497,7 +497,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .page-ask-others button { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 20px 0 16px; background: var(--raised); color: var(--t1); font-weight: 500; }
 .page-ask-others span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app[data-saying] .page-ask, .app:has(.pause) .page-ask, .app:has(.more-menu) .page-ask { opacity: 0; pointer-events: none; }
-@media (max-height: 480px) { .pf-sheet.page-ask { width: min(640px, calc(100% - 24px)); gap: 8px; padding-top: 16px; } .page-ask-words[data-long] { font-size: var(--fs-3); line-height: 20px; } }
+@media (max-height: 480px) { .pf-sheet.page-ask { width: min(640px, calc(100% - 24px)); gap: 8px; padding-top: 16px; } }
+@media (max-height: 600px) { .page-ask-words[data-long] { font-size: var(--fs-3); line-height: 20px; } }
 @media (min-width: 720px) and (min-height: 600px) { .pf-sheet.page-ask { bottom: auto; top: 50%; translate: 0 -50%; } }
 :root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .vers, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: a panel over the work as it stands, dimmed and never blurred around it, for it is still what is looked at; the words are
