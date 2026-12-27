@@ -62,7 +62,7 @@ fieldset{margin:0 0 8px;padding:8px 16px 16px;border:0;border-radius:16px;backgr
 label{display:flex;gap:12px;align-items:center;min-height:44px;color:#ededed;cursor:pointer}label input{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85858b}
 label input:checked{background:#ededed;box-shadow:none}label input:checked::before{content:"";width:6px;height:12px;margin-top:-3px;border:solid #0f0f10;border-width:0 2px 2px 0;transform:rotate(45deg)}.can{padding:8px 0;color:#ededed}.always{margin-top:8px;font-size:13px;line-height:20px;color:#85858b}
 input:focus-visible{outline:2px solid #ededed;outline-offset:2px}
-.always a{color:#a1a1a6}.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.letters{margin:4px 0;color:#ededed;font:500 32px/40px ui-monospace,Menlo,monospace;letter-spacing:.16em}.always a{color:#a1a1a6}.who{font-size:13px;line-height:20px;color:#85858b}form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 button,a.go{height:48px;border-radius:24px;border:0;font:500 16px system-ui;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;transition:transform 140ms cubic-bezier(.22,1,.36,1)}
 button:active,a.go:active{transform:scale(.98)}.allow,a.go{background:#ededed;color:#0f0f10}.done{height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 1px rgba(237,237,237,.16);color:#a1a1a6;font-weight:500;font-size:16px}a.disc{text-decoration:none}.look{background:#232325;color:#ededed}.cancel{background:transparent;color:#a1a1a6}
 button:focus-visible,a:focus-visible{outline:2px solid #ededed;outline-offset:2px}`;
@@ -105,6 +105,31 @@ export function consentPage(p: { app: string; /** The callback this request's an
 <fieldset><p class="may">${p.none ? 'It asks to' : 'It may'}</p>${p.scopes.filter((x) => CAN[x]).map((x) => (p.none ? `<p class="can">${esc(can(x))}</p>` : `<label><input type="checkbox" name="scope" value="${esc(x)}" checked><span>${esc(can(x))}</span></label>`)).join('')}
 <p class="always">It always sees your tiffins and the pages in them. Stop it any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
 ${p.none ? '<button class="allow" name="decision" value="all">Allow all of these</button><button class="look" name="decision" value="look">Let it only look</button>' : '<button class="allow" name="decision" value="allow">Allow</button>'}<button class="cancel" name="decision" value="deny">Cancel</button></form>`);
+}
+
+/**
+ * An agent that came first (knock.ts), on its person's own screen: who it says it is, the four letters it showed them, where
+ * it asked from, and what it may do. Nothing about it is vouched for: no mark, and its name is said to be only its own word.
+ */
+export function knockPage(p: { app: string; code: string; from: string; minutes: number; who: string; csrf: string; id: string; scopes: readonly string[] }): Response {
+  const asked = `Asked ${p.minutes < 1 ? 'just now' : p.minutes === 1 ? 'a minute ago' : `${p.minutes} minutes ago`}${p.from ? ` from ${p.from}` : ''}`;
+  return page('Let your agent in', `<div class="pair" aria-hidden="true"><span class="disc"><b>${esc(p.app.slice(0, 1))}</b></span><span class="wire"></span>${TIFFIN}</div>
+<h1>Let your agent in?</h1>
+<p class="who">It calls itself “${esc(p.app)}”<br>${esc(asked)}<br>Signed in as ${esc(p.who)}</p>
+<p class="letters" aria-label="${esc([...p.code].join(' '))}">${esc(p.code)}</p>
+<p>Your agent shows the same letters. If you did not ask one to come, choose Not mine.</p>
+<form method="post" action="/in/${esc(p.id)}"><input type="hidden" name="csrf" value="${esc(p.csrf)}">
+<fieldset><p class="may">It may</p>${p.scopes.map((x) => `<p class="can">${esc(CAN[x]!)}</p>`).join('')}
+<p class="always">It always sees your tiffins and the pages in them. Stop it any time in <a href="/mcp/doctor" target="_blank" rel="noopener">AI apps</a>.</p></fieldset>
+<button class="allow" name="decision" value="allow">Allow</button><button class="cancel" name="decision" value="deny">Not mine</button></form>`);
+}
+/** After the answer, or where there is nothing left to answer. */
+export function doorPage(state: 'in' | 'no' | 'over'): Response {
+  const [title, says] = { in: ['Your agent is in', 'It goes on by itself now.'], no: ['Not let in', 'It was given nothing.'], over: ['This request is over', 'Ask your agent to come again.'] }[state] as [string, string];
+  return page(title, `<div class="pair" aria-hidden="true">${TIFFIN}</div>
+<h1>${title}</h1>
+<p role="status">${says}</p>
+<a class="go" href="/">Open tiffin</a>`);
 }
 
 /** How long "Connected" stands before the browser goes on to the app by itself. */

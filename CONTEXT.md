@@ -66,6 +66,13 @@ the same line for every agent and names none: what an agent does with it goes by
 send nothing tells its person where to connect it.
 _Avoid_: API key, access key, setup token
 
+**Knock**:
+An agent that comes first: its person told it they want tiffin, and it asks to be let in by itself, with no line pasted. It
+gives its person a link and four letters; signed in on their own screen, they see which agent asks, with the same letters,
+and choose Allow or Not mine. Until then it is told nothing of anyone and holds no key; let in, it holds what a pairing line
+gives (src/connector/knock.ts).
+_Avoid_: device code (to a person), access request
+
 **Doctor**:
 What says how far a person's AI app has come with tiffin (allowed, reached tiffin, given its tools, used one), names the
 first step missing and the one thing to do about it: their own page, `/mcp/doctor` (src/connector/doctor.ts). An app with
