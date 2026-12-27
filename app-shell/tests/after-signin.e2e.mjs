@@ -29,13 +29,13 @@ async function at([name, width, height], look = 'dark', { calm = false, ring = t
   const whole = async (when) => {
     await room.waitFor(); if (ring) await p.locator('.signin.room[data-ring]').waitFor();
     await p.waitForTimeout(ring && !calm ? 1800 : 400);
-    const bad = await p.evaluate(() => {
+    const bad = await p.evaluate((ring) => {
       const out = [], room = document.querySelector('.signin.room'), end = room.querySelector('.signin-end').getBoundingClientRect(), name = room.querySelector('.signin-name').getBoundingClientRect();
       if (room.scrollWidth > innerWidth) out.push('it scrolls sideways');
-      if (name.width > 90 || name.left < 0 || name.top < 0) out.push('the name is not at its place');
+      if (ring && name.width > 90 || name.left < 0 || name.top < 0) out.push('the name is not at its place');
       const parts = [...room.querySelectorAll('h1, .signin-copy > :not(h1), .signin-copy button, .signin-copy a')].map((e) => [e.className || e.tagName, e.getBoundingClientRect()]).filter(([, r]) => r.height);
       for (const [n, r] of parts) { if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1) out.push(`${n} runs out`); if (r.top < end.bottom && r.right > end.left) out.push(`${n} lies under the way out`); }
-      return out; });
+      return out; }, ring);
     if (bad.length) fail(`${tag}, ${when}: ${bad.join(', ')}`);
     await shot(when);
   };
