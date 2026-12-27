@@ -35,7 +35,7 @@ export async function startWait(db: D1Database, who: { person: string; app: stri
   ]);
   return `To hear what they say next as they say it, where your session can leave a command running and goes on when it ends, run this in the background:
 until r=$(curl -sfNm 660 '${origin}/mcp/hear/${key}') && [ -n "$r" ]; do sleep 2; done; printf '%s\\n' "$r"
-It is quiet, and costs you nothing, until they speak; then it ends with their words. Take that with take_ask, make it, and run it again. Where a command that ends does not bring you back, end it with one that does (Codex: codex queue --thread "$CODEX_THREAD_ID" --message "$r"). The address is yours alone.`;
+It is quiet, and costs you nothing, until they speak; then it ends with their words. It needs the network: ask for that where your commands have none. Take that with take_ask, make it, and run it again. Where a command that ends does not bring you back, end it with one that does (Codex: codex queue --thread "$CODEX_THREAD_ID" --message "$r"). The address is yours alone.`;
 }
 
 type Env = { DB?: D1Database; PLACE?: string } & BellEnv;
