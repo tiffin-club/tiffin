@@ -12,7 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { is: before, ref: d4f68a2528e90d16da39169951029e8595f19293 }
           - { is: after, ref: feat/tiffin-ask-bridge }
     defaults:
       run:
