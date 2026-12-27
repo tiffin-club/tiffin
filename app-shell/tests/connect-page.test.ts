@@ -59,7 +59,7 @@ describe('/connect, for an agent that came by its own browser', () => {
     expect(await see()).toContain('did not let you in');
   });
   it('takes no form sent from another site', async () => {
-    for (const more of [{ origin: 'https://other.example' }, { origin: 'null', 'sec-fetch-site': 'cross-site' }]) {
+    for (const more of [{ origin: 'https://other.example' }, { origin: 'null', 'sec-fetch-site': 'cross-site' }] as Record<string, string>[]) {
       const r = await ask('/connect', { do: 'ask', client_name: 'Muse' }, undefined, more);
       expect([r.status, jar.size]).toEqual([303, 0]);
     }
