@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { isShot } from './ready.js';
-import { Bubble, Dots, Heart, More, PlayMark } from './icons.js';
+import { Bubble, Dots, Heart, LeadMore, LeadPlay } from './icons.js';
 import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
@@ -155,13 +155,13 @@ export const Strip = forwardRef<HTMLDivElement, {
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
           onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
-        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={jellied} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><PlayMark />Play</button>}
+        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={jellied} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
       {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
         <div className="work-words"><b><Named t={p.title} /></b>{i === 0 && p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{i === 0 && (p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true">{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
-        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}>{i === 0 ? <More /> : <Dots />}</button>
+        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}>{i === 0 ? <LeadMore /> : <Dots />}</button>
         {i === 0 && lead && <div className="work-counts">
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Comments" onClick={() => lead.onComments(p)}><Bubble size={22} />{lead.comments(p) > 0 && <b>{lead.comments(p)}</b>}</button>

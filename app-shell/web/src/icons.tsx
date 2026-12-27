@@ -11,6 +11,9 @@ export const Bubble = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H11l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>;
 export const ThumbUp = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 10v10H4V10zM7 10l4-7c1.4 0 2.3 1 2 2.4L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7" /></svg>;
 export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M17 14V4h3v10zM17 14l-4 7c-1.4 0-2.3-1-2-2.4l.5-3.6H5a2 2 0 0 1-2-2.3l1.3-7A2 2 0 0 1 6.3 4H17" /></svg>;
+/* The Lounge's first card: the design's own play and three dots. */
+export const LeadPlay = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6c0-1 1-1.6 1.9-1.1l11 6.9c.8.5.8 1.7 0 2.2l-11 6.9C8 20 7 19.4 7 18.4z" fill="currentColor" /></svg>;
+export const LeadMore = (): JSX.Element => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></svg>;
 export const Dots = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>;
 export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" /></I>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
