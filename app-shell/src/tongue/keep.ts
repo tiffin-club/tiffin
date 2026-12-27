@@ -101,7 +101,7 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   }
   if (had && !asks.length && Object.keys(had.words).length !== need.length) await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
-  const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums) : null; }, title = named(page.title), subtitle = named(page.subtitle);
+  const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums, to) : null; }, title = named(page.title), subtitle = named(page.subtitle);
   return { n: Object.values(words).filter(Boolean).length, ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) };
 }
 
