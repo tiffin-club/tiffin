@@ -57,4 +57,15 @@ describe('/mcp/skill', () => {
     expect(skillText(at)).toContain('A work\'s code is its maker\'s.');
     expect(skillText(at)).not.toMatch(/\bowner 1|#\d{2}|C-Side|Cloudflare|TEST_KEY|undefined|\[object/i);
   });
+  it('reads top-down as a spec: IF / THEN, DONE, ROUTE, AUTH, CALL, RUNTIME + LIMITS, MAKE', () => {
+    const t = skillText(at);
+    const heads = ['## 0. IF / THEN', '## 1. DONE', '## 2. ROUTE', '## 3. AUTH', '## 4. CALL', '## 5. RUNTIME + LIMITS', '## 6. MAKE'];
+    const where = heads.map((h) => t.indexOf(h));
+    expect(where.every((i) => i >= 0)).toBe(true);
+    expect([...where].sort((a, b) => a - b)).toEqual(where);
+    expect(t.indexOf(DIRECTIVES_TEXT)).toBeLessThan(t.indexOf('## 3. AUTH'));
+    expect(t.indexOf(DIRECTIVES_TEXT)).toBeLessThan(t.indexOf('/oauth/pair'));
+    for (const n of ['390x844 touch', 'NO_AUDIO_ASSET', 'single-screen', '10 MB', '16 MB', '30 MB', '1000 files', 'window.__INITIAL_DATA__', 'tiffin.live(', 'window.tiffinTime(']) expect(t).toContain(n);
+    expect(Math.max(...t.split('\n').map((l) => l.length))).toBeLessThan(320);
+  });
 });
