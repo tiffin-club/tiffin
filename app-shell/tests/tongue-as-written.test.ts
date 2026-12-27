@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feed } from '../src/page/feed.js';
-import { onRead, playSrc, readIn, tongueAsked } from '../web/src/inplace.js';
+import { comes, isComing, onRead, onTake, playSrc, readIn, tongueAsked } from '../web/src/inplace.js';
 import { linkedOf } from '../web/src/reach.js';
 import { world } from './tongue-world.js';
 
@@ -45,9 +45,17 @@ describe('works as they were written', () => {
     playAsWritten(true); off(); playAsWritten(false);
     expect([n, tongueAsked()]).toEqual([1, 'ja']);
     const card = read('InPlace.tsx');
-    expect(card).toMatch(/if \(!mine\) hl\.current = asked;/);
+    expect(card).toMatch(/if \(!mine && !coming\) hl\.current = asked;/);
     expect(card).toMatch(/<iframe key=\{version\} [^>]*src=\{playSrc\([^)]*versionOf\(p\), undefined, hl\.current\)\}/);
     expect(read('Preview.tsx')).toMatch(/<iframe key=\{src\} /);
+  });
+  it('come in on stage first: the cards behind are asked for anew once it stands, or has been left', () => {
+    const at: boolean[] = [], off = onTake(() => at.push(isComing()));
+    comes(true); comes(true); comes(false); off();
+    expect(at).toEqual([true, false]);
+    const pages = read('Pages.tsx');
+    expect(pages).toMatch(/if \(current\?\.id !== id\) return;\n\s+comes\(true\);/);
+    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(!swap\) comes\(false\); \}, \[swap\]\);\n\s+useEffect\(\(\) => \(\) => comes\(false\), \[\]\);/);
   });
   it('keep their place in every list, with their own names', () => {
     const p = { id: 'a', title: '海女のひと息', written: '해녀의 한 숨', subtitle: '一日', tongue: true as const, likes: 3 };

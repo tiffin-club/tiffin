@@ -6,7 +6,7 @@ import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
-import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
+import { comes, offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -240,6 +240,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const earlierOf = useRef<string | null>(null);
   const freshen = (id: string, v: number, done?: () => void, earlier?: number | string): void => {
     if (current?.id !== id) return;
+    comes(true);
     const on = swapRef.current?.id === id ? swapRef.current : null, n = turns.current[id] ?? 0, card = takenNow() === id ? frames.current[id] ?? null : null;
     const was = on ? on.was : card ? null : { n, src: srcOf(current) };
     turns.current[id] = n + 1;
@@ -470,6 +471,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.written ?? current.title).name }, '*'); }, [up, current?.id, focus]);
   const came = Boolean(swap && drawn(stood, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
+  useEffect(() => { if (!swap) comes(false); }, [swap]);
+  useEffect(() => () => comes(false), []);
   useLayoutEffect(() => () => { if (earlierOf.current) { delete srcs.current[earlierOf.current]; earlierOf.current = null; } }, [current?.id]);
   // As Focus begins, on each page it turns to, once it has drawn, and when what covered it is gone.
   useEffect(() => { giveKeys(); }, [focus, current?.id, up, covered, paused]);
