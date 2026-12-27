@@ -5,7 +5,8 @@ import { BEGIN, GRAMMAR, PHILOSOPHY } from '../src/connector/grammar.js';
 import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { mcp } from '../src/connector/mcp.js';
 import { skillText } from '../src/connector/skill.js';
-import { TTS_DIRECTIVE } from '../src/make/audio.js';
+import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../src/make/audio.js';
+import { ENDING_DIRECTIVE } from '../src/make/ending.js';
 import { BOUNDARY } from '../src/make/boundary.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
@@ -45,7 +46,11 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text).toMatch(/find_capabilities with kind frame/);
       expect(text).toContain(DIRECTIVES_TEXT);
       expect(text).toContain(TTS_DIRECTIVE);
-      expect(text).toMatch(/IF briefing \/ podcast \/ story \/ explainer -> generate audio via your own connected TTS.*NO house TTS key/);
+      expect(text).toContain(SOUND_DIRECTIVE);
+      expect(text).toContain(ENDING_DIRECTIVE);
+      expect(text).toMatch(/IF a work needs voice, story, music or the sound of its place -> attach your own connected TTS audio.*NO house TTS key/);
+      expect(text).toMatch(/NO sound-on button/);
+      expect(text).toMatch(/NO outro/);
       expect(text).toMatch(/iPhone Safari at 390x844/);
       expect(text.length, origin).toBeLessThan(CUT);
     }

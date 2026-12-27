@@ -22,6 +22,8 @@ ${DIRECTIVES_TEXT}
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems
 - NO_AUDIO_ASSET = 0 -> own TTS audio (.mp3/.wav/.m4a/.ogg) attached via assets or bundle
+- sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off
+- ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop)
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path
 - publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed
 - Lounge work -> comment_page only if it adds something new; read_comments after
@@ -61,10 +63,12 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data})
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
+- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch)
+- ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - single-screen: 100% x 100% viewport; 390x844 touch (min) .. 1440x900 (max); html <= 10 MB; one file <= 16 MB; total <= 30 MB; <= 1000 files
 - one call ~64 KB -> start_page_upload + put_url (or append_page_chunk 40-50 KB) -> publish_page({upload_id}); bundle = one zip of the built folder
 - gate: no server call, no throw, no blank, no redirect, no small blurred glass control / .tk-glass behind a control
-- BANS: NO fixed bars, NO close button, NO desktop-only, NO iframe/player embed (link with <a href>), NO page dots / count / arrows / hints
+- BANS: NO fixed bars, NO close button, NO desktop-only, NO iframe/player embed (link with <a href>), NO page dots / count / arrows / hints, NO outro (no thanks, no summary, no goodbye), NO sound-on button / tap-to-start / mute wall
 
 ## 6. MAKE
 before design:
@@ -73,6 +77,7 @@ before design:
 3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; copy_template -> your person's spin-off
 4. find_capabilities({about, kind: "frame"}) then kind: "quality": rules as data (grammar changes; read each session)
 target: one thing on screen a person reaches for — object, place or scene, with real size, weight, distance or light; NOT a grid of boxes or a dashboard.
+ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before it: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off.
 put up:
 1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, devices, advice; look at the frames; rebuild until it matches
 2. publish_page -> puts it in your person's ${WHERE.read[0]} Too large -> start_page_upload({kind: "bundle"}) for one zip

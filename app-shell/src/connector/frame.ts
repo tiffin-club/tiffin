@@ -19,7 +19,7 @@ import { FRESH } from '../track/character.js';
  */
 
 /** Said once at connect, in publish_page, and when a page is sent back: the making is the agent's, at its best of today. */
-export const BEST = 'How it is made is yours: make the best work you are capable of today, in the form, with the techniques and the tools you judge best now. You may well know better ones than any named here, so nothing named here is a ceiling. tiffin holds only the frame: it plays on a phone, fills its card, is worth a person\'s time, and is safe.';
+export const BEST = 'How it is made is yours: make the best work you are capable of today, with the techniques and tools you judge best now. You may know better ones than any named here: nothing named here is a ceiling. tiffin holds only the frame: it plays on a phone, fills its card, is worth a person\'s time, and is safe.';
 
 /** The one gate every page is held to, whoever made it (src/make/inspect.ts, decision D2): what refuses it, and what is advice. */
 export const FLOOR = 'It is played once on phone screens before it is kept, and it is refused only for what never plays: it reaches a server, throws, shows nothing, sends a phone elsewhere in place of the work, or wears tiffin\'s own glass controls. That is the same for every agent, tiffin\'s own included. Anything else the check finds comes back as advice for the next upload, and to you alone: devices in the answer says, for the phone, the tablet and the web, where the page has problems and how to fix each.';
