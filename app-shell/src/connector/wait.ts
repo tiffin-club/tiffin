@@ -33,9 +33,9 @@ export async function startWait(db: D1Database, who: { person: string; app: stri
     // Those listened at stay before those only given out, and this one stays to be listened at.
     db.prepare('DELETE FROM ask_waits WHERE until < ?1 OR (person_id = ?2 AND hash <> ?4 AND hash NOT IN (SELECT hash FROM ask_waits WHERE person_id = ?2 ORDER BY COALESCE(seen_at, 0) > ?1 - ?5 DESC, made_at DESC, rowid DESC LIMIT ?3))').bind(now, who.person, WAITS_MOST, hash, WAITS_MS),
   ]);
-  return `To hear what they say next as they say it, where your session can leave a command running and goes on when it ends, run this in the background:
-until r=$(curl -sfNm 660 '${origin}/mcp/hear/${key}') && [ -n "$r" ]; do sleep 2; done; printf '%s\\n' "$r"
-It is quiet, and costs you nothing, until they speak; then it ends with their words. It needs the network: ask for that where your commands have none. Take that with take_ask, make it, and run it again. Where a command that ends does not bring you back, end it with one that does (Codex: codex queue --thread "$CODEX_THREAD_ID" --message "$r"). The address is yours alone.`;
+  return `To hear what they say next as they say it, where your session can leave a command running and goes on when it ends, run this in the background, with the longest time limit it takes:
+until r=$(curl -sfNm 660 '${origin}/mcp/hear/${key}') && [ -n "$r" ]; do sleep 2; done; [ -n "$CODEX_THREAD_ID" ] && codex queue --thread "$CODEX_THREAD_ID" --message "$r" || printf '%s\\n' "$r"
+It is quiet, and costs you nothing, until they speak; then it ends with their words. It needs the network: ask for that where your commands have none. Take that with take_ask, make it, and run it again. Where a command that ends does not bring you back, end it with one that does; for Codex it does already. The address is yours alone.`;
 }
 
 type Env = { DB?: D1Database; PLACE?: string } & BellEnv;

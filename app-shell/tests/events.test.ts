@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
+import { calledOf } from '../src/connector/calls.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
 import { tellAsk } from '../src/connector/events.js';
 import { connector } from '../src/connector/routes.js';
@@ -163,15 +164,15 @@ describe('an ask reaches one AI', () => {
     expect(new Set(rain.map((g) => g.body.eventId))).toEqual(new Set([a.id.replace('ak_', 'evt_')]));
   });
 
-  it('is not sent again once an AI has it, or they stopped it; an address that is gone is let go', async () => {
+  it('is not sent again once an AI has it, or they stopped it, or its address says it is gone', async () => {
     const w = await world(); await w.hear();
     w.next.set(URL_A, [413]); await w.say('Too much'); expect(w.events()).toHaveLength(1);
     w.next.set(URL_A, [500]); const a = await w.say('Snow'); expect(w.events()).toHaveLength(3);
     w.raw.prepare("UPDATE asks SET state = 'stopped', told_at = NULL WHERE id = ?").run(a.id);
     await tellAsk(w.env, 'Ana', a, w.get, nap); expect(w.events()).toHaveLength(3);
-    w.next.set(URL_A, [410]); await w.say('Rain'); await w.say('Hail');
-    expect(w.events()).toHaveLength(4);
-    expect((await connected(w.db, 'Ana')).some((x) => x.hears === 'on')).toBe(false);
+    // Gone for one of them, it is not tried again for that, and is asked for the next.
+    w.next.set(URL_A, [410]); await w.say('Rain'); expect(w.events()).toHaveLength(4); await w.say('Hail');
+    expect(w.events()).toHaveLength(5); expect((await connected(w.db, 'Ana')).some((x) => x.hears === 'on')).toBe(true);
   });
 
   it('is shown as heard only while it is: once the app knows of it, and while an address answers', async () => {
@@ -429,5 +430,50 @@ describe('what is known of each AI of theirs', () => {
   it('is what the app is told of them, and of someone signed out nothing', async () => {
     const w = await world(), at = async (cookie: string) => (await (await connector(new Request(ORIGIN + '/api/connectors', { headers: { cookie } }), w.env as never))!.json() as { apps: { name: string; did?: object }[] }).apps;
     expect((await at('tf_sess=cookie-of-Ana-123456')).find((a) => a.name === 'ChatGPT')!.did).toBeDefined(); expect(await at('')).toEqual([]);
+  });
+});
+
+describe('an app whose own address starts work', () => {
+  const URL_C = 'https://api.example.com/run/1', KEY = 'sk-run-0123456789abcdef', form = (o: Record<string, string>) => new URLSearchParams(o);
+  const world2 = async () => {
+    const w = await world(), cookie = { cookie: 'tf_sess=cookie-of-Ana-123456' };
+    const see = async (): Promise<string> => (await (await connector(new Request(ORIGIN + '/mcp/doctor', { headers: cookie }), w.env as never))!.text());
+    const press = async (o: Record<string, string>): Promise<Response> => { const csrf = /name="csrf" value="([^"]+)"/.exec(await see())![1]!; return (await connector(new Request(ORIGIN + '/mcp/doctor', { method: 'POST', headers: cookie, body: form({ csrf, app: 'c_1', ...o }) }), w.env as never))!; };
+    const heard = async () => (await connected(w.db, 'Ana')).find((x) => x.name === 'Claude')!.hears;
+    return { ...w, see, press, heard, calls: () => w.got.filter((g) => g.url === URL_C) };
+  };
+
+  it('is called once with their words, the moment they say them, and is said to hear from then on', async () => {
+    const w = await world2(); expect(await w.see()).toContain('Call it when I speak');
+    expect((await w.press({ act: 'call', call: `${URL_C}\n${KEY}` })).status).toBe(303); expect(await w.heard()).toBeUndefined(); expect(w.calls()).toHaveLength(0);
+    const k = await w.say('Snow', 'Claude'), [c, ...more] = w.calls(); expect(more).toEqual([]);
+    expect(c!.h.get('authorization')).toBe('Bearer ' + KEY); expect(c!.init.redirect).toBe('manual'); expect(c!.body).toMatchObject({ ask: k.id, words: 'Snow' }); expect((c!.body as { text?: string }).text).toContain(k.id);
+    expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } }); expect(await w.heard()).toBe('on');
+    // The key is on no page and in no row as it is.
+    expect(await w.see()).not.toMatch(/sk-run|api\.example/); expect(JSON.stringify(w.raw.prepare('SELECT * FROM event_subs').all())).not.toMatch(/sk-run|api\.example/);
+  });
+
+  it('is not called for what they said to another, nor once it is off, let go or disconnected', async () => {
+    const w = await world2(), set = () => w.press({ act: 'call', call: `${URL_C} ${KEY}` }), put = (on: boolean) => switchApp(w.db, 'Ana', 'Claude', on ? 'on' : 'off');
+    await set(); await w.say('Rain', 'ChatGPT'); expect(w.calls()).toHaveLength(0);
+    await put(false); await w.say('Snow'); expect(w.calls()).toHaveLength(0); await put(true);
+    await w.press({ act: 'uncall' }); await w.say('Hail'); expect(w.calls()).toHaveLength(0);
+    await set(); await switchApp(w.db, 'Ana', 'Claude', 'disconnect'); await w.say('Fog'); expect(w.calls()).toHaveLength(0);
+    // Gone with the connection, and there is no setting one for an app that is not theirs.
+    await set(); expect(w.raw.prepare('SELECT COUNT(*) AS n FROM event_subs').get()).toEqual({ n: 0 });
+  });
+
+  it('is never called twice for the same words, and is let go where it does not answer three times', async () => {
+    const w = await world2(); await w.press({ act: 'call', call: `${URL_C} ${KEY}` });
+    w.next.set(URL_C, ['down', 500, 302]);
+    for (const [i, x] of ['Snow', 'Rain', 'Hail'].entries()) { const k = await w.say(x, 'Claude'); expect(w.calls()).toHaveLength(i + 1); expect(k.id).toBeTruthy(); expect((await w.mine())[0]).not.toHaveProperty('told'); }
+    expect(w.got.some((g) => g.url === URL_B)).toBe(false);
+    await w.say('Fog', 'Claude'); expect(w.calls()).toHaveLength(3); expect(await w.heard()).toBeUndefined();
+  });
+
+  it('reads the address and the key however they were copied, and nothing that is not on the open web', () => {
+    const both = { url: URL_C, key: KEY };
+    for (const x of [`${URL_C}\n${KEY}`, `${KEY} ${URL_C}`, `curl -X POST '${URL_C}' \\\n  -H "Authorization: Bearer ${KEY}" \\\n -H "Content-Type: application/json" -d '{"text":"hello"}'`, `URL: ${URL_C}\nKey: ${KEY}`]) expect(calledOf(x), x).toEqual(both);
+    for (const x of [URL_C, KEY, `http://api.example.com/x ${KEY}`, `https://127.0.0.1/x ${KEY}`, `https://localhost/x ${KEY}`, `https://10.0.0.1/ ${KEY}`, `https://a:b@api.example.com/ ${KEY}`, `https://api.example.com:8443/ ${KEY}`, '']) expect(calledOf(x), x).toBeNull();
   });
 });

@@ -1,13 +1,14 @@
 import { open, seal, vaultOn, type VaultEnv } from '../model/vault.js';
 import { publicAddress, readUpTo, type Get } from '../safety/get.js';
 import { same } from '../safety/same.js';
+import { CALL, CALL_MISSED, callOnce, CALLS_A_DAY, type Called } from './calls.js';
 import { appMay, sha, type Scope } from './oauth.js';
 
 /*
  * MCP Events, by webhook (developers.openai.com/apps-sdk/build/events): an app of a person's asks to hear what they say in
  * tiffin, and is called the moment they say it. It then takes the ask as any app does (take_ask), so being sent one is not
  * having taken it. One ask goes to one app: the one it was said to, and no other; or, said to none by name, the one that asked
- * last, or the next where that one cannot be reached. An app with no address to be called at waits instead (wait.ts).
+ * last, or the next where that one cannot be reached. An app whose person gave its call address is called there (calls.ts), and one that cannot be called waits (wait.ts).
  *
  * An address is called over https alone, and never on through a redirect. Before anything of the person's is sent there, it
  * has answered a challenge signed with the key the app gave. Every call is signed so (Standard Webhooks), and is made only
@@ -32,7 +33,7 @@ const SUBS_MOST = 10, SUBSCRIBES_A_DAY = 200, CALL_MS = 6000, MISSED_MOST = 10;
 const TRIES = [0, 1000, 4000];
 
 type Env = VaultEnv & { DB: D1Database };
-interface Sub { id: string; app_id: string; app: string; kid: string; iv: string; ct: string; made_at: number; checked_at: number }
+interface Sub { id: string; app_id: string; app: string; name: string; kid: string; iv: string; ct: string; made_at: number; checked_at: number }
 /** What is kept sealed: where it is called, and the key it signs with; the one before it, till then. */
 interface Way { url: string; secret: string; was?: string; till?: number }
 type Refused = { error: { code: number; message: string; data?: Record<string, unknown> } };
@@ -87,7 +88,7 @@ export async function events(env: Env, who: { person: string; app: string; scope
   if (!may) return no(FORBIDDEN, 'The person did not let this app put up pages or change them.');
   if (!keyOf(p.delivery.secret)) return no(BAD, 'delivery.secret is whsec_ and then 24 to 64 bytes in base64.');
   const day = await env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('events:' + who.person, new Date(now).toISOString().slice(0, 10)).first<{ n: number }>();
-  const all = (await env.DB.prepare('SELECT s.*, NULL AS app FROM event_subs s WHERE s.person_id = ?').bind(who.person).all<Sub>()).results, old = all.find((s) => s.id === id);
+  const all = (await env.DB.prepare('SELECT s.*, NULL AS app FROM event_subs s WHERE s.person_id = ? AND s.name = ?').bind(who.person, ASKED).all<Sub>()).results, old = all.find((s) => s.id === id);
   if ((day?.n ?? 0) > SUBSCRIBES_A_DAY || (!old && all.length >= SUBS_MOST)) return no(TOO_MANY, 'Too many subscriptions.', { limit: 'subscriptions', max: SUBS_MOST });
   const was = old && await wayOf(env, who.person, old), secret = p.delivery.secret as string;
   const way: Way = { url, secret, ...(was && was.secret !== secret ? { was: was.secret, till: now + BOTH_MS } : was?.was && was.till! > now ? { was: was.was, till: was.till! } : {}) };
@@ -101,32 +102,39 @@ export async function events(env: Env, who: { person: string; app: string; scope
     .bind(id, who.person, who.app, ASKED, kept.kid, kept.iv, kept.ct, now, fresh ? old.checked_at : now, until).run();
   return { result: { id, refreshBefore: until === null ? null : new Date(until).toISOString(), cursor: null, truncated: false } };
 }
-const wayOf = async (env: Env, person: string, s: Sub): Promise<Way | null> => { const t = await open(env, person, purpose(s.id), s); return t ? JSON.parse(t) as Way : null; };
+const wayOf = async <W = Way>(env: Env, person: string, s: Sub): Promise<W | null> => { const t = await open(env, person, purpose(s.id), s); return t ? JSON.parse(t) as W : null; };
 
 /** What they just said, sent to an app of theirs that asked to hear it. Nothing is said to have it but one that answered. */
 export async function tellAsk(env: Env, person: string, ask: { id: string; as: string; words: string; at: number; for?: string }, get: Get, nap: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), /** Said to another since: an event of its own, so one that had it before hears of it too. */ again = false): Promise<void> {
   if (!eventsOn(env)) return;
-  const subs = (await env.DB.prepare('SELECT s.*, a.name AS app FROM event_subs s JOIN apps a ON a.id = s.app_id WHERE s.person_id = ?1 AND s.name = ?2 AND (s.until IS NULL OR s.until > ?3) AND (?4 IS NULL OR a.name = ?4) ORDER BY s.made_at DESC, s.id').bind(person, ASKED, Date.now(), ask.for ?? null).all<Sub>()).results;
+  const subs = (await env.DB.prepare('SELECT s.*, a.name AS app FROM event_subs s JOIN apps a ON a.id = s.app_id WHERE s.person_id = ?1 AND s.name IN (?2, ?5) AND (s.until IS NULL OR s.until > ?3) AND (?4 IS NULL OR a.name = ?4) ORDER BY s.made_at DESC, s.id').bind(person, ASKED, Date.now(), ask.for ?? null, CALL).all<Sub>()).results;
   const id = ask.id.replace('ak_', 'evt_') + (again ? '_' + Date.now().toString(36) : ''), body = JSON.stringify({ eventId: id, name: ASKED, timestamp: new Date(ask.at).toISOString(), data: { ask: ask.id, page: ask.as, words: ask.words }, cursor: null });
+  const waits = (): Promise<unknown> => env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND told_app IS NULL AND for_app IS ?").bind(ask.id, ask.for ?? null).first();
+  const told = (s: Sub): Promise<unknown> => env.DB.batch([env.DB.prepare("UPDATE asks SET told_app = ?2, told_at = ?3 WHERE id = ?1 AND state = 'waiting' AND for_app IS ?4").bind(ask.id, s.app, Date.now(), ask.for ?? null), env.DB.prepare('UPDATE event_subs SET missed = 0, checked_at = ? WHERE id = ?').bind(s.name === CALL ? Date.now() : s.checked_at, s.id)]);
+  const missed = (s: Sub, most: number): Promise<unknown> => env.DB.batch([env.DB.prepare('UPDATE event_subs SET missed = missed + 1 WHERE id = ?').bind(s.id), env.DB.prepare('DELETE FROM event_subs WHERE id = ? AND missed >= ?').bind(s.id, most)]);
   const drop = (s: Sub): Promise<unknown> => env.DB.prepare('DELETE FROM event_subs WHERE id = ?').bind(s.id).run();
   for (const s of subs) {
-    const may = await appMay(env.DB, person, s.app_id, NEED), way = may === 'may' ? await wayOf(env, person, s) : null;
+    const may = await appMay(env.DB, person, s.app_id, NEED), way = may === 'may' ? await wayOf<Way | Called>(env, person, s) : null;
     if (may === 'gone') await drop(s);
     if (!way) continue;
-    let left = false;
+    // Called, it starts a piece of work: once, never again for the same words.
+    if ('key' in way) {
+      if (!(await waits())) return;
+      const day = await env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('calls:' + person, new Date().toISOString().slice(0, 10)).first<{ n: number }>();
+      if ((day?.n ?? 0) > CALLS_A_DAY) continue;
+      if (await callOnce(get, way, ask, CALL_MS)) { await told(s); return; }
+      await missed(s, CALL_MISSED); continue;
+    }
     for (const wait of TRIES) {
       if (wait) await nap(wait);
-      if (!(await env.DB.prepare("SELECT 1 FROM asks WHERE id = ? AND state = 'waiting' AND told_app IS NULL AND for_app IS ?").bind(ask.id, ask.for ?? null).first())) return;
+      if (!(await waits())) return;
       const r = await call(get, way, s.id, id, body);
       if (typeof r === 'string') continue;
       shut(r);
-      if (r.status >= 200 && r.status < 300) {
-        await env.DB.batch([env.DB.prepare("UPDATE asks SET told_app = ?2, told_at = ?3 WHERE id = ?1 AND state = 'waiting' AND for_app IS ?4").bind(ask.id, s.app, Date.now(), ask.for ?? null), env.DB.prepare('UPDATE event_subs SET missed = 0 WHERE id = ?').bind(s.id)]);
-        return;
-      }
-      if (r.status === 410) { await drop(s); left = true; }
+      if (r.status >= 200 && r.status < 300) { await told(s); return; }
+      // Neither is tried again, and neither ends what the app asked for: it may have shut one chat and not the other.
       if (r.status === 410 || r.status === 413) break;
     }
-    if (!left) await env.DB.batch([env.DB.prepare('UPDATE event_subs SET missed = missed + 1 WHERE id = ?').bind(s.id), env.DB.prepare('DELETE FROM event_subs WHERE id = ? AND missed >= ?').bind(s.id, MISSED_MOST)]);
+    await missed(s, MISSED_MOST);
   }
 }
