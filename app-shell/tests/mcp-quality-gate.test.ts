@@ -154,24 +154,32 @@ describe('preview_page before publish_page (src/page/previewed.ts)', () => {
 });
 
 describe('the sound gate and Web Audio (Parts 10)', () => {
-  it('counts a Web Audio synth, wired and started, as sound; a page with none is NO_AUDIO_ASSET', () => {
+  it('counts a Web Audio synth as sound in code and not as an audio asset; a page with no recording is NO_AUDIO_ASSET', () => {
     const synth = '<script>const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start(); addEventListener("pointerdown", () => c.resume());</script>';
     expect(hasSynthSound(synth)).toBe(true);
-    expect(hasAudio(synth)).toBe(true);
-    expect(hasAudio(synth, [{ name: 'game.js', bytes: new TextEncoder().encode('const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start();') }])).toBe(true);
+    // 2026-12-28: a synth alone is not audio — an editorial page is still asked for a recording (TTS or CC0 BGM).
+    expect(hasAudio(synth)).toBe(false);
+    expect(hasAudio(synth, [{ name: 'game.js', bytes: new TextEncoder().encode('const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start();') }])).toBe(false);
     expect(hasAudio('<p>High 06:12</p>')).toBe(false);
     // A context named and never wired or started is no sound.
     expect(hasAudio('<script>const c = new AudioContext();</script>')).toBe(false);
     expect(hasAudio('<script>const o = c.createOscillator();</script>')).toBe(false);
+    // A recording, with or without a synth beside it, is audio.
+    expect(hasAudio(synth + '<audio src="voice.mp3"></audio>')).toBe(true);
+    expect(hasAudio(synth, [{ name: 'bgm.m4a' }])).toBe(true);
   });
-  it('preview_page names NO_AUDIO_ASSET for a silent page and not for a game that synthesises its sound', () => {
+  it('preview_page names NO_AUDIO_ASSET for a silent or synth-only editorial page, and not for an interactive game that synthesises its sound', () => {
     const ask = askOf({ at: [1.5], touch: [] as [number, number][][] })!, { names } = previewLoad(ask);
     const out = { ok: true, outputs: names.map((n) => (n.startsWith('atshot') ? JPG : n === 'geometry' || n === 'voids' || n === 'errs' || n === 'after' ? [] : null)) };
     const silent = previewOf('<!doctype html><html><body><p>High 06:12</p></body></html>', [], ask, names, out)!;
     expect(silent.found).toContain(NO_AUDIO_ASSET);
-    const game = '<!doctype html><html><body><canvas></canvas><p>Tap</p><script>const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start(); addEventListener("pointerdown", () => { c.resume(); o.start(); });</script></body></html>';
+    const beep = '<!doctype html><html><body><p>High 06:12</p><script>const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start();</script></body></html>';
+    expect(previewOf(beep, [], ask, names, out)!.found).toContain(NO_AUDIO_ASSET);
+    // A 3D world or a game drawn in code is read by its kind: its own synth sound, or its silence, is no fault.
+    const game = '<!doctype html><html><body><canvas></canvas><p>Tap</p><script>const x = document.querySelector("canvas").getContext("2d"); addEventListener("keydown", () => {}); (function f() { requestAnimationFrame(f); x.clearRect(0, 0, 9, 9); })(); const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start(); addEventListener("pointerdown", () => { c.resume(); });</script></body></html>';
     const syn = previewOf(game, [], ask, names, out)!;
     expect(syn.found).not.toContain(NO_AUDIO_ASSET);
+    expect(previewOf(game.replace(/<script>[\s\S]*<\/script>/, '<script>const x = document.querySelector("canvas").getContext("2d"); addEventListener("keydown", () => {}); (function f() { requestAnimationFrame(f); x.clearRect(0, 0, 9, 9); })();</script>'), [], ask, names, out)!.found).not.toContain(NO_AUDIO_ASSET);
   });
   it('SYNTH_DIRECTIVE is in the directives, and the craft recipe sound-sfx plays the handbook\'s cues', () => {
     expect(DIRECTIVES).toContain(SYNTH_DIRECTIVE);

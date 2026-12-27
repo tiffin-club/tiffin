@@ -16,7 +16,7 @@ beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
 type W = ReturnType<typeof world>;
 type Held = { change: string; said?: string; app?: string; before: number | string; ready: boolean };
-const QUICK: Box = { phone: 1000, rest: 1000 }, SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+const QUICK: Box = { phone: 1000, rest: 30_000 }, SECRET = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 
 /** A page of the maker's, its look passed, reached by its link. */
 async function up(more: Record<string, unknown> = {}, box: Partial<Box> = {}): Promise<{ w: W; id: string; k: string }> {

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { genreOf } from '../src/make/genre.js';
+import { SOUNDS } from '../src/connector/sounds.js';
+import { NO_AUDIO_ASSET, TTS_DIRECTIVE, audioAdvice, hasAudio, hasSynthSound } from '../src/make/audio.js';
 import { qualityOf, qualitySaid, uploadQualityOf, uploadSeen, type Seen as QSeen } from '../src/make/reads.js';
 import { deltaOf, type Seen } from '../src/page/delta.js';
 import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
@@ -81,6 +83,31 @@ describe('the genre of a work', () => {
     const world = previewOf(WORLD, [], ask, names, out)!, page = previewOf(quiet.replace('<img src="a.jpg">', ''), [], ask, names, out)!;
     expect(world.found.join()).not.toContain('NO_AUDIO_ASSET');
     expect(page.found.join()).toContain('NO_AUDIO_ASSET');
+  });
+});
+
+describe('sound defaults: opt-out on an editorial work, and never asked of an interactive one', () => {
+  it('TTS_DIRECTIVE makes narration and CC0 music the default of an editorial work (opt-out), with no house key', () => {
+    expect(TTS_DIRECTIVE).toMatch(/^IF editorial \(story, chart, radar, guide\) -> TTS \+ BGM ON by default \(opt-out\):/);
+    expect(TTS_DIRECTIVE).toMatch(/zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
+    expect(TTS_DIRECTIVE).toMatch(/CC0 BGM .* as \.mp3\/\.wav\/\.m4a\/\.ogg in assets/);
+    expect(TTS_DIRECTIVE).toMatch(/NO house TTS key/);
+    expect(TTS_DIRECTIVE.length).toBeLessThan(320);
+    expect(SOUNDS.default_sound).toMatch(/^Opt-out by default/);
+    expect(SOUNDS.default_sound).toMatch(/never asked for a recording/);
+  });
+  it('a Web Audio synth is a sound in code and no audio asset: an editorial page with only a beep is still NO_AUDIO_ASSET', () => {
+    const beep = '<script>const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start();</script>';
+    expect(hasSynthSound(beep)).toBe(true);
+    expect(hasAudio(beep)).toBe(false);
+    expect(audioAdvice(beep)).toBe(NO_AUDIO_ASSET);
+    expect(NO_AUDIO_ASSET).toMatch(/a Web Audio synth is not counted as audio/);
+    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>')).toBeNull();
+    expect(audioAdvice(beep, [{ name: 'bgm.m4a' }])).toBeNull();
+    // The editorial quality check says the same: an invented sound is not a recording.
+    expect(qualityOf(beep, [], null, seen()).checks.find((c) => c.name === 'sound')).toMatchObject({ ok: false });
+    // An interactive work with the same beep, or none, is not counted for sound at all.
+    expect(qualityOf(GAME + beep, [], null, seen()).checks.some((c) => c.name === 'sound')).toBe(false);
   });
 });
 

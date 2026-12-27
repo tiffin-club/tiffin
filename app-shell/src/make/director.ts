@@ -33,9 +33,8 @@ const QUALITY_WHERE: Record<string, string> = {
 };
 /** The phone's own fix that already says a quality problem, so the same problem is not said twice. */
 const SAME_AS_FIX: Record<string, string> = { text: 'TEXT_WALL', motion: 'STILL', touch: 'DEAD_TOUCH' };
-/** What a page with no sound at all is told to do (NO_AUDIO_ASSET, src/make/audio.ts). */
-/** What a page with no sound at all is told to do (NO_AUDIO_ASSET, src/make/audio.ts): zero-key open TTS or CC0 BGM first, a Web Audio synth last. */
-export const NO_AUDIO_FIX = 'bring audio with no key: open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5 MIT) as .mp3/.wav/.m4a/.ogg among the page\'s own files, played from the first tap; an interactive or game work with no audio file may fall back to a Web Audio synth from the first tap';
+/** What a page with no sound at all is told to do (NO_AUDIO_ASSET, src/make/audio.ts): zero-key open TTS or CC0 BGM first; a Web Audio synth is not audio. */
+export const NO_AUDIO_FIX = 'bring audio with no key: open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5 MIT) as .mp3/.wav/.m4a/.ogg among the page\'s own files, played from the first tap. A Web Audio synth is not counted as audio; an interactive or game work (3D world, game, simulation, tool) is never asked for a recording, and its sound in code or its silence costs it nothing';
 
 /** One device fix as a row: what was measured, on which screen and element, and the exact fix. */
 export function worstOfFix(f: DeviceFix): Worst {
@@ -66,7 +65,7 @@ export function worstOfQuality(q: Pick<Quality, 'checks' | 'asks'> | undefined, 
 /** What advice lines (NO_AUDIO_ASSET, the three faults, the gates) add: a measured sentence and the fix it names. */
 export function worstOfAdvice(lines: readonly string[]): Worst[] {
   return lines.filter(Boolean).map((line) => {
-    if (/^NO_AUDIO_ASSET\b/.test(line)) return { problem: line, where: 'the whole page (no audio file, no <audio>, no Web Audio)', fix: NO_AUDIO_FIX };
+    if (/^NO_AUDIO_ASSET\b/.test(line)) return { problem: line, where: 'the whole page (no audio file, no <audio>)', fix: NO_AUDIO_FIX };
     const { problem, fix } = splitSays(line);
     return { problem, where: 'the page as it played', fix };
   });
