@@ -7,11 +7,11 @@ import { QUALITY_CHAPTER } from './quality.js';
  */
 
 /** What tiffin is, and what a page here is for. Public: every connected app reads it, so it holds no plan of the house's. */
-export const PHILOSOPHY = 'tiffin curates the finer things of a life as a great hotel, department store or museum does: few, and finely made. The frame and the grammar are tiffin\'s; what plays inside is your performance. Each page is made for one person at one moment. The choice stays unspoken: never say why it was chosen for them, nor name them by a label or a segment. Make it fit to pass a media review: true, credited, and plain about what is paid for.';
+export const PHILOSOPHY = 'tiffin curates as a great hotel, department store or museum does: few, finely made. tiffin\'s is the frame; what plays inside is your performance. Each page: one person, one moment. The choice stays unspoken: never say why it was chosen, nor name them by a label or a segment. Fit a media review: true, credited, plain about what is paid for.';
 
 const hash = (s: string): string => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
 /** The grammar as it stands: it changes by itself when a line of the frame, the quality chapter or the exemplars does. */
 export const GRAMMAR = hash(JSON.stringify([FRAME, QUALITY_CHAPTER, EXEMPLARS]));
 
 /** The first step of every page, then what to read, each session. */
-export const BEGIN = `Before you design any page: 1. find_in_lounge for its subject, look at the works it names for study, and tell the person in a line what they do and which of it yours matches or goes past. 2. Read find_capabilities with kind quality, then find_capabilities with kind frame. Both each session: they change (grammar ${GRAMMAR}).`;
+export const BEGIN = `Before you design: 1. find_in_lounge for its subject, look at the works it names and tell the person in a line what they do and where yours goes past. 2. Read find_capabilities with kind quality, then find_capabilities with kind frame, each session: they change (grammar ${GRAMMAR}).`;

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PHONE } from '../src/make/critic.js';
 import { pages, publishPage } from '../src/page/bundle.js';
+import { rememberPreview } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
 
 /* A place with a box and a looks queue, on a faked clock: `phone` and `rest` are how long the box takes for the phone and for the other screens. */
@@ -59,7 +60,11 @@ export function world(b: Box, more: Record<string, unknown> = {}) {
     return { out: await p, ms };
   };
   const put = (extra: Record<string, unknown> = {}, by = 'person') => timed(() => publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: html(), ...extra }, fetch, by));
-  const call = (name: string, args: Record<string, unknown>) => timed(async () => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()) as { result: { isError?: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> } }).result);
+  const call = (name: string, args: Record<string, unknown>) => timed(async () => {
+    // preview_page had played this page first (publish_page of an app's page is refused until then: src/page/previewed.ts).
+    if (name === 'publish_page') await rememberPreview(db, 'g_1', { html: args.html, data: args.data, assets: args.assets });
+    return ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env)).json()) as { result: { isError?: boolean; content: { text: string }[]; structuredContent?: Record<string, unknown> } }).result;
+  });
   /** The app's own API and what a page plays: its maker's, or with `who` null someone signed out. */
   const web = async (path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}, who: 'maker' | null = 'maker'): Promise<Response> =>
     (await pages(new Request(ORIGIN + path, { ...init, headers: { 'x-tiffin': '1', ...(init.body ? { 'content-length': String(init.body.length) } : {}), ...(who ? { cookie: 'tf_sess=' + COOKIE } : {}), ...init.headers } }), env))!;

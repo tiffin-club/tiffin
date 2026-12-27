@@ -65,7 +65,7 @@ describe('which app put a page up', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/if \(app && name === 'publish_page' && !again\) await env\.DB!\.prepare\('UPDATE pages SET made_app = \? WHERE id = \? AND made_app IS NULL'\)/);
-    expect(src).toMatch(/pageCall\(env, person, then\.by, then\.tool, then\.args, get, then\.app\)/);
+    expect(src).toMatch(/pageCall\(env, person, then\.by, then\.tool, then\.args, get, then\.app, false\)/);
     expect(src).toMatch(/startUpload\(env\.R2, who\.person, args, Date\.now\(\), by, who\.app\)/);
   });
 });

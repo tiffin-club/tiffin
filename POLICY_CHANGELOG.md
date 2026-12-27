@@ -4,6 +4,30 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-27: an agent's page is previewed first, and a long scroll of prose alone is refused
+
+**Why.** An agent's page went up through `publish_page` without tiffin ever playing it: the ChatGPT page the owner sent
+("22만 GPU의 진짜 의미") was a dark grid, two sliders and screens of prose — no picture, no scene, nothing that moves — and
+it was kept with advice only. The look measured it; nothing refused it.
+
+**What changes.** Where `preview_page` is listed (C-Side is bound), an app's own `publish_page` is refused with
+`PREVIEW_FIRST` (kept false) until `preview_page` has played that same page for that person: the same html, data and files,
+within a day (the record is in `held`, keyed by a hash of the page, `app-shell/src/page/previewed.ts`). A person's own upload,
+and a page sent to a put_url with `then`, are not held to it. A new page from an app that is a long scroll of prose alone —
+1,600 non-space characters of words in blocks or sentences, or 3,200 whatever their shape — with no scene (a picture, a clip,
+a canvas or WebGL scene, a 3D model, a background picture) and nothing that moves (a keyframe animation,
+`requestAnimationFrame`, a clip) is refused before the look as `AI_SLOP_ESSAY`, with the one line to fix first;
+`keep_as_is` does not keep it. A Web Audio synth (AudioContext, an oscillator or a buffer, wired and started) counts as
+sound, so a game that makes its own is no longer told `NO_AUDIO_ASSET`; a page with no sound at all still is. What
+`preview_page` and a refusal tell the agent is now the worst problems first, five rows at most, each measured:
+`problem / where: … / exact fix: …` (`app-shell/src/make/director.ts`). The directives and `find_capabilities` (kind frame,
+quality, craft) carry one lead object per screen, what must not appear, the real-time budget (60 fps, pixelRatio ≤ 1.5 on
+phones, 3D ≤ 2 MB, 3D paused off screen), and the craft recipe `sound-sfx` for Web Audio effects.
+
+**Effect.** For what an agent puts up after this, where `preview_page` is listed; no page already up is touched. Held by
+`app-shell/tests/mcp-quality-gate.test.ts`, `app-shell/tests/preview.test.ts`, `app-shell/tests/polish.test.ts` and
+`app-shell/tests/mcp-directives.test.ts`.
+
 ## 2026-12-27: on staging, an agent keeps a work back only on its person's word
 
 **Why.** Agents sent `lounge` false, as an older list of tools taught them to where nobody had been asked yet, or `private` for a first

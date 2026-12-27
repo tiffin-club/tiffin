@@ -15,6 +15,8 @@ import type { MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
 import { fontsFromSource } from '../play/googlefonts.js';
 import { audioAdvice } from '../make/audio.js';
+import { slopFix, slopOf, type Slop } from '../make/slop.js';
+import { directorRows, type Worst } from '../make/director.js';
 import { looksADay, spendLook } from '../make/held.js';
 import type { Fetch } from '../store/read.js';
 
@@ -37,7 +39,7 @@ export const AT_MOST = 6, TOUCHES_MOST = 4, PLAY_MOST = 20;
 
 type Path = [number, number][];
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean; /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality }
+export interface Preview { frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean; /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality; /** The long-scroll essay of prose alone publishing refuses (src/make/slop.ts); null where it is not one. */ slop: Slop | null; /** The picky art director's rows, worst first, five at most (src/make/director.ts). */ worst: Worst[] }
 export type PreviewError = { error: string; faults?: { code: string; at: string; says: string }[] };
 
 /** What the agent asked to see, read strictly; null for anything it cannot be. Left out: 1.5 s and 6 s, and one drag. */
@@ -135,8 +137,11 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const audio = audioAdvice(html, files);
   const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says), ...(audio ? [audio] : [])])];
   const wall = defects.find((d) => d.kind === 'TEXT_WALL'), quality = qualityOf(html, files, data, { frames: frames.map((f) => ({ words: f.words, moved: f.moved, touch: f.touch !== undefined })), wall: wall ? wall.px.replace(/ on one screen$/, '') : null, measured, evidence: { cut: strings(out('cut')), dead: strings(out('dead')) } });
-  const refused = kept ? null : found[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
-  return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, quality, cut: o.cut === true, refused, once, found: kept ? found : found.slice(1), devices };
+  // A long scroll of prose with no scene and nothing that moves is sent back like anything that never plays (src/make/slop.ts).
+  const slop = slopOf(html, files), advice = slop ? [...new Set([slopFix(slop), ...found])] : found;
+  const refused = kept && !slop ? null : advice[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
+  const worst = directorRows({ slop, refused, devices, quality, advice });
+  return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, quality, cut: o.cut === true, refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, worst };
 }
 
 /** One thing: what stops the page, then what the phone shows broken, then what would send it back once, then what its quality lacks. */
