@@ -1349,6 +1349,7 @@ body[data-player-full] { overflow: hidden; }
 
 /* A new account's first agent (OneAgent.tsx): the curtain's own line and dial, alone on the app's ground. */
 .one-agent { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; background: var(--deep); color: var(--t1); }
+.one-agent[data-over] { z-index: 45; animation: fade 240ms var(--ease); }
 .one-agent-top { flex: none; height: 0; margin: calc(var(--safe-top) + 4px) 0 44px; padding: 0 12px; display: flex; align-items: flex-start; justify-content: space-between; }
 .one-agent-top img:not(.face-me) { width: auto; height: 20px; margin: 12px; }
 :root[data-look='light'] .one-agent-top img:not(.face-me) { filter: invert(1); }
