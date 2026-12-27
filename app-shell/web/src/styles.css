@@ -233,6 +233,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:not([data-back]) .focus-say:not(:hover, :focus-visible) svg { opacity: var(--faint-mark); }
 .app:has(.focus-say) { --mic: 44px; }
 /* The way to say what to change (Door.tsx): their AIs' faces joined to a work, on a disc a little larger than the marks beside it. While one is at it the way between them is amber. */
+.door { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .app .door i { width: 40px; height: 40px; }
 .app .door i svg { width: 26px; height: 26px; }
 .door[data-busy] .door-way { stroke: #f0a63c; }
@@ -360,11 +361,12 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-close { flex: none; width: 44px; height: 56px; display: grid; place-items: center; }
 .saying-close i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); }
 .saying-close svg { width: 18px; height: 18px; }
-.saying-field { position: relative; flex: 1; min-width: 0; height: 56px; padding: 0 4px; display: flex; align-items: center; border-radius: var(--r-full); cursor: text; }
+.saying-field { position: relative; flex: 1; min-width: 0; height: 56px; padding: 0 4px; display: flex; align-items: center; border-radius: var(--r-full); cursor: text; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .saying-field > span { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); color: var(--t2); }
-/* A line of words stands in the field. */
+/* A line of words stands in the field. With no keys up a finger is the field's; with them up it is the phone's own, to paste and select with. */
 .saying-foot textarea { position: absolute; z-index: 1; left: 64px; right: 52px; bottom: 0; height: 56px; padding: 16px 0; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: var(--fs-4); line-height: 24px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; pointer-events: auto; }
 .saying-foot[data-to] textarea { left: 100px; }
+.saying:not([data-full]) textarea:not(:focus) { pointer-events: none; }
 .saying-foot textarea::placeholder { color: var(--t2); opacity: 1; }
 /*
  * More than a line of them, and whatever is heard, stands large on the screen itself: the work goes out of focus toward the foot, its own
@@ -387,8 +389,13 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-said { pointer-events: auto; text-wrap: pretty; cursor: text; transition: opacity 160ms var(--ease); }
 .saying-said[data-none], .saying-said > span { color: var(--t2); }
 .saying-foot[data-hearing] textarea { position: absolute; width: 100%; height: 100% !important; opacity: 0; pointer-events: none; }
+.saying-hint { position: relative; margin: 0 0 8px; text-align: center; font-size: var(--fs-3); line-height: 20px; color: var(--t2); }
 .saying-waves { flex: 1; min-width: 0; margin: 0 8px; }
 .saying-clock { flex: none; padding: 0 4px; font-size: var(--fs-4); font-variant-numeric: tabular-nums; color: var(--t2); }
+/* Held, the field is all there is, from side to side; let go of now, it would be taken back. */
+.saying-foot[data-hold] :is(.saying-close, .saying-field > button) { display: none; }
+.saying-foot[data-hold] .saying-field { padding: 0 20px; }
+.saying-foot[data-hold='back'] .saying-said { opacity: .4; }
 /* The one the words go to: its face, pressed for all of theirs. */
 .saying-to .ask-face { width: 36px; height: 36px; background: var(--raised); color: var(--t1); font-size: var(--fs-3); animation: yes-in 200ms var(--ease) backwards; }
 .saying-to .ask-face svg { width: 22px; height: 22px; }
@@ -428,8 +435,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .saying-field[data-from] { isolation: isolate; overflow: hidden; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: goes-down 420ms var(--spring) backwards; }
 .saying-field[data-from]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--pill); box-shadow: var(--pill-edge); -webkit-backdrop-filter: var(--pill-filter); backdrop-filter: var(--pill-filter); animation: end-out 420ms var(--spring) backwards; }
 /* The way to send stands at its end, and goes with it. */
-.saying-field[data-from] > button:last-child:not(.saying-to) { animation: end-out 420ms var(--spring) backwards; }
-.saying-foot[data-one]:has([data-from]) :is(textarea, .saying-said, .saying-waves, .saying-clock) { animation: fade 240ms var(--ease) backwards; }
+.saying-field[data-from] > button:last-child:not(.saying-to), .saying-foot[data-hold] .saying-field[data-from] > .saying-clock { animation: end-out 420ms var(--spring) backwards; }
+.saying-foot[data-one]:has([data-from]) :is(textarea, .saying-said, .saying-waves) { animation: fade 240ms var(--ease) backwards; }
 /* Opened to speak, the field is out of sight under what is heard, and does not come up on the way. */
 .saying-foot[data-hearing]:has([data-from]) textarea { animation: none; }
 .ask-bar[data-from] { position: relative; isolation: isolate; animation: goes-down 420ms var(--spring) backwards; }
