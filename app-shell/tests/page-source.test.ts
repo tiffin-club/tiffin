@@ -230,3 +230,37 @@ describe('get_page_source of another maker\'s work', () => {
     await stops('held for its reports', () => w.raw.prepare("INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, 'r1', 'child', NULL, ?)").run(w.id, Date.now()), () => w.raw.prepare('DELETE FROM page_reports').run());
   });
 });
+
+describe('a small change, read and sent as itself', () => {
+  const app = (t: string) => ({ name: 'app.js', base64: Buffer.from(t).toString('base64') }), LONG = '<p>far away</p>'.repeat(4000);
+  const page = floorPage(`<h1 id="sea">Low tide</h1><p class="sky">grey</p>${LONG}<p class="sky">grey</p><script src="app.js"></script>`);
+  const change = { change_description: 'High tide' };
+
+  it('gives only what is around the words looked for, and says what is not there', async () => {
+    const w = await world(), id = await w.made(page, { assets: [app('const boats = 3;')] });
+    const r = await w.call(CLAUDE, 'get_page_source', { id, find: ['low TIDE</h1>', 'no such words'] });
+    expect(r.bad).toBe(false); expect(r.body).toContain('<h1 id="sea">Low tide</h1>'); expect(r.body.length).toBeLessThan(1200);
+    expect(r.head).toContain('Not there: "no such words"'); expect(r.head).not.toMatch(/source_url|files_url/);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'app.js', find: ['boats'] })).body).toContain('const boats = 3;');
+    expect((await w.call(CLAUDE, 'get_page_source', { id: `${id}@1`, find: ['id="sea"'] })).body).toContain('Low tide');
+    expect((await w.call(OTHER, 'get_page_source', { id, find: ['Low'] })).body).not.toContain('Low tide');
+  });
+
+  it('puts what changes into the page and leaves the rest as it was, its files too', async () => {
+    const w = await world(), id = await w.made(page, { assets: [app('const boats = 3;'), { name: 'a.png', base64: png(1) }], data: { tide: 1 } });
+    const r = await w.call(CLAUDE, 'update_page', { id, ...change, edits: [{ find: '>Low tide<', put: '>High $& tide<' }, { find: 'boats = 3', put: 'boats = 5', file: 'app.js' }] });
+    expect(r.head, r.head).toContain('has your change'); expect(r.bad).toBe(false); expect(r.head).not.toMatch(/Quality|By screen|AUDIO/);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, find: ['id="sea"'] })).body).toContain('High $& tide');
+    const all = await w.call(CLAUDE, 'get_page_source', { id }); expect(all.head).toMatch(/a\.png/); expect(all.body.slice(0, 200)).toBe(page.slice(0, 200)); expect(all.head).toContain(`of ${page.length + 4}`);
+    expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'app.js' })).body).toBe('const boats = 5;'); expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'data' })).body).toBe('{"tide":1}');
+  });
+
+  it('changes nothing where one of them has no one place to go, and says which', async () => {
+    const w = await world(), id = await w.made(page, { assets: [app('let a = 1')] }), send = async (more: object) => (await w.call(CLAUDE, 'update_page', { id, ...change, ...more })), first = { find: '>Low tide<', put: '>High tide<' };
+    for (const [more, says] of [[{ edits: [first, { find: 'class="sky"', put: 'x' }] }, /Edit 2: its find stands 2 times/], [{ edits: [first, { find: 'gone', put: 'x' }] }, /Edit 2: its find is not there/], [{ edits: [first, { find: 'a', put: 'x', file: 'b.js' }] }, /Edit 2 \(b\.js\): the page has no file/], [{ edits: [{ find: 'a', put: 'x', file: '../index.html' }] }, /Edit 1/], [{ edits: [] }, /edits is a list/], [{ edits: [first], html: page }, /not both/]] as const) {
+      const r = await send(more); expect(r.bad, r.head).toBe(true); expect(r.head).toMatch(says);
+    }
+    expect((await w.call(CLAUDE, 'get_page_source', { id, find: ['id="sea"'] })).body).toContain('Low tide');
+    expect((await w.call(OTHER, 'update_page', { id, ...change, edits: [first] })).bad).toBe(true);
+  });
+});
