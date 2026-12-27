@@ -32,6 +32,7 @@ try {
   for (const turn of ['push', 'paper']) {
     const at = `${turn}: `, bad = (m) => fail(at + m);
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+    await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
     await ctx.addInitScript((t) => localStorage.setItem('tiffin.turn', t), turn);
     await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(PAGES).map(([id, [title]]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
     await ctx.route(new RegExp('^' + BASE + '/play/(heavy|words|plain)(\\?.*)?$'), (r) => {

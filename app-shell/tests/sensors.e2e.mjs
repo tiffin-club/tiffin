@@ -23,6 +23,7 @@ const browser = await chromium.launch();
 /** A phone with the app open. `answer`: the browser asks the person first, as an iPhone does, and this is what they say. */
 async function phone(answer) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   if (answer) await ctx.addInitScript((said) => {
     window.__asked = 0;
     for (const C of [DeviceOrientationEvent, DeviceMotionEvent]) C.requestPermission = async () => {

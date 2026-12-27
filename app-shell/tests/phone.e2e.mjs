@@ -20,6 +20,7 @@ const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stre
 
 async function phone(sheet = 'sent') {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['screen-wake-lock', 'clipboard-read', 'clipboard-write', 'geolocation', 'camera', 'microphone'], geolocation: { latitude: 37.77493, longitude: -122.41942, accuracy: 6 }, colorScheme: 'dark' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   // This browser has no share sheet: a stand-in for it, which wants a tap and a picture as the real one does, and answers `sheet`.
   await ctx.addInitScript((sheet) => {
     window.__shared = []; window.__felt = [];
