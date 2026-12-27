@@ -1135,10 +1135,14 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 /* A work's source, taken to by a tap: the line stays as tall, its touch 44 px. */
-.more-menu .about .made-by a { display: inline-block; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
+.more-menu .about .made-by a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 .more-menu .row .row-tail { margin-left: auto; display: grid; place-items: center; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
 .more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: var(--fs-3); }
+.repo-field { scroll-margin: 12px; background: rgb(var(--ink) / .06); }
+.repo-field input:focus-visible { outline: none; }
+.repo-field button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; }
+.more-menu .repo-field .made-by { display: block; padding: 0 16px 12px 56px; color: var(--red); }
 .row[data-done] { opacity: .42; }
 .more-menu .row[data-armed] { color: var(--red); transition: color .2s cubic-bezier(.22,1,.36,1); }
 .more-menu .row[data-armed] .row-mark { color: var(--red); }
