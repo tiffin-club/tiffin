@@ -10,7 +10,7 @@ import type { Tongue } from './which.js';
  */
 export interface EngineEnv { ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
 /** Every translation is made again when this changes: the model, what it is told, or how strings are keyed. */
-export const ENGINE = 'h1';
+export const ENGINE = 'h2';
 export interface Ask { title: string; to: Tongue; words: readonly string[] }
 export interface Answer { /** By the string it is of: '' where it stands as it is. */ said: Map<string, string>; calls: number; in: number; out: number }
 

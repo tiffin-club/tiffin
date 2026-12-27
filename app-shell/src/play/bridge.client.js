@@ -126,7 +126,8 @@
   });
   // Where the page's words and controls stand ({tiffin:'words', at: [[x, y, w, h]], named}), so that what the app draws over it
   // stands clear of them (web/src/safe.ts): Focus's foot and rail, and the name on its card in the Lounge. `named`: the page
-  // says its own name in large type, told it by the app ({tiffin:'named', title}). Their places only, never what they say.
+  // says its own name in large type, told it by the app ({tiffin:'named', title}), whatever
+  // tongue it is put into (tongue.client.js). Their places only, never what they say.
   var WORDS_MOST = 240, WORDS_TALL = 300, HEADING = 18, wordsAt = 0, called = null;
   function plain(t) { return String(t).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
   // What stands under a sheet of the page's own is not seen: what is on top there, or what holds it, is a solid ground, and no
@@ -159,7 +160,7 @@
     while (left-- > 0 && at.length < WORDS_MOST && (n = walk.nextNode())) {
       if (!/\S/.test(n.nodeValue) || !n.parentElement || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
       range.selectNodeContents(n);
-      if (add(n.parentElement, range.getClientRects()) && called && parseFloat(getComputedStyle(n.parentElement).fontSize) >= HEADING) large += plain(n.nodeValue);
+      if (add(n.parentElement, range.getClientRects()) && called && parseFloat(getComputedStyle(n.parentElement).fontSize) >= HEADING) large += plain(typeof __tiffinWritten === "function" ? __tiffinWritten(n) : n.nodeValue);
     }
     document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < WORDS_MOST + 40) add(el, [el.getBoundingClientRect()]); });
     // And what the page listens to a finger on, words or none (a stick, a pad, a dial): all but what is as large as the page itself.

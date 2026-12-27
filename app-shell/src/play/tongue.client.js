@@ -1,0 +1,145 @@
+// A work's words in its viewer's tongue: added to a page that has a translation, or waits for one (src/play/tongue.ts).
+// Plain ES2020 in one function: it runs inside other people's pages, before any script of theirs. It takes the words as data,
+// and what it writes is the text of a text node (`data`), never markup. A string is looked up by its key (src/tongue/key.ts);
+// one it does not find stands as it was written. What the page writes later is put over as it comes, before it is painted.
+// What the page wrote is kept for each node, so a page that adds to its own text goes on from what it had written.
+import { filled, keyOf } from '../tongue/key.ts';
+
+(function() {
+  const here = document.currentScript, block = here.previousElementSibling, given = JSON.parse(block.textContent), to = given.to;
+  // The page's own scripts find the document as they would without these.
+  block.remove();
+  here.remove();
+
+  /** Written in words with a space between them. */
+  const SPACED = !/^(?:ja|zh)/.test(to);
+  const SKIP = /^(?:script|style|noscript|template|title|textarea)$/i, INLINE = /^(?:a|b|i|u|s|em|strong|span|mark|small|sub|sup|code|q|cite|time|label|ruby)$/i;
+  /** What is a name or the person's own: left as it is. */
+  const OWN = '[contenteditable],[translate="no"],.notranslate';
+  const JOINED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u, LETTER = /[\p{L}\p{N}]/u, CURSOR = /[\u2588-\u258f|_]$/;
+  const PLACE = /\{\d+\}/g, NBSP = '\u00a0', MOST = 4000, CELLS = 120, STEP = 5;
+  /** By node: what the page wrote and what stands there for it. And by element, for text the page adds to. */
+  const was = new WeakMap(), last = new WeakMap(), tries = new WeakMap();
+  let words = new Map(), found = new Map(), order = null, bare = null;
+
+  const letters = (s) => [...s.trim()];
+  const close = (s) => s.replace(/\s+/g, '');
+  /** The translation of one text, with its own numbers and the spaces around it; null for none. */
+  function said(t) {
+    let out = found.get(t);
+    if (out !== undefined) return out;
+    const k = keyOf(t), w = k && words.get(k.key);
+    out = w ? /^\s*/.exec(t)[0] + filled(w, k.nums) + /\s*$/.exec(t)[0] : null;
+    if (found.size > MOST) found.clear();
+    found.set(t, out);
+    return out;
+  }
+  /** A line being typed out: as much of its translation as there is of it. */
+  function typed(t, before) {
+    const end = CURSOR.test(t) ? t.slice(-1) : '', s = end ? t.slice(0, -1) : t, had = before && before.was.replace(CURSOR, '');
+    if (!had || s.length <= had.length || s.length - had.length > STEP || !s.startsWith(had)) return null;
+    const k = keyOf(s);
+    if (!k) return null;
+    order = order || [...words.keys()].sort();
+    let a = 0, b = order.length;
+    while (a < b) { const m = (a + b) >> 1; if (order[m] < k.key) a = m + 1; else b = m; }
+    if (a === order.length || !order[a].startsWith(k.key)) return null;
+    const w = [...filled(words.get(order[a]), k.nums).replace(PLACE, '')];
+    return w.slice(0, Math.ceil(w.length * k.key.length / order[a].length)).join('') + end;
+  }
+  /** What is written right before a node on its line, with no space between: its last letter as the page wrote it. */
+  function lead(n) {
+    let p = n.previousSibling;
+    if (!p && INLINE.test(n.parentElement.tagName)) p = n.parentElement.previousSibling;
+    while (p && p.nodeType === 1 && INLINE.test(p.tagName) && p.lastChild) p = p.lastChild;
+    return p && p.nodeType === 3 ? written(p).slice(-1) : '';
+  }
+  const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
+  function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; }
+
+  /**
+   * A line set one letter to an element, to move each by itself. The letters say nothing alone, so the line is looked up
+   * whole, and its translation shared out over the same elements: a word to each, or, where each letter has its own place, as many letters to each.
+   */
+  function lettered(n) {
+    let row = n.parentElement.parentElement;
+    for (let up = 0; row && up < 3; row = row.parentElement, up++) {
+      const tried = tries.get(row) || 0;
+      if (tried > CELLS) return false;
+      tries.set(row, tried + 1);
+      const cells = [], gaps = [], walk = document.createTreeWalker(row, 4);
+      for (let c; (c = walk.nextNode()); ) {
+        const one = letters(written(c)).length;
+        if (one > 1 || cells.length > CELLS) return false;
+        if (one) cells.push(c); else if (c.data.includes(NBSP)) gaps.push(c);
+      }
+      if (cells.length < 2) continue;
+      if (!bare) { bare = new Map(); for (const [k, w] of words) if (!k.includes('{')) bare.set(close(k), w); }
+      const w = bare.get(close(cells.map(written).join('')));
+      if (!w) continue;
+      const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
+      const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
+      let left = parts.length;
+      gaps.forEach((c) => write(c, written(c), ''));
+      cells.forEach((c, i) => {
+        const mine = share(i);
+        left -= mine.length;
+        write(c, written(c), (mine.join(apart ? '' : ' ') + (!apart && mine.length && left ? ' ' : '')).replace(/ /g, NBSP));
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function put(n) {
+    const p = n.parentElement, w = was.get(n);
+    if (!p || SKIP.test(p.tagName) || (w && w.says === n.data) || !/\S/.test(n.data)) return;
+    let t = n.data;
+    const alone = p.childNodes.length === 1, before = alone ? last.get(p) : undefined;
+    // The page read its own text back, and wrote it again with more after it.
+    if (before && before.says !== before.was && t !== before.was && t.startsWith(before.says)) t = before.was + t.slice(before.says.length);
+    if (letters(t).length === 1 && p.parentElement && lettered(n)) return;
+    let out = said(t);
+    if (out === null) out = typed(t, before);
+    if (out !== null && p.closest(OWN)) out = null;
+    if (out !== null && SPACED && LETTER.test(t[0]) && LETTER.test(out[0])) { const l = lead(n); if (LETTER.test(l) && (JOINED.test(l) || JOINED.test(t[0]))) out = ' ' + out; }
+    if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
+    if (out === null) was.delete(n); else write(n, t, out);
+  }
+  function walk(root) {
+    const all = [], w = document.createTreeWalker(root, 4);
+    while (w.nextNode()) all.push(w.currentNode);
+    all.forEach(put);
+  }
+  const eye = new MutationObserver((ms) => {
+    if (!words.size) return;
+    for (const m of ms) if (m.type === 'characterData') put(m.target); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
+  });
+  const watch = (root) => eye.observe(root, { subtree: true, childList: true, characterData: true });
+  const roots = [document], shadow = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function(o) { const r = shadow.call(this, o); roots.push(new WeakRef(r)); watch(r); return r; };
+
+  function take(more) {
+    words = new Map(Object.entries(more).filter(([, w]) => typeof w === 'string' && w));
+    found = new Map(); order = bare = null;
+    if (!words.size) return;
+    document.documentElement.lang = to;
+    try {
+      // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next line.
+      const css = new CSSStyleSheet();
+      css.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? '' : 'body,body *{word-break:normal!important}'));
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
+    } catch (_) {
+    }
+    roots.forEach((r) => { const at = r === document ? document.documentElement : r.deref(); if (at) walk(at); });
+  }
+  watch(document);
+  // For the bridge, which finds the page's own name on it (bridge.client.js words): what the page wrote there.
+  Object.defineProperty(window, '__tiffinWritten', { value: written });
+  take(given.words);
+  // Not all there yet: the app is asked for it, and tells it as it comes ({tiffin: 'tongue', words}, web/src/tongue.ts).
+  if (given.wait) {
+    addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.tiffin === 'tongue' && e.data.words && typeof e.data.words === 'object') take(e.data.words); });
+    parent.postMessage({ tiffin: 'tongue' }, '*');
+  }
+})();

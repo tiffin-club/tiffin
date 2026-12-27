@@ -1,10 +1,11 @@
 import { filesOf } from '../page/covers.js';
 import { REPORTED_CHILD } from '../page/report.js';
 import { withInitialData } from '../page/bundle.js';
+import type { Given } from '../play/tongue.js';
 import type { LookFile } from '../make/box.js';
 import type { MeterEnv } from '../make/meter.js';
-import { keysOf, wordsIn } from './gather.js';
-import { hear } from './hear.js';
+import { keysOf, linesOf, wordsIn } from './gather.js';
+import { hear, LINE } from './hear.js';
 import { filled, keyOf } from './key.js';
 import { calls, ENGINE, translate, type EngineEnv } from './translate.js';
 import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './which.js';
@@ -43,9 +44,11 @@ export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6
 /** The most translations asked for in a day, by everyone together. */
 export const CALLS_A_DAY = 8000;
 /** The most pages one tick of the clock sends to the queue. */
-export const DUE_PER_TICK = 24;
+export const DUE_PER_TICK = 200;
 /** The text files of a work that are read, and how much of them. */
 const TEXT = /\.(?:m?js|json)$/i, TEXT_BYTES = 3_000_000;
+/** The letters an html says for its tongue to be told by them. */
+const SAYS = 200;
 
 const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
 const LOUNGE = 'COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL';
@@ -60,16 +63,20 @@ type MadeBy = Partial<Record<Tongue, Made>>;
 /** The day's translations are all asked for: the page waits for the next one. */
 class DaySpent extends Error {}
 
-/** Reads what a page says: its files, and the page as it plays. */
-async function gather(env: WordsEnv, page: Page): Promise<Gathered | null> {
+/** Reads what a page says in its files, and `play`s it for what only that shows: null where no box could. */
+async function read(env: WordsEnv, page: Page): Promise<{ g: Gathered; play: () => Promise<Gathered | null> } | null> {
   const r2 = env.R2!, [html, data, files] = await Promise.all([r2.get(`pages/${page.id}/index.html`).then((o) => o?.text()), jsonOf<unknown>(r2, `pages/${page.id}/data.json`), filesOf(r2, page.id)]);
   if (!html) return null;
-  const read: { name: string; text: string }[] = [];
+  const text: { name: string; text: string }[] = [];
   let room = TEXT_BYTES;
-  for (const f of files as (LookFile & { size?: number; read: () => Promise<Uint8Array> })[]) if (TEXT.test(f.name) && (f.size ?? 0) <= room) { room -= f.size ?? 0; read.push({ name: f.name, text: new TextDecoder().decode(await f.read()) }); }
-  const { shown, carried } = wordsIn({ html, data, files: read }), heard = await hear(env, withInitialData(html, data), files);
-  const said = [page.title, page.subtitle ?? '', ...shown, ...(heard ?? [])];
-  return { version: page.version, engine: ENGINE, heard: heard !== null, speech: speechOf(said, /<html\b[^>]*\slang\s*=\s*["']?([\w-]+)/i.exec(html)?.[1] ?? null), keys: keysOf(said, carried) };
+  for (const f of files as (LookFile & { size?: number; read: () => Promise<Uint8Array> })[]) if (TEXT.test(f.name) && (f.size ?? 0) <= room) { room -= f.size ?? 0; text.push({ name: f.name, text: new TextDecoder().decode(await f.read()) }); }
+  const { shown, carried } = wordsIn({ html, data, files: text }), named = [page.title, page.subtitle ?? ''], lang = /<html\b[^>]*\slang\s*=\s*["']?([\w-]+)/i.exec(html)?.[1] ?? null;
+  const of = (heard: string[] | null): Gathered => {
+    const said = [...named, ...shown, ...linesOf(heard ?? [], [...named, ...shown, ...carried], LINE)];
+    // A page that writes itself says little in its html: its scripts tell its tongue until it is played.
+    return { version: page.version, engine: ENGINE, heard: heard !== null, speech: speechOf(heard || said.join('').length > SAYS ? said : [...said, ...carried], lang), keys: keysOf(said, carried) };
+  };
+  return { g: of(null), play: async () => { const heard = await hear(env, withInitialData(html, data), files); return heard && of(heard); } };
 }
 
 /** Takes from the day's translations, all that one go will ask for or nothing. */
@@ -123,18 +130,28 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
   const leave = (next: number | null) => db.prepare("UPDATE page_words SET state = ?2, made = ?3, next_at = ?4, goes = CASE WHEN ?4 IS NULL THEN 0 ELSE goes END WHERE page_id = ?1 AND at = ?5 RETURNING asked").bind(id, next === null ? 'ready' : 'waiting', JSON.stringify(made), next, now).first<{ asked: string }>();
   const again = now + RETRY_MS[Math.min(row.goes, RETRY_MS.length) - 1]!;
   try {
+    const asked = [...new Set([...JSON.parse(row.asked) as unknown[], to])].filter(isTongue), want = page.lounge ? TONGUES : asked;
+    const all = async (g: Gathered): Promise<void> => {
+      const down = (await Promise.allSettled(want.map(async (t) => { made[t] = await into(env, page, g, t, now, get); }))).find((w): w is PromiseRejectedResult => w.status === 'rejected');
+      if (down) throw down.reason;
+    };
+    const keep = async (g: Gathered): Promise<Gathered> => { await r2.put(gatheredAt(id), JSON.stringify(g), { httpMetadata: { contentType: 'application/json' } }); return g; };
     let g = await jsonOf<Gathered>(r2, gatheredAt(id));
     if (g?.version !== page.version || g.engine !== ENGINE || !g.heard) {
-      g = await gather(env, page);
+      const said = await read(env, page);
       // Nothing to read: it has no words.
-      if (!g) { await leave(null); return 'idle'; }
-      await r2.put(gatheredAt(id), JSON.stringify(g), { httpMetadata: { contentType: 'application/json' } });
+      if (!said) { await leave(null); return 'idle'; }
+      // Its files' words first, so that whoever waits for them has most of it while it is played.
+      const playing = said.play();
+      let down: unknown;
+      g = await keep(said.g);
+      try { await all(g); } catch (e) { down = e; }
+      const heard = await playing;
+      if (heard) g = await keep(heard);
+      if (down) throw down;
     }
-    const of = g, asked = [...new Set([...JSON.parse(row.asked) as unknown[], to])].filter(isTongue), want = page.lounge ? TONGUES : asked;
-    const went = await Promise.allSettled(want.map(async (t) => { made[t] = await into(env, page, of, t, now, get); }));
-    const down = went.find((w): w is PromiseRejectedResult => w.status === 'rejected');
-    if (down) throw down.reason;
-    // Where no box played it, its files' words are translated, and it is played another time.
+    await all(g);
+    // Where no box played it, it is played another time.
     const unheard = !g.heard && Boolean(env.CSIDE) && row.goes < PLAYS;
     const last = await leave(unheard ? again : null);
     // Opened in another tongue meanwhile.
@@ -150,6 +167,25 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
 
 /** Writes down that a page was opened in a tongue. */
 const ask = (db: D1Database, page: string, to: Tongue) => db.prepare("UPDATE page_words SET asked = json_insert(asked, '$[#]', ?2) WHERE page_id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(asked) WHERE value = ?2)").bind(page, to).run();
+
+/** Whom a page is translated for: anyone in the Lounge, or by its link; not its maker in Mine, who holds its key there (feed.ts keyed) and sees it as they made it. */
+const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): boolean =>
+  viewer === p.made_by ? p.lounge_at !== null && k === null : p.lounge_at !== null || p.link_gen > 0;
+/**
+ * What a play is given of a page's translation; null where there is nothing to give, and the page plays as it was sent.
+ * One that is not made yet, or is of an earlier version, is asked for, and what there is of it is given meanwhile.
+ */
+export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now()): Promise<Given | null> {
+  if (!to || !wordsOn(env) || !readsIt(page, viewer, k)) return null;
+  const [row, kept] = await Promise.all([
+    env.DB!.prepare(`SELECT w.version = ${VERSION('w.page_id')} AND w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ fresh: number; state: string; next_at: number | null; made: string }>(),
+    jsonOf<Dictionary>(env.R2!, tongueAt(page.id, to)),
+  ]);
+  const wait = !row?.fresh || !(JSON.parse(row.made) as MadeBy)[to];
+  if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) await sendWords(env, page.id, page.lounge_at === null ? to : undefined);
+  const words = Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w));
+  return wait || Object.keys(words).length ? { to, words, wait } : null;
+}
 
 /** Sends the queue's word, where there is a queue; the clock reads the Lounge either way. */
 export const sendWords = (env: WordsEnv, page: string, to?: Tongue): Promise<void> =>

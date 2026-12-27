@@ -67,7 +67,21 @@ export function wordsIn({ html, data, files }: Source): { shown: string[]; carri
     if (/\.json$/i.test(f.name)) { try { wordsInData(JSON.parse(f.text), carried); } catch { /* not JSON after all */ } }
     else if (!LIBRARY.test(f.name)) carried.push(...wordsInScript(f.text));
   }
-  return { shown: textsIn(html.replace(/^[\s\S]*?<body\b[^>]*>/i, '')), carried };
+  // A letter alone in its element in a row of them is a part of a line, which no file holds whole: playing it tells it (linesOf).
+  const shown = textsIn(html.replace(/^[\s\S]*?<body\b[^>]*>/i, '')), alone = (s: string | undefined): boolean => s !== undefined && [...s.trim()].length === 1;
+  return { shown: shown.filter((s, i) => !(alone(s) && (alone(shown[i - 1]) || alone(shown[i + 1])))), carried };
+}
+
+const close = (s: string): string => s.replace(/\s+/g, '');
+/** A line of so few letters may be as many words: the days of a week. */
+const FEW = 7;
+/**
+ * What was heard, with each line that stood one letter to an element (hear.ts LINE) as what it is: a line the work's files
+ * hold whole is known already, a longer one is a line of its own, and a few letters that make none are each a word.
+ */
+export function linesOf(heard: readonly string[], known: readonly string[], line: string): string[] {
+  const whole = new Set([...known, ...heard].filter((s) => !s.startsWith(line)).map(close));
+  return heard.flatMap((s) => { if (!s.startsWith(line)) return [s]; const l = s.slice(line.length), of = [...l]; return whole.has(close(l)) ? [] : of.length > FEW ? [l] : of; });
 }
 
 /** The most strings and letters of one work that are translated: what it shows goes before what it only carries. */
