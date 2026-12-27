@@ -79,6 +79,8 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - translation: ${TRANSLATION_FACT}
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
+- ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code: the person sees your words and presses Send, to their own AI alone. In a chat's card: NOT_HERE, so offer a copy there
+- ask words: 1 to 300 characters, as they would say it: "Make the next chapter from Angle B." | "Make the next chapter." | "Change this trip to May 3 to 6."; never a page id, making instructions or a long prompt
 - sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - single-screen: 100% x 100% viewport; 390x844 touch (min) .. 1440x900 (max); html <= 10 MB; one file <= 16 MB; total <= 30 MB; <= 1000 files

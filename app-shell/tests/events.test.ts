@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PROPOSED } from '../src/ask/proposed.js';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
 import { calledOf } from '../src/connector/calls.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
@@ -155,6 +156,43 @@ describe('an app that asks to hear what they say', () => {
 });
 
 describe('an ask reaches one AI', () => {
+  it('is told where a work proposed the words, and what they may be used for', async () => {
+    const w = await world(); await w.hear(URL_A);
+    await w.app(`/api/pages/${w.page}/asks`, { words: 'Make the next chapter.', proposed: true }); await w.say('Warmer');
+    const [theirs, own] = w.events().map((e) => e.body.data!);
+    expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed_by: 'work', note: PROPOSED }); expect(Object.keys(own!).sort()).toEqual(['ask', 'page', 'words']);
+    // What is sent is what the event says it holds.
+    const e = ((await w.rpc('events/list')).result!.events as { payloadSchema: { properties: object } }[])[0]!;
+    expect(Object.keys(e.payloadSchema.properties)).toEqual(expect.arrayContaining(Object.keys(theirs!)));
+  });
+  it('a viewer who is not the maker wakes only their own AI: the maker’s agent is told nothing of what someone else asked', async () => {
+    const w = await world();
+    await w.hear(URL_A); // Ana's ChatGPT hears what Ana says
+    w.raw.prepare('UPDATE pages SET remix_ok = 1, lounge_at = ? WHERE id = ?').run(Date.now(), w.page);
+    // Ben, another signed-in person with a ChatGPT of his own.
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('Ben', 'Ben@x', 'Ben Long', '', 0)").run();
+    w.raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(hex('cookie-of-Ben-123456'), 'Ben', Date.now() + 3_600_000);
+    w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'Ben', 'c_2', ?)").run(hex('Ben-access'.padEnd(32, '0')), Date.now() + 3_600_000);
+    const benAsk = async (words: string): Promise<Ask> => {
+      const rq = new Request(ORIGIN + `/api/pages/${w.page}/asks`, { method: 'POST', headers: { cookie: 'tf_sess=cookie-of-Ben-123456', 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify({ words }) });
+      const r = (await asks(rq, w.env, w.get, nap))!; expect(r.status).toBe(201);
+      return ((await r.json()) as { ask: Ask }).ask;
+    };
+    const said = await benAsk('Angle A');
+    expect(w.raw.prepare('SELECT person_id FROM asks WHERE id = ?').get(said.id)).toEqual({ person_id: 'Ben' });
+    // Ana's webhook and call addresses are not touched, once or however often Ben taps it.
+    expect(w.events()).toEqual([]);
+    expect((await benAsk('Angle A')).id).toBe(said.id);
+    expect(w.events()).toEqual([]);
+    // Ben's own AI takes it, and Ana's does not.
+    const ben = async (tool: string, args: object) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + 'Ben-access'.padEnd(32, '0'), 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) }), w.env, w.get as never)).json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    expect(await ben('take_ask', {})).toContain(said.id);
+    expect(await w.ai('take_ask', {})).not.toContain(said.id);
+    // What Ana herself says later reaches her agent once, as before.
+    const her = await w.say('Angle A');
+    expect(w.events()).toHaveLength(1);
+    expect(w.events()[0]!.body.data).toMatchObject({ ask: her.id, page: w.page, words: 'Angle A' });
+  });
   it('goes to the one that asked to hear last, and to the other only where that one cannot be reached', async () => {
     const w = await world(); await w.hear(URL_A); w.raw.prepare('UPDATE event_subs SET made_at = made_at - 1000').run(); await w.hear(URL_B, {}, key(2));
     await w.say('Snow'); expect(w.events().map((g) => g.url)).toEqual([URL_B]);

@@ -1,5 +1,6 @@
 import { seal, vaultOn, type VaultEnv } from '../model/vault.js';
 import { publicAddress, type Get } from '../safety/get.js';
+import { markOf, PROPOSED } from '../ask/proposed.js';
 import { sha } from './oauth.js';
 
 /*
@@ -38,11 +39,11 @@ export const dropCall = (db: D1Database, person: string, app: string): Promise<u
 export const WHEN_CALLED = 'When this is called, the text holds an ask I made in tiffin (ak_...). Take that ask with tiffin\'s take_ask and its id, make the change, and send it as take_ask says. Then stop.';
 
 /** One call: whether it got through. */
-export async function callOnce(get: Get, way: Called, ask: { id: string; as: string; words: string }, ms: number): Promise<boolean> {
-  const text = `I said this to a work of mine in tiffin (${ask.as}): "${ask.words}"\nIt is the ask ${ask.id}. Take it with tiffin's take_ask and that id, make it, and send it as take_ask says.`;
+export async function callOnce(get: Get, way: Called, ask: { id: string; as: string; words: string; proposed?: true }, ms: number): Promise<boolean> {
+  const text = `${ask.proposed ? `A work in tiffin (${ask.as}) proposed this, and I pressed Send: ${JSON.stringify(ask.words)}\n${PROPOSED}` : `I said this to a work of mine in tiffin (${ask.as}): "${ask.words}"`}\nIt is the ask ${ask.id}. Take it with tiffin's take_ask and that id, make it, and send it as take_ask says.`;
   // One app's scheduled tasks answer only a call that names a version; to the others it says nothing.
   try {
-    const r = await get(way.url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(ms), body: JSON.stringify({ text, ask: ask.id, page: ask.as, words: ask.words }), headers: { 'content-type': 'application/json', authorization: `Bearer ${way.key}`, 'anthropic-version': '2023-06-01' } });
+    const r = await get(way.url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(ms), body: JSON.stringify({ text, ask: ask.id, page: ask.as, words: ask.words, ...markOf(ask) }), headers: { 'content-type': 'application/json', authorization: `Bearer ${way.key}`, 'anthropic-version': '2023-06-01' } });
     void r.body?.cancel().catch(() => undefined);
     return r.status >= 200 && r.status < 300;
   } catch { return false; }

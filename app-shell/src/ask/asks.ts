@@ -16,6 +16,7 @@ import { ring, type BellEnv } from '../connector/bell.js';
 import { NEED, tellAsk } from '../connector/events.js';
 import { connected } from '../connector/oauth.js';
 import { latest, versionOf } from '../page/versions.js';
+import { PROPOSED_MAX, proposedWords } from './proposed.js';
 import { noticedOn, putNotice, type Noticed } from './notice.js';
 import { secondsIn, secondsOf, type Second } from './second.js';
 
@@ -30,9 +31,9 @@ import { secondsIn, secondsOf, type Second } from './second.js';
  * sent it, reads it, takes it or answers it, until the person says it to another.
  */
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
-interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null; model: string | null; thinking: string | null; with_id: string | null }
+interface AskRow { id: string; person_id: string; page_id: string; seen_id: string; version: number | null; words: string; at: number; state: AskState; app: string | null; taken_at: number | null; heard_at: number | null; made_id: string | null; made_version: number | null; said: string | null; ended_at: number | null; seen_at: number | null; shown_to: string | null; shown_at: number | null; met_at: number | null; told_app: string | null; told_at: number | null; for_app: string | null; made_next: string | null; apart: string | null; from_version: number | null; model: string | null; thinking: string | null; with_id: string | null; proposed: number | null }
 /** An ask as the person who said it reads it. */
-export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; /** The other work they put with it. */ with?: Second; /** What the AI that took it said it runs on, and how hard it thinks: its word, never tiffin's. */ model?: string; thinking?: string; words: string; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
+export interface Ask { id: string; page: string; /** What they played it as: itself, or its Lounge copy. */ as: string; /** The earlier version of their own page that was on the stage. */ from?: number; /** The other work they put with it. */ with?: Second; /** What the AI that took it said it runs on, and how hard it thinks: its word, never tiffin's. */ model?: string; thinking?: string; words: string; /** The work proposed the words, and the person sent them (proposed.ts). */ proposed?: true; at: number; state: AskState; /** The AI of theirs it was said to, where they named one. */ for?: string; /** While it waits: the app of theirs it was sent to, which has it and has not taken it. */ told?: { app: string; at: number }; app?: string; /** When that app took it, and last called. */ taken?: number; heard?: number; made?: { page: string; version: number | null; /** What it is seen against, where there is something: a version, or the change it was made upon. */ before?: number | string; /** Its maker's alone: it waits for their word, its check has not passed yet, or did not. */ check?: 'yours' | 'waits' | 'no'; /** Its name, where it is the one they are to say it of (src/page/confirm.ts). */ change?: string }; said?: string; ended?: number; /** What it came to has been on the stage. */ seen?: true;
   /** Of theirs: the maker of the work it was made from, whom it can be shown to; when it was, and what came back. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to the reader: whose. `seen` is then the reader's. */ by?: { name: string; picture: string } }
 /** Someone else's, under way on the same work: who, and with which AI. Never the words. */
@@ -57,7 +58,7 @@ const placeOf = (env: PageEnv): string => env.PLACE ?? '';
 const idOf = (): string => 'ak_' + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('');
 export const isAsk = (v: unknown): v is string => typeof v === 'string' && /^ak_[a-z0-9]{12}$/.test(v.trim());
 const view = (r: AskRow): Ask => ({
-  id: r.id, page: r.page_id, as: r.seen_id, words: r.words, at: r.at, state: r.state, ...(r.for_app ? { for: r.for_app } : {}), ...(r.state === 'waiting' && r.told_app && r.told_at ? { told: { app: r.told_app, at: r.told_at } } : {}), ...(r.app ? { app: r.app } : {}), ...(r.taken_at ? { taken: r.taken_at } : {}), ...(r.heard_at ? { heard: r.heard_at } : {}),
+  id: r.id, page: r.page_id, as: r.seen_id, words: r.words, ...(r.proposed ? { proposed: true as const } : {}), at: r.at, state: r.state, ...(r.for_app ? { for: r.for_app } : {}), ...(r.state === 'waiting' && r.told_app && r.told_at ? { told: { app: r.told_app, at: r.told_at } } : {}), ...(r.app ? { app: r.app } : {}), ...(r.taken_at ? { taken: r.taken_at } : {}), ...(r.heard_at ? { heard: r.heard_at } : {}),
   ...(r.from_version ? { from: r.from_version } : {}), ...(r.model ? { model: r.model, ...(r.thinking ? { thinking: r.thinking } : {}) } : {}), ...(r.made_id ? { made: { page: r.made_id, version: r.made_version } } : {}), ...(r.said ? { said: r.said } : {}), ...(r.ended_at ? { ended: r.ended_at } : {}), ...(r.seen_at ? { seen: true as const } : {}),
 });
 
@@ -79,9 +80,9 @@ export const TOGETHER = 'Put these two together';
 /** Each with the work they put with it, while that is up. */
 const brought = async (env: Env, rows: readonly AskRow[], asks: Ask[]): Promise<Ask[]> => { const by = await secondsIn(env as LinkEnv & Env, rows.map((r) => r.with_id)); return asks.map((a, i) => { const s = by.get(rows[i]!.with_id ?? ''); return s ? { ...a, with: s } : a; }); };
 /** Kept, for an AI of theirs to take: the one it is said to, or whichever comes. */
-export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
-  const words = linesOf(said) || (second ? TOGETHER : '');
-  if (!words || [...words].length > WORDS_MAX) return { error: 'BAD_WORDS' };
+export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now(), /** The work proposed the words (proposed.ts). */ proposed = false): Promise<{ ask: Ask; /** Already open: the same words on the same work, from the same person, and not told again. */ existing?: true } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
+  const words = proposed ? proposedWords(said) : linesOf(said) || (second ? TOGETHER : '');
+  if (!words || [...words].length > (proposed ? PROPOSED_MAX : WORDS_MAX)) return { error: 'BAD_WORDS' };
   const row = await askable(env, person, page, key);
   if (!row) return { error: 'NOT_FOUND' };
   const other = typeof second === 'string' && second ? await askable(env, person, second, null) : null;
@@ -90,8 +91,15 @@ export async function askOf(env: Env, person: string, page: string, said: unknow
   if (app === false) return { error: 'NOT_CONNECTED' };
   const of = await playing(env, page), gen = row.made_by !== person && row.lounge_at === null && await linkOpens(env as LinkEnv, { id: row.id, link_gen: row.link_gen ?? 0 }, key) ? row.link_gen : null;
   const from = row.made_by === person && typeof over === 'number' && over !== of.version && await versionOf(env.DB, of.id, over) ? over : null;
-  const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version, with_id) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11, ?12
-    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from, other?.id ?? null).first<AskRow>();
+  // Said again as they were, the work's words are still the work's.
+  const its = proposed || Boolean(await env.DB.prepare('SELECT 1 FROM asks WHERE person_id = ?1 AND page_id = ?2 AND words = ?3 AND proposed = 1 LIMIT 1').bind(person, of.id, words).first());
+  // The same words already waiting or being made, on the same work and by the same person: one ask, not a second. A button tapped
+  // again, a page retrying its own call or a person asking the same thing twice does not fill the queue nor call their AI again.
+  const same = await env.DB.prepare("SELECT * FROM asks WHERE person_id = ?1 AND page_id = ?2 AND seen_id = ?3 AND state IN ('waiting', 'taken') AND words = ?4 AND COALESCE(with_id, '') = ?5 AND COALESCE(from_version, 0) = ?6 AND COALESCE(for_app, '') = ?7 AND COALESCE(proposed, 0) = ?8 ORDER BY at DESC, id LIMIT 1")
+    .bind(person, of.id, row.id, words, other?.id ?? '', from ?? 0, app ?? '', its ? 1 : 0).first<AskRow>();
+  if (same) return { ask: (await brought(env, [same], [view(same)]))[0]!, existing: true };
+  const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version, with_id, proposed) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11, ?12, ?13
+    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from, other?.id ?? null, its ? 1 : null).first<AskRow>();
   return r ? { ask: (await brought(env, [r], [view(r)]))[0]! } : { error: 'ASK_LIMIT' };
 }
 
@@ -156,12 +164,12 @@ export async function sentTo(env: Env, person: string, on: string | null = null)
 }
 
 /** What was said to a work, by the version that came of it (pg_x@3): the asker's own words, and those of what others showed them, with what changed. */
-export async function saidOf(db: D1Database, asker: string | null, pages: readonly string[]): Promise<Map<string, { words: string; said: string | null }>> {
+export async function saidOf(db: D1Database, asker: string | null, pages: readonly string[]): Promise<Map<string, { words: string; proposed?: true; said: string | null }>> {
   if (!asker || !pages.length) return new Map();
-  const rows = (await db.prepare(`SELECT made_id, page_id, made_version, words, said, person_id FROM asks WHERE state = 'done' AND made_id IN (${pages.map((_, i) => `?${i + 2}`).join(',')})
-    AND (person_id = ?1 OR (shown_to = ?1 AND shown_at IS NOT NULL AND put_at IS NULL)) ORDER BY ended_at`).bind(asker, ...pages).all<Pick<AskRow, 'made_id' | 'page_id' | 'made_version' | 'words' | 'said' | 'person_id'>>()).results;
+  const rows = (await db.prepare(`SELECT made_id, page_id, made_version, words, proposed, said, person_id FROM asks WHERE state = 'done' AND made_id IN (${pages.map((_, i) => `?${i + 2}`).join(',')})
+    AND (person_id = ?1 OR (shown_to = ?1 AND shown_at IS NOT NULL AND put_at IS NULL)) ORDER BY ended_at`).bind(asker, ...pages).all<Pick<AskRow, 'made_id' | 'page_id' | 'made_version' | 'words' | 'proposed' | 'said' | 'person_id'>>()).results;
   // A spin-off begins with what was said; a page of their own has it at the version it became.
-  return new Map(rows.flatMap((r) => { const v = r.made_id === r.page_id ? r.made_version : 1; return v === null ? [] : [[`${r.made_id}@${v}`, { words: r.words, said: r.person_id === asker || !r.said || privateFaults(r.said).length ? null : r.said }] as const]; }));
+  return new Map(rows.flatMap((r) => { const v = r.made_id === r.page_id ? r.made_version : 1; return v === null ? [] : [[`${r.made_id}@${v}`, { words: r.words, ...(r.proposed ? { proposed: true as const } : {}), said: r.person_id === asker || !r.said || privateFaults(r.said).length ? null : r.said }] as const]; }));
 }
 
 /** The person shows what came of an ask to the maker of the work it was made from, or takes it back. Null where there is no such ask, or no one to show it to. */
@@ -237,11 +245,12 @@ export const seenAsk = async (db: D1Database, person: string, id: string, now = 
   return r && (r.person_id === person ? view(r) : { id });
 };
 
-export interface Waiting { id: string; /** What an AI of theirs reads it as. */ page: string; title: string; words: string; at: number }
+export interface Waiting { id: string; /** What an AI of theirs reads it as. */ page: string; title: string; words: string; proposed?: true; at: number }
 /** What the person said that no AI has taken yet, and that this one may take, the first said first. */
 export async function waitingOf(db: D1Database, person: string, place: string, app: string): Promise<Waiting[]> {
-  return (await db.prepare("SELECT k.id, k.seen_id AS page, p.title, k.words, k.at FROM asks k JOIN pages p ON p.id = k.page_id WHERE k.person_id = ? AND k.state = 'waiting' AND (k.for_app IS NULL OR k.for_app = ?) AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL ORDER BY k.at LIMIT ?")
-    .bind(person, app, place, OPEN_MAX).all<Waiting>()).results;
+  const rows = (await db.prepare("SELECT k.id, k.seen_id AS page, p.title, k.words, k.proposed, k.at FROM asks k JOIN pages p ON p.id = k.page_id WHERE k.person_id = ? AND k.state = 'waiting' AND (k.for_app IS NULL OR k.for_app = ?) AND p.place = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL ORDER BY k.at LIMIT ?")
+    .bind(person, app, place, OPEN_MAX).all<Omit<Waiting, 'proposed'> & { proposed: number | null }>()).results;
+  return rows.map(({ proposed, ...r }) => ({ ...r, ...(proposed ? { proposed: true as const } : {}) }));
 }
 
 /** Those that no app has been told of, told to this one now: each is told to one, once, until it is said to another. */
@@ -342,7 +351,7 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   const at = { ...env, DB: env.DB, R2: env.R2 }, write = request.method === 'POST';
   if (all ? request.method !== 'GET' : write ? what === 'seconds' : one || what === 'noticed' || request.method !== 'GET') return json({ error: 'NOT_FOUND' }, 404);
   if (write && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-  const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown; from?: unknown; with?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown; from?: unknown; with?: unknown } | null;
+  const p = await personOf(request, env.DB), sent = async (): Promise<{ words?: unknown; to?: unknown; from?: unknown; with?: unknown; proposed?: unknown } | null> => await request.json().catch(() => null) as { words?: unknown; to?: unknown; from?: unknown; with?: unknown; proposed?: unknown } | null;
   if (all) { const [mine, shown] = p ? await Promise.all([toldOf(at, p.id), sentTo(at, p.id)]) : [[], []]; return json({ asks: mine, shown }); }
   if (one) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
@@ -360,10 +369,10 @@ export async function asks(request: Request, env: PageEnv, get: Get = fetch, nap
   if (write) {
     if (!p) return json({ error: 'SIGN_IN' }, 401);
     if (what === 'noticed') return await putNotice(env.DB, p.id, page!, (await sent())?.to) ? json({ ok: true }) : json({ error: 'NOT_FOUND' }, 404);
-    const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to, b?.from, b?.with);
+    const b = await sent(), out = await askOf(at, p.id, page!, b?.words, k, b?.to, b?.from, b?.with, undefined, b?.proposed === true);
     if ('error' in out) return json(out, REFUSED[out.error]);
-    await tellOf(at, p.id, out.ask, get, nap);
-    return json(out, 201);
+    if (!out.existing) await tellOf(at, p.id, out.ask, get, nap);
+    return json({ ask: out.ask }, 201);
   }
   if (what === 'seconds') return json({ seconds: p && await askable(at, p.id, page!, k) ? await secondsOf(at as LinkEnv & Env, p.id, page!, (url.searchParams.get('seen') ?? '').split(',')) : [] });
   const row = await rowOf(env.DB, page!, placeOf(env));

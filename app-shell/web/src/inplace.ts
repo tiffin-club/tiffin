@@ -101,6 +101,7 @@ export const onTake = (f: () => void): (() => void) => { heard.add(f); return ()
 
 /**
  * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
- * a signed-in holder of the link does on it is kept as its owner's is (load, action and seen ask playsFor / canSee, src/page/link.ts).
+ * a signed-in holder of the link does on it is kept as its owner's is (load, action, seen and asks ask playsFor / canSee,
+ * src/page/link.ts; asks keeps the link's key for who may ask a spin-off of it, src/ask/asks.ts).
  */
-export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen') ? '?k=' + encodeURIComponent(key) : ''}`;
+export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen' || op === 'asks') ? '?k=' + encodeURIComponent(key) : ''}`;
