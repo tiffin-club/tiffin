@@ -658,8 +658,8 @@ export function App(): JSX.Element {
   // Turned on from the work the link brought, the marks come as for anyone.
   useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);
   /** Looking at the work their link named, until they leave it (one-agent.ts). */
-  const [guest, setGuest] = useState(sharedPage !== null), stood = useRef(false);
-  useEffect(() => { if (focus && page?.id === sharedPage) stood.current = true; else if (focus ? page : stood.current) setGuest(false); }, [focus, page?.id]);
+  const [guest, setGuest] = useState(sharedPage !== null), lookedAt = useRef(false);
+  useEffect(() => { if (focus && page?.id === sharedPage) lookedAt.current = true; else if (focus ? page : lookedAt.current) setGuest(false); }, [focus, page?.id]);
   // Gone on to another tiffin, its name is told; a work called back stays so, and so does the next one turned to.
   useEffect(() => { if (focus && !came.current) setAround((a) => a ?? 'told'); }, [page?.tr]);
   // The link's front is the lid of its box: it lifts off once the work under it has drawn (index.html #opening.lid).
