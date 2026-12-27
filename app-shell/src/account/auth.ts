@@ -57,7 +57,7 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  */
 // A phone pairing a TV (web/src/tv/PairPage.tsx) signs in on the way and comes back to the code it scanned: /tv/pair?c=XXXX.
 const TV_THEN = /^\/tv\/pair\?c=\d{4}$/;
-const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || PAGE_THEN.test(t) || TV_THEN.test(t) };
+const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || /^\/in\/[A-Za-z0-9_-]{22}$/.test(t) || PAGE_THEN.test(t) || TV_THEN.test(t) };
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
   return t && THEN.test(t) ? t : null;

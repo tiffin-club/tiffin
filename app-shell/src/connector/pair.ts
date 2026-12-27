@@ -1,6 +1,6 @@
 import { randomId } from '../account/google.js';
 import { audit } from '../admin/audit.js';
-import { grant, nameOf, sha, type Scope } from './oauth.js';
+import { grant, nameOf, sha, type Keys, type Scope } from './oauth.js';
 
 /*
  * One-tap pairing (owner 2026-12-24): for an agent that can fetch an address and cannot open a sign-in page or hold an MCP
@@ -127,11 +127,16 @@ export async function takePair(request: Request, db: D1Database, audience: strin
   if (off) return json({ error: 'access_denied', error_description: `Its person switched ${name} off in tiffin, under AI apps. Ask them to switch it on, then send this again.` }, 403);
   const mine = await db.prepare('UPDATE app_pairs SET used_at = ? WHERE hash = ? AND used_at IS NULL AND replaced_at IS NULL AND expires_at > ? RETURNING person_id').bind(now, hash, now).first<{ person_id: string }>();
   if (!mine) return no('USED', p.person_id);
-  // The same agent of theirs, paired again, is the same connection. One that came by a sign-in page has a callback, and is another.
-  const had = await db.prepare("SELECT a.id FROM apps a JOIN app_tokens t ON t.app_id = a.id WHERE t.person_id = ? AND a.redirects = '[]' AND a.name = ? COLLATE NOCASE LIMIT 1").bind(mine.person_id, name).first<{ id: string }>();
+  return json({ ...await joined(db, mine.person_id, name, now, audience), mcp_url: origin + '/mcp' });
+}
+
+/** An agent its person let in, by a pairing line or on their own screen (knock.ts): its keys, under the name it gave. */
+export async function joined(db: D1Database, person: string, name: string, now: number, audience: string | null): Promise<Keys & { client_id: string }> {
+  // The same agent of theirs, let in again, is the same connection. One that came by a sign-in page has a callback, and is another.
+  const had = await db.prepare("SELECT a.id FROM apps a JOIN app_tokens t ON t.app_id = a.id WHERE t.person_id = ? AND a.redirects = '[]' AND a.name = ? COLLATE NOCASE LIMIT 1").bind(person, name).first<{ id: string }>();
   const id = had?.id ?? 'c_' + randomId(16);
   if (!had) await db.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES (?, ?, '[]', ?)").bind(id, name, now).run();
-  const keys = await grant(db, id, mine.person_id, 'f_' + randomId(16), now, audience, PAIRED.join(' '), 'allowed');
-  await audit(db, { actor: mine.person_id, action: 'oauth.paired', target: id, after: { name, scopes: PAIRED } }, now);
-  return json({ client_id: id, ...keys, mcp_url: origin + '/mcp' });
+  const keys = await grant(db, id, person, 'f_' + randomId(16), now, audience, PAIRED.join(' '), 'allowed');
+  await audit(db, { actor: person, action: 'oauth.paired', target: id, after: { name, scopes: PAIRED } }, now);
+  return { client_id: id, ...keys };
 }
