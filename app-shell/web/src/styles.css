@@ -1347,6 +1347,14 @@ body[data-player-full] { overflow: hidden; }
 .start-what small { font-size: var(--fs-1); color: var(--t3); }
 .start-taps { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* A new account's first agent (OneAgent.tsx): the curtain's own line and dial, alone on the app's ground. */
+.one-agent { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; background: var(--deep); color: var(--t1); }
+.one-agent-top { flex: none; height: 0; margin: calc(var(--safe-top) + 4px) 0 44px; padding: 0 12px; display: flex; align-items: flex-start; justify-content: space-between; }
+.one-agent-top img:not(.face-me) { width: auto; height: 20px; margin: 12px; }
+:root[data-look='light'] .one-agent-top img:not(.face-me) { filter: invert(1); }
+.one-agent section { width: min(100%, var(--col)); margin: auto; padding: 24px var(--gutter) calc(var(--safe-bottom) + 24px); box-sizing: border-box; }
+.one-agent h1 { margin: 0 0 24px; font-size: var(--fs-7); line-height: 36px; font-weight: 500; text-align: center; text-wrap: balance; }
+
 /* An empty Mine (First.tsx): three pages that fan out once, one question, one button. */
 .first { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; border-radius: var(--r-full); background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--t1); max-width: 520px; margin: 0 auto; }
 .scene[data-behind] .first { opacity: 0; pointer-events: none; }

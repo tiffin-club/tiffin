@@ -3,7 +3,7 @@ import { randomId } from '../account/google.js';
 import { held, hold, take } from '../account/held.js';
 import { byItselfOn } from '../page/byitself.js';
 import { doorPage, knockPage } from './consent.js';
-import { nameOf, sha, signInFirst, switchOne, type ConnectorEnv } from './oauth.js';
+import { agentIn, nameOf, sha, signInFirst, switchOne, type ConnectorEnv } from './oauth.js';
 import { joined, PAIRED } from './pair.js';
 
 /*
@@ -84,6 +84,8 @@ export async function door(request: Request, env: ConnectorEnv, id: string, now 
     const state = form?.get('decision') === 'allow' ? 'in' : 'no';
     const was = JSON.stringify(k), done = await db.prepare('UPDATE held SET value = ? WHERE key = ? AND value = ? RETURNING key').bind(JSON.stringify({ ...k, state, person: person.id } satisfies Knock), key, was).first();
     if (!done) return doorPage('over');
+    // Allowed is enough for the person to go on; the agent comes for its keys in its own time.
+    if (state === 'in') await agentIn(db, person.id, now).run();
     // Switched off in AI apps, and let in anew by the person's own hand: what it held before ends, and it starts again.
     if (state === 'in') for (const a of (await db.prepare("SELECT p.app_id AS id FROM app_paused p JOIN apps a ON a.id = p.app_id WHERE p.person_id = ? AND a.redirects = '[]' AND a.name = ? COLLATE NOCASE").bind(person.id, k.name).all<{ id: string }>()).results) await switchOne(db, person.id, a.id, 'disconnect');
     return doorPage(state);

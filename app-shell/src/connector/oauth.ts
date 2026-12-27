@@ -165,6 +165,9 @@ async function consent(env: ConnectorEnv, askId: string, ask: Ask, person: { id:
   return consentPage({ app: ask.name, back: ask.redirect, who: person.email, csrf, scopes: ask.scopes ?? [...SCOPES], none, lounge: byItselfOn(env) });
 }
 
+/** The person's first agent is let in: from here a new account goes on (web/src/OneAgent.tsx). The first stands. */
+export const agentIn = (db: D1Database, person: string, now: number): D1PreparedStatement => db.prepare('UPDATE people SET agent_at = ? WHERE id = ? AND agent_at IS NULL').bind(now, person);
+
 export interface Keys { access_token: string; token_type: 'Bearer'; expires_in: number; refresh_token: string; scope: string }
 /** A new pair of keys for an app, kept as hashes. */
 export async function grant(db: D1Database, app: string, person: string, family: string, now: number, audience: string | null, scope: string | null, step: 'allowed' | 'renewed'): Promise<Keys> {
@@ -173,6 +176,7 @@ export async function grant(db: D1Database, app: string, person: string, family:
     db.prepare('DELETE FROM app_tokens WHERE expires_at < ?').bind(now),
     db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(access), 'access', person, app, now + ACCESS_S * 1000, family, audience, scope),
     db.prepare('INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, family, audience, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(await sha(refresh), 'refresh', person, app, now + REFRESH_S * 1000, family, audience, scope),
+    ...(step === 'allowed' ? [agentIn(db, person, now)] : []),
   ]);
   await keepStep(db, { person, app }, audience ?? '', step, '', now);
   return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_S, refresh_token: refresh, scope: scope ?? SCOPE };

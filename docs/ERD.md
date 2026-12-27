@@ -106,7 +106,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 
 | Table | Columns | What a row is |
 |---|---|---|
-| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo`, `turn`, `only_me` | a person who joined; `turn`: how their pages turn up and down (NULL: the device's own); `only_me` 1 where their new works stay in Mine, and none goes to the Lounge by itself |
+| `people` | `id`, `email`, `name`, `picture`, `created_at`, `agreed_at`, `personal`, `about`, `shown_name`, `photo`, `turn`, `only_me`, `agent_at` | a person who joined; `agent_at`: when their first agent was let in, NULL for a new account that has none yet and is asked for one before it goes on, 0 for whoever was here before that was asked; `turn`: how their pages turn up and down (NULL: the device's own); `only_me` 1 where their new works stay in Mine, and none goes to the Lounge by itself |
 | `sessions` | `token_hash`, `person_id`, `expires_at` | a sign-in |
 | `invites` | `email`, `name`, `asked_at`, `state`, `decided_at`, `decided_by` | who asked to be let into a twin from its closed sign-in, one row an address, and the answer (src/account/auth.ts) |
 | `held` | `key`, `value`, `expires_at` | a short-lived answer: sign-in state, whether the next sign-in shows Google's account list, OAuth codes, the keeper's wait after a failure, and `tick:<job>`, the lease one tick holds on a job while it runs (src/run/lease.ts) |
