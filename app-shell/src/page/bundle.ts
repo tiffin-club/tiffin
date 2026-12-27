@@ -3,7 +3,7 @@ import { audioAdvice } from '../make/audio.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
-import { asks as asksFor, begin, byItselfOn, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
+import { asks as asksFor, begin, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
@@ -432,6 +432,8 @@ async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: str
  * Whether an upload asks to be private. Read closed: an app whose tool list is from before `private` sends it as the text
  * "true" (12-22: such a call was published with a live link), and whatever else is said there is not a yes to a link.
  */
+/** The person's own words for keeping this one to themselves, as their agent passes them on: read for being there, and kept nowhere. */
+export const saysKeep = (b: { keep_in_mine?: unknown }): boolean => typeof b.keep_in_mine === 'string' && b.keep_in_mine.trim() !== '';
 export const askedPrivate = (v: unknown): boolean => v !== undefined && v !== null && v !== false && String(v).trim().toLowerCase() !== 'false';
 
 /** Whether others may make spin-offs of the page, where the upload says; an app that holds an older list of the tools says `branch` or `remix`. */
@@ -671,10 +673,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine, or goes by itself (above).
   // One whose look is still to come goes there once it passes.
   // By itself, ten minutes from now, unless the agent or tiffin's own reading saw something of somebody's own (byitself.ts).
-  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}`, html, data: b.data, files: assets, credit: terms.provenance?.attribution }) : [];
+  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
   const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env), keepsMine = mayGo && await onlyMe(env.DB, personId);
-  const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
-  if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now);
+  const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), kept: saysKeep(b), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
+  if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now, auto.held);
+  // Private, by its agent's word: its maker sends it by one press, and nobody else can.
+  else if (hidden && by.startsWith('app:') && byItselfOn(env)) await begin(env, id, 'stopped', [], now, saysKeep(b) ? null : 'private');
   // A take is seen in the Lounge with its first page: one that holds something of it takes a page that went by itself out again.
   if (takeOf && by.startsWith('app:') && (said === null || said?.length || own.length) && await env.DB.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(takeOf).first()) await asksFor(env.DB, takeOf, [...new Set([...(said ?? []), ...own])], now);
   const wish = auto ? auto.sends : b.lounge === true, lounge = wish && !asks;
@@ -693,7 +697,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await drop();
   await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
@@ -749,7 +753,7 @@ const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.
 /** Puts a change in the page's place. */
 async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, c: Change, body: { html: string; sent: string; assets: readonly Asset[]; data: string | null }, j: Judged): ReturnType<typeof changed> {
   // Read before it takes the page's place: a work that went to the Lounge by itself is out before anyone could see it (byitself.ts).
-  const kinds = await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}`, html: body.html, data: body.data, files: body.assets, credit: c.terms.provenance?.attribution }, saidOf(c.b.personal) ?? []);
+  const kinds = await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}`, html: body.html, data: body.data, files: body.assets, credit: creditOf(c.terms.provenance) }, saidOf(c.b.personal) ?? []);
   if (c.remix !== undefined) await allowRemix(env.DB, was.made_by, was.id, c.remix);
   if (c.print) await keepPrint(env, was.id, c.print, Date.now(), c.likeOf ?? null);
   if (c.reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(c.reads.length ? JSON.stringify(c.reads) : null, was.id).run();
@@ -1144,7 +1148,8 @@ export async function loungeWord(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   if (!row || row.made_by !== person) return { error: 'NOT_FOUND' };
   if (!on) { await toLounge(env.DB, id, false); return { lounge: 'out' }; }
   if (by === 'agent' && await onlyMe(env.DB, person)) return { error: 'ONLY_ME' };
-  if (row.link_gen < 1) return { error: 'PRIVATE_LOUNGE' };
+  // Their own press sends a private one too, as it does in the app; an agent does not.
+  if (by === 'agent' && row.link_gen < 1) return { error: 'PRIVATE_LOUNGE' };
   const v = can({ kind: 'person', person }, 'lounge', row);
   if (!v.ok) return { error: v.error };
   await sends(env.DB, id).run();
