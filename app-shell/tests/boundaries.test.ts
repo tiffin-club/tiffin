@@ -16,8 +16,10 @@ describe('one way to a model', () => {
   });
   it('a provider\'s address is written only in a rail', () => {
     // The consent screen names, as data, the hosts known AI apps' answers go back to (S1, 12-21); it never calls them.
+    // A translation is no agent's call: no tools, no talk, nothing of a person, and each string of its answer is checked before it is
+    // kept (src/tongue/translate.ts). It is in the core, which holds no rail (tests/core.test.ts).
     const wires = all.filter(([p, code]) => !p.startsWith('model/rails/') && p !== 'connector/consent.ts' && /openrouter\.ai|generativelanguage\.googleapis\.com|api\.anthropic\.com|api\.openai\.com|chatgpt\.com/.test(code));
-    expect(wires.map(([p]) => p)).toEqual([]);
+    expect(wires.map(([p]) => p)).toEqual(['tongue/translate.ts']);
   });
 });
 

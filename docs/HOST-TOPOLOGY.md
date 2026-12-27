@@ -13,7 +13,7 @@ Accepted 2026-12-08.
 ## hermes.tiffin.club
 
 Added 2026-12-09. `app-shell` `[env.hermes]`: the staging commit and staging's D1/R2, its own runs queue
-(`tiffin-runs-hermes`), its own looks and views queues (`tiffin-looks-hermes`, `tiffin-views-hermes`), a clock that does its own work alone (staging's keeps the data the two share). `release.yml` deploys it after staging.
+(`tiffin-runs-hermes`), its own looks, views and words queues (`tiffin-looks-hermes`, `tiffin-views-hermes`, `tiffin-words-hermes`), a clock that does its own work alone (staging's keeps the data the two share). `release.yml` deploys it after staging.
 
 tiffin is a gateway for a person's own Hermes Agent (`app-shell/src/hermes/gateway.ts`, ported from Campsite #306/#309):
 

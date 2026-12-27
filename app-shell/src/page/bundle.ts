@@ -12,6 +12,7 @@ import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, send
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
+import { wordsAt } from '../tongue/keep.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
 import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
@@ -1326,10 +1327,10 @@ export async function pagesIn(db: D1Database, personId: string, trackId: string,
  * Forgets the bundles of every page a person made, before their rows go (deleting the person deletes the rows, their
  * state and their alignment in D1; R2 keeps files until they are removed here).
  */
-/** Every file of one page in R2, its versions of data with them. */
+/** Every file of one page in R2, its versions of data and its translations with them. */
 async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
   await dropNext(r2, id);
-  for (const prefix of [`vers/${id}/`, `pages/${id}/`, printsOf(id)]) for (let cursor: string | undefined, more = true; more;) {
+  for (const prefix of [`vers/${id}/`, `pages/${id}/`, printsOf(id), wordsAt(id)]) for (let cursor: string | undefined, more = true; more;) {
     const l = await r2.list({ prefix, ...(cursor ? { cursor } : {}) });
     if (l.objects.length) await r2.delete(l.objects.map((o) => o.key));
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;

@@ -1,0 +1,166 @@
+import { filesOf } from '../page/covers.js';
+import { REPORTED_CHILD } from '../page/report.js';
+import { withInitialData } from '../page/bundle.js';
+import type { LookFile } from '../make/box.js';
+import type { MeterEnv } from '../make/meter.js';
+import { keysOf, wordsIn } from './gather.js';
+import { hear } from './hear.js';
+import { filled, keyOf } from './key.js';
+import { calls, ENGINE, translate, type EngineEnv } from './translate.js';
+import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './which.js';
+
+/*
+ * The translations of a work (CONTEXT.md Translation): made beside it once, for everyone who opens it. A work in the Lounge is put into
+ * every tongue; one that is only opened by its link, into those it was opened in; one that is in its owner's Mine alone,
+ * into none, and its words are read by nobody. The work's own files are never touched.
+ *
+ * `page_words` is a row a page and the truth of it: which version of the page and which engine its translations are of,
+ * whether they are being made, and what there is in each tongue. The queue's word says "do this page now" and the clock
+ * reads the rows, so a word lost is only later. A changed page keeps the translations it had, string by string, and only
+ * the strings that are new to it are asked for.
+ */
+export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg> }
+/** The queue's word: this page now, and where it is not in the Lounge, the tongue it was opened in. */
+export interface WordsMsg { readonly words: string; readonly to?: Tongue }
+export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
+/** Where there is no key nothing is translated, and nothing else changes. */
+export const wordsOn = (env: WordsEnv): boolean => Boolean(env.ANTHROPIC_API_KEY && env.DB && env.R2);
+
+/** Everything kept of a page's words, outside its own files: gone with the page (bundle.ts forgetFiles). */
+export const wordsAt = (page: string): string => `tongues/${page}/`;
+const gatheredAt = (page: string): string => wordsAt(page) + 'words.json';
+export const tongueAt = (page: string, to: Tongue): string => `${wordsAt(page)}${to}.json`;
+
+/** What a work says, read once a version. `heard`: it was played too. */
+interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[] }
+/** One tongue of a work: each string by its key, '' where it stands as it is. */
+export interface Dictionary { engine: string; words: Record<string, string> }
+/** What the row says there is in a tongue: how many strings, and the work's own name and line. */
+export interface Made { n: number; title?: string; subtitle?: string }
+
+/** How long one go holds its page, the waits before a page is tried again, and how often one is played that no box could play. */
+export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6 * 3600_000, 24 * 3600_000] as const, PLAYS = 4;
+/** The most translations asked for in a day, by everyone together. */
+export const CALLS_A_DAY = 8000;
+/** The most pages one tick of the clock sends to the queue. */
+export const DUE_PER_TICK = 24;
+/** The text files of a work that are read, and how much of them. */
+const TEXT = /\.(?:m?js|json)$/i, TEXT_BYTES = 3_000_000;
+
+const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
+const LOUNGE = 'COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL';
+/** A page that plays. Put together when it is asked: report.ts may be read after this file. */
+const up = (): string => `p.deleted_at IS NULL AND p.disabled_at IS NULL AND NOT EXISTS (${REPORTED_CHILD('p.id')})`;
+
+const jsonOf = async <T>(r2: R2Bucket, at: string): Promise<T | null> => { const o = await r2.get(at); return o ? await o.json<T>() : null; };
+const day = (now: number): string => new Date(now).toISOString().slice(0, 10);
+
+type Page = { id: string; title: string; subtitle: string | null; lounge: number; link_gen: number; version: number };
+type MadeBy = Partial<Record<Tongue, Made>>;
+/** The day's translations are all asked for: the page waits for the next one. */
+class DaySpent extends Error {}
+
+/** Reads what a page says: its files, and the page as it plays. */
+async function gather(env: WordsEnv, page: Page): Promise<Gathered | null> {
+  const r2 = env.R2!, [html, data, files] = await Promise.all([r2.get(`pages/${page.id}/index.html`).then((o) => o?.text()), jsonOf<unknown>(r2, `pages/${page.id}/data.json`), filesOf(r2, page.id)]);
+  if (!html) return null;
+  const read: { name: string; text: string }[] = [];
+  let room = TEXT_BYTES;
+  for (const f of files as (LookFile & { size?: number; read: () => Promise<Uint8Array> })[]) if (TEXT.test(f.name) && (f.size ?? 0) <= room) { room -= f.size ?? 0; read.push({ name: f.name, text: new TextDecoder().decode(await f.read()) }); }
+  const { shown, carried } = wordsIn({ html, data, files: read }), heard = await hear(env, withInitialData(html, data), files);
+  const said = [page.title, page.subtitle ?? '', ...shown, ...(heard ?? [])];
+  return { version: page.version, engine: ENGINE, heard: heard !== null, speech: speechOf(said, /<html\b[^>]*\slang\s*=\s*["']?([\w-]+)/i.exec(html)?.[1] ?? null), keys: keysOf(said, carried) };
+}
+
+/** Takes from the day's translations, all that one go will ask for or nothing. */
+async function spend(db: D1Database, n: number, now: number): Promise<boolean> {
+  const r = await db.prepare("INSERT INTO spend (key, day, n) VALUES ('words', ?1, ?2) ON CONFLICT(key, day) DO UPDATE SET n = n + ?2 RETURNING n").bind(day(now), n).first<{ n: number }>();
+  return (r?.n ?? 0) <= CALLS_A_DAY;
+}
+
+/** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
+async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
+  const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
+  const words: Record<string, string> = {};
+  for (const k of need) if (had?.engine === ENGINE && had.words[k] !== undefined) words[k] = had.words[k];
+  const asks = calls(need.filter((k) => words[k] === undefined));
+  if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
+  for (const ask of asks) {
+    const a = await translate(env, { title: page.title, to, words: ask }, get), left = ask.filter((k) => !a.said.has(k));
+    // What did not come back is asked for once more, and then stands as it is.
+    const b = left.length ? await translate(env, { title: page.title, to, words: left }, get) : null;
+    for (const k of ask) words[k] = a.said.get(k) ?? b?.said.get(k) ?? '';
+    console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
+    await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
+  }
+  if (had && !asks.length && Object.keys(had.words).length !== need.length) await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
+  const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums) : null; }, title = named(page.title), subtitle = named(page.subtitle);
+  return { n: Object.values(words).filter(Boolean).length, ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) };
+}
+
+/** What one go came to: done, or nothing to do (no such page for others, or one already being made). */
+export type Went = 'ready' | 'idle' | 'later';
+/**
+ * Makes a page's translations, one go at a time. Throws where the engine did not answer, with what was made kept and the
+ * row waiting, so that going again costs only what is left.
+ */
+export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Date.now(), get: typeof fetch = fetch): Promise<Went> {
+  if (!wordsOn(env)) return 'idle';
+  const db = env.DB!, r2 = env.R2!;
+  const page = await db.prepare(`SELECT p.id, p.title, p.subtitle, (${LOUNGE}) AS lounge, p.link_gen, ${VERSION('p.id')} AS version, w.version AS had, w.engine, w.state, w.made
+    FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND ${up()}`).bind(id).first<Page & { had: number | null; engine: string | null; state: string | null; made: string | null }>();
+  if (!page || !page.lounge && (page.link_gen < 1 || !to)) return 'idle';
+  if (page.state === 'ready' && page.had === page.version && page.engine === ENGINE) { const m = JSON.parse(page.made!) as MadeBy; if ((page.lounge ? TONGUES : [to!]).every((t) => m[t])) return 'idle'; }
+  // Taken for this go alone. A new version or a new engine begins its goes again.
+  const row = await db.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'making', ?4, '{}', 1, ?5, ?6)
+    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, version = ?2, engine = ?3, next_at = ?5, at = ?6
+      WHERE state != 'making' OR next_at <= ?6 RETURNING asked, made, goes`)
+    .bind(id, page.version, ENGINE, JSON.stringify(to ? [to] : []), now + HOLD_MS, now).first<{ asked: string; made: string; goes: number }>();
+  // Being made: the tongue is written down, and whoever makes it sees it at the end.
+  if (!row) { if (to) await ask(db, id, to); return 'idle'; }
+  const made = JSON.parse(row.made) as MadeBy;
+  /** Lets go of the page: ready, or to be taken up again at `next`. */
+  const leave = (next: number | null) => db.prepare("UPDATE page_words SET state = ?2, made = ?3, next_at = ?4, goes = CASE WHEN ?4 IS NULL THEN 0 ELSE goes END WHERE page_id = ?1 AND at = ?5 RETURNING asked").bind(id, next === null ? 'ready' : 'waiting', JSON.stringify(made), next, now).first<{ asked: string }>();
+  const again = now + RETRY_MS[Math.min(row.goes, RETRY_MS.length) - 1]!;
+  try {
+    let g = await jsonOf<Gathered>(r2, gatheredAt(id));
+    if (g?.version !== page.version || g.engine !== ENGINE || !g.heard) {
+      g = await gather(env, page);
+      // Nothing to read: it has no words.
+      if (!g) { await leave(null); return 'idle'; }
+      await r2.put(gatheredAt(id), JSON.stringify(g), { httpMetadata: { contentType: 'application/json' } });
+    }
+    const of = g, asked = [...new Set([...JSON.parse(row.asked) as unknown[], to])].filter(isTongue), want = page.lounge ? TONGUES : asked;
+    const went = await Promise.allSettled(want.map(async (t) => { made[t] = await into(env, page, of, t, now, get); }));
+    const down = went.find((w): w is PromiseRejectedResult => w.status === 'rejected');
+    if (down) throw down.reason;
+    // Where no box played it, its files' words are translated, and it is played another time.
+    const unheard = !g.heard && Boolean(env.CSIDE) && row.goes < PLAYS;
+    const last = await leave(unheard ? again : null);
+    // Opened in another tongue meanwhile.
+    const more = page.lounge ? undefined : (JSON.parse(last?.asked ?? '[]') as unknown[]).filter(isTongue).find((t) => !want.includes(t));
+    if (more) await sendWords(env, id, more);
+    console.log(JSON.stringify({ event: 'words.made', page: id, version: page.version, heard: g.heard, strings: g.keys.length, made: Object.fromEntries(Object.entries(made).map(([t, m]) => [t, m.n])), ms: Date.now() - now }));
+    return unheard ? 'later' : 'ready';
+  } catch (e) {
+    if (e instanceof DaySpent) { await leave(Date.parse(day(now)) + 86_400_000); return 'later'; }
+    await leave(again); throw e;
+  }
+}
+
+/** Writes down that a page was opened in a tongue. */
+const ask = (db: D1Database, page: string, to: Tongue) => db.prepare("UPDATE page_words SET asked = json_insert(asked, '$[#]', ?2) WHERE page_id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(asked) WHERE value = ?2)").bind(page, to).run();
+
+/** Sends the queue's word, where there is a queue; the clock reads the Lounge either way. */
+export const sendWords = (env: WordsEnv, page: string, to?: Tongue): Promise<void> =>
+  Promise.resolve().then(() => (wordsOn(env) ? env.WORDS?.send({ words: page, ...(to ? { to } : {}) }) : undefined)).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'words.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
+
+/** The Lounge's works with no translation of what they are now, newest first, sent to the queue. A go that died is taken up again. */
+export async function wordsDue(env: WordsEnv, now = Date.now()): Promise<string[]> {
+  if (!wordsOn(env) || !env.WORDS) return [];
+  const rows = (await env.DB!.prepare(`SELECT p.id FROM pages p LEFT JOIN page_words w ON w.page_id = p.id
+    WHERE ${LOUNGE} AND ${up()} AND (w.page_id IS NULL OR (w.state != 'making' AND (w.version != ${VERSION('p.id')} OR w.engine != ?1)) OR (w.state IN ('making', 'waiting') AND w.next_at <= ?2))
+    ORDER BY COALESCE(p.lounge_at, p.made_at) DESC LIMIT ?3`).bind(ENGINE, now, DUE_PER_TICK).all<{ id: string }>()).results;
+  for (const r of rows) await sendWords(env, r.id);
+  return rows.map((r) => r.id);
+}

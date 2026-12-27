@@ -121,6 +121,13 @@ The pages in Mine that other people shared and this person saved. Beside it, **S
 up themself.
 _Avoid_: inbox, saved items
 
+**Translation**:
+A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
+Its files stay as they were sent. It is made of a work in the Lounge, or one opened by its link, never of one that is only
+in its owner's Mine; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German. tiffin
+itself is a name and stays (src/tongue/).
+_Avoid_: localization, subtitle
+
 **Views**:
 How many times a page was played for two seconds or more, counted once a day for each person (or each signed-out
 browser), never its owner's own plays. Only its owner sees them, in Details.
