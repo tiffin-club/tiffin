@@ -10,7 +10,7 @@ import type { Tongue } from './which.js';
  */
 export interface EngineEnv { ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
 /** Every translation is made again when this changes: the model, what it is told, or how strings are keyed. */
-export const ENGINE = 'h4';
+export const ENGINE = 'h5';
 export interface Ask { title: string; to: Tongue; words: readonly string[]; /** The numbers a string was seen with, by the string. */ nums?: Readonly<Record<string, readonly string[]>>; /** What is already put of the work, for its names. */ known?: Readonly<Record<string, string>>; /** They were asked for before, and could not be read. */ again?: boolean }
 export interface Answer { /** By the string it is of: '' where it stands as it is. */ said: Map<string, string>; calls: number; in: number; out: number }
 
@@ -29,7 +29,7 @@ You are given JSON: "title" (the work's name), "into" (the language) and "words"
 - Neighbours are often one sentence cut into pieces. Read them together, and translate each piece so that the pieces still read well in the same order.
 - Keep {0}, {1} and the like: each stands for a number, and the numbers change while the work runs. Every one of them has to be in the translation once. "eg", where it is given, is the string with real numbers in it: see from it what each number is (a day, a year, a count, a height), and write a date in the order that language writes it. A count comes with its size in it (1.2 million, 45万): add no million, 万 or the like to it.
 - An amount stays in its own money, by the name that language has for it: 원 is won (ウォン, 韩元, 韓元), never yen or yuan.
-- A name of a brand, a company, a product, a ship, a game or a work stays as it is written, unless that language has a name for it that everyone uses and you are sure of it. Where it is in letters that language is not written in (Hangul for a reader of Japanese), write it in letters it is: by its own spelling there, or else by its sound. Never make a name by translating its words. People and places go by the name that language knows them by, and a foreign one written out by its sound goes back to its own spelling. "tiffin" (티핀) is a name: never translate it.
+- A name of a brand, a shop, a company, a product, a ship or a game in Latin letters stays as it is written, in every language and in every piece it is cut into: a logo is often "Copperline" on one line and "Gym" on the next. One in letters that language is not written in (Hangul for a reader of Japanese) is written in letters it is: by its own spelling there, or else by its sound. Never make a name by translating its words. The work's own title is a line to read and no such name: put it as that language puts the title of a film. People and places go by the name that language knows them by, and a foreign one written out by its sound goes back to its own spelling. "tiffin" (티핀) is a name: never translate it.
 - "known", where it is given, is how strings of this work were put before: spell every name in them the same way.
 - "again" says these came back before as they were, or with letters their reader cannot read. Put into the language whatever of them a person is to read, a sentence in English beside another language too; what is only code or a name in Latin letters stays.
 - Code, file names, units, keys, and a program's own errors and log messages come back as they are. So does a string that is already in that language, or that has nothing to translate.
