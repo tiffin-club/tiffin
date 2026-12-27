@@ -1429,7 +1429,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const up = await fromUploads(env.R2, who.person, args);
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
           const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
-          if ('error' in v) return ok(m.id, text([SAID[v.error] ?? v.error, ...faultLines(v.faults ?? [])].join('\n'), true));
+          if ('error' in v) {
+            // A box that did not answer says nothing about the page: the agent asked for the preview, so the page is recorded as
+            // previewed and its publish is not refused for a look that could not be had (src/page/previewed.ts); anything else
+            // refused (the page's own faults, a bad ask) is no preview.
+            if (v.error === 'PREVIEW_DOWN') await rememberPreview(env.DB!, who.person, up.args);
+            return ok(m.id, text([SAID[v.error] ?? v.error, ...faultLines(v.faults ?? [])].join('\n'), true));
+          }
           // It has been through preview_page: publish_page of the same page goes through (src/page/previewed.ts).
           await rememberPreview(env.DB!, who.person, up.args);
           const titled = /<title[^>]*>([^<]*)/i.exec(String(up.args.html ?? ''))?.[1] ?? '';

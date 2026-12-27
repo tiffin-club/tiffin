@@ -12,8 +12,9 @@ it was kept with advice only. The look measured it; nothing refused it.
 
 **What changes.** Where `preview_page` is listed (C-Side is bound), an app's own `publish_page` is refused with
 `PREVIEW_FIRST` (kept false) until `preview_page` has played that same page for that person: the same html, data and files,
-within a day (the record is in `held`, keyed by a hash of the page, `app-shell/src/page/previewed.ts`). A person's own upload,
-and a page sent to a put_url with `then`, are not held to it. A new page from an app that is a long scroll of prose alone —
+within a day (the record is in `held`, keyed by a hash of the page, `app-shell/src/page/previewed.ts`). A preview whose box did
+not answer (`PREVIEW_DOWN`, which says nothing about the page) still counts as the preview; a page refused by `preview_page`
+for its own faults does not. A person's own upload, and a page sent to a put_url with `then`, are not held to it. A new page from an app that is a long scroll of prose alone —
 1,600 non-space characters of words in blocks or sentences, or 3,200 whatever their shape — with no scene (a picture, a clip,
 a canvas or WebGL scene, a 3D model, a background picture) and nothing that moves (a keyframe animation,
 `requestAnimationFrame`, a clip) is refused before the look as `AI_SLOP_ESSAY`, with the one line to fix first;

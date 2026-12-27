@@ -305,8 +305,8 @@ A page played once on a phone in C-Side for the agent that made it, before anyth
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
 names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
 also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
-data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts); a person's own upload and a put_url's `then` are not
-held to it.
+data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, still counts);
+a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 
 **Gate**:
