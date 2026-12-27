@@ -1059,7 +1059,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   const sha = await revise(env, id, json, by, now);
   // New data is a version of its own (P0-2), unless it is the data the page already has.
   // A change by the person or an agent of theirs is a version; a scheduled refill (the keeper's pipe, the journal's worker,
-  // tiffin's own scrub) is not, or a page refilled every tick would push its real versions out of the ten kept. Its data is
+  // tiffin's own scrub) is not, or a page refilled every tick would bury its real versions. Its data is
   // still kept by hash in page_revisions.
   // Each is a change on the page's ledger (changes.ts), unless the data is what the page already showed.
   const keys = keysOf(was, data, paths), pipe = by === 'pipe';

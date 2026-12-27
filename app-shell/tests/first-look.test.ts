@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { updatePage } from '../src/page/bundle.js';
 import { COVER_NAME, firstMissing } from '../src/page/covers.js';
-import { purgeVersions } from '../src/page/versions.js';
 import { fakeClock, html, world } from './look-world.js';
 import { pressKeep } from './press-keep.js';
 
 /*
- * A page's first version, and those its maker keeps, outlast the clock; its maker sees the page as it first was beside the
+ * Every version of a page stays (tests/page-versions.test.ts holds the clock to it); its maker sees the page as it first was beside the
  * page now (src/page/versions.ts, web/src/LineStrip.tsx).
  */
 beforeEach(fakeClock);
@@ -24,15 +23,12 @@ const shoot = (w: W, id: string, word: string): void => {
 const made = async (w: W): Promise<string> => { const id = ((await w.put({}, 'app:Claude')).out[0] as { id: string }).id; shoot(w, id, 'pic first'); return id; };
 
 describe('a page changed 20 times', () => {
-  it('still goes back to its first version, and to one its maker keeps, after the clock', async () => {
+  it('has every one of its versions, the one its maker marked among them, and goes back to its first', async () => {
     const w = quiet(), id = await made(w);
     for (let n = 1; n <= 20; n++) expect((await change(w, id, n)).out[1]).toBe(200);
     expect((await w.web(`/api/pages/${id}/versions/5/keep`, { method: 'POST', body: '{"on":true}' })).status).toBe(200);
     expect((await w.web(`/api/pages/${id}/versions/99/keep`, { method: 'POST', body: '{"on":true}' })).status).toBe(404);
-    await purgeVersions(w.env as never, Date.now() + 40 * DAY);
-    expect((await versions(w, id)).map((v) => [v.version, v.kept])).toEqual([[21, false], [5, true], [1, false]]);
-    // Nothing more to let go: such a page never holds the clock from the others.
-    expect(await purgeVersions(w.env as never, Date.now() + 40 * DAY)).toEqual([]);
+    expect((await versions(w, id)).map((v) => [v.version, v.kept])).toEqual(Array.from({ length: 21 }, (_, i) => [21 - i, 21 - i === 5]));
     expect((await w.web(`/api/pages/${id}/restore`, { method: 'POST', body: '{"version":1}' })).status).toBe(200);
     expect(w.text(`pages/${id}/index.html`)).toContain('<h1>Front</h1>');
     // With the picture it had then.

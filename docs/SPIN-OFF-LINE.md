@@ -19,7 +19,7 @@ Set back), where the work's name stands, and the work goes on playing over it.
 3. **A press on a card plays that version** where the work was. The arrow keys go along the line, and so does a sweep over the work.
 4. Under the cards stands what was said and what came of it, a line each, then whose it is and when. A name is never put on a card. Words are told only to the one who said them and to the maker they were shown to (`CONTEXT.md`, Ask).
 5. **What is typed next is said over the version on the stage.** The AI is told which one it was (`from` of an ask), and starts from that one. What it makes has its place in the line from the moment it is said, dashed, and breathes once an AI is on it.
-6. On an earlier version of their own: **Bring back** makes it the page again, as a new version, so nothing is lost; the bookmark keeps it past the 30 days; and the two sheets copy its Handle for any agent of theirs.
+6. On an earlier version of their own: **Bring back** makes it the page again, as a new version, so nothing is lost; the bookmark marks it; and the two sheets copy its Handle for any agent of theirs.
 7. Escape, and the step back, put the line away alone, and the work is again as everyone has it. A press on the work gives it the whole screen with the version chosen, and `⋯` brings the line back.
 
 A change that still waits for its maker's word stands at the end of the row, as no version yet.
@@ -106,7 +106,7 @@ No new tool, and no new table.
 ## At its edges
 
 - **A copy nothing was changed in**: no step. It is the work it was copied from, so it has no line of its own and stands in no other until its first change, or until something is made from it.
-- **A version no longer kept** (ten are, for 30 days, unless the maker keeps one): the spin-off stays joined to its page, and the version stands as an outline, with nothing to press.
+- **A version no longer there** (from before every version was kept): the spin-off stays joined to its page, and the version stands as an outline, with nothing to press.
 - **An erased original**: the line begins with what was made from it, as Details then name no original either.
 - **Spin-offs turned off later**: those already made stay in the line; no new one starts there for anyone but the maker.
 - **One version alone**: no cards on the rail. Asked for from elsewhere, it is one card.

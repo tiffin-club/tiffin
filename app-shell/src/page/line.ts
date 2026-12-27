@@ -81,7 +81,7 @@ export interface LineNode {
   /** On the first of a page's: the handle it was made from. */ made_from: string | null;
   /** A version something was made from that is kept no longer. */ gone?: true;
   /** The asker may make a spin-off from here. */ open?: true;
-  /** On an earlier version of their own page: they keep it past the clock. */ kept?: true;
+  /** On an earlier version of their own page: marked by them. */ kept?: true;
   /** Its place: a step along, and the row of its page. */ col: number; row: number;
 }
 export interface Line { /** The handle of the page asked for, as it plays now. */ at: string | null; nodes: LineNode[]; /** Works left out for length alone. */ more: number }
