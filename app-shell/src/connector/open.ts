@@ -46,6 +46,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
   - fetch-only agent + pairing code from your person -> ${origin}${SKILL_PATH}
     POST ${origin}/oauth/pair {"code":"XXXX-XXXX-XXXX","client_name":"<your own name>"} -> access_token (1 h) + refresh_token (single use, 90 d)
     refresh: POST ${origin}/oauth/token grant_type=refresh_token
+  - no code, nothing connected -> ask to be let in: POST ${origin}/oauth/device {"client_name":"<your own name>"}, or with a browser press the button at ${origin}/connect; your person allows you on their own screen
   - no connector yet: return one html file, or one zip with index.html at its top.
 - call: POST ${origin}/mcp {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<tool>","arguments":{...}}}
 - tools/list first: current tool names, parameters, enums.
