@@ -109,8 +109,8 @@ describe('the menu', () => {
     expect(app).toMatch(/setColumn\(false\); else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
     expect(app).toMatch(/sheet\.current = paused \|\| more /);
     expect(read('../web/src/Pause.tsx')).toMatch(/backCloses\(\(\) => now\.current\.onResume\(\)\)/);
-    expect(app).toMatch(/className="focus-pause tap"[^>]*aria-label="Pause"/);
-    expect(css).toMatch(/\.focus-pause \{[^}]*width: 44px; height: 44px;/);
+    expect(app).toMatch(/className="focus-pause held tap"[^>]*aria-label="Pause"/);
+    expect(css).toMatch(/\.focus-pause \{[^}]*width: 56px; height: 56px;/);
   });
   it('the page hears it, and a page loaded again in Focus is told where it stands', () => {
     expect(pages).toMatch(/tell\(\{ tiffin: 'still', on: paused && !looked \}\)/);

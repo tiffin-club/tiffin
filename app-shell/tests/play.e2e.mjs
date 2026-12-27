@@ -102,7 +102,8 @@ try {
     await app.waitForTimeout(20); await app.mouse.up();
     if (!gave) fail('a quick tap showed no give within 100 ms');
   }
-  // The quick tap brings up the work's see-through rail (owner 2026-12-20), not a list; Escape puts it away.
+  // The work's name brings up its see-through rail (owner 2026-12-20), not a list; Escape puts it away.
+  await app.locator('.reel-name').click();
   await app.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the work\'s rail'));
   if (await app.locator('.more-menu').count()) fail('a quick tap opened a list');
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
@@ -222,10 +223,10 @@ try {
 
   // 4. ✕ leads back to the reel, and from there to the grid, and the address is the home's.
   await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator('.focus-exit').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead out of Focus'));
   if (!(await app.locator('.reel').count())) fail('✕ in Focus led past the reel');
-  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator('.focus-exit').click();
   await app.locator('.reel').waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('✕ in the reel did not lead back to the grid'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).searchParams.get('p') !== null) fail('the strip kept a page in its address: ' + app.url());
@@ -277,7 +278,7 @@ try {
   if (!kyoto?.id) fail('second tiffin: ' + JSON.stringify(kyoto));
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
   await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator('.focus-exit').click();
   // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
   await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
   await toFace(app, 'Mine', 'profile');
@@ -295,7 +296,7 @@ try {
   await laid.filter({ hasText: 'Banff, next week' }).click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
   await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).first().click();
+  await app.locator('.focus-exit').click();
   await laid.filter({ hasText: 'Banff, next week' }).and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
   await laid.first().click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
@@ -317,7 +318,7 @@ try {
   await reveal(app); await place.getByRole('button', { name: 'Previous tiffin: Kyoto' }).click(); await stands('Kyoto, slowly');
   await reveal(app); await place.getByRole('button', { name: 'Next tiffin: Banff trip' }).click(); await stands('Banff, this week');
   await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).first().click();
+  await app.locator('.focus-exit').click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
@@ -352,7 +353,7 @@ try {
   const pageTone = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
   if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(pageTone)) fail('the ground behind the page is not its colour: ' + pageTone);
-  await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }
+  await reveal(ph); for (let i = 0; i < 2; i++) { await ph.locator('.focus-exit').click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(28, 28, 30)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));

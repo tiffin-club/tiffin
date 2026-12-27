@@ -67,7 +67,7 @@ describe('the foot of Focus says it', () => {
   it('is counted from when the work is there to be seen, and waits for a tap the first time a link brings someone', () => {
     const app = read('src/App.tsx');
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current && !\(reel !== null && matchMedia\('\(max-width: 599px\)'\)\.matches\)\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
     expect(app).toMatch(/\{focus && page && !closed && !\(backed && lineUp && lineOn\.length > 0\) && <Place page=\{[^\n]*?toldOf\(page\)\}/);
   });
 });

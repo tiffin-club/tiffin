@@ -89,6 +89,7 @@ export const Frame = (): JSX.Element => <I size={18}><path d="M4 8.5V5.5A1.5 1.5
 export const Area = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="10" strokeDasharray="3.6 3.38" /><path d="M12 17s-3.6-3.3-3.6-6.2a3.6 3.6 0 0 1 7.2 0c0 2.9-3.6 6.2-3.6 6.2z" fill="currentColor" stroke="none" /></I>;
 /** The very spot: a pin. */
 export const Spot = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none" /></I>;
+export const TouchHand = (): JSX.Element => <I size={24}><path d="M9 11V5.5a1.75 1.75 0 0 1 3.5 0V11M12.5 10.5a1.7 1.7 0 0 1 3.4 0V12M15.9 11.5a1.65 1.65 0 0 1 3.3 0V15a6 6 0 0 1-6 6h-1.4c-2 0-3.3-.7-4.4-2l-3-3.7a1.65 1.65 0 0 1 2.5-2.15L9 15V8" /></I>;
 export const Halt = (): JSX.Element => <I size={18}><path d="M9 6v12M15 6v12" /></I>;
 export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P}>{out ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}</svg>;

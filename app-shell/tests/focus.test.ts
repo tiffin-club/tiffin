@@ -79,7 +79,7 @@ describe('the way in and the way out', () => {
     expect(app.match(/onPlay=/g)).toHaveLength(1);
   });
   it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it; the reel under it is left the same three ways, one step later', () => {
-    expect(app).toMatch(/aria-label="Close" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
+    expect(app).toMatch(/aria-label="Back" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
     expect(app).toMatch(/if \(reeling\) return backCloses\(\(\) => setReel\(null\)\)/);
@@ -88,7 +88,7 @@ describe('the way in and the way out', () => {
   });
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
     expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
-    expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
+    expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
   });
 });

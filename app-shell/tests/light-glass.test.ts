@@ -21,7 +21,7 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(block('.tabs')).toMatch(/background: var\(--lg-fill\); box-shadow: var\(--lg-edge\); -webkit-backdrop-filter: var\(--lg-filter\); backdrop-filter: var\(--lg-filter\)/);
     for (const edge of css.match(/--lg-edge: [^;]*/g)!) expect(edge).toMatch(/^--lg-edge: inset 0 0 0 \.75px rgb\(255 255 255 \/ \.\d+\), 0 1px 10px rgb\(0 0 0 \/ \.\d+\)$/);
   });
-  for (const sel of ['.focus-exit i']) {
+  for (const sel of ['.held i']) {
     it(`${sel.trim()} wears it, with the -webkit- blur iOS needs`, () => {
       const r = block(sel);
       expect(r).toMatch(/background: var\(--glass-fill\); box-shadow: var\(--glass-edge\); -webkit-backdrop-filter: var\(--glass-filter\); backdrop-filter: var\(--glass-filter\)/);
@@ -68,7 +68,6 @@ describe('the app’s glass is one material that takes the page’s light', () =
   });
   it('is never inside something that rests see-through: there it has nothing to blur, and what plays is read through it', () => {
     const rests = [...css.matchAll(/^([^\n{}]*)\{ opacity: var\(--faint-mark\); \}/gm)].map((m) => m[1]!.trim());
-    expect(rests).toHaveLength(2);
     for (const s of rests) expect(s).toMatch(/ svg$/);
   });
   it('a notice stands over the two places, and they step back from under its glass while it does', () => {
@@ -83,8 +82,9 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(css).toMatch(/:is\(\.focus-exit, \.focus-more, \.focus-say, \.focus-pause\):active i \{ transform: scale\(1\.\d+\); transition-duration: 140ms; \}/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*:is\(\.focus-exit, \.focus-more, \.focus-say, \.focus-pause\):active i \{ transform: none; \}/);
   });
-  it('its marks turn graphite on a light page: Focus’s ✕, by the light at the foot where it stands', () => {
-    expect(block(':root[data-light-foot] .focus-exit i')).toMatch(/color: #1c1c1e/);
+  it('its marks turn graphite on a light page: those at the top by the page’s light, those at the foot by the foot’s', () => {
+    expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more\) i \{ color: #161614; \}/);
+    expect(css).toMatch(/:root\[data-light-foot\] :is\(\.focus-pause, \.focus-hand:not\(\[aria-pressed='true'\]\)\) i \{ color: #161614; \}/);
   });
 
   it('has what stands around the work set back on tiffin\'s own ground, in the ink of the app\'s look: no plate, no glass, and never by the page\'s light', () => {

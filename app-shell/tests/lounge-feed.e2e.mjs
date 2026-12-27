@@ -113,8 +113,8 @@ async function run(W, H, look) {
   if ((await reel())?.id !== second?.id) fail('the down key did not turn to the next work');
   await playsIn('back on the second');
 
-  // A quick tap brings the work's rail at the screen's edge, and its place, whose ways turn too and keep the rail; Escape puts them away alone.
-  await tap(W / 2, H * .4); await sleep(500); await shot('5-rail');
+  // The work's name, shown again by a quick tap, brings its rail at the screen's edge, and its place, whose ways turn too and keep the rail; Escape puts them away alone.
+  await tap(W / 2, H * .4); await sleep(200); await app.locator('.reel-name').click(); await sleep(500); await shot('5-rail');
   const rail = await app.evaluate(() => { const r = document.querySelector('.rail')?.getBoundingClientRect(), p = document.querySelector('.place')?.getBoundingClientRect(); return r && { in: r.top >= 0 && r.bottom <= innerHeight, edge: Math.round(innerWidth - r.right), place: Boolean(p), apart: !p || p.right <= r.left || p.bottom <= r.top || p.top >= r.bottom }; });
   if (!rail || !rail.in || rail.edge > 20 || !rail.place || !rail.apart) fail(`the reel's rail: ${JSON.stringify(rail)}`);
   // The work stands back for them, and none of them lies on it.

@@ -46,12 +46,12 @@ describe('Focus\'s foot stands clear of what the page says', () => {
     expect(footAt(two, [row, words, { x: 340, y: 600, w: 26, h: 20 }], 844)).toEqual([212, 92]);
   });
   it('and a page that keeps the safe box is told of the air above ✕ too, so its last line never sits on the button', () => {
-    expect(read('web/src/Pages.tsx')).toMatch(/add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\)/);
-    expect(FOCUS_BOX.bottom).toBe(34 + 20 + 44 + FOOT_AIR);
+    expect(read('web/src/Pages.tsx')).toMatch(/add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\)/);
+    expect(FOCUS_BOX.bottom).toBe(34 + 6 + 56 + FOOT_AIR);
   });
   it('is told where the words are, never what they say, and moves by transform alone', () => {
     expect(read('src/play/bridge.client.js')).toMatch(/say\(\{ tiffin: "words", at: at, named: !!called && large\.indexOf\(called\) >= 0 \}\)/);
-    expect(read('web/src/styles.css')).toMatch(/\.focus-exit, \.place \{ translate: 0 calc\(-1 \* var\(--foot-up, 0px\)\); \}/);
+    expect(read('web/src/styles.css')).toMatch(/\.focus-pause, \.focus-hand, \.focus-say, \.place \{ translate: 0 calc\(-1 \* var\(--foot-up, 0px\)\); \}/);
   });
 });
 
@@ -97,6 +97,6 @@ describe('the line is over the work only where the page leaves the foot to it (o
     expect(app).toMatch(/data-room=\{focus && page && !game && roomy === page\.id \? '' : undefined\}/);
     expect(app).toMatch(/data-news=\{\(turn && dotOf\(turn, lineSeen, sawThing\)\) \|\| \(spoken && !withHermes && ais\?\.some\(\(a\) => a\.noticed\)\) \? '' : undefined\}/);
     // Found so once, it stays so for that work on that screen: what comes and goes on the page does not make the line come and go.
-    expect(pages).toMatch(/if \(gameRef\.current \|\| !footFree\(stand\(lineEnd\), words, tall\)\) footFull\.current = its;/);
+    expect(pages).toMatch(/if \(gameRef\.current \|\| !footFree\(stand\(true\), words, tall\)\) footFull\.current = its;/);
   });
 });

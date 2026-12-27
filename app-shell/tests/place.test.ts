@@ -59,7 +59,7 @@ describe('the place in Focus', () => {
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
     expect(app).toMatch(/\}, \[around, more, said, sheetOf, page\?\.id, up\]\);/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current && !\(reel !== null && matchMedia\('\(max-width: 599px\)'\)\.matches\)\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
   });
 });
 

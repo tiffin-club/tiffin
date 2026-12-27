@@ -205,7 +205,7 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
     }
   }
   // tabIndex 0 (P1-4): the Lounge is reached by Tab, and shows where the keys go.
-  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={0}
+  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-turning={s ? '' : undefined} data-at={at} tabIndex={0}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onWheel={onWheel} onKeyDown={key}>
     {shown}
     {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}

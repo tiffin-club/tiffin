@@ -5,7 +5,7 @@
 :root {
   /* The scale every rule below draws from, held by tests/scale.test.ts: eight sizes of type, four corners, and space in steps
      of 4 px (or 1 to 2 px between two lines that belong together). Only a figure drawn in CSS measures itself. */
-  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px;
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px;
   --head: 56px;
   --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -28,7 +28,7 @@
    as along its top, a sheen just inside it, a dark line down its sides, and a wide, faint shadow. On a dark page what is under it is
    drawn into the darker third, its colour kept, so white words hold over snow too. A panel is the same, tinted. The light page swaps the fill and the depth (data-light-page),
    and what stands over its foot follows its light there (data-light-foot, and data-light-more for the ⋯): a page may be light above and dark below. */
-:root[data-light-page]:not([data-light-foot]) :is(.focus-exit, .focus-say, .focus-ask, .camera), :root[data-light-page]:not([data-light-more]) .focus-more,
+:root[data-light-page]:not([data-light-foot]) :is(.focus-ask, .camera),
 :root {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .13));
   --glass-filter: blur(10px) brightness(.42) saturate(3);
@@ -227,7 +227,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 @media (max-width: 359px) { .header .mark { padding: 0 8px; } .tabs { --seg: 68px; } .tabs[data-living] { --seg: 48px; } }
 @media (min-width: 720px) { .tabs[data-living] { --seg: 88px; } .tabs[data-living] button { font-size: var(--fs-3); } }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .tabs { background: var(--card); } }
-:root[data-light-foot] :is(.focus-exit, .focus-say, .focus-ask, .camera), :root[data-light-more] .focus-more, :root[data-floor][data-look='light'], :root[data-light-page] {
+:root[data-light-foot] :is(.focus-ask, .camera), :root[data-floor][data-look='light'], :root[data-light-page] {
   --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .16));
   --glass-filter: blur(10px) saturate(1.7);
   --glass-edge: inset 0 0 0 .75px rgba(255, 255, 255, .6), 0 1px 10px rgba(0, 0, 0, .07);
@@ -242,32 +242,42 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:is([data-focus], [data-reel]) .header { translate: 0 -12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
 /* Out of Focus, bottom left (owner 12-20: "왼쪽 하단으로"): under the thumb, clear of the rail on the right and of the home bar. */
-.focus-exit { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: max(12px, calc(env(safe-area-inset-left) + 4px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; scale: .8; transition: opacity 200ms var(--ease), scale 300ms var(--ease), visibility 0s linear 200ms; }
-.focus-exit i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-.focus-exit i svg { width: 18px; height: 18px; }
-:root[data-light-foot] .focus-exit i { color: #1c1c1e; }
-.focus-exit[data-on] { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; transition-delay: 160ms, 160ms, 0s; }
+/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, Pause and the hand at the foot, on a
+   plain glass. After a while they draw down to 28 (App.tsx `small`); where they were still takes the press. */
+.app { --foot: max(24px, calc(var(--safe-bottom) + 6px)); --head-y: max(var(--safe-top), 12px); }
+@media (min-width: 600px) { .app { --foot: calc(var(--safe-bottom) + 20px); --head-y: calc(var(--safe-top) + 20px); } }
+.held { position: absolute; z-index: 11; display: grid; place-items: center; touch-action: manipulation; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 260ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease), visibility 0s linear 260ms; }
+.held::after { content: ''; position: absolute; inset: 0; }
+.held, .focus-say { --glass-fill: rgb(34 34 36 / .42); --glass-filter: blur(8px) saturate(1.8); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
+:root[data-light-page] :is(.focus-exit, .focus-more), :root[data-light-foot] :is(.focus-pause, .focus-hand), :root[data-light-more] .focus-say { --glass-fill: rgb(255 255 255 / .62); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
+.held i { position: relative; width: 100%; height: 100%; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.held i svg { width: 50%; height: 50%; }
+.focus-exit { top: var(--head-y); left: 16px; width: 48px; height: 48px; }
+
+
+:root[data-light-page] :is(.focus-exit, .focus-more) i { color: #161614; }
+.held[data-on], .focus-hand { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 /* In Focus the rail is away until the work is set back (App.tsx `around`), and a key does not reach it: the ⋯ does that by key too. ✕ never goes,
    only fades: over a game a tap brings nothing, and the way out was the system's back alone (owner 12-23: "이거 왜 나가는 게 안되냐? 뒤로 가야지
    나가지"). The page is told its box (safe.ts), so it keeps its own controls clear of it. */
 .app[data-chrome='off'] .rail, .app[data-focus]:not([data-back]) .rail { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 240ms var(--ease), visibility 0s linear 240ms; }
-.app[data-focus]:not([data-back]) :is(.focus-exit, .focus-more)[data-on]:not(:hover, :focus-visible) svg { opacity: var(--faint-mark); }
 /* The ⋯ just where the rail keeps its own (owner 12-23, 12-26): a press on it sets the work back, and the rail rises out of it. Gone once that is there. */
-.focus-more { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
+.focus-more { top: var(--head-y); right: 16px; width: 48px; height: 48px; }
+.focus-hand { bottom: var(--foot); left: 100px; width: 56px; height: 56px; }
+.focus-hand[aria-pressed='true'] i { background: #fff; color: #161614; }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
-.focus-say { position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 20px); left: calc(max(12px, calc(env(safe-area-inset-left) + 4px)) + 44px); translate: 0 calc(-1 * var(--foot-up, 0px)); width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease); }
-.app:not([data-back]) .focus-say:not(:hover, :focus-visible) svg { opacity: var(--faint-mark); }
-.app:has(.focus-say) { --mic: 44px; }
+.focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: 16px; width: 100px; height: 56px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
 /* The way to say what to change (Door.tsx): their AIs' faces joined to a work, on a disc a little larger than the marks beside it. While one is at it the way between them is amber. */
 .door { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.app .door i { width: 40px; height: 40px; }
+.app .door i { width: 100%; height: 100%; }
 .app .door i svg { width: 26px; height: 26px; }
 .door[data-busy] .door-way { stroke: #f0a63c; }
-:is(.focus-more, .focus-say) i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-:is(.focus-more, .focus-say) i svg { width: 18px; height: 18px; }
-:root[data-light-foot] .focus-say i, :root[data-light-more] .focus-more i { color: #1c1c1e; }
+.focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+.focus-say i svg { width: 26px; height: 26px; }
+:root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
+:root[data-light-more] .focus-say i { color: #161614; }
 /* Under a press the glass fills with light and swells, and lets go more slowly than it rose. */
-:is(.focus-exit, .focus-more, .focus-say, .focus-pause) i { position: relative; transition: transform 420ms var(--spring); }
+:is(.focus-exit, .focus-more, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 420ms var(--spring); }
 :is(.focus-exit, .focus-more, .focus-say, .focus-pause) i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle 36px, rgba(255, 255, 255, .3), transparent); opacity: 0; transition: opacity 420ms var(--ease); pointer-events: none; }
 :is(.focus-exit, .focus-more, .focus-say, .focus-pause):active { transform: none; opacity: 1; }
 :is(.focus-exit, .focus-more, .focus-say, .focus-pause):active i { transform: scale(1.12); transition-duration: 140ms; }
@@ -278,7 +288,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
  * work it is no wider than it has to be; the work set back, it has all the room between the two, just where it is written in. The box takes no
  * touch: what is beside the line is the page's.
  */
-.focus-ask { --in: max(12px, calc(env(safe-area-inset-left) + 4px)); position: absolute; z-index: 11; bottom: calc(var(--safe-bottom) + 18px); left: calc(var(--in) + 48px + var(--mic, 0px)); right: calc(max(12px, calc(env(safe-area-inset-right) + 4px)) + 52px); max-width: 432px; display: flex; translate: 0 calc(-1 * var(--foot-up, 0px)); pointer-events: none; transition: opacity 200ms var(--ease); }
+.focus-ask { --in: max(12px, calc(env(safe-area-inset-left) + 4px)); position: absolute; z-index: 11; bottom: calc(var(--foot) + 68px); left: calc(var(--in) + var(--mic, 0px)); right: calc(max(12px, calc(env(safe-area-inset-right) + 4px)) + 52px); max-width: 432px; display: flex; translate: 0 calc(-1 * var(--foot-up, 0px)); pointer-events: none; transition: opacity 200ms var(--ease); }
 .focus-ask > * { pointer-events: auto; }
 :is(:root:has(.more-menu), .app:has(.pause), .scene[data-under]) .focus-ask > * { pointer-events: none; }
 .ask-bar { min-width: 0; height: 48px; display: flex; align-items: center; border-radius: var(--r-l); color: #fff; font-size: var(--fs-2); line-height: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -369,7 +379,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
  * stands where it stood and puts it away, as a press on the work does. On a phone it stands on the keys. It is glass over whatever is played,
  * so its ink is its own, in both looks; and it is one height, always.
  */
-.app[data-saying] :is(.rail, .place, .vers, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask, .phone-lit), .app[data-saying] .focus-ask > * { opacity: 0 !important; pointer-events: none !important; }
+.app[data-saying] :is(.rail, .place, .vers, .focus-exit, .focus-hand, .reel-name, .focus-pause, .focus-more, .focus-say, .focus-ask, .phone-lit), .app[data-saying] .focus-ask > * { opacity: 0 !important; pointer-events: none !important; }
 .saying { --t1: #f4f4f5; --t2: rgba(235, 235, 245, .7); --on-t1: #1c1c1e; --raised: rgba(255, 255, 255, .14); --pill: var(--panel-fill); --pill-edge: var(--panel-edge); --pill-filter: var(--panel-filter); position: fixed; z-index: 41; inset: 0; overflow: clip; color: var(--t1); }
 :root[data-shell='screen'] .saying { position: absolute; }
 .saying-out { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
@@ -476,13 +486,52 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }
 .focus-more[data-news] i::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
-.app[data-focus]:not([data-back]) .focus-more[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
+
 /* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, beside the work once it is
    set back. */
-.focus-pause { position: absolute; z-index: 11; top: calc(env(safe-area-inset-top) + 12px); right: max(14px, calc(env(safe-area-inset-right) + 6px)); width: 44px; height: 44px; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
-.focus-pause i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: rgba(255, 255, 255, .92); }
-:root[data-light-page] .focus-pause i { color: #1c1c1e; }
-.app[data-back] .focus-pause[data-on], .focus-pause[data-on]:focus-visible { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 160ms, 0s; }
+.focus-pause { bottom: var(--foot); left: 16px; width: 56px; height: 56px; }
+
+
+/* The work set back, its rail has More; the pause stands where More did. */
+.app[data-back] :is(.focus-more, .focus-hand) { opacity: 0; visibility: hidden; pointer-events: none; }
+.app[data-back] .focus-pause[data-on] { bottom: auto; left: auto; top: max(var(--safe-top), 12px); right: 16px; width: 48px; height: 48px; }
+/* A turn under way: only Back stays. */
+.app:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-pause, .focus-hand, .reel-name) { opacity: 0; pointer-events: none; transition-duration: 140ms; }
+/* Drawn down. */
+@media (max-width: 599px) {
+  .app:is([data-small], :has(.reel .leaves[data-turning])):not([data-back]) .focus-exit { translate: -18px 0; scale: .5833; }
+  .app[data-small]:not([data-back]) .focus-more { translate: 18px 0; scale: .5833; }
+  .app[data-small]:not([data-back]) .focus-pause { translate: -22px calc(-1 * var(--foot-up, 0px)); scale: .5; }
+  .app[data-small]:not([data-back]) .focus-hand { translate: -62px calc(-1 * var(--foot-up, 0px)); scale: .5; }
+  .app[data-small]:not([data-back]) .focus-say { width: 56px; translate: 22px calc(-1 * var(--foot-up, 0px)); scale: .5; }
+  .app[data-small]:not([data-back]) .focus-exit::after { inset: -17px -48px -17px 0; }
+  .app[data-small]:not([data-back]) .focus-more::after { inset: -17px 0 -17px -48px; }
+  .app[data-small]:not([data-back]) .focus-pause::after { inset: -28px -72px -28px 0; }
+  .app[data-small]:not([data-back]) .focus-hand::after { inset: -28px -152px -28px 0; }
+}
+@media (min-width: 600px) {
+  .app[data-small][data-focus]:not([data-back]) .focus-exit { translate: -46px 0; scale: .5; }
+  .app[data-small][data-focus]:not([data-back]) .focus-more { translate: 46px 0; scale: .5; }
+  .app[data-small][data-focus]:not([data-back]) .focus-pause { translate: -48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small][data-focus]:not([data-back]) .focus-hand { translate: -92px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small][data-focus]:not([data-back]) .focus-say { width: 60px; translate: 48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+}
+/* Drawn down they are fainter, their marks the mock's 16px as the screen has them, and one AI's mark stands for theirs. */
+.app[data-small]:not([data-back]) :is(.held, .focus-say) i { opacity: .62; }
+.app[data-small]:not([data-back]) .focus-say i svg { width: 76px; height: 76px; }
+.app[data-small]:not([data-back]) .door i svg > :not(:first-child) { display: none; }
+.app[data-small]:not([data-back]) .door i svg > :first-child { translate: 7.5px 7.5px; }
+@media (max-width: 599px) { .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 27px; height: 27px; } .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 32px; height: 32px; } }
+/* The name of the work in the reel, and who made it: a press sets the work back, its rail and place around it. */
+.reel-name { position: absolute; z-index: 10; left: 24px; right: 24px; bottom: calc(var(--foot) + 72px); display: grid; justify-items: start; gap: 4px; text-align: left; color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .5); animation: name-away 300ms var(--ease) 2400ms both; }
+.reel-name b { max-width: min(100%, 560px); font-weight: 500; font-size: var(--fs-11); line-height: 26px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.reel-name span { font-size: var(--fs-8); line-height: 20px; min-height: 24px; display: flex; align-items: center; }
+.reel-name span { gap: 8px; }
+.reel-name span :is(i, img) { width: 18px; height: 18px; border-radius: var(--r-full); display: grid; place-items: center; font: 600 var(--fs-1)/1 var(--font); color: #fff; text-shadow: none; object-fit: cover; }
+.reel-name:focus-visible { animation: none; }
+:root[data-light-foot] .reel-name { color: #161614; text-shadow: 0 1px 12px rgb(255 255 255 / .6); }
+@media (min-width: 600px) { .reel-name { left: 48px; bottom: calc(var(--foot) + 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
+@keyframes name-away { to { opacity: 0; visibility: hidden; } }
 /* Over a game (App.tsx `game`) ✕ and ⋯ stand where they stand over any work, up their own side where the game has a stick or a button there
    (safe.ts sideUp). While it is in the hands nothing of the app's shows or takes a press, so none meant for the game lands on it, a second
    finger's neither; the hands off it, they are back. On a ground of their own, no blur: it reads over snow and at night, and costs the
@@ -490,6 +539,11 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-game] :is(.focus-exit, .focus-more) i { background: rgba(22, 22, 24, .56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
 .app[data-game] { --faint-mark: 1; }
 .app[data-game][data-chrome='off'][data-hands] :is(.focus-exit, .focus-more)[data-on]:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.app[data-game][data-chrome='off'] :is(.focus-pause, .focus-hand):not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; }
+/* Set back, Pause is at the top and the hand is gone: the line comes down to the foot, under the work's place. */
+.app[data-back] .focus-ask { bottom: var(--foot); }
+/* The work set back reaches up under the top corner: the way out stays over it. */
+.app[data-back] :is(.focus-exit, .focus-pause) { z-index: 41; }
 /* Around the work set back they stand on tiffin's own ground, whatever plays: no glass, nothing to see through. */
 .app[data-back] :is(.focus-exit, .focus-pause, .focus-say) i { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--t1); }
 /* Where the page has something of its own at the foot, and over every game, the line is there once the work is set back (Pages.tsx clearFoot). */
@@ -506,7 +560,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
 .phone-ask b { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
-:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .vers, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .vers, .focus-exit, .focus-hand, .reel-name, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 /* The menu: a panel over the work as it stands, dimmed and never blurred around it, for it is still what is looked at; the words are
    read over the panel, never over the work's own. The row chosen is told by its mark and its white; the rows stand in the thumb's half of a phone. */
 .pause { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24vh 24px max(24px, var(--safe-bottom)); background: rgba(0, 0, 0, .48); color: #fff; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; animation: ground-in 160ms var(--ease); }
@@ -561,8 +615,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-focus]:not([data-back]) .place :is(.place-way, .place-made), .app[data-focus]:not([data-back]) .place[data-named] b, .app[data-focus]:not([data-back]) .place[data-short] .place-say { display: none; }
 .app[data-focus]:not([data-back]) .place[data-short='none']:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 /* A page's own words are never under them: they stand up as far as those need (safe.ts footUp). */
-.focus-exit, .place { translate: 0 calc(-1 * var(--foot-up, 0px)); }
-.app[data-back] :is(.focus-exit, .focus-ask, .focus-say, .place, .phone-lit) { translate: none; }
+.focus-pause, .focus-hand, .focus-say, .place { translate: 0 calc(-1 * var(--foot-up, 0px)); }
+.app[data-back] :is(.focus-exit, .focus-pause, .focus-ask, .focus-say, .place, .phone-lit) { translate: none; }
 .app[data-chrome='off'] .place { opacity: 0; pointer-events: none; transition-duration: 240ms; }
 .app[data-chrome='off'] .place:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .app[data-chrome='off'] .place:not(:has(:focus-visible)) * { pointer-events: none; }
@@ -864,8 +918,6 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
    It is the rail's own reach: left 12 + one disk 44 + 12 of air. The Lounge has no rail and keeps its width. */
 @media (min-width: 720px) {
   /* Over a page that may be light, the rail stands on the app's glass: its own material (CONTENT_BOUNDARY.md), never the page's. */
-  .focus-exit { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
-  .focus-say { left: calc(max(26px, calc(env(safe-area-inset-left) + 4px)) + 48px); }
   .saying-foot { left: max(26px, calc(env(safe-area-inset-left) + 4px)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1115,7 +1167,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row:hover { background: rgb(var(--ink) / .06); }
 .more-veil { background: transparent; animation: none; }
 /* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
-:root:has(.more-menu) .rail, :root:has(.more-menu) .focus-exit, :root:has(.more-menu) :is(.focus-more, .focus-say, .focus-ask) { opacity: 0; pointer-events: none; }
+:root:has(.more-menu) .rail, :root:has(.more-menu) :is(.focus-exit, .focus-pause, .focus-hand, .reel-name, .focus-more, .focus-say, .focus-ask) { opacity: 0; pointer-events: none; }
 /* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
 .more-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
 .more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: var(--fs-3); line-height: 22px; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
@@ -1647,7 +1699,7 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .rail button:active { scale: .92; }
 .rail span { height: 16px; margin: 0; font-size: var(--fs-1); line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--t1); }
 @keyframes rail-in { from { opacity: 0; translate: 0 12px; } }
-@media (min-width: 720px) { .focus-more { right: 18px; } .rail { right: 16px; } }
+@media (min-width: 720px) { .rail { right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .rail { animation: none; } .rail button:active { scale: 1; } }
 /* The Lounge and the Profile are two faces of a cube (cube.ts, restored from before #723); only the pill turns it. At rest the cube
    and the face shown lie flat, since WebKit paints no page in a face turned in 3D. */
@@ -1707,7 +1759,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .slot:has(> .card-live[data-drawn]) > .still-on { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
 @media (prefers-reduced-motion: reduce) { .slot > .still-on { display: none; } }
 /* Focus lifts its foot clear of its page's words (Pages.tsx); here nothing is lifted, and the ways lead up and down. */
-.app[data-reel]:not([data-focus]) :is(.focus-exit, .place) { translate: none; }
+.app[data-reel]:not([data-focus]) { --foot-up: 0px !important; }
+.app[data-reel]:not([data-focus]) .place { translate: none; }
 .app[data-reel]:not([data-focus]) .place-way svg { rotate: 90deg; }
 /* The turn (Leaves.tsx), in the reel and as the settings show it: each work a leaf laid on the last; paper folds its corner over with its print showing through. */
 .leaves { position: absolute; inset: 0; outline: none; touch-action: none; overscroll-behavior: none; }
@@ -2021,7 +2074,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .vers, .focus-exit, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+.scene[data-under] :is(.rail, .place, .vers, .focus-exit, .focus-hand, .reel-name, .focus-pause, .focus-more, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 .scene[data-under] .app .focus-ask { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }

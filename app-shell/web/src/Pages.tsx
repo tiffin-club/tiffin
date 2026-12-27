@@ -347,9 +347,9 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
-    // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only. What else is the app's stands beside the work, set back, and takes none of it.
+    // In Focus Pause and the hand stand at the foot: they push in the foot only; Back and More stand in the top corners, over the page. What else is the app's stands beside the work, set back, and takes none of it.
     if (focusRef.current && gameRef.current) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
-    else if (focusRef.current) add(app.querySelector('.focus-exit'), 'bottom', FOOT_AIR);
+    else if (focusRef.current) add(app.querySelector('.focus-pause'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     return boxOf(marks, at.w, at.h, focusRef.current ? insets : { ...insets, top: 0 });
@@ -365,17 +365,23 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), frame = current ? frames.current[current.id] : null; if (!app || !frame) return;
     const o = flat(frame), words = wordsOf(at, o.x, o.y);
-    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .focus-more')], place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
-    // The line stands beside the ✕ and goes where it goes: one mark to the page's words.
-    const beside = [...app.querySelectorAll<HTMLElement>('.focus-say, .focus-ask')], line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
+    const pause = app.querySelector<HTMLElement>('.focus-pause'), hand = app.querySelector<HTMLElement>('.focus-hand'), say = app.querySelector<HTMLElement>('.focus-say'), place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
+    if (!pause) return;
+    // The line stands over Pause and the hand and goes where they go: one mark to the page's words.
+    const line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
     // The mark alone has room where the line would not: what was found of one is not said of the other.
     const its = `${current!.id} ${app.offsetWidth} ${tall} ${line ? 'line' : 'mark'}`;
-    const lineEnd = Math.max(0, ...beside.filter((e) => e !== line).map((e) => e.offsetLeft + e.offsetWidth), line && bar ? line.offsetLeft + bar.offsetLeft + bar.offsetWidth : 0);
-    const stand = (end: number): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.classList.contains('focus-exit') && end ? end - e.offsetLeft : e.offsetWidth, h: e.offsetHeight }));
+    const left = [pause, hand, line].filter((e): e is HTMLElement => Boolean(e));
+    const stand = (withLine: boolean): Rect[] => {
+      const of = [pause, hand, withLine ? bar : null].flatMap((e) => (e ? [{ x: e.offsetLeft + (e === bar ? line!.offsetLeft : 0), y: e.offsetTop + (e === bar ? line!.offsetTop : 0), w: e.offsetWidth, h: e.offsetHeight }] : []));
+      const x = Math.min(...of.map((m) => m.x)), y = Math.min(...of.map((m) => m.y));
+      const one = { x, y, w: Math.max(...of.map((m) => m.x + m.w)) - x, h: Math.max(...of.map((m) => m.y + m.h)) - y };
+      return say ? [one, { x: say.offsetLeft, y: say.offsetTop, w: say.offsetWidth, h: say.offsetHeight }] : [one];
+    };
     // Only where the page leaves the foot to it, or a last line that it can sit down under: never up among the page's words, nor on its buttons.
-    let up = footAt(stand(lineEnd), words, tall);
-    if (!app.hasAttribute('data-back')) { if (gameRef.current || !footFree(stand(lineEnd), words, tall)) footFull.current = its; onRoom?.(footFull.current === its ? null : current!.id); }
-    const room = footFull.current !== its; if (!room) up = footAt(stand(0), words, tall);
+    let up = footAt(stand(true), words, tall);
+    if (!app.hasAttribute('data-back')) { if (gameRef.current || !footFree(stand(true), words, tall)) footFull.current = its; onRoom?.(footFull.current === its ? null : current!.id); }
+    const room = footFull.current !== its; if (!room) up = footAt(stand(false), words, tall);
     if (place) {
       // With the work's one line first; where that would lie on the page's words, its name alone (styles.css); not even so, or with no room for the line, it waits until the work is set back.
       const at = (): Rect => ({ x: place.offsetLeft, y: place.offsetTop, w: place.offsetWidth, h: place.offsetHeight }), lifted = (): number => (up[0]! < 0 ? up[0]! : footUp(at(), words));
@@ -383,15 +389,17 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       place.removeAttribute('data-short'); if (!fits()) { place.setAttribute('data-short', ''); if (!fits()) place.setAttribute('data-short', 'none'); }
       place.style.setProperty('--foot-up', lifted() + 'px');
     }
-    // Over a game ✕ and ⋯ go up their own sides, clear of its sticks and buttons, and never into its top edge.
+    // Over a game the foot's marks go up their own sides, clear of its sticks and buttons, and never into its top edge.
     if (gameRef.current) {
-      const at = stand(0), was = sides.current?.of === its ? sides.current.up : [];
+      const at = stand(false), was = sides.current?.of === its ? sides.current.up : [];
       up = sidesUp(at, words, Math.min(...at.map((m) => m.y)) - TOP_KEPT, was); sides.current = { of: its, up };
     }
-    foot.forEach((e, i) => { for (const m of e.classList.contains('focus-exit') ? [e, ...beside] : [e]) m.style.setProperty('--foot-up', up[i] + 'px'); });
-    // The page says the colours under the ✕ and the ⋯ where they now stand (bridge.ts `foot`), and what is at its foot takes its ink from them.
-    const under = stand(0).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
-    if (under.length === 2 && !app.hasAttribute('data-back')) tell({ tiffin: 'foot', at: foot[0]!.classList.contains('focus-exit') ? under : under.reverse() });
+    for (const e of left) e.style.setProperty('--foot-up', up[0] + 'px');
+    say?.style.setProperty('--foot-up', up[1] + 'px');
+    // The page says the colours under the two sides of the foot where they now stand (bridge.ts `foot`), and each takes its ink from them.
+    const under = stand(false).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
+    if (under.length === 1) under.push([app.offsetWidth - under[0]![0]! - 2 * o.x, under[0]![1]!]);
+    if (!app.hasAttribute('data-back')) tell({ tiffin: 'foot', at: under });
     // What of the phone the page has is told in the top right corner, or under the page's own words there (PhoneAsk.tsx).
     const lit = app.querySelector<HTMLElement>('.phone-lit');
     if (lit) lit.style.setProperty('--lit-down', litDown({ x: lit.offsetLeft, y: lit.offsetTop, w: lit.offsetWidth + 44, h: lit.offsetHeight }, words) + 'px');

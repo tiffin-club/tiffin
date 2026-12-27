@@ -13,7 +13,7 @@ const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filte
 
 describe('the scale', () => {
   it('has eight sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
-    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(10);
+    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(12);
     expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d+\)$/.test(v) && !/^clamp\(.*cqi/.test(v))).toEqual([]);
   });
   it('takes its size from the scale in a `font:` written whole, too', () => {
