@@ -1227,11 +1227,11 @@
   function ask(op, body) {
     return new Promise(function(done, fail) {
       var k = ++n;
-      asked[k] = [done, fail];
-      say({ tiffin: "ask", n: k, op: op, body: body });
-      setTimeout(function() {
+      var late = setTimeout(function() {
         if (asked[k]) { delete asked[k]; fail(failed("TIMEOUT", "tiffin did not answer")); }
       }, 8e3);
+      asked[k] = [done, fail, late];
+      say({ tiffin: "ask", n: k, op: op, body: body });
     });
   }
   // Why an ask failed, as Error#code: OFF_STAGE (asked while not on the stage: ask again when 'tiffinstage' says it is),
@@ -1241,15 +1241,15 @@
     x.code = code;
     return x;
   }
-  // tiffin.ask(words, {label}): said in a tap by the person, as 1 to 4000 characters, and only while they play the page. The app
+  // tiffin.ask(words, {label}): said in a tap by the person, as 1 to 300 characters, and only while they play the page. The app
   // decides (web/src/pageask.ts, PageAsk.tsx): one prompt at a time, a cooldown, a rate per minute, and only the person's tap sends.
-  var ASK_MOST = 4000, LABEL_MOST = 60, gestureAt = -1e9;
+  var ASK_MOST = 300, LABEL_MOST = 60, gestureAt = -1e9;
   ["pointerdown", "mousedown", "touchstart", "keydown", "click"].forEach(function(k) {
     ADD.call(window, k, function(e) { if (e.isTrusted !== false) gestureAt = performance.now(); }, { capture: true, passive: true });
   });
   function pageAsk(words, opts) {
     if (typeof words !== "string") return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes words"));
-    var text = words.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    var text = words.replace(/\s+/g, " ").trim();
     if (!text || Array.from(text).length > ASK_MOST) return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes 1 to " + ASK_MOST + " characters"));
     if (!focused) return Promise.reject(failed("OFF_STAGE", "tiffin.ask() is asked while the person plays the page"));
     var ua = navigator.userActivation, now = performance.now();
@@ -1546,6 +1546,8 @@
     var d = e.data;
     if (e.source !== parent || !d || d.tiffin !== "answer" || !asked[d.n]) return;
     var a = asked[d.n];
+    // {held:true}: it stands before the person (tiffin.ask), who takes the time they take. Send, Cancel or the page's going answers it.
+    if (d.held) { clearTimeout(a[2]); return; }
     delete asked[d.n];
     if (d.ok) a[0](d.body); else a[1](failed(d.body && d.body.error || "refused"));
   });

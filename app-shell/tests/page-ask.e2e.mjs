@@ -1,22 +1,25 @@
-// tiffin.ask() end to end (Step 1): a page's A and B buttons propose words, the app shows the exact words in a one-tap pill,
-// Cancel posts nothing, Send posts /api/pages/{id}/asks as the viewer to their own AI, a second tap within cooldown is held
-// off, the same words dedupe, and a viewer who is not the maker queues only their own AI. Signed-out and no-AI viewers see
-// why Send is off and nothing is sent. Runs on the real worker (wrangler dev, local D1/R2).
+// tiffin.ask() end to end: a work's buttons propose words, the app shows whom they go to, the words and Send. A press as the sheet
+// comes up is nothing; the work waits for as long as the person reads; Cancel posts nothing; Send posts to the AI on the sheet,
+// which is told the work wrote them. An AI that is gone is said, and no other is sent to until it is pressed. Signed out, the way
+// is signing in, and the sheet comes back unsent. Runs on the real worker (wrangler dev, local D1/R2).
 //   vite build && node tests/page-ask.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+import { createHash } from 'node:crypto';
 import { check, two, until } from './two.mjs';
 
-const A = 'Angle A · Deep-dive Photo #21 — Make the next Line chapter of "Today\'s Acorn — Morning Run" from this angle.';
-const B = "Angle B · Focus on Today's Habit — Make the next Line chapter of \"Today's Acorn — Morning Run\" from this angle.";
+const A = 'Make the next chapter from Angle A.', B = 'Make the next chapter from Angle B.';
+/** As long as a work may propose, in letters as wide as they come. */
+const LONG = [...'다음 편은 아침 달리기에서 본 도토리를 따라 숲으로 들어가 줘. '.repeat(20)].slice(0, 299).join('').trim();
 
 const acorn = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name}</title>
 <style>html,body{margin:0;height:100%;background:${ground};color:${ink};font:600 16px/1.2 ui-sans-serif,system-ui,sans-serif}main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;padding:96px 24px 0;box-sizing:border-box;text-align:center}h1{font:600 28px Georgia,serif;margin:0 0 16px}.choice{width:min(320px,100%);min-height:56px;padding:12px 20px;border-radius:999px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}#log{margin:16px 0 0;font:500 13px/1.4 ui-monospace,monospace;opacity:.72;white-space:pre-wrap;max-width:320px}</style></head>
 <body><main><h1>${name}</h1>
 <button class="choice" id="a" type="button">A · Angle A — Deep-dive Photo #21</button>
 <button class="choice" id="b" type="button">B · Angle B — Focus on Today's Habit</button>
+<button class="choice" id="c" type="button">C · In my own words</button>
 <p id="log" aria-live="polite">ready</p></main>
 <script>
 (function () {
-  var words = { A: ${JSON.stringify(A)}, B: ${JSON.stringify(B)} }, log = document.getElementById('log');
+  var words = { A: ${JSON.stringify(A)}, B: ${JSON.stringify(B)}, C: ${JSON.stringify(LONG)} }, log = document.getElementById('log');
   function say(t) { log.textContent = t; }
   function ask(k) {
     say('asking ' + k);
@@ -27,6 +30,7 @@ const acorn = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta
   }
   document.getElementById('a').addEventListener('click', function () { ask('A'); });
   document.getElementById('b').addEventListener('click', function () { ask('B'); });
+  document.getElementById('c').addEventListener('click', function () { ask('C'); });
   addEventListener('tiffinstage', function (e) { if (e.detail && e.detail.on) say('ready'); });
 })();
 </script></body></html>`;
@@ -53,7 +57,18 @@ const postsTo = (p, id) => {
 };
 const logOf = (f) => f.evaluate(() => document.getElementById('log')?.textContent ?? '');
 const pillOf = (p) => p.app.locator('.page-ask');
-const waitPill = async (p) => { await pillOf(p).waitFor({ timeout: 5000 }); return pillOf(p).evaluate((el) => ({ text: el.textContent ?? '', disabled: el.querySelector('.page-ask-send')?.disabled ?? null, send: el.querySelector('.page-ask-send')?.textContent ?? null, label: el.querySelector('.page-ask-label')?.textContent ?? null, to: el.querySelector('.page-ask-to')?.textContent ?? null, box: (() => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight }; })() })); };
+/** The sheet, once a press on it counts. */
+const waitPill = async (p) => { await pillOf(p).waitFor({ timeout: 5000 }); await p.app.waitForTimeout(700); return pillOf(p).evaluate((el) => {
+  const r = el.getBoundingClientRect(), w = el.querySelector('.page-ask-words');
+  return { said: [...el.querySelectorAll('p, button')].map((x) => x.textContent), name: el.getAttribute('aria-label'), face: Boolean(el.querySelector('.page-ask-to .ask-face')), off: el.querySelector('.pf-yes')?.disabled ?? null,
+    whole: el.scrollHeight <= el.clientHeight + 1 && w.scrollHeight <= w.clientHeight + 1, box: { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight } };
+}); };
+const on = (b) => b.left >= 0 && b.right <= b.vw && b.top >= 0 && b.bottom <= b.vh;
+const press = (p, name) => pillOf(p).getByRole('button', { name, exact: true }).click();
+/** Put away by a press beside it. */
+const cancel = (p) => p.app.locator('.pf-veil').click({ position: { x: 20, y: 20 } });
+const gone = (p, m) => until(async () => (await pillOf(p).count()) === 0, m);
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 try {
   connect(ana); connect(ben);
@@ -67,81 +82,76 @@ try {
   await ana.app.waitForTimeout(700);
   check(await f.evaluate(() => window.tiffinOnStage === true), 'the page is on stage in Focus, with the bridge');
 
-  // A, once, to see the pill and Cancel it: nothing is posted before the person taps Send.
+  // A press that lands as the sheet comes up was meant for the work: nothing is sent, nothing is put away.
+  await ana.app.evaluate(() => { new MutationObserver((_, o) => { const b = document.querySelector('.page-ask .pf-yes'); if (b) { o.disconnect(); setTimeout(() => { document.querySelector('.page-ask .pf-yes').click(); document.querySelector('.pf-veil').click(); }, 100); } }).observe(document.body, { childList: true, subtree: true }); });
   await f.locator('#a').click();
   const pillA = await waitPill(ana);
-  check(pillA.text.includes(A) && pillA.label === 'Angle A', 'A shows the exact Angle A words and its label: ' + JSON.stringify(pillA.label));
-  check(/your own AI/i.test(pillA.to ?? '') && /not the page's maker/i.test(pillA.to ?? '') && /Claude/.test(pillA.to ?? ''), 'the pill says whose AI it goes to, never the maker’s: ' + pillA.to);
-  check(pillA.disabled === false && pillA.send === 'Send' && pillA.box.h >= 100 && pillA.box.left >= 0 && pillA.box.right <= pillA.box.vw && pillA.box.bottom <= pillA.box.vh, 'the pill is on a phone screen, Send is live: ' + JSON.stringify(pillA.box));
-  check(posts.length === 0, 'the page’s message alone posts nothing');
+  check(posts.length === 0 && (await pillOf(ana).count()) === 1, 'a press as it comes up is nothing');
+  check(eq(pillA.said, [A, 'Send']) && pillA.face && pillA.off === false, 'the face, the words and Send, and not a word more: ' + JSON.stringify(pillA.said));
+  check(pillA.name === 'Send to Claude: Angle A' && pillA.whole && on(pillA.box), 'it is named, whole and on the phone: ' + JSON.stringify([pillA.name, pillA.box]));
   await shot(ana.app, 'mobile-A-pill');
-  await ana.app.locator('.page-ask-cancel').click();
-  await until(async () => (await pillOf(ana).count()) === 0, 'the pill closed on Cancel');
+  await cancel(ana);
+  await gone(ana, 'a press beside it puts it away');
   await until(async () => (await logOf(f)).includes('error A CANCELLED'), 'the page is told it was cancelled');
   check(posts.length === 0, 'Cancel posts nothing');
-
-  // Twice in a row inside the cooldown: the second tap is refused (COOLDOWN) and no second pill stacks up.
   await f.locator('#a').click();
   await until(async () => (await logOf(f)).includes('error A COOLDOWN'), 'COOLDOWN on a second tap right after Cancel');
-  check((await pillOf(ana).count()) === 0 && posts.length === 0, 'no pill and no post inside the cooldown');
+  check((await pillOf(ana).count()) === 0 && posts.length === 0, 'no sheet and no post inside the cooldown');
   await ana.app.waitForTimeout(2200);
 
-  // A again: Send fires exactly one POST with A's words.
+  // Read for longer than any other ask may wait: the page still hears what came of it.
   await f.locator('#a').click();
-  await waitPill(ana);
-  await ana.app.locator('.page-ask-send').click();
-  await until(async () => (await pillOf(ana).count()) === 0, 'the pill closed after Send');
+  await waitPill(ana); await ana.app.waitForTimeout(9000);
+  check(!/error/.test(await logOf(f)), 'the page waits while the person reads: ' + await logOf(f));
+  await press(ana, 'Send');
+  await gone(ana, 'the sheet gone after Send');
   await until(() => posts.length === 1, 'one POST of A');
-  check(posts[0]?.words === A, 'the POST carries Angle A’s exact words: ' + JSON.stringify(posts[0]));
+  check(eq(posts[0], { words: A, to: 'Claude', proposed: true }), 'it carries the words, the AI on the sheet, and that the work proposed them: ' + JSON.stringify(posts[0]));
   const sentA = /sent A (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(f); return /sent A ak_/.test(t) ? t : null; }, 'the page sees tiffin.ask resolve'));
-  check(Boolean(sentA), 'tiffin.ask() resolves with the ask id: ' + sentA?.[1]);
   const mineA = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
-  check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].state === 'waiting', 'the ask is in Ana’s own queue on the page: ' + JSON.stringify(mineA[0]?.words));
+  check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].proposed === true && mineA[0].for === 'Claude', 'it waits in Ana’s own queue, for that AI, as the work’s words');
+  check(Boolean(await until(() => ana.says(), 'how it stands, over the same work')), 'how it stands is said on the same screen: ' + await ana.says());
   await shot(ana.app, 'mobile-A-sent');
+  const told = await ana.ai('take_ask', { id: sentA?.[1] });
+  check(told.includes('The work proposed this') && told.includes('ask the person') && !told.includes('They said this'), 'her AI is told the work wrote the words, and what they are for');
 
-  // B is its own payload: no stale A words, its own label, its own POST.
+  // The longest a work may propose, in wide letters: whole, with nothing to scroll, on every size it may stand on.
   await ana.app.waitForTimeout(2200);
-  await f.locator('#b').click();
-  const pillB = await waitPill(ana);
-  check(pillB.text.includes(B) && !pillB.text.includes('Angle A ·') && pillB.label === 'Angle B', 'B shows Angle B’s words and label, never A’s stale words');
-  await shot(ana.app, 'mobile-B-pill');
-  await ana.app.locator('.page-ask-send').click();
-  await until(async () => (await pillOf(ana).count()) === 0, 'the pill closed after B’s Send');
-  await until(() => posts.length === 2, 'a second, distinct POST of B');
-  check(posts[1]?.words === B && posts[0]?.words === A, 'B’s POST carries B’s words, distinct from A’s');
-  const sentB = /sent B (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(f); return /sent B ak_/.test(t) ? t : null; }, 'the page sees B resolve'));
-  check(Boolean(sentB) && sentB?.[1] !== sentA?.[1], 'B is its own ask id: ' + sentB?.[1]);
-  const both = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
-  check(both.length === 2 && new Set(both.map((x) => x.id)).size === 2, 'two asks wait for Ana’s own AI, A and B, never merged');
-  await shot(ana.app, 'mobile-B-sent');
-
-  // The same B tapped again after the cooldown: answered with the ask it already made, no third POST.
-  await ana.app.waitForTimeout(2200);
-  await f.locator('#b').click();
-  await until(async () => (await logOf(f)).includes(`sent B ${sentB?.[1]}`), 'the same words resolve to the same ask');
-  check((await pillOf(ana).count()) === 0 && posts.length === 2, 'the same words within DEDUPE_MS post nothing more');
-
-  // A page's own automation, with no tap of the person's: refused in the bridge (NO_GESTURE), or at most shown and cancelled — never posted.
-  await ana.app.waitForTimeout(5200);
-  const pAuto = f.evaluate(() => window.tiffin.ask('not a tap').then(() => 'sent', (e) => e.code));
-  await ana.app.waitForTimeout(500);
-  if (await pillOf(ana).count()) {
-    check(posts.length === 2, 'a scripted ask posts nothing before the person taps');
-    await ana.app.locator('.page-ask-cancel').click();
-    await until(async () => (await pillOf(ana).count()) === 0, 'the scripted pill closed on Cancel');
-    const auto = await pAuto;
-    check(auto === 'CANCELLED', 'a scripted ask is refused once cancelled: ' + auto);
-  } else {
-    const auto = await pAuto;
-    check(auto === 'NO_GESTURE', 'a scripted ask with no recent tap is refused in the bridge: ' + auto);
+  await f.locator('#c').click();
+  for (const [w, h] of [[390, 844], [320, 568], [844, 390], [669, 951]]) {
+    await ana.app.setViewportSize({ width: w, height: h }); const p = await waitPill(ana);
+    check(p.whole && on(p.box), `${LONG.length} wide letters stand whole at ${w}x${h}: ` + JSON.stringify(p.box));
+    if (w === 390 || w === 844) await shot(ana.app, `mobile-long-${w}`);
   }
-  check(posts.length === 2, 'nothing scripted was ever posted');
-  await ana.app.waitForTimeout(400);
+  await ana.app.setViewportSize({ width: 390, height: 844 }); await ana.app.waitForTimeout(700);
+  await ana.app.keyboard.press('Escape'); await gone(ana, 'Escape puts it away');
+
+  // The AI on the sheet is gone as they press Send: it is said, and no other is sent to until they press that one.
+  const as = (n) => createHash('sha256').update(n).digest('hex');
+  sql(`INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_9', 'ChatGPT', '[]', 0);` + ['access', 'refresh'].map((k) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${as('second-' + k)}', '${k}', id, 'c_9', ${Date.now() + 3_600_000} FROM people WHERE email = '${ana.email}';`).join(' '));
+  await ana.play(pageA); const g = await frameIn(ana, pageA); await ana.app.waitForTimeout(1000);
+  await g.locator('#b').click(); const first = /^Send to (\w+)/.exec((await waitPill(ana)).name)?.[1], other = first === 'Claude' ? 'ChatGPT' : 'Claude';
+  sql(`UPDATE app_tokens SET expires_at = 1 WHERE app_id = '${first === 'Claude' ? 'c_1' : 'c_9'}' AND person_id = (SELECT id FROM people WHERE email = '${ana.email}');`);
+  const before = posts.length; await press(ana, 'Send');
+  await until(async () => (await pillOf(ana).textContent()).includes(`${first} is not connected`), 'the AI that is gone is said');
+  check(eq((await waitPill(ana)).said, [B, `${first} is not connected`, other]), 'with the other AI for them to choose');
+  await shot(ana.app, 'mobile-gone');
+  await press(ana, other); check((await waitPill(ana)).name === `Send to ${other}: Angle B`, 'pressed, that one is on the sheet, and nothing has gone to it');
+  check(posts.length === before + 1 && posts.at(-1).to === first, 'the one that was gone is the only one tried');
+  await press(ana, 'Send'); await gone(ana, 'sent to the one they chose');
+  check(posts.at(-1).to === other, 'to the one they chose: ' + JSON.stringify(posts.at(-1)));
+  await until(async () => /sent B ak_/.test(await logOf(g)), 'the page sees B resolve');
+
+  // A page's own automation, with no tap of the person's: refused in the bridge, or at most shown and never posted.
+  await ana.app.waitForTimeout(5200);
+  const count = posts.length, pAuto = g.evaluate(() => window.tiffin.ask('not a tap').then(() => 'sent', (e) => e.code));
+  await ana.app.waitForTimeout(800);
+  if (await pillOf(ana).count()) { await cancel(ana); await gone(ana, 'the scripted sheet closed'); check(await pAuto === 'CANCELLED', 'a scripted ask only stands'); } else check(await pAuto === 'NO_GESTURE', 'a scripted ask is refused in the bridge');
+  check(posts.length === count, 'nothing scripted was ever posted');
 
   // ---- Ben, at a desk, on Ana’s public link: his ask belongs to him and reaches only his own AI.
   await ana.j(`/api/pages/${pageA}/remixable`, 'POST', { on: true });
   const lk = (await ana.j(`/api/pages/${pageA}/link`, 'POST', {})).key;
-  check(typeof lk === 'string' && lk.length > 8, 'Ana’s work has a public link key');
   const benPosts = postsTo(ben, pageA);
   await ben.app.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
   await until(async () => (await ben.stage())?.id === pageA, `${pageA} on Ben's stage`);
@@ -149,56 +159,45 @@ try {
   const fb = await frameIn(ben, pageA);
   await ben.app.waitForTimeout(1000);
   await fb.locator('#a').click();
-  await ben.app.waitForTimeout(400);
-  check(!/error/.test(await logOf(fb)), 'Ben’s tap reaches tiffin.ask() (no error in the page): ' + await logOf(fb));
   const pillBen = await waitPill(ben);
-  check(pillBen.text.includes(A) && pillBen.label === 'Angle A' && /Claude/.test(pillBen.to ?? '') && /your own AI/i.test(pillBen.to ?? ''), 'the viewer sees the exact words and that it goes to their own AI: ' + pillBen.to);
-  check(pillBen.box.left >= 0 && pillBen.box.right <= pillBen.box.vw, 'the pill stands on a desktop screen: ' + JSON.stringify(pillBen.box));
+  check(eq(pillBen.said, [A, 'Send']) && pillBen.name === 'Send to Claude: Angle A' && on(pillBen.box), 'the viewer sees the words and their own AI, at a desk: ' + JSON.stringify(pillBen.box));
   await shot(ben.app, 'desktop-viewer-A-pill');
-  await ben.app.locator('.page-ask-send').click();
+  await press(ben, 'Send');
   await until(() => benPosts.length === 1, 'Ben’s one POST');
-  check(benPosts[0]?.words === A, 'Ben’s POST carries Angle A’s words');
   const benAsk = /sent A (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(fb); return /sent A ak_/.test(t) ? t : null; }, 'Ben’s page sees its ask resolve'));
-  check(Boolean(benAsk), 'Ben’s page resolves with his ask id: ' + benAsk?.[1]);
   await ben.app.waitForTimeout(300);
   await shot(ben.app, 'desktop-viewer-A-sent');
-  // Ben's own AI takes it; Ana's AI never hears of Ben's ask id, nor does Ana’s own list gain it.
   check((await ben.ai('take_ask', {})).includes(benAsk?.[1] ?? 'never'), 'Ben’s own AI is the one told of Ben’s ask');
-  check(!(await ana.ai('take_ask', {})).includes(benAsk?.[1] ?? 'never'), 'Ana’s AI is told nothing of the viewer’s ask');
-  const anaMine = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
-  check(anaMine.length === 2 && !anaMine.some((x) => x.id === benAsk?.[1]), 'the maker’s queue holds only her own two asks, not the viewer’s');
+  check(!(await ana.j(`/api/pages/${pageA}/asks`)).mine.some((x) => x.id === benAsk?.[1]), 'the maker’s queue holds none of the viewer’s');
 
-  // ---- A signed-out viewer on the same public link: the pill says to sign in, Send is off, nothing is posted.
-  const ctxOut = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), out = await ctxOut.newPage(), outPosts = [];
-  out.on('request', (r) => { if (r.method() === 'POST' && r.url().includes(`/api/pages/${pageA}/asks`)) outPosts.push(r.url()); });
-  await out.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
-  const fo = await frameIn({ app: out, name: 'signed-out' }, pageA);
-  await out.waitForTimeout(700);
-  await fo.locator('#b').click();
-  await out.locator('.page-ask').waitFor({ timeout: 5000 });
-  const pillOut = await out.locator('.page-ask').evaluate((el) => ({ text: el.textContent ?? '', disabled: el.querySelector('.page-ask-send')?.disabled ?? null, to: el.querySelector('.page-ask-to')?.textContent ?? null }));
-  check(pillOut.disabled === true && /Sign in/i.test(pillOut.to ?? '') && /nothing goes to the page's maker/i.test(pillOut.to ?? ''), 'signed out: Send is off and the pill says to sign in: ' + pillOut.to);
-  await shot(out, 'mobile-signedout-pill');
-  await out.locator('.page-ask-cancel').click();
-  await out.locator('.page-ask').waitFor({ state: 'detached' });
-  await out.waitForTimeout(300);
-  check(outPosts.length === 0, 'nothing is posted for a signed-out viewer');
+  // ---- Signed out: the way is signing in; back, the same sheet stands over the same work, and it has not sent itself.
+  const ctxOut = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), out = { app: await ctxOut.newPage(), name: 'signed-out' }, outPosts = postsTo(out, pageA);
+  await out.app.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
+  await (await frameIn(out, pageA)).locator('#b').click();
+  check(eq((await waitPill(out)).said, [B, 'Sign in']), 'signed out, Sign in stands where Send does');
+  await shot(out.app, 'mobile-signedout-pill');
+  await press(out, 'Sign in'); await out.app.getByRole('button', { name: 'Continue as a test person' }).or(out.app.getByRole('link', { name: 'Continue as a test person' })).first().waitFor({ timeout: 8000 });
+  await shot(out.app, 'mobile-signin');
+  const go = (path, body) => out.app.evaluate(async ([p, b]) => (await fetch(p, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) })).ok, [path, body]);
+  await go('/auth/test', {}); await go('/api/age', { year: 1990 }); await go('/api/join', {});
+  const email = await out.app.evaluate(async () => (await (await fetch('/api/me')).json()).person.email);
+  sql(['access', 'refresh'].map((k) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${as('out-' + k)}', '${k}', id, 'c_1', ${Date.now() + 3_600_000} FROM people WHERE email = '${email}';`).join(' '));
+  await out.app.goto(BASE + '/');
+  await frameIn(out, pageA); await until(async () => (await pillOf(out).count()) === 1 && (await waitPill(out)).off === false, 'the sheet back over the same work');
+  check(eq((await waitPill(out)).said, [B, 'Send']) && outPosts.length === 0, 'signed in, the same words wait for their Send, and nothing sent itself');
+  await shot(out.app, 'mobile-signedin-back');
+  await press(out, 'Send'); await until(() => outPosts.length === 1, 'their own Send'); check(outPosts[0].words === B, 'sends them');
   await ctxOut.close();
 
-  // ---- A signed-in viewer with no AI connected: Send is off, Connect is offered, nothing is posted to anyone.
-  const ctxNo = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), no = await ctxNo.newPage(), noPosts = [];
-  no.on('request', (r) => { if (r.method() === 'POST' && r.url().includes(`/api/pages/${pageA}/asks`)) noPosts.push(r.url()); });
-  const as = (path, body) => no.evaluate(async ([p, b]) => (await fetch(p, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) })).ok, [path, body]);
-  await no.goto(BASE + '/'); await as('/auth/test', {}); await as('/api/age', { year: 1990 }); await as('/api/join', {});
-  await no.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
-  const fn = await frameIn({ app: no, name: 'no-ai' }, pageA);
-  await no.waitForTimeout(1000);
-  await fn.locator('#a').click();
-  await no.locator('.page-ask').waitFor({ timeout: 5000 });
-  await until(async () => { const d = await no.locator('.page-ask-send').isDisabled(); const c = await no.locator('.page-ask-connect').count(); return d && c === 1; }, 'no AI: Send off and Connect offered');
-  const pillNo = await no.locator('.page-ask').evaluate((el) => ({ to: el.querySelector('.page-ask-to')?.textContent ?? '', label: el.querySelector('.page-ask-label')?.textContent ?? '' }));
-  check(/No AI connected/i.test(pillNo.to) && /nothing goes to the page's maker/i.test(pillNo.to), 'no AI connected: the pill says so clearly: ' + pillNo.to);
-  await shot(no, 'mobile-noai-pill');
+  // ---- Signed in with no AI connected: Connect stands where Send does.
+  const ctxNo = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' }), no = { app: await ctxNo.newPage(), name: 'no-ai' }, noPosts = postsTo(no, pageA);
+  const join = (path, body) => no.app.evaluate(async ([p, b]) => (await fetch(p, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) })).ok, [path, body]);
+  await no.app.goto(BASE + '/'); await join('/auth/test', {}); await join('/api/age', { year: 1990 }); await join('/api/join', {});
+  await no.app.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
+  const fn = await frameIn(no, pageA);
+  await no.app.waitForTimeout(1000);
+  await fn.locator('#a').click(); await until(async () => eq((await waitPill(no)).said, [A, 'Connect']), 'no AI: Connect stands where Send does');
+  await shot(no.app, 'mobile-noai-pill');
   check(noPosts.length === 0, 'nothing is posted when no AI is connected');
   await ctxNo.close();
 

@@ -36,7 +36,7 @@ import { Notice, type Note } from './Notice.js';
 import { goesWith, sentSays } from './lounge-send.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { PageAsk, type PageAskStatus } from './PageAsk.js';
-import { admit, closed as closeGate, gateOf, opened as openGate, proposedOf, sentOf, whyNot, type Gate } from './pageask.js';
+import { admit, closed as closeGate, gateFor, heldPageAsk, holdPageAsk, opened as openGate, proposedOf, sentOf, whoHears, whyNot, type Gate, type HeldPageAsk } from './pageask.js';
 import { NOTHING, type Shown } from './phone.js';
 import { HELD, LineStrip, useLine, withHeld, type LineHand } from './LineStrip.js';
 import { Pages, type PageAskRequest, type Turner } from './Pages.js';
@@ -800,9 +800,8 @@ export function App(): JSX.Element {
   /** The line over the work on stage (AskLine.tsx), and the AI they chose for it: it takes the keys at once (iOS gives them to the press itself). `words`: said before, to be said again. */
   const [saying, setSaying] = useState<{ to: string | null; words?: string; /** Opened to speak. */ speak?: boolean; /** By a finger still down, from this height. */ held?: number | undefined; /** Opened to put another work with it. */ bring?: boolean } | null>(null);
   /** A page's tiffin.ask() (PageAsk.tsx): the exact words it asks the person to send, and where its answer goes. One at a time. */
-  const [pageAsk, setPageAsk] = useState<(PageAskRequest & { words: string; label?: string | undefined; at: number }) | null>(null), pageAskRef = useRef(pageAsk); pageAskRef.current = pageAsk;
-  const gate = useRef<Gate>(gateOf());
-  const [pageAsking, setPageAsking] = useState(false), [pageAskError, setPageAskError] = useState<string | null>(null);
+  const [pageAsk, setPageAsk] = useState<(PageAskRequest & { words: string; label?: string | undefined; at: number; /** The AI it showed first, or the person chose. */ to_ai?: string; /** That one, as tiffin refused it. */ refused?: string | undefined; sending?: boolean; error?: string | null }) | null>(null), pageAskRef = useRef(pageAsk); pageAskRef.current = pageAsk;
+  const gates = useRef(new Map<string, Gate>());
   /** What was on the stage, the last first: what one thinks of is most often among them. */
   const seenLast = useRef<string[]>((localStorage.getItem(SEEN_LAST) ?? '').split(',').filter(Boolean));
   const askOver = (to: string | null = null, words?: string, speak = false, bring = false, held?: number): void => { leaves(document.querySelector('.focus-ask .ask-bar') ?? document.querySelector('.focus-say')); flushSync(() => { setOver(false); setCurtain('closed'); if (!lineUp) setAround(null); setSaying({ to, speak, bring, held, ...(words ? { words } : {}) }); }); if (!speak && !bring) document.querySelector<HTMLTextAreaElement>('.saying textarea')?.focus({ preventScroll: true }); };
@@ -891,6 +890,9 @@ export function App(): JSX.Element {
   const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending || bringing ? 'waits' : (askPage && !withHermes) || pageAsk ? 'stage' : ''), theirs = useMemo(() => (apps ? handsOf(apps) : null), [apps]);
   /** Their AIs at the foot of the work, once read, and whom the next words go to. */
   const ais = !me?.person ? [] : apps && aisOf(apps, asks), aiNow = saying?.to && ais?.some((x) => x.name === saying.to) ? saying.to : ais && apps ? aiFor(ais, apps, asks) : null;
+  /** Whom a page's proposed words go to: the AI its sheet showed first stays the one. */
+  const pageAskTo = whoHears(pageAsk?.to_ai, aiNow, ais ?? [], pageAsk?.refused);
+  useEffect(() => { if (pageAsk && !pageAsk.to_ai && pageAskTo.to) setPageAsk({ ...pageAsk, to_ai: pageAskTo.to }); }, [pageAsk, pageAskTo.to]);
   const noneIn = noneLeft({ bringing, person: Boolean(me?.person), ais, withHermes }), wasOut = useRef(false);
   useEffect(() => { if (noneIn) wasOut.current = true; else if (bringing && ais?.length) { setBringing(false); if (wasOut.current) notify({ title: 'Connected' }); wasOut.current = false; } }, [noneIn, bringing, ais?.length]);
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
@@ -981,41 +983,53 @@ export function App(): JSX.Element {
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
   const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
   /** Replies to a page's tiffin.ask() call, as the bridge waits for. */
-  const answerPageAsk = (r: Pick<PageAskRequest, 'n' | 'to'>, ok: boolean, body: unknown): void => { try { r.to.postMessage({ tiffin: 'answer', n: r.n, ok, body }, '*'); } catch { /* the frame is gone */ } };
-  /** The pill is put away without sending (Cancel, Escape, the system's back, or the page gone). */
+  const answerPageAsk = (r: Pick<PageAskRequest, 'n' | 'to'>, m: { ok: boolean; body: unknown } | { held: true }): void => { try { r.to?.postMessage({ tiffin: 'answer', n: r.n, ...m }, '*'); } catch { /* the frame is gone */ } };
+  /** The sheet is put away without sending (beside it, Escape, the system's back, or the page gone). One on its way is answered as it lands. */
   const cancelPageAsk = (why: 'CANCELLED' | 'NO_AI' | 'LEFT' = 'CANCELLED'): void => {
     const q = pageAskRef.current; if (!q) return;
-    closeGate(gate.current); answerPageAsk(q, false, { error: why });
-    setPageAsk(null); setPageAsking(false); setPageAskError(null);
+    if (why !== 'LEFT') holdPageAsk(sessionStorage, null);
+    closeGate(gateFor(gates.current, q.id)); if (!q.sending) answerPageAsk(q, { ok: false, body: { error: why } });
+    setPageAsk(null);
   };
-  /** A page called tiffin.ask(): the page proposes, this gate decides whether the pill may stand, and the person's tap alone sends. */
+  /** A page called tiffin.ask(): the page proposes, this gate decides whether the sheet may stand, and the person's tap alone sends. */
   const onPageAsk = (r: PageAskRequest): void => {
-    const p = proposedOf(r.body);
-    if (!p) { answerPageAsk(r, false, { error: 'BAD_WORDS' }); return; }
-    if (!askPage || askPage.id !== r.id || !focus || closed) { answerPageAsk(r, false, { error: 'OFF_STAGE' }); return; }
-    const now = Date.now(), v = admit(gate.current, p.words, now);
-    if (!v.ok) {
-      if (v.error === 'DUPLICATE') answerPageAsk(r, true, v.answer);
-      else answerPageAsk(r, false, { error: v.error, ...(v.retryIn ? { retryIn: v.retryIn } : {}) });
+    const p = proposedOf(r.body), no = (error: string, more: object = {}): void => answerPageAsk(r, { ok: false, body: { error, ...more } });
+    if (!p) { no('BAD_WORDS'); return; }
+    if (!askPage || askPage.id !== r.id || !focus || closed) { no('OFF_STAGE'); return; }
+    if (sheet.current) { no('BUSY'); return; }
+    const now = Date.now(), gate = gateFor(gates.current, r.id), v = admit(gate, p.words, now);
+    if (!v.ok) { if (v.error === 'DUPLICATE') answerPageAsk(r, { ok: true, body: v.answer }); else no(v.error, v.retryIn ? { retryIn: v.retryIn } : {}); return; }
+    openGate(gate, now); setPageAsk({ ...r, ...p, at: now });
+    // From here it waits for the person, not for 8 seconds.
+    answerPageAsk(r, { held: true });
+  };
+  /** The person pressed Send: posted as them, to the AI on the sheet alone. */
+  const sendPageAsk = async (): Promise<void> => {
+    const q = pageAskRef.current, to = pageAskTo.to;
+    if (!q || q.sending || !me?.person || !to || pageAskTo.gone) return;
+    setPageAsk({ ...q, to_ai: to, sending: true, error: null });
+    const r = await api.pageAsk(q.id, q.words, q.key, to), up = pageAskRef.current?.at === q.at;
+    if (!r.ask) {
+      if (up) setPageAsk({ ...q, to_ai: to, sending: false, ...(r.error === 'NOT_CONNECTED' ? { refused: to } : { error: whyNot(r.error) }) });
+      else answerPageAsk(q, { ok: false, body: { error: r.error ?? 'refused' } });
       return;
     }
-    openGate(gate.current, now);
-    setPageAskError(null); setPageAsking(false);
-    setPageAsk({ ...r, ...p, at: now });
-  };
-  /** The person pressed Send: posted as them, to their own AI alone (the server keeps person_id = viewer and tellOf wakes only their apps). */
-  const sendPageAsk = async (): Promise<void> => {
-    const q = pageAskRef.current;
-    if (!q || pageAsking || !me?.person || !ais?.length) return;
-    setPageAsking(true); setPageAskError(null);
-    const r = await api.pageAsk(q.id, q.words, q.key);
-    if (!r.ask) { setPageAsking(false); setPageAskError(whyNot(r.error)); return; }
-    sentOf(gate.current, q.words, Date.now(), { ask: r.ask });
-    closeGate(gate.current); answerPageAsk(q, true, { ask: r.ask });
-    setPageAsk(null); setPageAsking(false); setPageAskError(null);
+    sentOf(gateFor(gates.current, q.id), q.words, Date.now(), { ask: r.ask }); answerPageAsk(q, { ok: true, body: { ask: r.ask } });
+    told.again(); if (!up) return;
+    closeGate(gateFor(gates.current, q.id)); setPageAsk(null);
     // What was said is in the line at once, and read again as sayTo does.
-    asksAdd(r.ask); setHere(r.ask.id); setNews(null); told.again(); await asksAgain();
+    asksAdd(r.ask); setHere(r.ask.id); setNews(null); await asksAgain();
   };
+  // Proposed to someone not signed in: they are now, so the work comes back with the same sheet over it, and only their Send sends.
+  const [backAsk, setBackAsk] = useState<HeldPageAsk | null>(null);
+  useEffect(() => {
+    const h = me?.person ? heldPageAsk(sessionStorage) : null; if (!h || pageAskRef.current) return;
+    setBackAsk(h); if (askPage?.id !== h.page) void api.lone(h.page, h.key).then((r) => { if (!r?.page) { setBackAsk(null); notify({ title: 'That page is not there now' }); return; } setProfile(false); setFocused({ line: [r.page], id: r.page.id, mine: true }); setOver(true); setCurtain('closed'); });
+  }, [me?.person?.email]);
+  useEffect(() => {
+    if (!backAsk || askPage?.id !== backAsk.page || pageAsk) return;
+    const { page: id, ...p } = backAsk; setBackAsk(null); setPageAsk({ ...p, id, n: 0, to: null, body: null, at: Date.now() });
+  }, [backAsk, askPage?.id]);
   const spoken = askPage && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
@@ -1038,12 +1052,12 @@ export function App(): JSX.Element {
   const backed = Boolean(focus && page && !closed && !paused && around === 'called'), backedNow = useRef(false); backedNow.current = backed && !saying; foldNow.current = backed && lineUp ? lineAway : null;
   // The line under it is put away first, by Escape and by the step back alike; then the work has the screen.
   useEffect(() => (backed && lineUp && !saying ? backCloses(() => foldNow.current?.()) : undefined), [backed && lineUp && !saying]);
-  // The pill goes with the page it was asked on, and whenever something else takes the stage (the line, the pause menu, set back).
+  // The sheet goes with the page it was asked on, and whenever something else takes the stage (the line, the pause menu, set back).
   useEffect(() => {
     if (!pageAsk) return;
     if (!askPage || askPage.id !== pageAsk.id) cancelPageAsk('LEFT');
     else if (backed || paused || saying) cancelPageAsk('CANCELLED');
-  }, [askPage?.id, backed, paused, saying, pageAsk?.n]);
+  }, [askPage?.id, backed, paused, saying, pageAsk?.at]);
   const pinned = Boolean((backed || saying) && spoken && !withHermes && ais?.some((a) => a.noticed) && asksOf === page!.id && up === page!.id && !game && !moved.has(page!.id) && !askFlip?.was && !pressedOf(faces.get(page!.id), spun));
   // A key that pressed the ⋯ goes on to the rail's own ⋯, which stands just there; a finger or a mouse leaves the keys to the page.
   const keyed = useRef(false), call = (e?: { detail: number }): void => { keyed.current = e?.detail === 0; setAround('called'); };
@@ -1339,7 +1353,7 @@ export function App(): JSX.Element {
   if (me?.person && bringsOne({ needsAgent: me.needsAgent, guest, curtain, profile: Boolean(profile) })) return <OneAgent onPerson={() => setProfile(true)} onIn={(m) => { setMe(m); notify({ title: 'Connected' }); }}
     face={me.person.picture ? <img className="face-me" src={me.person.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true">{me.person.name.slice(0, 1)}</span>} />;
   /** Where the person stands for a page's tiffin.ask(): signed out, their AIs still read, none connected, or one to send to. */
-  const pageAskStatus: PageAskStatus = !me ? 'loading' : !me.person ? 'signed-out' : ais === null ? 'loading' : ais.length ? 'ready' : 'no-ai';
+  const pageAskStatus: PageAskStatus = !me ? 'loading' : !me.person ? 'signed-out' : ais === null || !apps ? 'loading' : pageAskTo.to ? 'ready' : 'no-ai';
   const way = steps.hello!.choices?.[0];
   return <><div className="app" inert={Boolean(signing && way)} data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
@@ -1452,10 +1466,11 @@ export function App(): JSX.Element {
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
-    {pageAsk && <PageAsk words={pageAsk.words} label={pageAsk.label} ai={aiNow ? nameOf(aiNow) : null} status={pageAskStatus} sending={pageAsking} error={pageAskError} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk('CANCELLED')} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }} />}
+    {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
+      onSignIn={() => { const { id, key, words, label } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), at: Date.now() }); begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
   </div>
-  {signing && way && <signing.Page way={way} first={signing.first} onReady={() => { settle.current(); lift.current?.now(); }} onClose={() => setSigning(null)} onTest={() => { setSigning(null); setCurtain('open'); answer(way); }} />}</>;
+  {signing && way && <signing.Page way={way} first={signing.first} onReady={() => { settle.current(); lift.current?.now(); }} onClose={() => { setSigning(null); holdPageAsk(sessionStorage, null); }} onTest={() => { setSigning(null); setCurtain('open'); answer(way); }} />}</>;
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { admit, BURST_MAX, BURST_WINDOW_MS, closed, COOLDOWN_MS, DEDUPE_MS, gateOf, LABEL_MAX, opened, proposedOf, sentOf, whyNot, WORDS_MAX } from '../web/src/pageask.js';
+import { heldAsk } from '../web/src/asking.js';
+import { PROPOSED_MAX } from '../src/ask/proposed.js';
+import { admit, BURST_MAX, BURST_WINDOW_MS, closed, COOLDOWN_MS, DEDUPE_MS, gateFor, gateOf, heldPageAsk, holdPageAsk, LABEL_MAX, opened, proposedOf, sentOf, whoHears, whyNot, type Gate } from '../web/src/pageask.js';
 
 /*
  * What a page proposes with tiffin.ask() (web/src/pageask.ts): the words as the server keeps them, and the gate that keeps a
@@ -8,16 +10,16 @@ import { admit, BURST_MAX, BURST_WINDOW_MS, closed, COOLDOWN_MS, DEDUPE_MS, gate
 const answer = { ask: { id: 'ak_000000000001' } as never };
 
 describe('what a page proposed', () => {
-  it('is trimmed as the server keeps it: lines stand, runs of spaces become one, and empty lines collapse', () => {
-    expect(proposedOf({ words: '  Make   the sea\r\n\r\n\r\nwarmer  ' })).toEqual({ words: 'Make the sea\n\nwarmer' });
+  it('is trimmed as the server keeps it: one paragraph, and nothing hidden in it', () => {
+    expect(proposedOf({ words: '  Make   the sea\r\n\r\n\r\nwar\u200bmer  ' })).toEqual({ words: 'Make the sea warmer' });
     expect(proposedOf({ words: 'Angle A · Deep-dive', label: '  Angle   A ' })).toEqual({ words: 'Angle A · Deep-dive', label: 'Angle A' });
     expect(proposedOf({ words: 'Snow', label: '' })).toEqual({ words: 'Snow' });
     expect(proposedOf({ words: 'Snow', label: 7 })).toEqual({ words: 'Snow' });
   });
   it('keeps a label short, and refuses no words, too many, or no string at all', () => {
     expect(proposedOf({ words: 'Snow', label: 'x'.repeat(200) })!.label!.length).toBe(LABEL_MAX);
-    for (const body of [null, undefined, 'words', [], {}, { words: 7 }, { words: '' }, { words: '   \n  ' }, { words: 'x'.repeat(WORDS_MAX + 1) }]) expect(proposedOf(body)).toBeNull();
-    expect(proposedOf({ words: 'x'.repeat(WORDS_MAX) })!.words.length).toBe(WORDS_MAX);
+    for (const body of [null, undefined, 'words', [], {}, { words: 7 }, { words: '' }, { words: '   \n  ' }, { words: 'x'.repeat(PROPOSED_MAX + 1) }]) expect(proposedOf(body)).toBeNull();
+    expect(proposedOf({ words: 'x'.repeat(PROPOSED_MAX) })!.words.length).toBe(PROPOSED_MAX);
   });
 });
 
@@ -52,10 +54,40 @@ describe('the gate on a page’s prompts', () => {
     for (let i = 0; i < BURST_MAX; i++) { expect(admit(g, `Cancel ${i}`, T + i * COOLDOWN_MS).ok).toBe(true); opened(g, T + i * COOLDOWN_MS); closed(g); }
     expect(admit(g, 'Next', T + BURST_MAX * COOLDOWN_MS)).toMatchObject({ ok: false, error: 'RATE_LIMITED' });
   });
+  it('is each work\'s own: the same words from another work are never answered with the first work\'s ask', () => {
+    const all = new Map<string, Gate>(), a = gateFor(all, 'pg_a');
+    opened(a, T); closed(a); sentOf(a, 'Make the next chapter.', T, answer);
+    expect(gateFor(all, 'pg_a')).toBe(a); expect(admit(gateFor(all, 'pg_a'), 'Make the next chapter.', T + COOLDOWN_MS)).toMatchObject({ error: 'DUPLICATE' });
+    expect(admit(gateFor(all, 'pg_b'), 'Make the next chapter.', T + 100)).toEqual({ ok: true });
+  });
   it('says why a send did not go through in one line', () => {
     expect(whyNot('ASK_LIMIT')).toBe('Too many asks are waiting already.');
-    expect(whyNot('SIGN_IN')).toBe('Sign in to send this to your own AI.');
-    expect(whyNot('NO_AI')).toBe('No AI connected yet.');
     expect(whyNot('SOMETHING_ELSE')).toBe('That did not go through.');
+  });
+});
+
+describe('whom it goes to', () => {
+  const ais = [{ name: 'Claude' }, { name: 'ChatGPT' }];
+  it('is the AI on the sheet, and stays that one while the sheet is up, whichever called last since', () => {
+    expect(whoHears(undefined, 'Claude', ais)).toEqual({ to: 'Claude', gone: false, others: ['ChatGPT'] });
+    expect(whoHears('Claude', 'ChatGPT', ais)).toEqual({ to: 'Claude', gone: false, others: ['ChatGPT'] });
+  });
+  it('is no other when that one is gone: it is said, and the others are the person\'s to choose', () => {
+    expect(whoHears('Claude', 'ChatGPT', [{ name: 'ChatGPT' }])).toEqual({ to: 'Claude', gone: true, others: ['ChatGPT'] });
+    // Refused by tiffin before the list was read again.
+    expect(whoHears('Claude', 'Claude', ais, 'Claude')).toEqual({ to: 'Claude', gone: true, others: ['ChatGPT'] });
+    expect(whoHears('Claude', null, [])).toEqual({ to: 'Claude', gone: true, others: [] });
+    expect(whoHears(undefined, null, [])).toEqual({ to: null, gone: false, others: [] });
+  });
+});
+
+describe('proposed to someone not signed in', () => {
+  const store = (): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
+  it('is kept in the tab for the sheet to come back once, for an hour, apart from what they said themselves', () => {
+    const s = store(), h = { page: 'pg_a', key: 'k', words: 'Next chapter', at: 1000 };
+    holdPageAsk(s, h); expect(heldAsk(s, 1000)).toBeNull();
+    expect(heldPageAsk(s, 2000)).toEqual(h); expect(heldPageAsk(s, 2000)).toBeNull();
+    holdPageAsk(s, h); expect(heldPageAsk(s, 1000 + 60 * 60_000)).toBeNull();
+    holdPageAsk(s, h); holdPageAsk(s, null); expect(heldPageAsk(s, 2000)).toBeNull();
   });
 });

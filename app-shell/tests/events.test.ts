@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PROPOSED } from '../src/ask/proposed.js';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
 import { calledOf } from '../src/connector/calls.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
@@ -155,6 +156,15 @@ describe('an app that asks to hear what they say', () => {
 });
 
 describe('an ask reaches one AI', () => {
+  it('is told where a work proposed the words, and what they may be used for', async () => {
+    const w = await world(); await w.hear(URL_A);
+    await w.app(`/api/pages/${w.page}/asks`, { words: 'Make the next chapter.', proposed: true }); await w.say('Warmer');
+    const [theirs, own] = w.events().map((e) => e.body.data!);
+    expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed_by: 'work', note: PROPOSED }); expect(Object.keys(own!).sort()).toEqual(['ask', 'page', 'words']);
+    // What is sent is what the event says it holds.
+    const e = ((await w.rpc('events/list')).result!.events as { payloadSchema: { properties: object } }[])[0]!;
+    expect(Object.keys(e.payloadSchema.properties)).toEqual(expect.arrayContaining(Object.keys(theirs!)));
+  });
   it('a viewer who is not the maker wakes only their own AI: the maker’s agent is told nothing of what someone else asked', async () => {
     const w = await world();
     await w.hear(URL_A); // Ana's ChatGPT hears what Ana says

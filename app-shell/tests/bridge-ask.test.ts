@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 /*
  * tiffin.ask(words, {label}) in the bridge (src/play/bridge.client.js): a button in a page proposes words for the person to
@@ -27,9 +27,9 @@ function run(opts: { focused?: boolean; activation?: boolean | undefined } = {})
 }
 
 describe('tiffin.ask in the bridge', () => {
-  it('refuses no words, or more than the server keeps, before the app is told', async () => {
+  it('refuses no words, or more than are read at a glance, before the app is told', async () => {
     const r = run({ activation: true });
-    for (const words of [undefined, null, 7, '', '   \n ', 'x'.repeat(4001)]) await expect(r.call(words)).rejects.toMatchObject({ code: 'BAD_WORDS' });
+    for (const words of [undefined, null, 7, '', '   \n ', 'x'.repeat(301)]) await expect(r.call(words)).rejects.toMatchObject({ code: 'BAD_WORDS' });
     expect(r.said).toEqual([]);
   });
   it('is asked only while the person plays the page, and in a tap by them', async () => {
@@ -39,7 +39,7 @@ describe('tiffin.ask in the bridge', () => {
     expect(r.said).toEqual([]);
     r.gesture(); // a trusted press, inside the last 1500 ms
     await expect(r.call('  Angle   A\nlike this ', { label: '  Angle   A ' })).resolves.toEqual({ ask: { id: 'ak_000000000001' } });
-    expect(r.said).toEqual([{ op: 'ask', body: { words: 'Angle A\nlike this', label: 'Angle A' } }]);
+    expect(r.said).toEqual([{ op: 'ask', body: { words: 'Angle A like this', label: 'Angle A' } }]);
     r.at(r.now() + 1501);
     await expect(r.call('Angle B')).rejects.toMatchObject({ code: 'NO_GESTURE' });
     r.gesture('click'); // a click is a tap too
@@ -58,5 +58,29 @@ describe('tiffin.ask in the bridge', () => {
     expect(BRIDGE_CLIENT).toContain('BAD_WORDS');
     expect(BRIDGE_CLIENT).toMatch(/ask:[A-Za-z$_]+/);
     expect(ask).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
+  });
+});
+
+describe('how long an ask waits', () => {
+  const calls = src.slice(src.indexOf('var asked = {}'), src.indexOf('// tiffin.ask(words, {label})'));
+  const at = src.indexOf('var d = e.data;\n    if (e.source !== parent || !d || d.tiffin !== "answer"'), heard = src.slice(src.lastIndexOf('ADD.call(', at), src.indexOf('// Tone:', at));
+  function live() {
+    const said: { n: number }[] = [], parent = {}; let hear: (e: { source: unknown; data: unknown }) => void = () => undefined;
+    const win: Record<string, unknown> = { ADD: { call: (_w: unknown, _k: string, f: typeof hear) => { hear = f; } }, parent, setTimeout, clearTimeout, say: (m: { n: number }) => said.push(m) };
+    win.window = win; runInNewContext(`${calls}\n${heard}\nwindow.asks = ask;`, win);
+    return { ask: win.asks as (op: string, body: unknown) => Promise<unknown>, answer: (m: object) => hear({ source: parent, data: { tiffin: 'answer', n: said.at(-1)!.n, ...m } }) };
+  }
+  it('is as long as the person reads: once the sheet is up, a Send 15 seconds later is heard', async () => {
+    vi.useFakeTimers();
+    try {
+      const w = live(), sent = w.ask('ask', { words: 'Next' });
+      vi.advanceTimersByTime(300); w.answer({ held: true }); vi.advanceTimersByTime(15_000);
+      w.answer({ ok: true, body: { ask: { id: 'ak_1' } } }); await expect(sent).resolves.toEqual({ ask: { id: 'ak_1' } });
+      const no = w.ask('ask', { words: 'Next' }); w.answer({ held: true }); vi.advanceTimersByTime(60_000); w.answer({ ok: false, body: { error: 'CANCELLED' } }); await expect(no).rejects.toMatchObject({ code: 'CANCELLED' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('is 8 seconds where no sheet came up', async () => {
+    vi.useFakeTimers();
+    try { const w = live(), none = w.ask('ask', { words: 'Next' }); vi.advanceTimersByTime(8000); await expect(none).rejects.toMatchObject({ code: 'TIMEOUT' }); } finally { vi.useRealTimers(); }
   });
 });

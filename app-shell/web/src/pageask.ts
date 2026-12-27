@@ -1,3 +1,4 @@
+import { PROPOSED_MAX, proposedWords } from '../../src/ask/proposed.js';
 import type { Ask } from './asking.js';
 
 /*
@@ -5,9 +6,8 @@ import type { Ask } from './asking.js';
  * in one tap, to their own connected AI. The page only proposes: the app shows the exact words, and nothing is posted until
  * the person presses Send. What a page may not do is send by itself, flood a queue, or reach the maker's agent: every ask is
  * the viewer's own (`person_id` is theirs, and tellOf wakes only their apps), and this gate keeps one prompt at a time, a
- * cooldown, a dedupe of the same words, and a ceiling on how many prompts a minute a page may put up. DOM-free.
+ * cooldown, a dedupe of the same words, and a ceiling on how many prompts a minute a page may put up, each page's own. DOM-free.
  */
-export const WORDS_MAX = 4000;
 export const LABEL_MAX = 60;
 /** A page's prompt waits at least this long after the last one was put up (an ask of the person's own or a cancelled one). */
 export const COOLDOWN_MS = 2000;
@@ -21,9 +21,8 @@ export interface Proposed { words: string; label?: string }
 /** What tiffin.ask() proposed: its words as the server keeps them, within the limit, and a short label of the page's own. */
 export function proposedOf(body: unknown): Proposed | null {
   const b = body && typeof body === 'object' && !Array.isArray(body) ? body as { words?: unknown; label?: unknown } : null;
-  const raw = typeof b?.words === 'string' ? b.words : '';
-  const words = raw.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (!words || [...words].length > WORDS_MAX) return null;
+  const words = proposedWords(b?.words);
+  if (!words || [...words].length > PROPOSED_MAX) return null;
   const label = typeof b?.label === 'string' ? b.label.replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX) : '';
   return { words, ...(label ? { label } : {}) };
 }
@@ -31,6 +30,12 @@ export function proposedOf(body: unknown): Proposed | null {
 export interface Sent { words: string; at: number; answer: { ask: Ask } }
 export interface Gate { pending: boolean; lastAt: number; sent: Sent[]; recent: number[] }
 export const gateOf = (): Gate => ({ pending: false, lastAt: 0, sent: [], recent: [] });
+/** A work's own gate: what one work put up or sent is nothing to another. */
+export function gateFor(all: Map<string, Gate>, page: string): Gate {
+  let g = all.get(page);
+  if (!g) all.set(page, g = gateOf());
+  return g;
+}
 export type Verdict = { ok: true } | { ok: false; error: 'BUSY' | 'COOLDOWN' | 'RATE_LIMITED'; retryIn?: number } | { ok: false; error: 'DUPLICATE'; answer: { ask: Ask } };
 
 /** Whether a page's prompt may open its one-tap sheet now. */
@@ -61,9 +66,26 @@ export function whyNot(error: string | undefined): string {
     case 'ASK_LIMIT': return 'Too many asks are waiting already.';
     case 'NOT_CONNECTED': return 'That AI is not connected now.';
     case 'NOT_FOUND': return 'This page cannot be asked now.';
-    case 'SIGN_IN': return 'Sign in to send this to your own AI.';
-    case 'NO_AI': return 'No AI connected yet.';
     case 'OFFLINE': return 'You seem to be offline.';
     default: return 'That did not go through.';
   }
+}
+
+/**
+ * Whom the sheet sends to: the AI it showed first, for as long as it is up, and never another in its place. `gone`: that one is
+ * not connected any more, as the list says or as tiffin answered (`refused`). `others` are the person's to choose.
+ */
+export function whoHears(shown: string | undefined, first: string | null, ais: readonly { name: string }[], refused?: string): { to: string | null; gone: boolean; others: string[] } {
+  const to = shown ?? first;
+  return { to, gone: to !== null && (to === refused || !ais.some((a) => a.name === to)), others: ais.map((a) => a.name).filter((n) => n !== to) };
+}
+
+/** Proposed to someone who then signs in: kept in this tab, for the sheet to come back over the same work. Null puts it away. */
+const HELD = 'tiffin.page-ask', HELD_MS = 60 * 60_000;
+export interface HeldPageAsk extends Proposed { page: string; key: string | null; at: number }
+export function holdPageAsk(store: Pick<Storage, 'setItem' | 'removeItem'>, h: HeldPageAsk | null): void {
+  try { if (h) store.setItem(HELD, JSON.stringify(h)); else store.removeItem(HELD); } catch { /* A tab that keeps nothing: they press it in the work again. */ }
+}
+export function heldPageAsk(store: Pick<Storage, 'getItem' | 'removeItem'>, now = Date.now()): HeldPageAsk | null {
+  try { const h = JSON.parse(store.getItem(HELD) ?? 'null') as HeldPageAsk | null; store.removeItem(HELD); return h && now - h.at < HELD_MS ? h : null; } catch { return null; }
 }

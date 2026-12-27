@@ -53,7 +53,7 @@ const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'P
 export const ASK_WAIT = 3000;
 
 /** A page in Focus proposed words with tiffin.ask(): what it wants said, and which call to answer. The app shows them (PageAsk.tsx); one tap there posts or cancels. */
-export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; to: Window }
+export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; /** None for one that comes back after signing in: the page that asked went with it. */ to: Window | null }
 
 /** Answers a page's ask without asking tiffin: OFF_STAGE (not on the stage), LEFT (taken off while it asked). The bridge then never waits out its 8 s. */
 export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT'): void {

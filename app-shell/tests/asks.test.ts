@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PROPOSED } from '../src/ask/proposed.js';
 import { describe, expect, it } from 'vitest';
 import { asks, QUIET_MS, type Ask, type Beside } from '../src/ask/asks.js';
 import { mcp } from '../src/connector/mcp.js';
@@ -27,7 +28,7 @@ function bucket() {
     delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); },
   } as unknown as R2Bucket;
 }
-type Out = { content: { text: string }[]; isError?: boolean };
+type Out = { content: { text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 async function world() {
   const { db, raw } = d1(), env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) };
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0), ('c_2', 'ChatGPT', '[]', 0)").run();
@@ -184,6 +185,26 @@ describe('said to someone else’s work', () => {
     // Any call of that app's is word from it.
     await w.ben.ai('find_capabilities', { about: 'snow' });
     expect((await w.on(w.ana, id)).beside).toHaveLength(1);
+  });
+  it('of words a work proposed, says so to the AI that takes it, and keeps them to a length read at a glance', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    const put = (words: string, proposed?: unknown) => w.ana.app<{ ask: Ask; error?: string }>(`/api/pages/${id}/asks`, { words, ...(proposed === undefined ? {} : { proposed }) });
+    const own = (await put('Warmer')).body.ask, theirs = (await put('Make the\nnext chapter.', true)).body.ask;
+    expect(own).not.toHaveProperty('proposed'); expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed: true });
+    expect(text(await w.ana.ai('take_ask', {}))).toContain(`${theirs.id}, on ${id} ("Paper boats"), proposed by the work: "Make the next chapter."`);
+    const took = await w.ana.ai('take_ask', { id: theirs.id });
+    expect(text(took)).toContain(PROPOSED); expect(text(took)).not.toContain('They said this'); expect(took.structuredContent).toMatchObject({ proposed_by: 'work', note: PROPOSED });
+    const mine = await w.ana.ai('take_ask', { id: own.id });
+    expect(text(mine)).toContain('They said this'); expect(text(mine)).not.toContain(PROPOSED); expect(mine.structuredContent).not.toHaveProperty('proposed_by');
+    // The person's own words keep their length; a work's do not go past what the sheet shows whole.
+    expect((await put('x'.repeat(301), true)).body.error).toBe('BAD_WORDS'); expect((await put('x'.repeat(300), true)).body.ask.words).toHaveLength(300);
+    expect((await put('y'.repeat(4000))).body.ask.words).toHaveLength(4000);
+  });
+  it('of words a work proposed, is the work\'s still when they are said again as they were', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    const put = async (words: string, proposed?: true): Promise<Ask> => (await w.ana.app<{ ask: Ask }>(`/api/pages/${id}/asks`, { words, ...(proposed ? { proposed } : {}) })).body.ask;
+    const first = await put('Make the next chapter.', true); await w.ana.app(`/api/asks/${first.id}/stop`, {});
+    expect(await put('Make the next chapter.')).toMatchObject({ proposed: true }); expect(await put('Make the next chapter, at sea.')).not.toHaveProperty('proposed');
   });
   it('is the viewer’s own ask, never the maker’s: a public viewer can only queue their own AI, and the same words stay one ask', async () => {
     const w = await world(), [id, seen] = await w.open('Night harbour');
