@@ -66,6 +66,13 @@ describe('the pipes\' clock', () => {
     expect(h.data(a.page)).toEqual({ mag: 7 });
   });
 
+  it('gives a page the number in the kind it holds it in: one in quotes was refused each day, and said to be kept', async () => {
+    const w = await world(), a = await w.add('Quakes', (p) => [pipe(p)]);
+    await w.env.R2.put(`pages/${a.page}/data.json`, '{"mag":"4.0"}');
+    expect(await pipesDue(w.env, Date.now(), answers(5.1) as never)).toEqual([{ tiffin: a.tiffin, read: true, moved: 1 }]);
+    expect(w.data(a.page)).toEqual({ mag: '5.1' });
+  });
+
   it('leaves a tiffin that only a model could keep as it is, unkept', async () => {
     const w = await world(), a = await w.add('News', () => [{ kind: 'feed', url: 'https://news.example/feed', gives: ['news'] }]), was = w.row(a.tiffin).kept_at;
     const get = answers(1);
