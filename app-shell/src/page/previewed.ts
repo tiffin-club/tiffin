@@ -7,7 +7,8 @@ import { held, hold } from '../account/held.js';
  * The record is the page itself, not a token to carry: the same html, data and files hash to one key, kept in the held
  * table for a day (an upload lives a day too), keyed by the person. A page sent as html and one sent as an upload of it
  * are the same page — fromUploads has put the pieces together by then — so the preview of either answers for both. It
- * says only that the agent looked; what the look found is preview_page's own answer.
+ * says only that the agent looked (or asked, where the box did not answer: PREVIEW_DOWN says nothing about the page); what
+ * the look found is preview_page's own answer.
  */
 export const PREVIEW_S = 24 * 3600;
 

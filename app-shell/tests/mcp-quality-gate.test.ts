@@ -127,6 +127,16 @@ describe('preview_page before publish_page (src/page/previewed.ts)', () => {
     expect(up.content[0]!.text, JSON.stringify(up)).not.toMatch(/PREVIEW_FIRST|has not been through preview_page/);
     expect(up.content[0]!.text).toMatch(/id: pg_/);
   });
+  it('a preview_page whose box did not answer says nothing about the page, and still counts as the preview before publish_page', async () => {
+    const w = await twinWorld({ CSIDE: { fetch: async () => new Response('', { status: 504 }) } as unknown as Fetcher });
+    const html = '<!doctype html><html><head><title>Tide</title></head><body><main><h1>Tide table</h1><p>High 06:12</p></main></body></html>';
+    const seen = await w.tool('staging', 'preview_page', { html });
+    expect(seen.text).toMatch(/did not answer/);
+    expect(seen.error).toBe(true);
+    const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide table', html });
+    expect(up.text).not.toMatch(/has not been through preview_page/);
+    expect(up.text).toMatch(/id: pg_/);
+  });
   it('holds a page that has been previewed, keyed by person, html, data and files, for a day', async () => {
     const { db } = d1();
     const html = '<!doctype html><html><body><p>Same page</p></body></html>';
