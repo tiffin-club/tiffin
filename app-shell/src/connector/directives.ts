@@ -11,7 +11,7 @@ export const DIRECTIVES: readonly string[] = [
   'IF the person says put it on tiffin -> upload it with publish_page: whole html and its own files.',
   'IF an artifact or built app exists -> start_page_upload (kind bundle: one zip) or publish_page as it is.',
   'IF html or a file is too large for one call (~64 KB) -> publish_page without html: it returns a link for the file.',
-  'IF the page is up -> update_page with its id (keeps the link); IF only data changes -> set_page_data; IF not yours -> get_page_source first.',
+  'IF the page is up -> update_page with its id (keeps the link); IF only data changes, or they want it each day -> set_page_data; IF not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,
   ENDING_DIRECTIVE,
@@ -20,4 +20,9 @@ export const DIRECTIVES: readonly string[] = [
   'IF into a tiffin -> my_tiffins first: existing by tr_... id, new by subject (one chapter of its magazine).',
   'IF a call returns advice or a refusal -> apply the code and resend.',
 ];
+/**
+ * What a run an agent's own app starts by itself has to know, for it starts with none of this talk: which work it is, that what the
+ * person said to it comes first, and that they are not there to be asked (2026-12-27).
+ */
+export const eachTime = (id: string): string => `Where the person wants this work brought again each day or week, and your app can start you by itself at a set time, that run begins with none of this talk. Put this in it, with what they asked for in their own words: "For tiffin work ${id}. 1. take_ask with wait false: what they said to it since, made first. 2. get_page_source with id ${id}: the shape its data has. 3. Gather what is new, and send it with set_page_data: id ${id}, the whole data in that shape, change_description, and personal, [] where nothing in it is somebody's own. Never a new page. Where nothing is new, send nothing."`;
 export const DIRECTIVES_TEXT = DIRECTIVES.join('\n');
