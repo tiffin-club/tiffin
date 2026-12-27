@@ -47,7 +47,7 @@ describe('a change an app sends to a work others can reach', () => {
 
   it('says to the app that sent it whose word it waits for, and never that it is up', async () => {
     const { w, id } = await up(), said = (await send(w, id, 'Two')).content[0]!.text;
-    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/Keep/);
+    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/Show everyone/);
     expect(said).not.toMatch(/is changed under the same link|by itself once its check passes/);
     await w.rest();
     const stands = ((await w.call('page_status', { id })) as Said).out.content[0]!.text;

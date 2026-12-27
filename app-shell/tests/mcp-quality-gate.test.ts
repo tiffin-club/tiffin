@@ -177,7 +177,7 @@ describe('the sound gate and Web Audio (Parts 10)', () => {
     expect(DIRECTIVES).toContain(SYNTH_DIRECTIVE);
     expect(DIRECTIVES_TEXT).toContain(SYNTH_DIRECTIVE);
     expect(SYNTH_DIRECTIVE).toMatch(/Web Audio synth from the first tap.*20 ms filtered-noise button.*120→50 Hz landing \+ click/);
-    expect(TTS_DIRECTIVE).toMatch(/IF an interactive|connected TTS/);
+    expect(TTS_DIRECTIVE).toMatch(/zero-key open TTS|CC0 BGM/);
     expect(RECIPES.some((r) => r.id === 'sound-sfx')).toBe(true);
     const one = craftFor('sound-sfx') as unknown as { recipe: { id: string }; code?: Record<string, string> };
     expect(one.recipe.id).toBe('sound-sfx');

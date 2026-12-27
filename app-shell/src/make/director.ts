@@ -1,6 +1,6 @@
 import type { Devices, DeviceFix } from './devices.js';
 import { ORDER, type Quality, type QualityCheck } from './reads.js';
-import type { Slop } from './slop.js';
+import type { PacingIssue, Slop } from './slop.js';
 
 /*
  * The picky art director of the handbook (Part 11), for preview_page and for a refusal of publish_page / update_page:
@@ -34,7 +34,8 @@ const QUALITY_WHERE: Record<string, string> = {
 /** The phone's own fix that already says a quality problem, so the same problem is not said twice. */
 const SAME_AS_FIX: Record<string, string> = { text: 'TEXT_WALL', motion: 'STILL', touch: 'DEAD_TOUCH' };
 /** What a page with no sound at all is told to do (NO_AUDIO_ASSET, src/make/audio.ts). */
-export const NO_AUDIO_FIX = 'attach audio from your own connected TTS (.mp3/.wav/.m4a/.ogg) as the page\'s own files and play it from the first tap, or for an interactive or game work turn on a Web Audio synth from the first tap (AudioContext: 20 ms of filtered noise for a button, a 120→50 Hz tone in 150 ms plus a click for a landing)';
+/** What a page with no sound at all is told to do (NO_AUDIO_ASSET, src/make/audio.ts): zero-key open TTS or CC0 BGM first, a Web Audio synth last. */
+export const NO_AUDIO_FIX = 'bring audio with no key: open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5 MIT) as .mp3/.wav/.m4a/.ogg among the page\'s own files, played from the first tap; an interactive or game work with no audio file may fall back to a Web Audio synth from the first tap';
 
 /** One device fix as a row: what was measured, on which screen and element, and the exact fix. */
 export function worstOfFix(f: DeviceFix): Worst {
@@ -73,6 +74,8 @@ export function worstOfAdvice(lines: readonly string[]): Worst[] {
 
 /** The slop essay as a row. */
 export const worstOfSlop = (s: Slop): Worst => ({ problem: `AI_SLOP_ESSAY: ${s.chars.toLocaleString('en-US')} characters of prose over about ${s.screens} phone screens, with no scene and nothing that moves`, where: s.where, fix: s.fix });
+/** A Viral Pacing & Retention rule a page breaks (src/make/slop.ts pacingOf), as a row. */
+export const worstOfPacing = (p: PacingIssue): Worst => ({ problem: p.problem, where: `${p.where} (pacing)`, fix: p.fix });
 
 /** The rows, in order, no empty one and no repeat, five at most. */
 export function worstRows(rows: readonly (Worst | null | undefined)[], most = WORST_MAX): Worst[] {
@@ -100,8 +103,9 @@ export function worstLines(rows: readonly Worst[], head = WORST_HEAD): string[] 
 export function directorRows(input: {
   slop?: Slop | null; refused?: string | null; devices?: Devices;
   quality?: Pick<Quality, 'checks' | 'asks'>; advice?: readonly string[];
+  /** Viral Pacing & Retention rules the page breaks (src/make/slop.ts pacingOf), as rows. */ pacing?: readonly PacingIssue[];
 }): Worst[] {
-  const { slop, refused, devices, quality, advice = [] } = input;
+  const { slop, refused, devices, quality, advice = [], pacing = [] } = input;
   const phone = devices ? devices.phone.fixes.map(worstOfFix) : [];
   const others = devices ? [...devices.tablet.fixes, ...devices.web.fixes].filter((f) => f.refuses).map(worstOfFix) : [];
   const stop: Worst[] = [];
@@ -112,7 +116,8 @@ export function directorRows(input: {
   }
   const checks = worstOfQuality(quality, phone, advice);
   const asks: Worst[] = (quality?.asks ?? []).map((a) => ({ problem: a, where: 'its own code', fix: 'settle it in the code it names, and nothing else' }));
-  return worstRows([...stop, ...phone, ...worstOfAdvice(advice), ...checks, ...asks, ...others]);
+  // Pacing rows come after what the phone and the quality checks measured: a broken layout or a still page is fixed first.
+  return worstRows([...stop, ...phone, ...worstOfAdvice(advice), ...checks, ...asks, ...pacing.map(worstOfPacing), ...others]);
 }
 
 /** A fault of a refused page (src/make/hygiene.ts, track/character.ts, make/critic.ts) as a row. */

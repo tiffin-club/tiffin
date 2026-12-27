@@ -448,16 +448,37 @@ what they said, what changed, and the page, which plays for that maker and may b
 it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
-**Keep**:
-The owner's yes to a change an app of theirs sent to a page others can reach (src/page/confirm.ts). Until it they alone see the
+**Show everyone**:
+The owner's yes to a change an app of theirs sent to a page others can reach (src/page/confirm.ts), and the word on tiffin's card in
+a chat for it (it reads **Show everyone** since 2026-12-27; the app's own rail still says Keep): until it they alone see the
 change, where they watch; by its link, in the Lounge, in a chat and in a spin-off the page is as it was, and so are its title and
 its picture. It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given beside the
 page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it was and back, **Undo** lets
-the change go, and it can be brought back until another comes. A change made upon one not kept yet waits with it. Kept, it takes
+the change go, and it can be brought back until another comes. A change made upon one not shown yet waits with it. Shown, it takes
 the page's place under the same link once its check has passed, as one more version. What goes up at once: a page nobody else
 can reach, what the person changes themselves, an earlier version brought back, and what an app they let keep the page up was
 woken to do. Not the `keep` an upload names for its data, which is how a page is kept up.
-_Avoid_: approve, accept, confirm, merge, publish, draft
+_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Show everyone)
+
+**To the Lounge**:
+Where a work goes to be public (the toggle of the app's settings, and on tiffin's card in a chat the press that sends a work held
+in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Show everyone on a change, and a
+spin-off of it by anyone its maker allows, follow the same line. Connector copy says **To the Lounge**, never Keep.
+_Avoid_: publish, post, share (share is the copy a person sends by link)
+
+**Viral Pacing & Retention Rules**:
+Five anonymous rules every work is held to as advice (src/connector/directives.ts VIRAL_RULES; checked on the page as sent by
+src/make/slop.ts pacingOf): a 0.5s cold-open hook, escalation, an unexpected twist or 1-tap interaction at the 40% and 70%
+marks, zero wind-down signal, and a payoff-frame hard cut into a 0 s loop or the next variation. Never named after any creator;
+advice only, never a gate (V1 to V5 in the worst-first rows).
+_Avoid_: naming a creator, outro, credits roll
+
+**Model guide**:
+The one page an agent reads for how to use tiffin with its own model (src/connector/guide.ts): the concept (touchable editions,
+one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, the zero-key open TTS and CC0 BGM, the Brand Kit and its
+remix policy, the Gather → Craft → Publish recipe, the Spin-off input swap and the Liquid Glass tokens. `get_model_guide` and
+`find_capabilities` kind guide give the same.
+_Avoid_: prompt, handbook, manual
 
 **Notice**:
 What an AI of a person's saw in a page of theirs, left there with `notice_page` in the words of what it would do, 80 letters at
@@ -621,7 +642,9 @@ _Avoid_: item, listing, SKU
 **Brand kit**:
 How a tiffin presents itself: its colors, type, motif and pictures. A store tiffin's is the store's own: its logo,
 colors, photography and clips. Any other tiffin's is set by the first page made into it. Every page is made to its
-tiffin's kit.
+tiffin's kit. For a connected agent it is a typed contract too (src/connector/brand.ts, `find_capabilities` kind brand):
+brand_kit_id, brand_name, visual (palette, fonts, must_not_appear), assets (a GLB of 2 MB at most), voice, and remix_policy
+(allow_spinoff, locked_elements, remixable_elements); publish_page judges the `brand_kit` it is sent against that schema.
 _Avoid_: theme, skin, style
 
 **Playbook**:

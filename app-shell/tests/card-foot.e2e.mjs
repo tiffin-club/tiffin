@@ -81,13 +81,13 @@ try {
       at = page('night', NIGHT, 'n.1', { version: undefined, said: 'It is night, and the moon has a path', foot: foot({ to: 'ChatGPT', is: 'held', text: 'It is night, and the moon has a path', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       await until('the change', async () => (await is(v)) === 'night' && (await said(v)).startsWith('It is night'), 9000);
       same(await looked(v), ['ok', 'ok', 'fix'], 'where it plays, under what changed');
-      same(await v.locator('.said').textContent(), 'Yours alone until you keep it', 'whose it is'); await fits(v, 'the change'); await shot(c, 'held');
+      same(await v.locator('.said').textContent(), 'Yours alone until you show everyone', 'whose it is'); await fits(v, 'the change'); await shot(c, 'held');
       await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
       await button(v, 'Before').click(); await until('as it was', async () => (await is(v)) === 'was' && (await said(v)) === 'Before');
       same(await v.locator('.ways button').allTextContents(), ['Undo'], 'what can be done there'); await shot(c, 'before');
       await new Promise((r) => setTimeout(r, 6500)); same(await is(v), 'was', 'it stands until they turn it back');
       await button(v, 'After').click(); await until('as it is', async () => (await is(v)) === 'night');
-      await button(v, 'Keep').click(); await until('kept', async () => (await said(v)) === 'Kept'); await shot(c, 'kept');
+      await button(v, 'Show everyone').click(); await until('shown', async () => (await said(v)) === 'Shown to everyone'); await shot(c, 'kept');
       await until('at rest', async () => !(await v.locator('.pill').isVisible())); same(c.asked.filter((a) => a.keep).map((a) => a.keep), ['ab'.repeat(10)], 'their yes, once, to the change they saw');
       await c.ctx.close();
     })(),
@@ -147,7 +147,7 @@ try {
       const now = { answers: (name) => ({ structuredContent: name === 'open_page' ? at : { error: 'PRESS' } }) };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560 }, { width: 320, height: 568 }), v = c.view;
       await until('the change', async () => (await said(v)) === long); await fits(v, 'long words on the smallest phone'); await shot(c, 'phone-held');
-      await button(v, 'Keep').tap(); await until('tiffin opened', async () => (await c.said('ui/open-link')).length === 1);
+      await button(v, 'Show everyone').tap(); await until('tiffin opened', async () => (await c.said('ui/open-link')).length === 1);
       same([(await c.said('ui/open-link'))[0].url, await said(v)], [`${HOME}/?p=${ID}`, long], 'where it is kept, and that it is not yet');
       await c.ctx.close();
     })(),

@@ -165,7 +165,7 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
   }
   /** The one thing said over the row, with what can be done about it in one press. */
   function pillDraw(f) {
-    var text = kept ? 'Kept' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text), l = f.look && !was && !kept && (f.change || f.is === 'done' || fresh || (!text && (owed(f.look) || glance))) ? f.look : null, lines = el('div', 'lines');
+    var text = kept ? 'Shown to everyone' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text), l = f.look && !was && !kept && (f.change || f.is === 'done' || fresh || (!text && (owed(f.look) || glance))) ? f.look : null, lines = el('div', 'lines');
     pill.hidden = !text && !l; pill.replaceChildren(); if (pill.hidden) return;
     said.setAttribute('role', 'status');
     var way = function (label, does) { var b = press('', label, label, does); ways.append(b); return b; }, turnTo = was ? 'After' : 'Before';
@@ -182,7 +182,7 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
       else if (f.open) way('Open ' + f.by.say, function () { goOut(f.open).catch(function () {}); });
       else if (f.copy) way('Copy for ' + f.by.say, function (e) { var b = e.currentTarget; new Promise(function (ok) { ok(navigator.clipboard.writeText(f.copy)); }).then(function () { b.textContent = 'Copied'; }, function () { goOut(page.url).catch(function () {}); }); });
     }
-    if (f.change && !kept) way(was ? 'Undo' : 'Keep', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
+    if (f.change && !kept) way(was ? 'Undo' : 'Show everyone', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
     if (ways.children.length) pill.append(ways);
   }
   /** Seen for as long as it is on, or as the page did not pass. */
@@ -223,7 +223,7 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
       return o && o.error === 'PRESS' && !again ? mine(of).then(function () { return presses[of] ? act(of, args, true) : o; }, function () { return o; }) : o;
     });
   }
-  /** Their word on the change that waits: Keep, or back to what it was. Where it cannot be given here, tiffin itself is opened for it. */
+  /** Their word on the change that waits: Show everyone, or back to what it was. Where it cannot be given here, tiffin itself is opened for it. */
   function word(is, b) {
     var of = page.id, args = {}; args[is] = page.foot.change; b.disabled = true;
     act(of, args).then(function (o) {

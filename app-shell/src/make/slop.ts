@@ -109,3 +109,56 @@ export function slopOf(html: string, files: readonly { name: string; bytes?: Uin
 
 /** The one line a refusal tells its agent to fix first (mcp refusedWith: "fix this one line first: ..."). */
 export const slopFix = (s: Slop): string => `AI_SLOP_ESSAY: ${s.fix}`;
+
+/*
+ * Viral Pacing & Retention Rules, as checks on the page as sent (2026-12-27): five anonymous rules, measured by plain
+ * code and given back as advice (never a refusal) by preview_page, publish_page and the director's worst-first rows.
+ * V1 0.5s Cold-Open Hook, V2 Escalation, V3 Mid-Run Re-Engagement (40% and 70%), V4 Zero Wind-Down Signal,
+ * V5 Payoff-Frame Hard Cut & 0s Loop. The rules themselves are quoted from src/connector/directives.ts (VIRAL_RULES).
+ */
+export type PacingCode = 'V1' | 'V2' | 'V3' | 'V4' | 'V5';
+export interface PacingIssue { code: PacingCode; name: string; problem: string; where: string; fix: string; says: string }
+export interface Pacing { issues: PacingIssue[]; /** The rules that were looked for on this page. */ checked: PacingCode[] }
+export const PACING_NAMES: Record<PacingCode, string> = {
+  V1: '0.5s Cold-Open Hook', V2: 'Escalation', V3: 'Mid-Run Re-Engagement (40% and 70%)', V4: 'Zero Wind-Down Signal', V5: 'Payoff-Frame Hard Cut & 0s Loop',
+};
+/** An opener that clears its throat: a welcome, an introduction, a "this page is about" before the hook. */
+const PREAMBLE = /\b(?:welcome to|introduction\b|in this (?:article|page|guide|post)|let(?:'s| us) (?:begin|start|dive|get started)|this (?:page|article|guide) (?:is about|will|covers)|overview\b|first, let(?:'s| us))\b/i;
+const KOREAN_PREAMBLE = /(?:안녕하세요|소개합니다|소개드립니다|시작하겠습니다|이야기합니다|들어가며)/;
+/** A cue that tells the viewer the end is coming. */
+const WIND_DOWN = /\b(?:in conclusion|to wrap up|to conclude|in summary|to sum up|that'?s a wrap|thanks for (?:watching|reading|playing|listening)|thank you for (?:watching|reading|playing|listening)|hope you (?:enjoyed|enjoy)|goodbye)\b|(?:화이팅|이상으로|마무리하겠|마무리하며|감사합니다|수고하셨습니다)/i;
+/** Something a finger can press or drag. */
+const INTERACTIVE = /<(?:button|input|select|textarea|label)\b|\bon(?:click|pointerdown|pointerup|touchstart|touchend|input|change)\s*=|addEventListener\s*\(\s*['"](?:click|pointerdown|pointerup|touchstart|touchend|input|keydown)['"]/i;
+/** A page that keeps its own clock: it has a beginning and a last frame. */
+const TIMED = /\btiffinTime\s*\(/;
+/** A way back to the first frame, or on to the next variation. */
+const LOOPING = /\bloop\b|\brestart\b|\breplay\b|\bsetInterval\s*\(|\bspin[- ]?off\b/i;
+const ITEM = /<li\b[^>]*>([\s\S]*?)<\/li\s*>/gi;
+/** A flat listicle: six or more list items whose words are nearly the same length (a uniform sequence, no rise). */
+function listicleOf(html: string): number {
+  const lens = [...html.matchAll(ITEM)].map((m) => m[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length).filter((n) => n > 0);
+  if (lens.length < 6) return 0;
+  const max = Math.max(...lens), min = Math.min(...lens);
+  return max > 0 && (max - min) / max <= 0.4 ? lens.length : 0;
+}
+
+/**
+ * What the page as sent breaks of the Viral Pacing & Retention Rules, measured on the words and code alone: V1 an opener
+ * that clears its throat, V2 a flat listicle, V3 no 1-tap interaction anywhere, V4 an ending cue, V5 a timed page with
+ * no loop or next-variation hook. A rule that holds adds nothing. Advice only: nothing here refuses a page.
+ */
+export function pacingOf(html: string, files: readonly { name: string; bytes?: Uint8Array }[] = []): Pacing {
+  const code = codeOf(html, files), text = proseOf(html).text, issues: PacingIssue[] = [];
+  const add = (c: PacingCode, problem: string, where: string, fix: string): void => { issues.push({ code: c, name: PACING_NAMES[c], problem: `${c} ${PACING_NAMES[c]}: ${problem}`, where, fix, says: `${c} ${PACING_NAMES[c]}: ${problem} / where: ${where} / exact fix: ${fix}` }); };
+  const head = text.slice(0, 160), pre = PREAMBLE.exec(head) ?? KOREAN_PREAMBLE.exec(head);
+  if (pre) add('V1', `opens with preamble ("${pre[0]}")`, 'its first words', 'cut the preamble: deliver the tension or stakes the title promises in the first frame (0.5 s), with no logo, welcome or introduction before it');
+  const n = listicleOf(html);
+  if (n && !TIMED.test(code)) add('V2', `a flat run of ${n} equal-size list items with no rise in stakes, contrast or speed`, `its ${n} list items`, 'build the beats so the stakes, contrast or speed rise to the payoff, instead of a uniform list');
+  if (!INTERACTIVE.test(code)) add('V3', 'no 1-tap interaction found anywhere in the page', 'the whole page', 'place an unexpected twist, a perspective flip or a 1-tap interaction at about the 40% and 70% marks so a light viewer never drifts off');
+  const end = WIND_DOWN.exec(text);
+  if (end) add('V4', `an ending cue in the words ("${end[0]}")`, 'its words', 'delete the ending cue: never say in conclusion, to wrap up, thanks for watching or 화이팅; cut on the payoff frame instead');
+  if (TIMED.test(code) && !LOOPING.test(code)) add('V5', 'a timed page (tiffinTime) with no loop or next-variation hook found in its code', 'its clock and code', 'cut on the exact frame the payoff lands and snap straight back to the first frame at 0 s, or into the next variation / spin-off');
+  return { issues, checked: ['V1', 'V2', 'V3', 'V4', 'V5'] };
+}
+/** One pacing issue as a single line of advice, as preview_page and publish_page give it. */
+export const pacingFix = (p: PacingIssue): string => p.says;

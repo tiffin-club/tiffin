@@ -78,7 +78,7 @@ describe('an upload that publishes itself when its file arrives', () => {
     const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
     const out = (await (await w.put(putOf(start), jpg)).json()) as Put;
     expect(out.then, JSON.stringify(out)).toMatchObject({ tool: 'update_page', ok: true });
-    expect(out.then!.said).toMatch(/they alone see it until they press Keep/); await pressKeep(w.env, id);
+    expect(out.then!.said).toMatch(/they alone see it until they press Show everyone/); await pressKeep(w.env, id);
     expect(w.kept.get(`pages/${id}/assets/cover.jpg`)).toEqual(jpg);
   });
 

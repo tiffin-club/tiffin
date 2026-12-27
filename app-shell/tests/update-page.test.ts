@@ -58,7 +58,7 @@ describe('update_page changes a page under the same id and link', () => {
     expect(idOf(r)).toBe(id);
     expect(linkOf(r)).toBe(link);
     // The person says whether it goes up; until then the page is as it was (src/page/confirm.ts).
-    expect(said(r)).toMatch(/they alone see it until they press Keep/);
+    expect(said(r)).toMatch(/they alone see it until they press Show everyone/);
     expect(dec(w.kept.get(`pages/${id}/index.html`))).not.toContain('second');
     await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });

@@ -156,7 +156,7 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function now() {
     var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
     return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge." + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Keep on it there or in tiffin.'
+      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Show everyone on it there or in tiffin.'
         : works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say: it comes up where they are watching.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
       : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
   }
