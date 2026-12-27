@@ -22,7 +22,7 @@ import { saving } from './page/saved.js';
 import { tiffins } from './track/align.js';
 import type { RunMsg, RunsEnv } from './run/runs.js';
 import { beat, isBeat, beatOf, looksAnswer, type BeatMsg } from './beat/beat.js';
-import { FONT_DIR } from './play/fonts.js';
+import { FONT_DIR, deviceHan } from './play/fonts.js';
 import { KIT_CSS_PATH, KIT_JS_PATH } from './play/microkit.js';
 import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 // Hearing is part of the app's own origin now, not an agent-version experiment alone: Tiffin TV at /tv speaks (web/src/tv/useVoice.ts →
@@ -146,7 +146,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     if (url.pathname.startsWith('/api/')) return Response.json({ error: 'NOT_FOUND' }, { status: 404, headers: { 'cache-control': 'no-store', ...PUBLIC } });
     if (url.pathname.startsWith('/hermes/') || url.pathname.startsWith('/claude/')) return new Response('Not found', { status: 404, headers: PUBLIC });
     // Google Fonts tiffin keeps for pages (src/play/googlefonts.ts): from R2, not the build's files.
-    if (url.pathname.startsWith(GOOGLE_DIR)) { const r = (await googleFontFile(env.R2, url.pathname))!; for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
+    if (url.pathname.startsWith(GOOGLE_DIR)) { const r = await deviceHan(url, (await googleFontFile(env.R2, url.pathname))!); for (const [k, v] of Object.entries(PUBLIC)) r.headers.set(k, v); return r; }
+    if (url.pathname.startsWith(FONT_DIR)) return deviceHan(url, await asset(request, env, url.pathname));
     if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/sounds/') || MARKS.has(url.pathname)) return asset(request, env, url.pathname);
     // Tiffin TV (web/tv.html → dist/tv.html, web/src/tv/): its own lean-back shell, under the app's same policy (the sandboxed
     // pages it frames are still this origin's alone; nothing of the CSP is loosened). /tv and everything under it (/tv/pair) are
