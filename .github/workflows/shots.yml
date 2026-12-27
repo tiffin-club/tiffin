@@ -1,0 +1,39 @@
+name: shots
+on:
+  push:
+    branches: [claude/waits-in-the-ring-shots]
+permissions:
+  contents: write
+concurrency:
+  group: shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: phone, run: "node tests/none-left.e2e.mjs" }
+          - { n: desktop, run: "SWAP=1 node tests/none-left.e2e.mjs" }
+    defaults:
+      run:
+        working-directory: app-shell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - run: |
+          npm i --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/shots"
+      - run: export SHOTS="$RUNNER_TEMP/shots"; ${{ matrix.run }}
+      - name: The pictures, on a branch of their own
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/shots" && git init -q -b shots && git add -A
+          git -c user.name=shots -c user.email=shots@users.noreply.github.com commit --allow-empty -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots:claude/waits-in-the-ring-pictures-${{ matrix.n }}
