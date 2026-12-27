@@ -34,7 +34,8 @@ const EAR = () => {
       || [...media].some((m) => !/^data:audio\/wav;base64,UklGRnQAAABXQVZF/.test(m.src) && !m.paused && !muted.call(m) && m.volume > 0);
   };
 };
-const browser = await chromium.launch();
+// As a browser that lets a page sound by itself: what keeps it silent here is tiffin alone.
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const opened = async (view, now, gives = {}, size = { width: 1200, height: 860 }, was) => {
   const ctx = was ?? await browser.newContext({ viewport: size, hasTouch: true });
   if (!was) {
@@ -42,8 +43,6 @@ const opened = async (view, now, gives = {}, size = { width: 1200, height: 860 }
     await ctx.route(HOME + '/**', (r) => { const p = new URL(r.request().url()).pathname; return p.startsWith('/mcp/play/') ? r.fulfill({ json: now[p.slice(10)], headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 404, body: '' }); });
   }
   const c = await chat(ctx, view, { result: { structuredContent: { page: PAGE, title: 'Low tide' } }, before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine.', ...gives });
-  // They have said a word in this chat already, so the browser lets what stands in it sound by itself.
-  await c.page.mouse.click(4, 4);
   const v = c.view, frame = async () => (await v.locator('#stage iframe').last().elementHandle()).contentFrame();
   return { ...c, ctx, v, button: v.getByRole('button', { name: 'Sound', exact: true }), heard: async () => (await frame()).evaluate(() => window.heard()), quiet: async (ms = 700) => { await c.page.waitForTimeout(ms); return !(await (await frame()).evaluate(() => window.heard())); },
     shot: async (n) => { if (process.env.SHOTS) { await c.page.waitForTimeout(400); await c.page.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } } };
