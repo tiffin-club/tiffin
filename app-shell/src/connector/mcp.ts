@@ -73,6 +73,7 @@ import { GATES, type Gates } from '../make/verdict.js';
 import { BOUNDARY } from '../make/boundary.js';
 import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
+import { PLAYER_URI, PLAYER_MIME, players } from './player.js';
 import { HANDOVER, SLOW } from './handover.js';
 import { events, eventsOn } from './events.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
@@ -332,7 +333,7 @@ const TOOLS = [
       category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
     }, additionalProperties: false },
     annotations: { title: 'Find works in the Lounge', readOnlyHint: true, openWorldHint: false },
-    _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
+    _meta: { 'openai/outputTemplate': PICK_CARD_URI, ui: { resourceUri: PICK_APP_URI, visibility: ['model', 'app'] }, 'openai/toolInvocation/invoking': 'Looking in the Lounge', 'openai/toolInvocation/invoked': 'From the Lounge' },
   },
   {
     name: 'read_comments',
@@ -381,6 +382,7 @@ const TOOLS = [
     description: 'Make a template the person\'s own: a new page in their Mine with its html, files and data, private, which says where it came from. Call it once they chose one that find_in_lounge marks template, then make it theirs with get_page_source and update_page.',
     inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'The template\'s id, pg_...' } }, required: ['page'], additionalProperties: false },
     annotations: { title: 'Start from a template', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: { ui: { resourceUri: PLAYER_URI, visibility: ['model', 'app'] } },
   },
   {
     // Every client reads the first 4,096 characters and some no more (tests/agent-frame.test.ts): this is what an agent needs
@@ -438,7 +440,7 @@ const TOOLS = [
     // The message it answers shows the page itself, for the person who made it (src/connector/card.ts).
     // ChatGPT shows the skybridge card (openai/outputTemplate); MCP Apps hosts such as Claude render ui.resourceUri,
     // which must be the text/html;profile=mcp-app view (src/connector/card.ts).
-    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
+    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI, visibility: ['model', 'app'] }, 'openai/toolInvocation/invoking': 'Keeping it in your Mine', 'openai/toolInvocation/invoked': 'In your Mine' },
   },
   // Owner 2026-12-21: a page fixed in place, under the same id and link. Not destructive (owner 12-21, after the
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
@@ -475,7 +477,7 @@ const TOOLS = [
       for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
+    _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI, visibility: ['model', 'app'] }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
   },
   // Owner 12-21: an agent could change a page another model made, and had no way to read it first.
   {
@@ -496,6 +498,7 @@ const TOOLS = [
     description: 'One version of a page, seen and placed: its picture, its title, who made it and when, its line on what changed, the page it was made from (parent_page_id), what tiffin\'s five gates (g1 to g5) said of the page as it is now, and which of its files, its html and its data differ from now. Begin here when the person hands you a line such as pg_...@3, copied from the page\'s Details: give it as id. get_page_source takes the same line and reads that version\'s html.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page, pg_...; or one version of it, pg_...@3' }, version: { type: 'integer', minimum: 1, description: 'Its number; left out, the one id names, or the page as it is now' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'A version of my page', readOnlyHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: PLAYER_URI, visibility: ['model', 'app'] } },
   },
   {
     name: 'revert_page',
@@ -655,6 +658,7 @@ const EYES = [
       against: { type: 'string', maxLength: 40, description: 'Optional: the work you studied that yours is to match or go past, by its page (pg_...) as find_in_lounge named it for study. It comes beside your frames; left out, the one nearest your page does' },
     }, additionalProperties: false },
     annotations: { title: 'Preview a page', readOnlyHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: PLAYER_URI, visibility: ['model', 'app'] } },
   },
   {
     name: 'look_at_page',
@@ -1186,15 +1190,16 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
       case 'initialize':
-        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
+        return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}), extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [PLAYER_MIME] } } }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
           instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + whereSaid(env, INSTRUCTIONS) + (env.MORE ?? []).map((x) => x.says).join('') + (env.CSIDE ? SEEN_HERE : '') });
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env) });
       case 'resources/list': return ok(m.id, { resources: [
         ...cards(origin).map((c) => ({ uri: c.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: c.mimeType, _meta: c._meta })),
-        ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] });
+        ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta })),
+        ...players(origin).map((p) => ({ uri: p.uri, name: 'tiffin player', description: 'A tiffin work, playing inline in the message as its tool hands it over.', mimeType: p.mimeType, _meta: p._meta }))] });
       case 'resources/templates/list': return ok(m.id, { resourceTemplates: [] });
-      case 'resources/read': { const at = [...cards(origin), ...pickers(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
+      case 'resources/read': { const at = [...cards(origin), ...pickers(origin), ...players(origin)].find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
       case 'tools/call': {
         let name = m.params?.name, args = m.params?.arguments ?? {};
         // A page changed through publish_page, by an app whose list has no update_page, is update_page from here on; an upload's then too.

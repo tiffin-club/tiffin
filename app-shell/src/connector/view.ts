@@ -10,6 +10,9 @@ import { SCRIPT_HOSTS } from '../play/serve.js';
 
 /** What the card may load: the page's libraries and typefaces, and tiffin's own files. It calls no server itself. */
 export const domains = (origin: string): string[] => [origin, ...SCRIPT_HOSTS.map((h) => 'https://' + h), 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+/** Where tiffin's works play from: this host, its twins, and any subdomain of tiffin.club (an MCP Apps view names them as frameDomains). */
+export const TIFFIN_ORIGINS = ['https://tiffin.club', 'https://staging.tiffin.club', 'https://*.tiffin.club'];
+export const tiffinDomains = (origin: string): string[] => [...new Set([origin, ...TIFFIN_ORIGINS])];
 
 /** The app the view stands in: what it says of itself, and what it is asked. */
 export const HOST = `  function ai() { return window.openai || null; }

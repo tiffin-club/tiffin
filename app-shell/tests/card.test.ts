@@ -66,13 +66,15 @@ describe('a private page, opened in the chat that made it', () => {
     const init = await w.call(me, 'initialize', { protocolVersion: '2025-06-18' });
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
-    // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(45);
+    // The page's two, the Lounge row's two, the inline player, and the addresses they had before, still read.
+    expect(listed).toHaveLength(46);
     // Each view is one script put together of shared pieces (view.ts): no piece says a name that another has said.
+    // The player (ui://tiffin/player) is one light script of its own, not a view built of those pieces.
     for (const r of listed) {
       const js = /<script>([\s\S]*)<\/script>/.exec((((await w.call(me, 'resources/read', { uri: r.uri })).result!.contents) as { text: string }[])[0]!.text)![1]!;
       const names = [...js.matchAll(/^  function (\w+)\(/gm)].map((m) => m[1]!).concat([...js.matchAll(/^  var (.*);/gm)].flatMap((m) => [...m[1]!.matchAll(/(?:^|, )(\w+) = /g)].map((v) => v[1]!)));
-      expect(names.length).toBeGreaterThan(60); expect(names.filter((n, i) => names.indexOf(n) !== i), r.uri).toEqual([]);
+      expect(names.filter((n, i) => names.indexOf(n) !== i), r.uri).toEqual([]);
+      if (r.uri !== 'ui://tiffin/player') expect(names.length).toBeGreaterThan(60);
     }
     // ChatGPT's skybridge card.
     const uri = listed.find((r) => r.mimeType === 'text/html+skybridge')!.uri;

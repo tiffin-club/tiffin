@@ -1,6 +1,6 @@
 import { away } from '../play/away.js';
 import { chatLine, withFloorCsp } from './play.js';
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, tiffinDomains } from './view.js';
 import { footOf, onFoot, type Chat, type Foot } from './foot.js';
 import { asItWas, keepMine, loungeWord, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
 import { filesAt, type LinkEnv } from '../page/link.js';
@@ -234,7 +234,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
 
 /** The card as each app reads it (resources/list, resources/read): the page fetches its files from tiffin, and the play floor written into it narrows what it may reach. */
 export function cards(origin: string): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> }[] {
-  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
+  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d, frameDomains: tiffinDomains(origin) }, prefersBorder: false };
   const meta = { 'openai/widgetDescription': 'The page itself, playing in the message for the person who made it.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
     ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: CARD, _meta: meta })),

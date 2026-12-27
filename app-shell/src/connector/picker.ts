@@ -1,4 +1,4 @@
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, tiffinDomains } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -306,7 +306,7 @@ ${STAGE}${FOOT}${LINE}  function own() { return !!(works[on] && works[on].mine);
 
 /** The picker as each app reads it (resources/list, resources/read): covers from tiffin, and what a work playing in it may load. */
 export function pickers(origin: string): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> }[] {
-  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
+  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d, frameDomains: tiffinDomains(origin) }, prefersBorder: false };
   const meta = { 'openai/widgetDescription': 'Works from the Lounge, for the person to play or pick.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
     ...[PICK_CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: PICKER, _meta: meta })),
