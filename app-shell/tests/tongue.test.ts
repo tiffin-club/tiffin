@@ -130,6 +130,13 @@ describe('a translation', () => {
     expect(q.system).not.toContain('시작');
     expect(q.output_config.format.type).toBe('json_schema');
   });
+  it('leaves a name in Latin letters whole, and puts one in other letters into the reader\'s, but a title is a line to read', async () => {
+    const a = answers(out([]));
+    await translate(env, { title: '', to: 'ko', words: ['Copperline', 'Gym'] }, a.get);
+    expect(a.sent[0]!.system).toMatch(/in Latin letters stays as it is written, in every language and in every piece it is cut into/);
+    expect(a.sent[0]!.system).toMatch(/Hangul for a reader of Japanese/);
+    expect(a.sent[0]!.system).toMatch(/own title is a line to read/);
+  });
   it('is asked for in two halves where one answer is too long, and holds nothing of a refusal', async () => {
     const a = answers(out([], 'max_tokens'), out([{ i: 0, t: 'Start' }]), out([{ i: 0, t: 'End' }]));
     expect([...(await translate(env, { title: '', to: 'en', words: ['시작', '끝'] }, a.get)).said]).toEqual([['시작', 'Start'], ['끝', 'End']]);
