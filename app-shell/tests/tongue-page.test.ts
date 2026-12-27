@@ -51,6 +51,27 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('has what its script writes later, and puts nothing of its own in the page', async () => {
     expect(await played('<b id="s"></b><p id="k"></p><script>setTimeout(()=>{s.textContent="다시 시작";k.innerHTML="<i>남은 숨</i>"},50)</script>', '[document.body.innerText.trim(), document.scripts[0].textContent.includes("__tiffinWritten"), document.querySelectorAll("script[type=\\"application/json\\"]").length, document.querySelector("i").outerHTML].join("|")')).toBe('Start again\n\nBreath left|false|0|<i>Breath left</i>');
   });
+  it('is set smaller where it would leave the screen and the page\'s own would not, with the line it is in', async () => {
+    const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view', 라이트: 'Headlights', '주행 시작': 'Start the drive', 도장: 'Paintwork', 엔진음: 'Engine sound', 흐름: 'A line that goes by and goes by and goes by and goes by' };
+    const ends = 'JSON.stringify([...document.querySelectorAll("[data-t]")].map((e)=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(parseFloat(getComputedStyle(e).fontSize)*10)/10]}))';
+    const at = async (body: string, app = ''): Promise<number[][]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style>${body}`, ends, { words }, { ms: 500, app }) as string);
+    const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>', [title] = await at(TITLE);
+    expect(title![0]).toBe(20); expect(title![1]).toBeLessThanOrEqual(391); expect(title![2]).toBeLessThan(40); expect(title![2]).toBeGreaterThanOrEqual(24);
+    expect(title![1]).toBeLessThan(388);
+    // A row of them is one size.
+    const row = await at(`<div style="display:flex;justify-content:center;gap:16px;white-space:nowrap">${['시점', '라이트', '주행 시작', '도장', '엔진음'].map((t) => `<span data-t style="font-size:15px;flex:none">${t}</span>`).join('')}</div>`);
+    expect(Math.min(...row.map((r) => r[0]!))).toBeGreaterThanOrEqual(-1); expect(Math.max(...row.map((r) => r[1]!))).toBeLessThanOrEqual(391);
+    expect(new Set(row.map((r) => r[2])).size).toBe(1);
+    // One that fits, one that goes off as the page wrote it, and one that is swept sideways stand as they are.
+    expect((await at('<p data-t style="font-size:20px">시점</p><p data-t style="font-size:20px;white-space:nowrap;margin-left:360px">흐름</p><div style="overflow-x:auto;width:200px"><p data-t style="font-size:20px;white-space:nowrap">흐름</p></div>')).map((r) => r[2])).toEqual([20, 20, 20]);
+    // The screen turned, it has its own size again.
+    expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
+  });
+  it('keeps the letters of a line it does not know, each set by itself; a word of one letter is still a word', async () => {
+    const cells = (s: string): string => `<div>${[...s].map((c) => `<span>${c}</span>`).join('')}</div>`, words = { 뚜: 'Deckel', 껑: 'Deckel,', 월: 'Mo', 화: 'Di', 원: 'Won' };
+    expect(await played(cells('뚜껑고분오름신호') + cells('월화'), TEXT, { words })).toBe('뚜껑고분오름신호\nMo Di');
+    expect(await played('<p><b>3,000</b><i>원</i></p>', TEXT, { words })).toBe('3,000 Won');
+  });
   it('is text and never markup', async () => {
     expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
   });
@@ -70,6 +91,37 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   });
   it('leaves what is the person\'s own, a name the page marks, and its code', async () => {
     expect(await played('<p contenteditable>점수</p><p translate="no">점수</p><style>.점수{}</style><textarea>점수</textarea>', '[...document.body.querySelectorAll("p,style,textarea")].slice(0,4).map(e=>e.textContent).join("|")')).toBe('점수|점수|.점수{}|점수');
+  });
+  it('counts as its viewer\'s tongue counts, a number that runs too', async () => {
+    const words = { '{0} 명': '{0} people' };
+    expect(await played('<p>100만 명</p><p>45만</p><p id="n">0만 명</p><script>setTimeout(()=>{n.textContent="4천 명"},40)</script>', '[...document.querySelectorAll("p")].map(e=>e.textContent).join("|")', { words })).toBe('1 million people|450,000|4,000 people');
+  });
+  it('is on a canvas as it is in the page: drawn, stroked and measured, each number its own', async () => {
+    // What is drawn is told by its picture: the page's words and their translation leave the same one.
+    const same = (draw: string, as: string, set = ''): string => `(()=>{const pic=(t,go)=>{const c=document.createElement('canvas');c.width=390;c.height=80;const x=c.getContext('2d');x.font='20px sans-serif';${set}go(x,t);return c.toDataURL()};const go=(x,t)=>{x.fillText(t,20,30);x.strokeText(t,20,60)};return pic(${JSON.stringify(draw)},go)===pic(${JSON.stringify(as)},go)})()`;
+    expect(await played('', same('해녀의 한 숨', "The haenyeo's breath"))).toBe(true);
+    expect(await played('', same('12초 남음', '12 seconds left'))).toBe(true);
+    expect(await played('', same('모르는 말', '모르는 말'))).toBe(true);
+    expect(await played('', "(()=>{const x=document.createElement('canvas').getContext('2d');return x.measureText('다시 시작').width===x.measureText('Start again').width})()")).toBe(true);
+    // Turned off in a page with no translation, and never for a letter drawn alone: it is a picture of itself.
+    expect(await played('', same('점', 'Dot'), { words: { '점': 'Dot' } })).toBe(false);
+  });
+  it('leaves a canvas its maker keeps as it is', async () => {
+    const wide = (id: string): string => `document.getElementById('${id}').getContext('2d').measureText('다시 시작').width`;
+    expect(await played('<canvas id="a"></canvas><canvas id="b" translate="no"></canvas><p class="notranslate"><canvas id="c"></canvas></p>', `[${wide('a')}===${wide('b')},${wide('b')}===${wide('c')}]`)).toEqual([false, true]);
+  });
+  it('stays inside its canvas where the page\'s own words did', async () => {
+    const right = (align: string, x: number): string => `(()=>{const c=document.createElement('canvas');c.width=300;c.height=60;const x=c.getContext('2d');x.scale(2,2);x.font='20px sans-serif';x.textAlign='${align}';x.fillText('점수',${x},22);const d=x.getImageData(0,0,300,60).data;const ink=(from,to)=>{for(let i=from;i<to;i++)for(let y=0;y<60;y++)if(d[(y*300+i)*4+3]>40)return true;return false};return [ink(0,2),ink(298,300),ink(20,280)].join()})()`;
+    const words = { '점수': 'A score that is far too long for this small canvas' };
+    expect(await played('', right('left', 4), { words })).toBe('false,false,true');
+    expect(await played('', right('center', 75), { words })).toBe('false,false,true');
+    expect(await played('', right('right', 146), { words })).toBe('false,false,true');
+  });
+  it('has the labels a screen shows and a reader says, those set later too, and none a page keeps to itself', async () => {
+    const ask = '[...document.querySelectorAll("[data-t]")].map(e=>["placeholder","aria-label","title","alt"].map(a=>e.getAttribute(a)).filter(Boolean).join("+")).join("|")';
+    expect(await played('<input data-t placeholder="남은 숨"><button data-t aria-label="다시 시작" title="점수">x</button><img data-t alt="해녀의 한 숨"><p data-t translate="no" title="점수"></p><i data-t id="late"></i><script>setTimeout(()=>{late.setAttribute("aria-label","점수");late.setAttribute("title","모르는 말")},40)</script>', ask))
+      .toBe("Breath left|Start again+Score|The haenyeo's breath|점수|Score+모르는 말");
+    expect(await played('<button data-t aria-label="점수"></button>', '[document.querySelector("button").getAttribute("aria-label"),document.querySelectorAll("img").length].join("|")', { words: { '점수': '"><img src=x>' } })).toBe('"><img src=x>|0');
   });
   it('says its own name to the bridge as it was written', async () => {
     expect(await played('<h1>해녀의 한 숨</h1>', 'window.__tiffinWritten(document.querySelector("h1").firstChild)')).toBe('해녀의 한 숨');

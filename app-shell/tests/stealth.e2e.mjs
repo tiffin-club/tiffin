@@ -21,6 +21,7 @@ const browser = await chromium.launch();
 try {
   await up();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await ctx.route(BASE + '/api/feed*', (r) => r.fulfill({ json: { pages: Object.entries(PAGES).map(([id, [title]]) => ({ id, title, tiffin: 'Fixtures', color: '#12202B', likes: 0 })) } }));
   await ctx.route(new RegExp('^' + BASE + '/play/(one|two)(\\?.*)?$'), (r) => {
     const id = new URL(r.request().url()).pathname.slice(6);

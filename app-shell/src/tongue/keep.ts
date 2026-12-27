@@ -7,7 +7,7 @@ import type { MeterEnv } from '../make/meter.js';
 import { keysOf, linesOf, wordsIn } from './gather.js';
 import { hear, LINE } from './hear.js';
 import { filled, keyOf } from './key.js';
-import { calls, ENGINE, translate, type EngineEnv } from './translate.js';
+import { calls, ENGINE, translate, unread, type EngineEnv } from './translate.js';
 import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './which.js';
 
 /*
@@ -20,7 +20,7 @@ import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './
  * reads the rows, so a word lost is only later. A changed page keeps the translations it had, string by string, and only
  * the strings that are new to it are asked for.
  */
-export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg> }
+export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg>; /** Work that goes on after the answer (src/app.ts). */ WAIT?: (p: Promise<unknown>) => void }
 /** The queue's word: this page now, and where it is not in the Lounge, the tongue it was opened in. */
 export interface WordsMsg { readonly words: string; readonly to?: Tongue }
 export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
@@ -85,6 +85,21 @@ async function spend(db: D1Database, n: number, now: number): Promise<boolean> {
   return (r?.n ?? 0) <= CALLS_A_DAY;
 }
 
+/** Longer than this is a line, not a name; and as many of them as go with one call. */
+const NAME_LETTERS = 24, NAMES_KEPT = 40;
+/** The names of a work that these strings may hold: its own, and each short string put before that one of them has in it. */
+function namesIn(title: string, ask: readonly string[], words: Readonly<Record<string, string>>): Record<string, string> {
+  const own = keyOf(title)?.key, all = ask.join('\n');
+  return Object.fromEntries(Object.entries(words).filter(([k, w]) => w && (k === own || (k.length > 1 && k.length <= NAME_LETTERS && !k.includes('{') && all.includes(k)))).slice(0, NAMES_KEPT));
+}
+
+/** Whether a string in Latin letters is a piece of the work's name that its translated title still has: a logo set over two lines. */
+function ofItsName(s: string, title: string, put: string): boolean {
+  if (s === title || !/^[\p{Script=Latin}\p{P}\p{Zs}]+$/u.test(s)) return false;
+  const words = (t: string): string => ` ${t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `, piece = words(s);
+  return words(title).includes(piece) && words(put).includes(piece);
+}
+
 /** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
 async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
   const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
@@ -93,15 +108,17 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const ask of asks) {
-    const a = await translate(env, { title: page.title, to, words: ask, nums: g.nums }, get), left = ask.filter((k) => !a.said.has(k));
-    // What did not come back is asked for once more, and then stands as it is.
-    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums }, get) : null;
-    for (const k of ask) words[k] = a.said.get(k) ?? b?.said.get(k) ?? '';
+    const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
+    // What did not come back, or came back unread, is asked for once more, without the numbers it was seen with: they may have been written where their places stand. What is still not there stands as it is.
+    const b = left.length ? await translate(env, { title: page.title, to, words: left, known, again: true }, get) : null;
+    for (const k of ask) { const was = a.said.get(k), now = b?.said.get(k); words[k] = now && (!was || !unread(k, now, to)) ? now : was ?? ''; }
+    const own = keyOf(page.title)?.key ?? '';
+    for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   }
   if (had && !asks.length && Object.keys(had.words).length !== need.length) await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
-  const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums) : null; }, title = named(page.title), subtitle = named(page.subtitle);
+  const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums, to) : null; }, title = named(page.title), subtitle = named(page.subtitle);
   return { n: Object.values(words).filter(Boolean).length, ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) };
 }
 
@@ -118,9 +135,9 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
     FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND ${up()}`).bind(id).first<Page & { had: number | null; engine: string | null; state: string | null; made: string | null }>();
   if (!page || !page.lounge && (page.link_gen < 1 || !to)) return 'idle';
   if (page.state === 'ready' && page.had === page.version && page.engine === ENGINE) { const m = JSON.parse(page.made!) as MadeBy; if ((page.lounge ? TONGUES : [to!]).every((t) => m[t])) return 'idle'; }
-  // Taken for this go alone. A new version or a new engine begins its goes again, with nothing made of it.
+  // Taken for this go alone. A new version or a new engine begins its goes again; a new version with nothing made of it, a new engine with what there was, which stands until it is made anew.
   const row = await db.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'making', ?4, '{}', 1, ?5, ?6)
-    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, made = CASE WHEN version = ?2 AND engine = ?3 THEN made ELSE '{}' END, version = ?2, engine = ?3, next_at = ?5, at = ?6
+    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, made = CASE WHEN version = ?2 THEN made ELSE '{}' END, version = ?2, engine = ?3, next_at = ?5, at = ?6
       WHERE state != 'making' OR next_at <= ?6 RETURNING asked, made, goes`)
     .bind(id, page.version, ENGINE, JSON.stringify(to ? [to] : []), now + HOLD_MS, now).first<{ asked: string; made: string; goes: number }>();
   // Being made: the tongue is written down, and whoever makes it sees it at the end.
@@ -182,7 +199,7 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
     jsonOf<Dictionary>(env.R2!, tongueAt(page.id, to)),
   ]);
   const wait = !row?.fresh || !(JSON.parse(row.made) as MadeBy)[to];
-  if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) await sendWords(env, page.id, page.lounge_at === null ? to : undefined);
+  if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, page.lounge_at === null ? to : undefined); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w));
   return wait || Object.keys(words).length ? { to, words, wait } : null;
 }

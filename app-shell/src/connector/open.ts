@@ -3,6 +3,7 @@ import { hostOf, placeLine } from './mcp.js';
 import { SKILL_PATH, skillText } from './skill.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_RULES_BRIEF } from './directives.js';
 import { whereSaid, WHERE } from '../page/byitself.js';
+import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
  * What tiffin holds a page to, for an agent that has no tiffin tool in its session (12-23: one asked to fit a work to
@@ -55,6 +56,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - first frame: window.__INITIAL_DATA__ = publish_page(data), any JSON
 - updates: tiffin.live((data, said) => {})  // window event "tiffindata"
 - data only, same link: set_page_data({id, data})
+- translation: ${TRANSLATION_FACT}
 - clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
 - ask: tiffin.ask(words, {label}) -> {ask} | Error#code — a tap proposes; the person confirms and it posts to their own AI alone
@@ -63,6 +65,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - play mode (game, 3D, simulator): <meta name="tiffin-mode" content="play">; touch targets = DOM elements, not canvas-only
 - phone APIs (tilt, wakeLock, share, clipboard, vibrate, geolocation, camera, tiffin.hear): find_capabilities({kind:"frame"}) -> in_the_page
+- language: viewers read a work in their own (navigator.language); words = text in the page, a whole line per element, true <html lang>, room a third longer
 - links: <a href="https://..."> or window.open(); app plays YouTube/Spotify/Apple Music/SoundCloud in its player, others in its browser
 
 ## 4. LIMITS — hard

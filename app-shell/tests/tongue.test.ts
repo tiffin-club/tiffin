@@ -21,10 +21,32 @@ describe('a string\'s key', () => {
     for (const s of ['', '  ', '12:30', '— · —', '2026.12.27', 'x'.repeat(1201)]) expect(keyOf(s), s.slice(0, 9)).toBeNull();
   });
   it('takes its numbers back, in whatever order the tongue has them', () => {
-    expect(filled('{1} of {0}', ['12', '3'])).toBe('3 of 12');
+    expect(filled('{1} of {0}', ['12', '3'], 'en')).toBe('3 of 12');
     expect(sameNumbers('{0}개 중 {1}번째', '{1} of {0}')).toBe(true);
     expect(sameNumbers('{0}개', 'some')).toBe(false);
     expect(sameNumbers('{0}개', '{0} of {1}')).toBe(false);
+  });
+});
+
+describe('a count with a word for its size', () => {
+  const read = (s: string, to: Parameters<typeof filled>[2]): string => { const k = keyOf(s)!; return filled(k.key, k.nums, to); };
+  it('is one number, whatever word it is written with', () => {
+    expect(keyOf('약 100만 명')).toEqual({ key: '약 {0} 명', nums: ['100만'] });
+    expect(keyOf('45만 5천 명, 2천5백만 원')).toEqual({ key: '{0} 명, {1} 원', nums: ['45만 5천', '2천5백만'] });
+    expect(keyOf('매출 3조 2,000억 원')).toEqual({ key: '매출 {0} 원', nums: ['3조 2,000억'] });
+    expect(keyOf('1億2000万人')).toEqual({ key: '{0}人', nums: ['1億2000万'] });
+    expect(keyOf('About 1.2 million people')).toEqual({ key: 'About {0} people', nums: ['1.2 million'] });
+  });
+  it('is written as each tongue writes it, and stays the same count', () => {
+    expect((['en', 'ja', 'zh-Hans', 'zh-Hant', 'es', 'ko'] as const).map((to) => read('100만', to))).toEqual(['1 million', '100万', '100万', '100萬', '1,000,000', '100만']);
+    expect((['en', 'ja', 'es'] as const).map((to) => read('45만 5천', to))).toEqual(['455,000', '45.5万', '455,000']);
+    expect((['en', 'zh-Hans', 'de'] as const).map((to) => read('1억 2,000만', to))).toEqual(['120 million', '1.2亿', '120,000,000']);
+    expect((['ko', 'ja', 'zh-Hant', 'fr'] as const).map((to) => read('1.2 million people', to))).toEqual(['120만 people', '120万 people', '120萬 people', '1,200,000 people']);
+    expect([read('2천5백만 원', 'en'), read('5천 명', 'en'), read('3조 2,000억 원', 'en'), read('1.2万亿元', 'ko')]).toEqual(['25 million 원', '5,000 명', '3.2 trillion 원', '1.2조元']);
+    expect([read('0만 명', 'en'), read('123,456 명', 'en'), read('1억 2,345만 6,789명', 'ja'), read('3만 5000원', 'en'), read('1억 2,345만 명', 'ja')]).toEqual(['0 명', '123,456 명', '123,456,789명', '35,000원', '12,345万 명']);
+  });
+  it('is not made of a word that only begins like one', () => {
+    for (const [s, nums] of [['₩39,900만 확인', ['39,900']], ['12,000만 남았다', ['12,000']], ['레벨 5만큼', ['5']], ['3조각', ['3']], ['3조 모임', ['3']], ['5千米', ['5']], ['2026 조회', ['2026']], ['3억 2026년', ['3억', '2026']], ['12:30만', ['12:30']], ['10 millionaires', ['10']]] as const) expect(keyOf(s)!.nums, s).toEqual(nums);
   });
 });
 
@@ -49,6 +71,7 @@ describe('the words in a work\'s files', () => {
   it('are kept once each, what is shown first, up to a limit', () => {
     expect(keysOf(['점수 10', '시작'], ['점수 20', '끝'])).toEqual({ keys: ['점수 {0}', '시작', '끝'], nums: { '점수 {0}': ['10'] } });
     // A template's place says nothing of what goes there; the work as it plays does.
+    expect(keysOf(['0만 명'], ['30만 명']).nums).toEqual({ '{0} 명': ['30만'] });
     expect(keysOf(['0년 0월', '점수 0'], ['2027년 1월'])).toEqual({ keys: ['{0}년 {1}월', '점수 {0}'], nums: { '{0}년 {1}월': ['2027', '1'] } });
     expect(keysOf(Array.from({ length: 60 }, (_, i) => String.fromCodePoint(0xac00 + i).repeat(1000))).keys.join('').length).toBeLessThanOrEqual(MOST_LETTERS);
   });
@@ -93,6 +116,9 @@ describe('a translation', () => {
     expect(kept('티핀에 올리기', 'Put it in the lunch box')).toBeNull();
     expect(kept('티핀에 올리기', 'Put it on tiffin')).toBe('Put it on tiffin');
     expect(kept('시작', 'x'.repeat(400))).toBeNull();
+    // An amount is in its own money.
+    expect([kept('+ 배송 {0}원', '+ 送料 {0}円'), kept('+ 배송 {0}원', '+ 运费 {0} 元'), kept('{0}円', '{0}원')]).toEqual([null, null, null]);
+    expect([kept('+ 배송 {0}원', '+ 送料 {0}ウォン'), kept('+ 배송 {0}원', '+ 运费 {0}韩元'), kept('{0}元', '{0}元起')]).toEqual(['+ 送料 {0}ウォン', '+ 运费 {0}韩元', '{0}元起']);
     expect(kept('시작', 3)).toBeNull();
   });
   it('goes by the number of each string, and what was not sent is let go of', async () => {
@@ -103,6 +129,13 @@ describe('a translation', () => {
     // A work's words are material: they are nowhere in what the model is told to do.
     expect(q.system).not.toContain('시작');
     expect(q.output_config.format.type).toBe('json_schema');
+  });
+  it('leaves a name in Latin letters whole, and puts one in other letters into the reader\'s, but a title is a line to read', async () => {
+    const a = answers(out([]));
+    await translate(env, { title: '', to: 'ko', words: ['Copperline', 'Gym'] }, a.get);
+    expect(a.sent[0]!.system).toMatch(/in Latin letters stays as it is written, in every language and in every piece it is cut into/);
+    expect(a.sent[0]!.system).toMatch(/Hangul for a reader of Japanese/);
+    expect(a.sent[0]!.system).toMatch(/own title is a line to read/);
   });
   it('is asked for in two halves where one answer is too long, and holds nothing of a refusal', async () => {
     const a = answers(out([], 'max_tokens'), out([{ i: 0, t: 'Start' }]), out([{ i: 0, t: 'End' }]));

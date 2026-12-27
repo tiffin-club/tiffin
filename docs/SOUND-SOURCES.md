@@ -18,3 +18,7 @@ Provisional: the cut and the choice of slot are by the shape of the sound, not b
 Not yet cut from Suno, so still played by the synth: `knock1`, `knock2`, `drop`, `out`, and the four airs. The three TF03 tracks are music, not slots.
 
 Cut as: mono, 44.1 kHz, 4 ms fade in and 30 ms fade out, 0.6 s of silence between sounds on the sheet; `ingest-suno.mjs --kind sfx --noise -60 --only tick1,tick2,pick1,pick2,thud,settle,slide,sweep,flip,paper1,paper2,rise`.
+
+## Signing in
+
+`app-shell/web/src/opening/notes.mp3` holds the notes of the sign-in screen (`app-shell/web/src/opening/notes.ts` says where each begins). They are recordings of real instruments, played soft and cut to the phrase: an upright piano, a cello section and a viola section from **VSCO 2 Community Edition** by Versilian Studios (`github.com/sgossner/VSCO-2-CE`), CC0 1.0. No synth.

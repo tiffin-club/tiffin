@@ -131,6 +131,8 @@ describe('a staging release is looked at on every iPhone class', () => {
     expect(body).toContain('npm run pwa:webkit');
     expect(body).toContain('--device all');
     expect(body).toContain('for mode in light dark');
+    // The first screen of a new browser is the sign-in, which Chromium's pass sees; this one looks at the Lounge.
+    expect(webkit.match(/pwa:webkit --silent -- 'https:\/\/staging\.tiffin\.club\/\?at=lounge' --device/g)).toHaveLength(2);
     expect(webkit).toContain('blank.mjs iphone/webkit-light iphone/webkit-dark iphone/duo-webkit-light iphone/duo-webkit-dark');
   });
 

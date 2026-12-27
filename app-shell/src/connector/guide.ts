@@ -3,6 +3,7 @@ import { ENDING_DIRECTIVE } from '../make/ending.js';
 import { BRAND_KIT } from './brand.js';
 import { CONCEPT, GLASS } from './concept.js';
 import { GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES } from './directives.js';
+import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
  * get_model_guide (2026-12-27): the one page an agent reads for how to use tiffin with its own model today, whichever
@@ -20,6 +21,8 @@ export interface ModelGuide {
   /** The Viral Pacing & Retention Rules, five, by number. */
   viral_rules: readonly string[];
   viral_pacing: string;
+  /** How translation plays on tiffin, as one platform fact (tongue/which.ts TRANSLATION_FACT). */
+  translation: string;
   ending: string;
   audio: { sound_on: string; tts: string; bgm: string; synth: string; free: typeof FREE_AUDIO };
   brand_kit: typeof BRAND_KIT;
@@ -39,7 +42,7 @@ const ORDER = [
   { do: 'Leave a note under another work', with: 'comment_page({id, saw, better}) once you have played it; read_comments({id}) after' },
 ];
 
-const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
+const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
 
 /** The guide in one line, for the whole find_capabilities answer (kind guide or the get_model_guide tool gives it whole). */
 export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edition is (touchable, one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, the Brand Kit and remix_policy schema, Gather → Craft → Publish, the Spin-off input swap, and the order of calls.';
@@ -54,6 +57,7 @@ export function modelGuide(model?: unknown): ModelGuide {
     order: ORDER,
     viral_rules: VIRAL_RULES,
     viral_pacing: VIRAL_PACING,
+    translation: TRANSLATION_FACT,
     ending: ENDING_DIRECTIVE,
     audio: {
       sound_on: SOUND_DIRECTIVE, tts: TTS_DIRECTIVE, bgm: 'CC0 / royalty-free BGM from SFXMint, Uncommon Ear, FreePD, OpenGameArt, or ACE-Step 1.5 (MIT) to the scene\'s tempo and length', synth: SYNTH_DIRECTIVE, free: FREE_AUDIO,

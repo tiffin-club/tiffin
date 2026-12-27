@@ -62,6 +62,7 @@ try {
   await up();
   for (const [name, w, h] of [['wide', 1376, 860], ['phone', 390, 844]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, colorScheme: 'dark', ...(SHOTS ? { recordVideo: { dir: `${SHOTS}/${name}`, size: { width: w, height: h } } } : {}) });
+    await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
     await fixtures(ctx);
     const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
     await p.addInitScript(watch); await p.goto(BASE + '/');
@@ -96,6 +97,7 @@ try {
   }
   // Where less motion is asked it is there, and away, at once.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await fixtures(ctx);
   const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500); await reel(p);
   await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);

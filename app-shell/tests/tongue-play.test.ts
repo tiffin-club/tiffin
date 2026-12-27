@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SESS } from '../src/account/auth.js';
 import { pages } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
-import { world } from './tongue-world.js';
+import { world, put } from './tongue-world.js';
 
 /*
  * A work opened by someone who reads another tongue: its play carries the words, in its own html and by the same check of who
@@ -27,7 +27,7 @@ describe('a play in another tongue', () => {
     expect([...ja.headers]).toEqual([...plain.headers]);
     expect(ja.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts allow-pointer-lock; default-src 'none'/);
     const a = await plain.text(), b = await ja.text(), g = await w.given('/play/pg_aaaaaaaaaaaa?hl=ja');
-    expect(g).toMatchObject({ to: 'ja', wait: false, words: { '다시 시작': 'Ja:다시 시작', '깊이 {0} m': 'Ja:깊이 {0} m' } });
+    expect(g).toMatchObject({ to: 'ja', wait: false, words: { '다시 시작': put('Ja', '다시 시작'), '깊이 {0} m': put('Ja', '깊이 {0} m') } });
     expect(b.replace(/<script type="application\/json">\{"to".*?<\/script><script>[\s\S]*?<\/script>/, '')).toBe(a);
   });
   it('is byte for byte the page for whoever reads its own tongue, or names none it can be put into', async () => {
@@ -46,8 +46,14 @@ describe('a play in another tongue', () => {
   });
   it('gives what it had where the work has changed, and asks for the rest', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2);
-    expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true, words: { '다시 시작': 'Am:다시 시작' } });
+    expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true, words: { '다시 시작': put('Am', '다시 시작') } });
     expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
+  });
+  it('answers before its translation has been asked for', async () => {
+    const after: Promise<unknown>[] = [], w = await open({ WAIT: (p: Promise<unknown>) => { after.push(p); }, WORDS: { send: () => new Promise(() => {}) } } as never); w.page('pg_aaaaaaaaaaaa', { lounge: true });
+    const slow = new Promise((r) => { setTimeout(() => r('still waiting'), 400); });
+    expect(await Promise.race([w.given('/play/pg_aaaaaaaaaaaa?hl=en'), slow])).toMatchObject({ wait: true });
+    expect(after).toHaveLength(1);
   });
   it('waits on while a changed work is being made again, though it was made before', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2); w.kept.set('pages/pg_aaaaaaaaaaaa/index.html', '<!doctype html><html><body><p>새로 쓴 말</p></body></html>');
@@ -65,7 +71,7 @@ describe('a play in another tongue', () => {
     await w.make('pg_aaaaaaaaaaaa', 'ja');
     const r = await w.get(`/api/pages/pg_aaaaaaaaaaaa/words?hl=ja&k=${k}`);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(await r.json()).toMatchObject({ to: 'ja', wait: false, words: { '다시 시작': 'Ja:다시 시작' } });
+    expect(await r.json()).toMatchObject({ to: 'ja', wait: false, words: { '다시 시작': put('Ja', '다시 시작') } });
   });
   it('is not its maker\'s in Mine: they see it as they made it, and nothing of a private work is sent', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa'); w.page('pg_bbbbbbbbbbbb', { lounge: true }); await w.make('pg_bbbbbbbbbbbb');

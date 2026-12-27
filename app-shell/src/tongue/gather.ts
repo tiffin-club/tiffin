@@ -97,7 +97,7 @@ export function keysOf(...lists: readonly (readonly string[])[]): { keys: string
       if (out.size >= MOST_STRINGS || (letters += k.key.length) > MOST_LETTERS) break;
       out.add(k.key);
     }
-    if (!nums[k.key] && k.nums.some((n) => n !== '0')) nums[k.key] = k.nums;
+    if (!nums[k.key] && k.nums.some((n) => !/^0\D*$/.test(n))) nums[k.key] = k.nums;
   }
   return { keys: [...out], nums };
 }

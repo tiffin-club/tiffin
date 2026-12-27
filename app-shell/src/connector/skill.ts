@@ -2,6 +2,7 @@ import { placeLine } from './mcp.js';
 import { WHERE } from '../page/byitself.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_RULES } from './directives.js';
 import { CONCEPT } from './concept.js';
+import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
  * tiffin told in one page to an agent that holds nothing of it yet (owner 2026-12-24): one that can fetch an address, and
@@ -75,6 +76,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 
 ## 5. RUNTIME + LIMITS — full spec: ${origin}/llms.txt
 - data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data, personal})
+- translation: ${TRANSLATION_FACT}
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
 - ask: tiffin.ask(words, {label}) -> {ask} | Error#code — a tap in the page proposes words for the person to send to their own connected AI; the app shows the exact words and their tap (Send) posts them, never the page's own message

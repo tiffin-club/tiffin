@@ -190,7 +190,7 @@ the card's one button turns it on (owner 2026-12-28): the platform's to do, so a
 (SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
 started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
 no longer named so, and a silent page is named and not refused. The app itself is silent (owner 2026-12-16,
-tests/sound-off.test.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
+tests/sound-off.test.ts), but for a few notes on real instruments while someone signs in (web/src/opening/notes.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
 unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
 window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work
 (src/make/sound.ts), that page's own file.
@@ -314,7 +314,8 @@ A page played once on a phone in C-Side for the agent that made it, before anyth
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
 names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
 also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
-data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, still counts);
+data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, or a look
+that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the time went, still count);
 a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 

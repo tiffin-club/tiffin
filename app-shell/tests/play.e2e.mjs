@@ -39,6 +39,7 @@ const browser = await chromium.launch();
 try {
   await up();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await fixtures(ctx);
   const app = await ctx.newPage();
   const seen = [];
@@ -323,6 +324,7 @@ try {
   //    real bottom edge, and only a flat band in the app's own colour lies under the status bar, whatever plays.
   const SCREEN = 874, REPORTED = 812;
   const home = await browser.newContext({ viewport: { width: 402, height: REPORTED }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  await home.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await fixtures(home);
   const ph = await home.newPage();
   await ph.addInitScript((h) => {
