@@ -1,0 +1,38 @@
+name: tiffin bell
+run-name: The bell
+# The bell an app with no address of its own waits by (bell/). A merge deploys staging's; production's goes out only when a
+# person runs this and asks for it, before the first production release that rings it.
+on:
+  push:
+    branches: [main]
+    paths: ['bell/**', '.github/workflows/bell.yml']
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Deploy production's bell too
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: tiffin-bell
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: bell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx wrangler@4 deploy
+      - if: inputs.production
+        run: npx wrangler@4 deploy --env production
