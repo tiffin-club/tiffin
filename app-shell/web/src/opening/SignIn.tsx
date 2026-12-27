@@ -35,9 +35,12 @@ export default function SignIn({ way, first, onReady, onTest, onClose }: { way: 
   const played = useRef<Notes | null>(null), [quiet, setQuiet] = useState(hushed);
 
   useEffect(() => {
-    const mark = document.querySelector('#opening:not(.gone) img'), top = document.querySelector('.header .mark img');
+    const mark = document.querySelector('#opening:not(.gone) img'), its = document.querySelector('.header .mark img');
+    // The name goes where the header's mark is; over a work, whose header is hidden and stands elsewhere, as large, and level with the ✕.
+    const top = its?.getBoundingClientRect(), end = page.current!.querySelector('.signin-end')!.getBoundingClientRect();
+    if (top && !its!.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) top.y = end.y + (end.height - top.height) / 2;
     const { stop, isWhole } = ring({ page: page.current!, canvas: canvas.current!, name: name.current!, copy: copy.current!, title: title.current! }, {
-      whole: !first, from: first && mark ? inPicture(mark.getBoundingClientRect()) : undefined, top: top ? inPicture(top.getBoundingClientRect()) : undefined,
+      whole: !first, from: first && mark ? inPicture(mark.getBoundingClientRect()) : undefined, top: top && inPicture(top),
       calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
       onReady,
       onCue: (c, volume) => played.current?.play(c, volume),

@@ -105,4 +105,8 @@ describe('the sign-in screen', () => {
     expect(css).toMatch(/\.signin-copy \{ --side: max\(24px, calc\(env\(safe-area-inset-left\) \+ 8px\), calc\(env\(safe-area-inset-right\) \+ 8px\)\);[^}]*left: var\(--side\); right: var\(--side\);/);
     expect(css).toMatch(/\.signin-end \{[^}]*right: max\(12px, calc\(env\(safe-area-inset-right\) \+ 4px\)\);/);
   });
+  it('puts the name where the header\'s mark is, and level with the ✕ over a work, whose header is hidden', () => {
+    expect(page).toMatch(/if \(top && !its!\.checkVisibility\?\.\(\{ opacityProperty: true, visibilityProperty: true \}\)\) top\.y = end\.y \+ \(end\.height - top\.height\) \/ 2;/);
+    expect(ringed).toContain('y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2');
+  });
 });

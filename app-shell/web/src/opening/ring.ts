@@ -111,7 +111,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const big = wide ? Math.min(340, W * .26) : Math.min(248, W * .60), tall = big * BOX.h / BOX.w, hw = 55;
     cam = { ...cam, D, F: unit * D, cx: W / 2, cy: base, rx: wide ? Math.min(3.3, W / unit * .40) : W / unit * .425, rz: wide ? 2.4 : 3.1, tilt: wide ? .25 : .47, small: wide ? .84 : .70,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
-      top: top ?? { s: hw / BOX.w, x: 24, y: 26 - hw * BOX.h / BOX.w / 2 + safe } };
+      top: top ?? { s: hw / BOX.w, x: 24, y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2 } };
     aim(); dirty = true;
   }
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
