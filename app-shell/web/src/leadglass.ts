@@ -27,13 +27,13 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const live = document.createElement('canvas');
   let work: HTMLIFrameElement | null = null, seen = true, n = 0, cover: HTMLImageElement | null = null;
   // Below 45 frames a second while bending a moving work, the plain glass it is, for as long as this card stands.
-  let slow = false, count = 0, since = 0, meter = 0, windows = 0, under = 0;
+  let wait = 0, slow = false, count = 0, since = 0, meter = 0, windows = 0, under = 0;
   const measure = (t: number): void => {
     if (slot.dataset.glassLive === undefined) { meter = 0; return; }
     if (!since) { since = t; count = 0; } else count++;
     // The first stretch is the app and the work loading; after it, two slow ones in a row.
     if (t - since >= 2000) {
-      if (windows++ > 0) { if (count * 1000 / (t - since) >= 45) under = 0; else if (++under >= 2) { slow = true; meter = 0; return ask(); } }
+      if (windows++ > 0) { if (count * 1000 / (t - since) >= 45) under = 0; else if (++under >= 2) { slow = true; meter = 0; slot.dataset.glassPlain = ''; return ask(); } }
       since = t; count = 0;
     }
     meter = requestAnimationFrame(measure);
@@ -41,7 +41,12 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const ask = (): void => {
     const f = slot.querySelector<HTMLIFrameElement>('.card-live[data-drawn]'), on = f && seen && !slow && !document.hidden ? f : null;
     if (work && work !== on) work.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*');
-    if (work !== on) { delete slot.dataset.glassLive; if (lens && cover) { lens.picture(cover); draw(); } }
+    if (work !== on) {
+      delete slot.dataset.glassLive; if (lens && cover) { lens.picture(cover); draw(); }
+      // Until a piece comes the glass over the cover stays; a work that hands nothing over in three seconds gets the plain one.
+      clearTimeout(wait); if (!slow) delete slot.dataset.glassPlain;
+      if (on) wait = window.setTimeout(() => { slot.dataset.glassPlain = ''; }, 3000);
+    }
     work = on;
     if (!on) return;
     const r = on.getBoundingClientRect(), b = button.getBoundingClientRect(), s = r.width / on.offsetWidth || 1, out = 24;
@@ -65,7 +70,7 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
         g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.clearRect(x, y, w, h); under(); g.drawImage(bit, x, y, w, h); g.restore();
         // The soft copies cost more than the sharp one: they follow a few times a second.
         if (n++ % 8 === 0) { delete (live as any).soft3; delete (live as any).soft8; lens.picture(live); } else lens.load(0, live);
-        slot.dataset.glassLive = ''; draw();
+        clearTimeout(wait); delete slot.dataset.glassPlain; slot.dataset.glassLive = ''; draw();
         if (!meter) { since = 0; meter = requestAnimationFrame(measure); }
       }
     }
@@ -97,5 +102,5 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
   events.forEach((e) => button.addEventListener(e, follow));
   load();
-  return () => { gone = true; cancelAnimationFrame(meter); work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
+  return () => { gone = true; cancelAnimationFrame(meter); clearTimeout(wait); delete slot.dataset.glassPlain; work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
 }

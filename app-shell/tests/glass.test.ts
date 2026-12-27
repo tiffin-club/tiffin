@@ -27,8 +27,10 @@ describe('the bending glass', () => {
   it('keeps the plain glass until a picture is drawn, and gives way to it again over a work that plays', () => {
     const css = read('../web/src/styles.css');
     expect(css).toContain('.slot[data-glass] .lead-play::before { display: none; }');
-    expect(css).toContain('.slot:has(.card-live[data-drawn]):not([data-glass-live]) .glass { display: none; }');
-    expect(css).toContain('.slot:has(.card-live[data-drawn]):not([data-glass-live]) .lead-play::before { display: block; }');
+    // Waiting for the first piece, the glass over the cover stays: only a work that cannot be read gets the plain one.
+    expect(css).not.toContain(':not([data-glass-live])');
+    expect(css).toContain('.slot[data-glass-plain] .glass { display: none; }');
+    expect(css).toContain('.slot[data-glass-plain] .lead-play::before { display: block; }');
     expect(css).toMatch(/\.glass \{[^}]*pointer-events: none/);
   });
 });
@@ -42,4 +44,18 @@ describe("the first card as measured against the design", () => {
     expect(read('../web/src/icons.tsx')).toContain('export const LeadMore = (): JSX.Element => <svg width="20" height="20"');
   });
   it('has no second Comments button over itself', () => { expect(read('../web/src/App.tsx')).toContain('(beside || about.id !== leadId)'); });
+});
+
+describe('the plain glass, where bending is given up', () => {
+  const ts = read('../web/src/leadglass.ts'), css = read('../web/src/styles.css');
+  it('comes only when the device is slow or no piece has come in three seconds, and goes with the first that does', () => {
+    expect(ts).toContain("slot.dataset.glassPlain = ''; }, 3000)");
+    expect(ts).toContain("slow = true; meter = 0; slot.dataset.glassPlain = '';");
+    expect(ts).toContain('clearTimeout(wait); delete slot.dataset.glassPlain;');
+  });
+  it('is the design\'s, in the light and in the dark', () => {
+    expect(css).toMatch(/\.lead-play::before \{[^}]*background: rgb\(34 34 36 \/ \.62\);[^}]*backdrop-filter: blur\(8px\) saturate\(1\.8\)/);
+    expect(css).toContain(":root[data-look='light'] .slot[data-glass-plain] .lead-play, :root[data-look='light'] .slot:not([data-glass]) .lead-play { color: #161614; }");
+    expect(css).toContain(":root[data-look='light'] .lead-play::before { background: rgb(255 255 255 / .62); }");
+  });
 });

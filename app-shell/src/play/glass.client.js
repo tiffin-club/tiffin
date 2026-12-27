@@ -9,7 +9,7 @@
   var drawn = window.requestAnimationFrame.bind(window), undrawn = window.cancelAnimationFrame.bind(window);
   var batch = null, waiting = new Map();
 
-  var paint = null, needed = false, last = -1e9;
+  var paint = null, needed = false, last = -1e9, gap = 180;
 
   function behind(box) {
     var all = document.elementsFromPoint(box[0] + box[2] / 2, box[1] + box[3] / 2);
@@ -39,14 +39,15 @@
     }, no);
   }
 
-  // Words and boxes: a few times a second, and only what has changed or is moving.
+  // Words and boxes: only what has changed or is moving; thirty times a second where a drawing is cheap, five where it is not.
   function words(t) {
-    if (document.hidden || t - last < 180) return;
+    if (document.hidden || t - last < gap) return;
     asks.forEach(function (boxes, id) {
       if (boxes.some(behind)) return;
       if (!paint) { if (!needed) { needed = true; parent.postMessage({ tiffin: "glass-need", id: id }, "*"); } return; }
       last = t;
-      var pieces; try { pieces = paint(boxes, fresh.delete(id)); } catch (e) { asks.delete(id); return; }
+      var pieces, from = performance.now(); try { pieces = paint(boxes, fresh.delete(id)); } catch (e) { asks.delete(id); return; }
+      gap = pieces && performance.now() - from < 4 ? 33 : 180;
       if (pieces) pieces.forEach(function (c, i) {
         createImageBitmap(c).then(function (b) { try { parent.postMessage({ tiffin: "glassed", id: id, i: i, at: boxes[i], bitmap: b }, "*", [b]); } catch (e) { if (b.close) b.close(); asks.delete(id); } }, function () { asks.delete(id); });
       });

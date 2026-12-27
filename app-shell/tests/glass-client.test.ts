@@ -15,7 +15,7 @@ function frame() {
     createImageBitmap: (_: unknown, ...r: number[]) => { cuts.push(r); return Promise.resolve({ close: () => {} }); } };
   const page = { bare: false }, document = { hidden: false, elementsFromPoint: () => (page.bare ? [] : [canvas]) };
   new Function('window', 'document', 'parent', 'addEventListener', 'createImageBitmap', src)(window, document, parent, window.addEventListener, window.createImageBitmap);
-  const tick = async () => { for (const f of queue.splice(0)) f?.(0); await Promise.resolve(); await Promise.resolve(); };
+  const tick = async (t = 0) => { for (const f of queue.splice(0)) f?.(t); await Promise.resolve(); await Promise.resolve(); };
   const say = (data: unknown, source: unknown = parent) => ears.forEach((f) => f({ data, source }));
   const work = () => window.requestAnimationFrame(() => {});
   return { sent, cuts, say, tick, work, window, page, spoil: () => { taint = true; } };
@@ -52,6 +52,14 @@ describe('the glass inside a work', () => {
     expect(f.sent).toEqual([{ tiffin: 'glass-need', id: 'a' }]);
     f.say({ tiffin: 'glass-paint', code: 'window.__tiffinPainter = () => (boxes) => boxes.map(() => ({ piece: 1 }));' }); await f.tick(); await f.tick();
     expect(f.sent.at(-1)).toMatchObject({ tiffin: 'glassed', id: 'a', at: [0, 0, 10, 10] });
+  });
+  it('draws words thirty times a second while they move and drawing them is cheap, and five where it is not', async () => {
+    const paint = (slow: number) => `window.__tiffinPainter = () => (boxes) => { const t = performance.now(); while (performance.now() - t < ${slow}); return boxes.map(() => ({})); };`;
+    for (const [cost, pieces] of [[0, 2], [6, 1]]) {
+      const f = frame(); f.page.bare = true; f.say({ tiffin: 'glass-paint', code: paint(cost!) }); f.say({ tiffin: 'glass', id: 'a', at: [[0, 0, 10, 10]] });
+      await f.tick(1000); await f.tick(1040); await f.tick(1041);
+      expect(f.sent).toHaveLength(pieces!);
+    }
   });
   it('takes a painter from the app alone', async () => {
     const f = frame(); f.page.bare = true; f.say({ tiffin: 'glass-paint', code: 'window.__tiffinPainter = () => () => { throw 1; };' }, {}); expect(f.window.__tiffinPainter).toBeUndefined();
