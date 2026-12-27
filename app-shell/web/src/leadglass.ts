@@ -49,7 +49,9 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   };
   const heard = (e: MessageEvent): void => {
     const m = e.data as { tiffin?: unknown; id?: unknown; at?: unknown; bitmap?: unknown } | null;
-    if (!work || e.source !== work.contentWindow || m?.tiffin !== 'glassed' || m.id !== 'lead' || !(m.bitmap instanceof ImageBitmap)) return;
+    if (!work || e.source !== work.contentWindow || m?.id !== 'lead') return;
+    if (m.tiffin === 'glass-need') { const to = work; void import('../../src/play/painter.gen.js').then((p) => { if (work === to) to.contentWindow?.postMessage({ tiffin: 'glass-paint', code: p.PAINTER_CLIENT }, '*'); }); return; }
+    if (m.tiffin !== 'glassed' || !(m.bitmap instanceof ImageBitmap)) return;
     const bit = m.bitmap, at = m.at as number[];
     if (lens?.img && cover && Array.isArray(at) && at.length === 4 && at.every(Number.isFinite) && bit.width <= 4096 && bit.height <= 4096) {
       const c = canvas.isConnected ? slot.getBoundingClientRect() : null, r = work.getBoundingClientRect(), s = r.width / work.offsetWidth || 1;

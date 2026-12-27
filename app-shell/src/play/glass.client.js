@@ -1,13 +1,15 @@
 // The glass's eye on a work. The app cannot see into a work's frame; this can. Added to every page tiffin plays, it does nothing
 // until the app asks ({tiffin:'glass', id, at:[[x, y, w, h], …]}, in the frame's own CSS pixels) where its glass stands. Then,
 // once the work has drawn its frame, it hands back those pieces of the canvas or film behind them, and no more.
-// {tiffin:'glass', id, at:null} takes that asker's boxes away. A page of words and boxes has nothing to hand over: the glass
-// over it stays plain.
+// {tiffin:'glass', id, at:null} takes that asker's boxes away. Over a page of words and boxes there is no canvas to cut from:
+// it asks once for the painter ({tiffin:'glass-need'}), which the app sends ({tiffin:'glass-paint', code}).
 // Plain ES2020 in one function, no imports: it runs inside other people's pages.
 (function () {
-  var asks = new Map(), busy = new Set(), barred = new WeakSet(), looping = false;
+  var asks = new Map(), fresh = new Set(), busy = new Set(), barred = new WeakSet(), looping = false;
   var drawn = window.requestAnimationFrame.bind(window), undrawn = window.cancelAnimationFrame.bind(window);
   var batch = null, waiting = new Map();
+
+  var paint = null, needed = false, last = -1e9;
 
   function behind(box) {
     var all = document.elementsFromPoint(box[0] + box[2] / 2, box[1] + box[3] / 2);
@@ -37,6 +39,20 @@
     }, no);
   }
 
+  // Words and boxes: a few times a second, and only what has changed or is moving.
+  function words(t) {
+    if (document.hidden || t - last < 180) return;
+    asks.forEach(function (boxes, id) {
+      if (boxes.some(behind)) return;
+      if (!paint) { if (!needed) { needed = true; parent.postMessage({ tiffin: "glass-need", id: id }, "*"); } return; }
+      last = t;
+      var pieces; try { pieces = paint(boxes, fresh.delete(id)); } catch (e) { asks.delete(id); return; }
+      if (pieces) pieces.forEach(function (c, i) {
+        createImageBitmap(c).then(function (b) { try { parent.postMessage({ tiffin: "glassed", id: id, i: i, at: boxes[i], bitmap: b }, "*", [b]); } catch (e) { if (b.close) b.close(); asks.delete(id); } }, function () { asks.delete(id); });
+      });
+    });
+  }
+
   // Every frame the work asks for is counted, so what it drew is read once the last of them has run.
   window.requestAnimationFrame = function (f) {
     var mine = batch || (batch = { n: 0 }); mine.n++;
@@ -48,12 +64,14 @@
   };
   window.cancelAnimationFrame = function (id) { var mine = waiting.get(id); if (mine) { waiting.delete(id); mine.n--; } undrawn(id); };
   // A film plays without the page asking for frames.
-  function films() { if (!asks.size) { looping = false; return; } drawn(function () { take(true); films(); }); }
+  function films() { if (!asks.size) { looping = false; return; } drawn(function (t) { take(true); words(t || 0); films(); }); }
 
   addEventListener("message", function (e) {
-    var m = e.data; if (e.source !== parent || !m || m.tiffin !== "glass" || typeof m.id !== "string") return;
+    var m = e.data; if (e.source !== parent || !m) return;
+    if (m.tiffin === "glass-paint" && typeof m.code === "string" && !paint) { try { new Function("window", m.code)(window); paint = window.__tiffinPainter(); } catch (x) { paint = null; } return; }
+    if (m.tiffin !== "glass" || typeof m.id !== "string") return;
     var at = Array.isArray(m.at) ? m.at.slice(0, 8).filter(function (b) { return Array.isArray(b) && b.length === 4 && b.every(isFinite); }) : [];
-    if (at.length) asks.set(m.id, at); else asks.delete(m.id);
+    if (at.length) { asks.set(m.id, at); fresh.add(m.id); } else asks.delete(m.id);
     if (asks.size && !looping) { looping = true; films(); }
   });
 })();

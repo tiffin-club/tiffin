@@ -2,7 +2,7 @@
 // hands over the piece of a canvas behind the glass just after the work drew it, and stops when told.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { glassModule } from '../scripts/build-bridge.mjs';
+import { glassModule, painterModule } from '../scripts/build-bridge.mjs';
 
 const src = readFileSync(new URL('../src/play/glass.client.js', import.meta.url), 'utf8');
 
@@ -13,12 +13,12 @@ function frame() {
   let taint = false; parent.postMessage = (m: any) => { if (taint) throw new Error('DataCloneError'); sent.push(m); };
   const window: any = { parent, requestAnimationFrame: (f: (t: number) => void) => queue.push(f), cancelAnimationFrame: (id: number) => { delete queue[id - 1]; }, addEventListener: (_: string, f: (e: any) => void) => ears.push(f),
     createImageBitmap: (_: unknown, ...r: number[]) => { cuts.push(r); return Promise.resolve({ close: () => {} }); } };
-  const document = { hidden: false, elementsFromPoint: () => [canvas] };
+  const page = { bare: false }, document = { hidden: false, elementsFromPoint: () => (page.bare ? [] : [canvas]) };
   new Function('window', 'document', 'parent', 'addEventListener', 'createImageBitmap', src)(window, document, parent, window.addEventListener, window.createImageBitmap);
   const tick = async () => { for (const f of queue.splice(0)) f?.(0); await Promise.resolve(); await Promise.resolve(); };
   const say = (data: unknown, source: unknown = parent) => ears.forEach((f) => f({ data, source }));
   const work = () => window.requestAnimationFrame(() => {});
-  return { sent, cuts, say, tick, work, window, spoil: () => { taint = true; } };
+  return { sent, cuts, say, tick, work, window, page, spoil: () => { taint = true; } };
 }
 
 describe('the glass inside a work', () => {
@@ -47,6 +47,16 @@ describe('the glass inside a work', () => {
     const f = frame(); f.spoil(); f.say({ tiffin: 'glass', id: 'a', at: [[20, 700, 132, 64]] }); f.work(); await f.tick(); await f.tick(); f.work(); await f.tick();
     expect(f.cuts).toHaveLength(1);
   });
+  it('asks for the painter once, only where the glass stands over no canvas or film, and draws with it', async () => {
+    const f = frame(); f.page.bare = true; f.say({ tiffin: 'glass', id: 'a', at: [[0, 0, 10, 10]] }); await f.tick(); await f.tick();
+    expect(f.sent).toEqual([{ tiffin: 'glass-need', id: 'a' }]);
+    f.say({ tiffin: 'glass-paint', code: 'window.__tiffinPainter = () => (boxes) => boxes.map(() => ({ piece: 1 }));' }); await f.tick(); await f.tick();
+    expect(f.sent.at(-1)).toMatchObject({ tiffin: 'glassed', id: 'a', at: [0, 0, 10, 10] });
+  });
+  it('takes a painter from the app alone', async () => {
+    const f = frame(); f.page.bare = true; f.say({ tiffin: 'glass-paint', code: 'window.__tiffinPainter = () => () => { throw 1; };' }, {}); expect(f.window.__tiffinPainter).toBeUndefined();
+  });
   it('is built from its source', () => { expect(readFileSync(new URL('../src/play/glass.gen.ts', import.meta.url), 'utf8')).toBe(glassModule()); });
+  it('keeps the painter out of the page, and built from its source', () => { expect(readFileSync(new URL('../src/play/painter.gen.ts', import.meta.url), 'utf8')).toBe(painterModule()); expect(readFileSync(new URL('../src/play/bridge.ts', import.meta.url), 'utf8')).not.toContain('PAINTER'); });
   it('is in every page before the work\'s own scripts', () => { expect(readFileSync(new URL('../src/play/bridge.ts', import.meta.url), 'utf8')).toContain('<script>${GLASS_CLIENT}</script>'); });
 });
