@@ -170,9 +170,9 @@ const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string
     // Days with no year, or the clock, set down one after another: somebody's log or plan.
     const days = new Set([...t.matchAll(/(?<![\d/.])(?:1[0-2]|0?[1-9])\/(?:3[01]|[12]\d|0?[1-9])(?![\d/])|(?<!년\s?)(?<!\d)\d{1,2}월\s?\d{1,2}일|\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? \d{1,2}(?: [A-Z][a-z]{2})?\b/g)].map((m) => m[0])).size;
     if (days >= 3 || new Set([...t.matchAll(/(?<![\d:])(?!00:)(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/g)].map((m) => m[0])).size >= 4) return true;
-    // Said by somebody of their own things more than once: no way to tell whose, so it is theirs to say. Not what is quoted, a line that
-    // stands there again, or a shop's own menu.
-    const told = [...new Set(t.replace(/“[^”\n]{0,400}”/g, ' ').split('\n').map((l) => l.trim()))].join('\n');
+    // Said by somebody of their own things more than once: no way to tell whose, so it is theirs to say. Not what is quoted, or a
+    // shop's own menu. A name that says it stands in the page twice, and is enough.
+    const told = t.replace(/“[^”\n]{0,400}”/g, ' ');
     const en = [...told.matchAll(/\b(?:I['’](?:m|ve|d|ll)|I [a-z]+|[Mm]y|[Ww]e['’](?:re|ve|ll|d)|[Ww]e (?:went|had|met|are|were|need|want|found|just|didn['’]t)|[Oo]ur)\b(?! (?:menu|teas?|coffees?|story|services|prices?|price list|studio|collections?|solar|sun|galaxy|planet|species|ancestors|universe|world|Earth|own Milky))/g)].length;
     const ko = [...told.matchAll(/(?<![가-힣])(?:내가|나는|나의|제가|저는|저의|저희|(?<!(?:사업|기간|지역|시간|범위|시장|업종|부문|TOP ?\d*|\d+[가-힣%]*) )내|우리(?!나라|\s?(?:은하|몸|나라|말|태양계|눈|뇌|조상|인류|행성|사회|역사)))(?=\s|[^가-힣]|는|가|의|집)/g)].length;
     return en >= 2 || ko >= 2;

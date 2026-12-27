@@ -92,4 +92,5 @@ export const WORKS: Made[] = [
   ['a line somebody is quoted for', null, { html: p('The last words', '<p>He said “I have done my duty, and I know it.”</p>') }],
   ['a film\'s own clock', null, { html: p('Eight cuts', '<ol><li>00:02</li><li>00:09</li><li>00:15</li><li>00:21</li></ol>') }],
   ['words in a template beside code', 'own', { html: p('Log', '<div id=l></div>', 'const row=(n)=>`<li>${n>1?"I slept badly":"I woke early"}</li><li>my long day ${n}</li>`') }],
+  ['ko its name alone says whose', 'own', { html: p('요즘 내 오후', '<p>화요일부터 줄이는 중</p><div id=b></div>') }],
 ];
