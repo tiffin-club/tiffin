@@ -39,6 +39,7 @@ describe('the scale', () => {
   it('lets a finger held in the field be the phone\'s own while the keys are up: nothing there forbids it', () => {
     const of = [...css.matchAll(/([^{}\n]*textarea[^{}]*)\{([^}]*)\}/g)].filter((m) => m[1]!.includes('saying')).map((m) => m[2]).join(' ');
     expect(of).not.toMatch(/user-select: none|touch-action: none|touch-callout: none/);
+    expect(css).toContain('.saying:not([data-full]) textarea:not(:focus) { pointer-events: none; }');
   });
   it('moves the line at the foot by transform and opacity alone (onebody.ts)', () => {
     for (const k of ['end-out', 'end-in', 'goes-down', 'goes-in']) {

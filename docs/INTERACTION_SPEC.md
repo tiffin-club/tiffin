@@ -69,7 +69,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    It goes to the AI whose face stands in the field; a press on the face, or "@" in the words, opens the others by name. What can be said in one press and the works that can be put with it stand over the field: one pressed lies on
    the corner of the work until it is said, and a press on it takes it off. What was said before is a row of its More.
    **The field is one height.** More than a line of words, and all that is heard, leaves it for the screen: large, in no box, six lines at most and then they roll, over the work going out of focus and its own colour coming up from the foot.
-   The microphone in the field hears the words instead: Escape and `✕` take them back, `↑` sends them at once, and a rest does too. A finger held in the words is the phone's own (paste, select, copy): the app takes nothing of it.
+   **Held to speak** (`useHeld`, 280 ms): the door, and the field while no keys are up. It hears for as long as the finger is down, the field all there is from side to side; let go and it is sent, let go 72 px further up and it is taken back.
+   The microphone in the field does the same by a press, Escape and `✕` take it back, and Enter or `↑` sends. While the keys are up a finger held in the words is the phone's own (paste, select, copy): the app takes nothing of it.
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
    - Hands off it, `✕` and `⋯` alone stand over it, one at each side of the foot, and go up that side clear of the game's
