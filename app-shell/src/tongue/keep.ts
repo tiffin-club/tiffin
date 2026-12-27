@@ -109,8 +109,8 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const ask of asks) {
     const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
-    // What did not come back, or came back unread, is asked for once more. What is still not there stands as it is.
-    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums, known, again: true }, get) : null;
+    // What did not come back, or came back unread, is asked for once more, without the numbers it was seen with: they may have been written where their places stand. What is still not there stands as it is.
+    const b = left.length ? await translate(env, { title: page.title, to, words: left, known, again: true }, get) : null;
     for (const k of ask) { const was = a.said.get(k), now = b?.said.get(k); words[k] = now && (!was || !unread(k, now, to)) ? now : was ?? ''; }
     const own = keyOf(page.title)?.key ?? '';
     for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';

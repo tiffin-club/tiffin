@@ -86,6 +86,14 @@ describe('the translations of a work', () => {
     expect(Object.keys(w.calls.at(-1)!.known!)).not.toContain('가말');
   });
 
+  it('are asked for again without the numbers they were seen with, where those were written for their places', async () => {
+    const w = world(); w.page('pg_link', { html: '<html><body><p>깊이 30 m</p><p>17,600석</p></body></html>' }); w.box.said = [];
+    w.engine.says = (s) => ({ '깊이 {0} m': w.calls.at(-1)!.eg.length ? '30 m deep' : '{0} m deep', '{0}석': w.calls.at(-1)!.eg.length ? '17,600 seats' : '{0} seats' })[s] ?? 'said';
+    await w.make('pg_link', 'en');
+    expect(w.calls.map((c) => c.eg)).toEqual([['깊이 30 m', '17,600석'], []]);
+    expect(w.dictionary('pg_link', 'en')).toMatchObject({ '깊이 {0} m': '{0} m deep', '{0}석': '{0} seats' });
+  });
+
   it('leave a piece of the work\'s name as its translated title has it', async () => {
     const w = world(); w.page('pg_link', { title: 'Copperline Gym — Tea House (Walk-In)', html: '<html><body><b>COPPERLINE</b><b>Gym</b><p>Gym floor access</p><p>Tea House</p><p>Gymnast</p><p>(Walk-In)</p></body></html>' }); w.box.said = [];
     w.engine.says = (s) => ({ 'Copperline Gym — Tea House (Walk-In)': 'Copperline Gym — 찻집 (Walk-In)', COPPERLINE: '코퍼라인', Gym: '짐', 'Gym floor access': '운동 공간 이용', 'Tea House': '찻집', Gymnast: '체조 선수', '(Walk-In)': '(예약 없이)' })[s] ?? null;
