@@ -12,6 +12,7 @@ import { HELD } from '../page/report.js';
 import { rowOf, type PageEnv, type Row } from '../page/bundle.js';
 import type { Get } from '../safety/get.js';
 import { oneLine } from '../page/changes.js';
+import { ring, type BellEnv } from '../connector/bell.js';
 import { NEED, tellAsk } from '../connector/events.js';
 import { connected } from '../connector/oauth.js';
 import { latest, versionOf } from '../page/versions.js';
@@ -326,9 +327,9 @@ export async function arrived(db: D1Database, app: string, a: Answers, made: { p
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-/** An AI of theirs that asked to hear it is told after they are answered: they never wait on it. */
+/** An AI of theirs that can be called is called, and then their bell is rung for one that waits: after they are answered, who never wait on it. */
 export async function tellOf(env: Env, person: string, a: Ask, get: Get = fetch, nap?: (ms: number) => Promise<void>, again = false): Promise<void> {
-  const told = tellAsk(env, person, a, get, nap, again).catch(() => console.error(JSON.stringify({ level: 'warn', event: 'ask.tell' }))), wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  const told = tellAsk(env, person, a, get, nap, again).catch(() => console.error(JSON.stringify({ level: 'warn', event: 'ask.tell' }))).then(() => ring(env as BellEnv, person)), wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (wait) wait(told); else await told;
 }
 

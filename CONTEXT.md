@@ -426,9 +426,9 @@ It lies on the corner of the work until the ask is said, and their AI makes one 
 Details of what came name it ("With ..."). While it waits, it says where it is
 as far as tiffin saw (web/src/asking.ts `standOf`), the same on the stage, on the cover in Mine and on the card in a chat: not with the AI it is for yet, with the one press that brings it
 there; sent to it; or no answer from it. Others who play the work see who is at it, and with which AI, never the words.
-An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One with no address to
-be called at **waits** instead, from the moment it is connected: `take_ask` gives it a command that runs in the background of its session and ends
-with the words the moment they are said (src/connector/wait.ts), and it is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
+An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One that cannot
+be called **waits** instead, from its first use of tiffin: `take_ask` gives it a command that runs in the background of its session, quiet, and ends
+with the words the moment they are said (src/connector/wait.ts). It holds a line to the person's **bell** (bell/, src/connector/bell.ts), rung as they speak: while they do not, nothing runs or asks, there or here. It is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
 once it calls for the ask.
 Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
 say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level

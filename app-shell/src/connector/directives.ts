@@ -7,7 +7,7 @@ import { ENDING_DIRECTIVE } from '../make/ending.js';
  * things; tests/agent-frame.test.ts holds them to it.
  */
 export const DIRECTIVES: readonly string[] = [
-  'IF your session can leave a command running in the background -> begin with take_ask, run what it gives: you hear what they say to a work.',
+  'IF you make or change a work and your session can leave a command running in the background -> take_ask, run what it gives: you hear what they say to it.',
   'IF the person says put it on tiffin -> upload it with publish_page: whole html and its own files.',
   'IF an artifact or built app exists -> start_page_upload (kind bundle: one zip) or publish_page as it is.',
   'IF html or a file is too large for one call (~64 KB) -> publish_page without html: it returns a link for the file.',

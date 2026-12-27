@@ -1,3 +1,4 @@
+import { ring, type BellEnv } from './bell.js';
 import { deviceCookie, personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { hold, take } from '../account/held.js';
@@ -130,13 +131,14 @@ ${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('
 }
 
 /** GET: the page. POST: the person's own tap on one connection, switched on, let do what it was refused, or disconnected. `tools`: the list as it stands (mcp.ts listStamp). */
-export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string }, tools: string): Promise<Response> {
+export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string } & BellEnv, tools: string): Promise<Response> {
   const db = env.DB, origin = env.APP_ORIGIN ?? '', person = await personOf(request, db);
   if (request.method === 'POST') {
     const f = await request.formData().catch(() => null), act = String(f?.get('act') ?? '');
     const c = await take<{ person: string }>(db, 'dcsrf:' + String(f?.get('csrf') ?? ''));
     if (!c || !person || c.person !== person.id) return new Response('Open the page again', { status: 403 });
     if (act === 'on' || act === 'disconnect') await switchOne(db, person.id, String(f?.get('app') ?? ''), act);
+    if (act === 'disconnect') await ring(env, person.id);
     if (act === 'allow') { const add = String(f?.get('scope') ?? '').split(' '); await allowMore(db, person.id, String(f?.get('app') ?? ''), SCOPES.filter((x) => add.includes(x)), origin); }
     return new Response(null, { status: 303, headers: { location: '/mcp/doctor', 'cache-control': 'no-store' } });
   }

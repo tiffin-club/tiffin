@@ -341,7 +341,7 @@ const TOOLS = [
   },
   {
     name: 'take_ask',
-    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id. With no id it also gives a command that waits in the background of your session and ends the moment they say something: where your session can leave one running, begin with that and keep it running, and they are heard whenever they speak.',
+    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id. With no id it also gives a command that waits in the background of your session and ends the moment they say something: it is quiet and costs nothing until then. Where your session can leave one running, run it once you have made or changed a work here.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
       model: { type: 'string', maxLength: 80, description: 'With an id: the model you are, by the name or id its provider gives it. They see which one is at it. Where your settings do not tell you, leave it out' },

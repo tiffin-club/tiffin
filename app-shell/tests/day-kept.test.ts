@@ -31,7 +31,7 @@ describe('a day with something of somebody\'s own in it', () => {
     for (const how of ['went', 'sent'] as const) {
       const w = place(), id = await up(w, how), said = await day(w, id, { note: CALL });
       expect(await seen(w, id)).toEqual([{ note: CALL }, { note: 'clear skies' }]);
-      expect([isIn(w, id), said.includes('for the person alone'), said.includes('010')]).toEqual([true, true, false]);
+      expect([isIn(w, id), said.includes('for the person alone'), said.includes(CALL)]).toEqual([true, true, false]);
     }
   });
   it('is known by what the agent says of it too, and by a word that cannot be read', async () => {

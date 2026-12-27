@@ -5,9 +5,9 @@ import { ADMIN, missing, SECRETS, type Binding } from '../scripts/ready.mjs';
 
 /* Production goes out only where all it stands on is there (scripts/ready.mjs, release.yml): its browser, its admin, its secrets. */
 const config = unstable_readConfig({ config: new URL('../wrangler.toml', import.meta.url).pathname }, { hideWarnings: true });
-const DB = config.d1_databases[0]!.database_id!, R2 = config.r2_buckets[0]!.bucket_name!, CSIDE = 'tiffin-cside-production';
+const DB = config.d1_databases[0]!.database_id!, R2 = config.r2_buckets[0]!.bucket_name!, CSIDE = 'tiffin-cside-production', BELL = 'tiffin-bell-production';
 const there = (): Record<string, Binding[] | null> => ({
-  [CSIDE]: [], 'tiffin-app': SECRETS.map((name) => ({ type: 'secret_text', name })),
+  [CSIDE]: [], [BELL]: [], 'tiffin-app': SECRETS.map((name) => ({ type: 'secret_text', name })),
   [ADMIN]: [{ type: 'd1', name: 'DB', id: 'staging' }, { type: 'd1', name: 'PRODUCTION_DB', id: DB }, { type: 'r2_bucket', name: 'PRODUCTION_R2', bucket_name: R2 }, { type: 'queue', name: 'PRODUCTION_LOOKS', queue_name: 'tiffin-looks' }],
 });
 const ask = (w: Record<string, Binding[] | null>, given: string[] = [], c: Parameters<typeof missing>[0] = config): Promise<string[]> => missing(c, given, { bindings: async (n) => w[n] ?? null });
@@ -19,6 +19,7 @@ describe('production goes out only where all it stands on is there', () => {
   });
   it('stops where any one of them is missing, and names it', async () => {
     expect(await ask({ ...there(), [CSIDE]: null })).toEqual([expect.stringContaining('no Worker ' + CSIDE)]);
+    expect(await ask({ ...there(), [BELL]: null })).toEqual([expect.stringContaining('no Worker ' + BELL)]);
     for (const s of SECRETS) expect(await ask({ ...there(), 'tiffin-app': [] }, SECRETS.filter((x) => x !== s))).toEqual([`the secret ${s} is not set`]);
     expect(await ask({ ...there(), [ADMIN]: null })).toEqual([`there is no Worker ${ADMIN}`]);
     const all = there()[ADMIN]!;
@@ -31,7 +32,7 @@ describe('production goes out only where all it stands on is there', () => {
   });
   it("is production's own: no database, bucket, queue or browser of staging's", () => {
     const twin = unstable_readConfig({ config: new URL('../wrangler.toml', import.meta.url).pathname, env: 'staging' }, { hideWarnings: true });
-    const names = (c: typeof config): unknown[] => [c.d1_databases[0]!.database_id, c.r2_buckets[0]!.bucket_name, c.services![0]!.service, ...c.queues.producers!.map((q: { queue: string }) => q.queue)];
+    const names = (c: typeof config): unknown[] => [c.d1_databases[0]!.database_id, c.r2_buckets[0]!.bucket_name, c.services![0]!.service, c.durable_objects.bindings[0]!.script_name, ...c.queues.producers!.map((q: { queue: string }) => q.queue)];
     expect(names(config).filter((n) => names(twin).includes(n))).toEqual([]); expect(names(config).every(Boolean)).toBe(true);
   });
   it('is asked before the release touches anything of production', () => {

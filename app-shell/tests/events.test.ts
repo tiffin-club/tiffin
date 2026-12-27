@@ -266,37 +266,74 @@ describe('an ask said to one AI by name', () => {
   });
 });
 
-describe('an app with no address of its own waits', () => {
-  const said = (o: { content?: { text: string }[] }): string => o.content![0]!.text;
-  /** The address it was given, and what it answers: held for as long as `turns` looks, with no time passing. */
-  const waits = async (w: Awaited<ReturnType<typeof world>>, app = 'Claude') => {
-    const o = await w.ai('take_ask', { wait: true }, app), at = /https:\/\/\S+\/mcp\/wait\/\S+?(?=["'\s])/.exec(said(o))![0];
-    return { o, at, ask: async (during?: () => Promise<unknown>): Promise<Response> => (await waitFor(new Request(at), w.env, async () => { await during?.(); during = undefined; }, 3))! };
+/** The bell of bell/src/index.ts, without its runtime: its lines, and how often it was held and rung. */
+function belfry() {
+  const lines = new Map<string, Set<EventTarget>>(), n = { held: 0, rung: 0 };
+  const of = (id: string) => lines.get(id) ?? lines.set(id, new Set()).get(id)!;
+  return { n, open: (id = 'Ana') => of(id).size, cut: (id = 'Ana') => { for (const l of of(id)) l.dispatchEvent(new Event('close')); }, BELL: { idFromName: (x: string) => x, get: (id: string) => ({
+    fetch: async () => { n.held++; const l = Object.assign(new EventTarget(), { accept: () => undefined, close: () => { of(id).delete(l); } }); of(id).add(l); return { webSocket: l }; },
+    ring: async () => { n.rung++; for (const l of of(id)) l.dispatchEvent(new Event('message')); return of(id).size; },
+  }) } as never };
+}
+
+describe('an app that cannot be called waits', () => {
+  const said = (o: { content?: { text: string }[] }): string => o.content![0]!.text, HEAR = /https:\/\/\S+\/mcp\/hear\/[0-9a-f]{64}/, OVER = 'no longer opens';
+  /** The address it was given, and what it answers, held for `held` ms: '' where nothing was said. */
+  const waits = async (w: Awaited<ReturnType<typeof world>>, app = 'Claude', bell: object = {}) => {
+    const o = await w.ai('take_ask', { wait: true }, app), at = HEAR.exec(said(o))![0], env = { ...w.env, ...bell };
+    const open = async (held = 40, url = at): Promise<Response> => (await waitFor(new Request(url), env, undefined, held))!;
+    return { o, at, open, ask: async (held?: number): Promise<string> => (await (await open(held)).text()).trim() };
   };
 
   it('is told what they say as they say it, once, and takes it as any app does', async () => {
-    const w = await world(), a = await waits(w);
+    const w = await world(), b = belfry(); Object.assign(w.env, { BELL: b.BELL }); const a = await waits(w);
     expect(said(a.o)).toContain('Nothing they said in tiffin waits for you'); expect(said(a.o)).toContain('curl');
-    expect((await a.ask()).status).toBe(204);
-    let k: Ask; const r = await a.ask(async () => { k = await w.say('Snow'); });
-    expect(r.status).toBe(200); expect(r.headers.get('cache-control')).toBe('no-store'); const t = await r.text(); expect(t).toContain(k!.id); expect(t).toContain('"Snow"');
+    expect(await a.ask()).toBe('');
+    const r = await a.open(60_000); expect(r.status).toBe(200); expect(r.headers.get('cache-control')).toBe('no-store');
+    const told = r.text(), k = await w.say('Snow'), t = await told; expect(t).toContain(k.id); expect(t).toContain('"Snow"');
     // Sent, and not taken by that.
     expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } });
-    expect((await w.ai('take_ask', { id: k!.id }, 'Claude')).isError).toBeFalsy();
-    expect((await a.ask()).status).toBe(204);
+    expect((await w.ai('take_ask', { id: k.id }, 'Claude')).isError).toBeFalsy();
+    expect(await a.ask()).toBe(''); expect(b.open()).toBe(0);
   });
 
-  it('waits from the start: every way it is told of tiffin says to, and asking what waits gives the way, unless it asks for the list alone', async () => {
-    const w = await world(), curl = /mcp\/wait\/[0-9a-f]{64}/, k = await w.say('Snow'), first = said(await w.ai('take_ask', {}, 'Claude'));
-    expect(first).toContain(k.id); expect(first).toMatch(curl);
+  it('is asked nothing and asks nothing while nobody speaks, however many wait', async () => {
+    const w = await world(), b = belfry(); Object.assign(w.env, { BELL: b.BELL });
+    let reads = 0; const db = w.db, prepare = db.prepare.bind(db);
+    const all = await Promise.all(Array.from({ length: 10 }, () => waits(w))), told = await Promise.all(all.map(async (a) => (await a.open(60_000)).text()).map((p) => ({ p })));
+    await new Promise((r) => setTimeout(r, 30)); expect(b.open()).toBe(10);
+    (db as { prepare: typeof prepare }).prepare = (q: string) => { reads++; return prepare(q); };
+    await new Promise((r) => setTimeout(r, 300)); expect(reads).toBe(0); expect(b.n.rung).toBe(0);
+    // One of them has it, and the others wait on.
+    const k = await w.say('Snow'); await Promise.any(told.map((x) => x.p.then((t) => { if (!t.includes(k.id)) throw new Error('not this one'); })));
+    await new Promise((r) => setTimeout(r, 30)); expect(b.open()).toBe(9);
+  });
+
+  it('is let go the moment they switch it off, and hears nothing said after', async () => {
+    const w = await world(), b = belfry(); Object.assign(w.env, { BELL: b.BELL }); const a = await waits(w), told = (await a.open(60_000)).text();
+    await connector(new Request(ORIGIN + '/api/connectors', { method: 'POST', headers: { cookie: 'tf_sess=cookie-of-Ana-123456', 'x-tiffin': '1' }, body: JSON.stringify({ name: 'Claude', on: false }) }), w.env as never);
+    expect(await told).toContain(OVER); expect(b.open()).toBe(0);
+    const k = await w.say('Snow'); expect(await a.ask()).not.toContain(k.id);
+  });
+
+  it('looks for itself where the bell is gone, and is heard all the same', async () => {
+    const w = await world(), b = belfry(), nap = (): Promise<unknown> => new Promise((r) => setTimeout(r, 5)), a = await waits(w);
+    const r = (await waitFor(new Request(a.at), { ...w.env, BELL: b.BELL }, nap, 5000))!, told = r.text(); b.cut();
+    const k = await w.say('Snow'); expect(await told).toContain(k.id);
+    const none = (await waitFor(new Request((await waits(w)).at), w.env, nap, 5000))!.text(), l = await w.say('Rain'); expect(await none).toContain(l.id);
+  });
+
+  it('is given the way as it asks what waits, unless it asks for the list alone', async () => {
+    const w = await world(), k = await w.say('Snow'), first = said(await w.ai('take_ask', {}, 'Claude'));
+    expect(first).toContain(k.id); expect(first).toMatch(HEAR);
     // Only told of it: another of theirs that waits is not kept from it, and neither is this one once it listens.
     expect((await w.mine())[0]).not.toHaveProperty('told');
-    const at = /https:\/\/\S+\/mcp\/wait\/[0-9a-f]{64}/.exec(first)![0]; expect(await (await waitFor(new Request(at), w.env, nap, 1))!.text()).toContain(k.id);
-    expect(said(await w.ai('take_ask', { wait: false }, 'Claude'))).not.toMatch(curl);
+    const at = HEAR.exec(first)![0], ask = async (): Promise<string> => (await waitFor(new Request(at), w.env, undefined, 30))!.text(); expect(await ask()).toContain(k.id);
+    expect(said(await w.ai('take_ask', { wait: false }, 'Claude'))).not.toMatch(HEAR);
     expect(DIRECTIVES.filter((d) => /command running in the background/.test(d) && /take_ask/.test(d))).toHaveLength(1);
     // However often they only look at the list, the one that listens keeps its place.
     for (let i = 0; i < 12; i++) await w.ai('take_ask', {}, 'ChatGPT');
-    expect((await waitFor(new Request(at), w.env, nap, 1))!.status).not.toBe(410);
+    expect(await ask()).not.toContain(OVER);
   });
 
   it('is told of it with what it puts up, for as long as it does not hear them', async () => {
@@ -306,51 +343,56 @@ describe('an app with no address of its own waits', () => {
   });
 
   it('is told again, once, where it comes back without having taken it: the answer may never have reached it', async () => {
-    const w = await world(), a = await waits(w), b = await waits(w), k = await w.say('Snow'), had = async (r: Promise<Response>): Promise<boolean> => (await (await r).text()).includes(k.id);
-    expect(await had(a.ask())).toBe(true);
+    const w = await world(), a = await waits(w), b = await waits(w), k = await w.say('Snow');
+    expect(await a.ask()).toContain(k.id);
     // Another session of the same app is not told what this one was.
-    expect((await b.ask()).status).toBe(204);
-    expect(await had(a.ask())).toBe(true); expect((await a.ask()).status).toBe(204);
+    expect(await b.ask()).toBe('');
+    expect(await a.ask()).toContain(k.id); expect(await a.ask()).toBe('');
     expect((await w.mine())[0]).toMatchObject({ state: 'waiting', told: { app: 'Claude' } });
   });
 
   it('is told of what they said to it, or to none by name, and never of what they said to another', async () => {
     const w = await world(), a = await waits(w), k = await w.say('Snow', 'ChatGPT');
-    expect((await a.ask()).status).toBe(204);
-    await w.app(`/api/asks/${k.id}/to`, { to: 'Claude' }); expect(await (await a.ask()).text()).toContain(k.id);
+    expect(await a.ask()).toBe('');
+    await w.app(`/api/asks/${k.id}/to`, { to: 'Claude' }); expect(await a.ask()).toContain(k.id);
     // Said to another and back again: it hears of it again.
-    await w.app(`/api/asks/${k.id}/to`, { to: 'ChatGPT' }); expect((await a.ask()).status).toBe(204);
-    await w.app(`/api/asks/${k.id}/to`, { to: 'Claude' }); expect((await a.ask()).status).toBe(200);
+    await w.app(`/api/asks/${k.id}/to`, { to: 'ChatGPT' }); expect(await a.ask()).toBe('');
+    await w.app(`/api/asks/${k.id}/to`, { to: 'Claude' }); expect(await a.ask()).toContain(k.id);
   });
 
   it('and one that was sent it elsewhere has it alone', async () => {
     const w = await world(), a = await waits(w); await w.hear();
-    await w.say('Snow'); expect(w.events()).toHaveLength(1); expect((await a.ask()).status).toBe(204);
+    await w.say('Snow'); expect(w.events()).toHaveLength(1); expect(await a.ask()).toBe('');
   });
 
-  it('opens for a day, for the one it was given to, while it may act for them', async () => {
-    const w = await world(), a = await waits(w), gone = async (at: string): Promise<number> => (await waitFor(new Request(at), w.env, nap, 1))!.status;
-    expect(await gone(a.at.slice(0, -1) + (a.at.endsWith('0') ? '1' : '0'))).toBe(410); expect(await gone(a.at)).toBe(204);
+  it('opens for the one it was given to, while it may act for them; a day after it was last listened at, and thirty in all', async () => {
+    const w = await world(), a = await waits(w), gone = async (url = a.at): Promise<boolean> => (await (await a.open(20, url)).text()).includes(OVER);
+    expect(await gone(a.at.slice(0, -1) + (a.at.endsWith('0') ? '1' : '0'))).toBe(true); expect(await gone()).toBe(false);
     expect(JSON.stringify(w.raw.prepare('SELECT * FROM ask_waits').all())).not.toContain(a.at.split('/').at(-1)!);
-    await switchApp(w.db, 'Ana', 'Claude', 'off'); expect(await gone(a.at)).toBe(410); await switchApp(w.db, 'Ana', 'Claude', 'on'); expect(await gone(a.at)).toBe(204);
-    w.raw.prepare('UPDATE ask_waits SET until = ?').run(Date.now() - 1); expect(await gone(a.at)).toBe(410);
-    const b = await waits(w); await switchApp(w.db, 'Ana', 'Claude', 'disconnect'); expect(await gone(b.at)).toBe(410);
+    await switchApp(w.db, 'Ana', 'Claude', 'off'); expect(await gone()).toBe(true); await switchApp(w.db, 'Ana', 'Claude', 'on'); expect(await gone()).toBe(false);
+    const day = 24 * 60 * 60_000; w.raw.prepare('UPDATE ask_waits SET until = ?').run(Date.now() + 1000); expect(await gone()).toBe(false);
+    expect((w.raw.prepare('SELECT until FROM ask_waits').get() as { until: number }).until).toBeGreaterThan(Date.now() + day - 5000);
+    w.raw.prepare('UPDATE ask_waits SET made_at = ?').run(Date.now() - 30 * day + 60_000); await gone(); expect((w.raw.prepare('SELECT until FROM ask_waits').get() as { until: number }).until).toBeLessThan(Date.now() + 61_000);
+    w.raw.prepare('UPDATE ask_waits SET until = ?').run(Date.now() - 1); expect(await gone()).toBe(true);
+    const b = await waits(w); await switchApp(w.db, 'Ana', 'Claude', 'disconnect'); expect(await gone(b.at)).toBe(true);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM ask_waits').get()).toEqual({ n: 0 });
+    // One of before says so, and ends the command that listens at it.
+    expect(await gone(a.at.replace('/hear/', '/wait/'))).toBe(true);
   });
 
-  it('is shown as hearing them only while it does', async () => {
-    const w = await world(), of = async () => (await connected(w.db, 'Ana')).find((x) => x.name === 'Claude')!.hears;
+  it('is shown as hearing them while it does, and for the little while in which it comes again', async () => {
+    const w = await world(), b = belfry(); Object.assign(w.env, { BELL: b.BELL }); const of = async () => (await connected(w.db, 'Ana')).find((x) => x.name === 'Claude')!.hears;
     const a = await waits(w); expect(await of()).toBeUndefined();
-    await a.ask(); expect(await of()).toBe('on');
+    const told = (await a.open(60_000)).text(); expect(await of()).toBe('on'); await w.say('Snow'); await told; expect(await of()).toBe('on');
     w.raw.prepare('UPDATE ask_waits SET seen_at = ?').run(Date.now() - 3 * 60_000); expect(await of()).toBeUndefined();
   });
 
   it('its command ends when there is something to say, and goes on over an empty answer and a dropped line', async () => {
     const w = await world(), a = await waits(w), line = said(a.o).split('\n').find((l) => l.includes('curl'))!;
     const dir = mkdtempSync(join(tmpdir(), 'wait-'));
-    writeFileSync(join(dir, 'curl'), `#!/bin/sh\nn=$(cat ${dir}/n 2>/dev/null || echo 0); echo $((n+1)) > ${dir}/n\ncase $n in 0) printf '\\n204';; 1) printf '\\n000'; exit 7;; 2) printf 'oops\\n502';; *) printf 'They said "Snow"\\n200';; esac\n`, { mode: 0o755 });
+    writeFileSync(join(dir, 'curl'), `#!/bin/sh\nn=$(cat ${dir}/n 2>/dev/null || echo 0); echo $((n+1)) > ${dir}/n\ncase $n in 0) printf '\\n\\n';; 1) printf '\\n'; exit 7;; 2) exit 22;; *) printf '\\n\\nThey said "Snow"\\n';; esac\n`, { mode: 0o755 });
     writeFileSync(join(dir, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
-    for (const sh of ['bash', 'sh']) { rmSync(join(dir, 'n'), { force: true }); expect(execFileSync(sh, ['-c', line], { env: { PATH: `${dir}:/usr/bin:/bin` }, timeout: 5000 }).toString()).toBe('They said "Snow"\n'); expect(readFileSync(join(dir, 'n'), 'utf8').trim()).toBe('4'); }
+    for (const sh of ['bash', 'sh']) { rmSync(join(dir, 'n'), { force: true }); expect(execFileSync(sh, ['-c', line], { env: { PATH: `${dir}:/usr/bin:/bin` }, timeout: 5000 }).toString().trim()).toBe('They said "Snow"'); expect(readFileSync(join(dir, 'n'), 'utf8').trim()).toBe('4'); }
   });
 });
 
