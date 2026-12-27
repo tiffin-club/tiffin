@@ -27,6 +27,6 @@ try {
   check((await ana.stage())?.id === boats && await ana.says() === 'No AI connected yet', 'one Escape, and the work is there with what they said: ' + await ana.says()); await ana.shot('5-kept');
   await ana.app.getByRole('button', { name: 'Connect your AI' }).first().click(); await room.waitFor();
   connect(ana); await room.waitFor({ state: 'detached', timeout: 10000 });
-  await until(async () => await ana.says() === 'Not with Claude yet', 'their words, and whose they are now'); check(true, 'connected, the work comes back by itself, and their words go on'); await ana.shot('6-on');
+  await ana.back(); await until(async () => await ana.says() === 'Not with Claude yet', 'their words, and whose they are now'); check(true, 'connected, the work comes back by itself, and their words go on'); await ana.shot('6-on');
   check(!ana.errors.length, 'nothing broke: ' + ana.errors.join(' | '));
 } finally { await done(); }
