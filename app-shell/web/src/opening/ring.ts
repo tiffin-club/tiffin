@@ -2,6 +2,7 @@ import { arc, lin, Studio, V, type Line, type M4, type Mesh, type Thing, type V3
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
 import type { Cue } from './notes.js';
+import { within } from './within.js';
 
 /*
  * How the sign-in moves. The arc of the name leaves it again and again, and each arc becomes something made; they stand in one
@@ -63,12 +64,6 @@ function even(P: V3[], n = 96): V3[] {
   return o;
 }
 const ARCS = even(arc(0, 0, 1, PI / 2 + HALF, PI / 2 - HALF, 64).map(([x, y]): V3 => [x, y, 0]));
-/** Whether a point is inside an outline, its ends taken as joined. */
-export function within([x, y]: [number, number], P: [number, number][]): boolean {
-  let yes = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i]!, [c, d] = P[j]!; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) yes = !yes; }
-  return yes;
-}
 function thread(P: V3[]): Mesh {
   const v: number[] = [], ix: number[] = [];
   P.forEach((p, i) => {

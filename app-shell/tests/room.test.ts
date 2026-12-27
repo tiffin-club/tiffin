@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { within } from '../web/src/opening/ring.js';
+import { within } from '../web/src/opening/within.js';
 
 /* What follows the sign-in stands where it stood (web/src/opening/Room.tsx): the ask to be let in, joining, and a first agent. */
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');

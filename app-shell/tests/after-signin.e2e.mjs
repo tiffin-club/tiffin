@@ -1,6 +1,6 @@
 // What follows the sign-in stands where it stood (web/src/opening/Room.tsx), in a real browser over the real worker: asking to be let
 // in, the birth date and the agreement, and a first agent by the line to paste. Who is here is told by a stand-in for /api/me.
-//   node tests/after-signin.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+//   node tests/after-signin.e2e.mjs        (SHOTS=<dir> to keep screenshots, ONLY=<phone, small, turned, tablet or desktop> for one size)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -74,6 +74,6 @@ async function at([name, width, height], look = 'dark', { calm = false, ring = t
 }
 try {
   await up();
-  for (const run of [[PHONE, 'light', { ring: false }], [PHONE], [PHONE, 'light'], [DESK], [DESK, 'light'], [SMALL], [TURNED], [TABLET, 'light'], [PHONE, 'dark', { calm: true }]]) await at(...run);
+  for (const run of [[PHONE, 'light', { ring: false }], [PHONE], [PHONE, 'light'], [DESK], [DESK, 'light'], [SMALL], [TURNED], [TABLET, 'light'], [PHONE, 'dark', { calm: true }]].filter(([[n]]) => !process.env.ONLY || n === process.env.ONLY)) await at(...run);
   console.log('after sign-in ok: asked once, let in by itself, joined, and on with the first agent');
 } finally { await browser.close(); await flat.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }
