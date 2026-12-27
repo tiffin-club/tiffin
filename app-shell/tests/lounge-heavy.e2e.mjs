@@ -40,6 +40,7 @@ async function run(weights) {
   try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })).newPage();
     const ON = '.work[data-plays] .slot', which = () => page.evaluate((q) => document.querySelector(q + ' .card')?.dataset.page, ON);
+    await page.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
     await page.goto(base + '/'); await page.waitForSelector(ON + ' .card', { state: 'attached' });
     const order = [];
     const stands = async () => { const t = Date.now(); await page.waitForSelector(ON + ' .card-live[data-drawn]', { state: 'attached', timeout: 45_000 }); order.push(IDS.indexOf(await which())); return Date.now() - t; };

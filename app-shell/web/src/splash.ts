@@ -5,12 +5,16 @@
  */
 export const SPLASH_MS = 2500;
 
-/** Lifts the mark once: `now` on the page's first frame, or by itself after `ms`. `cancel` when the app goes. */
-export function splash(lift: () => void, ms = SPLASH_MS): { now: () => void; /** Lifts it once `ready` is: that sets its own time, whatever the mark had left. */ after: (ready: Promise<void>) => void; cancel: () => void } {
-  let done = false;
+/**
+ * Lifts the mark once: `now` on the page's first frame, or by itself after `ms`. `cancel` when the app goes. `hold` keeps it
+ * until what stands under it is known (the sign-in or the Lounge, opening/when.ts): what asked meanwhile is done then.
+ */
+export function splash(lift: () => void, ms = SPLASH_MS): { now: () => void; hold: (until: Promise<unknown>) => void; gone: () => boolean; /** Lifts it once `ready` is: that sets its own time, whatever the mark had left. */ after: (ready: Promise<void>) => void; cancel: () => void } {
+  let done = false, held = 0, asked = false;
   const t = setTimeout(() => now(), ms);
-  function now(): void { if (done) return; done = true; clearTimeout(t); lift(); }
-  return { now, after: (ready) => { clearTimeout(t); void ready.then(now); }, cancel: () => { done = true; clearTimeout(t); } };
+  function now(): void { if (done) return; if (held) { asked = true; return; } done = true; clearTimeout(t); lift(); }
+  const hold = (until: Promise<unknown>): void => { held++; const known = (): void => { held--; if (asked) now(); }; void until.then(known, known); };
+  return { now, hold, gone: () => done, after: (ready) => { clearTimeout(t); void ready.then(now); }, cancel: () => { done = true; clearTimeout(t); } };
 }
 
 /** How long the mark waits for the first work's picture once the Lounge has answered. */
