@@ -37,7 +37,9 @@ export interface Ask { id: string; page: string; /** What they played it as: its
 /** Someone else's, under way on the same work: who, and with which AI. Never the words. */
 export interface Beside { name: string; picture: string; app: string; since: number }
 
-export const WORDS_MAX = 500;
+export const WORDS_MAX = 4000;
+/** Words as they were said or pasted: their lines stand, and no more than one empty between them. */
+export const linesOf = (said: unknown): string => (typeof said === 'string' ? said : '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 /** How many a person may show in a day. */
 export const SHOW_A_DAY = 40;
 /** How many of those shown to a person are listed, latest first. */
@@ -77,7 +79,7 @@ export const TOGETHER = 'Put these two together';
 const brought = async (env: Env, rows: readonly AskRow[], asks: Ask[]): Promise<Ask[]> => { const by = await secondsIn(env as LinkEnv & Env, rows.map((r) => r.with_id)); return asks.map((a, i) => { const s = by.get(rows[i]!.with_id ?? ''); return s ? { ...a, with: s } : a; }); };
 /** Kept, for an AI of theirs to take: the one it is said to, or whichever comes. */
 export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' }> {
-  const words = (typeof said === 'string' ? said.replace(/\s+/g, ' ').trim() : '') || (second ? TOGETHER : '');
+  const words = linesOf(said) || (second ? TOGETHER : '');
   if (!words || [...words].length > WORDS_MAX) return { error: 'BAD_WORDS' };
   const row = await askable(env, person, page, key);
   if (!row) return { error: 'NOT_FOUND' };

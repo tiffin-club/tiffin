@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, standOf, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -8,6 +8,15 @@ import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
  */
 const T = 1_000_000_000, ask = (x: Partial<Ask> = {}): Ask => ({ id: 'ak_000000000001', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: T, state: 'waiting', ...x });
 const none: AsksOn = { may: true, mine: [], beside: [], shown: [] };
+
+describe('a long text', () => {
+  const long = 'Change these:\n- the light, warmer\n- ' + 'the sea, slower. '.repeat(200);
+  it('is one short line where it is only named, and reaches the AI by its id', () => {
+    expect(short('Warmer\nlight')).toBe('Warmer light'); expect(short(long).length).toBeLessThanOrEqual(80); expect(short(long)).toMatch(/^Change these: - the light, warmer - .*…$/);
+    const to = handTo({ name: 'Claude', link: { id: 'claude', chat: 'https://claude.ai/new' } } as never, [ask({ words: long })]);
+    expect(decodeURIComponent(to.open!)).toContain('Take ask ak_000000000001 from tiffin: "Change these: - the light'); expect(to.open!.length).toBeLessThan(600);
+  });
+});
 
 describe('an ask in one line', () => {
   it('names an app only once that app has it, and says when it has gone quiet', () => {

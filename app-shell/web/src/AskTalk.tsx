@@ -1,7 +1,7 @@
 import { useState, type JSX } from 'react';
 import type { AiApp } from './api.js';
 import type { Flip } from './AskLine.js';
-import { backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, madeByOf, toHand, toHear, type Ask, type AsksOn, type Hand, type Hears, type Kept, type Told } from './asking.js';
+import { backLine, besideLine, cameOf, handsOf, heldLine, handTo, inTurn, isOpen, isQuiet, lineOf, madeByOf, short, toHand, toHear, type Ask, type AsksOn, type Hand, type Hears, type Kept, type Told } from './asking.js';
 import { markFor } from './agents.js';
 import { mark } from './Connect.js';
 import { Copy } from './icons.js';
@@ -59,7 +59,7 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
           {isOpen(a) && (a.app ?? a.told) && <Face app={a.app ?? a.told!.app} />}
           {isOpen(a) ? <p>{lineOf(a, hands)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {a.thinking && a.model ? `${levelName(a.thinking)} · ` : ''}{ago(a.taken)}</span> : null}</p>
             : <p><b>{a.state === 'done' ? cameOf(a) : lineOf(a)}</b><span>{[madeByOf(a), ago(a.ended ?? a.at), heldLine(a), backLine(a)].filter(Boolean).join(' · ')}</span></p>}
-          {isOpen(a) ? <button className="st-act tap" type="button" aria-label={`Stop: ${a.words}`} onClick={() => onStop(a)}>Stop</button>
+          {isOpen(a) ? <button className="st-act tap" type="button" aria-label={`Stop: ${short(a.words)}`} onClick={() => onStop(a)}>Stop</button>
             : <div className="st-acts">
               {k && ofIt(a) && <Word {...{ k, flip, onKeep, onUndo }} />}
               {flip?.of === a.id && <button className="st-act tap" type="button" onClick={flip.go}>{flip.was ? 'After' : 'Before'}</button>}
@@ -82,5 +82,5 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
 /** All that is open, over the dial of agents: which work, what was said to it, and how it stands. */
 export function AskList({ list, ais, onOpen }: { list: readonly Told[]; ais: readonly Hears[] | null; onOpen: (a: Told) => void }): JSX.Element | null {
   return list.length === 0 ? null : <ul className="ask-list">{list.map((a) => <li key={a.id}><button className="tap" type="button" onClick={() => onOpen(a)}>
-    <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b>{a.words}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
+    <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b>{short(a.words, 120)}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
 }

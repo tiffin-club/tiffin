@@ -175,9 +175,11 @@ export async function pilesOf(db: D1Database, place: string, ids?: readonly stri
   return out;
 }
 
+/** What was said for a step, where a step is named by it. */
+const begins = (words: string): string => { const all = [...words.replace(/\s+/g, ' ')]; return all.length > 200 ? all.slice(0, 199).join('') + '…' : all.join(''); };
 /** A work's steps, the first first: every version kept of the asker's own; of anyone else's, the one that plays. */
 async function stepsOf(env: Env, w: Work, own: boolean, said: ReadonlyMap<string, { words: string; said: string | null }>): Promise<LineNode[]> {
   const place = { made_from: null, col: 0, row: 0 }, as = said.get(handleOf(w.id, 1)), at = own ? '' : w.shown ? await filesAt(env as LinkEnv & Env, { id: w.id, link_gen: w.link_gen ?? 0, lounge_at: null }) : `/play/${w.seen}/`;
-  if (!own) return [{ page_id: w.seen!, version: null, handle: w.seen!, title: w.seen_title, at: w.made_at, current: true, maker: w.maker, changed: as?.said ?? null, ...(as ? { words: as.words } : {}), ...(w.remix_ok || w.shown ? { open: true as const } : {}), ...(w.seen_cover ? { picture: `${at}assets/${w.seen_cover}` } : {}), ...place }];
-  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: said.get(handleOf(w.id, v.version))!.words } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
+  if (!own) return [{ page_id: w.seen!, version: null, handle: w.seen!, title: w.seen_title, at: w.made_at, current: true, maker: w.maker, changed: as?.said ?? null, ...(as ? { words: begins(as.words) } : {}), ...(w.remix_ok || w.shown ? { open: true as const } : {}), ...(w.seen_cover ? { picture: `${at}assets/${w.seen_cover}` } : {}), ...place }];
+  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: begins(said.get(handleOf(w.id, v.version))!.words) } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
 }

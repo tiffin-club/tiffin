@@ -46,7 +46,7 @@ import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, AskLine, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
-import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, type Ask, type Kept, type Second, type Told } from './asking.js';
+import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
 import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
@@ -837,7 +837,7 @@ export function App(): JSX.Element {
     const was = earlier === a.id, before = a.made!.before;
     return !before ? null : { of: a.id, was, ...at(before), go: () => { setEarlier(was ? null : a.id); turner.current?.fresh(id, Date.now(), undefined, was ? undefined : before); } };
   })();
-  const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${a.words}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) }));
+  const told = useTold(Boolean(me?.person), (a) => [askPage?.id, sharedPage].some((id) => id && [a.as, a.page, a.made?.page].includes(id)), (a) => notify(a.by && 'of' in a ? { title: `${a.by.name}: ${short(a.words)}`, line: `Spin-off of ${a.of}`, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) } : { title: askLine(a), line: a.title, color: a.color, ...(a.cover ? { cover: a.cover } : {}), ms: 10_000, onTap: () => void openAsk(a) }));
   const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : talking ? 'said' : pending ? 'waits' : askPage && !withHermes ? 'stage' : ''), theirs = useMemo(() => (apps ? handsOf(apps) : null), [apps]);
   /** Their AIs at the foot of the work, once read, and whom the next words go to. */
   const ais = !me?.person ? [] : apps && aisOf(apps, asks), aiNow = saying?.to && ais?.some((x) => x.name === saying.to) ? saying.to : ais && apps ? aiFor(ais, apps, asks) : null;
@@ -853,7 +853,7 @@ export function App(): JSX.Element {
   const showTo = async (a: Ask, on: boolean): Promise<void> => {
     const r = await api.showAsk(a.id, on);
     if (!r.ask) { notify({ title: r.error === 'SHOW_LIMIT' ? 'Enough shown for today' : 'That did not go through' }); return; }
-    if (on && a.to) notify({ title: `Shown to ${a.to.name}`, line: a.words });
+    if (on && a.to) notify({ title: `Shown to ${a.to.name}`, line: short(a.words) });
     await asksAgain();
   };
   /** The work an ask is about, or what came of it beside what was, with what was said over it where it is not over yet. */
