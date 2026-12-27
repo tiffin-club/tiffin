@@ -1075,7 +1075,7 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
     ...(brief ? [`for_whom (the brief it was made to; shown to nobody): ${brief}`] : []),
     ...(!file && isFilm(s.text) ? [FILM_READ(true)] : []),
-    ...(file || s.from ? [] : [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`, `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
+    ...(file || s.from ? [] : [...(s.url ? [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`] : []), `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
       s.files.length ? `files (${s.files.length}, all of them), which stay on the page unless update_page replaces them, and come along to a take whose html names one, each at files_url and its path${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\nfiles_url: ${s.filesUrl}\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes`).join('\n')}` : 'files: none'])].join('\n');
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
