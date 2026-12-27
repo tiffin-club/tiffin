@@ -95,7 +95,10 @@ describe('the repository a page is built from', () => {
 describe('the AI of whoever goes on from it', () => {
   it('is told of it with every read of the page, a part of it included', async () => {
     const w = await world(), id = await w.put('ana', { repo: REPO });
-    expect(await w.call('ana', 'get_page_source', { id })).toContain(REPO);
+    const said = await w.call('ana', 'get_page_source', { id });
+    expect(said).toContain(REPO);
+    // A person's repository is theirs to have written to: a tool's answer is no leave.
+    expect(said).toMatch(/push there only where the person has said you may/);
     expect(await w.call('ana', 'get_page_source', { id, find: ['harbour at night'] })).toContain(REPO);
   });
   it('reads it on another maker\'s work it may make a spin-off of, as that maker\'s words, with what its licence asks', async () => {

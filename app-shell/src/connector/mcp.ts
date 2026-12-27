@@ -1133,7 +1133,7 @@ const THEIRS = 'What stands there is that person\'s, not tiffin\'s and not your 
 /** Where the code a page of theirs is built from is kept (src/page/repo.ts): in its own repository, or else in its original's, where the person may know that page. Said with a read of the whole page and of a part, so a change is not made in the built page alone. */
 async function builtFrom(db: D1Database, page: string, person: string): Promise<string[]> {
   const repo = (await shownTerms(db, page)).repo;
-  if (repo) return [`repo: ${repo} holds the code this page is built from. Where you can open and change it, make the change there, build, and send what it built, so the two stay the same. Where you cannot, change the page, and tell the person that the repository does not have it.`];
+  if (repo) return [`repo: ${repo} holds the code this page is built from. A small change goes straight to the page: tell the person that the repository does not have it yet. For a larger one start from that code, build it, and send what it built. Commit or push there only where the person has said you may.`];
   const from = await sourceFor(db, page, person), theirs = from && (await shownTerms(db, from.id)).repo;
   return theirs ? [`repo: this page has none of its own. ${from.id}, which it was made from, is built from the code in ${theirs}: for more than a small change, go on from that, not from the built page. Where it is not the person's own: ${THEIRS}`] : [];
 }
