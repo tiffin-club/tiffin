@@ -35,11 +35,21 @@ test('has a Korean section, the privacy contact and the date', async () => {
   assert.match(html, /개인정보 처리방침/);
   assert.match(html, /개인정보 보호책임자/);
   assert.match(html, /mailto:ckiwon7@gmail\.com/);
-  assert.match(text(html), /Last updated: 2026-12-10/);
+  assert.match(text(html), /Last updated: 2026-12-27/);
 });
 
 test('a deleted page waits 30 days in the Trash, said in both languages', async () => {
   const t = text(await page());
   assert.match(t, /A page you delete waits 30 days in Trash/);
   assert.match(t, /삭제한 페이지는 프로필의 휴지통에서 30일 동안/);
+});
+
+test('says a page is translated for its readers, by whom, and that one only in Mine is not', async () => {
+  const t = text(await page());
+  assert.match(t, /Translations of your pages\..*only in your Mine is not translated/);
+  assert.match(t, /Anthropic, PBC.*that page’s title and words, and nothing from your account/);
+  assert.match(t, /페이지 번역\..*Mine에만 있는 페이지는 번역하지 않습니다/);
+  assert.match(t, /그 페이지의 제목과 글만 받고, 계정 정보는 받지 않습니다/);
+  const terms = text(await (await worker.fetch(new Request('https://tiffin.club/terms'))).text());
+  assert.match(terms, /host, display and translate it/);
 });
