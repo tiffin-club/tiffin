@@ -14,11 +14,17 @@ describe('the bending glass', () => {
     expect(main).not.toContain('o.rgb *= 1.');
   });
   it('is one skin with one hair of light', () => { expect(FRAG.match(/single hair of light/g)).toHaveLength(1); expect(GL).toEqual({ z: 0, q: 1 }); });
+  it('asks only for what is in sight, hears the work\'s frame alone, and gives up on a slow device', () => {
+    const ts = read('../web/src/leadglass.ts');
+    expect(ts).toContain("on = f && seen && !slow && !document.hidden ? f : null;");
+    expect(ts).toContain('e.source !== work.contentWindow');
+    expect(ts).toContain('< 45');
+  });
   it('keeps the plain glass until a picture is drawn, and gives way to it again over a work that plays', () => {
     const css = read('../web/src/styles.css');
     expect(css).toContain('.slot[data-glass] .lead-play::before { display: none; }');
-    expect(css).toContain('.slot:has(.card-live[data-drawn]) .glass { display: none; }');
-    expect(css).toContain('.slot:has(.card-live[data-drawn]) .lead-play::before { display: block; }');
+    expect(css).toContain('.slot:has(.card-live[data-drawn]):not([data-glass-live]) .glass { display: none; }');
+    expect(css).toContain('.slot:has(.card-live[data-drawn]):not([data-glass-live]) .lead-play::before { display: block; }');
     expect(css).toMatch(/\.glass \{[^}]*pointer-events: none/);
   });
 });

@@ -17,6 +17,8 @@ function moduleOf(name, constant, made = minified) {
 export function bridgeModule() { return moduleOf('bridge', 'BRIDGE_CLIENT'); }
 /** The person's own eye on a work (src/play/lens.client.js → lens.gen.ts, tests/camera.test.ts). */
 export function lensModule() { return moduleOf('lens', 'LENS_CLIENT'); }
+/** The glass's eye on a work (src/play/glass.client.js → glass.gen.ts, tests/glass-client.test.ts). */
+export function glassModule() { return moduleOf('glass', 'GLASS_CLIENT'); }
 export function storeModule() { return moduleOf('store', 'STORE_CLIENT'); }
 /** HTML-in-Canvas where the browser lacks it (src/play/canvas.client.js → canvas.gen.ts, tests/canvas-html.test.ts). */
 export function canvasModule() { return moduleOf('canvas', 'CANVAS_CLIENT'); }
@@ -26,6 +28,6 @@ export function awayModule() { return moduleOf('away', 'AWAY_CLIENT'); }
 export function tongueModule() { return moduleOf('tongue', 'TONGUE_CLIENT', bundled); }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('canvas.gen.ts'), canvasModule()); writeFileSync(at('away.gen.ts'), awayModule()); writeFileSync(at('tongue.gen.ts'), tongueModule());
+  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('glass.gen.ts'), glassModule()); writeFileSync(at('canvas.gen.ts'), canvasModule()); writeFileSync(at('away.gen.ts'), awayModule()); writeFileSync(at('tongue.gen.ts'), tongueModule());
   console.log('src/play/bridge.gen.ts, lens.gen.ts, store.gen.ts, canvas.gen.ts, away.gen.ts and tongue.gen.ts written');
 }

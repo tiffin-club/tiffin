@@ -5,15 +5,65 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const slot = button?.parentElement, card = slot?.querySelector<HTMLElement>('.card');
   if (!button || !slot || !card) return;
   const canvas = document.createElement('canvas'); canvas.className = 'glass'; canvas.setAttribute('aria-hidden', 'true');
-  let lens: Lens | null = null, url = '', frame = 0, gone = false;
+  let lens: Lens | null = null, url = '', frame = 0, gone = false, drawn = '', inked = -1e3, dark = false;
   const draw = (): void => {
     if (!lens?.img || !canvas.clientWidth) return;
     const c = canvas.getBoundingClientRect(), b = button.getBoundingClientRect();
     lens.lenses = [{ x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height }];
-    lens.light = document.documentElement.dataset.look === 'light' ? 1 : 0; lens.v.U = 0; lens.draw(); slot.dataset.glass = '';
-    // The mark turns dark on a bright place of the picture, and stays white elsewhere.
-    const l = lens.lightAt(b.left - c.left + b.width / 2, b.top - c.top + b.height / 2);
-    slot.style.setProperty('--ink-on', (lens.light ? l * .8 + .2 : l * .93 + .07) > .52 ? '#161614' : '#fff');
+    lens.light = document.documentElement.dataset.look === 'light' ? 1 : 0; lens.v.U = 0;
+    // Only the place round Play is drawn again: the rest of the canvas is clear and stays so.
+    const g = lens.g, d = canvas.width / canvas.clientWidth, pad = 40, again = drawn === `${canvas.clientWidth}x${canvas.clientHeight}`;
+    if (again) { g.enable(g.SCISSOR_TEST); g.scissor(Math.floor((b.left - c.left - pad) * d), Math.floor(canvas.height - (b.bottom - c.top + pad) * d), Math.ceil((b.width + pad * 2) * d), Math.ceil((b.height + pad * 2) * d)); }
+    lens.draw(); g.disable(g.SCISSOR_TEST); drawn = `${canvas.clientWidth}x${canvas.clientHeight}`; slot.dataset.glass = '';
+    // The mark turns dark on a bright place and stays white elsewhere; a few times a second at most, and only when plainly so.
+    if (performance.now() - inked < 260) return;
+    inked = performance.now();
+    const l = lens.lightAt(b.left - c.left + b.width / 2, b.top - c.top + b.height / 2), k = lens.light ? l * .8 + .2 : l * .93 + .07;
+    dark = dark ? k > .46 : k > .56;
+    slot.style.setProperty('--ink-on', dark ? '#161614' : '#fff');
+  };
+  // Over the work as it plays: its own canvas or film, handed out by the glass's eye inside its frame (src/play/glass.client.js),
+  // is laid over the cover where the glass stands.
+  const live = document.createElement('canvas');
+  let work: HTMLIFrameElement | null = null, seen = true, n = 0, cover: HTMLImageElement | null = null;
+  // Below 45 frames a second while bending a moving work, the plain glass it is, for as long as this card stands.
+  let slow = false, count = 0, since = 0, meter = 0;
+  const measure = (t: number): void => {
+    if (slot.dataset.glassLive === undefined) { meter = 0; return; }
+    if (!since) { since = t; count = 0; } else count++;
+    if (t - since >= 2000) { if (count * 1000 / (t - since) < 45) { slow = true; meter = 0; return ask(); } since = t; count = 0; }
+    meter = requestAnimationFrame(measure);
+  };
+  const ask = (): void => {
+    const f = slot.querySelector<HTMLIFrameElement>('.card-live[data-drawn]'), on = f && seen && !slow && !document.hidden ? f : null;
+    if (work && work !== on) work.contentWindow?.postMessage({ tiffin: 'glass', at: null }, '*');
+    if (work !== on) { delete slot.dataset.glassLive; if (lens && cover) { lens.picture(cover); draw(); } }
+    work = on;
+    if (!on) return;
+    const r = on.getBoundingClientRect(), b = button.getBoundingClientRect(), s = r.width / on.offsetWidth || 1, out = 24;
+    on.contentWindow?.postMessage({ tiffin: 'glass', at: [(b.left - r.left - out) / s, (b.top - r.top - out) / s, (b.width + out * 2) / s, (b.height + out * 2) / s] }, '*');
+  };
+  const heard = (e: MessageEvent): void => {
+    const m = e.data as { tiffin?: unknown; at?: unknown; bitmap?: unknown } | null;
+    if (!work || e.source !== work.contentWindow || m?.tiffin !== 'glassed' || !(m.bitmap instanceof ImageBitmap)) return;
+    const bit = m.bitmap, at = m.at as number[];
+    if (lens?.img && cover && Array.isArray(at) && at.length === 4 && at.every(Number.isFinite) && bit.width <= 4096 && bit.height <= 4096) {
+      const c = canvas.isConnected ? slot.getBoundingClientRect() : null, r = work.getBoundingClientRect(), s = r.width / work.offsetWidth || 1;
+      if (c?.width) {
+        const g = live.getContext('2d')!;
+        if (live.width !== Math.round(c.width) || live.height !== Math.round(c.height) || slot.dataset.glassLive === undefined) {
+          live.width = Math.round(c.width); live.height = Math.round(c.height);
+          const k = Math.max(live.width / cover.width, live.height / cover.height);
+          g.drawImage(cover, (live.width - cover.width * k) / 2, (live.height - cover.height * k) / 2, cover.width * k, cover.height * k); n = 0;
+        }
+        g.drawImage(bit, r.left - c.left + at[0]! * s, r.top - c.top + at[1]! * s, at[2]! * s, at[3]! * s);
+        // The soft copies cost more than the sharp one: they follow a few times a second.
+        if (n++ % 8 === 0) { delete (live as any).soft3; delete (live as any).soft8; lens.picture(live); } else lens.load(0, live);
+        slot.dataset.glassLive = ''; draw();
+        if (!meter) { since = 0; meter = requestAnimationFrame(measure); }
+      }
+    }
+    bit.close();
   };
   const load = (): void => {
     const next = /url\("?(.*?)"?\)/.exec(getComputedStyle(card).backgroundImage)?.[1] ?? '';
@@ -26,7 +76,7 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
       try {
         if (!canvas.isConnected) button.before(canvas);
         lens ??= new Lens(canvas); if (!lens.g) return canvas.remove();
-        lens.picture(img); draw();
+        cover = img; lens.picture(img); draw(); ask();
       } catch { canvas.remove(); delete slot.dataset.glass; }
     };
     img.src = url;
@@ -34,9 +84,12 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   // While a finger holds Play it is drawn out of shape: the glass goes with it until it has settled.
   const follow = (): void => { cancelAnimationFrame(frame); let n = 0; const step = (): void => { draw(); if (++n < 60) frame = requestAnimationFrame(step); }; frame = requestAnimationFrame(step); };
   const marks = new MutationObserver(load); marks.observe(card, { attributes: true, attributeFilter: ['style'] });
-  const size = new ResizeObserver(draw); size.observe(slot);
+  const size = new ResizeObserver(() => { draw(); ask(); }); size.observe(slot);
+  const works = new MutationObserver(ask); works.observe(slot, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-drawn'] });
+  const sight = new IntersectionObserver(([x]) => { seen = x!.isIntersecting; ask(); }); sight.observe(slot);
+  addEventListener('message', heard); document.addEventListener('visibilitychange', ask);
   const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
   events.forEach((e) => button.addEventListener(e, follow));
   load();
-  return () => { gone = true; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
+  return () => { gone = true; cancelAnimationFrame(meter); work?.contentWindow?.postMessage({ tiffin: 'glass', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
 }
