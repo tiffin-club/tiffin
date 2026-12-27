@@ -33,7 +33,7 @@ const gatheredAt = (page: string): string => wordsAt(page) + 'words.json';
 export const tongueAt = (page: string, to: Tongue): string => `${wordsAt(page)}${to}.json`;
 
 /** What a work says, read once a version. `heard`: it was played too. */
-interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[] }
+interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[]; nums: Record<string, string[]> }
 /** One tongue of a work: each string by its key, '' where it stands as it is. */
 export interface Dictionary { engine: string; words: Record<string, string> }
 /** What the row says there is in a tongue: how many strings, and the work's own name and line. */
@@ -74,7 +74,7 @@ async function read(env: WordsEnv, page: Page): Promise<{ g: Gathered; play: () 
   const of = (heard: string[] | null): Gathered => {
     const said = [...named, ...shown, ...linesOf(heard ?? [], [...named, ...shown, ...carried], LINE)];
     // A page that writes itself says little in its html: its scripts tell its tongue until it is played.
-    return { version: page.version, engine: ENGINE, heard: heard !== null, speech: speechOf(heard || said.join('').length > SAYS ? said : [...said, ...carried], lang), keys: keysOf(said, carried) };
+    return { version: page.version, engine: ENGINE, heard: heard !== null, speech: speechOf(heard || said.join('').length > SAYS ? said : [...said, ...carried], lang), ...keysOf(said, carried) };
   };
   return { g: of(null), play: async () => { const heard = await hear(env, withInitialData(html, data), files); return heard && of(heard); } };
 }
@@ -93,9 +93,9 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const ask of asks) {
-    const a = await translate(env, { title: page.title, to, words: ask }, get), left = ask.filter((k) => !a.said.has(k));
+    const a = await translate(env, { title: page.title, to, words: ask, nums: g.nums }, get), left = ask.filter((k) => !a.said.has(k));
     // What did not come back is asked for once more, and then stands as it is.
-    const b = left.length ? await translate(env, { title: page.title, to, words: left }, get) : null;
+    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums }, get) : null;
     for (const k of ask) words[k] = a.said.get(k) ?? b?.said.get(k) ?? '';
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });

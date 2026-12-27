@@ -86,15 +86,18 @@ export function linesOf(heard: readonly string[], known: readonly string[], line
 
 /** The most strings and letters of one work that are translated: what it shows goes before what it only carries. */
 export const MOST_STRINGS = 1500, MOST_LETTERS = 24_000;
-/** Each string once by its key, those that come first kept first. */
-export function keysOf(...lists: readonly (readonly string[])[]): string[] {
-  const out = new Set<string>();
+/** Each string once by its key, those that come first kept first; and the numbers it was first seen with, where a template's 0 is none. */
+export function keysOf(...lists: readonly (readonly string[])[]): { keys: string[]; nums: Record<string, string[]> } {
+  const out = new Set<string>(), nums: Record<string, string[]> = {};
   let letters = 0;
   for (const s of lists.flat()) {
-    const key = keyOf(s)?.key;
-    if (!key || out.has(key)) continue;
-    if (out.size >= MOST_STRINGS || (letters += key.length) > MOST_LETTERS) break;
-    out.add(key);
+    const k = keyOf(s);
+    if (!k) continue;
+    if (!out.has(k.key)) {
+      if (out.size >= MOST_STRINGS || (letters += k.key.length) > MOST_LETTERS) break;
+      out.add(k.key);
+    }
+    if (!nums[k.key] && k.nums.some((n) => n !== '0')) nums[k.key] = k.nums;
   }
-  return [...out];
+  return { keys: [...out], nums };
 }
