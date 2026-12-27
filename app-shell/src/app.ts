@@ -10,6 +10,9 @@ import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
+import { isWords, makeWords, sendWords, wordsDue, type WordsMsg } from './tongue/keep.js';
+import type { EngineEnv } from './tongue/translate.js';
+import { isTongue } from './tongue/which.js';
 import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
@@ -72,10 +75,10 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the queues carry. */
-type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg;
+type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg | WordsMsg;
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv { /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv { /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -192,6 +195,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
       // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'lounge-due', () => goDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'lounge_by_itself', pages: d.length })); }));
+      // The Lounge's works whose words are not translated as they stand now (src/tongue/keep.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'words-due', () => wordsDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'words_due', pages: d.length })); }));
       // The lines a page's changes were told in, past their keeping (src/page/changes.ts); its versions all stay (src/page/versions.ts).
       if (db) ctx.waitUntil(once(db, 'changes', () => purgeChanges(db)));
       // A page 30 days in the Trash is erased (src/page/trash.ts).
@@ -232,11 +237,15 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
             const went = await checkPage(env, page);
             // The box did not answer: back when the row says. A wait for the next day is the clock's.
             if (went.state === 'waiting' && went.next - Date.now() < 3600_000) again = Math.max(1, Math.ceil((went.next - Date.now()) / 1000));
+            // In the Lounge now, or changed there: its words are translated (src/tongue/keep.ts), which leaves any other page alone.
+            if (went.state === 'passed') await sendWords(env, page);
           });
           continue;
         }
         // A work whose ten minutes are over goes to the Lounge (src/page/byitself.ts); its row is the truth, and the clock reads it too.
-        if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); }); continue; }
+        if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); await sendWords(env, page); }); continue; }
+        // A work's words, put into the tongues of those who open it; its row is the truth, and the clock reads the Lounge too.
+        if (isWords(m.body)) { const { words: page, to } = m.body; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { words: page }, async () => { await makeWords(env, page, isTongue(to) ? to : undefined); }); continue; }
         if (isView(m.body)) { m.ack(); continue; } // no database here
         if (more.run) { await more.run(env, m as Message<RunMsg>); continue; }
         // A run asked for where nothing makes them.

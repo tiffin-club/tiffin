@@ -24,7 +24,7 @@ const QUOTED = /"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'/y, OPENS = /(?
  * lies between two strings is never taken for one: in a script packed on one line that was most of its code. A template is one string,
  * with a gap where a value goes, and the strings inside that value are read too.
  */
-function strings(js: string): { said: { s: string; at: number }[]; notes: string[] } {
+export function strings(js: string, gap = ' '): { said: { s: string; at: number }[]; notes: string[] } {
   const said: { s: string; at: number }[] = [], notes: string[] = [], open: { s: string; at: number; depth: number }[] = [];
   const stop = /["'`/{}]/g, rest = /`|\$\{|\\[\s\S]/g;
   let i = 0;
@@ -37,7 +37,7 @@ function strings(js: string): { said: { s: string; at: number }[]; notes: string
       if (!m) { open.pop(); i = js.length; return; }
       t.s += js.slice(i, m.index); i = m.index + m[0].length;
       if (m[0] === '`') { open.pop(); said.push({ s: t.s, at: t.at }); return; }
-      if (m[0] === '${') { t.s += ' '; t.depth = 0; return; }
+      if (m[0] === '${') { t.s += gap; t.depth = 0; return; }
       t.s += m[0];
     }
   };
