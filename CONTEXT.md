@@ -463,15 +463,18 @@ it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
 **Show everyone**:
-The owner's yes to a change an app of theirs sent to a page others can reach (src/page/confirm.ts), and the word on tiffin's card in
-a chat for it (it reads **Show everyone** since 2026-12-27; the app's own rail still says Keep): until it they alone see the
-change, where they watch; by its link, in the Lounge, in a chat and in a spin-off the page is as it was, and so are its title and
-its picture. It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given beside the
-page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it was and back, **Undo** lets
-the change go, and it can be brought back until another comes. A change made upon one not shown yet waits with it. Shown, it takes
-the page's place under the same link once its check has passed, as one more version. What goes up at once: a page nobody else
-can reach, what the person changes themselves, an earlier version brought back, and what an app they let keep the page up was
-woken to do. Not the `keep` an upload names for its data, which is how a page is kept up.
+The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
+tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it reads **Show everyone**
+since 2026-12-27): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
+the page is as it was, and so are its title and its picture. Since 2026-12-28 a change lands by itself once its check has passed, as
+a work goes to the Lounge by itself (opt-out): it waits for Show everyone only where the change brings something of somebody's own
+the work did not have before (said in `personal`, or read by tiffin; src/page/byitself.ts bringsOwn) or where the person asked to
+see it first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
+beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
+was and back, **Undo** lets the change go, and it can be brought back until another comes. A change made upon one not shown yet
+waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
+once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and any change an app
+sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
 _Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Show everyone)
 
 **To the Lounge**:

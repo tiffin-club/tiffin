@@ -57,9 +57,10 @@ describe('update_page changes a page under the same id and link', () => {
     expect(r.isError).toBeFalsy();
     expect(idOf(r)).toBe(id);
     expect(linkOf(r)).toBe(link);
-    // The person says whether it goes up; until then the page is as it was (src/page/confirm.ts).
-    expect(said(r)).toMatch(/they alone see it until they press Show everyone/);
-    expect(dec(w.kept.get(`pages/${id}/index.html`))).not.toContain('second');
+    // A change to a page others can reach lands by itself once it passes (2026-12-28, opt-out); no press to approve it.
+    expect(said(r)).toMatch(/is changed under the same link/);
+    expect(said(r)).not.toMatch(/Show everyone/);
+    expect(dec(w.kept.get(`pages/${id}/index.html`))).toContain('second');
     await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
     expect(dec(w.kept.get(`pages/${id}/index.html`))).toContain('second');

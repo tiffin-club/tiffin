@@ -71,7 +71,7 @@ describe('the foot of a page in a chat', () => {
   });
   it('shows a change that waits for their word with the page as it was, which plays beside it', async () => {
     const w = await world(), id = await w.shared('Paper boats');
-    await w.change(id, 'Boats at night', 'It is night');
+    await w.change(id, 'Boats at night', 'It is night', 'Claude', { hold: true });
     const now = await w.card(id);
     expect(now.foot).toMatchObject({ is: 'held', text: 'It is night', by: { name: 'Claude' }, change: expect.stringMatching(/^[a-f0-9]{20}$/), before: { at: 1, by: { name: 'Claude' }, picture: expect.stringMatching(new RegExp(`^${ORIGIN}/mcp/picture/${id}/1/[A-Za-z0-9_-]{22}$`)) } });
     expect(now.html).toContain('Boats at night');
@@ -95,7 +95,7 @@ describe('the foot of a page in a chat', () => {
     const w = await world(), id = await w.shared('Paper boats'), { press } = await w.card(id);
     await w.ai('page_action', { page: id, ask: 'Make it night', to: 'Aside', press });
     const ask = (await w.db.prepare('SELECT id FROM asks').first<{ id: string }>())!.id;
-    await w.ai('take_ask', { id: ask }, 'Aside'); await w.change(id, 'Boats at night', 'It is night', 'Aside', { ask });
+    await w.ai('take_ask', { id: ask }, 'Aside'); await w.change(id, 'Boats at night', 'It is night', 'Aside', { ask, hold: true });
     const came = (await w.card(id)).foot!;
     expect(came).toMatchObject({ is: 'done', text: 'It is night', by: { name: 'Aside' }, change: expect.stringMatching(/^[a-f0-9]{20}$/) });
     const kept = (await w.ai('page_action', { page: id, keep: came.change, press })).structuredContent!.foot!;
@@ -129,7 +129,7 @@ describe('what an AI noticed', () => {
 describe('what is pressed there', () => {
   it('is the person’s own: an AI that calls the card’s tool without what the card was given keeps, undoes and asks nothing', async () => {
     const w = await world(), id = await w.shared('Paper boats');
-    await w.change(id, 'Boats at night', 'It is night');
+    await w.change(id, 'Boats at night', 'It is night', 'Claude', { hold: true });
     const { foot, press } = await w.card(id), change = foot!.change!, stands = async (): Promise<number> => (await w.db.prepare('SELECT yours FROM page_checks WHERE page_id = ?').bind(id).first<{ yours: number }>())!.yours;
     const theirs = (await w.card(id, {}, 'ChatGPT')).press;
     for (const k of [undefined, '', 'yes', press!.slice(0, -1) + (press!.endsWith('A') ? 'B' : 'A'), theirs]) for (const what of [{ keep: change }, { undo: change }, { ask: 'Warmer', to: 'ChatGPT' }])
@@ -142,7 +142,7 @@ describe('what is pressed there', () => {
   });
   it('keeps the change on the card and no other, and undoes to the one before', async () => {
     const w = await world(), id = await w.shared('Paper boats');
-    await w.change(id, 'Boats at night', 'It is night');
+    await w.change(id, 'Boats at night', 'It is night', 'Claude', { hold: true });
     const one = await w.card(id);
     await w.change(id, 'Boats in snow', 'Snow too');
     const press = one.press;

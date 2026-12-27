@@ -71,7 +71,8 @@ describe('said to a page of their own', () => {
     expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ state: 'taken', app: 'Claude', model: 'claude-opus-5-6', thinking: 'medium' });
     const up = await w.ana.ai('update_page', { id, ask: said.id, html: floorPage('<p>dusk</p>'), change_description: 'The sea at dusk' });
     expect(up.isError).toBeFalsy();
-    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', model: 'claude-opus-5-6', made: { page: id, version: null, before: 1, check: 'yours' }, said: 'The sea at dusk' }]);
+    // A change that brings nothing of somebody's own lands by itself (2026-12-28): the ask is done at once, no keep to wait for.
+    expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', app: 'Claude', model: 'claude-opus-5-6', made: { page: id, version: 2, before: 1 }, said: 'The sea at dusk' }]);
     await pressKeep(w.env, id);
     expect((await w.on(w.ana, id)).mine).toMatchObject([{ state: 'done', made: { page: id, version: 2, before: 1 } }]);
     expect(text(await w.ana.ai('take_ask', { id: said.id }))).toContain('That ask is over');
@@ -85,10 +86,11 @@ describe('said to a page of their own', () => {
     expect(text(taken)).toContain(`${id}@1: start from that one`); expect(text(taken)).toContain(`update_page, id ${id}, ask ${first.id} and edits`);
     expect(text(await w.ana.ai('get_page_source', { id: `${id}@1` }))).toContain('<p>Paper boats</p>');
     // What changes of it, sent alone, goes into that one too.
-    expect(text(await w.ana.ai('update_page', { id, ask: first.id, change_description: 'More', edits: [{ find: '<p>Paper boats</p>', put: '<p>More boats</p>' }] }))).toContain('has your change');
+    expect(text(await w.ana.ai('update_page', { id, ask: first.id, change_description: 'More', edits: [{ find: '<p>Paper boats</p>', put: '<p>More boats</p>' }] }))).toMatch(/is changed under the same link/);
     expect(text(await w.ana.ai('get_page_source', { id, find: ['boats</p>'] }))).toContain('<p>More boats</p>');
-    // The one everyone has, one that is not there, and no number at all: the page as it is, and nothing said of versions.
-    for (const from of [2, 9, '1', null]) { const a = await over(from); expect(a.from).toBeUndefined(); expect(text(await w.ana.ai('take_ask', { id: a.id }))).not.toContain('start from that one'); }
+    // The one everyone has (the version it is now), one that is not there, and no number at all: the page as it is, and nothing said of versions.
+    const latest = (w.raw.prepare('SELECT MAX(version) AS v FROM page_versions WHERE page_id = ?').get(id) as { v: number }).v;
+    for (const from of [latest, 9, '1', null]) { const a = await over(from); expect(a.from).toBeUndefined(); expect(text(await w.ana.ai('take_ask', { id: a.id }))).not.toContain('start from that one'); }
   });
   it('said to someone else’s work, never names a version of it: what it was before is its maker’s', async () => {
     const w = await world(), [id, pub] = await w.open('Harbour');
@@ -121,9 +123,9 @@ describe('said to a page of their own', () => {
     expect(told.isError).toBe(true); expect(text(told)).toContain('the page moved on since you took this ask ("Warmer")');
     expect((await w.on(w.ana, id)).mine.map((x) => x.state).sort()).toEqual(['done', 'taken']);
     expect((await w.ana.ai('update_page', { ...late, html: floorPage('<p>warm and slow</p>') }, 'ChatGPT')).isError).toBeFalsy();
-    // The first goes up with the second, which was made upon it: one version, and what each ask came to.
+    // Each is its own version, in the order they landed: the first went up before the second was read again.
     await pressKeep(w.env, id);
-    expect((await w.on(w.ana, id)).mine.map((x) => x.made?.version)).toEqual([2, 2]);
+    expect((await w.on(w.ana, id)).mine.map((x) => x.made?.version).sort()).toEqual([2, 3]);
   });
 });
 

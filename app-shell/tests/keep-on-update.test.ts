@@ -26,7 +26,7 @@ describe('a page changed to keep up from an API', () => {
     const kept = new Map<string, Response>(), cache = { match: async (k: string) => kept.get(k)?.clone(), put: async (k: string, r: Response) => { kept.set(k, r.clone()); }, delete: async (k: string) => kept.delete(k) } as unknown as Cache;
     const look = async () => (await live({ DB: w.db }, new Request(`https://staging.tiffin.club/api/pages/${p.id}/live`), p.id, { cache })).json();
     expect(await look()).toMatchObject({ every: 600, set: { now: { price: 1 } } });
-    const r = await update(w, p.id, { keep: keep(B, { every: 900 }) });
+    const r = await update(w, p.id, { keep: keep(B, { every: 900 }), hold: true });
     expect(r.error).toBe(false);
     expect(r.text).toContain('\nkeep: as you set it, once the change is up');
     // The page others have goes on from the pipe it has, until its owner keeps the change.
