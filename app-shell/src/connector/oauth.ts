@@ -4,6 +4,7 @@ import { hold, take } from '../account/held.js';
 import { connectedPage, consentPage, signInPage } from './consent.js';
 import { audit } from '../admin/audit.js';
 import { keepStep } from './doctor.js';
+import { answered, DEVICE_GRANT } from './knock.js';
 import { datasetsOn } from '../page/datasets.js';
 import { byItselfOn } from '../page/byitself.js';
 import type { MoreTools } from './more.js';
@@ -64,8 +65,8 @@ export function metadata(env: ConnectorEnv): { resource: Record<string, unknown>
   return {
     resource: { resource: o + '/mcp', authorization_servers: [o], scopes_supported: scopes, bearer_methods_supported: ['header'] },
     server: {
-      issuer: o, authorization_endpoint: o + '/oauth/authorize', token_endpoint: o + '/oauth/token', registration_endpoint: o + '/oauth/register',
-      response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
+      issuer: o, authorization_endpoint: o + '/oauth/authorize', token_endpoint: o + '/oauth/token', registration_endpoint: o + '/oauth/register', device_authorization_endpoint: o + '/oauth/device',
+      response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token', DEVICE_GRANT], code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'], scopes_supported: scopes,
     },
   };
@@ -139,18 +140,22 @@ export async function authorize(request: Request, env: ConnectorEnv): Promise<Re
   if (!ask) return fail('invalid_request');
   await hold(db, 'oreq:' + askId, ask, ASK_S);
   const person = await personOf(request, db);
-  if (!person) {
-    // Signed out: on to Google, then back to this request (held for this device). Tapping Connect in the app was the asking
-    // (owner 2026-12-25); tiffin's own page stands only where Google did not finish, so it never sends anyone round in a ring.
-    const { device, set } = deviceCookie(request);
-    await hold(db, 'then:' + device, '/oauth/authorize?ask=' + askId, ASK_S);
-    const failed = q.get('auth_error');
-    if (failed) return signInPage(set, undefined, undefined, failed);
-    const on = to('/auth/google/start');
-    for (const c of set) on.headers.append('set-cookie', c);
-    return on;
-  }
+  if (!person) return signInFirst(request, db, '/oauth/authorize?ask=' + askId);
   return consent(env, askId, ask, person);
+}
+
+/**
+ * Signed out: on to Google, then back to `then` (held for this device). Tapping Connect in the app was the asking (owner
+ * 2026-12-25); tiffin's own page stands only where Google did not finish, so it never sends anyone round in a ring.
+ */
+export async function signInFirst(request: Request, db: D1Database, then: string): Promise<Response> {
+  const { device, set } = deviceCookie(request);
+  await hold(db, 'then:' + device, then, ASK_S);
+  const failed = new URL(request.url).searchParams.get('auth_error');
+  if (failed) return signInPage(set, undefined, undefined, failed);
+  const on = to('/auth/google/start');
+  for (const c of set) on.headers.append('set-cookie', c);
+  return on;
 }
 
 /** The consent screen for a held request, its form good once and for this person alone. */
@@ -205,6 +210,7 @@ export async function token(request: Request, db: D1Database, now = Date.now(), 
     if (!c || c.app !== get('client_id') || c.redirect !== get('redirect_uri') || (await challengeOf(get('code_verifier'))) !== c.challenge) return fail('invalid_grant');
     return json(await grant(db, c.app, c.person, 'f_' + randomId(16), now, audience, (c.scopes ?? BEFORE).join(' '), 'allowed'));
   }
+  if (get('grant_type') === DEVICE_GRANT) return answered(db, get('device_code'), audience, audience ?? new URL(request.url).origin, now);
   if (get('grant_type') === 'refresh_token') return rotate(db, get('refresh_token'), get('client_id'), now, audience);
   return fail('unsupported_grant_type');
 }

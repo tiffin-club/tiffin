@@ -12,6 +12,7 @@ import { SKILL_PATH } from './skill.js';
 import { team } from './team.js';
 import { waitFor } from './wait.js';
 import { makePair, takePair, waits } from './pair.js';
+import { door, KNOCK, knock } from './knock.js';
 import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
 
 /*
@@ -71,6 +72,9 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   // A version's picture, for the line of a page in its maker's own chat.
   const shot = path.match(/^\/mcp\/picture\/(pg_[a-z0-9]{12,32})\/(\d{1,9})\/([A-Za-z0-9_-]{22})$/);
   if (shot && request.method === 'GET') return (env.DB && env.R2 ? await versionPicture({ DB: env.DB, R2: env.R2, VAULT_SECRET: env.VAULT_SECRET }, shot[1]!, Number(shot[2]), shot[3]!, placeOf(env)) : null) ?? new Response('Not found', { status: 404 });
+  // An agent that came first, on its person's own screen (src/connector/knock.ts).
+  const asks = path.match(KNOCK);
+  if (asks && env.DB && (request.method === 'GET' || request.method === 'POST')) return door(request, env, asks[1]!);
   if (path === '/mcp/doctor' && env.DB) return doctor(request, { DB: env.DB, APP_ORIGIN: env.APP_ORIGIN }, await listStamp(env));
   const ours = path === '/mcp' || path === SKILL_PATH || path.startsWith('/oauth/') || /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?$/.test(path);
   if (!ours) return null;
@@ -81,10 +85,10 @@ export async function connector(request: Request, env: McpEnv & { RUNS?: unknown
   if (path.startsWith('/.well-known/oauth-authorization-server')) return withCors(Response.json(meta.server));
   // Held by what it guesses wrong, never by how many come (src/connector/pair.ts).
   if (path === '/oauth/pair' && request.method === 'POST') return withCors(await takePair(request, env.DB, env.APP_ORIGIN ?? null, at));
-  if (path === '/oauth/register' && request.method === 'POST') {
+  if ((path === '/oauth/register' || path === '/oauth/device') && request.method === 'POST') {
     // Open to anyone, and each one is a row kept: held by address.
     if (env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return withCors(Response.json({ error: 'temporarily_unavailable' }, { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } }));
-    return withCors(await register(request, env.DB));
+    return withCors(path === '/oauth/device' ? await knock(request, env.DB, at) : await register(request, env.DB));
   }
   if (path === '/oauth/authorize' && (request.method === 'GET' || request.method === 'POST')) return authorize(request, env);
   if (path === '/oauth/token' && request.method === 'POST') return withCors(await token(request, env.DB, Date.now(), env.APP_ORIGIN ?? null));
