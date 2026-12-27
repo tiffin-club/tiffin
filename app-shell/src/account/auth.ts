@@ -136,13 +136,16 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
 
   if (path === '/api/me' && request.method === 'GET') {
     const person = await personOf(request, db);
+    const more = person && await db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>();
     const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
         // How their pages turn (profile.ts /api/turn); null: never chosen on the account.
-        turn: (await db.prepare('SELECT turn FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null }>())?.turn ?? null },
+        turn: more?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
+      // A new account brings an agent before it goes on (owner 2026-12-27, web/src/OneAgent.tsx); the test sign-in's does not.
+      ...(more && more.agent_at === null && !person!.email.endsWith('@' + TEST_DOMAIN) ? { needsAgent: true } : {}),
       // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
       // Whether this person's works stay in Mine; there only where works go to the Lounge by themselves (src/page/byitself.ts).

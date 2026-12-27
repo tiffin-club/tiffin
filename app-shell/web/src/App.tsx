@@ -79,6 +79,8 @@ import { Strip, type Shelf as Bay } from './Strip.js';
 import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
 import { Player, playerUp } from './Player.js';
+import { OneAgent } from './OneAgent.js';
+import { bringsOne } from './one-agent.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
 import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
@@ -655,6 +657,9 @@ export function App(): JSX.Element {
   useEffect(() => { setAround((a) => (focus && (lining.length || a === 'called') ? 'called' : focus && !came.current ? 'told' : null)); return () => { if (focus) came.current = false; }; }, [focus]);
   // Turned on from the work the link brought, the marks come as for anyone.
   useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);
+  /** Looking at the work their link named, until they leave it (one-agent.ts). */
+  const [guest, setGuest] = useState(sharedPage !== null), stood = useRef(false);
+  useEffect(() => { if (focus && page?.id === sharedPage) stood.current = true; else if (focus ? page : stood.current) setGuest(false); }, [focus, page?.id]);
   // Gone on to another tiffin, its name is told; a work called back stays so, and so does the next one turned to.
   useEffect(() => { if (focus && !came.current) setAround((a) => a ?? 'told'); }, [page?.tr]);
   // The link's front is the lid of its box: it lifts off once the work under it has drawn (index.html #opening.lid).
@@ -1235,6 +1240,9 @@ export function App(): JSX.Element {
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
+  // A new account's first agent (one-agent.ts): alone on the screen, with nothing playing under it.
+  if (me?.person && bringsOne({ needsAgent: me.needsAgent, guest, curtain, profile: Boolean(profile) })) return <OneAgent onPerson={() => setProfile(true)} onIn={(m) => { setMe(m); notify({ title: 'Connected' }); }}
+    face={me.person.picture ? <img className="face-me" src={me.person.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true">{me.person.name.slice(0, 1)}</span>} />;
   return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">

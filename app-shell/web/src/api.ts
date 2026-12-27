@@ -42,6 +42,7 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
 export interface Me {
   /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean;
   person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
+  /** A new account with no agent yet: it brings one before it goes on (OneAgent.tsx). */ needsAgent?: boolean;
   joining: { name: string; email: string } | null;
   age: 'ok' | 'no' | null;
   google: boolean;

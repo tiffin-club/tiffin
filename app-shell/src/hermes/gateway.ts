@@ -2,6 +2,7 @@ import qrcode from 'qrcode-generator';
 import { personOf } from '../account/auth.js';
 import { randomId } from '../account/google.js';
 import { drop, held, hold, take } from '../account/held.js';
+import { agentIn } from '../connector/oauth.js';
 import { publishPage, restoreData, revertPage, rowOf, updatePage, type Row } from '../page/bundle.js';
 import { changesOf } from '../page/changes.js';
 import { sourceOf } from '../page/source.js';
@@ -271,6 +272,7 @@ export async function gateway(request: Request, env: GatewayEnv): Promise<Respon
       db.prepare('DELETE FROM hermes_seats WHERE person_id = ? AND name = ?').bind(got.person, got.name),
       ...others.slice(SEATS_MAX - 1).map((s) => db.prepare('DELETE FROM hermes_seats WHERE hash = ?').bind(s.hash)),
       db.prepare('INSERT INTO hermes_seats (hash, person_id, name, made_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), got.person, got.name, now),
+      agentIn(db, got.person, now),
     ]);
     return json({ token, name: got.name, tiffin: TIFFIN, origin }, 200, CORS);
   }
