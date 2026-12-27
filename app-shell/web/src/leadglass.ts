@@ -27,36 +27,40 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const live = document.createElement('canvas');
   let work: HTMLIFrameElement | null = null, seen = true, n = 0, cover: HTMLImageElement | null = null;
   // Below 45 frames a second while bending a moving work, the plain glass it is, for as long as this card stands.
-  let slow = false, count = 0, since = 0, meter = 0;
+  let slow = false, count = 0, since = 0, meter = 0, windows = 0, under = 0;
   const measure = (t: number): void => {
     if (slot.dataset.glassLive === undefined) { meter = 0; return; }
     if (!since) { since = t; count = 0; } else count++;
-    if (t - since >= 2000) { if (count * 1000 / (t - since) < 45) { slow = true; meter = 0; return ask(); } since = t; count = 0; }
+    // The first stretch is the app and the work loading; after it, two slow ones in a row.
+    if (t - since >= 2000) {
+      if (windows++ > 0) { if (count * 1000 / (t - since) >= 45) under = 0; else if (++under >= 2) { slow = true; meter = 0; return ask(); } }
+      since = t; count = 0;
+    }
     meter = requestAnimationFrame(measure);
   };
   const ask = (): void => {
     const f = slot.querySelector<HTMLIFrameElement>('.card-live[data-drawn]'), on = f && seen && !slow && !document.hidden ? f : null;
-    if (work && work !== on) work.contentWindow?.postMessage({ tiffin: 'glass', at: null }, '*');
+    if (work && work !== on) work.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*');
     if (work !== on) { delete slot.dataset.glassLive; if (lens && cover) { lens.picture(cover); draw(); } }
     work = on;
     if (!on) return;
     const r = on.getBoundingClientRect(), b = button.getBoundingClientRect(), s = r.width / on.offsetWidth || 1, out = 24;
-    on.contentWindow?.postMessage({ tiffin: 'glass', at: [(b.left - r.left - out) / s, (b.top - r.top - out) / s, (b.width + out * 2) / s, (b.height + out * 2) / s] }, '*');
+    on.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: [[(b.left - r.left - out) / s, (b.top - r.top - out) / s, (b.width + out * 2) / s, (b.height + out * 2) / s]] }, '*');
   };
   const heard = (e: MessageEvent): void => {
-    const m = e.data as { tiffin?: unknown; at?: unknown; bitmap?: unknown } | null;
-    if (!work || e.source !== work.contentWindow || m?.tiffin !== 'glassed' || !(m.bitmap instanceof ImageBitmap)) return;
+    const m = e.data as { tiffin?: unknown; id?: unknown; at?: unknown; bitmap?: unknown } | null;
+    if (!work || e.source !== work.contentWindow || m?.tiffin !== 'glassed' || m.id !== 'lead' || !(m.bitmap instanceof ImageBitmap)) return;
     const bit = m.bitmap, at = m.at as number[];
     if (lens?.img && cover && Array.isArray(at) && at.length === 4 && at.every(Number.isFinite) && bit.width <= 4096 && bit.height <= 4096) {
       const c = canvas.isConnected ? slot.getBoundingClientRect() : null, r = work.getBoundingClientRect(), s = r.width / work.offsetWidth || 1;
       if (c?.width) {
         const g = live.getContext('2d')!;
+        const under = (): void => { const k = Math.max(live.width / cover!.width, live.height / cover!.height); g.drawImage(cover!, (live.width - cover!.width * k) / 2, (live.height - cover!.height * k) / 2, cover!.width * k, cover!.height * k); };
         if (live.width !== Math.round(c.width) || live.height !== Math.round(c.height) || slot.dataset.glassLive === undefined) {
-          live.width = Math.round(c.width); live.height = Math.round(c.height);
-          const k = Math.max(live.width / cover.width, live.height / cover.height);
-          g.drawImage(cover, (live.width - cover.width * k) / 2, (live.height - cover.height * k) / 2, cover.width * k, cover.height * k); n = 0;
+          live.width = Math.round(c.width); live.height = Math.round(c.height); under(); n = 0;
         }
-        g.drawImage(bit, r.left - c.left + at[0]! * s, r.top - c.top + at[1]! * s, at[2]! * s, at[3]! * s);
+        const x = r.left - c.left + at[0]! * s, y = r.top - c.top + at[1]! * s, w = at[2]! * s, h = at[3]! * s;
+        g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.clearRect(x, y, w, h); under(); g.drawImage(bit, x, y, w, h); g.restore();
         // The soft copies cost more than the sharp one: they follow a few times a second.
         if (n++ % 8 === 0) { delete (live as any).soft3; delete (live as any).soft8; lens.picture(live); } else lens.load(0, live);
         slot.dataset.glassLive = ''; draw();
@@ -91,5 +95,5 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
   events.forEach((e) => button.addEventListener(e, follow));
   load();
-  return () => { gone = true; cancelAnimationFrame(meter); work?.contentWindow?.postMessage({ tiffin: 'glass', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
+  return () => { gone = true; cancelAnimationFrame(meter); work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
 }

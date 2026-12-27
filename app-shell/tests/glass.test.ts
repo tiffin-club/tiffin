@@ -18,7 +18,11 @@ describe('the bending glass', () => {
     const ts = read('../web/src/leadglass.ts');
     expect(ts).toContain("on = f && seen && !slow && !document.hidden ? f : null;");
     expect(ts).toContain('e.source !== work.contentWindow');
-    expect(ts).toContain('< 45');
+    expect(ts).toContain('>= 45');
+    // One slow stretch while the app and the work are still loading is not a slow device.
+    expect(ts).toContain('windows++ > 0'); expect(ts).toContain('++under >= 2');
+    // A see-through canvas leaves no trail: the cover is laid again under each piece.
+    expect(ts).toContain('g.clearRect(x, y, w, h)');
   });
   it('keeps the plain glass until a picture is drawn, and gives way to it again over a work that plays', () => {
     const css = read('../web/src/styles.css');
