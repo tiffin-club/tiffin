@@ -199,9 +199,11 @@ describe('a work that may hold something of somebody\'s own', () => {
     expect([isIn(w, a), w.text(`pages/${a}/index.html`)!.includes('010-2345')]).toEqual([true, false]);
     for (const x of [a, c, d]) await w.timed(() => pressKeep(w.env, x));
     await w.rest();
+    // A day's data with some in it is its maker's alone, and the work stays with the last day's (tests/day-kept.test.ts).
+    expect(w.text(`pages/${b}/data.json`)).toBe('{"tide":"high"}');
     // A take stands in the Lounge with its first page.
     await w.call('publish_page', { take_of: e, title: 'Five more', html: html('<p>Call me on 010-2345-6789</p>'), personal: [] }); await w.rest();
-    expect([a, b, c, d, e].map((x) => [state(w, x), isIn(w, x)])).toEqual([['asks', false], ['asks', false], ['asks', false], ['went', true], ['asks', false]]);
+    expect([a, b, c, d, e].map((x) => [state(w, x), isIn(w, x)])).toEqual([['asks', false], ['went', true], ['asks', false], ['went', true], ['asks', false]]);
     expect(w.raw.prepare('SELECT remix_ok AS ok FROM pages WHERE id = ?').get(a)).toEqual({ ok: 0 });
     // One its maker sent themselves is not read.
     await post(w, b, true);

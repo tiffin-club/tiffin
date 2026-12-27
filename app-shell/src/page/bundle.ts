@@ -2,8 +2,8 @@ import { featOf, featRead, type Feat } from './feat.js';
 import { audioAdvice } from '../make/audio.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
-import { dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
-import { asks as asksFor, begin, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
+import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
+import { asks as asksFor, begin, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
@@ -56,7 +56,7 @@ import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { dropTerms, keepTerms, termsOf } from './terms.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
-import { personalIn } from '../make/personal.js';
+import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
@@ -745,6 +745,7 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
 interface Change {
   title: string; subtitle: string | null; cover: string | null; color: string; by: string; message: string | null; coverGiven: boolean;
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
+  /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
   /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked;
 }
 interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean; /** What that one found. */ over?: Found | null }
@@ -753,11 +754,13 @@ const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.
 /** Puts a change in the page's place. */
 async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, c: Change, body: { html: string; sent: string; assets: readonly Asset[]; data: string | null }, j: Judged): ReturnType<typeof changed> {
   // Read before it takes the page's place: a work that went to the Lounge by itself is out before anyone could see it (byitself.ts).
-  const kinds = await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}`, html: body.html, data: body.data, files: body.assets, credit: creditOf(c.terms.provenance) }, saidOf(c.b.personal) ?? []);
+  const kinds = c.day ? [] : await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}`, html: body.html, data: body.data, files: body.assets, credit: creditOf(c.terms.provenance) }, saidOf(c.b.personal) ?? []);
   if (c.remix !== undefined) await allowRemix(env.DB, was.made_by, was.id, c.remix);
   if (c.print) await keepPrint(env, was.id, c.print, Date.now(), c.likeOf ?? null);
   if (c.reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(c.reads.length ? JSON.stringify(c.reads) : null, was.id).run();
   const out = await changed(env, was, { ...c, ...body, ...j });
+  // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
+  if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
   return { ...out, ...(kinds.length ? { asks: kinds } : {}) };
 }
@@ -969,8 +972,42 @@ const markupFaults = (data: unknown): Fault[] => stringsOf(data).some((t) => MAR
 /** Writers of a page's data that run on the clock, not at someone's word (src/keep/keeper.ts, src/squirrel/project.ts). */
 const SCHEDULED = new Set(['pipe', 'worker', 'tiffin']);
 
-/** Gives a page new data without making it again. Only its maker may. `paths`: where in the data a pipe writes, so its change names what moved there. */
-export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null, paths?: string[]): Promise<[(Manifest & { change_id?: number; notice?: string }) | { error: string; faults?: Fault[] }, number]> {
+/** Whether everyone is shown a work: it stands in the Lounge, or its copy does. */
+const inLounge = async (db: D1Database, row: Row): Promise<boolean> => row.lounge_at !== null
+  || Boolean(await db.prepare('SELECT 1 FROM pages WHERE copy_of = ? AND lounge_at IS NOT NULL AND deleted_at IS NULL AND disabled_at IS NULL').bind(row.id).first());
+
+/**
+ * A day's data with something of somebody's own in it, of a work in the Lounge: its owner alone has it, and everyone else has the last
+ * day's. It is a change that waits for their word (src/page/confirm.ts), so they show it by the same press; the next day's data
+ * takes its place, and goes to everyone where there is nothing of anybody's own in that.
+ */
+async function keepDay(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, row: Row, data: string, by: string, note: string | null, old: string | null): Promise<string> {
+  const text = async (path: string): Promise<string | null> => (await (await env.R2.get(key(row.id, path)))?.text()) ?? null;
+  const [html, sent, check] = await Promise.all([text('index.html'), text('sent.html'), checkOf(env.DB, row.id)]), name = nextName();
+  const change: Change = { title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by, message: note, coverGiven: false, b: {}, terms: {}, day: true };
+  await putNext(env.R2, row.id, name, change, { html: html ?? '', sent: sent ?? html ?? '', data, assets: [] });
+  // The page itself was played: only its data is new. Where its own look is still to come, this waits for that one.
+  if (check && !check.change && check.state === 'waiting') { await askCheck(env.DB, row.id, { next: name, yours: true }); await sendLook(env, row.id, 0); }
+  else {
+    await keepLook(env.R2, row.id, name, { looked: true, passed: true, gates: null });
+    await askCheck(env.DB, row.id, { next: name, yours: true, passed: true, found: check && !check.change ? { says: check.says, ...(check.codes ? { codes: check.codes } : {}), ...(check.devices ? { devices: check.devices } : {}) } : null });
+  }
+  if (old) await dropNext(env.R2, row.id, old);
+  await forgetUndone(env, row.id);
+  return name;
+}
+/** The day kept to its owner is over: the next one's data is up. */
+async function dayOver(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, id: string, name: string): Promise<void> {
+  const r = await env.DB.prepare('UPDATE page_checks SET next = NULL, yours = 0, at = at + 1 WHERE page_id = ? AND next = ? RETURNING state').bind(id, name).first<{ state: string }>();
+  if (r?.state === 'waiting') await sendLook(env, id, 0);
+  await dropNext(env.R2, id, name);
+}
+
+/**
+ * Gives a page new data without making it again. Only its maker may. `paths`: where in the data a pipe writes, so its change names what
+ * moved there. `told`: what in it is somebody's own, as the agent that sends it says (byitself.ts saidOf).
+ */
+export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, data: unknown, by = 'person', note: string | null = null, paths?: string[], told: ReturnType<typeof saidOf> = undefined): Promise<[(Manifest & { change_id?: number; notice?: string; /** Its owner alone has it, for what is in it. */ day?: Kind[]; held?: true; yours?: true }) | { error: string; faults?: Fault[] }, number]> {
   const row = await rowOf(env.DB, id, ANY_PLACE);
   if (!row) return [{ error: 'NOT_FOUND' }, 404];
   if (row.made_by !== personId) return [{ error: 'NOT_YOURS' }, 403];
@@ -980,7 +1017,9 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   // New data keeps the shape the page was made for, and its tiffin's character (src/track/character.ts).
   const upkeep = storedUpkeep((await env.DB.prepare('SELECT upkeep FROM tracks WHERE id = ?').bind(row.track_id).first<{ upkeep: string | null }>())?.upkeep ?? null);
   // Data sent while a change with data of its own waits for its look goes with that change; a scheduled refill is of the page as it plays.
-  const apart = SCHEDULED.has(by) ? null : await nextOf(env.DB, id), own = apart ? nextData(id, apart.name) : null, along = own !== null && await env.R2.head(own) !== null;
+  // A day kept to its owner is no change to go with: this is the next day's. A clock's refill is no day after one an agent sent.
+  const clock = SCHEDULED.has(by), waits = await nextOf(env.DB, id), kept0 = waits && await changeOf<Change>(env.R2, id, waits.name), day = kept0?.day === true && (!clock || SCHEDULED.has(kept0.by));
+  const apart = clock || day ? null : waits, own = apart ? nextData(id, apart.name) : null, along = own !== null && await env.R2.head(own) !== null;
   const into = along && await shownOf(env.R2, id, apart, row.lounge_at !== null) === apart!.name ? apart!.name : null;
   const was = await dataOf(env.R2, id, into);
   const faults = [...privateFaults(data, SCHEDULED.has(by) ? was : undefined), ...shapeFaults(was, data ?? null), ...(upkeep?.character ? dataFaults(upkeep.character, data ?? null, upkeep.sources) : []), ...(by === 'hermes' || by.startsWith('app:') ? markupFaults(data) : [])];
@@ -992,9 +1031,20 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
     await env.R2.delete(own!);
   }
   // New data is read as a change is, whoever writes it: a pipe's too.
-  const kinds = await reread(env, id, { data: json });
+  // In the Lounge, a day with something of somebody's own in it stays with them, and the Lounge keeps the last one.
+  const said = told === null ? ['own' as const] : told ?? [], lounge = by !== 'person' && byItselfOn(env) && await inLounge(env.DB, row);
+  const kinds = lounge ? await broughtBy(env, id, json, said, !clock) : await reread(env, id, { data: json }, said);
+  if (lounge && kinds.length) {
+    if (!waits || day) await keepDay(env, row, json, by, note, waits?.name ?? null);
+    // A change of theirs waits already: an agent's data goes with it, and a clock's is brought again once they have said what becomes of it.
+    else if (!clock) await env.R2.put(nextData(id, waits.name), json, { httpMetadata: { contentType: 'application/json' } });
+    await kept(env.DB, row.track_id, by, Date.now());
+    const k = await linkKey(env, id, row.link_gen);
+    return [{ ...manifestOf(row, env.APP_ORIGIN ?? ''), held: true, yours: true, day: kinds, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}) }, 200];
+  }
   const prev = await current(env, row);
   await env.R2.put(key(id, 'data.json'), json, { httpMetadata: { contentType: 'application/json' } });
+  if (day) await dayOver(env, id, waits!.name);
   // The newest data is this, and no longer that of a change that did not pass.
   if (along && !into) await env.R2.delete(own!);
   const now = Math.max(Date.now(), row.updated_at + 1);

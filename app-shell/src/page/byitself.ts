@@ -132,6 +132,21 @@ export async function reread(env: ByItselfEnv, id: string, next: { title?: strin
   if (kinds.length) await asks(db, id, kinds, now);
   return kinds;
 }
+/**
+ * What a day's data brings into a work that stands in the Lounge that is somebody's own: what its agent says, and what is read in it. One
+ * that went by itself is read whole; one its maker sent themselves, or that was there before works were read, only for what it did not have
+ * in it as it stands, a day they showed to everyone aside. A clock's own refill (`agent` false) is read where the work went by itself, as
+ * every change of it is.
+ */
+export const DAY = { day: '1' };
+export async function broughtBy(env: ByItselfEnv, id: string, data: string, said: readonly Kind[], agent: boolean): Promise<Kind[]> {
+  const went = await env.DB!.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state = 'went'").bind(id).first() !== null;
+  if (!went && !agent) return [];
+  const is = await workAt(env, id).catch(() => null);
+  if (!is) return kindsOf(['own']);
+  const day = !went && (await env.R2!.head(`pages/${id}/data.json`))?.customMetadata?.day === DAY.day, had = went ? [] : personalIn(day ? { ...is, data: null } : is);
+  return kindsOf([...said, ...personalIn({ ...is, data: JSON.parse(data) as unknown }).filter((k) => !had.includes(k))]);
+}
 /** Out of the Lounge, or off its way there, and its maker is asked. */
 export const asks = (db: D1Database, id: string, kinds: readonly Kind[], now = Date.now()): Promise<unknown> => db.batch([
   put(db, id, 'asks', now, null, kinds),
