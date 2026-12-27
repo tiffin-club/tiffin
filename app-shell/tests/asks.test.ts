@@ -219,9 +219,17 @@ describe('an ask', () => {
   });
   it('has words, not too many, and not too many wait', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats');
-    for (const words of ['', '  ', 'x'.repeat(501)]) expect((await w.ana.app(`/api/pages/${id}/asks`, { words })).status).toBe(400);
+    for (const words of ['', '  ', 'x'.repeat(4001)]) expect((await w.ana.app(`/api/pages/${id}/asks`, { words })).status).toBe(400);
     for (let i = 0; i < 20; i++) await w.say(w.ana, id, `Ask ${i}`);
     expect((await w.ana.app(`/api/pages/${id}/asks`, { words: 'One more' })).status).toBe(429);
+  });
+  it('goes whole, lines and all: a pasted text is read as it was, by how it begins where asks are listed', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), brief = ['  Change   these:', '- the  light, warmer', '', '', '', '- ' + 'the sea, slower. '.repeat(60)].join('\r\n') + ' END';
+    const a = await w.say(w.ana, id, brief), whole = ['Change these:', '- the light, warmer', '', '- ' + 'the sea, slower. '.repeat(60)].join('\n') + 'END';
+    expect(a.words).toBe(whole);
+    const listed = text(await w.ana.ai('take_ask', { wait: false }));
+    expect(listed).toContain('Change these:\n- the light, warmer'); expect(listed).toContain('the rest as you take it'); expect(listed).not.toContain('END');
+    expect(text(await w.ana.ai('take_ask', { id: a.id }))).toContain(whole);
   });
   it('is told to them anywhere in the app: while it is open, and once ended until they have seen it', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats'), all = async (who: typeof w.ana) => (await who.app<{ asks: (Ask & { title: string })[] }>('/api/asks')).body.asks;

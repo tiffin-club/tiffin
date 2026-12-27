@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref } from 'react';
 import { api, type Line, type LineNode } from './api.js';
-import { isQuiet, type Ask, type Kept } from './asking.js';
+import { isQuiet, short, type Ask, type Kept } from './asking.js';
 import { Face } from './AskTalk.js';
 import { copySoon } from './copy-soon.js';
 import { Check, Copy, Keep } from './icons.js';
@@ -72,7 +72,7 @@ export function LineStrip({ line, at, asks, own, hand, onStep, onRestore, onKept
           aria-label={`${n.title}, ${n.maker ? `by ${n.maker}` : n.handle === HELD ? 'not kept yet' : stands(n)}${n.words || n.changed ? `: ${n.words ?? n.changed}` : ''}`} onClick={() => step(n)}
           style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)` }}>
           {n.picture ? <img src={n.picture} alt="" draggable={false} loading="lazy" /> : <b>{n.version ?? n.title.trim().charAt(0).toUpperCase()}</b>}</button>)}
-        {next.map((n, i) => { const a = asks[i]!, app = a.app ?? a.for ?? a.told?.app; return <span key={a.id} className="vers-next" data-on={a.state === 'taken' && !isQuiet(a) ? '' : undefined} role="img" aria-label={`${a.words}: ${a.state === 'taken' && app ? `${nameOf(app)} is on it` : 'waiting'}`} style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)` }}>{app && <Face app={app} />}</span>; })}
+        {next.map((n, i) => { const a = asks[i]!, app = a.app ?? a.for ?? a.told?.app; return <span key={a.id} className="vers-next" data-on={a.state === 'taken' && !isQuiet(a) ? '' : undefined} role="img" aria-label={`${short(a.words)}: ${a.state === 'taken' && app ? `${nameOf(app)} is on it` : 'waiting'}`} style={{ width: lay.w, height: lay.h, transform: `translate(${lay.x(n.col)}px, ${lay.y(n.row)}px)` }}>{app && <Face app={app} />}</span>; })}
       </div>
     </div>
     <div className="vers-says" aria-live="polite"><p><b>{saysOf(now)}</b>{now.words && now.changed && <span>{now.changed}</span>}</p>

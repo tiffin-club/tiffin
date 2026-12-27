@@ -1994,6 +1994,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .st-talk [data-is='change']:not([data-now]) b { font-size: var(--fs-4); font-weight: 400; color: var(--t2); }
 .st-talk p span { font-size: var(--fs-2); line-height: 20px; color: var(--t3); font-variant-numeric: tabular-nums; }
 .st-talk [data-is='ask'] { gap: 8px; }
+/* What was pasted keeps its lines, and does not take the sheet. */
+.st-talk [data-is='ask'] p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; white-space: pre-line; }
 .st-talk [data-by] { padding-left: 28px; }
 .st-talk [data-is='ask'] b { font-size: var(--fs-3); line-height: 20px; color: var(--t1); }
 .st-talk [data-is='doing'] { align-items: center; gap: 8px; min-height: 44px; }

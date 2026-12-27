@@ -15,8 +15,9 @@ import { appMay, sha, WAITS_MS } from './oauth.js';
 const DAY = 24 * 60 * 60_000, LOOK_MS = 1000, LOOKS = 45, WAITS_MOST = 10;
 const PATH = /^\/mcp\/wait\/([0-9a-f]{64})$/;
 
-/** The asks an app may take, as it reads them. */
-export const waits = (all: readonly Waiting[]): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}"): "${a.words}"`)].join('\n');
+/** The asks an app may take, as it reads them: a long one by how it begins, and whole once it is taken. */
+const BEGINS = 400, begins = (words: string): string => { const all = [...words]; return all.length > BEGINS ? all.slice(0, BEGINS).join('') + '… (the rest as you take it)' : words; };
+export const waits = (all: readonly Waiting[]): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}"): "${begins(a.words)}"`)].join('\n');
 
 /** An address for this app to wait at, and how. */
 export async function startWait(db: D1Database, who: { person: string; app: string }, origin: string, now = Date.now()): Promise<string> {

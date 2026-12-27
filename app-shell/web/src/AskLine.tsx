@@ -103,7 +103,7 @@ export function Pins({ ais, held, onPick }: { ais: readonly Ai[]; held?: string 
 /** How high the field is, and how high its words may stand on the screen, in px: six lines, then they roll. */
 const LINE = 56, LINES = 204;
 /** The most that is said at once. */
-const MOST = 500;
+const MOST = 4000;
 /** What was begun and not said, by work: closed and opened again, it is there. */
 const drafts = new Map<string, string>(), brought = new Map<string, Second>();
 

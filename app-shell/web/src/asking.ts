@@ -81,8 +81,10 @@ export const besideLine = (b: readonly Beside[]): string => (b.length > 1 ? `${b
 /** Who sees what came, where that is not everyone it plays for. */
 export const heldLine = (a: Ask): string => (a.made?.check === 'yours' ? 'Yours alone until you keep it' : a.made?.check === 'waits' ? 'Yours alone until its check passes' : a.made?.check === 'no' ? 'Yours alone: its check did not pass' : '');
 
-/** What the person's AI is told, whole: they said it already, here. All that waits goes at once. */
-export const handed = (asks: readonly Ask[]): string => `Take ask ${asks.map((a) => `${a.id} from tiffin: "${a.words}"`).join(', then ask ')}`;
+/** Words where they are only named: one line, and not all of a long one. */
+export const short = (words: string, most = 80): string => { const all = [...words.replace(/\s+/g, ' ').trim()]; return all.length > most ? all.slice(0, most - 1).join('').trimEnd() + '…' : all.join(''); };
+/** What the person's AI is told: which ask, and how it begins, for an address carries only so much. It reads the whole of it as it takes it. All that waits goes at once. */
+export const handed = (asks: readonly Ask[]): string => `Take ask ${asks.map((a) => `${a.id} from tiffin: "${short(a.words, 200)}"`).join(', then ask ')}`;
 /** One of theirs that can be handed an ask, and the way to its chat where tiffin knows one. */
 export interface Hand extends Hears { link?: AgentLink }
 /** The way to it with the ask: its chat opened with the words in it, or the words copied where its address takes none, or where none is known. */
