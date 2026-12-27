@@ -10,12 +10,12 @@ import type { Turn } from '../web/src/ais.js';
  */
 const T = 1_000_000_000, ask = (x: Partial<Ask> = {}): Ask => ({ id: 'ak_1', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: T, state: 'waiting', ...x });
 const kept = { change: 'ch_1' } as Kept, turn = (is: Turn['is'], a: Ask | null = null, held: Kept | null = null): Turn => ({ is, ask: a, held, turns: false, shows: false });
-const rest = { back: false, was: false, hears: true, thing: null, here: false, read: null };
+const rest = { back: false, was: false, may: true, thing: null, here: false, read: null };
 
 describe('over a work that plays', () => {
-  it('nothing said, there is one mark to say it with, and none where the place cannot hear', () => {
-    expect(overOf(rest)).toBe('mic');
-    expect(overOf({ ...rest, hears: false })).toBe('none');
+  it('nothing said, there is one mark, the way to their AIs, and none where there is nobody to say it to', () => {
+    expect(overOf(rest)).toBe('door');
+    expect(overOf({ ...rest, may: false })).toBe('none');
   });
   it('set back, the whole line stands under it, whatever it says', () => {
     for (const thing of [null, 'ak_1 came']) expect(overOf({ ...rest, back: true, thing, read: thing })).toBe('line');
@@ -23,8 +23,8 @@ describe('over a work that plays', () => {
   it('what happens in front of them is said over it, until it is read; on another visit it is not', () => {
     const thing = thingOf(turn('done', ask({ state: 'done' })));
     expect(overOf({ ...rest, thing, here: true })).toBe('line');
-    expect(overOf({ ...rest, thing, here: true, read: thing })).toBe('mic');
-    expect(overOf({ ...rest, thing, here: false })).toBe('mic');
+    expect(overOf({ ...rest, thing, here: true, read: thing })).toBe('door');
+    expect(overOf({ ...rest, thing, here: false })).toBe('door');
   });
   it('an AI that takes what was said says nothing new over the work; what it made does', () => {
     const said = thingOf(turn('waiting', ask())), on = thingOf(turn('taken', ask({ state: 'taken' }))), came = thingOf(turn('done', ask({ state: 'done' })));
@@ -58,7 +58,7 @@ describe('on the stage', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
   it('the mark and the line take each other\'s place, and the ⋯ tells of what is not said', () => {
     expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
-    expect(app).toMatch(/aria-label="Say what to change" onClick=\{\(\) => \(withHermes \? talkOver\(true\) : askOver\(null, undefined, true\)\)\}/);
+    expect(app).toMatch(/onClick=\{\(\) => talkOver\(true\)\}><i><Voice size=\{18\} \/><\/i><\/button> : <Door to=\{aiNow\} ais=\{ais \?\? \[\]\} busy=\{turn\?\.is === 'taken'\} onPress=\{\(\) => askOver\(\)\} \/>/);
     expect(app).toMatch(/const lineSeen = atFoot === 'line' && !game && roomy === page\?\.id;/); expect(app).toMatch(/data-news=\{\(turn && dotOf\(turn, lineSeen, sawThing\)\) \|\|/);
   });
   it('the room at the foot is found for what stands there: the line\'s is not the mark\'s', () => {

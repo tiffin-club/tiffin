@@ -35,8 +35,8 @@ describe('the work set back', () => {
     expect(rest).not.toMatch(/[; ]transform:|will-change|scale:/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.stage \{ transition: none; \} \}/);
   });
-  it('stands so when it is called or its line is written in, in Focus and in the Lounge\'s reel', () => {
-    expect(app).toMatch(/const backed = Boolean\(focus && page && !closed && !paused && \(around === 'called' \|\| saying\)\)/);
+  it('stands so when it is called, in Focus and in the Lounge\'s reel, and never for its line to be written in', () => {
+    expect(app).toMatch(/const backed = Boolean\(focus && page && !closed && !paused && around === 'called'\)/);
     expect(app).toMatch(/const reelBack = Boolean\(reeling && !focus && railUp && page\);/);
     expect(app).toMatch(/data-back=\{backed \|\| reelBack \? '' : undefined\}/);
   });

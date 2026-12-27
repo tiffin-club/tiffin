@@ -33,8 +33,8 @@ try {
     check(await p.line.inputValue() === 'Thursday is 1.9 m, not 2.9' && await p.line.getAttribute('placeholder') === 'Change it with Claude' && (await p.j(`/api/pages/${page}/asks`)).mine.length === 0, `${at}: a press on it brings its words to the line, said to no one yet`);
     check((await pins()).length === 1, `${at}: and the pin stays, to show what they are about`); await p.shot('2-line');
     const chips = () => p.over.locator('.saying-chip').allTextContents(); check((await chips()).join() === 'Hide', `${at}: its words are not there twice: ${await chips()}`);
-    check(await p.over.locator('.ai').first().getAttribute('aria-label') === 'ChatGPT, waits to be opened, noticed: Show the wind too', `${at}: the other's face says that it noticed something`);
-    await p.over.getByRole('button', { name: /^ChatGPT/ }).click(); check((await chips()).join('|') === 'Show the wind too|Hide' && (await pins()).length === 0, `${at}: turned to the other, what that one noticed is there: ${await chips()}`); await p.shot('3-other');
+    await p.over.locator('.saying-to').click(); const other = await p.over.locator('.ai[title^="ChatGPT "]').getAttribute('aria-label'); check(/^ChatGPT, .*, noticed: Show the wind too$/.test(other), `${at}: the other's row says that it noticed something: ${other}`);
+    await p.over.locator('.ai[title^="ChatGPT "]').click(); check((await chips()).join('|') === 'Show the wind too|Hide' && (await pins()).length === 0, `${at}: turned to the other, what that one noticed is there: ${await chips()}`); await p.shot('3-other');
     // Hidden, it is gone, and does not come back in other words.
     await p.over.getByRole('button', { name: 'Hide what ChatGPT noticed' }).click(); await until(async () => !(await chips()).length, 'hidden'); check((await p.j(`/api/pages/${page}/asks`)).noticed.length === 1, `${at}: hidden, it is gone`);
     await p.app.keyboard.press('Escape'); await p.over.waitFor({ state: 'detached' });

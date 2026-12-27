@@ -16,8 +16,8 @@ try {
   await ana.play(boats); await ana.app.waitForTimeout(1200); check(await ana.onWork() === 0, 'a work that plays is watched: nothing to be said to it stands over it'); await ana.back(); const only = await until(() => ana.way(), 'the stage\'s way to say something');
   check(/^Change it(\.|$)/.test(only.is) && only.word === 'Change it' && only.h >= 44 && await ana.says() === null, 'set back, with no AI connected, the stage says it can be changed, and nothing else: ' + JSON.stringify([only, await ana.says()])); await ana.shot('1-playing');
   // Said over the work itself: the line takes the keys in the same press, nothing covers what plays, and what was begun is there again.
-  await ana.open(); check(await ana.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line takes the keys in the same press');
-  const uncovered = await ana.app.evaluate(() => { const h = innerHeight, l = document.querySelector('.saying form').getBoundingClientRect(); return { top: Math.round(l.top / h * 100), curtain: document.querySelector('.curtain').dataset.state, ground: getComputedStyle(document.querySelector('.saying')).backgroundColor }; });
+  await ana.open(); check(await ana.app.evaluate(() => document.activeElement?.matches('.saying textarea')), 'the line takes the keys in the same press');
+  const uncovered = await ana.app.evaluate(() => { const h = innerHeight, l = document.querySelector('.saying-foot').getBoundingClientRect(); return { top: Math.round(l.top / h * 100), curtain: document.querySelector('.curtain').dataset.state, ground: getComputedStyle(document.querySelector('.saying')).backgroundColor }; });
   check(uncovered.top > 70 && uncovered.curtain === 'closed' && uncovered.ground === 'rgba(0, 0, 0, 0)', 'the work is in sight while she writes: ' + JSON.stringify(uncovered));
   await ana.line.fill('Make the sea'); await ana.shot('1-line'); await ana.app.keyboard.press('Escape'); await ana.over.waitFor({ state: 'detached' }); check(!(await ana.app.locator('.pause').count()), 'one Escape puts the line away, and the work plays on');
   await ana.open(); check(await ana.line.inputValue() === 'Make the sea', 'and what she had begun is there when she comes back to it'); await ana.app.mouse.click(195, 300); await ana.over.waitFor({ state: 'detached' }); check(true, 'a press on the work puts it away too');
@@ -135,9 +135,9 @@ try {
 
   // ---- From a card's own menu, and the key: straight to the line, with the work playing under it.
   await ana.app.goto(BASE + '/'); await ana.app.getByRole('button', { name: /^Actions for Night harbour/ }).first().click({ timeout: 8000 });
-  await ana.app.getByRole('button', { name: 'Change it' }).click(); await until(async () => (await ana.stage())?.id === harbour, 'the work of that card'); await until(() => ana.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line taking the keys');
+  await ana.app.getByRole('button', { name: 'Change it' }).click(); await until(async () => (await ana.stage())?.id === harbour, 'the work of that card'); await until(() => ana.app.evaluate(() => document.activeElement?.matches('.saying textarea')), 'the line taking the keys');
   check(true, 'a card\'s menu leads to the line over the work itself'); await ana.shot('15-from-menu'); await ana.app.keyboard.press('Escape'); await ana.over.waitFor({ state: 'detached' });
-  await ben.play(harbour); await ben.app.waitForTimeout(1500); await ben.app.locator('body').press('/'); await until(() => ben.app.evaluate(() => document.activeElement?.matches('.saying input')), 'the line, by its key'); check(true, 'and the / key does, on a desk'); await ben.app.keyboard.press('Escape'); await ben.over.waitFor({ state: 'detached' });
+  await ben.play(harbour); await ben.app.waitForTimeout(1500); await ben.app.locator('body').press('/'); await until(() => ben.app.evaluate(() => document.activeElement?.matches('.saying textarea')), 'the line, by its key'); check(true, 'and the / key does, on a desk'); await ben.app.keyboard.press('Escape'); await ben.over.waitFor({ state: 'detached' });
 
   // ---- Said by someone who is not in yet: kept, and there with the work once they are.
   const cyCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), cy = await cyCtx.newPage(), as = (path, body) => cy.evaluate(async ([p, b]) => (await fetch(p, { method: 'POST', headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) })).ok, [path, body]);

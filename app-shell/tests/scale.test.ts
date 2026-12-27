@@ -27,8 +27,18 @@ describe('the scale', () => {
     expect(off(/(?<![-\w])(?:(?:row-|column-)?gap|padding(?:-\w+)?|margin(?:-\w+)?):\s*([^;}]+)/g, odd)).toEqual([]);
   });
   it('leaves the field out of sight while the line grows to listen: what is heard stands there alone', () => {
-    expect(css).toMatch(/\.saying form\[data-hearing\] input \{[^}]*opacity: 0; \}/);
-    expect(css).toContain('.saying form[data-hearing] label[data-from] > input { animation: none; }');
+    expect(css).toMatch(/\.saying-foot\[data-hearing\] textarea \{[^}]*opacity: 0; pointer-events: none; \}/);
+    expect(css).toContain('.saying-foot[data-hearing]:has([data-from]) textarea { animation: none; }');
+  });
+  it('keeps the field one height, however much is said: its words stand on the screen, in no box', () => {
+    const field = /\n\.saying-field \{([^}]*)\}/.exec(css)![1]!, large = /\.saying\[data-full\] textarea, \.saying-said \{([^}]*)\}/.exec(css)![1]!;
+    expect(field).toContain(' height: 56px;'); expect(field).not.toContain('min-height');
+    expect(large).toContain('max-height: 204px'); expect(large).not.toMatch(/background|box-shadow|border/);
+    expect(css).not.toContain('data-tall');
+  });
+  it('lets a finger held in the field be the phone\'s own while the keys are up: nothing there forbids it', () => {
+    const of = [...css.matchAll(/([^{}\n]*textarea[^{}]*)\{([^}]*)\}/g)].filter((m) => m[1]!.includes('saying')).map((m) => m[2]).join(' ');
+    expect(of).not.toMatch(/user-select: none|touch-action: none|touch-callout: none/);
   });
   it('moves the line at the foot by transform and opacity alone (onebody.ts)', () => {
     for (const k of ['end-out', 'end-in', 'goes-down', 'goes-in']) {
