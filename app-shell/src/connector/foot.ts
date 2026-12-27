@@ -67,7 +67,7 @@ export async function onFoot(env: Env, person: string, page: { id: string; link_
   if (args.ask !== undefined) {
     const out = await askOf(at, person, page.id, args.ask, null, args.to);
     if ('error' in out) return out;
-    await tellOf(at, person, out.ask);
+    if (!out.existing) await tellOf(at, person, out.ask);
     return { foot: await foot() };
   }
   if (args.hide !== undefined) { await putNotice(env.DB, person, page.id, args.hide); return { foot: await foot() }; }

@@ -157,6 +157,7 @@ and so does the thing's own button. The topmost first:
 | The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |
 | The same line on tiffin's card in a chat (`src/connector/view.ts` `FOOT`) | The page playing in the card; the next Escape gives it back to the chat. |
 | What a page asks of the phone (`PhoneAsk.tsx`) | The page still playing in Focus, with a no. |
+| What a page proposes to the person's AI (`PageAsk.tsx`, `tiffin.ask()`) | The page still playing in Focus; nothing is sent. |
 | The curtain | What it came down over. |
 | The profile | A page of it: the profile. The profile: the home. |
 | The camera | The pause menu it was opened from. |

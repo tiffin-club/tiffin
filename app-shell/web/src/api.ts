@@ -265,6 +265,14 @@ export const api = {
   /** What was said to the page on stage (src/ask/asks.ts), and whether something may be; an ask kept, let go, or seen. */
   asksOn: async (page: string, key: string | null): Promise<AsksOn | null> => { const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? await r.json().catch(() => null) as AsksOn | null : null; },
   ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null, /** The earlier version of their own page it is said over. */ from: number | null = null, /** The other work they put with it. */ second: string | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}), ...(from ? { from } : {}), ...(second ? { with: second } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  /** A page's own tiffin.ask(), confirmed by the person (PageAsk.tsx): the same route and headers as ask, with the server's own error codes. */
+  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string): Promise<{ ask?: Ask; error?: string }> => {
+    try {
+      const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify({ words, to, proposed: true }), signal: AbortSignal.timeout(15_000) });
+      const body = await r.json().catch(() => ({})) as { ask?: Ask; error?: string };
+      return r.ok ? body : { error: body.error ?? (r.status === 401 ? 'SIGN_IN' : 'OFFLINE') };
+    } catch { return { error: 'OFFLINE' }; }
+  },
   /** What can be put with it: those of `seen` first. */
   seconds: async (page: string, key: string | null, seen: readonly string[]): Promise<Second[]> => { const r = await fetch(`/api/pages/${page}/seconds?seen=${seen.join()}${key ? '&k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json().catch(() => ({}))) as { seconds?: Second[] }).seconds ?? [] : []; },
   /** What no AI is on, said to this one instead. */
