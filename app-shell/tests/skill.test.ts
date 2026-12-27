@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { skillText } from '../src/connector/skill.js';
-import { TTS_DIRECTIVE } from '../src/make/audio.js';
+import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../src/make/audio.js';
+import { ENDING_DIRECTIVE } from '../src/make/ending.js';
 import { handle } from '../src/worker.js';
 import { d1 } from './d1.js';
 
@@ -34,8 +35,13 @@ describe('/mcp/skill', () => {
   it('carries the same IF / THEN directives as the connector, with the agent\'s own connected TTS and no house key', () => {
     const t = skillText(at);
     for (const line of DIRECTIVES_TEXT.split('\n')) expect(t.split(line)).toHaveLength(2);
-    expect(t).toMatch(/IF briefing \/ podcast \/ story \/ explainer -> generate audio via your own connected TTS \(e\.g\. Google\/Gemini TTS ko-kr-podcaster-9\)/);
+    expect(t).toMatch(/IF a work needs voice, story, music or the sound of its place -> attach your own connected TTS audio \(e\.g\. Google\/Gemini TTS ko-kr-podcaster-9\)/);
     expect(t).toMatch(/Platform provides NO house TTS key/);
+    expect(t).toContain(SOUND_DIRECTIVE);
+    expect(t).toContain(ENDING_DIRECTIVE);
+    expect(t).toMatch(/NO sound-on button/);
+    expect(t).toMatch(/NO outro/);
+    expect(t).toMatch(/seamless loop at 0 s/);
     expect(t).toMatch(/play on iPhone Safari at 390x844 by touch/);
     expect(t).toContain('NO_AUDIO_ASSET');
   });

@@ -3,7 +3,8 @@ import { BEST, FRAME } from '../src/connector/frame.js';
 import { BEGIN, PHILOSOPHY } from '../src/connector/grammar.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
 import { openText } from '../src/connector/open.js';
-import { TTS_DIRECTIVE } from '../src/make/audio.js';
+import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../src/make/audio.js';
+import { ENDING_DIRECTIVE } from '../src/make/ending.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
 import { MAGAZINE, QUALITY, REPORTED, TAGGED } from '../src/make/magazine.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
@@ -32,10 +33,17 @@ describe('the frame, readable with no tool and no sign-in', () => {
     // one directive list, whole, and what the agent must bring for narration
     for (const line of DIRECTIVES) expect(text).toContain(line);
     expect(text).toContain(TTS_DIRECTIVE);
+    expect(text).toContain(SOUND_DIRECTIVE);
+    expect(text).toContain(ENDING_DIRECTIVE);
+    expect(text).toMatch(/sound ON from the first tap/);
+    expect(text).toMatch(/NO sound-on button/);
+    expect(text).toMatch(/NO outro/);
+    expect(text).toMatch(/seamless loop at 0 s/);
+    expect(text).toMatch(/viral loop/);
     // the page's JS contract
     for (const n of ['window.__INITIAL_DATA__', 'tiffin.live(', 'window.tiffinTime(', 'tiffinhold', 'tiffinresume', 'tiffinseek', 'event.detail.t', 'tiffin.action(', 'tiffin.load()', 'tiffin.supports(']) expect(text).toContain(n);
     // the bans the owner asked to see, and the target they replace
-    for (const n of ['NO fixed bars', 'NO close button', 'NO .tk-glass', 'NO desktop-only', 'NO_AUDIO_ASSET', 'single-screen', 'bundle']) expect(text).toContain(n);
+    for (const n of ['NO fixed bars', 'NO close button', 'NO .tk-glass', 'NO desktop-only', 'NO_AUDIO_ASSET', 'NO outro', 'NO sound-on button', 'single-screen', 'bundle']) expect(text).toContain(n);
     // the tools it points to and the endpoints it reads from
     for (const n of ['preview_page', 'publish_page', 'update_page', 'set_page_data', 'find_capabilities', 'start_page_upload', 'append_page_chunk', 'get_page_source']) expect(text).toContain(n);
     for (const p of ['/mcp', '/mcp/skill', '/oauth/pair', '/oauth/token']) expect(text).toContain(at + p);

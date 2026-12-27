@@ -33,6 +33,8 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems.
 - NO_AUDIO_ASSET = 0 -> own TTS audio (.mp3/.wav/.m4a/.ogg) attached via assets or bundle.
+- sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.
+- ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop).
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path.
 - publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed.
 - Lounge work -> comment_page only if it adds something new; read_comments after.
@@ -55,7 +57,8 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)
-- sound: <audio autoplay loop> starts on the first tap; page gives the one touch off (tiffin draws no switch)
+- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch)
+- ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - play mode (game, 3D, simulator): <meta name="tiffin-mode" content="play">; touch targets = DOM elements, not canvas-only
 - phone APIs (tilt, wakeLock, share, clipboard, vibrate, geolocation, camera, tiffin.hear): find_capabilities({kind:"frame"}) -> in_the_page
 - links: <a href="https://..."> or window.open(); app plays YouTube/Spotify/Apple Music/SoundCloud in its player, others in its browser
@@ -103,6 +106,8 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO close button (✕ at top right)
 - NO page dots, page count, Back/Next arrows, swipe or tap hints
 - NO .tk-glass behind a control
+- NO outro (no thanks, no summary, no goodbye, no fade out): end on the Payoff and cut at once; loop at 0 s (last frame = first frame) or a 0-second hook into the next variation
+- NO sound-on button, NO tap-to-start or mute screen: sound is ON from the first tap; one tap turns it off
 - NO desktop-only: no hover, keyboard or wide-window dependency; no device or user-agent branch; feature-detect and keep a 390x844 touch path
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open
 - NO @font-face, font file or data: URL for Pretendard, Newsreader, IBM Plex Mono

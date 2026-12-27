@@ -5,7 +5,8 @@ import { mcp, previewSaid } from '../src/connector/mcp.js';
 import { openText } from '../src/connector/open.js';
 import { skillText } from '../src/connector/skill.js';
 import { SOUNDS } from '../src/connector/sounds.js';
-import { NO_AUDIO_ASSET, TTS_DIRECTIVE, audioAdvice, hasAudio } from '../src/make/audio.js';
+import { NO_AUDIO_ASSET, SOUND_DIRECTIVE, TTS_DIRECTIVE, audioAdvice, hasAudio } from '../src/make/audio.js';
+import { ENDING_DIRECTIVE, ENDING_SHORT } from '../src/make/ending.js';
 import { PHONE } from '../src/make/critic.js';
 import { previewLoad, previewOf } from '../src/page/preview.js';
 import { d1 } from './d1.js';
@@ -15,6 +16,8 @@ import { twinWorld } from './twin-world.js';
  * IF / THEN directives (2026-12-27): an agent that skips long prose still reads a condition it can test, the parameters
  * of the tool it calls, and a code in advice. The connector's instructions, /mcp/skill and /llms.txt quote one list, and
  * a page with no audio asset answers NO_AUDIO_ASSET with the own-TTS fix. tiffin holds no house TTS key.
+ * Owner 12-27: sound is ON from the first tap (no sound-on button) and a work ends on its Payoff and cuts, with NO
+ * outro, then loops (seamless loop at 0 s) or opens the next variation: the viral loop.
  */
 const ORIGIN = 'https://staging.tiffin.club', T = 't'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -35,7 +38,9 @@ describe('IF / THEN directives', () => {
   it('is one list, quoted whole by the connector, /mcp/skill and /llms.txt', async () => {
     expect(DIRECTIVES.length).toBeGreaterThanOrEqual(8);
     for (const line of DIRECTIVES) expect(line).toMatch(/^IF .+ -> /);
+    expect(DIRECTIVES).toContain(SOUND_DIRECTIVE);
     expect(DIRECTIVES).toContain(TTS_DIRECTIVE);
+    expect(DIRECTIVES).toContain(ENDING_DIRECTIVE);
     expect(DIRECTIVES.join('\n')).toBe(DIRECTIVES_TEXT);
     const { instructions } = await server();
     expect(instructions).toContain(DIRECTIVES_TEXT);
@@ -48,6 +53,13 @@ describe('IF / THEN directives', () => {
       expect(text).toMatch(/\.mp3\/\.wav/);
       expect(text).toMatch(/iPhone Safari at 390x844 by touch/);
       expect(text).toContain('NO_AUDIO_ASSET');
+      // Sound ON from the first tap and the Payoff-cut loop: the same words in the same three places.
+      expect(text).toContain(SOUND_DIRECTIVE);
+      expect(text).toContain(ENDING_DIRECTIVE);
+      expect(text).toMatch(/NO sound-on button/);
+      expect(text).toMatch(/NO outro/);
+      expect(text).toMatch(/seamless loop at 0 s/);
+      expect(text).toMatch(/viral loop/);
     }
   });
 
@@ -60,6 +72,10 @@ describe('IF / THEN directives', () => {
       expect(assets, name).toMatch(/NO house TTS key/);
       expect(assets, name).toMatch(/\.mp3\/\.wav\/\.m4a\/\.ogg/);
       expect(assets, name).toContain('<audio src="...">');
+      expect(assets, name).toMatch(/sound is ON by default from the first tap/);
+      expect(assets, name).toMatch(/NO sound-on button/);
+      expect(assets, name).toMatch(/one tap turns it off/);
+      expect(tool(name).description, name).toContain(ENDING_SHORT);
       expect(tool(name).inputSchema.properties.html!.description!, name).toMatch(/iPhone Safari at 390x844/);
       expect(tool(name).inputSchema.properties.upload_id!.description!, name).toMatch(/bundle may carry.*audio/i);
     }
@@ -67,9 +83,11 @@ describe('IF / THEN directives', () => {
     expect(preview.inputSchema.properties.html!.description!).toMatch(/iPhone Safari at 390x844/);
     expect(preview.description).toContain('NO_AUDIO_ASSET');
     const kind = tool('find_capabilities').inputSchema.properties.kind!.description!;
+    expect(kind).toContain(SOUND_DIRECTIVE);
     expect(kind).toContain(TTS_DIRECTIVE);
     const sound = capabilitiesFor('a night city that plays music', 'sound', false).sound as typeof SOUNDS;
     expect(sound).toEqual(JSON.parse(JSON.stringify(SOUNDS)));
+    expect(sound.sound_on).toBe(SOUND_DIRECTIVE);
     expect(sound.own_tts).toBe(TTS_DIRECTIVE);
   });
 
