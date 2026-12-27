@@ -56,7 +56,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     return p && p.nodeType === 3 ? written(p).slice(-1) : '';
   }
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
-  function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; }
+  function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
 
   /**
    * A line set one letter to an element, to move each by itself. The letters say nothing alone, so the line is looked up
@@ -114,6 +114,54 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
     if (out === null) was.delete(n); else write(n, t, out);
   }
+  /**
+   * A line that leaves the screen to a side in this tongue, where the page's own would not, is set smaller with the lines of
+   * its row, down to SMALL. It is looked at as it comes on the screen, and again where the screen is of another width.
+   */
+  const SMALL = 0.6, ROW = 24, sized = new Map(), goes = new WeakMap();
+  let wide = innerWidth;
+  /** How far a box is off the screen, to either side. */
+  const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
+  function textOff(e) { const g = document.createRange(); g.selectNodeContents(e); return off(g.getBoundingClientRect()); }
+  function putIn(root) {
+    const all = [], w = document.createTreeWalker(root, 4);
+    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && p.says === n.data && p.says !== p.was) all.push(n); }
+    return all;
+  }
+  function fit(e) {
+    if (sized.has(e) || goes.get(e) > 3 || textOff(e) <= 1) return;
+    for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
+    // What the page has written since is put over first: what is done here is not the page's.
+    heard(eye.takeRecords());
+    let row = e;
+    while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
+    let texts = putIn(row);
+    if (texts.length > ROW) texts = putIn(e);
+    const puts = texts.map((n) => [n, was.get(n)]);
+    puts.forEach(([n, w]) => { n.data = w.was; });
+    const own = textOff(e);
+    puts.forEach(([n, w]) => { n.data = w.says; });
+    if (own <= 1) {
+      // As near the edge as the page's own came, or a little from it.
+      const most = Math.max(own, -innerWidth * EDGE / 2), over = () => textOff(e) > most || lines.some(([l]) => textOff(l) > 1);
+      const lines = [...new Set(texts.map((n) => n.parentElement))].filter((l) => !sized.has(l)).map((l) => [l, parseFloat(getComputedStyle(l).fontSize)]);
+      lines.forEach(([l]) => sized.set(l, [l.style.getPropertyValue('font-size'), l.style.getPropertyPriority('font-size')]));
+      for (let s = 0.95; s >= SMALL - 0.01 && over(); s -= 0.05) lines.forEach(([l, px]) => l.style.setProperty('font-size', px * s + 'px', 'important'));
+    } else {
+      // The page itself sends it past the edge. One that goes by all the time is not looked at each time.
+      goes.set(e, (goes.get(e) || 0) + 1);
+    }
+    eye.takeRecords();
+  }
+  const sides = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) fit(e.target); }), { threshold: [0, 0.25, 0.5, 0.75, 1] });
+  addEventListener('resize', () => {
+    if (innerWidth === wide) return;
+    wide = innerWidth;
+    const all = [...sized];
+    sized.clear();
+    all.forEach(([l, [px, how]]) => { l.style.setProperty('font-size', px, how); if (l.isConnected) { sides.unobserve(l); sides.observe(l); } });
+  });
+
   /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
   const LABELS = ['placeholder', 'aria-label', 'title', 'alt'], LABELLED = '[placeholder],[aria-label],[title],[alt]';
   const told = new WeakMap();
@@ -132,7 +180,7 @@ import { filled, keyOf } from '../tongue/key.ts';
    * What is drawn on a canvas: the translation where the text would be. A canvas breaks no line, so one that would leave it
    * is drawn smaller, down to SMALL, and then narrower. A letter alone is a picture of itself.
    */
-  const SMALL = 0.6, EDGE = 0.04;
+  const EDGE = 0.04;
   function drawn(t, canvas) {
     const w = words.size && typeof t === 'string' && letters(t).length > 1 ? said(t) : null;
     return w !== null && canvas.closest && canvas.closest(KEPT) ? null : w;
@@ -173,10 +221,11 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (root.matches && root.matches(LABELLED)) labels(root);
     root.querySelectorAll(LABELLED).forEach(labels);
   }
-  const eye = new MutationObserver((ms) => {
+  function heard(ms) {
     if (!words.size) return;
     for (const m of ms) if (m.type === 'characterData') put(m.target); else if (m.type === 'attributes') label(m.target, m.attributeName); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
-  });
+  }
+  const eye = new MutationObserver(heard);
   const watch = (root) => eye.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: LABELS });
   const roots = [document], shadow = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function(o) { const r = shadow.call(this, o); roots.push(new WeakRef(r)); watch(r); return r; };
