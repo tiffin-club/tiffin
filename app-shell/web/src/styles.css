@@ -82,12 +82,21 @@ html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tap { transition: transform 500ms var(--jump), opacity 140ms var(--ease), background-color 140ms var(--ease); }
-.tap:active { transform: scale(1.06, .92); }
-/* A picture and a whole row give less, a heart more. */
-.tap:is(.card, .work, .cover, .pf-row):active { transform: scale(1.02, .98); }
-.tap[aria-label='Like']:active { transform: scale(1.2, .84); }
-@media (prefers-reduced-motion: reduce) { .tap { transition: opacity 140ms var(--ease), background-color 140ms var(--ease); } .tap:active, .tap:is(.card, .work, .cover, .pf-row):active, .tap[aria-label='Like']:active { transform: none; opacity: .86; } }
+.tap { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
+.tap:active { transform: scale(.97); opacity: .86; }
+/* A part the design draws a press for gives by its own measure and comes back past its size once: a pill, a picture, a heart.
+   Any other keeps the small give above. */
+.btn.tap, .card.tap, .work.tap, .cover.tap, .tap[aria-label='Like'] { transition: transform 500ms var(--jump), background-color 140ms var(--ease); }
+.btn.tap:active { transform: scale(1.08, .92); opacity: 1; }
+.card.tap:active, .work.tap:active, .cover.tap:active { transform: scale(1.02, .98); opacity: 1; transition-duration: 120ms; }
+.tap[aria-label='Like']:active { transform: scale(1.2, .84); opacity: 1; }
+/* The two places give by their thumb, which grows toward the glass's edge; the words stand still. */
+.tabs button.tap:active { transform: none; opacity: 1; }
+.tabs:active .thumb { top: 2px; height: 40px; }
+@media (prefers-reduced-motion: reduce) {
+  .btn.tap, .card.tap, .work.tap, .cover.tap, .tap[aria-label='Like'] { transition: background-color 140ms var(--ease); }
+  .btn.tap:active, .card.tap:active, .work.tap:active, .cover.tap:active, .tap[aria-label='Like']:active { transform: none; opacity: .86; }
+}
 
 .app { position: fixed; inset: 0; overflow: clip; }
 
@@ -1224,6 +1233,8 @@ body[data-player-full] { overflow: hidden; }
 .ghost { background: var(--raised); animation: breathe 1.4s var(--ease) infinite alternate; }
 @keyframes breathe { to { opacity: .5; } }
 .pf-seg { display: flex; gap: 0; padding: 4px; border-radius: var(--r-full); background: var(--fill); }
+.pf-seg button.tap:active { transform: scale(1.06, .92); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pf-seg button.tap:active { transform: none; opacity: .86; } }
 .pf-seg button { flex: 1 1 0; height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: transform 500ms var(--jump), background-color 160ms; }
 .pf-seg button[aria-checked='true'] { background: var(--chosen); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 .pf-switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: var(--r-full); background: var(--line); transition: background-color 200ms; }
