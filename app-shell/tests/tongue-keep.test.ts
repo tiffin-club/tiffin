@@ -5,7 +5,7 @@ import { CALLS_A_DAY, HOLD_MS, isWords, sendWords, wordsAt, wordsDue } from '../
 import { ENGINE } from '../src/tongue/translate.js';
 import { TONGUES } from '../src/tongue/which.js';
 import worker from '../src/core.js';
-import { HTML, NOW, world } from './tongue-world.js';
+import { HTML, NOW, world, put } from './tongue-world.js';
 
 /*
  * A work's translations, kept beside it (src/tongue/keep.ts): made once for a work in the Lounge, only of what is new when
@@ -16,13 +16,13 @@ describe('the translations of a work', () => {
     const w = world(); w.page('pg_a', { lounge: true });
     expect(await w.make('pg_a')).toBe('ready');
     expect(w.heard).toEqual([BOX]);
-    expect(w.dictionary('pg_a', 'ja')).toEqual({ '해녀의 한 숨': 'Ja:해녀의 한 숨', '다시 시작': 'Ja:다시 시작', LISTEN: 'Ja:LISTEN', '깊이 {0} m': 'Ja:깊이 {0} m', '남은 숨': 'Ja:남은 숨' });
+    expect(w.dictionary('pg_a', 'ja')).toEqual({ '해녀의 한 숨': put('Ja', '해녀의 한 숨'), '다시 시작': put('Ja', '다시 시작'), LISTEN: put('Ja', 'LISTEN'), '깊이 {0} m': put('Ja', '깊이 {0} m'), '남은 숨': put('Ja', '남은 숨') });
     expect(Object.keys(w.dictionary('pg_a', 'en')!)).not.toContain('LISTEN');
     expect(w.dictionary('pg_a', 'ko')).toBeNull();
     const r = w.row('pg_a')!, made = JSON.parse(r.made) as Record<string, unknown>;
     expect([r.state, r.version, r.engine, r.goes, r.next_at]).toEqual(['ready', 1, ENGINE, 0, null]);
     expect(Object.keys(made).sort()).toEqual([...TONGUES].sort());
-    expect([made.ko, made.ja]).toEqual([{ n: 0 }, { n: 5, title: 'Ja:해녀의 한 숨' }]);
+    expect([made.ko, made.ja]).toEqual([{ n: 0 }, { n: 5, title: put('Ja', '해녀의 한 숨') }]);
     // Its files' words first, then what only playing it told.
     const n = w.calls.length, ja = w.calls.filter((c) => c.into === 'Japanese').map((c) => c.words);
     expect([n, ja]).toEqual([2 * (TONGUES.length - 1), [['해녀의 한 숨', '다시 시작', 'LISTEN', '남은 숨'], ['깊이 {0} m']]]);
@@ -65,6 +65,25 @@ describe('the translations of a work', () => {
     w.engine.down = false; w.calls.length = 0;
     expect(await w.make('pg_link', 'ja', NOW + 1000)).toBe('ready');
     expect([w.calls.flatMap((c) => c.words).length, w.heard.length]).toEqual([21, 1]);
+  });
+
+  it('are asked for once more where a reader could not read them, and the better of the two is kept', async () => {
+    const w = world(), html = '<html><body><p>치주물루 섬</p><p>친테체 팀</p><p>MIT 코드</p><p>He was right. Is Jun watching us now?</p><p>Copperline Gym</p></body></html>';
+    w.page('pg_link', { html }); w.box.said = [];
+    const first: Record<string, string> = { '치주물루 섬': '치주물루島', '친테체 팀': '친테체チーム' }, second: Record<string, string> = { '치주물루 섬': 'チズムル島', 'He was right. Is Jun watching us now?': '彼は正しかった。ジュンは今も見ている？' };
+    w.engine.says = (s) => (w.calls.length < 2 ? first[s] : second[s]) ?? s;
+    await w.make('pg_link', 'ja');
+    expect(w.calls.map((c) => [c.again, c.words])).toEqual([[undefined, expect.arrayContaining(['Copperline Gym'])], [true, expect.not.arrayContaining(['Copperline Gym'])]]);
+    expect(w.dictionary('pg_link', 'ja')).toMatchObject({ '치주물루 섬': 'チズムル島', '친테체 팀': '친테체チーム', 'MIT 코드': '', 'He was right. Is Jun watching us now?': '彼は正しかった。ジュンは今も見ている？', 'Copperline Gym': '' });
+  });
+
+  it('spell a name the same all through a work', async () => {
+    const w = world(), many = Array.from({ length: 90 }, (_, i) => `<p>${String.fromCodePoint(0xac00 + i * 30)}말</p>`).join('');
+    w.page('pg_link', { html: `<html><body><p>치주물루</p>${many}<p>치주물루 섬으로 간다</p></body></html>` }); w.box.said = [];
+    await w.make('pg_link', 'en');
+    expect(w.calls[0]!.known).toBeUndefined();
+    expect(w.calls.at(-1)!.known).toMatchObject({ '치주물루': put('Am', '치주물루') });
+    expect(Object.keys(w.calls.at(-1)!.known!)).not.toContain('가말');
   });
 
   it('leave a string as it is where none came back, asked for twice', async () => {

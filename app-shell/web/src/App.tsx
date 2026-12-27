@@ -21,6 +21,7 @@ import { CardRows, More } from './More.js';
 import type { Hand } from './Leaves.js';
 import { bringable, bringBack, bringing, forkLabel, forkRefused, forkable, googleLike, googleStart, likeBack, liking } from './fork.js';
 import { LikeSignIn } from './LikeSignIn.js';
+import { GREET_MS, mayGreet, nobodyIn } from './opening/when.js';
 import { Profile } from './Profile.js';
 import { Agree } from './Join.js';
 import { bornSaid } from './onboard.js';
@@ -128,6 +129,12 @@ const LINK = 'hermes-link';
 const toAgents = query.has('agents');
 if (toAgents) history.replaceState(null, '', '/');
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
+
+/** Signing in (opening/SignIn.tsx) is code of its own, brought only to someone who is not signed in. */
+const bringSignIn = (): Promise<typeof import('./opening/SignIn.js')> => import('./opening/SignIn.js');
+/** This may be a first look at tiffin (opening/when.ts): the mark waits to hear who is here, and the sign-in is brought meanwhile. */
+const mayBeFirst = mayGreet({ kept: keptOf(localStorage.getItem(LOUNGE)).length > 0 || localStorage.getItem(GREETED) !== null, link: sharedPage !== null || stoodAt !== null, errand: toAgents || linkHeld() !== null, back: Object.values(arrival).some(Boolean) });
+if (mayBeFirst) void bringSignIn().catch(() => undefined);
 
 /** Back from Google Workspace: what the person is told, once. */
 const GOOGLE: Record<string, { title: string; line?: string }> = {
@@ -239,7 +246,7 @@ export function App(): JSX.Element {
     const paint = (): void => paintTop(document, (b) => getComputedStyle(b).backgroundColor);
     const o = new MutationObserver(paint);
     o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tone'] });
-    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain'] });
+    o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-signin'] });
     paint();
     return () => o.disconnect();
   }, []);
@@ -268,6 +275,10 @@ export function App(): JSX.Element {
   const [bring, setBring] = useState<string | null>(null);
   /** Like tapped signed out: the page to like once signed in (LikeSignIn.tsx). */
   const [likeFor, setLikeFor] = useState<string | null>(null);
+  /** The sign-in over the app (opening/SignIn.tsx): the first screen, or asked for by something that needs an account. */
+  const [signing, setSigning] = useState<{ Page: Awaited<ReturnType<typeof bringSignIn>>['default']; first: boolean } | null>(null);
+  /** What stands under the mark is not known yet; `settle` says it is. */
+  const [unknown, setUnknown] = useState(mayBeFirst), settle = useRef<() => void>(() => undefined);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
   useEffect(() => {
     // The house's default is shown where neither the account nor this device chose one, and never kept as a choice.
@@ -479,7 +490,9 @@ export function App(): JSX.Element {
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (open) setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (!open) return; if (step === 'hello' && (me?.google || me?.test)) signIn(); else setCurtain('open'); };
+  /** Signing in has a screen of its own; where its code does not come (a lost connection), the curtain has the same button. */
+  const signIn = (): void => { setCurtain('closed'); void bringSignIn().then((m) => setSigning({ Page: m.default, first: false }), () => setCurtain('open')); };
   /** Joined: the curtain did what it opened for, so it goes and the work they came from is there; connecting an agent is the header's own button. */
   const joined = (): void => { begin('home', false); setCurtain('closed'); };
   // Signed out (or never in), the curtain does not stay on a step for a person: it goes back to the start, where Google is.
@@ -533,17 +546,21 @@ export function App(): JSX.Element {
   useEffect(() => {
     void api.me().then((m) => {
       setMe(m);
+      if (mayBeFirst && nobodyIn(m)) { void bringSignIn().then((x) => { if (!lift.current?.gone()) setSigning({ Page: x.default, first: true }); }, () => settle.current()); return; }
+      settle.current();
       if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
       if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
       if (arrival.share) notify({ title: refusal(arrival.share) });
-      if (arrival.share && !m.person) { begin('hello'); return; }
+      if (arrival.share && !m.person) { begin('hello', false); if (m.google || m.test) signIn(); else setCurtain('open'); return; }
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
       if (arrival.google && m.person) notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' });
     }).catch(() => undefined).finally(() => setAsked(true));
   }, []);
+  // No answer to who is here: the Lounge.
+  useEffect(() => { if (asked && !me) settle.current(); }, [asked]);
 
   // The mark leaves once the strip or the first page is in, or 2.5 s after the shell is drawn (splash.ts, #487).
   const lift = useRef<ReturnType<typeof splash> | null>(null);
@@ -556,6 +573,12 @@ export function App(): JSX.Element {
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
     }, fronted() ? FRONT_MS : SPLASH_MS);
+    // A first look: the mark gives way to the sign-in once that is drawn, and after GREET_MS to whichever is there, the sign-in or the Lounge.
+    if (mayBeFirst) {
+      const known = new Promise<void>((r) => { settle.current = () => { r(); setUnknown(false); }; });
+      lift.current.hold(known);
+      window.setTimeout(() => settle.current(), GREET_MS);
+    }
     // The kept Lounge is drawn already: nothing to wait for.
     if (lounge.length) lift.current.now();
     return () => lift.current?.cancel();
@@ -564,7 +587,7 @@ export function App(): JSX.Element {
   const first = useCallback(() => { if (!fronted()) lift.current?.now(); }, []);
   // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).
   const opened = useRef<string | null>(null), calm = useRef(true);
-  calm.current = quietFor({ focus: focus || reel !== null, curtain, profile: Boolean(profile), sheet: more || said || sheetOf });
+  calm.current = quietFor({ focus: focus || reel !== null, curtain, profile: Boolean(profile), sheet: more || said || sheetOf || signing !== null });
   useEffect(() => {
     const read = (): Promise<string | null> => fetch('/api/health', { cache: 'no-store' }).then((r) => r.json() as Promise<{ release?: string | null }>).then((b) => b.release ?? null, () => null);
     void read().then((r) => { opened.current = r; });
@@ -692,7 +715,7 @@ export function App(): JSX.Element {
   // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
   // is on its way: what time there is to read it in is the wait's. It goes by itself or with the first touch, and a tap on it opens where their agents connect.
   // Not over a work a link brought (owner 12-24): that screen is the work's.
-  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && sharedPage === null;
+  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && !unknown && !signing && sharedPage === null;
   useEffect(() => {
     if (!greets || localStorage.getItem(GREETED)) return;
     const t = window.setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER); return () => clearTimeout(t);
@@ -1269,14 +1292,15 @@ export function App(): JSX.Element {
   // A new account's first agent (one-agent.ts): alone on the screen, with nothing playing under it.
   if (me?.person && bringsOne({ needsAgent: me.needsAgent, guest, curtain, profile: Boolean(profile) })) return <OneAgent onPerson={() => setProfile(true)} onIn={(m) => { setMe(m); notify({ title: 'Connected' }); }}
     face={me.person.picture ? <img className="face-me" src={me.person.picture} alt="" referrerPolicy="no-referrer" /> : <span className="face-me" aria-hidden="true" style={{ background: tintOf(me.person.name) }}>{me.person.name.slice(0, 1)}</span>} />;
-  return <div className="app" data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
+  const way = steps.hello!.choices?.[0];
+  return <><div className="app" inert={Boolean(signing && way)} data-focus={focus ? '' : undefined} data-reel={reeling ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
         <div className="cube" inert={(focus && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge'} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p, 'lounge')} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || more || said || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p, 'lounge')} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               reel={reeling ? reel : null} onReel={reelAt} reeling={{ turn: pageTurn, picked: railUp ? pick?.id : undefined, playing: focused ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: tapped, onOpen: (id, torn) => setFocused({ line: 'lounge', id, torn }) }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1292,7 +1316,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile) || noneIn} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || more || said || Boolean(profile) || noneIn} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || likeFor || signing) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={() => setFocused(null)} onMoved={(id, yes) => setMoved((s) => { if (s.has(id) === yes) return s; const n = new Set(s); if (yes) n.add(id); else n.delete(id); return n; })} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => call()} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around} ${atFoot}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} />
@@ -1383,5 +1407,6 @@ export function App(): JSX.Element {
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
-  </div>;
+  </div>
+  {signing && way && <signing.Page way={way} first={signing.first} onReady={() => { settle.current(); lift.current?.now(); }} onClose={() => setSigning(null)} onTest={() => { setSigning(null); setCurtain('open'); answer(way); }} />}</>;
 }

@@ -58,7 +58,7 @@ describe('the top layer keeps the app\u2019s own colour, whatever plays', () => 
   });
   it('the browser\u2019s bar is painted again for the look, its tone and the curtain, not for the page', () => {
     expect(app).toContain("o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tone'] })");
-    expect(app).toContain("o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain'] })");
+    expect(app).toContain("o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-signin'] })");
   });
 });
 
