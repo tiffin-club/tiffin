@@ -1,0 +1,22 @@
+/* What follows the sign-in (Room.tsx), on its floor (signin.css). */
+.room { overflow-y: auto; }
+.room:not([data-ring]) > canvas { opacity: 0; }
+.room > canvas { transition: opacity 320ms cubic-bezier(.22, 1, .36, 1); }
+/* Until the ring puts it there, and where its code does not come: the name as the header has it. */
+.room .signin-name { transform: translate(24px, calc(max(8px, env(safe-area-inset-top)) + 14px)) scale(.0804); }
+.room .signin-copy { gap: 24px; }
+.room .signin-copy > :not(h1) { pointer-events: auto; width: 100%; max-width: 400px; }
+.room-do { display: grid; justify-items: center; gap: 8px; }
+.signin-go[data-is] { margin: 0; background: none; color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent); cursor: default; }
+.signin-go[data-is]:active { transform: none; }
+.signin-go:disabled { opacity: .5; }
+.room-who { display: grid; place-items: center; min-height: 44px; max-width: 100%; padding: 0 12px; box-sizing: border-box; overflow-wrap: anywhere; color: inherit; opacity: .64; font-size: 14px; line-height: 20px; text-decoration: none; -webkit-user-select: text; user-select: text; }
+.room-who:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+/* The line to paste, and the marks under it, at rest: the ring is what turns. */
+.room .paste { text-align: left; }
+.room .mcp-still { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.room .mcp-still .mcp-icon { width: 100%; }
+.room .mcp-said { background: var(--floor); }
+.room .form { width: 100%; align-items: center; gap: 16px; }
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) { .room .signin-copy { gap: 20px; } }
+@media (max-height: 560px) { .room .signin-copy { gap: 12px; } }

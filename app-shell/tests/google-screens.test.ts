@@ -44,7 +44,7 @@ describe('what Google is asked to show', () => {
     await back(await google(), 'error=access_denied');
     expect((await google()).get('prompt')).toBe('select_account');
     env.TWIN_PEOPLE = 'two@example.com';
-    expect((await back(await google())).headers.get('location')).toBe(ORIGIN + '/auth/invite');
+    expect((await back(await google())).headers.get('location')).toBe(ORIGIN + '/?auth=ask');
     expect((await google()).get('prompt')).toBe('select_account');
   });
 });

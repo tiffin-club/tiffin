@@ -70,7 +70,7 @@ describe('a person signing in because an AI app asked to connect', () => {
   });
   it('not invited to a twin, asks there, and once approved goes on to the same request', async () => {
     env.TWIN_PEOPLE = 'one@example.com';
-    expect(at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`))).toBe('/auth/invite');
+    expect(at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`))).toBe('/?auth=ask');
     const closed = await (await go('/auth/invite')).text();
     expect(closed).toContain('new@example.com');
     expect(closed).toContain('Ask to join');
@@ -87,7 +87,7 @@ describe('a person signing in because an AI app asked to connect', () => {
     expect(await (await go('/auth/invite')).text()).toContain('Not approved');
     await send('/auth/invite', csrf);
     expect(rows()).toEqual([{ email: 'new@example.com', state: 'rejected' }]);
-    expect(at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`))).toBe('/auth/invite');
+    expect(at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`))).toBe('/?auth=ask');
     raw.prepare("UPDATE invites SET state = 'approved'").run();
     expect(await (await go('/auth/invite')).text()).toContain('href="/auth/google/start"');
     expect(at(await go(`/auth/google/callback?state=${await toGoogle()}&code=c`))).toBe('/?join=1');

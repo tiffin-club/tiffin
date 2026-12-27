@@ -27,7 +27,8 @@ export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(markFo
 /** Fired on the window when an app has just been connected; the talk answers it (App.tsx). */
 export const CONNECTED = 'tiffin:connected';
 
-export function Connect(): JSX.Element {
+/** `still`: the marks in a row at rest, one tap each, where something else turns (opening/Room.tsx). */
+export function Connect({ still = false }: { still?: boolean } = {}): JSX.Element {
   const url = location.origin + '/mcp';
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef(0);
@@ -53,8 +54,9 @@ export function Connect(): JSX.Element {
     return () => { document.removeEventListener('visibilitychange', read); clearTimeout(timer.current); };
   }, []);
   const stateOf = (a: Agent): 'on' | 'stale' | 'off' => { const mine = apps.filter((x) => a.seen.test(x.name)); return mine.some((x) => x.live) ? 'on' : mine.length ? 'stale' : 'off'; };
+  const Row = still ? Still : Dial;
   return <div className="mcp" aria-label="Connect an AI app">
-    <Dial count={AGENTS.length}
+    <Row count={AGENTS.length}
       label={(i) => { const a = AGENTS[i]!; return stateOf(a) === 'on' ? `${a.name} is connected. Open a new chat` : a.copy ? `Copy the address and open ${a.name}` : `Connect ${a.name}`; }}
       item={(i) => { const a = AGENTS[i]!; return { id: a.id, on: stateOf(a) === 'on', stale: stateOf(a) === 'stale', hit: said?.id === a.id, face: <span className="mcp-app" data-id={a.id}>{a.face}</span> }; }}
       go={(i) => {
@@ -62,8 +64,8 @@ export function Connect(): JSX.Element {
         if (!on && a.copy) copy(a.id, url, `Copied · paste it in ${a.name}`);
         window.open(on ? a.chat : a.add(url), '_blank', 'noopener');
       }} />
-    <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
-      <McpLogo size={14} /><code>{url.replace(/^https?:\/\//, '')}</code>{said?.id === 'url' ? DONE : COPY}</button>
+    {!still && <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
+      <McpLogo size={14} /><code>{url.replace(/^https?:\/\//, '')}</code>{said?.id === 'url' ? DONE : COPY}</button>}
     <div className="mcp-said" role="status">{said && said.id !== 'url' ? said.text : ''}</div>
   </div>;
 }
@@ -75,7 +77,9 @@ export function Connect(): JSX.Element {
  */
 const STEP = 76;
 type DialItem = { id: string; on: boolean; stale?: boolean; hit: boolean; face: JSX.Element };
-function Dial({ count, item, label, go }: { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void }): JSX.Element {
+type Marks = { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void };
+const Still = ({ count, item, label, go }: Marks): JSX.Element => <div className="mcp-still">{Array.from({ length: count }, (_, i) => { const it = item(i); return <button key={it.id} className="tap mcp-icon" type="button" aria-label={label(i)} data-on={it.on} data-stale={it.stale || undefined} data-hit={it.hit} onClick={() => go(i)}>{it.face}</button>; })}</div>;
+function Dial({ count, item, label, go }: Marks): JSX.Element {
   const ring = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const swept = useRef(0), pos = useRef(0), vel = useRef(0), target = useRef<number | null>(null), drag = useRef<{ x: number; t: number; moved: number } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
