@@ -85,4 +85,11 @@ export const WORKS: Made[] = [
   ['our galaxy', null, { html: p('The Milky Way', '<p>Our galaxy turns once in 230 million years; our solar system rides along.</p>') }],
   ['ko our galaxy', null, { html: p('우리 은하', '<p>우리 은하에는 별이 천억 개 넘게 있다. 우리나라에서는 여름에 잘 보인다.</p>') }],
   ['a library with its author', null, { html: p('Waves', '<canvas></canvas>', '/* (c) 2020 A. Author <author@lib.dev> */ const speed=2') }],
+  // Read as words where they are code, or a shop's, or a quotation's: what the first rules took for somebody's own.
+  ['a script on one line, its code between two strings', null, { html: p('Lens', '<canvas id=c></canvas>', 'var k={a:"x",b:"y"},my=0,pan=[0,0],l=.4122214708*k.r+.5363325363*k.g;pan[1]=Math.max(-my,Math.min(my,pan[1]));var r=/["\']/g,q=k.a/2,z="z";if(my&&q){my=q}') }],
+  ['a shop\'s own menu, made up', null, { html: p('Walk in', '<h2>Our teas</h2><h2>Our menu</h2><h2>Our story</h2>') }],
+  ['ko a market, within it', null, { html: p('메모리', '<p>메모리 사업 내 비중</p><p>10개 업체 내 비중만</p>') }],
+  ['a line somebody is quoted for', null, { html: p('The last words', '<p>He said “I have done my duty, and I know it.”</p>') }],
+  ['a film\'s own clock', null, { html: p('Eight cuts', '<ol><li>00:02</li><li>00:09</li><li>00:15</li><li>00:21</li></ol>') }],
+  ['words in a template beside code', 'own', { html: p('Log', '<div id=l></div>', 'const row=(n)=>`<li>${n>1?"I slept badly":"I woke early"}</li><li>my long day ${n}</li>`') }],
 ];

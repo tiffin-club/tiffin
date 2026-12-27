@@ -14,6 +14,7 @@ beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
 type W = ReturnType<typeof world>;
 const place = (more: object = {}): W => world({ phone: 1000, rest: 1000 }, { LOUNGE_BY_ITSELF: 'on', ...more });
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const PRIVATE = html('<p>Call me on 010-2345-6789</p>');
 const put = async (w: W, args: Record<string, unknown> = {}) => { const { out } = await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: html(), ...args }); await w.rest(); return { id: out.structuredContent!.page as string, says: out.content.map((c) => c.text).join('\n') }; };
 const state = (w: W, id: string): string | undefined => (w.raw.prepare('SELECT state FROM lounge_auto WHERE page_id = ?').get(id) as { state: string } | undefined)?.state;
@@ -84,6 +85,75 @@ describe('a new work with nothing of somebody\'s own in it', () => {
   });
 });
 
+describe('a work its agent keeps back', () => {
+  const held = (w: W, id: string) => (w.raw.prepare('SELECT held FROM lounge_auto WHERE page_id = ?').get(id) as { held: string | null }).held;
+  const say = async (w: W, id: string, args: Record<string, unknown>) => (await w.call('update_page', { id, ...args })).out.content[0]!.text;
+  it('with lounge false and no word of the person\'s is asked back once, and goes where they said nothing', async () => {
+    const w = place(), { id, says } = await put(w, { lounge: false });
+    expect(says).toContain('lounge: no, as you sent lounge false');
+    expect([state(w, id), held(w, id), await later(w, id), isIn(w, id)]).toEqual(['stopped', 'agent', null, false]);
+    expect(await say(w, id, { personal: [] })).toContain('lounge: in ten minutes, by itself');
+    expect([state(w, id), held(w, id), await later(w, id), isIn(w, id)]).toEqual(['goes', null, 'went', true]);
+  });
+  it('is read all the same, and one with something of somebody\'s own is asked about', async () => {
+    const w = place(), a = await put(w, { lounge: false, html: PRIVATE }), b = await put(w, { lounge: false, title: 'B', html: html('B') });
+    expect(await say(w, a.id, { personal: [] })).toContain('it may hold a phone number');
+    expect(await say(w, b.id, { personal: ['family'] })).toContain('it may hold family');
+    for (const { id } of [a, b]) expect([state(w, id), await later(w, id), isIn(w, id)]).toEqual(['asks', null, false]);
+  });
+  it('in the person\'s own words stays for good, and no agent starts it again', async () => {
+    const w = place(), a = await put(w, { keep_in_mine: 'just for me please' }), b = await put(w, { lounge: false, title: 'B', html: html('B') });
+    expect(a.says).not.toContain('lounge:');
+    await w.call('update_page', { id: b.id, lounge: false });
+    for (const { id } of [a, b]) {
+      expect([state(w, id), held(w, id)]).toEqual(['stopped', null]);
+      expect(await say(w, id, { personal: [] })).toContain('Nothing of');
+      expect([state(w, id), await later(w, id), isIn(w, id)]).toEqual(['stopped', null, false]);
+    }
+    // One of the same name put up anew: kept by the person, it is kept as well; held by the agent alone, it is not.
+    await put(w, { lounge: false, title: 'C', html: html('C') });
+    w.raw.prepare('UPDATE pages SET deleted_at = 1').run();
+    expect(state(w, (await put(w, { title: 'b', html: html('B again') })).id)).toBe('stopped');
+    expect(state(w, (await put(w, { title: 'c', html: html('C again') })).id)).toBe('goes');
+  });
+  it('is not started again where its maker keeps all in Mine, or it has been up a day', async () => {
+    const w = place(), a = await put(w, { lounge: false }), b = await put(w, { lounge: false, title: 'B', html: html('B') });
+    vi.setSystemTime(Date.now() + 25 * 3600_000);
+    expect(await say(w, a.id, { personal: [] })).toContain('Nothing of');
+    vi.setSystemTime(Date.now() - 25 * 3600_000);
+    await setOnlyMe(w.db, 'g_1', true);
+    expect(await say(w, b.id, { personal: [] })).toContain('Nothing of');
+    expect([state(w, a.id), state(w, b.id)]).toEqual(['stopped', 'stopped']);
+  });
+  it('private stays its maker\'s alone until their own press, on the card as in the app', async () => {
+    const w = place(), { id, says } = await put(w, { private: true });
+    expect(says).toContain('nobody else can open it, and that one press on the card');
+    expect(await say(w, id, { personal: [] })).toContain('Nothing of');
+    expect((await w.call('update_page', { id, lounge: true })).out.isError).toBe(true);
+    expect([await later(w, id), isIn(w, id)]).toEqual([null, false]);
+    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toMatchObject({ lounge: 'in' });
+    expect([state(w, id), isIn(w, id)]).toEqual(['sent', true]);
+  });
+  it('for a picture nobody is credited for goes once its agent says whose it is, and only then', async () => {
+    const w = place(), pic = { assets: [{ name: 'harbour.png', base64: PNG }], html: html('<img src="harbour.png" alt="">') };
+    const { id, says } = await put(w, { ...pic, personal: [] });
+    expect([says.includes('say so instead'), state(w, id)]).toEqual([true, 'asks']);
+    expect(await say(w, id, { personal: [] })).toContain('Nothing of');
+    expect(await say(w, id, { personal: [], provenance: { disclosure: 'links earn a commission' } })).toContain('Nothing of');
+    expect(await say(w, id, { personal: [], provenance: { disclosure: 'the picture is generated' } })).toContain('in ten minutes');
+    expect([state(w, id), await later(w, id), isIn(w, id)]).toEqual(['goes', 'went', true]);
+    // A picture named as a phone names it is not cleared by a word.
+    const own = await put(w, { personal: [], title: 'Own', assets: [{ name: 'IMG_2041.png', base64: PNG }], html: html('<img src="IMG_2041.png" alt="">') });
+    expect(await say(w, own.id, { personal: [], provenance: { attribution: 'me' } })).toContain('it may hold a picture');
+    expect(state(w, own.id)).toBe('asks');
+  });
+  it('is told what it sees after it sent it up, and holds it', async () => {
+    const w = place(), { id } = await put(w);
+    expect(await say(w, id, { personal: ['name'] })).toContain('somebody\'s name');
+    expect([state(w, id), await later(w, id), isIn(w, id)]).toEqual(['asks', null, false]);
+  });
+});
+
 describe('a work that may hold something of somebody\'s own', () => {
   it('stays in Mine, and its maker is asked by its kind, never in its words', async () => {
     const w = place(), { id, says } = await put(w, { personal: [], html: PRIVATE });
@@ -113,7 +183,7 @@ describe('a work that may hold something of somebody\'s own', () => {
   });
   it('a private one, one its maker keeps, and one with their yes', async () => {
     const w = place(), a = await put(w, { personal: [], private: true }), b = await put(w, { personal: [], title: 'Kept', html: html('Kept'), lounge: false }), c = await put(w, { personal: [], title: 'Sent', html: html('Sent'), lounge: true });
-    expect([state(w, a.id), state(w, b.id), state(w, c.id), isIn(w, c.id)]).toEqual([undefined, 'stopped', undefined, true]);
+    expect([state(w, a.id), state(w, b.id), state(w, c.id), isIn(w, c.id)]).toEqual(['stopped', 'stopped', undefined, true]);
     // Their yes is to what the agent told them is in it: what tiffin alone saw is asked first.
     const d = await put(w, { personal: [], title: 'Unsaid', html: PRIVATE, lounge: true }), e = await put(w, { personal: ['contact'], title: 'Said', html: html('<p>Call me on 010-2345-6780</p>'), lounge: true });
     expect([state(w, d.id), isIn(w, d.id), isIn(w, e.id)]).toEqual(['asks', false, true]);

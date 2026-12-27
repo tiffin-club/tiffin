@@ -17,8 +17,49 @@ export type Kind = keyof typeof KINDS;
 
 export interface Work { title?: string; html: string; data?: unknown; files: readonly { name: string; bytes?: Uint8Array }[]; /** Whose the pictures and sounds are, as its upload said. */ credit?: string | null }
 
-/** A string written in code: what a page that draws its words with a script says. */
-const LITERAL = /"(?:[^"\\\n]|\\.){2,2000}"|'(?:[^'\\\n]|\\.){2,2000}'|`(?:[^`\\]|\\[\s\S]){2,4000}`/g;
+/** A quoted string on one line, from where it opens; the gap before a `/` that opens a pattern and does not divide; that pattern. */
+const QUOTED = /"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'/y, OPENS = /(?:^|[(,=:[!&|?{};+\-*%~^<>]|\b(?:return|typeof|case|in|of|do|else|void|yield|await))\s*$/, PATTERN = /\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/y;
+/**
+ * The strings written in code, as a page that draws its words with a script says them, and its notes. Read from the start, so that what
+ * lies between two strings is never taken for one: in a script packed on one line that was most of its code. A template is one string,
+ * with a gap where a value goes, and the strings inside that value are read too.
+ */
+function strings(js: string): { said: { s: string; at: number }[]; notes: string[] } {
+  const said: { s: string; at: number }[] = [], notes: string[] = [], open: { s: string; at: number; depth: number }[] = [];
+  const stop = /["'`/{}]/g, rest = /`|\$\{|\\[\s\S]/g;
+  let i = 0;
+  /** On through a template, to its end or to the next value in it. */
+  const template = (): void => {
+    const t = open.at(-1)!;
+    for (;;) {
+      rest.lastIndex = i;
+      const m = rest.exec(js);
+      if (!m) { open.pop(); i = js.length; return; }
+      t.s += js.slice(i, m.index); i = m.index + m[0].length;
+      if (m[0] === '`') { open.pop(); said.push({ s: t.s, at: t.at }); return; }
+      if (m[0] === '${') { t.s += ' '; t.depth = 0; return; }
+      t.s += m[0];
+    }
+  };
+  for (;;) {
+    stop.lastIndex = i;
+    const m = stop.exec(js);
+    if (!m) break;
+    const c = m[0], at = m.index;
+    i = at + 1;
+    if (c === '`') { open.push({ s: '', at, depth: 0 }); template(); }
+    else if (c === '{') { const t = open.at(-1); if (t) t.depth++; }
+    else if (c === '}') { const t = open.at(-1); if (t && t.depth-- === 0) template(); }
+    else if (c === '/') {
+      const next = js[i];
+      if (next === '/' || next === '*') {
+        const end = next === '/' ? js.indexOf('\n', i) : js.indexOf('*/', i + 1), to = end < 0 ? js.length : next === '/' ? end : end + 2;
+        notes.push(js.slice(at, to)); i = to;
+      } else if (OPENS.test(js.slice(Math.max(0, at - 12), at))) { PATTERN.lastIndex = at; const r = PATTERN.exec(js); if (r) i = at + r[0].length; }
+    } else { QUOTED.lastIndex = at; const q = QUOTED.exec(js); if (q) { i = at + q[0].length; said.push({ s: q[0].slice(1, -1), at }); } }
+  }
+  return { said, notes };
+}
 /** Code kept in a string (a shader, or a script cut at a quote): nobody reads it on the page. One with words of its own in Korean, or with markup, is read. */
 const CODE = /\bgl_[A-Z]\w+|\bvoid\s+main\s*\(|\b(?:uniform|varying|attribute)\s+\w+\s+\w+\s*;|#include\s*<|\bvec[234]\s*\(|\bfunction\s*\w*\s*\(|\bthis\.\w+\s*=|[!=]==|>>>/;
 const isCode = (s: string): boolean => CODE.test(s) && !/[가-힣]|<\/?[a-z]\w*[\s>]/i.test(s);
@@ -30,11 +71,11 @@ const markup = (html: string): string => plain(html.replace(/<!--[\s\S]*?-->/g, 
   .replace(/<\/?(?:b|strong|em|i|span|a|small|mark|u)\b[^>]*>/gi, '').replace(/<[^>]+>/g, '\n'));
 /** A note in the code of a page is copied with it. A library's own are left: they name its authors. */
 const LICENCE = /copyright|\(c\)|©|licen[cs]e|@\w+|https?:|\bMIT\b/i;
-const COMMENT = /\/\*[\s\S]*?\*\/|(^|[^:"'`\\])\/\/[^\n]*/g;
 function code(js: string): string {
-  const out: string[] = js.length > 60_000 ? [] : [...js.matchAll(COMMENT)].map((m) => m[0]).filter((c) => !LICENCE.test(c)), text = js.replace(COMMENT, '$1');
-  for (const m of text.matchAll(LITERAL)) {
-    const s = unescaped(m[0].slice(1, -1)), key = KEY.exec(text.slice(Math.max(0, m.index - 40), m.index))?.[1];
+  const { said, notes } = strings(js), out: string[] = js.length > 60_000 ? [] : notes.filter((c) => !LICENCE.test(c));
+  for (const { s: raw, at } of said) {
+    if (raw.length < 2 || raw.length > 4000) continue;
+    const s = unescaped(raw), key = KEY.exec(js.slice(Math.max(0, at - 40), at))?.[1];
     // A class, a colour or a file, and not a number to call.
     if (/^[a-z0-9_\-./#:%,()]+$/.test(s) && !/\d{3}[-. ]?\d{4}/.test(s) && !key) continue;
     if (isCode(s)) continue;
@@ -53,7 +94,8 @@ export function wordsOf(w: Work): string {
     out.push(code(m[2]!));
   }
   if (w.data !== undefined && w.data !== null) said(w.data);
-  for (const f of w.files) if (f.bytes) {
+  // A library's licence is not a word of the work's.
+  for (const f of w.files) if (f.bytes && !/(?:^|\/)(?:LICEN[CS]E|NOTICE|OFL)[^/]*$/i.test(f.name)) {
     if (/\.(?:m?js|jsx|tsx?)$/i.test(f.name)) out.push(code(new TextDecoder().decode(f.bytes)));
     else if (/\.html?$/i.test(f.name)) out.push(markup(new TextDecoder().decode(f.bytes)));
     else if (/\.json$/i.test(f.name)) { try { said(JSON.parse(new TextDecoder().decode(f.bytes))); } catch { out.push(new TextDecoder().decode(f.bytes)); } }
@@ -127,10 +169,12 @@ const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string
     if (/일기(?!예보)|\bdiary\b|\bdear diary\b|\bjournal entry\b|\btoday I\b|버킷\s?리스트|\bbucket list\b|비밀번호|\bpassword\s?[:：]|\bwi-?fi\b|와이파이/i.test(t)) return true;
     // Days with no year, or the clock, set down one after another: somebody's log or plan.
     const days = new Set([...t.matchAll(/(?<![\d/.])(?:1[0-2]|0?[1-9])\/(?:3[01]|[12]\d|0?[1-9])(?![\d/])|(?<!년\s?)(?<!\d)\d{1,2}월\s?\d{1,2}일|\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? \d{1,2}(?: [A-Z][a-z]{2})?\b/g)].map((m) => m[0])).size;
-    if (days >= 3 || new Set([...t.matchAll(/(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/g)].map((m) => m[0])).size >= 4) return true;
-    // Said by somebody of their own things more than once: no way to tell whose, so it is theirs to say.
-    const en = [...t.matchAll(/\b(?:I['’](?:m|ve|d|ll)|I [a-z]+|[Mm]y|[Ww]e['’](?:re|ve|ll|d)|[Ww]e (?:went|had|met|are|were|need|want|found|just|didn['’]t)|[Oo]ur)\b(?! (?:solar|sun|galaxy|planet|species|ancestors|universe|world|Earth|own Milky))/g)].length;
-    const ko = [...t.matchAll(/(?<![가-힣])(?:내가|나는|나의|제가|저는|저의|저희|내|우리(?!나라|\s?(?:은하|몸|나라|말|태양계|눈|뇌|조상|인류|행성|사회|역사)))(?=\s|[^가-힣]|는|가|의|집)/g)].length;
+    if (days >= 3 || new Set([...t.matchAll(/(?<![\d:])(?!00:)(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/g)].map((m) => m[0])).size >= 4) return true;
+    // Said by somebody of their own things more than once: no way to tell whose, so it is theirs to say. Not what is quoted, a line that
+    // stands there again, or a shop's own menu.
+    const told = [...new Set(t.replace(/“[^”\n]{0,400}”/g, ' ').split('\n').map((l) => l.trim()))].join('\n');
+    const en = [...told.matchAll(/\b(?:I['’](?:m|ve|d|ll)|I [a-z]+|[Mm]y|[Ww]e['’](?:re|ve|ll|d)|[Ww]e (?:went|had|met|are|were|need|want|found|just|didn['’]t)|[Oo]ur)\b(?! (?:menu|teas?|coffees?|story|services|prices?|price list|studio|collections?|solar|sun|galaxy|planet|species|ancestors|universe|world|Earth|own Milky))/g)].length;
+    const ko = [...told.matchAll(/(?<![가-힣])(?:내가|나는|나의|제가|저는|저의|저희|(?<!(?:사업|기간|지역|시간|범위|시장|업종|부문|TOP ?\d*|\d+[가-힣%]*) )내|우리(?!나라|\s?(?:은하|몸|나라|말|태양계|눈|뇌|조상|인류|행성|사회|역사)))(?=\s|[^가-힣]|는|가|의|집)/g)].length;
     return en >= 2 || ko >= 2;
   },
 };

@@ -32,6 +32,13 @@ describe('where a page goes, as an agent is told it', () => {
     for (const [name, text] of Object.entries(all)) expect(text, name).not.toMatch(ALONE);
     for (const name of SAY) { expect(all[name], name).toMatch(ITSELF); expect(all[name], name).toContain('personal'); expect(all[name], name).toMatch(/ten minutes/); }
   });
+  it('is kept back only in the person\'s own words, and never for a trial', async () => {
+    const { publish_page: on } = await told(ON), { publish_page: off } = await told({});
+    const of = (t: string): Record<string, { description: string }> => (JSON.parse(t) as { inputSchema: { properties: Record<string, { description: string }> } }).inputSchema.properties;
+    expect(of(on!).keep_in_mine!.description).toContain('their own words');
+    expect([of(on!).lounge!.description.includes('Never false'), of(on!).private!.description.includes('Not for a trial')]).toEqual([true, true]);
+    expect([of(off!).keep_in_mine, of(off!).private!.description.includes('Use it for a trial')]).toEqual([undefined, true]);
+  });
   it('stays in Mine in every text, where the Lounge is asked for', async () => {
     for (const more of [{}, { ...ON, PLACE: 'hermes' }]) {
       const all = await told(more);

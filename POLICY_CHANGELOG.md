@@ -4,6 +4,22 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-27: on staging, an agent keeps a work back only on its person's word
+
+**Why.** Agents sent `lounge` false, as an older list of tools taught them to where nobody had been asked yet, or `private` for a first
+version. Both kept the work in Mine for good, though its maker had said nothing. tiffin's own reading also took the code of a script
+packed on one line for words, and a shop's menu, a quotation or a film's clock for somebody's own.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), a work is kept back for its maker by their own words, in the new
+`keep_in_mine`, or by their press. `lounge` false alone still keeps it in Mine, and the agent is asked back once: where the person
+did not say so, it says what is in the work (`update_page` with `personal` alone, within a day), the work is read as any new one,
+and goes after ten minutes or is asked about. A private work stays private; the card now shows its maker the one press that sends
+it, as the app does. A work kept back only for a picture or a sound with no source goes by itself once its agent says whose it is, or
+that it was made for the work, in `provenance`. What a person stopped, took out or said to keep is never started again.
+
+**Effect.** For what an agent puts up on staging from now on; no work that is already up is sent anywhere by it. Held by
+`app-shell/tests/lounge-by-itself.test.ts`, `app-shell/tests/lounge-words.test.ts` and `app-shell/tests/personal.test.ts`.
+
 ## 2026-12-26: on staging, an agent's silence no longer keeps a work in Mine
 
 **Why.** A new work went to the Lounge by itself only where its agent also said that nothing in it is somebody's own. Many agents
