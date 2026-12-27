@@ -50,7 +50,7 @@ describe('a play in another tongue', () => {
     expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
   });
   it('waits on while a changed work is being made again, though it was made before', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2);
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2); w.kept.set('pages/pg_aaaaaaaaaaaa/index.html', '<!doctype html><html><body><p>새로 쓴 말</p></body></html>');
     // Taken up, and the engine is down: the go is on the new version, and nothing of it is made.
     w.engine.down = true; await w.make('pg_aaaaaaaaaaaa').catch(() => undefined);
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true });
