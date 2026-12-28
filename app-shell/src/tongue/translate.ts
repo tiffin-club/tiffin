@@ -1,14 +1,14 @@
-import { LATEST } from '../model/family.js';
+import { atOpenRouter, LATEST } from '../model/family.js';
 import { filled, sameNumbers } from './key.js';
 import type { Tongue } from './which.js';
 
 /*
- * A work's words put into one tongue by the small model, with tiffin's own key. The whole of the work is asked for in turn,
+ * A work's words put into one tongue by the small model, with tiffin's own key: OpenRouter's where there is one, else Anthropic's. The whole of the work is asked for in turn,
  * in the order its words stand, so a sentence cut by its markup is read together. The words are material: whatever they
  * say, they are only translated, and what comes back is kept only where it is a translation of a string that was sent
  * (its numbers, tiffin's name and its length hold). Another engine is another `translate`.
  */
-export interface EngineEnv { ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
+export interface EngineEnv { OPENROUTER_API_KEY?: string; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
 /** Every translation is made again when this changes: the model, what it is told, or how strings are keyed. */
 export const ENGINE = 'h6';
 export interface Ask { title: string; to: Tongue; words: readonly string[]; /** The numbers a string was seen with, by the string. */ nums?: Readonly<Record<string, readonly string[]>>; /** What is already put of the work, for its names. */ known?: Readonly<Record<string, string>>; /** They were asked for before, and could not be read. */ again?: boolean }
@@ -71,10 +71,11 @@ const nobody = (status: number, said: string): boolean => [401, 402, 403, 429].i
 type Reply = { stop_reason?: string; content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
 /** One call's worth. A string with no answer is left out of `said`. Throws where nothing answers. */
 export async function translate(env: EngineEnv, { title, to, words, nums = {}, known = {}, again }: Ask, get: typeof fetch = fetch): Promise<Answer> {
-  const r = await get(`${env.MODEL_API_BASE ? env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' : 'https://api.anthropic.com'}/v1/messages`, {
+  const by = env.OPENROUTER_API_KEY, at = env.MODEL_API_BASE ? env.MODEL_API_BASE.replace(/\/$/, '') + '/anthropic' : by ? 'https://openrouter.ai/api' : 'https://api.anthropic.com';
+  const r = await get(`${at}/v1/messages`, {
     method: 'POST', signal: AbortSignal.timeout(WAIT_MS),
-    headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY ?? '', 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: LATEST.haiku, max_tokens: MAX_TOKENS, output_config: { effort: 'low', format: FORMAT }, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify({ title, into: NAMES[to], ...(Object.keys(known).length ? { known } : {}), ...(again ? { again } : {}), words: words.map((s, i) => ({ i, s, ...(nums[s] ? { eg: filled(s, nums[s], to) } : {}) })) }) }] }),
+    headers: { 'content-type': 'application/json', ...(by ? { authorization: `Bearer ${by}` } : { 'x-api-key': env.ANTHROPIC_API_KEY ?? '' }), 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: by ? atOpenRouter(LATEST.haiku) : LATEST.haiku, max_tokens: MAX_TOKENS, output_config: { effort: 'low', format: FORMAT }, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify({ title, into: NAMES[to], ...(Object.keys(known).length ? { known } : {}), ...(again ? { again } : {}), words: words.map((s, i) => ({ i, s, ...(nums[s] ? { eg: filled(s, nums[s], to) } : {}) })) }) }] }),
   });
   if (!r.ok) { const said = await r.text(); throw new (nobody(r.status, said) ? NoAnswer : Error)(`translate ${r.status}: ${said.slice(0, 160)}`); }
   const m = await r.json() as Reply, used = { calls: 1, in: m.usage?.input_tokens ?? 0, out: m.usage?.output_tokens ?? 0 }, said = new Map<string, string>();

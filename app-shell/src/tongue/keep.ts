@@ -25,7 +25,7 @@ export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Q
 export interface WordsMsg { readonly words: string; readonly to?: Tongue }
 export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
 /** Where there is no key nothing is translated, and nothing else changes. */
-export const wordsOn = (env: WordsEnv): boolean => Boolean(env.ANTHROPIC_API_KEY && env.DB && env.R2);
+export const wordsOn = (env: WordsEnv): boolean => Boolean((env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY) && env.DB && env.R2);
 
 /** Everything kept of a page's words, outside its own files: gone with the page (bundle.ts forgetFiles). */
 export const wordsAt = (page: string): string => `tongues/${page}/`;

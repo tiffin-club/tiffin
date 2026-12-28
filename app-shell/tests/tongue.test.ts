@@ -137,6 +137,11 @@ describe('a translation', () => {
     expect(a.sent[0]!.system).toMatch(/Hangul for a reader of Japanese/);
     expect(a.sent[0]!.system).toMatch(/own title is a line to read/);
   });
+  it('is asked for at OpenRouter where there is a key for it, and at Anthropic where there is not', async () => {
+    const at = async (e: Parameters<typeof translate>[0]) => { let seen: unknown; await translate(e, { title: '', to: 'en', words: ['시작'] }, (async (u: string, i: RequestInit) => { seen = [u, new Headers(i.headers).get('x-api-key'), new Headers(i.headers).get('authorization'), (JSON.parse(String(i.body)) as { model: string }).model]; return Response.json(out([{ i: 0, t: 'Start' }])); }) as unknown as typeof fetch); return seen; };
+    expect(await at({ ANTHROPIC_API_KEY: 'a' })).toEqual(['https://api.anthropic.com/v1/messages', 'a', null, 'claude-haiku-5-5']);
+    expect(await at({ ANTHROPIC_API_KEY: 'a', OPENROUTER_API_KEY: 'o' })).toEqual(['https://openrouter.ai/api/v1/messages', null, 'Bearer o', 'anthropic/claude-haiku-5.5']);
+  });
   it('is asked for in two halves where one answer is too long, and holds nothing of a refusal', async () => {
     const a = answers(out([], 'max_tokens'), out([{ i: 0, t: 'Start' }]), out([{ i: 0, t: 'End' }]));
     expect([...(await translate(env, { title: '', to: 'en', words: ['시작', '끝'] }, a.get)).said]).toEqual([['시작', 'Start'], ['끝', 'End']]);
