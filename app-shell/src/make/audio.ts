@@ -18,7 +18,7 @@
 /** Sound on by default: heard from the first tap, no sound-on button, no mute wall, one tap off; in a chat's card the platform keeps it silent until its own button is pressed (src/play/sound.ts, owner 12-28). One text, read wherever an agent reads tiffin. */
 export const SOUND_DIRECTIVE = 'IF sound -> ON from the first tap: NO sound-on button, NO tap-to-start or mute wall; one tap turns it off. In chats, tiffin unmutes it.';
 /** The IF / THEN line for sound an editorial work carries by default (opt-out since 2026-12-28): zero-key open-source voice and CC0 music, never tiffin's key and never a beep; an interactive or game work is not asked for it. */
-export const TTS_DIRECTIVE = 'IF editorial (story, chart, radar, guide) -> sound ON by default (opt-out), made for this work, never silent: zero-key open TTS (Kokoro 82M: EN/JA/ZH; Qwen3-TTS or Piper: Korean + 10+ languages) or CC0 BGM (SFXMint, FreePD, OpenGameArt, ACE-Step) as .mp3/.wav/.m4a/.ogg. NO house TTS key.';
+export const TTS_DIRECTIVE = 'IF editorial (story, chart, radar, guide) -> sound ON by default (opt-out), made for this work, never silent: zero-key open TTS (Kokoro 82M: EN/JA/ZH; Qwen3-TTS or Piper: Korean + 10+ languages) or CC0 BGM (SFXMint, FreePD, ACE-Step) as .mp3/.wav/.m4a/.ogg. NO house TTS key.';
 /** The handbook's Part 10, as a last fallback: an interactive or game work with no audio file of its own may make its sound in Web Audio, from the first tap. */
 export const SYNTH_DIRECTIVE = 'IF an interactive or game work has no recording -> CC0 loop or open TTS first; last resort Web Audio synth from the first tap: 20 ms filtered-noise button, 120→50 Hz landing + click.';
 /** The code an answer gives a page with no sound at all: a condition the agent can act on. */
