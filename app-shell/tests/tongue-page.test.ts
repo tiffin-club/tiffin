@@ -79,6 +79,16 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
     expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is set anew in one go, and only where it has come to stand otherwise, so it is never seen going back and forth', async () => {
+    const seen = async (then: string): Promise<number[]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><h1 style="font-size:40px;white-space:nowrap;margin:20px;width:max-content">검은 수확</h1>
+      <script>const h=document.querySelector('h1');window.seen=[];(function on(){const px=Math.round(parseFloat(getComputedStyle(h).fontSize)*10)/10;if(seen[seen.length-1]!==px)seen.push(px);requestAnimationFrame(on)})();setTimeout(()=>{${then}},500)</script>`,
+    'JSON.stringify(window.seen)', { words: { '검은 수확': 'The black harvest of sand' } }, { ms: 2200 }) as string);
+    const [first, small, ...more] = await seen('');
+    expect(first).toBe(40); expect(small).toBeLessThan(40); expect(more).toEqual([]);
+    // A hair wider: as it was. Wider: once more, straight to the size that fits.
+    expect(await seen("h.style.letterSpacing='.01px'")).toEqual([first, small]);
+    expect((await seen("h.style.letterSpacing='3px'")).slice(1).every((px) => px < 40)).toBe(true);
+  });
   it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
     const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
     const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;
