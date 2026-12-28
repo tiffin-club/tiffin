@@ -1,4 +1,4 @@
-import { standsOn, clearestOf } from './sidework.js';
+import { lum, standsOn, clearestOf } from './sidework.js';
 
 /*
  * How the slides of a work stand (Deck.tsx): the one in the middle large, the edges of its neighbours at both sides, small ones or
@@ -45,6 +45,11 @@ export function under(d: Shape, F: Stand, p: number, px: number, py: number): { 
   if (Math.abs(Y) > F.ch / 2) return null;
   const j = Math.abs(X) <= F.cw / 2 ? o : o + Math.sign(X); return has(j) ? { j, small: false } : null;
 }
+/** Where the way back, its details and the AI stand, once it has the screen: in the bands beside it where they are wide enough, else in the corners. As the work is read. */
+export function cornersOf(d: Shape, w: number, h: number, small: boolean, lies: boolean, e: number): readonly [number, number] {
+  const k = Math.min(w / d.w, h / d.h), gx = (w - d.w * k) / 2, gy = (h - d.h * k) / 2;
+  return [gx >= 56 && gx < 160 ? Math.round(gx / 2) : small ? 22 : lies ? 40 : e + 24, gx < 56 && gy >= 56 ? Math.round(gy / 2) : lies ? 36 : Math.max(small ? 26 : 36, Math.round(gy / 2))];
+}
 /** Past the first and the last it gives a little under the hand. */
 const rub = (x: number): number => (1 - 1 / (x * .55 / 60 + 1)) * 60 / 900;
 export const heldAt = (n: number, p: number): number => (p < 0 ? -rub(-p * 300) : p > n - 1 ? n - 1 + rub((p - n + 1) * 300) : p);
@@ -53,10 +58,10 @@ export const restsOn = (n: number, p0: number, p: number, v: number): number => 
 /** The way there, from the speed it had (slides a second). */
 export const glide = (a: number, b: number, v: number): ((s: number) => number) => { const W = 14, d = a - b, c = v + W * d; return (s) => b + (d + c * s) * Math.exp(-W * s); };
 
-/** What lies round a slide: in its place the clearest colour it has in it, always a step from its own; alone on the screen its own, a step away. From the pixels of a small copy. */
-export function roundOf(px: ArrayLike<number>, w: number, h: number): { tray: string; full: string; ink: string; fullInk: string } {
+/** What lies round a slide: in its place the clearest colour it has in it, always a step from its own; alone on the screen its own, a step away. From the pixels of a small copy, and of a soft one. */
+export function roundOf(px: ArrayLike<number>, w: number, h: number, soft: ArrayLike<number> = px): { tray: string; full: string; ink: string; fullInk: string } {
   const edge: number[][] = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!x || !y || x === w - 1 || y === h - 1) { const i = (y * w + x) * 4; edge.push([px[i]!, px[i + 1]!, px[i + 2]!]); }
   const f = [0, 1, 2].map((k) => edge.map((c) => c[k]!).sort((a, b) => a - b)[edge.length >> 1]!), nums = (s: string): number[] => (s.match(/[\d.]+/g) ?? []).map(Number), pale = (c: number[]): boolean => c[0]! * .3 + c[1]! * .59 + c[2]! * .11 > 128, to = (c: number[], q: number): string => `rgb(${f.map((v, i) => Math.round(mix(v, c[i]!, q))).join(' ')})`;
-  let g = standsOn(nums(to(nums(clearestOf(px).c), .3))); if (Math.hypot(...nums(g.c).map((v, i) => v - f[i]!)) < 34) g = standsOn(nums(to(pale(f) || f[0]! + f[1]! + f[2]! > 130 ? [0, 0, 0] : [255, 255, 255], .26)));
+  let g = standsOn(nums(to(nums(clearestOf(soft).c), .3))); if (Math.hypot(...nums(g.c).map((v, i) => v - f[i]!)) < 34) g = standsOn(nums(to(lum(f) > .03 ? [0, 0, 0] : [255, 255, 255], .26)));
   return { tray: g.c, ink: g.ink, full: to(pale(f) ? [0, 0, 0] : [255, 255, 255], pale(f) ? .1 : .085), fullInk: pale(f) ? '#161614' : '#fff' };
 }

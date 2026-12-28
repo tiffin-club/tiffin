@@ -35,12 +35,21 @@ const DONE = <svg {...I}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const SAYS = { copied: 'Copied', no: 'Not copied', in: 'Connected' } as const;
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+const Ring = ({ left }: { left: number }): JSX.Element => <svg className="pair-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" pathLength={LIVES} strokeDasharray={`${left} ${LIVES}`} /></svg>;
+/** How long the line in hand has left, each second, for the button it was made with; 0 with none. */
+function useKept(on: boolean): number {
+  const now = (): number => (alive(kept) ? Math.ceil((kept.until - Date.now()) / 1000) : 0), [left, setLeft] = useState(now);
+  useEffect(() => { if (!on) return; setLeft(now()); const t = window.setInterval(() => setLeft(now()), 1000); return () => clearInterval(t); }, [on]);
+  return left && now();
+}
+
 export function PasteAgent({ on = true, onPaired, children }: {
   /** Whether it is in sight. The curtain keeps what it holds when it folds: out of sight, the cloth goes up and its timers are let go. */ on?: boolean;
   /** An agent has taken the code. */ onPaired?: () => void;
   /** What stands under the button. */ children?: ReactNode;
 }): JSX.Element {
   const [line, setLine] = useState<Line | null>(null), [failed, setFailed] = useState(false), [busy, setBusy] = useState(false);
+  const left = useKept(on);
   /** Which time in sight this is: a code that comes back after it was folded away is not shown, nor counted. */
   const sight = useRef(0), button = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState<{ ok: boolean } | null>(null);
@@ -55,10 +64,11 @@ export function PasteAgent({ on = true, onPaired, children }: {
     void made.then((text) => { kept = { text, until: at + LIVES * 1000 }; if (now === sight.current) setLine(kept); }, () => { if (now === sight.current) setFailed(true); }).then(() => setBusy(false));
   };
   return <div className="paste">
-    <button className="tap pair" type="button" aria-busy={busy} aria-expanded={line !== null} ref={button} onClick={hand}>
+    <button className="tap pair" type="button" aria-busy={busy} aria-expanded={line !== null} data-live={left > 0 || undefined} ref={button} onClick={hand}>
       <McpLogo size={24} />
       <span className="pair-name">Paste to any agent<small>{mayOf(PAIRS)}</small></span>
-      <span className="pair-do">{COPY}</span>
+      {left > 0 && <time aria-label={`${left} seconds left`}>{clock(left)}</time>}
+      <span className="pair-do">{left > 0 && <Ring left={left} />}{COPY}</span>
     </button>
     <div className="pair-said" role="status">{failed ? SAYS.no : ''}</div>
     {children}

@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { api, type Line, type PageInfo } from './api.js';
 import { Facts, groundFrom, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Level, type Reach, type RunOf } from './Beside.js';
+import { DeckFace, useRound, useSlide } from './Deck.js';
 import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Share } from './icons.js';
 import { kinOf, type Ground } from './sidework.js';
 import { titleParts } from './titleparts.js';
@@ -18,9 +19,9 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   reach?: Reach; onReach: (at: Level, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
 }): JSX.Element {
   const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | 'run' | null>(null), [sure, setSure] = useState(false);
-  const [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
+  const at = useSlide(page.id), round = useRound(page, page.slides), [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
   useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
-  useEffect(() => { let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color]);
+  useEffect(() => { if (page.slides) { if (round) setGround({ c: round.tray, ink: round.ink as Ground['ink'] }); return; } let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color, page.slides, round]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   // Escape puts away what is open here, then this; what lies over it hears it first.
   const leave = useRef(onBack); leave.current = onBack;
@@ -43,13 +44,13 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   });
   const kin = kinOf(line, page.id), mine = own || (!kin.made && !kin.org), n = mine ? kin.versions.length : kin.made, fan = (mine ? kin.versions.slice(-FAN) : kin.spins.slice(0, FAN).reverse().map((s) => s.n)).map((v) => v.picture);
   const tall = Math.max(innerHeight * .5, y + 60), from = Math.max(.06 * innerHeight, y - 260), smooth = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(from var(--ground) r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${(from + (y + 6 - from) * t).toFixed(1)}px`; }).join(', ');
-  const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number): CSSProperties => { const l = ground ? lightOn(page.cover, innerWidth, tall, x, 68) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
+  const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number): CSSProperties => { if (page.slides) return ground?.ink === '#161614' ? { color: ground.ink } : {}; const l = ground ? lightOn(page.cover, innerWidth, tall, x, 68) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
   const toggle = (what: 'reach' | 'models' | 'built' | 'say' | 'run') => (): void => setOpen((o) => (o === what ? null : what));
   const four: [string, JSX.Element, string, (() => void) | undefined, boolean?][] = [['Like', <Heart on={liked} size={22} />, likes > 0 ? num(likes) : 'Like', onLike, liked], ['Save', <Bookmark on={saved} />, saved ? 'Saved' : 'Save', onSave, saved], ['Share', shared ? <Check /> : <Share size={22} />, 'Share', onShare],
     own ? [sure ? 'Move to Trash' : 'Trash', <Bin />, sure ? 'Move to Trash' : 'Trash', onTrash && (() => (sure ? onTrash() : setSure(true)))] : [reported ? 'Reported' : 'Report', reported ? <Check /> : <Flag />, reported ? 'Reported' : 'Report', reported ? undefined : onReport]];
   return <div className="beside about" role="dialog" aria-label={name} data-ready={ground ? '' : undefined} style={{ '--ground': ground?.c ?? page.color, '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614' } as CSSProperties}
     onPointerDown={(e) => { down.current = (e.target as Element).closest('.beside-list[data-long]') ? null : [e.clientX, e.clientY]; }} onPointerUp={(e) => { const d = down.current; down.current = null; if (d && e.clientY - d[1] > PULLED && e.clientY - d[1] > 2 * Math.abs(e.clientX - d[0])) onBack(); }}>
-    <i className="about-work" aria-hidden="true" style={{ height: tall, backgroundImage: `linear-gradient(180deg, ${smooth})${page.cover ? `, url("${page.cover}")` : ''}` }} />
+    {page.slides ? <div className="about-deck" aria-hidden="true" style={{ height: Math.max(0, y - 16) }}><DeckFace p={page} s={page.slides} on={at} /></div> : <i className="about-work" aria-hidden="true" style={{ height: tall, backgroundImage: `linear-gradient(180deg, ${smooth})${page.cover ? `, url("${page.cover}")` : ''}` }} />}
     <button className="about-held" type="button" tabIndex={-1} aria-hidden="true" style={{ height: Math.max(0, y - 16) }} onClick={onBack} />
     <button className="beside-back about-back tap" type="button" aria-label="Back" style={inkAt(40)} onClick={onBack}><Back /></button>
     <button className="beside-play about-play tap" type="button" aria-label={`Play ${name}`} style={inkAt(innerWidth - 68)} onClick={onPlay}><LeadPlay />Play</button>
