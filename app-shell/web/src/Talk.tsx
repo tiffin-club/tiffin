@@ -9,6 +9,8 @@ import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js
 import { Back, Beside, Close, Doc, LeadPlay, Mic, Pen, Plus, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
 import { nameOf } from './madeby.js';
+import { phoneSays, voiceMay } from './consent.js';
+import { useVoice } from './PhoneAsk.js';
 import { backCloses } from './opener.js';
 import { Seconds } from './Second.js';
 import type { Ground } from './sidework.js';
@@ -39,16 +41,16 @@ const Face = ({ app }: { app: string }): JSX.Element | null => (markFor(app) ? <
 const Given = ({ files }: { files: readonly { src?: string | undefined }[] }): JSX.Element | null => (files.length ? <span className="tk-given">{files.slice(0, 4).map((f, i) => <i key={i} data-doc={f.src ? undefined : ''} style={f.src ? { backgroundImage: `url("${f.src}")` } : undefined}>{!f.src && <Doc />}</i>)}</span> : null);
 const srcs = (files: readonly Given[]): { src?: string }[] => files.map((f) => (f.image ? { src: f.src } : {}));
 
-export function TalkOver({ page, title, color, cover, own, full, on, ais, mates, to, words, hears, speak, held, room: opened, pageKey, seen, bring, onMiss, onTo, onSay, onMore, onStop, onGive, onPutAway, onUndo, onConnect, onCopied, onPlay, onRefused, onClose }: {
+export function TalkOver({ page, title, color, cover, own, full, on, ais, mates, to, words, hears, speak, held, room: opened, pageKey, seen, bring, onMiss, onWhere, onTo, onSay, onMore, onStop, onGive, onPutAway, onUndo, onConnect, onCopied, onPlay, onRefused, onClose }: {
   page: string; title: string; color: string; cover?: string | undefined; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; /** The work has the whole screen. */ full: boolean;
   on: AsksOn | null; ais: readonly Ai[]; /** The same, with what each is at; none where nobody is signed in. */ mates: readonly Mate[] | null; to: string | null; /** Said before, and to be said again. */ words?: string | undefined;
   /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; /** By a finger that is still down, which came down at this height. */ held?: number | undefined; /** Opened on what was said, not on what is to be. */ room?: boolean | undefined;
   /** The key its link carries. */ pageKey: string | null; /** What they had on the stage before it, the last first; none where nobody is signed in. */ seen: readonly string[] | null; /** Opened to put another work with it. */ bring?: boolean | undefined;
-  onMiss: (why: Miss) => void; onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null, files: File[]) => Promise<boolean>; /** Over what is open. */ onMore: (a: Ask, words: string, files: File[]) => Promise<boolean>;
+  onMiss: (why: Miss) => void; /** Where the microphone is turned on, said. */ onWhere: (line: string) => void; onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null, files: File[]) => Promise<boolean>; /** Over what is open. */ onMore: (a: Ask, words: string, files: File[]) => Promise<boolean>;
   onStop: (a: Ask) => void; /** What no AI is on, to this one. */ onGive: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** The change that waits for their word, taken back. */ onUndo?: () => void;
   onConnect: () => void; onCopied: (app: string) => void; onPlay: () => void; /** More than may go with words, or too big. */ onRefused: (why: 'TOO_MANY_FILES' | 'FILE_TOO_BIG') => void; onClose: () => void;
 }): JSX.Element {
-  const [mode, setMode] = useState<TalkMode>(speak && hears ? 'speak' : opened ? 'room' : 'type'), [over, setOver] = useState(Boolean(opened)), [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), [keys, setKeys] = useState(0);
+  const [mode, setMode] = useState<TalkMode>(speak && hears && voiceMay() && phoneSays('mic') !== 'denied' ? 'speak' : opened ? 'room' : 'type'), [over, setOver] = useState(Boolean(opened)), [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), [keys, setKeys] = useState(0);
   const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [files, setFiles] = useState<Gift[]>(() => given.get(page) ?? []), field = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [tall, setTall] = useState(1);
   // Words that were put there and not touched are nobody's draft.
   const put0 = useRef(words); useEffect(() => { if (text.trim() && text !== put0.current) drafts.set(page, text); else drafts.delete(page); }, [text, page]);
@@ -81,27 +83,29 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   }, []);
 
   const back = (): void => { quiet(); if (writes) { setMode('room'); return; } onClose(); }, backs = useRef(back); backs.current = back;
-  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); backs.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
+  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.isComposing) { if (document.querySelector('.phone-ask')) return; e.stopPropagation(); backs.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
   useEffect(() => backCloses(onClose), [onClose]);
 
   /** What is heard now: large on the colour while they speak, and in the field at the caret while they write. */
   const [heard, setHeard] = useState<Words | null>(null), [hears1, setHears1] = useState(false), ear = useRef<Hearing | null>(null), root = useRef<HTMLDivElement>(null);
   const quiet = (): void => { ear.current?.cancel(); ear.current = null; setHeard(null); setHears1(false); };
+  /** What is said of a voice before the microphone is first on; until then, and after a no, they write. */
+  const voice = useVoice({ title, color, cover }, () => { setMode('type'); field.current?.focus({ preventScroll: true }); }, onWhere, keys), missed = (why: Miss): void => { if (why === 'refused') voice.off(); else onMiss(why); };
   const level = (v: number): void => root.current?.style.setProperty('--level', v.toFixed(2));
   /** Let go, what was said stands a moment before it goes: until then it can be changed, dropped, or sent at once. */
   const settle = async (): Promise<void> => { const e = ear.current; if (!e) return; ear.current = null; const w = (await e.stop()).trim(); level(0); if (!w) { setHeard(null); backs.current(); return; } setHeard({ said: w, soon: '' }); setMode('sure'); };
   const talkTo = (): void => {
-    if (ear.current) return; field.current?.blur(); setHeard({ said: '', soon: '' }); setMode('speak');
-    ear.current = listen({ onWords: setHeard, onLevel: level, onRest: () => { if (!now.current.hold) void now.current.settle(); }, onEnd: () => void now.current.settle(), onMiss: (why) => { quiet(); onMiss(why); setMode('type'); } });
+    if (ear.current) return; if (!voice.gate(talkTo)) { setHold(null); return; } field.current?.blur(); setHeard({ said: '', soon: '' }); setMode('speak');
+    ear.current = listen({ onWords: setHeard, onLevel: level, onRest: () => { if (!now.current.hold) void now.current.settle(); }, onEnd: () => void now.current.settle(), onMiss: (why) => { quiet(); missed(why); setMode('type'); } });
   };
   /** The microphone in the field writes into the field, where the caret is. A press, a key or a silence ends it, and nothing goes until it is sent. */
   const dictate = (): void => {
-    if (ear.current) { quiet(); return; }
+    if (ear.current) { quiet(); return; } if (!voice.gate(dictate)) return;
     const i = field.current!, a = i.value.slice(0, i.selectionStart), b = i.value.slice(i.selectionEnd), gap = a && !/\s$/.test(a) ? ' ' : '';
-    setHears1(true); ear.current = listen({ onWords: (w) => { setText((a + gap + whole(w) + b).slice(0, MOST)); }, onLevel: level, onRest: quiet, onEnd: quiet, onMiss: (why) => { quiet(); onMiss(why); } });
+    setHears1(true); ear.current = listen({ onWords: (w) => { setText((a + gap + whole(w) + b).slice(0, MOST)); }, onLevel: level, onRest: quiet, onEnd: quiet, onMiss: (why) => { quiet(); missed(why); } });
   };
   /** Spoken for as long as a finger is down: let go, and it is said; let go over the ✕, and it is taken back. */
-  const [hold, setHold] = useState<'goes' | 'back' | null>(held === undefined ? null : 'goes'), from = useRef(held ?? 0), now = useRef({ hold, settle }); now.current = { hold, settle };
+  const [hold, setHold] = useState<'goes' | 'back' | null>(held === undefined || !voice.ready() ? null : 'goes'), from = useRef(held ?? 0), now = useRef({ hold, settle }); now.current = { hold, settle };
   useEffect(() => {
     if (!hold) return;
     const move = (e: PointerEvent): void => setHold(from.current - e.clientY > UP ? 'back' : 'goes'), up = (): void => { const off = now.current.hold === 'back'; setHold(null); if (off) backs.current(); else void now.current.settle(); };
@@ -163,6 +167,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />
+    {voice.sheet}
     <button className="tk-out" type="button" tabIndex={-1} aria-hidden="true" onClick={back} />
     <button className="tk-back tap" type="button" aria-label="Back" onClick={back}><Back /></button>
     {over && <div className="tk-room" data-state={state}>

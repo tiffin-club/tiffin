@@ -444,17 +444,52 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 /* Where the page has something of its own at the foot, and over every game, the line is there once the work is set back (Pages.tsx clearFoot). */
 .app[data-focus]:not([data-back], [data-room]) :is(.focus-ask, .focus-say) { opacity: 0; visibility: hidden; pointer-events: none; }
 .app[data-game][data-hands] .pages .edge { pointer-events: none; }
-.phone-lit { position: absolute; z-index: 11; translate: 0 var(--lit-down, 0px); top: calc(env(safe-area-inset-top) + 12px); right: calc(max(14px, calc(env(safe-area-inset-right) + 6px)) + 44px); display: flex; transition: translate 240ms var(--ease); animation: lit-in 200ms var(--ease) backwards; }
-.phone-lit button { width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; }
-.phone-lit i { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: #fff; color: #1c1c1e; box-shadow: 0 0 0 .5px rgba(28, 28, 30, .16), 0 6px 24px rgba(0, 0, 0, .2); }
-:root[data-light-page] .phone-lit i { background: #1c1c1e; color: #fff; }
-/* It stays when the marks go, and takes the pause's place at the edge. */
-.app:not([data-back]) .phone-lit { translate: 44px var(--lit-down, 0px); }
+.phone-lit { position: absolute; z-index: 11; translate: 0 var(--lit-down, 0px); top: calc(var(--head-y) + 2px); right: 56px; display: flex; transition: translate 240ms var(--ease); animation: lit-in 200ms var(--ease) backwards; }
+.phone-lit button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; touch-action: manipulation; }
+.phone-lit i { width: 44px; height: 44px; border-radius: var(--r-full); display: grid; place-items: center; background: rgb(34 34 36 / .62); color: #fff; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+.phone-lit button:not([data-no])::after { content: ''; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #34c759; }
+.phone-lit button[data-no] { opacity: .72; }
+/* Beside More as it stands, large while the marks are called up. */
+@media (max-width: 719px) { .app:not([data-small]) .phone-lit, .app[data-back] .phone-lit { translate: -16px var(--lit-down, 0px); } }
+@media (min-width: 720px) { .phone-lit { right: 104px; } }
 @keyframes lit-in { from { opacity: 0; } }
-.phone-ask { outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.phone-ask i { display: grid; place-items: center; height: 48px; color: var(--t1); }
-.phone-ask b { padding-bottom: 12px; }
-@media (prefers-reduced-motion: reduce) { .phone-lit { animation: none; transition: none; } }
+/* What is asked first, and all that was let (PhoneAsk.tsx, Permissions.tsx). */
+.may-veil { position: fixed; z-index: 45; inset: 0; background: rgb(0 0 0 / .32); touch-action: none; animation: lit-in 240ms; }
+.may { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--keys, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 28px 24px 24px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: may-up 340ms var(--ease) both; }
+.may[data-keys] { bottom: calc(var(--keys) + 8px); }
+.may-head { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.may-head h3 { max-width: 300px; margin: 20px 0 0; font-size: var(--fs-11); line-height: 26px; font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
+.may-head h3 b { font-weight: 600; }
+.may-head p { max-width: 300px; margin: 0; font-size: var(--fs-3); line-height: 22px; color: var(--t2); text-wrap: balance; }
+.may-pic { position: relative; display: block; width: 80px; height: 100px; }
+.may-pic i { position: absolute; inset: 0; border-radius: var(--r-thumb); }
+.may-pic u { position: absolute; right: -16px; bottom: -12px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--on-t1); box-shadow: 0 0 0 4px var(--card); text-decoration: none; }
+.may[data-off] .may-pic { width: 64px; height: 64px; }
+.may[data-off] .may-pic u { position: relative; inset: 0; width: 64px; height: 64px; background: var(--bench); color: var(--t1); box-shadow: none; }
+.may[data-off] .may-pic u::after, .phone-lit button[data-no]::after { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 28px; margin: -14px 0 0 -1px; background: currentColor; color: inherit; transform: rotate(-45deg); }
+.may[data-off] .may-pic u::after { box-shadow: 2px 0 0 var(--bench); }
+.phone-lit button[data-no] { color: #fff; }
+.may-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.may[data-off] .may-ways { grid-template-columns: 2fr 3fr; }
+.may-ways button { min-height: 52px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--fs-4); line-height: 22px; white-space: nowrap; }
+.may-ways .pf-cancel { color: var(--t2); box-shadow: inset 0 0 0 1px var(--line); }
+.may-all { max-height: 600px; gap: 0; padding: 12px 20px 16px; }
+.may-all h3 { margin: 0; padding: 4px 0 12px; font-size: var(--fs-9); line-height: 24px; font-weight: 500; }
+.may-list { display: grid; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.may-one { display: flex; align-items: center; gap: 14px; min-height: 72px; text-align: left; color: var(--t1); }
+.may-one > span:not(.pf-switch) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.may-one b { font-size: var(--fs-4); line-height: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.may-one b + span { font-size: var(--fs-8); line-height: 20px; color: var(--t2); }
+.may-face { flex: none; width: 44px; height: 56px; border-radius: var(--r-old); display: grid; place-items: center; background: var(--bench); }
+@media (min-width: 720px) {
+  .may { left: calc(50% - 190px); right: auto; bottom: auto; top: calc(50% - 170px); width: 380px; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px rgb(0 0 0 / .4); animation-name: may-in; }
+  .may[data-keys] { top: auto; }
+  .may-all { left: calc(50% - 210px); top: max(16px, calc(50% - 280px)); width: 420px; max-height: 560px; }
+}
+@media (min-width: 480px) and (max-width: 719px) { .may { left: calc(50% - 190px); right: calc(50% - 190px); } .may-all { left: calc(50% - 240px); right: calc(50% - 240px); } }
+@keyframes may-up { from { transform: translateY(110%); } }
+@keyframes may-in { from { transform: scale(.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .phone-lit, .may, .may-veil { animation: none; transition: none; } }
 :root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-hand, .reel-name, .focus-pause, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 /* More and the AI stand over the veil as they stood. */
 .app:has(.pause:not([data-under])) :is(.focus-more, .focus-say) { z-index: 21; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; scale: 1; translate: none; }
@@ -1242,8 +1277,8 @@ body[data-player-full] { overflow: hidden; }
 .pf-switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: var(--r-full); background: var(--line); transition: background-color 200ms; }
 .pf-switch i { position: absolute; inset: 3px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .24)); }
 .pf-switch i::after { content: ''; position: absolute; inset: 0; background: var(--knob); --tl: 0px; --tr: 20px; clip-path: inset(0 var(--tr) 0 var(--tl) round var(--r-full)); transition: --tl 450ms var(--jump), --tr 220ms var(--ease); }
-.pf-row[aria-checked='true'] .pf-switch { background: var(--ok); }
-.pf-row[aria-checked='true'] .pf-switch i::after { --tl: 20px; --tr: 0px; transition: --tl 220ms var(--ease), --tr 450ms var(--jump); }
+:is(.pf-row, .may-one)[aria-checked='true'] .pf-switch { background: var(--ok); }
+:is(.pf-row, .may-one)[aria-checked='true'] .pf-switch i::after { --tl: 20px; --tr: 0px; transition: --tl 220ms var(--ease), --tr 450ms var(--jump); }
 @media (prefers-reduced-motion: reduce) { .pf-switch i::after { transition: none !important; } }
 .pf-me { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .pf-photo { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--raised); font-size: var(--fs-6); font-weight: 500; cursor: pointer; }
@@ -1285,6 +1320,7 @@ body[data-player-full] { overflow: hidden; }
 .scan[data-hit] .sc-view i:nth-of-type(1) { left: 34px; top: 34px; } .scan[data-hit] .sc-view i:nth-of-type(2) { right: 34px; top: 34px; }
 .scan[data-hit] .sc-view i:nth-of-type(3) { left: 34px; bottom: 34px; } .scan[data-hit] .sc-view i:nth-of-type(4) { right: 34px; bottom: 34px; }
 .sc-view[data-miss] { animation: sc-miss .32s ease-in-out; }
+button.sc-go { position: absolute; inset: 0; display: grid; place-items: center; color: #f8f8fa; }
 .sc-off { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #4a4e57; }
 @keyframes sc-wait { 50% { opacity: .35; } }
 @keyframes sc-miss { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }

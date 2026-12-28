@@ -46,7 +46,11 @@ try {
     await app.keyboard.press('Escape'); await app.locator('.tk').waitFor({ state: 'detached' });
     await open(); if (await room.count()) await app.locator('.tk-more1').click(); await field.fill('@Cha'); check(await app.locator('.tk-picks button').count() === 1, '"@" leaves the ones it calls'); await app.keyboard.press('Enter');
     check(await app.locator('.tk-picks [aria-pressed=true]').getAttribute('title') === 'ChatGPT', 'and the next words go to it');
-    scribe.sound = 0; await app.getByRole('button', { name: 'Dictate' }).click(); await until(() => scribe.open && scribe.sound > 2, 'the sound going'); scribe.open.send(JSON.stringify({ message_type: 'partial_transcript', text: 'Fewer boats' }));
+    scribe.sound = 0; const mic = app.getByRole('button', { name: 'Dictate' }), voice = app.getByRole('dialog', { name: 'Speak to your work' });
+    // The first time, what happens to a voice is said before the microphone is on; no answer to it but Continue turns it on.
+    await mic.click(); await voice.waitFor(); await app.waitForTimeout(700); await voice.getByRole('button', { name: 'Type instead' }).click(); await voice.waitFor({ state: 'detached' }); check(!scribe.open && await field.evaluate((e) => e === document.activeElement), 'asked first, and typed instead: nothing is heard and the field has the keys');
+    await mic.click(); await voice.waitFor(); await app.waitForTimeout(700); await p.shot('5-voice'); await voice.getByRole('button', { name: /Continue|Allow/ }).click();
+    await until(() => scribe.open && scribe.sound > 2, 'the sound going'); scribe.open.send(JSON.stringify({ message_type: 'partial_transcript', text: 'Fewer boats' }));
     await until(async () => await field.inputValue() === 'Fewer boats', 'the words in the field'); await app.keyboard.press('Enter'); await until(async () => (await asks()).some((a) => a.words === 'Fewer boats' && a.for === 'ChatGPT'), 'gone to ChatGPT');
     await state('none').catch(() => state('told')); if (await app.locator('.tk-hand').count()) { await p.shot('6-none'); await app.locator('.tk-hand button', { hasText: 'Claude' }).click(); await until(async () => (await asks()).some((a) => a.words === 'Fewer boats' && a.for === 'Claude'), 'handed to Claude'); check(true, 'not picked up, it is handed to another in one press'); }
     // ---- It has changed: what it was, and who can see it. Everyone and back, on the server too, and once more after they have left.

@@ -93,10 +93,10 @@ export const Run = (): JSX.Element => <I size={18}><path d="M8 5.5v13l10.5-6.5z"
 export const Minus = (): JSX.Element => <I><path d="M5 12h14" /></I>;
 /** A picture's own frame: back to how the work showed itself. */
 export const Frame = (): JSX.Element => <I size={18}><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3M12 12h.01" /></I>;
-/** Roughly where: a pin somewhere in a part of town. */
-export const Area = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="10" strokeDasharray="3.6 3.38" /><path d="M12 17s-3.6-3.3-3.6-6.2a3.6 3.6 0 0 1 7.2 0c0 2.9-3.6 6.2-3.6 6.2z" fill="currentColor" stroke="none" /></I>;
-/** The very spot: a pin. */
-export const Spot = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none" /></I>;
+/** Roughly where the person is: a ring of dots round them. */
+export const Around = ({ size = 22 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3.2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></I>;
+/** The very spot: an arrow that points from it. */
+export const Here = ({ size = 22 }: { size?: number }): JSX.Element => <I size={size}><path d="M19.5 4.5l-6.2 15-2.6-6.2-6.2-2.6z" /></I>;
 export const TouchHand = (): JSX.Element => <I size={24}><path d="M9 11V5.5a1.75 1.75 0 0 1 3.5 0V11M12.5 10.5a1.7 1.7 0 0 1 3.4 0V12M15.9 11.5a1.65 1.65 0 0 1 3.3 0V15a6 6 0 0 1-6 6h-1.4c-2 0-3.3-.7-4.4-2l-3-3.7a1.65 1.65 0 0 1 2.5-2.15L9 15V8" /></I>;
 export const Halt = (): JSX.Element => <I size={18}><path d="M9 6v12M15 6v12" /></I>;
 export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>

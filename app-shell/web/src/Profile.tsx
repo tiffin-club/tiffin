@@ -18,6 +18,7 @@ import type { Turning } from './turning.js';
 import { Back, GoogleG, Grid } from './icons.js';
 import { Hidden } from './Hidden.js';
 import { Trash } from './Trash.js';
+import { Permissions } from './Permissions.js';
 import { Templates } from './Templates.js';
 import { seatName } from './seat.js';
 import { appsLine } from './appsline.js';
@@ -64,6 +65,7 @@ export interface ProfileProps {
   /** The journal's page, made the first time (src/squirrel/page.ts): opened in Focus once the strip has it. */
   onJournal: (page: string) => void;
   onChanged: () => Promise<void>;
+  /** What a work may have of the phone was changed. */ onMay: () => void;
   onLogout: () => void; onDelete: () => void; onSay: (title: string) => void;
   /** Signed out: the test person's way in (the talk takes it from there). */
   onTest: () => void;
@@ -72,7 +74,7 @@ export interface ProfileProps {
 export function Profile(p: ProfileProps): JSX.Element {
   const person = p.me.person;
   const [page, setPage] = useState<Page>(p.start ?? 'main');
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(false), [perms, setPerms] = useState(false);
   const [look, setLook] = useState<Choice>(currentChoice);
   const [apps, setApps] = useState<string[] | null>(null);
   useEffect(() => {
@@ -142,8 +144,9 @@ export function Profile(p: ProfileProps): JSX.Element {
             {p.me.agents && <Row label="Journal tokens" chevron onClick={() => setPage('journal')} />}
             {(['favorite', 'like'] as const).map((k) => p.marks[k].length > 0 && <Row key={k} label={TITLE[k]} value={p.marks[k].length} onClick={() => setPage(k)} />)}
             <Row label="Hidden" onClick={() => setPage('hidden')} />
-            <Row label="Trash" onClick={() => setPage('trash')} />
           </>}
+          <Row label="Permissions" chevron onClick={() => setPerms(true)} />
+          {person && <Row label="Trash" onClick={() => setPage('trash')} />}
           {/* The turn and the tone have their own pages: their names here, what there is to try there. */}
           <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
           {(look === 'dark' || (look === 'system' && currentLook() === 'dark')) && <Row label="Tone" onClick={() => setPage('appearance')} />}
@@ -171,6 +174,7 @@ export function Profile(p: ProfileProps): JSX.Element {
         {page === 'hermes' && <HermesPage hermes={p.hermes} onOff={p.onHermesOff} link={p.link} onSeated={p.onSeated} />}
       </Suspense>
     </div>
+    {perms && <Permissions onChanged={p.onMay} onClose={() => setPerms(false)} />}
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
       <div className="pf-sheet" role="alertdialog" aria-labelledby="pf-wipe">
         <b id="pf-wipe">Delete everything?</b>

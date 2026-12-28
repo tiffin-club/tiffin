@@ -34,6 +34,8 @@ export interface Phone {
   senses: Senses;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   matchMedia(query: string): { matches: boolean };
+  /** What the phone itself has said to tiffin of this, where the browser tells (consent.ts `phoneSays`). */
+  says?(of: Asked): string | undefined;
 }
 
 /** Turns one thing on and gives the way to turn it off. `lost`: the phone let it go by itself; `give`: what it tells the page, done once
@@ -88,6 +90,8 @@ const TURNS = {
 /** What the person is asked for first. */
 const ASKED: readonly string[] = ['near', 'exact', 'camera', 'mic'] satisfies Asked[];
 const asked = (of: string): of is Asked => ASKED.includes(of);
+/** How long after a question was closed on neither answer the page's next ask is the same one. */
+const PASSED_MS = 1000;
 type Of = keyof typeof TURNS;
 const isOf = (x: unknown): x is Of => typeof x === 'string' && Object.hasOwn(TURNS, x);
 
@@ -109,7 +113,7 @@ const NAMES = ['AbortError', 'NotAllowedError', 'InvalidStateError', 'DataError'
 type Said = { doc?: unknown; of?: unknown; on?: unknown; n?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; pattern?: unknown; facing?: unknown; got?: unknown };
 
 /** What the app draws of it: what the page asks the person for, and what of that it has now. */
-export type Shown = { ask: Asked | null; on: readonly Asked[] };
+export type Shown = { ask: Asked | null; on: readonly Asked[]; /** What it asked for and has not. */ no?: readonly Asked[] };
 export const NOTHING: Shown = { ask: null, on: [] };
 
 export interface PhoneRelay {
@@ -123,8 +127,14 @@ export interface PhoneRelay {
   heard(m: Said): void;
   /** The person's answer to what they were shown: what it turns on is asked of the phone in this same tap. Nothing where the page asks for another thing by then. */
   answer(of: Asked, yes: boolean): void;
+  /** Closed on neither answer: a no to this ask, and none to the next one made by a press. */
+  pass(of: Asked): void;
   /** The person takes it back. */
   stop(of: Asked): void;
+  /** They would answer again. */
+  again(of: Asked): void;
+  /** What was let was changed somewhere else (Settings): what is no longer is off at once. */
+  recheck(): void;
 }
 
 /** The phone's devices for one stage. `post` reaches the page on it; `at` is the address that opens it and what its frame plays; `show` hears what the app is to draw. */
@@ -138,12 +148,14 @@ export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => 
   const end = (w: Want): void => { const run = w.run; w.run = null; if (run) { run.ended = true; run.off?.(); } };
   const buzz = buzzer((p) => phone.navigator.vibrate?.(p), () => phone.performance.now());
   const sees = (): boolean => page !== null && !held && !phone.document.hidden;
-  let ask: Asked | null = null, shown = JSON.stringify(NOTHING);
+  /** What it asked for and has not; what was closed on neither answer, and when. */
+  const none = new Set<Asked>(), passed = new Map<Asked, number>();
+  let ask: Asked | null = null, wished: Asked | null = null, shown = JSON.stringify(NOTHING);
   const draw = (): void => {
-    const s: Shown = { ask, on: [...wants].flatMap(([of, w]) => (w.run && asked(of) ? [of] : [])) }, now = JSON.stringify(s);
+    const s: Shown = { ask, on: [...wants].flatMap(([of, w]) => (w.run && asked(of) ? [of] : [])), ...(none.size ? { no: [...none] } : {}) }, now = JSON.stringify(s);
     if (now !== shown) { shown = now; show(s); }
   };
-  const refuse = (of: Of): void => { const w = wants.get(of); if (w) end(w); wants.delete(of); post({ tiffin: 'device', of, off: true }); };
+  const refuse = (of: Of): void => { const w = wants.get(of); if (w) end(w); wants.delete(of); if (asked(of)) none.add(of); post({ tiffin: 'device', of, off: true }); };
   const set = (): void => {
     const live = sees();
     if (!live) buzz.stop();
@@ -153,8 +165,11 @@ export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => 
       if (w.run) continue;
       if (asked(of)) {
         const yes = may.said(at().who, of);
-        if (yes === false) { refuse(of); continue; }
-        if (!yes) { ask ??= of; continue; }
+        // Where the phone itself keeps it from tiffin there is only the way back to tell of, and that to a press alone.
+        const shut = phone.says?.(of) === 'denied';
+        if (yes === false || (!(yes && !shut) && !pressed(of)) || (shut && !active())) { refuse(of); continue; }
+        if (!yes || shut) { ask ??= of; continue; }
+        none.delete(of);
       }
       const run: Run = w.run = { ended: false };
       const lost = (): void => {
@@ -167,8 +182,12 @@ export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => 
       if (asked(of)) post({ tiffin: 'device', of, on: true });
       void TURNS[of](phone, lost, (m, hand) => new Promise((done) => { if (run.ended) return; run.got = done; post({ tiffin: 'device', of, ...m }, hand); }), w.how).then((off) => { if (run.ended) off(); else run.off = off; }, lost);
     }
+    if (live && wished) ask ??= wished;
     draw();
   };
+  /** Closed on neither answer, it is asked again only as the person presses for it, and not in that same press. */
+  const pressed = (of: Asked): boolean => { const at = passed.get(of); return at === undefined || (phone.performance.now() - at > PASSED_MS && active()); };
+  const active = (): boolean => phone.navigator.userActivation?.isActive !== false;
   const once = (of: keyof typeof ACTS, m: Said): void => {
     const from = doc, was = page;
     const tell = (said: object): void => { if (doc === from && page === was) post({ tiffin: 'device', n: m.n, ...said }); };
@@ -177,7 +196,7 @@ export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => 
     void (tapped ? ACTS[of](phone, m, at().link) : Promise.reject(new Error('no tap')))
       .then(() => tell({ ok: true }), (e: { name?: string }) => tell({ ok: false, error: NAMES.includes(e?.name ?? '') ? e.name : 'NotAllowedError' }));
   };
-  const forget = (): void => { wants.forEach(end); wants.clear(); buzz.stop(); doc = null; ask = null; draw(); };
+  const forget = (): void => { wants.forEach(end); wants.clear(); buzz.stop(); doc = null; ask = wished = null; none.clear(); passed.clear(); draw(); };
   return {
     play(id) {
       if (id === page) return;
@@ -202,7 +221,10 @@ export function phoneRelay(phone: Phone, post: (m: object, hand?: unknown[]) => 
       else if (m.on !== true && w) { end(w); wants.delete(m.of); }
       set();
     },
-    answer(of, yes) { if (ask === of) { may.say(at().who, of, yes); set(); } },
-    stop(of) { may.say(at().who, of, false); if (wants.has(of)) refuse(of); set(); },
+    answer(of, yes) { if (ask === of) { wished = null; passed.delete(of); if (yes) none.delete(of); else none.add(of); may.say(at().who, of, yes); set(); } },
+    pass(of) { if (ask !== of) return; wished = null; passed.set(of, phone.performance.now()); if (wants.has(of)) refuse(of); set(); },
+    stop(of) { may.say(at().who, of, false); if (wants.has(of)) refuse(of); none.add(of); set(); },
+    again(of) { wished = of; set(); },
+    recheck() { for (const [of, w] of [...wants]) if (asked(of) && w.run && !may.said(at().who, of)) refuse(of); set(); },
   };
 }

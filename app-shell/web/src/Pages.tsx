@@ -21,7 +21,7 @@ import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './rea
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 import { phoneRelay, type Phone, type PhoneRelay, type Shown } from './phone.js';
-import type { Who } from './consent.js';
+import { phoneSays, watchPhone, type Who } from './consent.js';
 import { SENSES } from './senses.js';
 import { linkOf } from './stand.js';
 import { sensorRelay } from './sensors.js';
@@ -288,12 +288,12 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   /** What of the phone that page may have: the screen kept awake, a buzz in the hand, what it shares or copies in a tap, and, once the person says yes, where they are, the camera and the microphone (phone.ts). */
   const linkRef = useRef(''); linkRef.current = current ? linkOf(location.origin, current) : '';
   // The version is the one its frame plays, which a list just read may already be past.
-  const whoRef = useRef((): Who => ({ id: '', v: null })); whoRef.current = () => ({ id: current?.id ?? '', v: current ? new URL(frames.current[current.id]?.src || location.href).searchParams.get('v') : null });
+  const whoRef = useRef((): Who => ({ id: '', v: null })); whoRef.current = () => ({ id: current?.id ?? '', v: current ? new URL(frames.current[current.id]?.src || location.href).searchParams.get('v') : null, ...(current ? { as: { title: current.title, color: current.color, cover: current.cover } } : {}) });
   const phoneRef = useRef(onPhone); phoneRef.current = onPhone;
-  const [phone] = useState(() => phoneRelay({ document, navigator, performance, localStorage, matchMedia: (q: string) => matchMedia(q), senses: SENSES } as unknown as Phone, (m, hand) => tellRef.current(m, hand as Transferable[]), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
+  const [phone] = useState(() => phoneRelay({ document, navigator, performance, localStorage, matchMedia: (q: string) => matchMedia(q), senses: SENSES, says: phoneSays } as unknown as Phone, (m, hand) => tellRef.current(m, hand as Transferable[]), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
   useLayoutEffect(() => { phone.hold(covered || paused || under); }, [covered, paused, under]);
   useLayoutEffect(() => { phone.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  useEffect(() => () => { sensors.play(null); phone.play(null); }, []);
+  useEffect(() => { watchPhone(); return () => { sensors.play(null); phone.play(null); }; }, []);
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
   // Every ask for a turn goes through the one queue (turn.ts `inTurn`); a page change drops what waits.
   const turnNow = useRef<() => Promise<void>>(async () => undefined);
