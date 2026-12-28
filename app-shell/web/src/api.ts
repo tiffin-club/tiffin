@@ -45,7 +45,7 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
 
 export interface Asking { email: string; state: 'asked' | 'approved' | 'rejected' | null }
 export interface Me {
-  /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean;
+  /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean; /** Whether their new works let others make spin-offs in the Lounge. */ spins?: boolean;
   person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
   /** A new account with no agent yet: it brings one before it goes on (OneAgent.tsx). */ needsAgent?: boolean;
   joining: { name: string; email: string } | null;
@@ -224,6 +224,7 @@ export const api = {
   name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  spins: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/spins', { on }),
   onlyMe: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/only-me', { on }),
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
   wipe: () => post<{ ok?: true; error?: string }>('/api/delete'),

@@ -1,6 +1,6 @@
-/* Light or dark before the first paint (src/look.ts): a kept choice, else dark. A file, not inline: the shell's CSP is script-src 'self'. */
+/* Light or dark before the first paint (src/look.ts): a kept choice (the device's own among them), else dark. A file, not inline: the shell's CSP is script-src 'self'. */
 (function () {
-  var k = localStorage.getItem('tiffin.look'), l = k === 'light' ? 'light' : 'dark';
+  var k = localStorage.getItem('tiffin.look'), l = k === 'light' || (k === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
   document.documentElement.dataset.look = l;
   document.querySelector('meta[name="theme-color"]').setAttribute('content', l === 'light' ? '#f6f6f4' : '#111112');
 })();

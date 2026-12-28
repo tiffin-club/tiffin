@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * needs no person (how the app opens, the papers); what is a person's own is not there.
  */
 // The profile reads the phone's look when it renders; a render here has no phone.
-Object.assign(globalThis, { localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }) });
+Object.assign(globalThis, { localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), location: { origin: 'https://x.co' } });
 // The page is a component of the web build (its own tsconfig); here it is only rendered, so it is loaded by address.
 const { Profile } = (await import(/* @vite-ignore */ new URL('../web/src/Profile.tsx', import.meta.url).href)) as { Profile: unknown };
 const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
@@ -32,17 +32,20 @@ describe('You, signed out', () => {
     const out = html({});
     expect(out).toContain('Continue with Google');
     expect(out).not.toContain('test person');
-    expect(out.indexOf('Continue with Google')).toBeLessThan(out.indexOf('Look &amp; Tone'));
+    expect(out.indexOf('Continue with Google')).toBeLessThan(out.indexOf('Page turn'));
     expect(html({ google: false, test: true })).toContain('Continue as a test person');
   });
   it('leaves out what is a person\'s own, and keeps what needs no one', () => {
     const out = html({});
-    for (const own of ['Favorites', 'Liked', 'aria-label="Mine"', 'aria-label="Settings"', 'AI apps', 'About you', 'Log out', 'Delete my data']) expect(out).not.toContain(own);
+    for (const own of ['Favorites', 'Liked', 'Your AIs', 'To the Lounge', 'AI apps', 'About you', 'Log out', 'Delete my data']) expect(out).not.toContain(own);
     for (const open of ['Page turn', 'Privacy', 'Terms']) expect(out).toContain(open);
   });
-  it('signed in, the page is the person and their works, with no way in', () => {
-    const out = html({ person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
-    for (const own of ['Mina', 'aria-label="Mine"', 'aria-label="Settings"']) expect(out).toContain(own);
-    expect(out).not.toContain('Continue with Google');
+  it('signed in, the page is the person and what they can set, with no way in', () => {
+    const out = html({ onlyMe: true, spins: true, person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
+    const order = ['@Mina', 'aria-label="Your page"', 'Your AIs', 'Paste to any agent', 'New works', 'To the Lounge', 'Spin-offs', 'System', 'Glass, from clear to solid', 'AI apps', 'Hidden', 'Trash', 'Page turn', 'Tone', 'Privacy', 'Terms', 'Log out', 'm@x.co', 'Delete my data'];
+    const at = order.map((x) => out.indexOf(x)); expect(at.every((x) => x > 0), String(at)).toBe(true); expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(out).toMatch(/aria-checked="false"[^>]*><span class="pf-label">To the Lounge/);
+    for (const no of ['Continue with Google', 'Scan', 'Hermes', 'journal']) expect(out).not.toContain(no);
+    expect(html({ agents: true, person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] } })).toMatch(/Hermes.*Plugins.*Open journal.*Journal tokens.*Forget what I told.*Remove photo/);
   });
 });

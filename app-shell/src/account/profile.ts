@@ -5,6 +5,7 @@ import { dropTerms } from '../page/terms.js';
 import { forgetGiven } from '../ask/says.js';
 import { forgetPages } from '../page/bundle.js';
 import { setOnlyMe } from '../page/byitself.js';
+import { setSpinsBy } from '../page/door.js';
 import { UNDECIDED_CHILD } from '../page/report.js';
 import { forgetSquirrel } from '../squirrel/forget.js';
 import { audit } from '../admin/audit.js';
@@ -29,7 +30,7 @@ const TURNS = ['push', 'paper', 'cube', 'fade'];
 export async function profile(request: Request, env: ProfileEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   const shown = path.match(/^\/photo\/([A-Za-z0-9_-]{16,64})$/);
-  if (!shown && !/^\/api\/(name|photo|photo\/remove|delete|mine|turn|only-me)$/.test(path)) return null;
+  if (!shown && !/^\/api\/(name|photo|photo\/remove|delete|mine|turn|only-me|spins)$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
 
@@ -66,6 +67,12 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
   if (path === '/api/only-me' && request.method === 'POST') {
     const on = ((await request.json().catch(() => ({}))) as { on?: unknown }).on === true;
     await setOnlyMe(db, p.id, on);
+    return json({ ok: true, on });
+  }
+  // Their new works let others make spin-offs, or do not (src/page/door.ts).
+  if (path === '/api/spins' && request.method === 'POST') {
+    const on = ((await request.json().catch(() => ({}))) as { on?: unknown }).on === true;
+    await setSpinsBy(db, p.id, on);
     return json({ ok: true, on });
   }
   if (path === '/api/photo' && request.method === 'POST') {

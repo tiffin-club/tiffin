@@ -1679,9 +1679,8 @@ export function App(): JSX.Element {
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
-      onMine={() => { setProfile(false); setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
-      covers={covers} onCover={(c) => { setProfile(false); atHome(); playCover(c); }} onMineChanged={() => void mineTiffins().then(setCovers)}
-      onConnect={() => { setProfile(false); begin('home'); }}
+      onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)); if (own) setMaker(own.id); else setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
+      sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}

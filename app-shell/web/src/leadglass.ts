@@ -1,7 +1,8 @@
 import { Lens } from './glass.js';
+import { onGlass, under as tintAt } from './glassway.js';
 
-/** The bending glass under the first card's Play, over the card's cover. Without WebGL or a cover, the plain glass stays. */
-export function leadGlass(button: HTMLButtonElement | null): (() => void) | void {
+/** The bending glass under the first card's Play, over the card's cover, and under `also` beside it. Without WebGL or a cover, the plain glass stays. */
+export function leadGlass(button: HTMLElement | null, also: HTMLElement | null = null): (() => void) | void {
   const slot = button?.parentElement, card = slot?.querySelector<HTMLElement>('.card');
   if (!button || !slot || !card) return;
   const canvas = document.createElement('canvas'); canvas.className = 'glass'; canvas.setAttribute('aria-hidden', 'true');
@@ -9,16 +10,17 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   const draw = (): void => {
     if (!lens?.img || !canvas.clientWidth) return;
     const c = canvas.getBoundingClientRect(), b = button.getBoundingClientRect();
-    lens.lenses = [{ x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height }];
+    const o = also?.getBoundingClientRect();
+    lens.lenses = [b, ...(o ? [o] : [])].map((r) => ({ x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height }));
     lens.light = document.documentElement.dataset.look === 'light' ? 1 : 0; lens.v.U = 0;
     // Only the place round Play is drawn again: the rest of the canvas is clear and stays so.
-    const g = lens.g, d = canvas.width / canvas.clientWidth, pad = 40, again = drawn === `${canvas.clientWidth}x${canvas.clientHeight}`;
+    const g = lens.g, d = canvas.width / canvas.clientWidth, pad = 40, again = !also && drawn === `${canvas.clientWidth}x${canvas.clientHeight}`;
     if (again) { g.enable(g.SCISSOR_TEST); g.scissor(Math.floor((b.left - c.left - pad) * d), Math.floor(canvas.height - (b.bottom - c.top + pad) * d), Math.ceil((b.width + pad * 2) * d), Math.ceil((b.height + pad * 2) * d)); }
     lens.draw(); g.disable(g.SCISSOR_TEST); drawn = `${canvas.clientWidth}x${canvas.clientHeight}`; slot.dataset.glass = '';
     // The mark turns dark on a bright place and stays white elsewhere; a few times a second at most, and only when plainly so.
     if (performance.now() - inked < 260) return;
     inked = performance.now();
-    const l = lens.lightAt(b.left - c.left + b.width / 2, b.top - c.top + b.height / 2), k = lens.light ? l * .8 + .2 : l * .93 + .07;
+    const l = lens.lightAt(b.left - c.left + b.width / 2, b.top - c.top + b.height / 2), k = tintAt(l, Boolean(lens.light));
     dark = dark ? k > .46 : k > .56;
     slot.style.setProperty('--ink-on', dark ? '#161614' : '#fff');
   };
@@ -101,6 +103,7 @@ export function leadGlass(button: HTMLButtonElement | null): (() => void) | void
   addEventListener('message', heard); document.addEventListener('visibilitychange', ask);
   const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
   events.forEach((e) => button.addEventListener(e, follow));
+  const slid = onGlass(() => { inked = -1e3; draw(); });
   load();
-  return () => { gone = true; cancelAnimationFrame(meter); clearTimeout(wait); delete slot.dataset.glassPlain; work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
+  return () => { slid(); gone = true; cancelAnimationFrame(meter); clearTimeout(wait); delete slot.dataset.glassPlain; work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
 }

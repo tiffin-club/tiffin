@@ -75,7 +75,7 @@ async function at([name, width, height], signed, look = 'dark') {
 
   // Profile > AI apps has the same one. A line left on the panel beside the stage is let go of under it, and the agent's row comes by itself.
   await open(); if (width > 900) { await pair.click(); await said.waitFor(); } else { await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
-  await p.locator('.header [aria-label="You"]').click(); await p.getByRole('button', { name: 'Settings' }).click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
+  await p.locator('.header [aria-label="You"]').click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
   const apps = p.locator('.linkup'); await apps.locator('.pair').click(); await apps.locator('.pair-line').waitFor();
   if (await p.locator('.pair-line').count() !== 1) fail(`${tag}: two lines are on the page, and one code is dead`);
   await p.waitForTimeout(400); await shot('profile');

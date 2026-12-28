@@ -4,6 +4,7 @@ import { drop, held, hold, take } from './held.js';
 import { invitePage } from '../connector/consent.js';
 import { audit } from '../admin/audit.js';
 import { byItselfOn, onlyMe } from '../page/byitself.js';
+import { spinsBy } from '../page/door.js';
 import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
@@ -164,6 +165,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
       // Whether this person's works stay in Mine; there only where works go to the Lounge by themselves (src/page/byitself.ts).
       ...(person && byItselfOn(env) ? { onlyMe: await onlyMe(db, person.id) } : {}),
+      // Whether their new works open to spin-offs in the Lounge (src/page/door.ts).
+      ...(person ? { spins: await spinsBy(db, person.id) } : {}),
     }, 200, minted);
   }
 
