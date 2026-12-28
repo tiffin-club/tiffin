@@ -13,18 +13,21 @@ import { titleParts } from './titleparts.js';
 import type { Source } from './SourceSheet.js';
 
 const FAN = 3, FOOT = 136, HEAD = 88, PULLED = 72;
+/** Gone to what a name in it is made with, and back: the names are open as they were. */
+const unfolded: { id?: string } = {};
 export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments, run, onSource, lies }: { lies?: { on: boolean; onTap: () => void };
   onSource: (b: Source, page: boolean) => void;   run?: RunOf;  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; onMaker?: () => void; onLine: () => void; /** Everything else that is told of it or done with it: a press on its name. */ onDetails: () => void;
   reach?: Reach; onReach: (at: Level, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
 }): JSX.Element {
-  const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | 'run' | null>(null), [sure, setSure] = useState(false);
+  const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | 'run' | null>(() => (unfolded.id === page.id ? 'built' : null)), [sure, setSure] = useState(false);
   const at = useSlide(page.id), round = useRound(page, page.slides), [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
   useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
   useEffect(() => { if (page.slides) { if (round) setGround({ c: round.tray, ink: round.ink as Ground['ink'] }); return; } let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color, page.slides, round]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  useEffect(() => { unfolded.id = undefined; }, []);
   // Escape puts away what is open here, then this; what lies over it hears it first.
-  const leave = useRef(onBack); leave.current = onBack;
+  const back = (): void => { unfolded.id = undefined; onBack(); }, leave = useRef(back); leave.current = back;
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.share')) { e.stopPropagation(); if (open || sure) { setOpen(null); setSure(false); } else leave.current(); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
   // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
   useEffect(() => { const was = document.activeElement; box.current?.focus({ preventScroll: true }); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus({ preventScroll: true }); }; }, []);
@@ -51,15 +54,15 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   return <div className="beside about" role="dialog" aria-label={name} data-ready={ground ? '' : undefined} style={{ '--ground': ground?.c ?? page.color, '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614' } as CSSProperties}
     onPointerDown={(e) => { down.current = (e.target as Element).closest('.beside-list[data-long]') ? null : [e.clientX, e.clientY]; }} onPointerUp={(e) => { const d = down.current; down.current = null; if (d && e.clientY - d[1] > PULLED && e.clientY - d[1] > 2 * Math.abs(e.clientX - d[0])) onBack(); }}>
     {page.slides ? <div className="about-deck" aria-hidden="true" style={{ height: Math.max(0, y - 16) }}><DeckFace p={page} s={page.slides} on={at} /></div> : <i className="about-work" aria-hidden="true" style={{ height: tall, backgroundImage: `linear-gradient(180deg, ${smooth})${page.cover ? `, url("${page.cover}")` : ''}` }} />}
-    <button className="about-held" type="button" tabIndex={-1} aria-hidden="true" style={{ height: Math.max(0, y - 16) }} onClick={onBack} />
-    <button className="beside-back about-back tap" type="button" aria-label="Back" style={inkAt(40)} onClick={onBack}><Back /></button>
+    <button className="about-held" type="button" tabIndex={-1} aria-hidden="true" style={{ height: Math.max(0, y - 16) }} onClick={back} />
+    <button className="beside-back about-back tap" type="button" aria-label="Back" style={inkAt(40)} onClick={back}><Back /></button>
     <button className="beside-play about-play tap" type="button" aria-label={`Play ${name}`} style={inkAt(innerWidth - 68)} onClick={onPlay}><LeadPlay />Play</button>
     <div ref={box} className="beside-words about-words" tabIndex={-1}>
       <h1 data-long={[...name].length > 26 ? '' : undefined}><button type="button" aria-label={`${name}, details`} onClick={onDetails}>{name}</button></h1>
       {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}
       {words && <p>{words}</p>}
       <Facts run={run} page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} lies={lies} />
-      <Opened f={f} open={open} reach={reach} run={run} W={innerWidth - 48} onSource={onSource} />
+      <Opened f={f} open={open} reach={reach} run={run} W={innerWidth - 48} onSource={(b, p) => { if (!p) unfolded.id = page.id; onSource(b, p); }} />
       <div className="about-foot">
         {fan.length > 1 || n > 1 || (!mine && fan.length > 0) ? <button type="button" onClick={onLine}><span className="about-fan">{fan.map((p, i) => <i key={i} style={{ '--n': i, '--i': i - (fan.length - 1) / 2, backgroundColor: page.color, ...(p ? { backgroundImage: `url("${p}")` } : {}) } as CSSProperties} />)}</span><span className="about-says">{mine ? 'Versions' : 'Made from it'} <b>{num(n)}</b></span></button>
           : kin.org ? <button type="button" onClick={onLine}><span className="about-fan"><i style={{ '--i': 0, ...(kin.org.picture ? { backgroundImage: `url("${kin.org.picture}")` } : {}) } as CSSProperties} /></span><span className="about-says">From {kin.org.maker ?? titleParts(kin.org.title).name}</span></button> : null}
