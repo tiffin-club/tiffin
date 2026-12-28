@@ -154,6 +154,14 @@ describe('the app, where the browser translates on the device', () => {
     expect(['pg_a1', 'pg_b1'].map(a.turnedHere)).toEqual([true, false]);
     a.kept.set('tiffin.as-written', '1'); expect([a.dressed(works), a.turnedHere('pg_a1')]).toEqual([works, false]);
   });
+  it('names a work whose name is in another tongue than its own words', async () => {
+    const a = await app({ has: 'downloadable' }), told: unknown[] = []; a.onNames((r) => told.push(...r));
+    a.dressed([{ id: 'pg_a1', title: '신호를 지켜라' }]);
+    a.frame('pg_a1').tells(['Hold the signal', 'The beacon is still calling you down there', 'Walk to the end of the valley']); await a.rest();
+    a.now.has = 'available'; a.now.active = true; vi.useFakeTimers(); a.say('pointerup'); await vi.advanceTimersByTimeAsync(3000);
+    expect(told).toEqual([{ id: 'pg_a1', title: 'En:신호를 지켜라', written: '신호를 지켜라' }]);
+    expect(a.turnedHere('pg_a1')).toBe(true);
+  });
   it('names a work whose own tongue its name does not tell once its lines have told it', async () => {
     const a = await app({ langs: ['ko-KR'] }), told: { id: string; title: string }[] = []; a.onNames((r) => told.push(...r));
     a.dressed([{ id: 'pg_a1', title: 'Moonlight' }, { id: 'pg_b1', title: 'LISTEN' }]); await a.rest();
