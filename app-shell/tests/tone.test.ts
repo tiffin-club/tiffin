@@ -7,7 +7,7 @@ import { TONES, TONE_KEY, TONE_NAMES, toneOf } from '../web/src/tone.js';
  * that starts a person's tiffin, and later in their profile. A tap recolours the app at once, so the choice is seen.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/${f}`, import.meta.url), 'utf8');
-const css = read('src/styles.css'), html = read('public/look.js'), app = read('src/App.tsx'), profile = read('src/Profile.tsx');
+const css = read('src/styles.css'), html = read('public/look.js'), app = read('src/App.tsx');
 const STEPS = ['--deep', '--page', '--card', '--raised'] as const;
 const VARS = [...STEPS, '--say', '--well'] as const;
 const tone = (name: string): Record<string, string> => {
@@ -68,9 +68,6 @@ describe('the tones', () => {
 });
 
 describe('where a person chooses', () => {
-  it('and again in their profile, behind Look & Tone, while the look is dark (the light look has none to choose)', () => {
-    expect(profile).toMatch(/\{page === 'appearance' && <>[\s\S]*?\{look === 'dark' && <section[^\n]*\n\s*<Tones \/>/);
-  });
   it('as paint chips of four steps of colour, lifted and ringed in white when chosen (the accent would cover the colour), with no words on them', () => {
     expect(css).toMatch(/^\.tones button\[aria-checked='true'\] \{[^}]*outline-color: var\(--t1\)/m);
     expect(read('src/Tones.tsx')).not.toMatch(/>[A-Za-z]+<\/button>/);

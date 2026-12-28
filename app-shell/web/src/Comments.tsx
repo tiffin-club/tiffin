@@ -24,13 +24,13 @@ export const drafting = (): boolean => drafts.size > 0;
 const RESTS = 250, AGAIN = 20_000;
 
 /** A sheet over the page; or `docked`, a column beside the stage that stays while the works turn, its field at the head as on a computer. */
-export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false }: { /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
+export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false, under = false }: { /** Under the work in its frame on a phone: the frame gives way, and the handle takes it up over it. */ under?: boolean; /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
   const [draft, setDraft] = useState(() => drafts.get(page.id) ?? '');
   useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); }, [draft]);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement>(null), [tall, setTall] = useState(false), from = useRef(0);
   const panel = useRef<HTMLElement>(null);
   // The ⋮ menu of one comment, and a report armed in it (two taps, report.ts).
   const [menu, setMenu] = useState<string | null>(null);
@@ -55,6 +55,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
       el.style.maxHeight = l ? l.height + 'px' : '';
       // Over the keys there is no home bar under the field: no room is left for it.
       if (l) el.dataset.keys = ''; else delete el.dataset.keys;
+      if (l && under) setTall(true);
     };
     vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
     field.current?.addEventListener('focus', follow); field.current?.addEventListener('blur', follow);
@@ -153,10 +154,11 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     </form>
   </>;
   return <>
-    {!docked && <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />}
-    <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined} data-bare={bare ? '' : undefined}>
-      {!docked && <i className="sheet-grip" aria-hidden="true" />}
-      {!bare && <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
+    {!docked && <button className={under ? 'veil under tap' : 'veil tap'} type="button" aria-label={under ? 'Back to the work' : 'Close'} onClick={onClose} />}
+    {under && <button className="c-work" type="button" aria-label="Back to the work" data-on={tall ? '' : undefined} tabIndex={tall ? 0 : -1} aria-hidden={!tall} style={{ background: `${page.color} center / cover${page.cover ? ` url("${page.cover}")` : ''}` }} onClick={onClose} />}
+    <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined} data-bare={bare ? '' : undefined} data-under={under ? '' : undefined} data-tall={under && tall ? '' : undefined}>
+      {under ? <button className="c-grip" type="button" aria-label={tall ? 'Comments, lower' : 'Comments, higher'} onPointerDown={(e) => { from.current = e.clientY; }} onPointerMove={(e) => { if (from.current - e.clientY > 24) { from.current = -Infinity; setTall(true); } }} onClick={() => { if (from.current === -Infinity) return; if (tall) field.current?.blur(); setTall(!tall); }}><i className="sheet-grip" aria-hidden="true" /></button> : !docked && <i className="sheet-grip" aria-hidden="true" />}
+      {!bare && !under && <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
         <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>}
       {docked && !bare && <p className="c-of">{page.title}</p>}
       {docked && !bare && compose}

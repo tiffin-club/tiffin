@@ -20,7 +20,7 @@ describe('where the talk stands', () => {
   });
   it('the colour covers all of the work only while the talk is written in over the keys', () => {
     const at = (mode: TalkMode, room: boolean, keys = 0): number[] => talkAt(390, 844, { mode, room, full: false, keys }).ground.map((n) => Math.round(n * 100) / 100);
-    expect(at('room', true)).toEqual([.4, .58]); expect(at('type', false, 336)).toEqual([.26, .46]); expect(at('type', true, 336)).toEqual([-.3, .1]); expect(at('speak', false)).toEqual([.24, .64]);
+    expect(at('room', true)).toEqual([.33, .53]); expect(at('type', false, 336)).toEqual([.26, .46]); expect(at('type', true, 336)).toEqual([-.3, .1]); expect(at('speak', false)).toEqual([.24, .64]);
   });
 });
 

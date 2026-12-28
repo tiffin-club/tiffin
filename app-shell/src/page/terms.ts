@@ -105,6 +105,15 @@ export async function shownTerms(db: D1Database, page: string): Promise<{ commer
   const r = await db.prepare('SELECT commerce, provenance, repo, open_source FROM page_terms WHERE page_id = ?').bind(await originalOf(db, page)).first<{ commerce: string | null; provenance: string | null; repo: string | null; open_source: string | null }>();
   return { ...(r?.commerce ? { commerce: JSON.parse(r.commerce) as Commerce } : {}), ...(r?.provenance ? { provenance: JSON.parse(r.provenance) as Provenance } : {}), ...(r?.repo ? { repo: r.repo } : {}), ...(r?.open_source ? { openSource: JSON.parse(r.open_source) as OpenSource[] } : {}) };
 }
+/** Who paid for each of these pages, by the ids asked for: said wherever its maker's name stands. `groups`, a page's original first (copy.ts groupsOf). */
+export async function paidFor(db: D1Database, groups: ReadonlyMap<string, readonly string[]>): Promise<Map<string, string>> {
+  const of = [...new Set([...groups.values()].map((g) => g[0]!))], paid = new Map<string, string>();
+  for (let i = 0; i < of.length; i += 90) {
+    const part = of.slice(i, i + 90);
+    for (const r of (await db.prepare(`SELECT page_id, json_extract(provenance, '$.sponsor') AS s FROM page_terms WHERE provenance IS NOT NULL AND page_id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ page_id: string; s: string | null }>()).results) if (r.s) paid.set(r.page_id, r.s);
+  }
+  return new Map([...groups].flatMap(([id, g]) => (paid.has(g[0]!) ? [[id, paid.get(g[0]!)!] as const] : [])));
+}
 /** Its maker says the repository or the open source alone, of the page or of its Lounge copy: the page itself is not sent again. False for a page that is not theirs. */
 export async function sayAlone(db: D1Database, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source'>, now = Date.now()): Promise<boolean> {
   const page = await originalOf(db, id);

@@ -31,7 +31,7 @@ export function under(works: Family['works'], id: string, v?: number): string[] 
   return of.flatMap((k) => [k, ...under(works, k)]);
 }
 /** Of what came of a version, those that stand by themselves; the others lie in a pile. */
-export const shownOf = (kids: readonly string[]): string[] => (kids.length > 3 ? kids.slice(0, 2) : [...kids]);
+export const shownOf = (kids: readonly string[]): string[] => (kids.length > 3 ? kids.slice(0, 1) : [...kids]);
 /** A picture's own things: only where there is something to say of a family is there more than a line. */
 export const hasFamily = (f: Family): boolean => Boolean(f.from || f.of.kids.some((k) => k.length));
 

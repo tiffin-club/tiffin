@@ -49,14 +49,14 @@ export const DRAW = `  function mark(d) {
 /**
  * The page on the stage, in a frame of its own with no origin. A view that takes this has `stage`, `id` (the page it shows),
  * `page` (what it holds of it), `frame`, `inside` (in the person's hands), `asking`, `more`, `timer` and `until`, and says how a page is
- * loaded (`load`), whether it is the person's (`own`), what stands where it did not come (`none`), and what is drawn when it has (`shown`).
+ * loaded (`load`), what it is told once it is there (`begun`), whether it is the person's (`own`), what stands where it did not come (`none`), and what is drawn when it has (`shown`).
  * It stands with FOOT, whose the rest of what it names is.
  *
  * In a chat a work starts silent (owner 12-28), and one button in the bar gives it its sound: there once the work has something to
  * be heard (src/play/sound.ts says how the page is kept silent, and when it has). Out of sight, or as another work is played, it is
  * silent again. A view that takes this has `bar`, whose first is `.what`, draws `soundButton` after it, and has `others`, the chat's other works.
  */
-export const STAGE = `  var loud = false, sounds = false, rang = null;
+export const STAGE = `  var loud = false, sounds = false, rang = null, counted = 0;
   function soundMark() { return mark('M4.5 9.5v5H8l4.5 3.8V5.7L8 9.5z' + (loud ? 'M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.6l4.8 4.8M20.8 9.6L16 14.4')); }
   function soundButton() {
     if (!sounds || rang !== id) return '';
@@ -75,7 +75,11 @@ export const STAGE = `  var loud = false, sounds = false, rang = null;
   function got(r) { return (r && !r.isError && (r.structuredContent || (r.result && r.result.structuredContent))) || null; }
   /** A page of the person's own, asked for by what is shown of it already: nothing comes back where nothing changed. */
   function mine(of) {
-    return tool('open_page', page && page.id === of && page.stamp ? { page: of, have: page.stamp } : { page: of }).then(function (r) {
+    var args = page && page.id === of && page.stamp ? { page: of, have: page.stamp } : { page: of };
+    // Its counts are asked for once a minute, and never bring the page again.
+    if (args.have && Date.now() - counted > 60000) args.n = true;
+    if (!args.have || args.n) counted = Date.now();
+    return tool('open_page', args).then(function (r) {
       var beside = (r && (r._meta || r.meta || (r.result && r.result._meta))) || {};
       if (beside['tiffin/press']) presses[of] = beside['tiffin/press'];
       return got(r);
@@ -92,7 +96,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null;
     asking = of; more = false;
     load(of).then(function (p) {
       if (of !== id) return;
-      if (p && p.same) { page.stamp = p.same; footNow(p.foot); return; }
+      if (p && p.same) { page.stamp = p.same; if (p.counts) page.counts = p.counts; footNow(p.foot); return; }
       if (!p || typeof p.html !== 'string') throw p;
       put(of, p);
     }).catch(function () { if (of === id && !(page && page.id === of)) none(); }).then(function () { if (asking === of) asking = null; if (more && of === id) look(); });
@@ -103,7 +107,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null;
     if (over) closeLine();
     if (again && page.id !== of) sayOut();
     if (rang !== of) { sound(false); sounds = false; rang = of; }
-    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot };
+    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot, picture: p.picture, counts: p.counts };
     mount(p.html); shown(again); footNow(p.foot);
   }
   function mount(html) {
@@ -116,7 +120,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null;
   /** The page is there: it plays, in the person's hands if they are watching, and the one before it goes. */
   function begin() {
     var f = frame, held = document.activeElement && document.activeElement !== f && document.activeElement.tagName === 'IFRAME';
-    f.className = 'on'; tell({ tiffin: 'stage', on: true });
+    f.className = 'on'; begun();
     if (inside && !over) { tell({ tiffin: 'inside', on: true }); if (held) f.focus(); }
     setTimeout(function () { Array.prototype.slice.call(stage.querySelectorAll('iframe')).forEach(function (o) { if (o !== frame && f === frame) o.remove(); }); }, 320);
   }
@@ -152,9 +156,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null;
  * the chat alone. A view that takes this has `load` hand it what came, and says whether someone else's work may be made into theirs (`open`).
  */
 export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
-  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
-  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, glance = 0, looks = '', drawn = '', presses = {}, drafts = {};
-  base.id = 'foot'; base.tabIndex = -1; base.hidden = true; pill.hidden = true; faces.setAttribute('role', 'group'); faces.setAttribute('aria-label', 'Change it'); base.append(pill, faces);
+  var to = null, was = false, fresh = false, quiet = false, game = false, sending = false, kept = 0, glance = 0, flips = 0, looks = '', drawn = '', presses = {}, drafts = {};
   function footOf() { return page && (own() ? page.foot : open() ? { ais: [], fixes: [], is: 'idle' } : null); }
   function face(a) {
     var i = el('i', 'face'); i.setAttribute('aria-hidden', 'true');
@@ -171,6 +173,74 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
     if (busy && !timer) keep(); else if (!busy && !inside && timer) rest();
     footDraw();
   }
+  /** Seen for as long as it is on, or as the page did not pass. */
+  function owed(l) { return l.is === 'waiting' || l.is === 'failed'; }
+  /** tiffin's look at their page, on each kind of screen: a broken outline until it has been played there, full once it plays, with a mark where something was found. */
+  function looked(l) {
+    var i = el('i', 'looked'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', l.says);
+    Object.keys(SCREENS).forEach(function (k) { var o = el('i'); o.setAttribute('data-has', l.on[k]); o.append(mark(SCREENS[k])); i.append(o); });
+    return i;
+  }
+  /** Whom the next words go to: the one they chose, else the one the page is in the hands of. */
+  function who(f) { var by = function (n) { return f.ais.find(function (a) { return a.name === n; }); }; return by(to) || by(f.to) || f.ais[0] || null; }
+
+  /** To the page as it was, at \`to\` where that is said, and back to it as it is. */
+  function flip(to) {
+    var of = page.id, at = to || (page.foot && page.foot.before && page.foot.before.at), turn = ++flips;
+    if (was && !to) { was = false; mount(page.html); footDraw(); aware(); look(); return; }
+    if (!at) return;
+    tool('open_page', { page: of, was: String(at) }).then(got).then(function (p) {
+      if (!p || typeof p.html !== 'string' || !page || page.id !== of || turn !== flips) return;
+      was = at; mount(p.html); footDraw(); aware();
+    }).catch(function () {});
+  }
+  /** What they press, with what the card was given for it: given anew once, where that has run out. */
+  function act(of, args, again) {
+    return tool('page_action', Object.assign({ page: of, press: presses[of] || '' }, args)).then(got, function () { return null; }).then(function (o) {
+      return o && o.error === 'PRESS' && !again ? mine(of).then(function () { return presses[of] ? act(of, args, true) : o; }, function () { return o; }) : o;
+    });
+  }
+  /** Their word on the change that waits: Everyone, or back to what it was. Where it cannot be given here, tiffin itself is opened for it. */
+  function word(is, b) {
+    var of = page.id, args = {}; args[is] = page.foot.change; b.disabled = true;
+    act(of, args).then(function (o) {
+      if (!page || page.id !== of) return;
+      if (o && o.foot !== undefined) {
+        fresh = false; if (is === 'undo') { quiet = true; was = false; page.stamp = ''; look(); } else { kept = setTimeout(function () { kept = 0; footDraw(); draw(); }, 1600); }
+        footNow(o.foot); draw(); return;
+      }
+      b.disabled = false; if (o && o.error === 'MOVED') { was = false; page.stamp = ''; look(); } else goOut(page.url).catch(function () {});
+    });
+  }
+
+  /** Said once: in the chat, where it goes to the AI this chat is with; to any other of theirs, as an ask. */
+  function speak(w) {
+    var f = footOf(), a = who(f), of = page.id, at = of + (page.version ? '@' + page.version : ''); w = w.replace(/\\s+/g, ' ').trim();
+    if (!w || sending) return;
+    if (!a || a.here) { said_((own() ? 'Change tiffin ' + at + ': ' : 'Make me a spin-off of tiffin ' + at + ', as a new private page: ') + w); return; }
+    sending = true;
+    act(of, { ask: w, to: a.name }).then(function (o) {
+      sending = false;
+      if (o && o.foot !== undefined) { delete drafts[of]; if (page && page.id === of) { sayOut(); fresh = false; footNow(o.foot); draw(); } return; }
+      tellOf(o && o.error === 'ASK_LIMIT' ? 'Too many wait already' : o && o.error === 'NOT_CONNECTED' ? a.say + ' is not connected now' : 'That did not go through');
+    });
+  }
+  /** Said in the chat as the person's own line. An app that will not pass it on leaves it there to take. */
+  function said_(line) {
+    if (sending) return; sending = true;
+    say(line).then(function () { sending = false; if (page) delete drafts[page.id]; sayOut(); }, function () { sending = false; if (!form) sayIn(); tellOf(line); });
+  }
+  /** Whether the line took the key: all of them are its own while it is there. Escape puts it away alone, and Enter in the field sends, by hand: an app may not let a view's form submit. */
+  function sayKey(e) {
+    if (!form) return false;
+    if (e.isComposing || e.keyCode === 229) return true;
+    if (e.key === 'Escape') { e.preventDefault(); sayOut(); } else if (e.key === 'Enter' && e.target === field) { e.preventDefault(); speak(field.value); }
+    return true;
+  }
+`;
+/** How it is drawn over the page, in the row of works: what is said of the last ask, the AIs, and the line. The card itself has its own way (card.ts). */
+export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
+  base.id = 'foot'; base.tabIndex = -1; base.hidden = true; pill.hidden = true; faces.setAttribute('role', 'group'); faces.setAttribute('aria-label', 'Change it'); base.append(pill, faces);
   function footDraw() {
     var f = footOf(), on = Boolean(f) && !over && !(inside && game);
     if (!on && form) sayOut();
@@ -192,10 +262,10 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
     said.setAttribute('role', 'status');
     var way = function (label, does) { var b = press('', label, label, does); ways.append(b); return b; }, turnTo = was ? 'After' : 'Before';
     if (turns && f.before.picture) {
-      var i = el('span', 'pic'), img = el('img'), b = press('was', turnTo, i, flip); img.alt = ''; b.setAttribute('aria-pressed', String(was));
-      img.onerror = function () { b.remove(); ways.prepend(press('', turnTo, turnTo, flip)); };
+      var i = el('span', 'pic'), img = el('img'), b = press('was', turnTo, i, function () { flip(); }); img.alt = ''; b.setAttribute('aria-pressed', String(Boolean(was)));
+      img.onerror = function () { b.remove(); ways.prepend(press('', turnTo, turnTo, function () { flip(); })); };
       img.src = f.before.picture; i.append(img); if (f.before.by) b.append(face(f.before.by)); pill.append(b);
-    } else if (turns) way(turnTo, flip);
+    } else if (turns) way(turnTo, function () { flip(); });
     if (kept) { var y = el('i', 'yes'); y.append(mark('M5 12.5l4.5 4.5L19 7.5')); words.append(y); }
     else if (f.by && !was) { var m = face(f.by); if (f.has) m.setAttribute('data-has', f.has); words.append(m); }
     if (text) lines.append(said); if (l) lines.append(looked(l)); words.append(lines); pill.append(words);
@@ -204,16 +274,8 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
       else if (f.open) way('Open ' + f.by.say, function () { goOut(f.open).catch(function () {}); });
       else if (f.copy) way('Copy for ' + f.by.say, function (e) { var b = e.currentTarget; new Promise(function (ok) { ok(navigator.clipboard.writeText(f.copy)); }).then(function () { b.textContent = 'Copied'; }, function () { goOut(page.url).catch(function () {}); }); });
     }
-    if (f.change && !kept) way(was ? 'Undo' : 'Show everyone', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
+    if (f.change && !kept) way(was ? 'Undo' : 'Everyone', function (e) { word(was ? 'undo' : 'keep', e.currentTarget); }).className = was ? '' : 'yours';
     if (ways.children.length) pill.append(ways);
-  }
-  /** Seen for as long as it is on, or as the page did not pass. */
-  function owed(l) { return l.is === 'waiting' || l.is === 'failed'; }
-  /** tiffin's look at their page, on each kind of screen: a broken outline until it has been played there, full once it plays, with a mark where something was found. */
-  function looked(l) {
-    var i = el('i', 'looked'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', l.says);
-    Object.keys(SCREENS).forEach(function (k) { var o = el('i'); o.setAttribute('data-has', l.on[k]); o.append(mark(SCREENS[k])); i.append(o); });
-    return i;
   }
   function facesDraw(f) {
     var next = who(f), word = pill.hidden || !pill.querySelector('.words span');
@@ -226,38 +288,6 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
     if (word) b.append(el('b', '', 'Change it'));
     return b;
   }
-  /** Whom the next words go to: the one they chose, else the one the page is in the hands of. */
-  function who(f) { var by = function (n) { return f.ais.find(function (a) { return a.name === n; }); }; return by(to) || by(f.to) || f.ais[0] || null; }
-
-  /** To the page as it was, and back to it as it is. */
-  function flip() {
-    var of = page.id, at = page.foot && page.foot.before;
-    if (was) { was = false; mount(page.html); footDraw(); aware(); look(); return; }
-    if (!at) return;
-    tool('open_page', { page: of, was: String(at.at) }).then(got).then(function (p) {
-      if (!p || typeof p.html !== 'string' || !page || page.id !== of || was) return;
-      was = true; mount(p.html); footDraw(); aware();
-    }).catch(function () {});
-  }
-  /** What they press, with what the card was given for it: given anew once, where that has run out. */
-  function act(of, args, again) {
-    return tool('page_action', Object.assign({ page: of, press: presses[of] || '' }, args)).then(got, function () { return null; }).then(function (o) {
-      return o && o.error === 'PRESS' && !again ? mine(of).then(function () { return presses[of] ? act(of, args, true) : o; }, function () { return o; }) : o;
-    });
-  }
-  /** Their word on the change that waits: Show everyone, or back to what it was. Where it cannot be given here, tiffin itself is opened for it. */
-  function word(is, b) {
-    var of = page.id, args = {}; args[is] = page.foot.change; b.disabled = true;
-    act(of, args).then(function (o) {
-      if (!page || page.id !== of) return;
-      if (o && o.foot !== undefined) {
-        fresh = false; if (is === 'undo') { quiet = true; was = false; page.stamp = ''; look(); } else { kept = setTimeout(function () { kept = 0; footDraw(); draw(); }, 1600); }
-        footNow(o.foot); draw(); return;
-      }
-      b.disabled = false; if (o && o.error === 'MOVED') { was = false; page.stamp = ''; look(); } else goOut(page.url).catch(function () {});
-    });
-  }
-
   /** The line, over the page that plays on: whom it goes to, the words, and over it the others and what can be said in one press. */
   function sayIn() {
     if (!page) return;
@@ -289,31 +319,7 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
     var old = whom.querySelector('.face'); if (old) old.remove(); if (a) whom.prepend(face(a));
     field.placeholder = own() ? 'Change it' + (a ? ' with ' + a.say : '') : 'Change it, as your spin-off'; field.setAttribute('aria-label', 'Say what to change in ' + page.title + (own() ? '' : ', as your own spin-off') + (a ? ', to ' + a.say : ''));
   }
-  /** Said once: in the chat, where it goes to the AI this chat is with; to any other of theirs, as an ask. */
-  function speak(w) {
-    var f = footOf(), a = who(f), of = page.id, at = of + (page.version ? '@' + page.version : ''); w = w.replace(/\\s+/g, ' ').trim();
-    if (!w || sending) return;
-    if (!a || a.here) { said_((own() ? 'Change tiffin ' + at + ': ' : 'Make me a spin-off of tiffin ' + at + ', as a new private page: ') + w); return; }
-    sending = true;
-    act(of, { ask: w, to: a.name }).then(function (o) {
-      sending = false;
-      if (o && o.foot !== undefined) { delete drafts[of]; if (page && page.id === of) { sayOut(); fresh = false; footNow(o.foot); draw(); } return; }
-      tellOf(o && o.error === 'ASK_LIMIT' ? 'Too many wait already' : o && o.error === 'NOT_CONNECTED' ? a.say + ' is not connected now' : 'That did not go through');
-    });
-  }
-  /** Said in the chat as the person's own line. An app that will not pass it on leaves it there to take. */
-  function said_(line) {
-    if (sending) return; sending = true;
-    say(line).then(function () { sending = false; if (page) delete drafts[page.id]; sayOut(); }, function () { sending = false; if (!form) sayIn(); tellOf(line); });
-  }
   function tellOf(text) { if (!form) return; var n = el('output', 'tells', text); strip.replaceChildren(n); strip.drawn = ''; }
-  /** Whether the line took the key: all of them are its own while it is there. Escape puts it away alone, and Enter in the field sends, by hand: an app may not let a view's form submit. */
-  function sayKey(e) {
-    if (!form) return false;
-    if (e.isComposing || e.keyCode === 229) return true;
-    if (e.key === 'Escape') { e.preventDefault(); sayOut(); } else if (e.key === 'Enter' && e.target === field) { e.preventDefault(); speak(field.value); }
-    return true;
-  }
 `;
 /* One material of the card's own, deep enough for white words on whatever plays: a work is asked for no colour of its own (tests/status.test.ts). It casts no shadow: what slides would cut it off. */
 const GLASS = 'background:rgba(22,22,24,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 0 0 .5px rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)';

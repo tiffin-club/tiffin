@@ -7,7 +7,7 @@ import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from '.
 /*
  * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
  * a new work's way to the Lounge is, src/page/byitself.ts): the person is not asked to approve every fix. It waits for
- * their yes (Show everyone, CONTEXT.md) only where the person asked to look at this change first, or where the change
+ * their yes (Everyone, CONTEXT.md) only where the person asked to look at this change first, or where the change
  * brings something of somebody's own — what its agent said in `personal`, and what tiffin reads in it that the work did
  * not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *

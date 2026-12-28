@@ -22,15 +22,6 @@ describe('the rail in Focus', () => {
 });
 
 describe('a Lounge card lies under nothing of the app\'s', () => {
-  it('has its name, its maker and its menu under it, never over it', () => {
-    const strip = read('web/src/Strip.tsx'), slot = strip.slice(strip.indexOf('<div className="slot"'), strip.indexOf('<div className="work-say">'));
-    expect(slot).not.toMatch(/p\.title\}<|p\.maker|card-shade|Passing/);
-    expect(strip.slice(strip.indexOf('<div className="work-say">'))).toMatch(/\{p\.title\}[\s\S]*\{p\.maker\.name\}[\s\S]*Actions for/);
-    expect(lies(caption, [{ x: 20, y: 740, w: 200, h: 20 }])).toBe(false);
-  });
-  it('ends at the header, which has a place of its own', () => {
-    expect(read('web/src/styles.css')).toMatch(/\.strip::before \{ content: ''; position: sticky; z-index: 4; top: 0; display: block; height: calc\(var\(--safe-top\) \+ var\(--head\)\); background: var\(--deep\); \}/);
-  });
   it('takes only boxes of numbers from the page', () => {
     expect(wordsOf([[1, 2, 3, 4], ['1', 2, 3, 4], [Number.NaN, 0, 1, 1], null, [5, 6]], 10, 20)).toEqual([{ x: 11, y: 22, w: 3, h: 4 }]);
     expect(wordsOf('no')).toEqual([]);

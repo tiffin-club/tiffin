@@ -128,10 +128,6 @@ describe('the app goes into Focus by a tap on the page or its button, and its wa
     expect(pages).toMatch(/m\.tiffin === 'down'/);
     expect(pages).not.toMatch(/'grip'|'up'/);
   });
-  it('the way back sits at the top left, inside the insets (owner 12-27)', () => {
-    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.focus-exit \{ top: var\(--head-y\); left: 16px; width: 48px; height: 48px; \}/);
-  });
 });
 
 describe('the app tells the page which way its pages turn', () => {

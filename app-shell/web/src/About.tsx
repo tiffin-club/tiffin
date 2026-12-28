@@ -5,18 +5,19 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { api, type Line, type PageInfo } from './api.js';
-import { Facts, groundFrom, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Reach } from './Beside.js';
+import { Facts, groundFrom, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Level, type Reach, type RunOf } from './Beside.js';
 import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Share } from './icons.js';
 import { kinOf, type Ground } from './sidework.js';
 import { titleParts } from './titleparts.js';
+import type { Source } from './SourceSheet.js';
 
 const FAN = 3, FOOT = 136, HEAD = 88, PULLED = 72;
-export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments }: {
-  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
+export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments, run, onSource }: {
+  onSource: (b: Source, page: boolean) => void;   run?: RunOf;  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; onMaker?: () => void; onLine: () => void; /** Everything else that is told of it or done with it: a press on its name. */ onDetails: () => void;
-  reach?: Reach; onReach: (at: 0 | 1 | 2, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
+  reach?: Reach; onReach: (at: Level, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
 }): JSX.Element {
-  const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | null>(null), [sure, setSure] = useState(false);
+  const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | 'run' | null>(null), [sure, setSure] = useState(false);
   const [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
   useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
   useEffect(() => { let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color]);
@@ -43,7 +44,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   const kin = kinOf(line, page.id), mine = own || (!kin.made && !kin.org), n = mine ? kin.versions.length : kin.made, fan = (mine ? kin.versions.slice(-FAN) : kin.spins.slice(0, FAN).reverse().map((s) => s.n)).map((v) => v.picture);
   const tall = Math.max(innerHeight * .5, y + 60), from = Math.max(.06 * innerHeight, y - 260), smooth = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(from var(--ground) r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${(from + (y + 6 - from) * t).toFixed(1)}px`; }).join(', ');
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number): CSSProperties => { const l = ground ? lightOn(page.cover, innerWidth, tall, x, 68) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
-  const toggle = (what: 'reach' | 'models' | 'built' | 'say') => (): void => setOpen((o) => (o === what ? null : what));
+  const toggle = (what: 'reach' | 'models' | 'built' | 'say' | 'run') => (): void => setOpen((o) => (o === what ? null : what));
   const four: [string, JSX.Element, string, (() => void) | undefined, boolean?][] = [['Like', <Heart on={liked} size={22} />, likes > 0 ? num(likes) : 'Like', onLike, liked], ['Save', <Bookmark on={saved} />, saved ? 'Saved' : 'Save', onSave, saved], ['Share', shared ? <Check /> : <Share size={22} />, 'Share', onShare],
     own ? [sure ? 'Move to Trash' : 'Trash', <Bin />, sure ? 'Move to Trash' : 'Trash', onTrash && (() => (sure ? onTrash() : setSure(true)))] : [reported ? 'Reported' : 'Report', reported ? <Check /> : <Flag />, reported ? 'Reported' : 'Report', reported ? undefined : onReport]];
   return <div className="beside about" role="dialog" aria-label={name} data-ready={ground ? '' : undefined} style={{ '--ground': ground?.c ?? page.color, '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614' } as CSSProperties}
@@ -56,8 +57,8 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
       <h1 data-long={[...name].length > 26 ? '' : undefined}><button type="button" aria-label={`${name}, details`} onClick={onDetails}>{name}</button></h1>
       {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}
       {words && <p>{words}</p>}
-      <Facts page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} />
-      <Opened f={f} open={open} reach={reach} />
+      <Facts run={run} page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} />
+      <Opened f={f} open={open} reach={reach} run={run} W={innerWidth - 48} onSource={onSource} />
       <div className="about-foot">
         {fan.length > 1 || n > 1 || (!mine && fan.length > 0) ? <button type="button" onClick={onLine}><span className="about-fan">{fan.map((p, i) => <i key={i} style={{ '--n': i, '--i': i - (fan.length - 1) / 2, backgroundColor: page.color, ...(p ? { backgroundImage: `url("${p}")` } : {}) } as CSSProperties} />)}</span><span className="about-says">{mine ? 'Versions' : 'Made from it'} <b>{num(n)}</b></span></button>
           : kin.org ? <button type="button" onClick={onLine}><span className="about-fan"><i style={{ '--i': 0, ...(kin.org.picture ? { backgroundImage: `url("${kin.org.picture}")` } : {}) } as CSSProperties} /></span><span className="about-says">From {kin.org.maker ?? titleParts(kin.org.title).name}</span></button> : null}

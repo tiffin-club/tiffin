@@ -5,6 +5,7 @@ import { doingOf, hasGoneQuiet } from './hermes.js';
 import { HermesMark } from './HermesMark.js';
 import { listen, missSaid, whole, type Hearing, type Words } from './hearing.js';
 import { Close, Mic, Up } from './icons.js';
+import { useVoice } from './PhoneAsk.js';
 import { ago, sayOf } from './living.js';
 import { nameOf } from './madeby.js';
 import { howOf, talkOf, waitingOn, withBack, workedOn, type Beat, type Kept, type Way } from './stage-talk.js';
@@ -131,14 +132,15 @@ export function StageTalk({ page, hermes, waiting, onSpin, behind = false, awake
     if (send) void say(line); else setText(line);
   };
   const taken = useRef(take); taken.current = take;
+  const voice = useVoice({ title: page.title, color: page.color, cover: page.cover }, () => undefined, onFail);
   const start = (): void => {
-    if (ear.current) return;
+    if (ear.current || !voice.gate(start)) return;
     (document.activeElement as HTMLElement | null)?.blur();
     setHeard({ said: '', soon: '' });
     ear.current = listen({
       onWords: setHeard, onLevel: (v) => wave.current?.style.setProperty('--level', String(v)),
       onRest: () => void taken.current(true), onEnd: () => void taken.current(false),
-      onMiss: (why) => { ear.current = null; setHeard(null); onFail(missSaid(why)); },
+      onMiss: (why) => { ear.current = null; setHeard(null); if (why === 'refused') voice.off(); else onFail(missSaid(why)); },
     });
   };
   // Opened to speak, it hears at once; folded, or gone, it hears nothing.
@@ -154,6 +156,7 @@ export function StageTalk({ page, hermes, waiting, onSpin, behind = false, awake
   const last = beats.at(-1), next = !asked && last?.is === 'words' ? last.next : [];
 
   return <div className="st">
+    {voice.sheet}
     {list?.kept && <p className="st-how">{howOf(list.kept)}</p>}
     <ol className="st-talk" aria-live="polite" aria-busy={going !== null || undefined}>
       {beats.map((b) => <li key={b.key} data-is={b.is} data-now={b.is === 'change' && b.now ? '' : undefined} data-why={b.is === 'change' && b.why ? '' : undefined}>

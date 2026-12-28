@@ -1,3 +1,4 @@
+import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { challengeOf } from '../src/account/google.js';
@@ -67,7 +68,7 @@ describe('a private page, opened in the chat that made it', () => {
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
     // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(49);
+    expect(listed).toHaveLength(53);
     // Each view is one script put together of shared pieces (view.ts): no piece says a name that another has said.
     for (const r of listed) {
       const js = /<script>([\s\S]*)<\/script>/.exec((((await w.call(me, 'resources/read', { uri: r.uri })).result!.contents) as { text: string }[])[0]!.text)![1]!;
@@ -200,34 +201,27 @@ describe('a private page, opened in the chat that made it', () => {
  */
 function mountView(html: string) {
   type Said = { jsonrpc?: string; id?: number; method?: string; params?: any; result?: unknown; error?: unknown };
-  const script = html.match(/<script>([\s\S]*)<\/script>/)![1]!;
   const posted: Said[] = [], framePosted: any[] = [], listeners: ((e: { data: any; source?: unknown }) => void)[] = [], timers: (() => void)[] = [];
-  /** As much of an element as the card asks for. */
-  const node = (tag: string): any => {
-    const on: Record<string, () => void> = {}, attrs: Record<string, string> = {};
-    const n: any = {
-      tag, tagName: tag.toUpperCase(), attrs, kids: [] as any[], hidden: false, className: '', textContent: '', srcdoc: '', style: { setProperty: () => undefined }, focus: () => undefined,
-      setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; }, getAttribute: (k: string) => attrs[k],
-      append: (...kids: any[]) => { for (const k of kids) { n.kids.push(k); if (typeof k === 'object') k.parent = n; } }, appendChild: (k: any) => n.append(k), replaceChildren: (...kids: any[]) => { n.kids = []; n.append(...kids); },
-      remove: () => { n.parent.kids = n.parent.kids.filter((k: any) => k !== n); }, addEventListener: (t: string, fn: () => void) => { on[t] = fn; }, fire: (t: string) => on[t]?.(), querySelectorAll: (t: string) => n.kids.filter((k: any) => k.tag === t),
-    };
-    if (tag === 'iframe') n.contentWindow = { postMessage: (m: unknown) => framePosted.push(m) };
-    return n;
-  };
-  const byId: Record<string, any> = Object.fromEntries(['stage', 'bar', 'enter', 'shut'].map((k) => [k, node(k === 'enter' ? 'button' : 'div')])), root = node('html');
-  byId.shut.hidden = true;
-  const document = { documentElement: root, getElementById: (k: string) => byId[k], createElement: node, createElementNS: (_: string, t: string) => node(t), activeElement: null, hidden: false };
-  const window = { parent: { postMessage: (m: Said) => posted.push(m) } };
-  new Function('window', 'document', 'addEventListener', 'innerWidth', 'BroadcastChannel', 'setInterval', 'clearInterval', script)(
-    window, document, (t: string, fn: any) => { if (t === 'message') listeners.push(fn); }, 390, undefined, (fn: () => void) => { timers.push(fn); return timers.length; }, (n: number) => { delete timers[n - 1]; });
+  const { document } = parseHTML(html) as any, root = document.documentElement;
+  // What a frame of the card hears. Nothing is laid out here, so nothing has a size.
+  const made = document.createElement.bind(document), wins = new Map<any, unknown>();
+  document.createElement = (t: string) => { const n = made(t); if (t === 'iframe') { wins.set(n, { postMessage: (m: unknown) => framePosted.push(m) }); Object.defineProperty(n, 'contentWindow', { get: () => wins.get(n) }); } n.focus = () => undefined; return n; };
+  for (const n of document.querySelectorAll('*')) n.focus = () => undefined;
+  Object.defineProperty(root, 'offsetHeight', { get: () => 0 }); Object.defineProperty(document.getElementById('under'), 'offsetHeight', { get: () => 90 });
+  const window: any = { parent: { postMessage: (m: Said) => posted.push(m) }, tiffinGlass: () => ({ picture: () => undefined, over: () => undefined, draw: () => undefined }) };
+  const script = [...document.querySelectorAll('script')].at(-1).textContent;
+  new Function('window', 'document', 'tiffinGlass', 'matchMedia', 'addEventListener', 'innerWidth', 'innerHeight', 'BroadcastChannel', 'setInterval', 'clearInterval', script)(
+    window, document, window.tiffinGlass, () => ({ matches: false, addEventListener: () => undefined }), (t: string, fn: any) => { if (t === 'message') listeners.push(fn); }, 390, 500, undefined, (fn: () => void) => { timers.push(fn); return timers.length; }, (n: number) => { delete timers[n - 1]; });
+  const byId: Record<string, any> = Object.fromEntries(['stage', 'enter', 'shut'].map((k) => [k, document.getElementById(k)]));
   const host = (data: unknown, source: unknown = window.parent) => { for (const l of listeners) l({ data, source }); };
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  const frame = () => byId.stage.kids.filter((k: any) => k.tag === 'iframe').at(-1);
+  const frame = () => [...byId.stage.querySelectorAll('iframe')].at(-1);
   /** The host's answer to the last the card asked by this tool. */
   const answers = async (tool: string, structuredContent: unknown): Promise<any> => { const m = posted.filter((p) => p.method === 'tools/call' && p.params.name === tool).at(-1)!; host({ jsonrpc: '2.0', id: m.id, result: { content: [], structuredContent } }); await tick(); return m.params.arguments; };
   const starts = async (hostContext: unknown): Promise<void> => { host({ jsonrpc: '2.0', id: posted.find((m) => m.method === 'ui/initialize')!.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'claude-ios' }, hostCapabilities: {}, hostContext } }); await tick(); };
   return { posted, framePosted, frame, byId, root, host, tick, answers, starts, beat: () => timers.forEach((f) => f()), asks: (tool: string) => posted.filter((m) => m.method === 'tools/call' && m.params.name === tool).length };
 }
+const loaded = (f: any) => f.dispatchEvent(new (parseHTML('') as any).Event('load'));
 const published = (page: string) => ({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [{ type: 'text', text: 'It is in their Mine' }], structuredContent: { page, title: 'Marble Grand Prix' } } });
 const OPENED = { title: 'Marble Grand Prix', url: `${ORIGIN}/?p=pg_1`, html: '<!doctype html><p>Marble</p>', data: { n: 1 }, mine: {}, stamp: 'a1.100', version: 1 };
 
@@ -244,14 +238,14 @@ describe('the card as Claude renders it', () => {
     expect(v.posted[2]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 1 } });
     // 3. The host hands the card publish_page's result; the card asks for the page with the person's own tools/call.
     v.host(published('pg_1')); await v.tick();
-    expect(v.posted[3]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 600 } });
+    expect(v.posted[3]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 480 } });
     expect(v.posted[4]).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'open_page', arguments: { page: 'pg_1' } } });
     await v.answers('open_page', OPENED);
     expect(v.frame().srcdoc).toBe('<!doctype html><p>Marble</p>');
-    expect(v.frame().attrs.sandbox).toBe('allow-scripts allow-pointer-lock');
-    v.frame().fire('load');
+    expect(v.frame().getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+    loaded(v.frame());
     // It plays, and the chat keeps its drags until the person presses it.
-    expect([v.frame().className, v.framePosted]).toEqual(['on', [{ tiffin: 'stage', on: true }]]);
+    expect([v.frame().className, v.framePosted]).toEqual(['on', [{ tiffin: 'still', on: false }, { tiffin: 'stage', on: true }]]);
     // 4. The page in its frame asks for its data, and the card answers as the app does.
     v.host({ tiffin: 'ask', n: 7, op: 'load' }, v.frame().contentWindow);
     expect(v.framePosted).toContainEqual({ tiffin: 'answer', n: 7, ok: true, body: { data: { n: 1 }, mine: {} } });
@@ -274,7 +268,7 @@ describe('the card as Claude renders it', () => {
   it('gives the page into the person\'s hands, tells the agent what they watch, and brings a change up in the same place', async () => {
     const v = mountView(await card()), told = () => v.posted.filter((m) => m.method === 'ui/update-model-context').at(-1)?.params.content[0].text as string;
     await v.starts({ displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
-    v.host(published('pg_1')); await v.tick(); await v.answers('open_page', OPENED); v.frame().fire('load');
+    v.host(published('pg_1')); await v.tick(); await v.answers('open_page', OPENED); loaded(v.frame());
     v.beat(); expect(v.asks('open_page')).toBe(1);
     v.byId.enter.onclick();
     expect(v.posted.find((m) => m.method === 'ui/request-display-mode')!.params).toEqual({ mode: 'fullscreen' });
@@ -286,23 +280,23 @@ describe('the card as Claude renders it', () => {
     const first = v.frame();
     v.beat(); await v.answers('open_page', { ...OPENED, html: '<p>night</p>', stamp: 'b2.200', version: 2, said: 'It is night' });
     // The page before stands until the new one is there.
-    expect([v.frame() === first, v.frame().srcdoc, v.byId.stage.kids.includes(first)]).toEqual([false, '<p>night</p>', true]);
-    v.frame().fire('load');
+    expect([v.frame() === first, v.frame().srcdoc, v.byId.stage.contains(first)]).toEqual([false, '<p>night</p>', true]);
+    loaded(v.frame());
     expect(v.framePosted.slice(-2)).toEqual([{ tiffin: 'stage', on: true }, { tiffin: 'inside', on: true }]);
     expect(told()).toContain('pg_1@2');
     await new Promise((r) => setTimeout(r, 340));
-    expect(v.byId.stage.kids.includes(first)).toBe(false);
+    expect(v.byId.stage.contains(first)).toBe(false);
     // Back in the message, nothing is asked any more.
     v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'fullscreen' } });
     v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'inline' } });
-    expect([v.framePosted.at(-1), told()]).toEqual([{ tiffin: 'inside', on: false }, 'The person has stopped watching pg_1@2.']);
+    expect([v.framePosted.filter((m) => m.tiffin === 'inside').at(-1), told()]).toEqual([{ tiffin: 'inside', on: false }, 'The person has stopped watching pg_1@2.']);
     const asked = v.asks('open_page'); v.beat(); expect(v.asks('open_page')).toBe(asked);
   });
 
   it('fills a fixed host height, takes no room when publishing failed, and waits for the handshake', async () => {
     const text = await card(), fixed = mountView(text);
     await fixed.starts({ displayMode: 'inline', containerDimensions: { width: 390, height: 500 } });
-    expect(fixed.root.attrs['data-fill']).toBe('');
+    expect(fixed.root.getAttribute('data-fill')).toBe('');
     expect(fixed.posted.some((m) => m.method === 'ui/notifications/size-changed')).toBe(false);
 
     const failed = mountView(text);

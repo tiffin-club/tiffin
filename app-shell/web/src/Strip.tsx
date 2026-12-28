@@ -10,6 +10,8 @@ import { Staged } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
+import { cardOf, runIn } from './row.js';
+import { Paid } from './Paid.js';
 import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
@@ -29,7 +31,7 @@ export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | '
 /** The header's place at the grid's top (styles.css). */
 const headOf = (el: HTMLElement): number => parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
 /** How many works are drawn at first, and how many more each time the end comes near. */
-const FEW = 8, MORE = 10;
+const FEW = 11, MORE = 10;
 /** The scroll has come to rest: only then does another work play, so nothing heavy starts under the finger. */
 const RESTS_MS = 140;
 /** A page's way back into its card. */
@@ -73,9 +75,10 @@ export const Strip = forwardRef<HTMLDivElement, {
   playing?: string;
   /** The work that plays now. */
   onStage: (id: string) => void;
+  /** What the reel goes along (row.ts): the Lounge's works, a series opened out among them. */ row: Magazine<PageInfo>[];
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, row, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -119,10 +122,13 @@ export const Strip = forwardRef<HTMLDivElement, {
   useEffect(() => {
     const el = box.current; if (!el) return;
     let t = 0;
-    const scrolled = (): void => { grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
+    // The mark and the face go up with the works; the bar stays.
+    const head = (): void => document.documentElement.style.setProperty('--lounge-y', `${-Math.min(200, Math.max(0, el.scrollTop))}px`);
+    head();
+    const scrolled = (): void => { head(); grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
     el.addEventListener('scroll', scrolled, { passive: true });
     const ro = new ResizeObserver(() => { place(); rest(); grow(); }); ro.observe(el);
-    return () => { clearTimeout(t); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
+    return () => { clearTimeout(t); document.documentElement.style.removeProperty('--lounge-y'); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
   }, [magazines.length]);
   // Focus lays the page's own frame over the whole stage from where its card stands now, and leaving it has the work just left in sight.
   const was = useRef<string | undefined>(undefined);
@@ -145,12 +151,12 @@ export const Strip = forwardRef<HTMLDivElement, {
   useLayoutEffect(() => {
     if (!home) {
       // The keyboard is back on the card the reel went into.
-      const i = magazines.findIndex((m) => m.key === going.current); going.current = null;
+      const i = magazines.findIndex((m) => m.key === (going.current && cardOf(going.current))); going.current = null;
       if (i >= 0 && !reel) pictures()[i]?.querySelector<HTMLElement>('.card')?.focus({ preventScroll: true });
       return;
     }
     if (going.current === home) return;
-    const el = box.current!, i = magazines.findIndex((m) => m.key === home), done = (): void => setHome((h) => (h === home ? null : h));
+    const el = box.current!, i = magazines.findIndex((m) => m.key === cardOf(home)), done = (): void => setHome((h) => (h === home ? null : h));
     if (i >= count) { setCount(i + MORE); return; }
     const slot = pictures()[i];
     if (!slot) { done(); return; }
@@ -163,18 +169,20 @@ export const Strip = forwardRef<HTMLDivElement, {
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
     const p = workOf(m), lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since;
     const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
-    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
-      <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
-        <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-          onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
-        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
-        <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
-      </div>
-      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
+    const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
+    const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
+      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
+        onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
+      {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
+      <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
+    </div>;
+    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
+      {next.length ? <div className="work-run">{next.map(({ c, n }) => <i key={c.id} aria-hidden="true" style={{ '--n': n, backgroundColor: c.color, ...(c.cover ? { backgroundImage: `url("${c.cover}")` } : {}) } as CSSProperties} />)}{slot}</div> : slot}
+      {p.pile && !run.length && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
-        <div className="work-words"><b><Named t={p.title} /></b>{i === 0 && p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{i === 0 && (p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
-        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}>{i === 0 ? <LeadMore /> : <Dots />}</button>
-        {i === 0 && lead && <div className="work-counts">
+        <div className="work-words"><b><Named t={name} /></b><Paid by={p.paid} />{p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{(p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
+        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><LeadMore /></button>
+        {lead && <div className="work-counts">
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Comments" onClick={() => lead.onComments(p)}><Bubble size={22} />{lead.comments(p) > 0 && <b>{lead.comments(p)}</b>}</button>
         </div>}
@@ -185,6 +193,6 @@ export const Strip = forwardRef<HTMLDivElement, {
     <div className="strip" ref={box} data-opening={opening ? '' : undefined} inert={over !== null}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>
-    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={magazines} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
+    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={row} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
   </>;
 });

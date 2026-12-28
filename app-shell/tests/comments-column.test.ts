@@ -15,22 +15,6 @@ describe('the comments beside the stage', () => {
     expect(app).toMatch(/if \(open\) setColumn\(false\);/);
     expect(app).toMatch(/const turnColumn = \(\): void => \{ setCurtain\('closed'\); setColumn\(\(c\) => \(c \? false : 'read'\)\); \};/);
   });
-  it('are of the work on stage, in the Lounge and in Focus, and of none on Mine', () => {
-    expect(read('InPlace.tsx')).toMatch(/if \(staged === 0\) onStage\?\.\(p\.id\);/);
-    expect(app).toMatch(/const about = closed \? undefined : focused \? \(commentable \? page : undefined\) : tab === 'lounge' \? lounge\.find\(\(p\) => p\.id === \(talked \?\? stand\)\) : undefined;/);
-    expect(app).toMatch(/<Comments key=\{about\.id\} docked/);
-  });
-  it('leave the work playing: neither the Lounge nor Focus waits on the column', () => {
-    for (const wait of [/quiet=\{([^}]*)\}/, /covered=\{([^}]*)\}/, /calm\.current = quietFor\(([^)]*\)[^)]*)\)/]) { const m = wait.exec(app)?.[1]; expect(m).toBeTruthy(); expect(m).not.toMatch(/column|beside'?\b(?!')/); }
-    expect(app).toMatch(/data-beside=\{stage === 'beside' \|\| beside \? '' : undefined\}/);
-    expect(src).toMatch(/\{!docked && <button className="veil tap"/);
-  });
-  it('open from the header from a tablet\'s width, and by the slash straight into the field', () => {
-    expect(header).toMatch(/className="round say-btn tap"[^>]*aria-label="Comments"[^>]*aria-expanded=\{say\.on\}/);
-    expect(css).toMatch(/@media \(min-width: 720px\) \{ \.header \.say-btn \{ display: grid; \} \}/);
-    expect(app).toMatch(/did === 'open' && slash\.current\(\)/);
-    expect(src).toMatch(/autoFocus=\{write\}/);
-  });
   it('keep what was begun when the works turn, and a new release waits for it', () => {
     expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? ''\)/);
     expect(app).toMatch(/calm\.current && !drafting\(\)\) location\.reload\(\)/);

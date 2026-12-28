@@ -1,4 +1,5 @@
 import type { Line, LineNode } from './api.js';
+import { GL } from './glass.js';
 
 /*
  * A work on a wide screen (Beside.tsx): it fills the left of the screen, and what there is to know of it stands on the right, on one colour
@@ -11,7 +12,7 @@ export const SIDE = '(min-width: 700px) and (min-aspect-ratio: 1001/1000)';
 
 export interface Seat { big: boolean; /** From the edge. */ e: number; /** The round buttons, and the ones at the foot. */ b: number; h: number; /** Where the words begin, and how wide they are. */ x: number; w: number; /** The least they stand from the top. */ head: number; /** Where the buttons at the foot begin. */ foot: number }
 export function seatOf(W: number, H: number): Seat {
-  const big = W >= 1200, e = big ? 40 : 24, b = big ? 56 : 48, h = big ? 60 : 56, tall = H - 2 * (big ? 50 : 40), cut = Math.round(Math.round(Math.min(tall * .8, W * .46)) * .81);
+  const big = W >= 1200, e = big ? 40 : 24, b = Math.round((big ? 56 : 48) * GL.q), h = Math.round((big ? 60 : 56) * GL.q), tall = H - 2 * (big ? 50 : 40), cut = Math.round(Math.round(Math.min(tall * .8, W * .46)) * .81);
   const x = (big ? 224 : e + b + 60) + cut;
   return { big, e, b, h, x, w: Math.min(568, W - x - (big ? 120 : e)), head: big ? 48 : 28, foot: H - 28 - h };
 }

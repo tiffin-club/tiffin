@@ -242,7 +242,7 @@ describe('the card in the chat', () => {
     // One that was never to go by itself has no such button.
     const other = (await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] })).id;
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', other, { lounge: true }, ''))).out).toBeNull();
-    expect([isIn(w, other), cards(ORIGIN)[0]!.text.includes("tool('page_action', { page: of, lounge: to })")]).toEqual([false, true]);
+    expect([isIn(w, other), cards(ORIGIN)[0]!.text.includes("tool('page_action', { page: of, lounge: !on })")]).toEqual([false, true]);
   });
 });
 

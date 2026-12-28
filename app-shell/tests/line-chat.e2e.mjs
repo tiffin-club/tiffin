@@ -37,16 +37,24 @@ const opened = async (view, result, gives, size) => {
 };
 const is = (v) => v.frameLocator('#stage iframe >> nth=-1').locator('body').getAttribute('data-is'), heard = async (c) => (await c.said('ui/update-model-context')).at(-1)?.content[0].text ?? '';
 const chosen = (v) => v.locator('.step[aria-checked=true]').getAttribute('aria-label'), way = (v) => v.getByRole('button', { name: 'The line of this work' });
+/** The card's own way in: More under the work, in the message. */
+const spread = async (v) => {
+  if ((await v.locator('html').getAttribute('data-mode')) === 'fullscreen') await v.getByRole('button', { name: 'Back', exact: true }).click();
+  const more = v.getByRole('button', { name: 'More', exact: true }); if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  await v.getByRole('button', { name: 'Versions and spin-offs' }).click(); await v.locator('.line').waitFor();
+  if (await v.locator('html').evaluate((h) => !h.hasAttribute('data-inn'))) await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
+};
 const shot = async (c, name) => { if (SHOTS) { await c.page.waitForTimeout(600); await c.page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 /** Every control whole, 44 px to a finger, and nothing over the edge of the view. */
 const fits = async (v, what) => same(await v.locator('html').evaluate(() => {
   const W = innerWidth, H = innerHeight, bad = [];
-  for (const b of document.querySelectorAll('.line .do button, #bar button, .step')) {
+  for (const b of document.querySelectorAll('.line .do button, #bar button, #back, .step')) {
+    if (!b.offsetParent) continue;
     const r = b.getBoundingClientRect(), step = b.classList.contains('step'), w = r.width + (step ? 12 : 0), h = r.height + (step ? 26 : 0);
     if (w < 44 || h < 44) bad.push(['small', b.textContent, w, h]);
     if (!step && (r.left < 0 || r.right > W + 0.5 || r.bottom > H + 0.5)) bad.push(['out', b.textContent]);
   }
-  const shot = document.querySelector('.shot').getBoundingClientRect(); if (shot.height < 120) bad.push(['picture', shot.height]);
+  const shot = document.querySelector('.shot').getBoundingClientRect(); if (shot.height < 120) bad.push(['picture', shot.height, H, document.querySelector('#stage').offsetHeight]);
   return bad;
 }), [], what);
 try {
@@ -54,9 +62,7 @@ try {
     ...[['wide', { width: 1200, height: 860 }, {}], ['phone', { width: 390, height: 844 }, { theme: 'dark' }], ['small', { width: 375, height: 667 }, {}]].map(async ([name, size, gives]) => {
       const c = await opened(card, { page: A, title: 'Harbour' }, gives, size), v = c.view;
       await until('the page playing', async () => (await is(v)) === 'a');
-      await v.getByRole('button', { name: 'Play Harbour' }).click();
-      await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
-      await way(v).click();
+      await spread(v);
       same([await v.locator('.step').count(), await chosen(v), await v.locator('.map path').count(), await v.locator('.map path[data-way]').count()], [6, 'Harbour, version 3: A lighthouse that turns with the hour', 5, 2], 'the line, at what plays');
       await until('the agent told', async () => (await heard(c)).includes(`They have its line open, at ${A}@3.`));
       await fits(v, name); await shot(c, `line-${name}`);
@@ -69,22 +75,22 @@ try {
         // Escape closes the line alone.
         await v.locator('.step[aria-checked=true]').press('Escape');
         same([await v.locator('.line').count(), await v.locator('html').getAttribute('data-mode')], [0, 'fullscreen'], 'the line closed alone');
-        await way(v).click(); await v.getByRole('radio', { name: 'Harbour, version 2' }).click();
+        await spread(v); await v.getByRole('radio', { name: 'Harbour, version 2' }).click();
       }
       await v.getByRole('button', { name: 'Spin off from here' }).click();
       await until('asked in the chat', async () => (await c.said('ui/message')).at(-1)?.content[0].text === `Make me a spin-off of tiffin ${A}@2, as a new private page`);
       await until('back to the work while it is made', async () => (await v.locator('.line').count()) === 0);
-      await until('in their hands again', async () => { await v.frameLocator('#stage iframe').locator('#b').click(); return (await v.frameLocator('#stage iframe').locator('#b').textContent()) !== '0'; });
+      await until('in their hands', async () => { await v.frameLocator('#stage iframe').locator('#b').click(); return (await v.frameLocator('#stage iframe').locator('#b').textContent()) !== '0'; });
       // Another work of the line, theirs and then someone else's, comes up in place.
-      await way(v).click(); await v.getByRole('radio', { name: 'Harbour at night, version 2' }).click(); await v.getByRole('button', { name: 'Play', exact: true }).click();
-      await until('another of theirs', async () => (await is(v)) === 'b' && (await v.locator('#bar .name').textContent()) === 'Harbour at night');
-      await way(v).click(); await v.getByRole('radio', { name: 'Harbour under snow, by mina' }).click();
+      await spread(v); await v.getByRole('radio', { name: 'Harbour at night, version 2' }).click(); await v.getByRole('button', { name: 'Play', exact: true }).click();
+      await until('another of theirs', async () => (await is(v)) === 'b' && (await v.locator('#under .name').textContent()) === 'Harbour at night');
+      await spread(v); await v.getByRole('radio', { name: 'Harbour under snow, by mina' }).click();
       same(await v.getByRole('button', { name: 'Spin off from here' }).count(), 0, 'no spin-off where its maker lets none');
       await v.locator('.step[aria-checked=true]').click();
-      await until('someone else\'s', async () => (await is(v)) === 'c' && (await v.locator('#bar .said').textContent()) === '@mina');
+      await until('someone else\'s', async () => (await is(v)) === 'c' && (await v.locator('#under .said').textContent()) === '');
       await until('told whose', async () => (await heard(c)).startsWith(`The person is watching ${C}, a work in the Lounge.`));
-      await v.getByRole('button', { name: 'Back to the chat' }).click();
-      await until('the message has its own page again', async () => (await is(v)) === 'a' && (await v.locator('#bar .name').textContent()) === 'Harbour');
+      await v.getByRole('button', { name: 'Back' }).click();
+      await until('the message has its own page again', async () => (await is(v)) === 'a' && (await v.locator('#under .name').textContent()) === 'Harbour');
       await c.page.context().close();
     }),
     (async () => {
@@ -111,7 +117,8 @@ try {
       // An app that passes nothing on, and no room beside the chat: the sentence is there to take.
       const c = await opened(card, { page: A, title: 'Harbour' }, { modes: ['inline'], maxHeight: 560, refuseSay: true }, { width: 390, height: 844 }), v = c.view;
       await until('the page playing', async () => (await is(v)) === 'a');
-      await way(v).click(); await fits(v, 'in the message'); await shot(c, 'line-message');
+      await spread(v); await fits(v, 'in the message'); await shot(c, 'line-message');
+      await v.getByRole('button', { name: 'Back', exact: true }).click(); same(await v.locator('.line').count(), 0, 'a finger closes it'); await v.getByRole('button', { name: 'Versions and spin-offs' }).click();
       await v.getByRole('button', { name: 'Spin off from here' }).click();
       await until('to take', async () => (await v.locator('.off').textContent()) === `Make me a spin-off of tiffin ${A}@3, as a new private page`);
       await c.page.context().close();

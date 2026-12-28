@@ -152,8 +152,9 @@ try {
     await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }); await shot(p.app, 'where-1-asked');
     if (await watches()) fail('the phone was asked where it is before the person');
     // A finger still playing the page is no yes.
-    await p.app.reload(); f = await p.link('pg_dev'); await f.evaluate(() => document.getElementById('near').click()); await ask.waitFor({ timeout: 2000 }); await p.app.locator('.phone-ask .pf-yes').click({ force: true, noWaitAfter: true }); await p.app.waitForTimeout(100);
-    if (!(await ask.count()) || await watches()) fail('a press as the ask came up answered it');
+    await p.app.reload(); f = await p.link('pg_dev'); await f.evaluate(() => document.getElementById('near').click()); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(100);
+    await p.app.evaluate(() => { for (let i = 0; i < 10; i++) document.querySelector(i % 2 ? '.phone-ask .pf-cancel' : '.phone-ask .pf-yes').click(); }); if (!(await ask.count()) || await watches()) fail('a press as the ask came up answered it');
+    const words = (await ask.innerText()).replace(/\s+/g, ' ').trim(); if (words !== 'What the phone has wants to know roughly where you are Within about a kilometer. Not now Allow') fail(`the ask says "${words}"`);
     await p.app.waitForTimeout(700); await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(400);
     if (await ask.count() || await watches() !== 1 || JSON.stringify(await at(f)) !== '[[37.77,-122.42,1000]]') fail(`after a yes the page has ${JSON.stringify(await at(f))}`);
     if (await lit.count() !== 1) fail('nothing says that the page knows where the person is'); await shot(p.app, 'where-2-lit');
@@ -165,7 +166,8 @@ try {
     if ((await at(f)).at(-1) !== 1 || await p.app.locator('.pause').count() || await watches() !== 1) fail('Escape did not say no to the ask alone');
     // The yes is kept for this page on this device; taken back, it is asked again.
     f = await p.link('pg_dev'); await p.press(f, '#near'); if (await ask.count() || await watches() !== 1) fail('a yes was not kept');
-    await p.press(p.app, '.phone-lit button'); if (await watches() || await lit.count() || (await at(f)).at(-1) !== 1) fail('a tap on the mark did not take it back');
+    await p.press(p.app, '.phone-lit button'); if (await watches() || (await at(f)).at(-1) !== 1 || await p.app.locator('.phone-lit button[data-no]').count() !== 1) fail('a tap on the mark did not take it back, and strike it through'); await shot(p.app, 'where-6-off');
+    await p.press(p.app, '.phone-lit button'); await ask.waitFor({ timeout: 2000 }).catch(() => fail('the mark struck through did not ask again')); await p.app.waitForTimeout(700); await p.press(p.app, '.phone-ask .pf-cancel');
     f = await p.link('pg_dev'); await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }).catch(() => fail('what was taken back was not asked again'));
     f = await p.link('pg_none'); if (await ask.count()) fail('the ask outlived its page');
     // As it looks by day, and with the app's marks called up beside it.

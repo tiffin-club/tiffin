@@ -14,6 +14,7 @@ const SIGN: Record<string, ReactNode> = {
   look: <><circle cx="12" cy="12" r="8" /><path d="M8.500 12.300l2.400 2.400 4.600-5" /></>,
   talk: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
   all: <><circle cx="12" cy="12" r="7.500" /><path d="M4.500 12h15M12 4.500c2.400 2.200 3.400 4.700 3.400 7.500s-1 5.300-3.400 7.500c-2.400-2.200-3.400-4.700-3.400-7.500s1-5.300 3.400-7.500z" /></>,
+  link: <path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1" />,
   me: <><rect x="6" y="11" width="12" height="8.500" rx="2" /><path d="M8.500 11V8.500a3.500 3.500 0 0 1 7 0V11" /></>,
   sound: <path d="M4 10v4M8 7v10M12 4.500v15M16 8v8M20 10.500v3" />,
   touch: <><circle cx="12" cy="12" r="2.400" fill="currentColor" /><circle cx="12" cy="12" r="7.500" /></>,
@@ -64,7 +65,7 @@ export function Filter({ sift: { f, set, size, setSize, facts, found }, away: go
       <div className="ts" ref={tiles}>
         {way === 'by' && (['new', 'loved', 'played', 'spun', 'long'] as const).map(order)}
         {way === 'made' && modelsIn(facts).map((v) => pick('made', v))}
-        {way === 'see' && <>{pick('need', 'look')}{pick('need', 'talk')}{pick('see', 'all')}{pick('see', 'me')}</>}
+        {way === 'see' && <>{pick('need', 'look')}{pick('need', 'talk')}{pick('see', 'all')}{pick('see', 'link')}{pick('see', 'me')}</>}
         {way === 'has' && KINDS.map((v) => pick('has', v))}
         {way === 'size' && ([0, 1, 2] as const).map((v) => { const c = [4, 2, 1][v]!; return <button key={v} className="tl tap" type="button" aria-pressed={size === v} onClick={() => setSize(v)}><span className="tl-im gz" style={{ '--c': c } as CSSProperties}>{Array.from({ length: c * c }, (_, i) => first[i]).map((x, i) => <i key={x?.c.tr ?? i} style={x && face(x.c)} />)}</span><b>{['Small', 'Medium', 'Large'][v]}</b></button>; })}
       </div>

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
+import { Camera } from './icons.js';
 import { linkFromQr } from './scan.js';
 
 /*
  * The camera in the talk, pointed at the QR a Hermes terminal shows (Campsite's ScanCurtain, the way a
- * phone links a device to a computer). It runs only while it is shown; a hit closes the corners in green and hands
+ * phone links a device to a computer). It is off until its button is pressed, which is when the phone asks, and runs only while it is shown; a hit closes the corners in green and hands
  * the link on, and a QR that is not this host's own link shakes the view. Camera refused or absent: it shows so, and
  * the four letters still work.
  */
@@ -26,16 +27,20 @@ async function detector(): Promise<Detect> {
   };
 }
 
-type Cam = 'starting' | 'on' | 'off';
+type Cam = 'asleep' | 'starting' | 'on' | 'off';
 
 export function Scan({ onFound }: { onFound: (link: string) => void }): JSX.Element {
   const video = useRef<HTMLVideoElement>(null);
   const found = useRef(onFound); found.current = onFound;
-  const [cam, setCam] = useState<Cam>('starting');
+  const [cam, setCam] = useState<Cam>('asleep');
   const [miss, setMiss] = useState(0);
   const [hit, setHit] = useState(false);
 
-  useEffect(() => {
+  const end = useRef<(() => void) | null>(null);
+  useEffect(() => () => end.current?.(), []);
+  /** In the press itself: the button says what the camera is for, so the phone's own question comes at once. */
+  const start = (): void => {
+    end.current?.(); setCam('starting');
     let stream: MediaStream | null = null, stop = false, timer = 0, lastMiss = '';
     const frame = document.createElement('canvas');
     void (async () => {
@@ -69,14 +74,15 @@ export function Scan({ onFound }: { onFound: (link: string) => void }): JSX.Elem
       };
       void tick();
     })();
-    return () => { stop = true; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
-  }, []);
+    end.current = () => { stop = true; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+  };
 
   return <div className="scan" data-cam={cam} data-hit={hit || undefined}>
     <div className="sc-view" key={miss} data-miss={miss > 0 || undefined}>
       <video ref={video} muted playsInline aria-hidden="true" />
       {cam === 'off' && <svg className="sc-off" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Camera off"><path d="M3 3l18 18M9.5 5H15l1.5 2H19a2 2 0 0 1 2 2v8M17 19H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2" /><path d="M9.9 10.2a3 3 0 0 0 4 4" /></svg>}
       <i /><i /><i /><i />
+      {(cam === 'asleep' || cam === 'off') && <button className="sc-go tap" type="button" aria-label="Scan the QR with the camera" onClick={start}>{cam === 'asleep' && <Camera size={34} />}</button>}
     </div>
   </div>;
 }
