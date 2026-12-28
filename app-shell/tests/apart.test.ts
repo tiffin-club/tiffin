@@ -71,7 +71,7 @@ describe.skipIf(!browser)('what a browser reads apart', { timeout: 30_000 }, () 
 describe('the frame, on a work read in another tongue', () => {
   const read = FRAME.in_the_page.read;
   it('says what was seen to read well in a browser\'s own translation, and orders nothing', () => {
-    for (const fact of [/whole in one element/, /once an intro that moves them letter by letter or word by word has ended/, /textContent/, /the code's own state/, /HTML over the drawing/, /<html lang>/, /Firefox/, /Chrome/]) expect(read).toMatch(fact);
+    for (const fact of [/whole in one element/, /once an intro that moves them letter by letter or word by word has ended/, /textContent/, /the code's own state/, /a figure and its unit in one element/, /:lang\(ko\) \{ word-break: keep-all \}/, /HTML over the drawing/, /<html lang>/, /Firefox/, /Chrome/]) expect(read).toMatch(fact);
     expect(read).not.toMatch(/\b(must|never|always|should|do not|don't)\b/i);
   });
 });
