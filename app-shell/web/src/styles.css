@@ -259,7 +259,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .held i svg { width: 22px; height: 22px; }
 .focus-exit.held i svg, .focus-pause i svg { width: 24px; height: 24px; }
 .focus-pause i svg { stroke-width: 2.4; }
-.focus-exit { top: var(--head-y); left: var(--rim); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
+/* The way out stands where it is, whole, whatever the rest does: never drawn down, never faded, inside the device's own edges (owner 12-28). */
+.focus-exit { top: var(--head-y); left: max(var(--rim), env(safe-area-inset-left, 0px)); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 
 
 :root[data-light-page] :is(.focus-exit, .focus-more) i { color: #161614; }
@@ -402,34 +403,30 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-pause, .focus-hand, .focus-turn, .reel-ways, .reel-name) { opacity: 0; pointer-events: none; transition-duration: 140ms; }
 /* Drawn down. */
 @media not ((min-width: 1200px) and (min-aspect-ratio: 1001/1000)) {
-  .app:is([data-small], :has(.reel .leaves[data-turning])):not([data-back]) .focus-exit { translate: calc(-2px - var(--rim)) 0; scale: .5833; }
   .app[data-small]:not([data-back]) .focus-more { translate: calc(2px + var(--rim)) 0; scale: .5833; }
   .app[data-small]:not([data-back]) .focus-pause { translate: calc(-6px - var(--rim)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
   .app[data-small]:not([data-back]) .focus-hand { translate: calc(-46px - var(--rim)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
   .app[data-small]:not([data-back]) .focus-say { width: 56px; translate: calc(6px + var(--rim)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
-  .app[data-small]:not([data-back]) .focus-exit::after { inset: -17px -48px -17px 0; }
   .app[data-small]:not([data-back]) .focus-more::after { inset: -17px 0 -17px -48px; }
   .app[data-small]:not([data-back]) .focus-pause::after { inset: -28px -72px -28px 0; }
   .app[data-small]:not([data-back]) .focus-hand::after { inset: -28px -152px -28px 0; }
 }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) {
-  .app[data-small]:not([data-back]) .focus-exit { translate: -46px 0; scale: .5; }
   .app[data-small]:not([data-back]) .focus-more { translate: 46px 0; scale: .5; }
   .app[data-small]:not([data-back]) .focus-pause { translate: -48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
   .app[data-small]:not([data-back]) .focus-hand { translate: -92px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
   .app[data-small]:not([data-back]) .focus-say { width: 60px; translate: 48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
-  .app[data-small]:not([data-back]) .focus-exit::after { inset: -28px -120px -28px 0; }
   .app[data-small]:not([data-back]) .focus-more::after { inset: -28px 0 -28px -120px; }
   .app[data-small]:not([data-back]) .focus-pause::after { inset: -34px -137px -34px 0; }
   .app[data-small]:not([data-back]) .focus-hand::after { inset: -34px -231px -34px 0; }
-  .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 32px; height: 32px; }
+  .app[data-small]:not([data-back]) .focus-more i svg { width: 32px; height: 32px; }
   .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 34px; height: 34px; }
 }
 /* Drawn down they are fainter, their marks the mock's 16px as the screen has them, and one AI's mark stands for theirs. */
-.app[data-small]:not([data-back]) :is(.held, .focus-say) i { opacity: .5; }
+.app[data-small]:not([data-back]) :is(.held:not(.focus-exit), .focus-say) i { opacity: .5; }
 .app[data-small]:not([data-back]) .focus-say i svg { width: 34px; height: 34px; }
 .app[data-small]:not([data-back]) .door i :is(svg, .dots):not(:first-child) { display: none; }
-@media not ((min-width: 1200px) and (min-aspect-ratio: 1001/1000)) { .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 27px; height: 27px; } .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 32px; height: 32px; } }
+@media not ((min-width: 1200px) and (min-aspect-ratio: 1001/1000)) { .app[data-small]:not([data-back]) .focus-more i svg { width: 27px; height: 27px; } .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 32px; height: 32px; } }
 /* The name of the work in the reel, and who made it: a press sets the work back, its rail and place around it. */
 .reel-name { position: absolute; z-index: 10; left: 24px; right: 24px; bottom: calc(var(--foot) + 72px); display: grid; justify-items: start; gap: 4px; text-align: left; color: #fff; animation: name-away 300ms var(--ease) 2400ms both; }
 .reel-name b { max-width: min(100%, 560px); font-weight: 500; font-size: var(--fs-11); line-height: 26px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -465,11 +462,11 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-lie='-1'] .focus-pause { bottom: var(--lz); right: 12px; }
 .app[data-lie='-1'] .focus-hand { bottom: calc(var(--lz) + 60px); right: 12px; }
 .app[data-lie='-1'] .focus-say { top: var(--la); right: 12px; }
-.app[data-lie][data-small] :is(.focus-exit, .focus-more, .focus-pause, .focus-hand, .focus-say) { scale: .5833 !important; translate: var(--lx) var(--ly) !important; }
-.app[data-lie='1'] :is(.focus-exit, .focus-more), .app[data-lie='-1'] :is(.focus-pause, .focus-hand, .focus-say) { --lx: 14px; }
-.app[data-lie='1'] :is(.focus-pause, .focus-hand, .focus-say), .app[data-lie='-1'] :is(.focus-exit, .focus-more) { --lx: -14px; }
-.app[data-lie='1'] :is(.focus-exit, .focus-pause), .app[data-lie='-1'] :is(.focus-more, .focus-say) { --ly: -14px; }
-.app[data-lie='1'] :is(.focus-more, .focus-say), .app[data-lie='-1'] :is(.focus-exit, .focus-pause) { --ly: 14px; }
+.app[data-lie][data-small] :is(.focus-more, .focus-pause, .focus-hand, .focus-say) { scale: .5833 !important; translate: var(--lx) var(--ly) !important; }
+.app[data-lie='1'] .focus-more, .app[data-lie='-1'] :is(.focus-pause, .focus-hand, .focus-say) { --lx: 14px; }
+.app[data-lie='1'] :is(.focus-pause, .focus-hand, .focus-say), .app[data-lie='-1'] .focus-more { --lx: -14px; }
+.app[data-lie='1'] .focus-pause, .app[data-lie='-1'] :is(.focus-more, .focus-say) { --ly: -14px; }
+.app[data-lie='1'] :is(.focus-more, .focus-say), .app[data-lie='-1'] .focus-pause { --ly: 14px; }
 .app[data-lie='1'] .focus-hand { --ly: -30px; }
 .app[data-lie='-1'] .focus-hand { --ly: 30px; }
 .app[data-lie] .focus-say i > :not(:first-child), .app[data-lie] .door i :is(svg, .dots):not(:first-child) { display: none; }
@@ -492,8 +489,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-lean] :is(.held, .focus-say, .reel-name, .phone-lit), .app[data-lean] .view > * { opacity: 0 !important; transition-duration: 160ms; }
 .app[data-press] :is(.held:not(.focus-hand), .focus-say, .reel-name, .phone-lit) { opacity: 0 !important; transition-duration: 240ms; }
 .app[data-press='may'] .focus-hand.held i { opacity: 1; scale: none; background: #fff; color: #161614; }
-/* In the work's hands only the way out of them is there. */
-.app[data-reel][data-focus]:not([data-back]) :is(.focus-exit, .focus-more, .focus-pause, .focus-say, .focus-turn) { opacity: 0; visibility: hidden; pointer-events: none; }
+/* In the work's hands only the way out of them is there, and Back. */
+.app[data-reel][data-focus]:not([data-back]) :is(.focus-more, .focus-pause, .focus-say, .focus-turn) { opacity: 0; visibility: hidden; pointer-events: none; }
 .app:is([data-reel], [data-view]) :is(.held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
 /* A like, where the finger was. */
 .like-here { --heart: #fff; position: absolute; z-index: 12; width: 72px; height: 72px; margin: -36px; color: #fff; pointer-events: none; animation: like-here 800ms var(--ease) both; filter: drop-shadow(0 2px 12px rgb(0 0 0 / .3)); }
@@ -3446,10 +3443,9 @@ button.came-tell { font-weight: 500; text-align: center; }
 .app[data-beside]:not([data-back]) .focus-more { right: calc(var(--dx) - 24px); top: calc(var(--dy) - 24px); }
 .app[data-beside]:not([data-back]) .focus-say { right: calc(var(--dx) - 24px); bottom: calc(var(--dy) - 24px); }
 .app[data-beside]:not([data-back]) .focus-say i > :not(:first-child) { display: none; }
-.app[data-beside][data-small]:not([data-back], [data-lie]) :is(.focus-exit, .focus-more, .focus-say) { scale: .5833; translate: calc((var(--dx) - var(--lx)) * var(--out, 1)) calc((var(--ly) - var(--dy)) * var(--up, 1)); }
-.app[data-beside] .focus-exit { --out: -1; }
+.app[data-beside][data-small]:not([data-back], [data-lie]) :is(.focus-more, .focus-say) { scale: .5833; translate: calc((var(--dx) - var(--lx)) * var(--out, 1)) calc((var(--ly) - var(--dy)) * var(--up, 1)); }
 .app[data-beside] .focus-say { --up: -1; }
-.app[data-beside][data-lie][data-small] :is(.focus-exit, .focus-more, .focus-say) { scale: none !important; translate: none !important; }
+.app[data-beside][data-lie][data-small] :is(.focus-more, .focus-say) { scale: none !important; translate: none !important; }
 .app[data-beside][data-lie='1'] .focus-exit { inset: calc(var(--dx) - 24px) calc(var(--dy) - 24px) auto auto; }
 .app[data-beside][data-lie='1'] .focus-more { inset: auto calc(var(--dy) - 24px) calc(var(--dx) - 24px) auto; }
 .app[data-beside][data-lie='1'] .focus-say { inset: auto auto calc(var(--dx) - 24px) calc(var(--dy) - 24px); }
