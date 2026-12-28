@@ -7,6 +7,7 @@ import { EXEMPLARS } from '../src/connector/exemplars.js';
 import { copyIdOf } from '../src/page/copy.js';
 import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
 import { wasPreviewed } from '../src/page/previewed.js';
+import { APART } from '../src/tongue/apart.js';
 import { d1 } from './d1.js';
 import { sentTo } from './box.js';
 
@@ -195,6 +196,9 @@ describe('preview_page', () => {
     const steps = w.sent[0]!.loads[0]!.steps.length, late = await world(seen([cut], { cut: true, cutAt: steps - 1 })), l = await late.call({ html: HTML }) as typeof r;
     expect(text(l)).not.toMatch(/time ran out/);
     expect(late.sent.map((s) => s.loads.length)).toEqual([1, 2]);
+    // So does a page whose time runs out as what a browser reads apart is looked for.
+    const apart = (w.sent[0]!.loads[0]!.steps as { eval?: string }[]).findIndex((s) => s.eval === APART), then = await (await world(seen([], { cut: true, cutAt: apart }))).call({ html: HTML }) as typeof r;
+    expect(apart).toBeGreaterThan(0); expect(text(then)).not.toMatch(/time ran out/);
   });
 
   it('plays the page in its own typefaces, from where they come from, and waits for them', async () => {

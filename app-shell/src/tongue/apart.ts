@@ -2,13 +2,13 @@
  * What a viewer's own browser would not read whole on a page (CONTEXT.md Translation), measured on the page as it plays and
  * told to its maker before it goes up. Each kind is one that Chrome's or Firefox's page translation was seen to get wrong:
  * a line whose letters or words stand in boxes of their own, each read as a sentence by itself; words drawn on a canvas or
- * in a drawing; and code that asks the words on the screen what they say.
+ * set in an SVG; and code that asks the words on the screen what they say.
  *
  * It is told and never a gate: how a page is written is its maker's.
  */
-export type ApartKind = 'letters' | 'words' | 'drawn' | 'compared';
+export type ApartKind = 'letters' | 'words' | 'drawn' | 'svg' | 'compared';
 export interface Apart { kind: ApartKind; /** The place, and its words as they stand; or the code. */ where: string }
-const KINDS: readonly string[] = ['letters', 'words', 'drawn', 'compared'], MOST = 6;
+const KINDS: readonly string[] = ['letters', 'words', 'drawn', 'svg', 'compared'], MOST = 6;
 
 /** In the page, at the second it is at: changes nothing of it. */
 export const APART = String.raw`(function(){try{
@@ -36,13 +36,13 @@ export const APART = String.raw`(function(){try{
   runs('letters',function(s){return one(s)&&(L.test(s)||/\p{P}/u.test(s))},3);
   runs('words',function(s){return !/\s/.test(s)&&!one(s)&&(L.test(s)||/\d/.test(s))||one(s)&&L.test(s)},3);
   // Two words or more, or one of Hangul, kana or Han: a figure, a unit or an axis's letter reads the same in any tongue.
-  function drawn(s){s=flat(s);if((s.match(/\p{L}{2,}/gu)||[]).length>1||/[\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Han}]{2}/u.test(s))say('drawn','"'+s.slice(0,60)+'"')}
-  document.querySelectorAll('svg text').forEach(function(t){if(shown(t)&&box(t))drawn(t.textContent)});
-  if(window.__tiffinDrawn)window.__tiffinDrawn.forEach(function(d){if(d.c.isConnected&&shown(d.c))drawn(d.s)});
+  function drawn(kind,s){s=flat(s);if((s.match(/\p{L}{2,}/gu)||[]).length>1||/[\p{sc=Hangul}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Han}]{2}/u.test(s))say(kind,'"'+s.slice(0,60)+'"')}
+  document.querySelectorAll('svg text').forEach(function(t){if(shown(t)&&box(t))drawn('svg',t.textContent)});
+  if(window.__tiffinDrawn)window.__tiffinDrawn.forEach(function(d){if(d.c.isConnected&&shown(d.c))drawn('drawn',d.s)});
   return out.map(function(o){return {kind:o.kind,where:o.where}})}catch(e){return null}})()`;
 
-/** Code that asks an element's words what they say: `el.textContent === 'Sound on'`. */
-const COMPARED = /[\w$.\])]*\.(?:textContent|innerText)(?:\.trim\(\))?\s*[!=]==?\s*(['"`])(?:(?!\1)[^\\\n]){0,80}\1/gu;
+/** Code that asks an element's words what they say: `el.textContent === 'Sound on'`. It begins only where a run of code does: a file's data written into its code is one run of any length. */
+const COMPARED = /(?<![\w$.\])])[\w$.\])]*\.(?:textContent|innerText)(?:\.trim\(\))?\s*[!=]==?\s*(['"`])(?:(?!\1)[^\\\n]){0,80}\1/gu;
 const scripts = (html: string): string[] => [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]!);
 
 /** What the page as it stood (APART) and its code have of it, a few of each kind at most; `drawn` last, as scenery may well stay as it is. */
@@ -50,14 +50,15 @@ export function apartOf(measured: unknown, html: string, js: readonly string[]):
   const page = (Array.isArray(measured) ? measured as Partial<Apart>[] : []).filter((a): a is Apart => KINDS.includes(a?.kind ?? '') && typeof a.where === 'string').map((a) => ({ kind: a.kind, where: a.where.slice(0, 100) }));
   const code = [...new Set([...scripts(html), ...js].flatMap((s) => [...s.matchAll(COMPARED)].filter((m) => /\p{L}{2}/u.test(m[0].slice(m[0].indexOf(m[1]!)))).map((m) => m[0].slice(0, 100))))].map((where): Apart => ({ kind: 'compared', where }));
   const few = (kind: ApartKind, most: number): Apart[] => page.filter((a) => a.kind === kind).slice(0, most);
-  return [...few('letters', 2), ...few('words', 2), ...code.slice(0, 2), ...few('drawn', 3)].slice(0, MOST);
+  return [...few('letters', 2), ...few('words', 2), ...code.slice(0, 2), ...few('drawn', 3), ...few('svg', 2)].slice(0, MOST);
 }
 
 /** What was seen to happen to each, and what was read whole in its place. */
 const SAID: Record<ApartKind, string> = {
   letters: 'its letters stand in elements of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
   words: 'its words stand in boxes of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
-  drawn: 'drawn, and no browser translates it. Scenery may well stay as it is; what a person reads was translated as HTML over the drawing',
+  drawn: 'drawn on a canvas, and neither browser translated it. Scenery may well stay as it is; what a person reads was translated as HTML over the canvas',
+  svg: 'text in an SVG: Chrome left it as it was written, and Firefox translated it roughly. As HTML over the drawing it was read as any other line',
   compared: 'the browser puts its own words there, and this no longer holds. The code\'s own state still does',
 };
 /** Each with what was seen of it, for an app that hands its model the data and not the words between the pictures. */

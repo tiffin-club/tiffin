@@ -130,7 +130,7 @@ Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
-It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas, and code that asks a label what it says. It is told, and keeps no page back.
+It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas or set in an SVG, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
 plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
