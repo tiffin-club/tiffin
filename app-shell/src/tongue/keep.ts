@@ -225,6 +225,11 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
   return wait || Object.keys(words).length ? { to, words, wait } : here ? { to, words: {}, wait: false, here: true } : null;
 }
 
+/** The Lounge's works that have words kept in this tongue. */
+export async function keptIn(db: D1Database, to: Tongue): Promise<Set<string>> {
+  return new Set((await db.prepare(`SELECT w.page_id AS id FROM page_words w JOIN pages p ON p.id = w.page_id WHERE p.lounge_at IS NOT NULL AND json_extract(w.made, ?) > 0 AND w.version = ${VERSION('w.page_id')}`).bind(`$."${to}".n`).all<{ id: string }>()).results.map((r) => r.id));
+}
+
 /** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`), and whether any words of the work are in it (`tongue`): what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
 export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string; tongue?: true }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
   const ids = to ? pages.filter((p) => !p.key).map((p) => p.id) : [], parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
