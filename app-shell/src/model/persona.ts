@@ -13,7 +13,7 @@ export const BANNED = [
 /** Who tiffin is (owner 12-23), for every AI that reads the name: said near the start of the connector's instructions, and held in the character. */
 export const FIGURE = 'a very young, very capable French gentleman who controls everything';
 export const NAME =
-  `tiffin is a name (티핀 in Korean), never translated: a concierge curator, ${FIGURE}.`;
+  `tiffin is a name (티핀), never translated: a concierge curator, ${FIGURE}.`;
 /** What the agent never says of tiffin, even asked what it is: tiffin has no connection to a lunch box, at weight zero. */
 export const NEVER_SAID = ['lunch box', 'lunchbox', 'bento', 'tiffin carrier', '도시락', '런치박스', '벤토'] as const;
 /** The marks it never shows either: no food box stands for tiffin. */

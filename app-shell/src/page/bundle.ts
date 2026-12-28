@@ -60,6 +60,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
+import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -496,9 +497,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
-  // A spin-off starts from its original's page, so it stands on what that one stands on, until its own maker says otherwise.
-  const stands = parent && terms.open_source === undefined ? (await shownTerms(env.DB, parent.id)).openSource : undefined;
-  if (stands) terms.open_source = stands;
+  // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
+  // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
+  if (!was && parent && terms.open_source !== null) {
+    const list = mergeOpenSource((await shownTerms(env.DB, parent.id)).openSource ?? [], terms.open_source ?? []);
+    terms.open_source = list.length ? list : null;
+  } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
+    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has.
+    const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
+    terms.open_source = list.length ? list : null;
+  }
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -1369,7 +1377,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM spend WHERE key = 'change:' || ?").bind(id),
     ...dropPrints(env.DB, '?', id),
-    dropTerms(env.DB, '?', id),
+    ...dropTerms(env.DB, '?', id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
     // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
@@ -1387,7 +1395,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare("DELETE FROM spend WHERE key IN (SELECT 'change:' || id FROM pages WHERE made_by = ?)").bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
-    dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
+    ...dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;
