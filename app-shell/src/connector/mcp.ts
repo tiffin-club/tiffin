@@ -16,6 +16,8 @@ import { copyIdOf } from '../page/copy.js';
 import { besideIt, cameFrom, joinsLine } from '../page/line.js';
 import { autoOf, byItselfOn, kindsSaid, resay, saidOf, WHERE, whereSaid, type Held } from '../page/byitself.js';
 import { KINDS, type Kind } from '../make/personal.js';
+import { asMade, inShort, isFeatured } from '../page/featured.js';
+import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
@@ -870,6 +872,7 @@ export const SAID: Record<string, string> = {
   DESIGN_EMPTY: 'That page showed nothing to measure: no visible element painted or set any text.',
   BAD_BRAND_KIT: 'brand_kit is not valid (find_capabilities kind brand): the page was not played.',
   BAD_PREVIEW: `at is 1 to ${AT_MOST} seconds; touch is up to ${TOUCHES_MOST} paths, each 1 to 24 [x, y] points inside ${SHOT.width} by ${SHOT.height}.`,
+  PAID_UNSAID: 'The page was not kept: each work of this account says who paid for it. Ask the person, and send the same page again with provenance: sponsor (who paid for it, or gave what it shows) or unpaid true (nobody did). Never your own guess.',
   PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html or upload_id, its assets and data), fix what its worst-first rows say, then call publish_page again.',
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
@@ -1055,9 +1058,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     // The page must have been played by preview_page first (src/page/previewed.ts): the same page, person and files, within
-    // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload and a
-    // put_url's `then`, sent after the agent could last preview it, are not held to it.
-    if (name === 'publish_page' && direct && by.startsWith('app:') && env.CSIDE && env.DB && !(await wasPreviewed(env.DB, person, up.args))) {
+    // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload, a
+    // put_url's `then`, sent after the agent could last preview it, and a Featured account's are not held to it.
+    if (name === 'publish_page' && direct && by.startsWith('app:') && env.CSIDE && env.DB && !(await wasPreviewed(env.DB, person, up.args)) && !(await isFeatured(env.DB, person))) {
       return refusedWith({ error: 'PREVIEW_FIRST' }, [SAID.PREVIEW_FIRST!]);
     }
     const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
@@ -1156,6 +1159,13 @@ export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | n
   ...(missed ? { against: againstMissed(beside !== null) } : {}),
   ...(beside ? { beside: { page: beside.found.page, url: beside.found.url, title: beside.found.title, ...(beside.exemplar ? { why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } : {}) } } : {}),
   kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
+};
+
+/** The same for a Featured account: whether it would go up as it is, what the look saw to know, and its pictures. */
+const finishedSaid = (v: Preview): { content: unknown[]; structuredContent: Record<string, unknown> } => {
+  const line = inShort(v.devices);
+  return { content: [{ type: 'text', text: [v.stops ? `publish_page would not keep it: ${v.stops}` : v.measured ? 'Nothing here that publish_page refuses.' : 'Not measured: the time ran out first.', ...(line ? [line] : []), 'Nothing was published or kept.'].join('\n') },
+    ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }])], structuredContent: { kept: v.stops === null, refused: v.stops } };
 };
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
@@ -1330,16 +1340,18 @@ async function readVersion(env: McpEnv & { DB: D1Database; R2: R2Bucket }, row: 
 /** The card's own (card.ts): called by what plays in a message, not by the AI. */
 const CARD_TOOLS = new Set(['open_page', 'page_action']);
 /** Every tool this place answers: the connector's own (not on hold, and a dataset's where datasets are on), what the Worker hands in, and the eyes where C-Side is bound. */
-const allListed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself({ ...t, description: whereSaid(env, t.description) }) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
+const allListed = (env: McpEnv, featured = false): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself({ ...t, description: whereSaid(env, t.description) }) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; const all = env.CSIDE ? [...l, ...EYES] : l; return featured ? (all as Parameters<typeof finishedTool>[0][]).map((t) => finishedTool(t, (x) => whereSaid(env, x))) : all; };
+/** Of the core, a Featured account's agent is given none of what is for making a work (featured.ts). */
+const cored = (name: string, featured: boolean): boolean => CORE.has(name) && !(featured && FOR_MAKING.includes(name));
 /** The tools an app is given in tools/list: the core alone (CORE_TOOLS). The rest answer tools/call by name all the same. */
-const listed = (env: McpEnv): unknown[] => allListed(env).filter((t) => CORE.has((t as { name: string }).name));
+const listed = (env: McpEnv, featured = false): unknown[] => allListed(env, featured).filter((t) => cored((t as { name: string }).name, featured));
 /**
  * The tool catalogue, on demand (find_capabilities kind tools, 2026-12-28): no subject names every tool off the list,
  * with a line on when to call it; a tool's name (or "all") gives its description and input schema, the same object
  * tools/list gives a listed tool. Every tool answers tools/call by its name whether it is listed or not.
  */
-const toolbookOf = (env: McpEnv, subject: string): unknown => {
-  const every = allListed(env) as readonly { name: string; description?: string; brief?: string }[];
+const toolbookOf = (env: McpEnv, subject: string, featured = false): unknown => {
+  const every = allListed(env, featured) as readonly { name: string; description?: string; brief?: string }[];
   const asked = subject.trim().toLowerCase();
   if (asked === 'all' || asked === '*') return { tools: every };
   if (asked) {
@@ -1347,7 +1359,7 @@ const toolbookOf = (env: McpEnv, subject: string): unknown => {
     return t ?? { error: `There is no tool named "${subject.slice(0, 60)}" on this connector: tools is the name of every tool there is.`, tools: every.map((x) => x.name) };
   }
   return { kind: 'tools', how: 'tools/list lists the core tools only. Every tool here answers tools/call by its name all the same; ask find_capabilities with about "tools: <name>" for a tool\'s full description and input schema, or "tools: all" for every tool at once.',
-    listed: every.filter((t) => CORE.has(t.name)).map((t) => t.name), on_demand: every.filter((t) => !CORE.has(t.name)).map((t) => ({ name: t.name, what: OFF_LIST[t.name] ?? briefLine(t) })) };
+    listed: every.filter((t) => cored(t.name, featured)).map((t) => t.name), on_demand: every.filter((t) => !cored(t.name, featured)).map((t) => ({ name: t.name, what: OFF_LIST[t.name] ?? briefLine(t) })) };
 };
 /** That list, in a word: how many, and a mark that changes when it does, so a kept old one is told from today's (doctor.ts). */
 export const listStamp = async (env: McpEnv): Promise<string> => { const l = listed(env); return `${l.length}:${(await sha(JSON.stringify(l))).slice(0, 8)}`; };
@@ -1370,11 +1382,13 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
   const one = async (m: Rpc): Promise<unknown | null> => {
     if (m.id === undefined) return null; // a notification: nothing to answer
     switch (m.method) {
-      case 'initialize':
+      case 'initialize': {
+        const more = (env.MORE ?? []).map((x) => x.says).join('');
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + whereSaid(env, INSTRUCTIONS) + (env.MORE ?? []).map((x) => x.says).join('') + (env.CSIDE ? SEEN_HERE : '') });
+          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more : whereSaid(env, INSTRUCTIONS) + more + (env.CSIDE ? SEEN_HERE : '')) });
+      }
       case 'ping': return ok(m.id, {});
-      case 'tools/list': return ok(m.id, { tools: listed(env) });
+      case 'tools/list': return ok(m.id, { tools: listed(env, await isFeatured(env.DB!, who.person)) });
       case 'resources/list': return ok(m.id, { resources: [
         ...cards(origin).map((c) => ({ uri: c.uri, name: 'tiffin page', description: 'The page itself, playing in the message for the person who made it.', mimeType: c.mimeType, _meta: c._meta })),
         ...pickers(origin).map((p) => ({ uri: p.uri, name: 'tiffin works', description: 'Works from the Lounge, for the person to play or pick.', mimeType: p.mimeType, _meta: p._meta }))] });
@@ -1410,7 +1424,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'find_capabilities') {
           const tool = askedTools(args);
-          if (tool !== null) return ok(m.id, text(JSON.stringify(toolbookOf(env, tool))));
+          if (tool !== null) return ok(m.id, text(JSON.stringify(toolbookOf(env, tool, await isFeatured(env.DB!, who.person)))));
           const { subject, kind } = askedOf(args);
           return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE), datasetsOn(env)))));
         }
@@ -1549,7 +1563,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           }
           const st = await statusOf(env.DB!, who.person, id);
           if ('error' in st) return ok(m.id, text(SAID.NOT_FOUND!, true));
-          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(await checkOf(env.DB!, id))}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
+          const seen = st.up ? await checkOf(env.DB!, id) : null;
+          return ok(m.id, text(st.up ? `${id} is up.${lookSaid(seen && await isFeatured(env.DB!, who.person) ? asMade(seen) : seen)}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`));
         }
         if (name === 'open_page' || name === 'page_action') {
           const chat = { app, origin }, link = { DB: env.DB!, R2: env.R2!, VAULT_SECRET: env.VAULT_SECRET }, at = env.R2 ? await (name === 'open_page' ? openPage(link, who.person, args.page, origin, placeOf(env), args.have, { chat, was: args.was }) : pageAction({ ...env, DB: env.DB!, R2: env.R2 }, who.person, args.page, args, placeOf(env), chat)) : null;
@@ -1645,6 +1660,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
             if (loop) v.loop = loop;
             await keepSeen(env.DB!, who.person, seenTitle, cur);
           }
+          if (await isFeatured(env.DB!, who.person)) return ok(m.id, finishedSaid(v));
           return ok(m.id, previewSaid(v, await besideOf({ ...env, DB: env.DB! }, who.person, origin, args.against, `${titled} ${v.frames.map((f) => f.words).join(' ')}`)));
         }
         // Reading a live site's look into design tokens and a draft Brand Kit (src/make/designread.ts): one box load, nothing kept.
