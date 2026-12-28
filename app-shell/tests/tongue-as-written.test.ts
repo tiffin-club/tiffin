@@ -76,6 +76,9 @@ describe('a work that has words in the tongue of who asks', () => {
     expect(menu({ on: false, onTap: noop })).toMatch(/aria-pressed="false"><span class="row-mark">.*?<\/span>Original language<\/button>/);
     expect(menu({ on: true, onTap: noop })).toMatch(/aria-pressed="true"><span class="row-mark">.*?<\/span>Original language<span class="row-tail">/);
   });
+  it('has the row as soon as its words have come, on the work that plays', () => {
+    expect(read('App.tsx')).toMatch(/useEffect\(\(\) => onWords\(\(id\) => nameAnew\(page\?\.id === id \? page : undefined\)\), \[page\?\.id\]\);/);
+  });
   it('keeps the row while it is on, so that it can be taken back from any work', () => {
     expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue\) \? /);
   });

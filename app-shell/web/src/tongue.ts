@@ -39,6 +39,10 @@ export function wordsPath(src: string): string | null {
   return id && hl ? `/api/pages/${id}/words?hl=${encodeURIComponent(hl)}${k ? `&k=${encodeURIComponent(k)}` : ''}` : null;
 }
 
+const come = new Set<(id: string) => void>();
+/** Called with a work whose words have all come while it plays: it has a name in this device's tongue now, and an original to go back to. */
+export const onWords = (f: (id: string) => void): (() => void) => { come.add(f); return () => { come.delete(f); }; };
+
 async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
   let had = 0;
   for (const ms of ASKS_MS) {
@@ -49,7 +53,7 @@ async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
     if (!got) continue;
     const n = Object.keys(got.words).length;
     if (n > had) { had = n; frame.contentWindow?.postMessage({ tiffin: 'tongue', words: got.words }, '*'); }
-    if (!got.wait) return;
+    if (!got.wait) { if (n) come.forEach((f) => f(/pg_[a-z0-9]+/.exec(at)![0])); return; }
   }
 }
 
