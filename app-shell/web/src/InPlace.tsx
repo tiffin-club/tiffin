@@ -1,9 +1,10 @@
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
+import { endLent, holds, lentAt } from './lent.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -23,7 +24,17 @@ export function useNear(): [number, (card: unknown, at: { staged: number; stands
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false }: { /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
+/** The reel's place for a work whose frame the grid's card lends (lent.ts): it says how far it is, and the frame is laid here. */
+export function Hole({ p, onNear, onStage }: { p: PageInfo; onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void; onStage?: (id: string) => void }): JSX.Element {
+  const staged = useContext(Staged), card = useRef({}), el = useRef<HTMLElement>(null);
+  useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
+  useEffect(() => { onNear?.(card.current, { staged, stands: true }); lentAt(staged); }, [staged, onNear]);
+  useLayoutEffect(() => { holds(el.current); return () => { holds(null); lentAt(2); }; }, []);
+  useEffect(() => () => onNear?.(card.current, null), [onNear]);
+  return <i ref={el} className="card-live card-hole" data-drawn="" aria-hidden="true" />;
+}
+
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false, lends = false }: { /** Its frame is in the reel now (lent.ts). */ lends?: boolean; /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -36,6 +47,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const run = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
   useEffect(() => { begun.current = run !== null; }, [run]);
   const frame = useRef<HTMLIFrameElement>(null);
+  // Turned far from: the frame goes, and the reel's leaf for it loads its own if it is come back to.
+  useEffect(() => { if (lends && !run) endLent(); }, [lends, run]);
   const [drawn, setDrawn] = useState(false), [top, setTop] = useState<string | null>(null);
   // From the work's own colour, until the page says what it is at the top.
   useEffect(() => { if (staged === 0 && !quiet) onTone?.(top ?? p.color); }, [staged, quiet, top]);
@@ -91,18 +104,18 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const clear = (): Safe => { const r = (f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, deviceInsets()); };
+    const clear = (): Safe => { const r = (lends ? f : f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, deviceInsets()); };
     const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(clear(), lieNow(f))) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
     if (f.parentElement) ro?.observe(f.parentElement); ro?.observe(f);
     return () => ro?.disconnect();
-  }, [staged, shown, mine, quiet, laid]);
+  }, [staged, shown, mine, quiet, laid, lends]);
   if (!run) return null;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   const s = slides && p.slides, src = playSrc(p.id, p.key, s ? undefined : box, versionOf(p), undefined, hl.current);
-  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} className="card-live" src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
+  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} className="card-live" data-lent={lends ? staged : undefined} src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
     data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) hold(e.currentTarget); }} />;
   return s ? <Deck p={p} s={s} staged={staged} quiet={quiet && !mine} frame={frame} src={src} lit={stood} taken={mine}>{page}</Deck> : page(src);
 }

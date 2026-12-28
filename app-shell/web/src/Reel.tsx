@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type JSX, type PointerEvent as Press, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type JSX, type PointerEvent as Press, type RefObject } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Passing } from './Passing.js';
@@ -8,7 +8,8 @@ import { durationOf, reachOf, type Tap } from './wave.js';
 import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf, type Step } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
-import { InPlace, useNear } from './InPlace.js';
+import { Hole, InPlace, useNear } from './InPlace.js';
+import { lentNow, onLent } from './lent.js';
 import { pressedOn } from './inplace.js';
 import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
@@ -42,6 +43,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   /** The colour at the top of the page that plays, as it says it. */ onTone: (c: string) => void;
   news: (p: PageInfo) => boolean; /** A turn or a work asked for from outside: its place's buttons (App.tsx). */ hand: RefObject<Hand | null>; box: RefObject<HTMLDivElement | null>;
 }): JSX.Element {
+  const lent = useSyncExternalStore(onLent, lentNow)?.key;
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches), [upTo, said] = useNear(), at = useRef(start);
   // Out of its card, and the keys are its own from the first.
   useLayoutEffect(() => {
@@ -150,7 +152,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
-      <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides />
+      {m.key === lent ? <Hole p={p} onNear={said} onStage={onStage} /> : <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides />}
       <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
     </div></>;
   };

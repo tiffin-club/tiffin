@@ -15,7 +15,7 @@ const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
-const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = '.reel .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
+const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = ':is(.reel .leaf[data-rel="0"] .card-live:not(.card-hole), .card-live[data-lent="0"])', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 
 async function phone(sheet = 'sent') {
