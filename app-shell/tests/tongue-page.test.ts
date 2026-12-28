@@ -79,6 +79,14 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
     expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
+    const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
+    const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;
+    // One that was made to fit the typeface before it, and one that fitted it as it was.
+    const at = async (px: number, ms: number): Promise<number[]> => (await lines(words, `<style>p{font-family:W,sans-serif;white-space:nowrap;margin:20px}</style><p data-t style="font-size:${px}px">다시 시작</p>${come}`, { ms }))[0]!;
+    expect((await at(70, 500))[2]).toBeLessThan(70); expect((await at(50, 500))[2]).toBe(50);
+    for (const px of [70, 50]) { const line = await at(px, 1600); expect(line[1]).toBeLessThanOrEqual(391); expect(line[2]).toBeLessThan(px); }
+  });
   it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
     const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
     const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>';

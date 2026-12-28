@@ -133,7 +133,7 @@ import { filled, keyOf } from '../tongue/key.ts';
         while (k < own.length - 1 && (at + to) / 2 > end) end += rooms[++k];
         mine[k] += c; at = to;
       }
-      own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
+      own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); alone.add(c); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
     }
     return run.get(n);
   }
@@ -165,7 +165,7 @@ import { filled, keyOf } from '../tongue/key.ts';
    * smaller with the lines beside it, down to SMALL. It is looked at once it stands still, and again from its own size where it has come to stand
    * otherwise: a page lays itself out late, and moves.
    */
-  const SMALL = 0.6, due = new Map(), sized = new Map(), goes = new WeakMap();
+  const SMALL = 0.6, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
   let looks = 0;
   /** How far a box is off the screen, to either side. */
   const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
@@ -253,6 +253,12 @@ import { filled, keyOf } from '../tongue/key.ts';
     es.forEach((e) => { if (e.isIntersecting && textOff(e.target) > 1 && !due.has(e.target)) due.set(e.target, { at: stands(e.target) }); });
     if (due.size) { clearTimeout(looks); looks = setTimeout(look, 60); }
   }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+  // A typeface that comes later sets every line wider or narrower than it was measured.
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => {
+    [...sized.keys()].forEach((e) => { undo(e); fit(e); });
+    const w = document.createTreeWalker(document.body || document.documentElement, 4);
+    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && p.says !== p.was && !alone.has(n)) { sides.unobserve(n.parentElement); sides.observe(n.parentElement); } }
+  });
 
   /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
   const LABELS = ['placeholder', 'aria-label', 'title', 'alt'], LABELLED = '[placeholder],[aria-label],[title],[alt]';
