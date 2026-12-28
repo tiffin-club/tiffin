@@ -23,7 +23,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   // Escape puts away what is open here, then this; what lies over it hears it first.
   const leave = useRef(onBack); leave.current = onBack;
-  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || document.querySelector('.share')) return; e.stopPropagation(); if (open || sure) { setOpen(null); setSure(false); } else leave.current(); }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
+  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.share')) { e.stopPropagation(); if (open || sure) { setOpen(null); setSure(false); } else leave.current(); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
   // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
   useEffect(() => { const was = document.activeElement; box.current?.focus({ preventScroll: true }); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus({ preventScroll: true }); }; }, []);
   // What does not fit goes in this order: its maker's words, then the list turns inside itself, its last row half seen.

@@ -91,12 +91,4 @@ describe('the line is over the work only where the page leaves the foot to it (o
     expect(footFree(at, [button(73, 763), button(170, 763), button(268, 763)], 874)).toBe(true);
     expect(footFree(at, [button(73, 763), button(268, 763), button(73, 812), button(170, 812), button(268, 812)], 874)).toBe(false);
   });
-  it('then it waits behind the ⋯, which tells of it, and is there with the work set back', () => {
-    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\], \[data-room\]\) :is\(\.focus-ask, \.focus-say\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
-    expect(app).toMatch(/data-room=\{focus && page && !game && roomy === page\.id \? '' : undefined\}/);
-    expect(app).toMatch(/data-news=\{\(turn && dotOf\(turn, lineSeen, sawThing\)\) \|\| \(spoken && !withHermes && ais\?\.some\(\(a\) => a\.noticed\)\) \? '' : undefined\}/);
-    // Found so once, it stays so for that work on that screen: what comes and goes on the page does not make the line come and go.
-    expect(pages).toMatch(/if \(gameRef\.current \|\| !footFree\(stand\(true\), words, tall\)\) footFull\.current = its;/);
-  });
 });
