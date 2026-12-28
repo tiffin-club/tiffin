@@ -7,7 +7,7 @@ import type { MeterEnv } from '../make/meter.js';
 import { keysOf, linesOf, wordsIn } from './gather.js';
 import { hear, LINE } from './hear.js';
 import { filled, keyOf } from './key.js';
-import { calls, ENGINE, NoAnswer, translate, unread, type EngineEnv } from './translate.js';
+import { calls, ENGINE, NoAnswer, translate, unread, type Answer, type EngineEnv } from './translate.js';
 import { isTongue, needs, speechOf, type Speech, type Tongue } from './which.js';
 
 /*
@@ -87,6 +87,9 @@ async function spend(db: D1Database, n: number, now: number): Promise<boolean> {
   return (r?.n ?? 0) <= CALLS_A_DAY;
 }
 
+/** Counts by the day what an answer of the engine read and wrote, and the askings that were answered: a second one belongs to its first. */
+const count = (db: D1Database, a: Answer, now: number, first = 1) => db.prepare("INSERT INTO spend (key, day, n) VALUES ('words:made', ?1, ?2), ('words:in', ?1, ?3), ('words:out', ?1, ?4) ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n").bind(day(now), first, a.in, a.out).run();
+
 /** Longer than this is a line, not a name; and as many of them as go with one call. */
 const NAME_LETTERS = 24, NAMES_KEPT = 40;
 /** The names of a work that these strings may hold: its own, and each short string put before that one of them has in it. */
@@ -112,9 +115,12 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const [i, ask] of asks.entries()) try {
-    const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
+    const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get);
+    await count(env.DB!, a, now);
+    const left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
     // What did not come back, or came back unread, is asked for once more, without the numbers it was seen with: they may have been written where their places stand. What is still not there stands as it is.
     const b = left.length ? await translate(env, { title: page.title, to, words: left, known, again: true }, get) : null;
+    if (b) await count(env.DB!, b, now, 0);
     for (const k of ask) { const one = a.said.get(k), two = b?.said.get(k); words[k] = two && (!one || !unread(k, two, to)) ? two : one ?? ''; }
     const own = keyOf(page.title)?.key ?? '';
     for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';
