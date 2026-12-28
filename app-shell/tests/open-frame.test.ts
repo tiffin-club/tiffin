@@ -68,6 +68,8 @@ describe('the frame, readable with no tool and no sign-in', () => {
     // a line per fact: no paragraph, and short. The cap was 11,000 before the owner's 2026-12-27 additions: the Viral
     // Pacing & Retention Rules, Gather → Craft → Publish, the Spin-off input swap, get_model_guide and the Brand Kit line
     // (about 1,700 characters, each a line of its own), and 13,500 with the translation platform fact (12-28, one line).
+    // The Privacy-First lines (12-28: init, spin-off, craft, publish) fit the same 13,500 with the repeated bans and
+    // ending dropped and the directives shortened.
     expect(Math.max(...t.split('\n').map((l) => l.length))).toBeLessThan(320);
     expect(t.length).toBeLessThan(13500);
   });
