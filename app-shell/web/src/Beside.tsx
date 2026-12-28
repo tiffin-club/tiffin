@@ -5,6 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
+import { useRound, useSlide } from './Deck.js';
 import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
 import { Dots, useHeld } from './Door.js';
@@ -166,9 +167,12 @@ export function useRemark(page: string, count: number, again: unknown): Remark |
   return remark;
 }
 /** Its two columns: who can open it or who made it, and what made it. */
+/** Which slide stands, of how many. */
+const Nth = ({ id, n }: { id: string; n: number }): JSX.Element => <span className="beside-day">{useSlide(id) + 1} / {n}</span>;
+
 export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run, lies }: { /** On its side or upright, where the screen stands upright. */ lies?: { on: boolean; onTap: () => void }; run?: RunOf; page: PageInfo; f: Known; open: Opens | null; onOpen: (what: Opens) => () => void; reach?: Reach; onMaker?: () => void; plays?: number; /** One version of it: who made it, and when. */ told?: { by: string | null; app: string | null; at: string | null } }): JSX.Element {
   const { made, also, built, reached } = f, n = f.details?.views ?? plays;
-  const its = <><Paid by={page.paid} />{lies && <button className="beside-line" type="button" onClick={lies.onTap}>{lies.on ? <Upright /> : <Wide />}<b>{lies.on ? 'Portrait' : 'Landscape'}</b></button>}{run && <button className="beside-line beside-nth" type="button" aria-expanded={open === 'run'} aria-label={`${run.at + 1} of ${run.works.length} in ${run.name}`} onClick={onOpen('run')}><Layers /><b>{run.at + 1} / {run.works.length}</b><Chev /></button>}</>;
+  const its = <><Paid by={page.paid} />{page.slides && !told && <Nth id={page.id} n={page.slides.n} />}{lies && <button className="beside-line" type="button" onClick={lies.onTap}>{lies.on ? <Upright /> : <Wide />}<b>{lies.on ? 'Portrait' : 'Landscape'}</b></button>}{run && <button className="beside-line beside-nth" type="button" aria-expanded={open === 'run'} aria-label={`${run.at + 1} of ${run.works.length} in ${run.name}`} onClick={onOpen('run')}><Layers /><b>{run.at + 1} / {run.works.length}</b><Chev /></button>}</>;
   return <div className="beside-meta">
     {told ? <span className="beside-col">{told.app && <span><Ai app={told.app} /><b>{told.by}</b></span>}<span className="beside-day">{told.at}</span>{its}</span>
       : reach ? <span className="beside-col"><button className="beside-line" type="button" aria-expanded={open === 'reach'} aria-label={`Who can open it: ${REACH[reached]}`} onClick={onOpen('reach')}>{reach.goes ? <Going at={reach.goes} size={18} /> : <ReachMark at={reach.at} />}<b>{REACH[reach.at]}</b><Chev /></button>{n !== undefined && <span><LeadPlay /><b>{num(n)}</b> {n === 1 ? 'play' : 'plays'}</span>}{its}</span>
@@ -205,7 +209,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;
   onVersion: (n: LineNode) => void; onRestore: (n: LineNode) => void; onWork: (id: string) => void; onWhole: () => void;
 }): JSX.Element {
-  const [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), z = seatOf(...size);
+  const [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), slides = version === null ? page.slides : undefined, round = useRound(page, slides), z = seatOf(...size, Boolean(slides));
   // The work's own frame, drawn by the Lounge or the stage, ends where the picture here does.
   useLayoutEffect(() => { document.documentElement.style.setProperty('--beside', `${z.x - 8}px`); }, [z.x]);
   useEffect(() => { const on = (): void => setSize([innerWidth, innerHeight]); addEventListener('resize', on); return () => removeEventListener('resize', on); }, []);
@@ -215,7 +219,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   const remark = useRemark(page.id, count, open === 'say');
   useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   const shown = version === null ? undefined : line?.nodes.find((n) => n.page_id === page.id && n.version === version), f = useFacts(page, viaKey, shown, reach, onReach), { details } = f, picture = shown?.picture ?? page.cover;
-  useEffect(() => { let is = true; void groundFrom(picture, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [picture, page.color]);
+  useEffect(() => { let is = true; if (slides) { if (round) setGround((g) => ({ ...g, c: round.tray, ink: round.ink }) as Ground); return; } void groundFrom(picture, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [picture, page.color, slides, round]);
   useEffect(() => { setPeek(null); return () => clearTimeout(hold.current); }, [page.id]);
   const name = titleParts(page.title).name, words = came && !shown ? came.said ?? '' : shown ? shown.words ?? shown.changed ?? '' : page.subtitle ?? details?.subtitle ?? '';
   const toggle = (what: Opens) => (): void => setOpen(open === what ? 'none' : what), says = open === 'say' && comments, by = shown?.by?.startsWith('app:') ? nameOf(shown.by.slice(4)) : null;
@@ -252,7 +256,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
   return <div className="beside" data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
-    <div className="beside-work" aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: meltOf('var(--ground)') }} /></div>
+    <div className="beside-work" aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: slides ? meltOf('var(--ground)', (z.x - 104) / (z.x - 8), (z.x - 16) / (z.x - 8)) : meltOf('var(--ground)') }} /></div>
     <i className="beside-ground" aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
     <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>

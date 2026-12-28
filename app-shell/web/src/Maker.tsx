@@ -1,3 +1,4 @@
+import { DeckFace } from './Deck.js';
 import { useEffect, useState, type JSX } from 'react';
 import { tintOf } from './initial.js';
 import { api, type Maker as Made, type PageInfo } from './api.js';
@@ -57,7 +58,7 @@ export function Maker({ onSource, page, onOpen, onClose, signIn, known = [], hid
       <button className="tap" type="button" aria-label="Comments" onClick={() => acts.onComments(k)}><Bubble size={22} />{acts.comments(k) > 0 && <b>{acts.comments(k)}</b>}</button>
     </div>}</>; };
   const card = (p: (typeof line)[number]): JSX.Element => <>
-    <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.loop && <Loop src={p.loop} />}</button>
+    <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.slides ? <DeckFace p={p} s={p.slides} /> : p.loop && <Loop src={p.loop} />}</button>
     {m?.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
       : p.pinned && <span className="maker-pin" aria-label="Pinned"><span><Pin on /></span></span>}</>;
   const slot = (p: (typeof line)[number]): JSX.Element => <div key={p.id} className="slot">{card(p)}{words(p)}

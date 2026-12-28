@@ -440,8 +440,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
 @keyframes name-away { to { opacity: 0; visibility: hidden; } }
 /* On its side (useLie.ts): the frame as wide as the screen is high, a quarter turn; the buttons keep their corners and turn where they stand. */
-.app[data-lie] :is(.reel .card-live, .player-stage iframe) { inset: auto; left: calc((var(--sw) - var(--sh)) / 2); top: calc((var(--sh) - var(--sw)) / 2); width: var(--sh); height: var(--sw); rotate: 90deg; }
-.app[data-lie='-1'] :is(.reel .card-live, .player-stage iframe) { rotate: -90deg; }
+.app[data-lie] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { inset: auto; left: calc((var(--sw) - var(--sh)) / 2); top: calc((var(--sh) - var(--sw)) / 2); width: var(--sh); height: var(--sw); rotate: 90deg; }
+.app[data-lie='-1'] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { rotate: -90deg; }
 .app[data-lie] :is(.held i, .focus-say i > *, .pause button i) { rotate: 90deg; }
 .app[data-lie='-1'] :is(.held i, .focus-say i > *, .pause button i) { rotate: -90deg; }
 .app[data-lie] .reel-name { left: 20px; right: auto; bottom: calc(var(--sh) - 76px - var(--safe-top)); width: calc(var(--sh) - 176px - var(--safe-top)); transform-origin: 0 100%; rotate: 90deg; }
@@ -2384,7 +2384,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   /* Small, it still answers where it stood whole, and More's reach stops short of it. */
   .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
   .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
-  .app:not([data-view], [data-flat]) .reel .slot, .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
+  .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
   .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say { opacity: 0; pointer-events: none; }
@@ -3354,3 +3354,19 @@ button.came-tell { font-weight: 500; text-align: center; }
 /* A screen too short for all of it: the line is scrolled, and Back stays. */
 @media (max-height: 640px) { .cl-paste { padding-bottom: 32px; } .cl-body { max-height: calc(100dvh - 128px); padding-bottom: 20px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } }
 @media (prefers-reduced-motion: reduce) { .cl-ring circle:last-child { transition: none; } }
+
+/* A work of slides (Deck.tsx): the one that plays, the pictures of its neighbours, the small ones or the marks under it. Where each stands is written on it (deck.ts). */
+.deck { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--round, var(--tray)) calc(var(--m, 0) * 100%), var(--tray, var(--tint))); transition: background-color 320ms var(--ease); }
+.deck > :is(.deck-one, .deck-live) { position: absolute; left: 0; top: 0; width: var(--dw); height: var(--dh); max-width: none; overflow: hidden; }
+.deck-live > .card-live, .reel .deck-live > .card-live { width: 100%; height: 100%; transition: none; }
+.deck-dot { position: absolute; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--dk, #fff); }
+.slot:has(> .deck) > .still-on { display: none; }
+.slot:has(> .deck .card-live[data-focus]) > .card { pointer-events: none; }
+.deck-arrow { position: absolute; left: calc(var(--ax) - 28px); top: calc(var(--ay) - 48px); width: 56px; height: 96px; display: grid; place-items: center; padding: 0; background: none; color: var(--dk, #fff); pointer-events: auto; touch-action: manipulation; }
+.deck-arrow[data-d="1"] { left: calc(var(--bx) - 28px); }
+.deck-arrow svg { width: 24px; height: 48px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .72; transition: opacity 160ms var(--ease), transform 240ms var(--ease); }
+.deck-arrow:active svg { transform: scale(.9); }
+.deck-arrow:focus-visible { outline: 2px solid currentColor; outline-offset: -8px; }
+@media (hover: hover) { .deck-arrow:hover svg { opacity: 1; transform: translateX(-3px); } .deck-arrow[data-d="1"]:hover svg { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .deck, .deck-arrow svg { transition: none; } }
+.app:has(.reel .leaf[data-rel="0"] .deck[data-plays]) :is(.focus-turn, .reel-ways, .reel-name) { display: none; }

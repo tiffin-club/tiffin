@@ -92,6 +92,7 @@ import { Shut, type Way } from './Shut.js';
 import { About } from './About.js';
 import { Beside as BesideWork, type Level, type Reach, type RunOf } from './Beside.js';
 import { Paid } from './Paid.js';
+import { broad } from './Deck.js';
 import { useLie } from './useLie.js';
 import { usePassTurn } from './useTwain.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
@@ -1645,7 +1646,7 @@ export function App(): JSX.Element {
   /** The birth date and the agreement stand where the sign-in stood, over the curtain that holds them. */
   const joins = curtain === 'open' && me?.joining && !me.person ? turns[turns.length - 1]?.step : undefined, joining = joins === 'born' || joins === 'agree' ? steps[joins]!.body : null;
   /** Play on the work's screen: the same frame grows over the whole screen. */
-  const playView = (): void => { viewed.current = true; setViewing(false); }, playFramed = (): void => (framedFocus ? setFocused((f) => f && { ...f, view: 'full' }) : playView());
+  const playView = (): void => { viewed.current = true; setViewing(false); }, playFramed = (): void => (framedFocus ? setFocused((f) => f && { ...f, view: 'full' }) : !side && broad(beheld) ? turnWork() : playView());
   /** The earlier version that stands on a work's screen, and what was said for it. */
   const older = framed && standing !== null ? theLine?.nodes.find((n) => n.page_id === beheld?.id && n.version === standing) : undefined, saidOf = older ? older.words ?? older.changed ?? undefined : beheld?.subtitle;
   const reelIs = { lie, onFace: (id: string, b: boolean) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b))), turn: pageTurn, picked: railUp ? pick?.id : undefined, playing: focused && !focused.view ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: (id: string, at?: Tap): void => { if (framed) playView(); else tapped(id, at); }, onOpen: (id: string, torn: boolean): void => { if (framed) playView(); else setFocused({ line: row ? reelMags.map(workOf) : 'lounge', id, torn }); } };

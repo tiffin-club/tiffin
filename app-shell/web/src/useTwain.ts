@@ -43,6 +43,14 @@ export function useTwain(on: { may: () => boolean; lie: Lie; /** How far it is t
   }, []);
 }
 
+/** Hands a finger that is down on this to the work's own turning, from where it came down. */
+export function passTurn(el: Element, id: number, x: number, y: number): void {
+  const leaves = document.querySelector<HTMLElement>('.reel .leaves'); if (!leaves) return;
+  const as = { pointerId: id, isPrimary: true, bubbles: true, cancelable: true, pointerType: 'touch', button: 0 };
+  el.dispatchEvent(new PointerEvent('pointercancel', as)); leaves.dispatchEvent(new PointerEvent('pointerdown', { ...as, clientX: x, clientY: y }));
+  try { leaves.setPointerCapture(id); } catch { /* the finger is gone */ }
+}
+
 /** A swipe that begins on a name, on words or on a button over the work is the work's from ten pixels on: what was under the finger lets go, and the work turns. */
 export function usePassTurn(over: string | null): void {
   useEffect(() => {
@@ -51,11 +59,7 @@ export function usePassTurn(over: string | null): void {
     const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY } : null; };
     const move = (e: PointerEvent): void => {
       if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) return;
-      const p = q, leaves = document.querySelector<HTMLElement>('.reel .leaves'); q = null; if (!leaves) return;
-      const as = { pointerId: p.id, isPrimary: true, bubbles: true, cancelable: true, pointerType: 'touch', button: 0 };
-      p.el.dispatchEvent(new PointerEvent('pointercancel', as)); taken = true;
-      leaves.dispatchEvent(new PointerEvent('pointerdown', { ...as, clientX: p.x, clientY: p.y }));
-      try { leaves.setPointerCapture(p.id); } catch { /* the finger is gone */ }
+      const p = q; q = null; taken = true; passTurn(p.el, p.id, p.x, p.y);
     };
     const end = (): void => { q = null; }, click = (e: MouseEvent): void => { if (taken && e.detail) { taken = false; e.stopPropagation(); e.preventDefault(); } };
     addEventListener('pointerdown', down, true); addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('click', click, true);

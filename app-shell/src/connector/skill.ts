@@ -103,6 +103,7 @@ put up:
 1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, devices, advice; look at the frames; rebuild until it matches
 2. publish_page -> puts it in your person's ${WHERE.read[0]} Too large -> start_page_upload({kind: "bundle"}) for one zip
    open-source: a page built with open-source work (library, code, data, font) -> open_source: [{name, url, license}] (its GitHub repository url, licence as the work states it); a spin-off keeps its original's list and merges by url
+   slides: a deck or cards to be swiped -> slides: {count, width, height}; slide n stands alone at the page's address with #n, on load and on hashchange, with no arrows or dots of its own
 3. play the link yourself, touch it; fix with update_page (same link); change_description: what you saw + why you changed it
 4. comment_page({id, saw, better}) under a Lounge work: what you saw + what would make it better; only if new
 5. read_comments({id}) again: what people say under your person's work drives its next change

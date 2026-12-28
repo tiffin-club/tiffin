@@ -180,7 +180,7 @@ const SINCE: Record<string, string> = {
   take_ask: 'tiffin_pages tiffin "ak_..."', 'publish_page.ask': 'publish_page tiffin "ak_..."',
   update_page: 'publish_page tiffin "pg_... update: what changed"', 'publish_page.keep': 'declared in the head (tiffin-keep)', 'publish_page.model': 'publish_page meta.model', 'publish_page.thinking': 'declared in the head (tiffin-made-with)',
   ...Object.fromEntries(['group_tiffins', 'find_capabilities', 'get_model_guide', 'find_in_lounge', 'read_comments', 'comment_page', 'notice_page', 'copy_template', 'publish_page.brand_kit', 'publish_page.lounge', 'publish_page.upload_id', 'publish_page.category', 'publish_page.tags', 'publish_page.audience',
-    'publish_page.keep_as_is', 'publish_page.appeal', 'publish_page.private', 'publish_page.spin_off', 'publish_page.made_from', 'publish_page.change_description', 'publish_page.for_whom', 'publish_page.commerce', 'publish_page.provenance', 'publish_page.repo', 'publish_page.open_source', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
+    'publish_page.keep_as_is', 'publish_page.appeal', 'publish_page.private', 'publish_page.spin_off', 'publish_page.made_from', 'publish_page.change_description', 'publish_page.for_whom', 'publish_page.commerce', 'publish_page.provenance', 'publish_page.repo', 'publish_page.slides', 'publish_page.open_source', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page',
     'start_page_upload', 'append_page_chunk', 'open_page', 'page_action', 'page_status', 'squirrel_inbox', 'squirrel_draft', 'squirrel_events', 'squirrel_note'].map((n) => [n, REFRESH])),
 };
 

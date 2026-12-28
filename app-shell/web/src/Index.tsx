@@ -1,3 +1,4 @@
+import { DeckFace } from './Deck.js';
 import { useEffect, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
@@ -26,7 +27,7 @@ export function Index({ works, onOpen, onClose, hidden = false }: { works: Recor
       <label className="index-find"><Find /><input type="search" aria-label="Find" autoComplete="off" enterKeyHint="search" value={words} onChange={(e) => setWords(e.target.value)} /></label>
       <div className="index-which" role="group" aria-label="Which">{NAMES.map(([k, n]) => <button key={k} className="tap" type="button" aria-pressed={which === k} onClick={() => setWhich(k)}>{n}</button>)}</div>
       <ul className="index-grid">{shown.map((p) => <li key={p.id}>
-        <button className="index-pic tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(which, p.id)} />
+        <button className="index-pic tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(which, p.id)}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
         <span>{titleParts(p.title).name}</span>
       </li>)}</ul>
     </div>

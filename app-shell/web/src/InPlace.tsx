@@ -3,6 +3,7 @@ import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
+import { Deck } from './Deck.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -22,7 +23,7 @@ export function useNear(): [number, (card: unknown, at: { staged: number; stands
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace }: { /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false }: { /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -88,7 +89,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace }:
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...laidEdges(deviceInsets(), lieNow(f)) }, '*'); };
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(deviceInsets(), lieNow(f))) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
     if (f.parentElement) ro?.observe(f.parentElement); ro?.observe(f);
@@ -97,6 +98,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace }:
   if (!run) return null;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
-  return <iframe key={version} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p), undefined, hl.current)} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
+  const s = slides && p.slides, src = playSrc(p.id, p.key, s ? undefined : box, versionOf(p), undefined, hl.current);
+  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} className="card-live" src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
     data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+  return s ? <Deck p={p} s={s} staged={staged} quiet={quiet && !mine} frame={frame} src={src} lit={stood} taken={mine}>{page}</Deck> : page(src);
 }

@@ -22,7 +22,8 @@ import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
-import { FOR_WHOM_MAX, LICENSE_MAX, LINE_MAX, NAME_MAX, OPEN_SOURCE_MAX, briefOf, sayAlone, shownTerms, termsOf, type OpenSource } from '../page/terms.js';
+import { SIDE_LEAST, SIDE_MOST, SLIDES_MAX } from '../page/slides.js';
+import { FOR_WHOM_MAX, LICENSE_MAX, LINE_MAX, NAME_MAX, OPEN_SOURCE_MAX, briefOf, sayAlone, saysSlides, shownTerms, termsOf, type OpenSource } from '../page/terms.js';
 import { appealDecision, childHeld, statusOf } from '../page/report.js';
 import { checkOf } from '../page/checks.js';
 import type { Fetch } from '../store/read.js';
@@ -329,6 +330,7 @@ const PUBLISH_PROPS = {
   provenance: { type: 'object', description: 'Whose work and money is in it: said in its Details. Say it on the page too, beside what it is of', properties: { sponsor: { type: 'string', maxLength: NAME_MAX, description: 'Who paid for the page, or gave what it shows. Always named where there is one' }, attribution: { type: 'string', maxLength: LINE_MAX, description: 'Credit and licence of the photographs, footage, music and data in it' }, disclosure: { type: 'string', maxLength: LINE_MAX, description: 'What a reader should know, such as "the pictures are generated" or "links earn a commission"' } }, additionalProperties: false },
   repo: { type: 'string', maxLength: 500, description: 'The public GitHub repository this page is built from, https://github.com/owner/name. Only where the person says to: its Details link there, so whoever opens the page can read that account\'s name, and the AI of whoever makes a spin-off goes on from that code, not from the built page. Left out, it stays as it was; "" takes it off. With update_page it can go alone with id' },
   open_source: { type: 'array', maxItems: OPEN_SOURCE_MAX, items: { type: 'object', properties: { name: { type: 'string', maxLength: NAME_MAX, description: 'What the project calls itself' }, url: { type: 'string', maxLength: 500, description: 'Its repository, https://github.com/owner/name' }, license: { type: 'string', maxLength: LICENSE_MAX, description: 'Its licence as its own licence file says, such as MIT or Apache-2.0. Left out where you have not read it' } }, required: ['name', 'url'], additionalProperties: false }, description: 'The open source this page stands on: every project you built it with (a library it loads or bundles, a shader, a model, a typeface). Its Details name them, and its spin-offs carry them on. Only what is in the page, as you know it: never a guess, and not what those projects use in turn. On a page of its own the list takes the place of the one before; on a spin-off what you send merges by address with the list it has (its original\'s and its own: the same url updates, a new one joins); left out, it stays as it was, or as its original\'s on a spin-off; [] takes the whole list off. With update_page it can go alone with id' },
+  slides: { type: 'object', description: 'Only for a deck or cards made to be swiped: how many slides it has and the size in px each is drawn at. The page shows slide n alone, filling a window of that size, whenever its address ends in #n (1 is the first): read location.hash as it loads and on hashchange, and draw no arrows, dots or numbers of its own. tiffin turns them by a sideways swipe, with the ones beside it in sight. Where the numbers do not open them it plays as any page. With update_page it can go alone with id; {} is refused, "" takes it off', properties: { count: { type: 'integer', minimum: 2, maximum: SLIDES_MAX }, width: { type: 'integer', minimum: SIDE_LEAST, maximum: SIDE_MOST }, height: { type: 'integer', minimum: SIDE_LEAST, maximum: SIDE_MOST } }, required: ['count', 'width', 'height'], additionalProperties: false },
   // 2026-12-27: the Brand Kit an edition of a brand is made to (src/connector/brand.ts); judged against its schema, never stored.
   brand_kit: { type: 'object', description: 'Optional: the Brand Kit this edition belongs to, where the person gave one — the same contract as find_capabilities kind brand, typed: brand_kit_id, brand_name, visual (palette, fonts, must_not_appear, logo_url?), assets (a GLB is 2 MB at most), voice (a zero-key open-source TTS voice or the brand\'s own), and remix_policy (allow_spinoff, locked_elements, remixable_elements). Every edition and every spin-off keeps the locked elements and swaps only the remixable ones. Leave it out where the person gave none: never invent one', properties: BRAND_KIT_SCHEMA.properties, required: BRAND_KIT_SCHEMA.required, additionalProperties: false },
   // P1-1 (2026-12-21): the person's datasets this page reads, by name.
@@ -493,7 +495,7 @@ const TOOLS = [
       tags: PUBLISH_PROPS.tags,
       audience: PUBLISH_PROPS.audience,
       datasets: PUBLISH_PROPS.datasets,
-      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, brand_kit: PUBLISH_PROPS.brand_kit,
+      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, slides: PUBLISH_PROPS.slides, brand_kit: PUBLISH_PROPS.brand_kit,
       keep_as_is: { type: 'string', maxLength: 200, description: 'Only after tiffin sent this page back to you once: one line on why it is meant to be this way; it is then kept as it is' },
       appeal: { type: 'string', description: 'Only when a page was refused with PHISHING and the refusal is wrong: one line on what the page is for, at most 500 characters. A person reads it before the page can go up; send the same page again later to see the answer' },
       color: { type: 'string', description: 'Its ground colour while it loads, as #rrggbb' },
@@ -554,7 +556,7 @@ const TOOLS = [
       thinking: PUBLISH_PROPS.thinking,
       spin_off: SPIN_OFF,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
-      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, brand_kit: PUBLISH_PROPS.brand_kit,
+      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, slides: PUBLISH_PROPS.slides, brand_kit: PUBLISH_PROPS.brand_kit,
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
@@ -856,6 +858,7 @@ export const SAID: Record<string, string> = {
   BAD_SUBTITLE: 'The subtitle is one line of at most 120 characters.',
   BAD_COMMERCE: `commerce is {product, price, currency, url}: product at most ${NAME_MAX} characters, price a number with its currency (three letters, such as USD), url an https address. Leave commerce out where the page sells nothing.`,
   BAD_PROVENANCE: `provenance is {sponsor, attribution, disclosure}, at least one: sponsor at most ${NAME_MAX} characters, the others one line of at most ${LINE_MAX}.`,
+  BAD_SLIDES: `slides is {count, width, height}: count 2 to ${SLIDES_MAX}, width and height ${SIDE_LEAST} to ${SIDE_MOST} px, whole numbers, neither side over four times the other. Slide n stands at the page's address with #n.`,
   BAD_OPEN_SOURCE: `open_source is a list of up to ${OPEN_SOURCE_MAX}, each {name, url, license}: name at most ${NAME_MAX} characters, url its repository on GitHub, https://github.com/owner/name, license at most ${LICENSE_MAX} characters or left out. A project kept elsewhere is credited in provenance, attribution. Nothing was changed: send it again with that, or without open_source.`,
   BAD_REPO: 'repo is a repository on GitHub, https://github.com/owner/name. Nothing was changed: send it again with that, or without repo.',
   BAD_FOR_WHOM: `for_whom is one line of at most ${FOR_WHOM_MAX} characters.`,
@@ -1005,13 +1008,13 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       return text(`${id}: spin-offs are ${args.spin_off ? 'on' : 'off'}.${args.spin_off ? '' : ' Those already made stay with whoever made them.'}`);
     }
     // The repository it is built from (src/page/repo.ts) and the open source it stands on, said alone: a change that waits for their word is left as it is.
-    if ((args.repo !== undefined || args.open_source !== undefined) && Object.keys(args).every((k) => ['id', 'repo', 'open_source', 'change_description', 'model', 'thinking'].includes(k))) {
-      const id = String(args.id ?? '').trim(), terms = termsOf({ repo: args.repo, open_source: args.open_source });
+    if ((args.repo !== undefined || args.open_source !== undefined || args.slides !== undefined) && Object.keys(args).every((k) => ['id', 'repo', 'open_source', 'slides', 'change_description', 'model', 'thinking'].includes(k))) {
+      const id = String(args.id ?? '').trim(), terms = termsOf({ repo: args.repo, open_source: args.open_source, slides: args.slides });
       if ('error' in terms) return text(SAID[terms.error] ?? terms.error, true);
       if (!(await sayAlone(env.DB!, person, id, terms))) return text(SAID.NOT_FOUND!, true);
       // What it names now: a spin-off's list is merged by address with its own, so what it has is read back, not the list sent.
       const named = terms.open_source === undefined ? undefined : (await shownTerms(env.DB!, id)).openSource;
-      return text(`${id}: ${[...(terms.repo === undefined ? [] : [`its Details link to ${terms.repo ?? 'no repository'}`]), ...(named === undefined ? [] : [`its Details name ${named ? `${named.length} open source: ${namesOf(named)}` : 'no open source'}`])].join(', and ')}. Nothing else of it is changed.`);
+      return text(`${id}: ${[...(terms.slides === undefined ? [] : [terms.slides ? `it says it has ${terms.slides.count} slides, shown as slides once each has opened by its number` : 'it says it has no slides']), ...(terms.repo === undefined ? [] : [`its Details link to ${terms.repo ?? 'no repository'}`]), ...(named === undefined ? [] : [`its Details name ${named ? `${named.length} open source: ${namesOf(named)}` : 'no open source'}`])].join(', and ')}. Nothing else of it is changed.`);
     }
     // Its place in the Lounge, said alone, on the person's word (src/page/byitself.ts).
     if (byItselfOn(env) && typeof args.lounge === 'boolean' && Object.keys(args).every((k) => ['id', 'lounge', 'personal', 'change_description', 'model', 'thinking'].includes(k))) {
@@ -1331,10 +1334,12 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   const built = file && !find.length || offset ? [] : await builtFrom(env.DB!, row.id, who.person);
   if (find.length) return partsOf(`${s.title} (${row.id})`, s, find, built);
   const brief = file || offset ? null : await briefOf(env.DB!, row.id), stands = file || offset ? undefined : (await shownTerms(env.DB!, row.id)).openSource;
+  const says = file || offset ? null : await saysSlides(env.DB!, row.id);
   const next = old ? `tiffin "${row.id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
   const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,
     ...(brief ? [`for_whom (the brief it was made to; shown to nobody): ${brief}`] : []),
     ...built,
+    ...(says ? [`slides (slide n stands at its address with #n; keep it so): ${JSON.stringify(says)}`] : []),
     ...(stands ? [`open_source (what it stands on, as its Details name it; where your change adds or changes a project, send open_source with it — on a spin-off it merges by address with this list): ${JSON.stringify(spoken(stands))}`] : []),
     ...(!file && isFilm(s.text) ? [FILM_READ(true)] : []),
     ...(file || s.from ? [] : [...(s.url ? [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`] : []), `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
