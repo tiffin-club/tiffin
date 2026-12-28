@@ -49,6 +49,13 @@ export function handOf(n: number, w: number, W: number): Hand {
 /** Which one lies under this place of a hand. */
 export const underOf = (h: Hand, x: number): number => Math.max(0, Math.min(h.n - 1, h.p ? Math.floor(x / h.p) : 0));
 
+/** Where a card of the hand stands while it is parted at one of them: those before it show their left edge, those after it their right edge, and beside it they give way the most. */
+export function partedAt(h: Hand, j: number, f: number, a: number): { x: number; y: number; z: number } {
+  const n = h.n - 1, one = n / Math.max(1, h.cards.length - 1), d = j - f, far = Math.abs(d), end = d > 0 ? n - f : f, z = d > 0 ? 2 * n - j : j;
+  const by = end <= 0 ? 0 : Math.max(0, Math.min(h.w * .42, end * h.p * .6, h.w - h.p)) * a;
+  return by ? { x: Math.sign(d) * by * (1 - Math.exp(-far / one / 3)) * (1 - far / end), y: -4 * a * Math.exp(-((far / one) ** 2) / 8), z } : { x: 0, y: 0, z };
+}
+
 export interface Kin { /** Its versions, the first of them first. */ versions: LineNode[]; /** What others made of it, by the version each began from. */ spins: { n: LineNode; of: number }[]; /** The work it began from. */ org: LineNode | null; /** Every spin-off there is, told of or not. */ made: number }
 /** What a line says of one work: the rest of the line is for the whole line's own screen. */
 export function kinOf(line: Pick<Line, 'nodes' | 'more'> | null, page: string): Kin {

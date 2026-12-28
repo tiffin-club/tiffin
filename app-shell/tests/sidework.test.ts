@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { LineNode } from '../web/src/api.js';
-import { bandsOf, clearestOf, handOf, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
+import { bandsOf, clearestOf, handOf, partedAt, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
 
 it('stands the work left and its words right, where the design has them', () => {
   expect(seatOf(1440, 900)).toEqual({ big: true, e: 40, b: 56, h: 60, x: 742, w: 568, head: 48, foot: 812 });
@@ -30,4 +30,19 @@ it('tells a work from its line: its versions, what came of which, and what it ca
 it('draws a band from the middle of a version to all that came of it', () => {
   const [b] = bandsOf(handOf(2, 96, 568), handOf(3, 64, 568), [1, 1, 1], 0, 0, 40);
   expect(b).toEqual({ i: 1, d: 'M123.2 0C123.2 24 1 16 1 40L207 40C207 16 180.8 24 180.8 0Z' });
+});
+
+describe('a hand gone through', () => {
+  const h = handOf(60, 96, 568);
+  it('gives way beside the one pointed at, up to 42% of a card, and its ends stay where they are', () => {
+    const at = h.cards.map((j) => partedAt(h, j, 30, 1));
+    expect(at[0]!.x).toBeCloseTo(0); expect(at.at(-1)!.x).toBeCloseTo(0);
+    expect(Math.min(...at.map((t) => t.x))).toBeLessThan(-15); expect(Math.max(...at.map((t) => t.x))).toBeGreaterThan(15);
+    for (const t of at) { expect(Math.abs(t.x)).toBeLessThanOrEqual(96 * .42); expect(t.y).toBeGreaterThanOrEqual(-4); }
+  });
+  it('lies over each other from the one pointed at down to both sides, and lies flat when nobody points', () => {
+    expect(partedAt(h, 29, 30, 1).z).toBeGreaterThan(partedAt(h, 28, 30, 1).z);
+    expect(partedAt(h, 31, 30, 1).z).toBeGreaterThan(partedAt(h, 32, 30, 1).z);
+    expect(partedAt(h, 31, 30, 0)).toMatchObject({ x: 0, y: 0 });
+  });
 });
