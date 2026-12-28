@@ -25,9 +25,6 @@ describe('a turn past a tiffin\'s end', () => {
     expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};/);
     expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers\);[^\n]*\}, \[focus\]\);/);
   });
-  it('is there by touch in a tiffin of one page too: the strips at the sides stand where there is a way on', () => {
-    expect(read('Pages.tsx')).toMatch(/\(focus \? pages\.length > 1 \|\| Boolean\(onBeyond\) : hard\)/);
-  });
   it('comes on at once at the chapter left, the others joining it; until they come it leads nowhere but straight back', () => {
     expect(app).toMatch(/const now: Focused \| null = c\.count === 1 \|\| c\.seen < c\.count \? \{ line: \[p\], id: p\.id, mine: true, from, coming: c\.count > 1 \} : null;/);
     expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};\n    if \(focused\.coming\) return null;/);

@@ -187,13 +187,14 @@ try {
   await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
-  // 3c. In Focus one sideways turn goes to the next work, by paper unless chosen otherwise (owner 2026-12-20): only a sweep from the screen's edge
-  //     turns it; Ctrl with → and ← do the same (Previous and Next left ⋯, owner 2026-12-20).
+  // 3c. In the work's hands the edges of the screen are the work's too, and a sweep from one turns nothing; Ctrl with → and ← go to the
+  //     next work and back.
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
-  if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');
+  if (await app.locator(ON + '.edge').count()) fail('an edge of the screen is kept from the work in its own hands');
   const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
-  await sweep(386, 120);
-  await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
+  const stood = app.url(); await sweep(386, 120); await app.waitForTimeout(700); if (app.url() !== stood) fail('a sweep from the right edge took the work out of the hands');
+  await app.keyboard.press('Control+ArrowRight');
+  await named('ridge').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
   // A mouse that only passes over an edge, nothing pressed, moves nothing (owner 12-23: the work before lay over the game being played and stayed).

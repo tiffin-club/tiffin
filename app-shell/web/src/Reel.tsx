@@ -141,7 +141,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   };
   const card = (m: Magazine<PageInfo>): JSX.Element => {
     const p = workOf(m), shot = isShot(p.cover) ? '' : undefined;
-    return <>{p.cover && <Wings picture={p.cover} />}<div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
+    return <>{p.cover && !p.slides && <Wings picture={p.cover} />}<div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" data-page={p.id} aria-label={news(p) ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={(e) => { if (e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
