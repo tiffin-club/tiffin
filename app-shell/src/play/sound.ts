@@ -25,7 +25,10 @@
  *     platform's: what a page joins to a context's end goes through a gain that is shut, its media are muted, and what it speaks
  *     has no volume. The page itself runs on as it would, its clocks too, and reads the `muted` it set itself, so a switch of its
  *     own still works. The clip does not start, so a silent page never takes over the person's music. {tiffin:'sounds'} is said
- *     once, as the page first has something to be heard: only then is there a button. No such name, as in the app: none of this.
+ *     once, as the page first has something to be heard: only then is there a button. No such name, as in the app: it sounds.
+ *   - while the person speaks to their agent over it (web/src/hearing.ts) a page in the app is silent by the same means, on
+ *     {tiffin:'hush', on}: its sound went into the microphone with their voice (owner 12-28: "the precision is really worse").
+ *     It plays on, picture and clocks, and is heard again as they finish; what it was speaking waits, and goes on.
  * The clip is never in the document, so the bridge's time (a playing <video>/<audio>) never counts it.
  */
 
@@ -33,7 +36,7 @@
 export const SILENT = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
 export const SOUND_CLIENT = `(function(w){
-var chat=/^tiffin-(quiet|loud)$/.test(w.name||""),quiet=w.name==="tiffin-quiet",said=false,used=false,el=null,armed=false,made=[],keys=["pointerdown","pointerup","touchend","click","keydown"];
+var chat=/^tiffin-(quiet|loud)$/.test(w.name||""),quiet=w.name==="tiffin-quiet",hushed=false,said=false,used=false,el=null,armed=false,made=[],keys=["pointerdown","pointerup","touchend","click","keydown"];
 function clip(){if(!el){el=w.document.createElement("audio");el.setAttribute("x-webkit-airplay","deny");el.setAttribute("playsinline","");el.disableRemotePlayback=true;el.loop=true;el.preload="auto";el.src=${JSON.stringify(SILENT)};}return el;}
 function arm(on){if(armed===on)return;armed=on;for(var i=0;i<keys.length;i++)(on?w.addEventListener:w.removeEventListener).call(w,keys[i],go,true);}
 function go(){if(!used||quiet||w.document.hidden||w.tiffinOnStage===false)return;var p;try{p=clip().play();}catch(e){arm(true);return;}if(p&&p.then)p.then(function(){arm(false);},function(){arm(true);});else arm(false);}
@@ -54,29 +57,30 @@ M.pause=function(){this.tiffinHeld=true;drop(this);return MQ.apply(this,argument
 for(var n=0;n<keys.length;n++)w.addEventListener(keys[n],function(){w.clearTimeout(due);due=w.setTimeout(songs,120);},true);}
 w.addEventListener("tiffinstage",function(e){if(e.detail&&e.detail.on){if(used&&!quiet){tell();go();}}else stop();});
 w.document.addEventListener("visibilitychange",function(){if(w.document.hidden)stop();else go();});
-if(chat){
 var outs=[],all=[];
-function sounds(){if(!said){said=true;try{w.parent.postMessage({tiffin:"sounds"},"*");}catch(e){}}}
+function shut(){return quiet||hushed;}
+function sounds(){if(chat&&!said){said=true;try{w.parent.postMessage({tiffin:"sounds"},"*");}catch(e){}}}
 var N=w.AudioNode&&w.AudioNode.prototype;
 if(N){var NC=N.connect,ND=N.disconnect,E=w.AudioDestinationNode,O=w.OfflineAudioContext;
 var ends=function(x){return x instanceof E&&!(O&&x.context instanceof O);};
-var out=function(c){if(!c.tiffinOut){var g=c.tiffinOut=c.createGain();g.gain.value=quiet?0:1;NC.call(g,c.destination);outs.push(g);}sounds();return c.tiffinOut;};
+var out=function(c){if(!c.tiffinOut){var g=c.tiffinOut=c.createGain();g.gain.value=shut()?0:1;NC.call(g,c.destination);outs.push(g);}sounds();return c.tiffinOut;};
 N.connect=function(to){if(!ends(to))return NC.apply(this,arguments);var a=[].slice.call(arguments);a[0]=out(to.context);NC.apply(this,a);return to;};
 N.disconnect=function(to){var a=[].slice.call(arguments);if(ends(to)&&to.context.tiffinOut)a[0]=to.context.tiffinOut;return ND.apply(this,a);};}
 if(M){var D=Object.getOwnPropertyDescriptor(M,"muted"),AP=Object.getOwnPropertyDescriptor(M,"autoplay"),PP=M.play;
 var loud=function(m){if(m!==el&&!m.tiffinMuted&&(!m.paused||m.autoplay))sounds();};
-var hush=function(m){if(m===el)return;if(m.tiffinMuted===undefined){m.tiffinMuted=D.get.call(m);all.push(new WeakRef(m));}D.set.call(m,quiet||m.tiffinMuted);loud(m);};
-Object.defineProperty(M,"muted",{configurable:true,enumerable:true,get:function(){return this.tiffinMuted===undefined?D.get.call(this):this.tiffinMuted;},set:function(v){if(this.tiffinMuted===undefined){D.set.call(this,v);return;}this.tiffinMuted=Boolean(v);D.set.call(this,quiet||this.tiffinMuted);loud(this);}});
+var hush=function(m){if(m===el)return;if(m.tiffinMuted===undefined){m.tiffinMuted=D.get.call(m);all.push(new WeakRef(m));}D.set.call(m,shut()||m.tiffinMuted);loud(m);};
+Object.defineProperty(M,"muted",{configurable:true,enumerable:true,get:function(){return this.tiffinMuted===undefined?D.get.call(this):this.tiffinMuted;},set:function(v){if(this.tiffinMuted===undefined){D.set.call(this,v);return;}this.tiffinMuted=Boolean(v);D.set.call(this,shut()||this.tiffinMuted);loud(this);}});
 Object.defineProperty(M,"autoplay",{configurable:true,enumerable:true,get:AP.get,set:function(v){AP.set.call(this,v);if(v)hush(this);}});
 M.play=function(){hush(this);var p=PP.apply(this,arguments);loud(this);return p;};
-new MutationObserver(function(l){l.forEach(function(r){r.addedNodes.forEach(function(n){if(n instanceof w.HTMLMediaElement)hush(n);else if(n.querySelectorAll)n.querySelectorAll("audio,video").forEach(hush);});});}).observe(w.document,{childList:true,subtree:true});}
+if(chat)new MutationObserver(function(l){l.forEach(function(r){r.addedNodes.forEach(function(n){if(n instanceof w.HTMLMediaElement)hush(n);else if(n.querySelectorAll)n.querySelectorAll("audio,video").forEach(hush);});});}).observe(w.document,{childList:true,subtree:true});}
 var V=w.SpeechSynthesis&&w.SpeechSynthesis.prototype;
-if(V){var VS=V.speak;V.speak=function(u){if(u.tiffinVolume===undefined)u.tiffinVolume=u.volume;u.volume=quiet?0:u.tiffinVolume;sounds();return VS.call(this,u);};}
-w.addEventListener("message",function(e){if(e.source!==w.parent||!e.data||e.data.tiffin!=="sound")return;quiet=e.data.on!==true;
-outs.forEach(function(g){g.gain.setTargetAtTime(quiet?0:1,g.context.currentTime,.02);});
-all=all.filter(function(r){var m=r.deref();if(m)D.set.call(m,quiet||m.tiffinMuted);return m;});
+if(V){var VS=V.speak;V.speak=function(u){if(u.tiffinVolume===undefined)u.tiffinVolume=u.volume;u.volume=shut()?0:u.tiffinVolume;sounds();return VS.call(this,u);};}
+function level(){outs.forEach(function(g){g.gain.setTargetAtTime(shut()?0:1,g.context.currentTime,.02);});
+all=all.filter(function(r){var m=r.deref();if(m)D.set.call(m,shut()||m.tiffinMuted);return m;});}
+w.addEventListener("message",function(e){if(e.source!==w.parent||!e.data)return;var on=e.data.on===true;
+if(e.data.tiffin==="hush"&&on!==hushed){hushed=on;if(on&&M)w.document.querySelectorAll("audio,video").forEach(hush);level();if(V)w.speechSynthesis[on?"pause":"resume"]();}
+if(!chat||e.data.tiffin!=="sound")return;quiet=!on;level();
 if(quiet){stop();if(V)w.speechSynthesis.cancel();}else{if(used)tell();go();wake();songs();}});
-}
 })(window);`;
 
 const TAG = `<script>${SOUND_CLIENT}</script>`;

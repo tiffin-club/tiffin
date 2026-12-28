@@ -131,7 +131,7 @@ describe('a page that sounds, on an iPhone with the switch on', () => {
   describe('its own <audio> and <video>, refused before a touch', () => {
     const songs = (opts: { autoplay?: object[] } = {}) => {
       const f = frame(), log: string[] = []; let touched = false;
-      class Media { loop = false; muted = false; paused = true; ended = false; autoplay = false; played = { length: 0 }; constructor(public name: string, o: object = {}) { Object.assign(this, o); }
+      class Media { loop = false; #muted = false; #auto = false; get muted(): boolean { return this.#muted; } set muted(v: boolean) { this.#muted = v; } get autoplay(): boolean { return this.#auto; } set autoplay(v: boolean) { this.#auto = v; } paused = true; ended = false; played = { length: 0 }; constructor(public name: string, o: object = {}) { Object.assign(this, o); }
         play(): Promise<void> { if (!touched) return Promise.reject(Object.assign(new Error('no gesture'), { name: 'NotAllowedError' })); if (this.name === 'missing') return Promise.reject(Object.assign(new Error('no file'), { name: 'NotSupportedError' })); this.paused = false; this.played.length = 1; log.push(this.name); return Promise.resolve(); }
         pause(): void { this.paused = true; } }
       const w = Object.assign(new EventTarget(), { document: f.doc, navigator: {}, parent: { postMessage: () => {} }, tiffinOnStage: true as boolean | undefined, HTMLMediaElement: Media, setTimeout, clearTimeout });
