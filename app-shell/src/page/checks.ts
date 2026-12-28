@@ -189,8 +189,8 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
 }
 
 /** What a look found, as the page's row keeps it. */
-export interface Found { says: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
-export const foundOf = (seen: Played): Found => ({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), codes: [...new Set([...seen.faults, ...(seen.polish ?? [])].map((f) => f.code))], ...(seen.devices ? { devices: seen.devices } : {}) });
+export interface Found { says: string[]; /** Of a look that did not pass, what stopped it alone. */ stops?: string[]; /** What each of them is, by its code. */ codes?: string[]; devices?: Devices }
+export const foundOf = (seen: Played): Found => ({ says: [...seen.faults.map((f) => f.says), ...(seen.polish ?? []).map((p) => p.says)].slice(0, 12), codes: [...new Set([...seen.faults, ...(seen.polish ?? [])].map((f) => f.code))], ...(seen.stops ? { stops: seen.stops.map((f) => f.says) } : {}), ...(seen.devices ? { devices: seen.devices } : {}) });
 /** What a look says for an agent's craft and not for its maker to mend: a page may be still on purpose, and frames are timed with no GPU. */
 export const ADVICE = ['STILL', 'SLOW_FRAME'];
 /** How tiffin's look at a page stands, by kind of screen. */

@@ -14,7 +14,7 @@ import { repoOf } from './repo.js';
 
 export const FOR_WHOM_MAX = 300, LINE_MAX = 200, NAME_MAX = 80, LICENSE_MAX = 60, OPEN_SOURCE_MAX = 24;
 export interface Commerce { product: string; price?: number; currency?: string; url?: string }
-export interface Provenance { sponsor?: string; attribution?: string; disclosure?: string }
+export interface Provenance { sponsor?: string; attribution?: string; disclosure?: string; /** Nobody paid for it, said by a Featured account in place of a sponsor (featured.ts). */ unpaid?: true }
 /** An open source project a page stands on: its own name, its repository on GitHub, and its licence where that was said. */
 export interface OpenSource { name: string; url: string; license?: string }
 /** What an upload sent: a field left out stays as it was, null lets go of it. */
@@ -60,7 +60,9 @@ function provenanceOf(v: unknown): Provenance | null {
     if (!s) return null;
     out[k] = s;
   }
-  return Object.keys(out).length ? out : null;
+  if (f.unpaid === true) out.unpaid = true;
+  // It cannot be paid for and not.
+  return Object.keys(out).length && !(out.sponsor && out.unpaid) ? out : null;
 }
 
 /** The whole list, each project once, in the order it was said; null where any part of it is not as asked. */

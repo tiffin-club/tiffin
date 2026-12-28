@@ -335,14 +335,23 @@ _Avoid_: retry limit, kill switch
 
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
-maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
+maker and keeper. What is safe, what plays and what a finger does are checked the same for everyone, with no list of
+exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
 or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
 prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
-`preview_page` (`PREVIEW_FIRST`). What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+`preview_page` (`PREVIEW_FIRST`); a Featured account's is held to neither. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review
+
+**Featured account**:
+An account whose works arrive finished, so what its connected agents upload goes up as it was made (src/page/featured.ts,
+`people.featured`). Its agent reads only that and the conditions of the files (src/connector/featured.ts). What is safe and what
+plays is refused as for everyone; nothing is said of the craft, but for one line where something is cut, soft or still under a
+drag. Every work says who paid for it: a sponsor, or that nobody did. Only the owner makes an account one: no screen, tool or
+argument does. The mark says nothing of its works' place in the Lounge, and a spin-off of one by anyone else is held as theirs.
+_Avoid_: partner, premium account, verified, whitelist
 
 **Keeper**:
 tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,
