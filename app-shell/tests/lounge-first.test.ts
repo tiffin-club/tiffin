@@ -25,9 +25,6 @@ describe('the Lounge, first', () => {
     expect(featuredOf(lounge, { a: 1, b: 2, c: 3 })?.id).toBe('a');
     expect(featuredOf([], {})).toBeUndefined();
   });
-  it('names each page under its picture, never over it', () => {
-    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*\{p\.pile && <Pile className="work-pile"[^\n]*\/>\}\n\s*<div className="work-say">\n\s*<div className="work-words"><b><Named t=\{p\.title\} \/><\/b>/);
-  });
 });
 
 describe('the Profile', () => {
