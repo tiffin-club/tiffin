@@ -1,3 +1,4 @@
+import { listed } from './bundle.js';
 import type { OpenSource } from './terms.js';
 
 /*
@@ -51,4 +52,19 @@ export async function indexOpenSource(db: D1Database, page: string, list: readon
     db.prepare('DELETE FROM page_open_sources WHERE page_id = ?').bind(page),
     ...list.map((s, i) => db.prepare('INSERT INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, ?)').bind(page, sourceKey(s.url), s.name, s.license ?? null, i, now)),
   ]);
+}
+
+/**
+ * How many of the Lounge's works stand on each project, by sourceKey, and what most of their makers call it. A Lounge copy stands
+ * on its original's list (copy.ts). No other page is counted or quoted: that someone's own page uses a project is theirs to know.
+ * `but`: a work left out of the count, by its page and its Lounge copy.
+ */
+export async function worksOn(db: D1Database, urls: readonly string[], place: string, since: number, but: readonly [string, string] = ['', '']): Promise<Map<string, { name: string; works: number }>> {
+  const out = new Map<string, { name: string; works: number }>();
+  if (!urls.length) return out;
+  const rows = (await db.prepare(`SELECT s.url, s.name, COUNT(*) AS n FROM page_open_sources s JOIN pages p ON p.id = s.page_id OR p.copy_of = s.page_id
+    WHERE s.url IN (${urls.map((_, i) => `?${i + 5}`).join(',')}) AND ${listed()} AND p.id NOT IN (?3, ?4) GROUP BY s.url, s.name ORDER BY n DESC, s.name`)
+    .bind(since, place, ...but, ...urls.map(sourceKey)).all<{ url: string; name: string; n: number }>()).results;
+  for (const r of rows) { const had = out.get(r.url); if (had) had.works += r.n; else out.set(r.url, { name: r.name, works: r.n }); }
+  return out;
 }

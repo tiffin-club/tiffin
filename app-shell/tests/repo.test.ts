@@ -173,11 +173,11 @@ describe('the open source a page stands on', () => {
     w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
     const idIn = (s: string): string => /id: (pg_[a-z0-9]+)/.exec(s)![1]!;
     const copied = idIn(await w.call('ben', 'copy_template', { page: id }));
-    expect((await w.details(copied, 'ben')).openSource).toEqual([THREE, RAPIER]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, works: 1 }, { ...RAPIER, works: 1 }]);
     const [anew] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Snow harbour', html: HTML.replace('night', 'snow'), made_from: id }, fetch, 'app:Claude') as unknown as [{ id: string }];
-    expect((await w.details(anew.id, 'ben')).openSource).toEqual([THREE, RAPIER]);
+    expect((await w.details(anew.id, 'ben')).openSource).toEqual([{ ...THREE, works: 1 }, { ...RAPIER, works: 1 }]);
     const [own] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Ice harbour', html: HTML.replace('night', 'ice'), made_from: id, open_source: [RAPIER] }, fetch, 'app:Claude') as unknown as [{ id: string }];
-    expect((await w.details(own.id, 'ben')).openSource).toEqual([THREE, RAPIER]);
+    expect((await w.details(own.id, 'ben')).openSource).toEqual([{ ...THREE, works: 1 }, { ...RAPIER, works: 1 }]);
     await w.call('ben', 'update_page', { id: copied, open_source: [] });
     expect(await w.details(copied, 'ben')).not.toHaveProperty('openSource');
     expect((await w.details(id, null)).openSource).toEqual([THREE, RAPIER]);

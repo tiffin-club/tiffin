@@ -10,6 +10,9 @@ import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
 import { filesWeight } from './weight.js';
+import { loungeSince } from './bundle.js';
+import { sourceKey, worksOn } from './opensource.js';
+import { placeOf } from './place.js';
 import { shownTerms, type Commerce, type OpenSource, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
@@ -72,12 +75,12 @@ export interface Details {
   commerce?: Commerce; provenance?: Provenance;
   /** The repository it is built from (repo.ts), as its maker said it. A spin-off names only its own. */
   repo?: string;
-  /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. */
-  openSource?: OpenSource[];
+  /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. `works`: how many other works of the Lounge stand on it too, which /api/source lists; left out where none does. */
+  openSource?: (OpenSource & { works?: number })[];
 }
 
 /** A page's Details, as the asker may see them. */
-export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket }, page: Page, asker: string | null): Promise<Details> {
+export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }, page: Page, asker: string | null): Promise<Details> {
   const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
   const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   // Nothing here waits for anything else here, so all of it is asked at once.
@@ -91,7 +94,11 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     withIn(db, ids[0], asker),
     own && ids[0] !== page.id ? db.prepare('SELECT id, title FROM pages WHERE id = ? AND deleted_at IS NULL').bind(ids[0]).first<{ id: string; title: string }>() : null,
     filesWeight(env.R2, page.id),
-    shownTerms(db, page.id),
+    shownTerms(db, page.id).then(async (t) => {
+      if (!t.openSource) return t;
+      const on = await worksOn(db, t.openSource.map((s) => s.url), placeOf(env), loungeSince(env), ids);
+      return { ...t, openSource: t.openSource.map((s) => { const works = on.get(sourceKey(s.url))?.works; return works ? { ...s, works } : s; }) };
+    }),
     remixAllowed(db, page.id),
     db.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>(),
     own ? db.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>() : null,

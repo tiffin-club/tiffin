@@ -7,6 +7,8 @@ import { erasePage, pages, publishPage, updatePage } from '../src/page/bundle.js
 import { mergeOpenSource, sourceKey } from '../src/page/opensource.js';
 import { allowRemix } from '../src/page/remix.js';
 import { termsOf, type OpenSource } from '../src/page/terms.js';
+import { copyIdOf } from '../src/page/copy.js';
+import { feed } from '../src/page/feed.js';
 import { detailsOf } from '../src/page/views.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
@@ -74,17 +76,18 @@ describe('a spin-off list merged by address', () => {
   it('a spin-off says its own list on update, merged with the inherited one: same address updated, a new one joins, [] takes the whole list off', async () => {
     const w = await world(), src = await w.put('ana', { open_source: [THREE, D3] });
     const copied = /id: (pg_[a-z0-9]+)/.exec((await w.call('ben', 'copy_template', { page: (w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(src), await allowRemix(w.db, 'ana', src, true), src) })).text)![1]!;
-    expect((await w.details(copied, 'ben')).openSource).toEqual([THREE, D3]);
+    // The original is in the Lounge and stands on both, which each says beside its name (worksOn).
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, works: 1 }, { ...D3, works: 1 }]);
     expect(w.index(copied)).toEqual([{ url: THREE.url, name: THREE.name, license: 'MIT', pos: 0 }, { url: D3.url, name: D3.name, license: 'ISC', pos: 1 }]);
     await updatePage(w.env, 'ben', copied, { html: floorPage('<p>ben dawn</p>'), change_description: 'Dawn', open_source: [OWN, { ...THREE, name: 'three' }] });
-    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three' }, D3, OWN]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three', works: 1 }, { ...D3, works: 1 }, OWN]);
     expect(w.index(copied).map((r) => [r.url, r.pos])).toEqual([[THREE.url, 0], [D3.url, 1], [OWN.url, 2]]);
     // Its own agent says it alone: merged into the list it has, with no new version.
     const before = (w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(copied) as { n: number }).n;
     const alone = await w.call('ben', 'update_page', { id: copied, open_source: [OTHER] });
     expect(alone.isError).toBeUndefined();
     expect(alone.text).toContain('name 4 open source');
-    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three' }, D3, OWN, OTHER]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three', works: 1 }, { ...D3, works: 1 }, OWN, OTHER]);
     expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(copied) as { n: number }).n).toBe(before);
     // The original stays as it was.
     expect((await w.details(src, null)).openSource).toEqual([THREE, D3]);
@@ -191,5 +194,60 @@ describe('find_in_lounge reads the list through the reverse index', () => {
     // Named, three.js comes too, read through its own address in the reverse index.
     const named = await w.call('ben', 'find_in_lounge', { about: 'koi three.js' });
     expect((named.structured?.open_sources as { url: string }[] | undefined)?.map((s) => s.url)).toEqual([THREE.url, D3.url]);
+  });
+});
+
+/*
+ * One project's works (opensource.ts worksOn, feed.ts /api/source): what a press on an open source in a page's Details opens.
+ * The Lounge's works that stand on it, as cards, and how many; and in Details, how many others there are before the press.
+ */
+describe('the Lounge works that stand on one open source project', () => {
+  type Card = { id: string; title: string; likes: number; comments: number; tr: string; maker?: { name: string }; pile?: { n: number } };
+  type Answer = { status: number; body: { name?: string; url?: string; works?: number; pages?: Card[]; error?: string } };
+  const ask = async (w: Awaited<ReturnType<typeof world>>, url: string, env: object = {}): Promise<Answer> => {
+    const r = (await feed(new Request(`${ORIGIN}/api/source?url=${encodeURIComponent(url)}`), { ...w.env, ...env } as never))!;
+    return { status: r.status, body: await r.json() as Answer['body'] };
+  };
+  const sent = (w: Awaited<ReturnType<typeof world>>, id: string, at: number): unknown => w.raw.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').run(at, id);
+
+  it('are listed as the feed lists them, the latest sent first, to anyone signed out, by the address in any case', async () => {
+    const w = await world(), one = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [{ ...D3, name: 'D3.js' }] }), three = await w.put('ben', { open_source: [D3] }), other = await w.put('ana', { open_source: [OTHER] });
+    [one, two, three, other].forEach((id, i) => sent(w, id, i + 1));
+    w.raw.prepare("INSERT INTO marks (person_id, page_id, kind, at) VALUES ('ben', ?, 'like', 1)").run(one);
+    const { status, body } = await ask(w, 'https://github.com/D3/d3');
+    expect([status, body.name, body.url, body.works]).toEqual([200, 'd3', 'https://github.com/D3/d3', 3]);
+    expect(body.pages!.map((p) => [p.id, p.likes, p.comments])).toEqual([[three, 0, 0], [two, 0, 0], [one, 1, 0]]);
+    const lounge = (await (await feed(new Request(`${ORIGIN}/api/feed?tab=lounge`), w.env as never))!.json() as { pages: Card[] }).pages;
+    expect(body.pages).toEqual(lounge.filter((p) => p.id !== other));
+  });
+  it('counts and names nothing outside the Lounge: a page in Mine, one taken back, hidden, in the Trash, of another place', async () => {
+    const w = await world(), open = await w.put('ana', { open_source: [D3] }), rest: string[] = [];
+    for (let i = 0; i < 5; i++) rest.push(await w.put('ben', { open_source: [{ ...D3, name: 'my secret chart kit' }, OTHER] }));
+    [open, ...rest.slice(1)].forEach((id, i) => sent(w, id, i + 1));
+    ["lounge_at = NULL", "hidden_at = 1", "deleted_at = 1", "place = 'hermes'"].forEach((set, i) => w.raw.prepare(`UPDATE pages SET ${set} WHERE id = ?`).run(rest[i + 1]!));
+    const { body } = await ask(w, D3.url);
+    expect([body.name, body.works, body.pages!.map((p) => p.id)]).toEqual(['d3', 1, [open]]);
+    // One only such pages stand on is as one nobody ever named.
+    const none = await ask(w, OTHER.url);
+    expect(none).toEqual({ status: 404, body: { error: 'NOT_FOUND' } });
+    expect(await ask(w, 'https://github.com/nobody/nothing')).toEqual(none);
+    expect((await ask(w, 'https://example.com/d3')).status).toBe(404);
+    // Where a twin's Lounge starts over, the works before it are not counted either.
+    expect((await ask(w, D3.url, { LOUNGE_SINCE: '1000' })).status).toBe(404);
+  });
+  it('a Lounge copy stands on what its original does, once', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [D3] }), copy = await copyIdOf(id);
+    const r = await pages(new Request(`${ORIGIN}/api/pages/${id}/share`, { method: 'POST', headers: { cookie: 'tf_sess=' + COOKIE('ana'), 'x-tiffin': '1' }, body: '{}' }), w.env);
+    expect(r!.status).toBe(200);
+    const { body } = await ask(w, D3.url);
+    expect([body.works, body.pages!.map((p) => p.id)]).toEqual([1, [copy]]);
+    // Neither the page nor its copy counts itself among the others.
+    for (const of of [id, copy]) expect((await w.details(of, 'ana')).openSource).toEqual([D3]);
+  });
+  it('a page in its Details says how many others there are, and nothing where there is none', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [D3] }), mine = await w.put('ben', { open_source: [OWN] });
+    [id, two].forEach((x, i) => sent(w, x, i + 1));
+    expect((await w.details(id, null)).openSource).toEqual([{ ...D3, works: 1 }, OWN]);
+    expect((await w.details(mine, 'ben')).openSource).toEqual([{ ...OWN, works: 1 }]);
   });
 });
