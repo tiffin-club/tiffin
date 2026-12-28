@@ -423,7 +423,8 @@ from, the original. It asks nothing of the original and changes nothing in it. A
 them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`).
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
-from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. One noun everywhere, in the app and to agents; the
+from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
+(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 

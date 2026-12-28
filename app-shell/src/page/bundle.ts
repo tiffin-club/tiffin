@@ -59,7 +59,7 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, sayRepo, termsOf } from './terms.js';
+import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -492,6 +492,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
+  // A spin-off starts from its original's page, so it stands on what that one stands on, until its own maker says otherwise.
+  const stands = parent && terms.open_source === undefined ? (await shownTerms(env.DB, parent.id)).openSource : undefined;
+  if (stands) terms.open_source = stands;
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -1683,7 +1686,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The maker says whether others may remix it (src/page/remix.ts).
   if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
   // Its maker says where the code it is built from is kept (src/page/repo.ts).
-  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayRepo(env.DB, p.id, id, t.repo ?? null)) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
+  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(env.DB, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.

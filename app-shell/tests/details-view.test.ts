@@ -99,3 +99,13 @@ describe('Details of a page with a repository', () => {
     expect(view({ repo: REPO })).not.toMatch(/(Add|Change) GitHub link/);
   });
 });
+
+/* Owner 2026-12-28: the open source a page stands on, as its maker says it (src/page/terms.ts). */
+describe('Details of what a page stands on', () => {
+  const view = (openSource?: { name: string; url: string; license?: string }[]): string => renderToStaticMarkup(createElement(DetailsView, { d: { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 900 }, by: null, ...(openSource ? { openSource } : {}) } }));
+  it('names each project with its licence, says whose word it is, and opens its repository apart from tiffin', () => {
+    const said = view([{ name: 'three.js', url: 'https://github.com/mrdoob/three.js', license: 'MIT' }, { name: 'Rapier', url: 'https://github.com/dimforge/rapier.js' }]);
+    expect(said).toContain('Open source, as its maker lists it · <a href="https://github.com/mrdoob/three.js" target="_blank" rel="noopener noreferrer nofollow ugc">three.js</a> (MIT), <a href="https://github.com/dimforge/rapier.js"');
+  });
+  it('has no such line where nobody said', () => expect(view()).not.toContain('Open source'));
+});
