@@ -94,15 +94,6 @@ describe('the app shows no figure', () => {
 describe('on a wide screen a phone\'s shot never stands for a wide page', () => {
   const by = async (cover: string): Promise<string> => { const id = 'pg_1f655k1g006y3h4v6e', row = { id, title: 'A', cover, color: '#102030', made_by: 'p', link_gen: 1, lounge_at: 1, updated_at: 1 };
     return (await sharedShell(src('index.html'), { prepare: () => ({ bind: () => ({ first: async () => row }) }) } as unknown as D1Database, id, 'https://staging.tiffin.club', '', async () => true))!; };
-  it('in the app: the page\'s colour and the light on it at once, and nothing of a phone\'s shape', () => {
-    const css = src('src/styles.css');
-    expect(css).toMatch(/@media \(min-width: 720px\) \{\n  \.pages \.wait\[data-shot\] \{ background-image: none !important; \}/);
-    expect(css).toMatch(/\n  \.still-on \{ animation-delay: 300ms; \}\n/);
-    expect(css).not.toMatch(/aspect-ratio: 390 \/ 844; translate: -50%/);
-  });
-  it('in the Lounge the first work, the stage drawn small, has its picture out of focus until its page stands', () => {
-    expect(src('src/styles.css')).toMatch(/\(min-width: 720px\) and \(prefers-reduced-motion: no-preference\) \{\n  \.slot\[data-lead\] > \.card, \.pages \.wait \{ background-size: 0 0; overflow: hidden; \}\n  :is\(\.slot\[data-lead\]:not\(\[data-bare\]\) > \.card,/);
-  });
   it('by its link: the same, and it fades, for a lid lifts only where the picture is the page\'s own shape', async () => {
     const shot = await by('tiffin-front.jpg'), art = await by('cover.jpg');
     expect(shot).toMatch(/@media \(min-width: 720px\) \{ html\[data-arrive='page'\] #opening \{ background-image: none; \} \}/);

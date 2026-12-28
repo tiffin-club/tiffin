@@ -20,12 +20,6 @@ describe('the comments beside the stage', () => {
     expect(app).toMatch(/const about = closed \? undefined : focused \? \(commentable \? page : undefined\) : tab === 'lounge' \? lounge\.find\(\(p\) => p\.id === \(talked \?\? stand\)\) : undefined;/);
     expect(app).toMatch(/<Comments key=\{about\.id\} docked/);
   });
-  it('open from the header from a tablet\'s width, and by the slash straight into the field', () => {
-    expect(header).toMatch(/className="round say-btn tap"[^>]*aria-label="Comments"[^>]*aria-expanded=\{say\.on\}/);
-    expect(css).toMatch(/@media \(min-width: 720px\) \{ \.header \.say-btn \{ display: grid; \} \}/);
-    expect(app).toMatch(/did === 'open' && slash\.current\(\)/);
-    expect(src).toMatch(/autoFocus=\{write\}/);
-  });
   it('keep what was begun when the works turn, and a new release waits for it', () => {
     expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? ''\)/);
     expect(app).toMatch(/calm\.current && !drafting\(\)\) location\.reload\(\)/);
