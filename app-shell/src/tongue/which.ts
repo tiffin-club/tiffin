@@ -73,6 +73,6 @@ export function tongueIn(key: string, { main, latin }: Speech): Tongue | null {
 
 /**
  * How translation plays on tiffin, as one platform fact for what agents are told (/mcp/skill, /llms.txt, get_model_guide):
- * who does it and what it reaches, never a rule for how a page's code is written (CONTEXT.md Translation).
+ * what opens it in its viewer's tongue and what stays, never a rule for how a page's code is written (CONTEXT.md Translation).
  */
-export const TRANSLATION_FACT = 'tiffin\'s servers make no new translation of a work: a viewer\'s own browser may translate its DOM text, as it does any page or with a translator of its own (Chrome), with canvas text drawn anew; text in pictures or drawn once, and what is under [translate="no"] or .notranslate, stays as written';
+export const TRANSLATION_FACT = 'a work opens in its viewer\'s language, in every browser, where translations holds its lines in it (publish_page, update_page); in any other, a viewer\'s own browser may translate its DOM text; text in pictures, and what is under [translate="no"] or .notranslate, stays as written';

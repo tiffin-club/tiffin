@@ -63,6 +63,10 @@ describe('the words in a work\'s files', () => {
     expect(wordsInScript('const a = "\\uC2DC\\uC791", n = 3; el.innerHTML = `<b>남은 숨</b><i>${n}초 남음</i>`; t = `총 ${n}개의 작품`; k = /"가짜"/; // "메모"'))
       .toEqual(['시작', '남은 숨', '0초 남음', '총 0개의 작품']);
   });
+  it('are each a line where a string breaks into more, as a page sets it', () => {
+    expect(wordsInScript('const a = { headline: "읽히는 문서 대신,\\n손끝으로 연주하는 오브제" }')).toEqual(['읽히는 문서 대신,', '손끝으로 연주하는 오브제']);
+    expect(wordsIn({ html: '<body></body>', data: { a: '첫 줄\n\n둘째 줄' }, files: [] }).carried).toEqual(['첫 줄', '둘째 줄']);
+  });
   it('come from its data and its own scripts, and not from a library', () => {
     const g = wordsIn({ html: '<html><head><title>t</title></head><body><p>봄</p><script type="application/json">{"a":["여름"]}</script><script src="a.js">"안"</script></body></html>', data: { items: [{ name: '가을', id: 'fall_01' }] },
       files: [{ name: 'app.js', text: 'say("겨울")' }, { name: 'lib/three.module.min.js', text: 'warn("Context Lost.")' }, { name: 'd.json', text: '{"x":"다시 봄"}' }] });
