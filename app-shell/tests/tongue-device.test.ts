@@ -275,6 +275,15 @@ describe.skipIf(!browser)('the frame of such a work', { timeout: 30_000 }, () =>
       '[b.style.fontSize==="40px",b.textContent.length,i.textContent,d.textContent].join("|")', { to: 'en', words: long, wait: false });
     expect(r.got).toEqual([`false|${long['다시 시작'].length}||The haenyeo's breath`, 'true|5|해녀의 한 숨|해녀의 한 숨', expect.stringMatching(/^(?:true|false)\|56\|/)]);
   });
+  it('asks to be loaded anew where the page has made more of a translation it read back: a copy of it, or its letters each apart', async () => {
+    const p = (does: string): string => `<p id="p">해녀의 한 숨</p><p>다시 시작</p><script>addEventListener("load",()=>setTimeout(()=>{${does}},300))</script>`;
+    for (const given of [{ to: 'en', words: EN, wait: false }, { to: 'en', words: {}, wait: false, here: true }] as Given[]) {
+      expect((await turned(p('document.body.append(p.cloneNode(true))'), '1', given)).anew, 'a copy').toBe(true);
+      expect((await turned(p('p.innerHTML=[...p.textContent].map(c=>"<span>"+c+"</span>").join("")'), '1', given)).anew, 'its letters').toBe(true);
+      expect((await turned(p('const t=p.textContent;setInterval(()=>{if(document.documentElement.lang==="ko")p.textContent=t},50)'), '1', given)).anew, 'what it keeps').toBe(true);
+      expect((await turned(p('document.body.append(document.createElement("hr"))'), '1', given)).anew, 'neither').toBe(false);
+    }
+  });
   it('asks to be loaded anew only where a canvas that shows a translation is not drawn again', async () => {
     const draws = (again: string) => `<canvas id="c" width="390" height="200"></canvas><script>const x=c.getContext("2d");x.font="20px sans-serif";(function f(){x.clearRect(0,0,390,200);x.fillText("다시 시작",20,50);${again}})()</script>`;
     expect((await turned(draws('requestAnimationFrame(f)'), '1')).anew).toBe(false);

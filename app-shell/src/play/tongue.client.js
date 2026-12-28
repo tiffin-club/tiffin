@@ -58,6 +58,17 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     while (p && p.nodeType === 1 && INLINE.test(p.tagName) && p.lastChild) p = p.lastChild;
     return p && p.nodeType === 3 ? written(p).slice(-1) : '';
   }
+  /**
+   * The lines put over the page's own, without their spaces. One that stands where no line was put, once the page's own are
+   * back, the page has made itself of what it read here: a copy, or its letters each apart.
+   */
+  const laid = new Set();
+  function lay(w, t) {
+    const s = close(w);
+    if (s === close(t) || !/\p{L}/u.test(s) || s.length < (JOINED.test(s) ? 2 : 4)) return;
+    if (laid.size >= MOST) laid.clear();
+    laid.add(s);
+  }
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
   function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
 
@@ -86,6 +97,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       if (cells.length < 2) continue;
       const w = lines().get(close(cells.map(written).join('')));
       if (!w) continue;
+      lay(w, '');
       const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
       const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
       let left = parts.length;
@@ -129,6 +141,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       // The spaces the page left in it too: the words are other ones.
       const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c).replace(/ /g, NBSP))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
       if (!(small >= 0.45)) continue;
+      lay(w, '');
       const mine = own.map(() => '');
       let k = 0, end = rooms[0], at = 0;
       for (const c of w) {
@@ -173,6 +186,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   function sentenced(n) {
     const s = sentence(n), w = s && said(s.text);
     if (!w) return false;
+    lay(w.replace(/<\/?b>/g, ''), s.text.replace(/<\/?b>/g, ''));
     const parts = w.split(/<\/?b>/), to = new Map(s.texts.map(([c]) => [c, '']));
     let mark = -1;
     // By the mark it comes after: the text there, and the marked one.
@@ -207,7 +221,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     if (out !== null && p.closest(OWN)) out = null;
     if (out !== null && SPACED && LETTER.test(t[0]) && LETTER.test(out[0])) { const l = lead(n); if (LETTER.test(l) && (JOINED.test(l) || JOINED.test(t[0]))) out = ' ' + out; }
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
-    if (out === null) was.delete(n); else write(n, t, out);
+    if (out === null) was.delete(n); else { lay(out, t); write(n, t, out); }
   }
   /**
    * A line that leaves the screen to a side in this tongue, that its own box cuts, or that runs into the control
@@ -427,7 +441,11 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     if (given.here) for (const m of ms) if (m.type === 'attributes') tag(m.target, m.attributeName); else for (const n of m.type === 'childList' ? m.addedNodes : [m.target]) hears(n);
     if (!words.size) return;
     // As written: only what the page puts back in, that it had taken out while it was in this tongue.
-    if (off) { for (const m of ms) if (m.type === 'childList') m.addedNodes.forEach(back); return; }
+    if (off) {
+      for (const m of ms) if (m.type === 'childList') m.addedNodes.forEach(back);
+      if (ms.some((m) => (m.type === 'characterData' ? [m.target] : m.type === 'childList' ? [...m.addedNodes] : []).some((n) => laid.has(close(n.textContent))))) anew();
+      return;
+    }
     for (const m of ms) if (m.type === 'characterData') put(m.target); else if (m.type === 'attributes') label(m.target, m.attributeName); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
   }
   const eye = new MutationObserver(heard);
@@ -526,9 +544,17 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     }
     every(walk);
   }
+  /** Asks the app to load the page anew: what it shows is not to be turned where it stands. */
+  function anew() { laid.clear(); parent.postMessage({ tiffin: 'tongue', anew: true }, '*'); }
+  /** Whether a line put here is still to be read on the page. */
+  function remains() {
+    let all = '';
+    every((root) => { const w = document.createTreeWalker(root, 4); while (w.nextNode()) { const p = w.currentNode.parentElement; if (!p || !(SKIP.test(p.tagName) || p.closest(OWN))) all += close(w.currentNode.data); } });
+    return [...laid].some((s) => all.includes(s));
+  }
   /**
-   * As its maker wrote it, or in this tongue again, where it stands: the page plays on. A canvas that shows the other of the
-   * two and is not drawn again has the page asked for anew.
+   * As its maker wrote it, or in this tongue again, where it stands: the page plays on. It is asked for anew where it has made
+   * more of a translation it read back, or where a canvas shows the other of the two and is not drawn again.
    */
   function turn(so) {
     if (off === so) return;
@@ -542,11 +568,12 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       if (words.size) document.documentElement.lang = lang;
       if (css) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== css);
       css = null;
-    } else wear();
+    } else { laid.clear(); wear(); }
     // None of this is the page's.
     eye.takeRecords();
+    if (off && remains()) { anew(); return; }
     const at = inks.map((r) => r.deref()).filter(Boolean).map((c) => [c, shows(c)]);
-    if (at.length) setTimeout(() => { if (off === so && at.some(([c, had]) => inked.get(c) !== so && shows(c) === had)) parent.postMessage({ tiffin: 'tongue', anew: true }, '*'); }, 400);
+    if (at.length) setTimeout(() => { if (off === so && at.some(([c, had]) => inked.get(c) !== so && shows(c) === had)) anew(); }, 400);
   }
   watch(document);
   // For the bridge, which finds the page's own name on it (bridge.client.js words): what the page wrote there.
