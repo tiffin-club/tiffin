@@ -1253,14 +1253,14 @@ export function App(): JSX.Element {
   useEffect(() => { if (reeling) return backCloses(() => leaveReelNow.current()); }, [reeling, viewing]);
   // On its side (useLie.ts): two fingers, R, or a line in what the work is. Back stands it first.
   const full = wide && !side && !closed && !withHermes, card = framed && !side && !closed && !withHermes, clear = !more && !said && !sheetOf && !sharing && !saying && !profile && !signing && curtain === 'closed' && !(maker && !makerUnder) && !treeUp;
-  const { lie, turn: turnWork, stand: standUp } = useLie({ full, card, may: clear && !focus && reeling, onFull: () => { if (reeling) playView(); else setFocused((f) => f && { ...f, view: 'full' }); }, onCard: () => { if (reeling) setViewing(true); else outOfFocus(); } });
+  const { lie, turn: turnWork, stand: standUp } = useLie({ full, card, may: clear && (framedFocus || reeling && !focus), onFull: () => { if (reeling) playView(); else setFocused((f) => f && { ...f, view: 'full' }); }, onCard: () => { if (reeling) setViewing(true); else outOfFocus(); } });
   const standNow = useRef(standUp); standNow.current = standUp;
   useEffect(() => (lie ? backCloses(() => standNow.current()) : undefined), [lie !== 0]);
   usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-play, .beside-back' : '.held, .reel-name, .view button, .view-head, .view-said') : null);
   const workKey = useRef((_: KeyboardEvent): boolean => false); workKey.current = (e) => {
     if (!clear || focus || e.metaKey || e.ctrlKey || e.altKey || writing(e.target)) return false;
     if (e.key === 'Escape' && lie && !paused) { standUp(); return true; }
-    if (e.key.toLowerCase() === 'r' && (full || card) && reeling) { turnWork(e.shiftKey ? -1 : 1); return true; }
+    if (e.key.toLowerCase() === 'r' && (full || card) && (framedFocus || reeling)) { turnWork(e.shiftKey ? -1 : 1); return true; }
     if (e.key.toLowerCase() === 'l' && reeling && !framed && !paused) { hearts(innerWidth / 2, innerHeight / 2); return true; }
     return false;
   };
