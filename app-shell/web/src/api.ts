@@ -62,6 +62,14 @@ const post = async <T>(path: string, body: unknown = {}): Promise<T> => {
   return (await r.json()) as T;
 };
 
+/** Words said to an AI, with the pictures and files given with them. */
+const said = async (path: string, body: unknown, files: readonly File[]): Promise<{ ask?: Ask; error?: string }> => {
+  if (!files.length) return post<{ ask?: Ask; error?: string }>(path, body).catch(() => ({ error: 'OFFLINE' }));
+  const form = new FormData(); form.set('said', JSON.stringify(body)); for (const f of files) form.append('file', f, f.name);
+  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: form }).catch(() => null);
+  return r ? await r.json().catch(() => ({ error: 'OFFLINE' })) as { ask?: Ask; error?: string } : { error: 'OFFLINE' };
+};
+
 /** Something the person keeps coming back to; tiffin keeps it and brings pages on it. */
 export interface Track { id: string; subject: string; field: string | null; cadence: 'daily' | 'weekly'; asked: number }
 
@@ -266,7 +274,9 @@ export const api = {
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
   /** What was said to the page on stage (src/ask/asks.ts), and whether something may be; an ask kept, let go, or seen. */
   asksOn: async (page: string, key: string | null): Promise<AsksOn | null> => { const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? await r.json().catch(() => null) as AsksOn | null : null; },
-  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null, /** The earlier version of their own page it is said over. */ from: number | null = null, /** The other work they put with it. */ second: string | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}), ...(from ? { from } : {}), ...(second ? { with: second } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null, /** The earlier version of their own page it is said over. */ from: number | null = null, /** The other work they put with it. */ second: string | null = null, files: readonly File[] = []): Promise<{ ask?: Ask; error?: string }> => said(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}), ...(from ? { from } : {}), ...(second ? { with: second } : {}) }, files),
+  /** Said over an ask that is open: the AI that has it is told, and it waits for it again. */
+  say: (id: string, words: string, files: readonly File[] = []): Promise<{ ask?: Ask; error?: string }> => said(`/api/asks/${id}/say`, { words }, files),
   /** A page's own tiffin.ask(), confirmed by the person (PageAsk.tsx): the same route and headers as ask, with the server's own error codes. */
   pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string, /** The work's one-time ticket for the words it proposed (src/ask/ticket.ts). */ ticket?: string, /** The work's own name for the control the person pressed (tiffin.ask words, {label}). */ label?: string): Promise<{ ask?: Ask; error?: string }> => {
     try {

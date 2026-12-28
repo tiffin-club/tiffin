@@ -139,3 +139,4 @@ export const Bookmark = ({ on }: { on?: boolean }): JSX.Element => <svg width="2
 export const Whole = (): JSX.Element => <I size={24}><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></I>;
 export const Closer = (): JSX.Element => <I size={24}><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3.2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></I>;
 export const Step = ({ back }: { back?: boolean }): JSX.Element => <I size={24}><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></I>;
+export const Doc = (): JSX.Element => <I size={20}><path d="M7 3.5h6.5L18 8v11.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" /><path d="M13.500 3.500V8H18" /></I>;

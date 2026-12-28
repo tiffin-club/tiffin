@@ -133,7 +133,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   onBack: () => void; onPlay: () => void; /** A press on the work is this screen's: where it plays has no press of its own. */ covers: boolean; onMaker?: () => void; others: readonly PageInfo[];
   /** Its maker's own: who can open it. */ reach?: Reach; onReach: (at: 0 | 1 | 2, remix: boolean) => void; written?: { on: boolean; onTap: () => void };
   /** What people say, where they may: how many, and the thread itself. */ comments?: { count: number; thread: () => JSX.Element };
-  talkTo?: { app: string | null; onSay: () => void; onSpeak?: () => void };
+  talkTo?: { app: string | null; busy?: boolean; /** Written about it and not sent. */ draft?: string; onSay: () => void; onSpeak?: () => void };
   onVersion: (n: LineNode) => void; onRestore: (n: LineNode) => void; onWork: (id: string) => void; onWhole: () => void;
 }): JSX.Element {
   const [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), z = seatOf(...size);
@@ -221,7 +221,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         {onShare && <button type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
         {own ? onTrash && <button type="button" aria-label="Trash" title="Trash" onClick={() => setSure(true)}><Bin /></button> : <button type="button" aria-label={reported ? 'Reported' : 'Report'} title={reported ? 'Reported' : 'Report'} disabled={reported} onClick={onReport}>{reported ? <Check /> : <Flag />}</button>}</>}</div>}
     {talkTo && <div className="beside-talk" data-only={older ? '' : undefined}>
-      <button type="button" aria-label="Say what to change" title="Say what to change" onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}</button>
+      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}{talkTo.draft && <span>{talkTo.draft}</span>}</button>
       {talkTo.onSpeak && <button className="beside-mic" type="button" aria-label="Speak" title="Speak" onClick={talkTo.onSpeak}><Mic /></button>}
     </div>}
   </div>;
