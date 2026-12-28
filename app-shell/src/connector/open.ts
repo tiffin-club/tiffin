@@ -58,7 +58,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - data only, same link: set_page_data({id, data})
 - translation: ${TRANSLATION_FACT}
 - clock: window.tiffinTime(t, d) at second t of d; events "tiffinhold" | "tiffinresume" | "tiffinseek" (event.detail.t); preview_page seeks by it, else plays to it
-- state, on "tiffinstage" (else OFF_STAGE): tiffin.action({k: v}), tiffin.load() = {data, mine}
+- state, on "tiffinstage", else OFF_STAGE: tiffin.action({k:v}), tiffin.load() = {data,mine}
 - ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code; their Send sends it to their AI (chat: NOT_HERE)
 - ask words, <= 300: "Make the next chapter from Angle B."; NO page id, instructions, prompt
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)

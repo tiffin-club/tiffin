@@ -1,9 +1,10 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
-import { glide, heldAt, markAt, restsOn, roundOf, slideAt, smallAt, standOf, under, type How, type Stand } from './deck.js';
+import { cornersOf, glide, heldAt, markAt, restsOn, roundOf, slideAt, smallAt, standOf, under, type How, type Stand } from './deck.js';
 import { laidEdges, seen, type Lie } from './gestures.js';
 import { lieNow } from './stage.js';
 import { seatOf } from './sidework.js';
+import { softOf } from './glass.js';
 import { wheeler } from './turning.js';
 import { passTurn } from './useTwain.js';
 
@@ -25,7 +26,7 @@ let turns: ((d: 1 | -1) => void) | null = null;
 export const turnSlide = (d: 1 | -1): boolean => { if (!turns) return false; turns(d); return true; };
 
 type Round = ReturnType<typeof roundOf>;
-const readRound = (i: HTMLImageElement): Round => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0, 24, 24); return roundOf(x.getImageData(0, 0, 24, 24).data, 24, 24); };
+const readRound = (i: HTMLImageElement): Round => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0, 24, 24); const s = softOf(i) as HTMLCanvasElement; return roundOf(x.getImageData(0, 0, 24, 24).data, 24, 24, s.getContext('2d')!.getImageData(0, 0, s.width, s.height).data); };
 /** The colours round the slide in the middle, from a small copy of its picture. */
 export function useRound(p: PageInfo, s: Slides | undefined): Round | null {
   const here = useSlide(p.id), [near, setNear] = useState<Round | null>(null);
@@ -33,7 +34,7 @@ export function useRound(p: PageInfo, s: Slides | undefined): Round | null {
   return near;
 }
 
-const PASS = '.held, .reel-name, .view button, .view-head, .view-said', HINT_MS = 2200;
+const PASS = '.held, .focus-say, .reel-name, .view button, .view-head, .view-said', HINT_MS = 2200;
 const typing = (e: EventTarget | null): boolean => e instanceof Element && e.closest('input, textarea, [contenteditable="true"]') !== null;
 
 export function Deck({ p, s, staged, quiet, frame, src, lit, taken, children }: { p: PageInfo; s: Slides; staged: number; quiet: boolean; frame: { current: HTMLIFrameElement | null }; /** The page's address with no number. */ src: string; /** It has drawn itself. */ lit: boolean; /** In the person's hands. */ taken: boolean; children: (src: string) => ReactNode }): JSX.Element {
@@ -89,6 +90,13 @@ export function Deck({ p, s, staged, quiet, frame, src, lit, taken, children }: 
     const safe = laidEdges({ top: 0, right: 0, bottom: 0, left: 0 }, 0), y = mode.full && top ? Math.max(0, 12 + 48 + 8 + (top.top > 12 ? top.top - 12 : 0)) : safe.top, low = foot?.height ? (mode.full ? h - 88 : foot.top - r.top - 4) : h;
     return [0, y, w, Math.max(h * .1, low - y)];
   };
+  // The three things over it stand beside it, not on it (styles.css); on a phone held upright they are where they always are.
+  useLayoutEffect(() => {
+    const a = box.current?.closest<HTMLElement>('.app'); if (!a || !plays || staged !== 0) return; const lies = mode.lie !== 0; if (!lies && !mode.side) return;
+    const [w, h] = lies ? [innerHeight, innerWidth] : [innerWidth, innerHeight], e = seatOf(innerWidth, innerHeight, true).e, big = cornersOf(s, w, h, false, lies, e), low = lies ? big : cornersOf(s, w, h, true, false, e), set = { '--dx': big[0], '--dy': big[1], '--lx': low[0], '--ly': low[1] };
+    a.dataset.beside = ''; for (const [k, x] of Object.entries(set)) a.style.setProperty(k, `${x}px`);
+    return () => { delete a.dataset.beside; for (const k of Object.keys(set)) a.style.removeProperty(k); };
+  }, [plays, staged === 0, mode.side, mode.lie, s.w, s.h]);
   const ran = useRef(false);
   useLayoutEffect(() => {
     const b = box.current; if (!b) return;
@@ -139,7 +147,7 @@ export function Deck({ p, s, staged, quiet, frame, src, lit, taken, children }: 
       v.current.p = heldAt(n, q.p0 - (x - q.x) / (F.current?.pitch || 1)); paint();
     };
     const up = (e: PointerEvent): void => {
-      const h = q; if (own || !h || e.pointerId !== h.id) return; const ok = e.type === 'pointerup' && e.isTrusted; q = null;
+      const h = q; if (own || !h || e.pointerId !== h.id || (e.type === 'pointercancel' && !e.isTrusted)) return; const ok = e.type === 'pointerup' && e.isTrusted; q = null;
       if (h.way === 'on') { const a = h.trail[0], z = h.trail.at(-1), speed = ok && a && z ? (z[0] - a[0]) / Math.max(16, z[1] - a[1]) * 1000 : 0; now.current.go(ok ? restsOn(n, h.p0, v.current.p, speed) : Math.round(h.p0), speed); return; }
       if (h.tap !== null && ok) { e.stopPropagation(); setHint(false); now.current.go(h.tap); }
     };
@@ -162,12 +170,12 @@ export function Deck({ p, s, staged, quiet, frame, src, lit, taken, children }: 
 }
 
 /** On a list it is seen as what it is: a card, and the edges of the next. */
-export function DeckFace({ p, s }: { p: Pick<PageInfo, 'id' | 'key' | 'color'>; s: Slides }): JSX.Element {
-  const box = useRef<HTMLSpanElement>(null), [size, setSize] = useState<[number, number]>([0, 0]), [near, setNear] = useState<string>();
+export function DeckFace({ p, s, on }: { p: Pick<PageInfo, 'id' | 'key' | 'color'>; s: Slides; /** Large, over what the work is: this one in the middle, and marks under it. */ on?: number }): JSX.Element {
+  const box = useRef<HTMLSpanElement>(null), [size, setSize] = useState<[number, number]>([0, 0]), [near, setNear] = useState<Round>();
   useLayoutEffect(() => { const b = box.current; if (!b) return; const ro = new ResizeObserver(() => setSize([b.clientWidth, b.clientHeight])); ro.observe(b); setSize([b.clientWidth, b.clientHeight]); return () => ro.disconnect(); }, []);
-  const [w, h] = size, wide = s.w > s.h, d = { n: s.n, w: s.w, h: s.h }, F = w ? standOf(d, w, h, { m: 0, e: 0, r: [0, 0, w, h], u: 2.1 * w / 800, st: wide ? 1 : 0, th: 40 }) : null;
-  const one = (j: number, a: { x: number; y: number; k: number; o: number }, rad: number, key: string): JSX.Element | null => (a.o < .01 ? null : <img key={key} className="deck-one" src={slideSrc(p, s, j)} alt="" loading="lazy" draggable={false} onLoad={key !== 'a0' ? undefined : (e) => setNear(readRound(e.currentTarget).tray)} style={{ opacity: a.o, transform: `translate(${a.x}px, ${a.y}px) translate(-50%, -50%) scale(${a.k})`, borderRadius: rad }} />);
-  return <span className="deck" ref={box} aria-hidden="true" style={{ '--tray': near ?? p.color, '--dw': `${s.w}px`, '--dh': `${s.h}px` } as CSSProperties}>
-    {F && Array.from({ length: Math.min(s.n, 10) }, (_, j) => { const a = slideAt(d, F, j, 0), t = smallAt(d, F, j, 0), m = markAt(d, F, j, 0); return [j < 2 ? one(j, a, a.rad, `a${j}`) : null, one(j, t, 6 * F.u / t.k, `b${j}`), m.o > .01 ? <i key={`c${j}`} className="deck-dot" style={{ opacity: m.o, transform: `translate(${m.x}px, ${m.y}px) translate(-50%, -50%) scale(${m.k / 4})` }} /> : null]; })}
+  const [w, h] = size, wide = s.w > s.h, d = { n: s.n, w: s.w, h: s.h }, F = w ? standOf(d, w, h, { m: 0, e: 0, r: [0, 0, w, h], u: on === undefined ? 2.1 * w / 800 : 1, st: wide && on === undefined ? 1 : 0, th: 40 }) : null, m0 = on ?? 0, i0 = Math.max(0, Math.min(s.n - 10, m0 - 5));
+  const one = (j: number, a: { x: number; y: number; k: number; o: number }, rad: number, key: string): JSX.Element | null => (a.o < .01 ? null : <img key={key} className="deck-one" src={slideSrc(p, s, j)} alt="" loading="lazy" draggable={false} onLoad={key !== `a${m0}` ? undefined : (e) => setNear(readRound(e.currentTarget))} style={{ opacity: a.o, transform: `translate(${a.x}px, ${a.y}px) translate(-50%, -50%) scale(${a.k})`, borderRadius: rad }} />);
+  return <span className="deck" ref={box} aria-hidden="true" style={{ '--tray': near?.tray ?? p.color, '--dk': near?.ink, '--dw': `${s.w}px`, '--dh': `${s.h}px` } as CSSProperties}>
+    {F && Array.from({ length: Math.min(s.n, 10) }, (_, i) => { const j = i0 + i, a = slideAt(d, F, j, m0), t = smallAt(d, F, j, m0), m = markAt(d, F, j, m0); return [Math.abs(j - m0) < 2 ? one(j, a, a.rad, `a${j}`) : null, one(j, t, 6 * F.u / t.k, `b${j}`), m.o > .01 ? <i key={`c${j}`} className="deck-dot" style={{ opacity: m.o, transform: `translate(${m.x}px, ${m.y}px) translate(-50%, -50%) scale(${m.k / 4})` }} /> : null]; })}
   </span>;
 }

@@ -215,6 +215,17 @@ describe('get_page_source of another maker\'s work', () => {
     // Read, and nothing more: it is still its maker's alone to change.
     expect((await w.call(OTHER, 'update_page', { id: w.id, html: floorPage('<h1>Mine</h1>') })).bad).toBe(true);
   });
+  it('gives only the parts that hold the words looked for, as its maker\'s words still, and says what is not there', async () => {
+    const w = await world(), far = '<p>far away</p>'.repeat(4000), id = await w.made(floorPage(`<h1>Low tide</h1>${far}<script src="app.js"></script>`), { assets: [{ name: 'app.js', base64: btoa('const boats = 3;' + ' '.repeat(3000) + 'const gulls = 9;') }], data: { tide: 'secret 41' } });
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.env.DB, 'pA', id, true);
+    const read = (more: object) => w.call(OTHER, 'get_page_source', { id, ...more }), r = await read({ find: ['low TIDE</h1>', 'no such words', 'secret 41'] }), fence = r.body.split('\n')[0]!;
+    expect(r.bad).toBe(false);
+    expect([r.body.includes('<h1>Low tide</h1>'), r.body.length < 3000, r.body.endsWith('\n' + fence), r.head.includes(`between the two lines that say ${fence}`)]).toEqual([true, true, true, true]);
+    expect(r.head).toContain('Not there: "no such words", "secret 41"');
+    expect(r.head).toContain('It cannot be changed here');
+    expect(r.head).not.toContain('update_page');
+    const js = await read({ file: 'app.js', find: ['gulls'] }); expect([js.body.includes('gulls = 9'), js.body.includes('boats')]).toEqual([true, false]);
+  });
   it('stops at the next read once its maker takes the permission back, or the work is down', async () => {
     const w = await up(), stops = async (how: string, off: () => unknown, on: () => unknown): Promise<void> => {
       await on(); expect((await w.read()).bad, how).toBe(false);

@@ -168,7 +168,7 @@ export function useRemark(page: string, count: number, again: unknown): Remark |
 }
 /** Its two columns: who can open it or who made it, and what made it. */
 /** Which slide stands, of how many. */
-const Nth = ({ id, n }: { id: string; n: number }): JSX.Element => <span className="beside-day">{useSlide(id) + 1} / {n}</span>;
+const Nth = ({ id, n }: { id: string; n: number }): JSX.Element => <span className="beside-day beside-nth"><Layers />{useSlide(id) + 1} / {n}</span>;
 
 export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run, lies }: { /** On its side or upright, where the screen stands upright. */ lies?: { on: boolean; onTap: () => void }; run?: RunOf; page: PageInfo; f: Known; open: Opens | null; onOpen: (what: Opens) => () => void; reach?: Reach; onMaker?: () => void; plays?: number; /** One version of it: who made it, and when. */ told?: { by: string | null; app: string | null; at: string | null } }): JSX.Element {
   const { made, also, built, reached } = f, n = f.details?.views ?? plays;
@@ -233,8 +233,8 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
       under.style.height = '';
       readWhole(e);
       if (list) list.style.height = `${Math.min(list.scrollHeight, 110)}px`;
-      // What people say takes the room the line had, or its own least, before anything is said shorter for it.
-      const least = Math.max((stood.current?.of === of && stood.current.h) || 0, 360); if (says) under.style.height = `${least}px`;
+      // What people say takes the room the line had, or its own least, as far as there is any: nothing is said shorter for it.
+      const least = Math.max((stood.current?.of === of && stood.current.h) || 0, 360); if (says) under.style.height = '44px';
       for (const n of ['0', '1', '2', '3', '4', '5']) { e.dataset.snug = n; if (e.offsetHeight <= lim) break; }
       if (list) { const r = list.dataset.of ? 32 : 44, room = list.offsetHeight + lim - e.offsetHeight, long = list.scrollHeight > room + 1; list.style.height = `${long ? Math.max(1, Math.floor((room - r / 2) / r)) * r + r / 2 : list.scrollHeight}px`; list.toggleAttribute('data-long', long); }
       const mid = Math.max(z.head, Math.round((z.foot - e.offsetHeight) / 2)), was = stood.current?.of === of ? stood.current : null, still = !asked || asked === 'none';

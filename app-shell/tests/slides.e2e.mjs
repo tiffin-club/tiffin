@@ -29,10 +29,24 @@ try {
   await b.locator(`.work .card[data-page="${wide}"]`).first().click(); await b.locator('.reel .deck').first().waitFor(); await until(async () => (await is()).shown, 'its slide plays'); await b.waitForTimeout(900); let s = await is(); await ana.shot('card');
   check(s.said === '1 / 4' && (await inside(wide))[0] === '1', `the first stands ${JSON.stringify(s)}`); const y = s.r[1] + s.r[3] / 2, x = s.r[0] + s.r[2] / 2;
   await drag(x + 60, y, x - 60, y); s = await is(); check(s.said === '2 / 4' && s.on === wide, `sideways is the next slide ${JSON.stringify(s)}`); check((await inside(wide)).join() === '2,1' && s.shown, `and the page goes to it by its number, not loaded again ${await inside(wide)}`); await ana.shot('second');
+  // It turns wherever the finger begins, and what was under the finger is not pressed.
+  if (!SWAP) {
+    for (const [i, e] of ['.view-play', '.view-head h1', '.view-said', '.view-acts button', '.focus-say'].entries()) {
+      const q = await b.locator(e).first().boundingBox().catch(() => null); if (!q) continue; const X = q.x + q.width / 2, Y = q.y + q.height / 2, back = (await is()).said === '4 / 4' || i % 2; const was = (await is()).said; await drag(X, Y, X + (back ? 130 : -130), Y, 900);
+      s = await is(); check(s.said !== was && !s.full && s.on === wide && !(await b.locator('.about, .tk').count()), `begun on ${e}, sideways is a slide ${was} → ${s.said}`);
+    }
+    while ((await is()).said !== '2 / 4') await b.keyboard.press((await is()).said > '2' ? 'ArrowLeft' : 'ArrowRight').then(() => b.waitForTimeout(900));
+    await b.locator('.view-more').click(); await b.locator('.about-deck .deck-one').first().waitFor(); await b.waitForTimeout(900); await ana.shot('about');
+    const A = await b.evaluate(() => { const r = (e) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y, q.bottom].map(Math.round); }, box = document.querySelector('.about-deck'), mid = [...box.querySelectorAll('.deck-one')].find((e) => Math.abs(r(e)[0] - innerWidth / 2) < 3); return { src: mid?.getAttribute('src'), one: mid && r(mid), dots: [...box.querySelectorAll('.deck-dot')].map(r), words: r(document.querySelector('.about-words')), says: document.querySelector('.about').innerText.includes('2 / 4') }; });
+    check(/slide-2\./.test(A.src) && A.dots.length === 4 && A.dots.every((d) => d[1] > A.one[2] && d[2] < A.words[1]) && !A.says, `its details show the slide it stands on, with marks under it ${JSON.stringify(A)}`); await b.locator('.about-back').click(); await b.waitForTimeout(600);
+  }
   const up = async (d) => { if (SWAP) { await b.mouse.move(x, y); await b.mouse.wheel(0, d * 120); await b.waitForTimeout(1300); } else await drag(x, y, x - 12, y - d * 170, 1200); };
   await up(1); s = await is(); check(s.on === tall && s.said === '1 / 3', `up is still the next work ${JSON.stringify(s)}`); await until(async () => (await is()).shown, 'the tall one plays'); await b.waitForTimeout(600); await ana.shot('tall'); await up(-1); s = await is(); check(s.on === wide && s.said === '2 / 4', `and back, where it was ${JSON.stringify(s)}`);
   await until(async () => (await inside(wide))?.[0] === '2', 'the page too', 4000); await b.locator(SWAP ? '.beside-play' : '.view-play').click(); await b.waitForTimeout(1000); s = await is(); await ana.shot('hint');
   check(s.full && s.lie === (SWAP ? null : '1'), `Play takes the screen, a wide one lying on a phone ${JSON.stringify(s)}`); await b.waitForTimeout(3400); s = await is(); await ana.shot('full');
+  check(!(await b.locator('.wings').count()) && !(await b.locator('.focus-pause').isVisible()) && !(await b.locator('.focus-hand').isVisible()), 'nothing of its cover is beside it, and over it only the way back, what it is and the AI');
+  const on = await b.evaluate(() => ['.focus-exit', '.focus-more', '.focus-say'].map((e) => { const r = document.querySelector(e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width].map(Math.round); }));
+  check(SWAP ? on.every(([, , w]) => w === 28) : on.join(' ') === `${W - 36},38,48 ${W - 36},${H - 38},48 36,${H - 38},48`, `they stand beside it ${on.join(' ')}`);
   const fit = SWAP ? Math.min(W, H * 16 / 9) : Math.min(W, H * 9 / 16); check(Math.abs((SWAP ? s.r[2] : s.r[3] * 9 / 16) - fit) <= 2, `alone it fills it ${s.r}`);
   if (SWAP) await b.mouse.click(W * .9, H / 2); else await drag(W / 2, H * .7, W / 2, H * .4); await b.waitForTimeout(600); s = await is(); check(s.said === '3 / 4' && s.full, `on to the next ${JSON.stringify(s)}`);
   await b.keyboard.press('ArrowLeft'); await b.waitForTimeout(800); check((await is()).said === '2 / 4', 'an arrow key goes back');
