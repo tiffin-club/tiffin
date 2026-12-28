@@ -64,6 +64,10 @@ export function unread(s: string, t: string, to: Tongue): boolean {
   return (to !== 'ko' && /\p{Script=Hangul}/u.test(w)) || (to !== 'ja' && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(w)) || (!t && (s.match(/(?<![\w-])\p{Ll}{2,}(?![\w-])/gu)?.length ?? 0) >= SENTENCE);
 }
 
+/** The engine answers nobody now: it is down, too busy, or closed to this key. Any other failure is of what was sent. */
+export class NoAnswer extends Error {}
+const nobody = (status: number, said: string): boolean => [401, 402, 403, 429].includes(status) || status >= 500 || /credit balance/i.test(said);
+
 type Reply = { stop_reason?: string; content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
 /** One call's worth. A string with no answer is left out of `said`. Throws where nothing answers. */
 export async function translate(env: EngineEnv, { title, to, words, nums = {}, known = {}, again }: Ask, get: typeof fetch = fetch): Promise<Answer> {
@@ -72,7 +76,7 @@ export async function translate(env: EngineEnv, { title, to, words, nums = {}, k
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY ?? '', 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({ model: LATEST.haiku, max_tokens: MAX_TOKENS, output_config: { effort: 'low', format: FORMAT }, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify({ title, into: NAMES[to], ...(Object.keys(known).length ? { known } : {}), ...(again ? { again } : {}), words: words.map((s, i) => ({ i, s, ...(nums[s] ? { eg: filled(s, nums[s], to) } : {}) })) }) }] }),
   });
-  if (!r.ok) throw new Error(`translate ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  if (!r.ok) { const said = await r.text(); throw new (nobody(r.status, said) ? NoAnswer : Error)(`translate ${r.status}: ${said.slice(0, 160)}`); }
   const m = await r.json() as Reply, used = { calls: 1, in: m.usage?.input_tokens ?? 0, out: m.usage?.output_tokens ?? 0 }, said = new Map<string, string>();
   // Too long for one answer: in two halves.
   if (m.stop_reason === 'max_tokens' && words.length > 1) {
