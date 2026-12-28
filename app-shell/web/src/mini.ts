@@ -47,3 +47,7 @@ export function whole(z: Place): Rect {
   const lies = z.H > z.W, [W, H] = lies ? [z.H, z.W] : [z.W, z.H], w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
   return [(z.W - w) / 2, (z.H - h) / 2, w, h, lies ? 90 : 0, 0];
 }
+
+/** Where a film goes that was pulled by `d` px and let go at `v` px/s, down and fast being more of it: over the whole screen, into its small window, or back where it was (null). Over the whole screen, either way leaves it. */
+export const pulledTo = (d: number, v: number, full: boolean): 'full' | 'small' | 'down' | null =>
+  (full ? (Math.abs(d) > 60 || Math.abs(v) > 450 ? 'down' : null) : d > 56 || v > 400 ? 'full' : d < -70 || v < -450 ? 'small' : null);
