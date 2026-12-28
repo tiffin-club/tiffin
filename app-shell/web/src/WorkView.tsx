@@ -3,15 +3,16 @@
  * what a person can do with it. The AI's button is Focus's own (App.tsx). A press on the work, or Play, gives it the whole screen.
  */
 import type { JSX } from 'react';
-import { Back, Bubble, Check, Heart, Keep, More, PlayMark, Share } from './icons.js';
+import { Back, Bubble, Check, Heart, More, PlayMark, Share } from './icons.js';
+import { tintOf } from './initial.js';
 import { titleParts } from './titleparts.js';
 import type { PageInfo } from './api.js';
 
-const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true">{who.name.slice(0, 1)}</i>);
+const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(who.name) }}>{who.name.slice(0, 1)}</i>);
 
-export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, onMaker, onSave, onShare, shared = false }: {
+export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, onMaker, onShare, shared = false }: {
   page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void };
-  onBack: () => void; onMore: () => void; onPlay: () => void; onMaker?: () => void; onSave?: () => void; onShare?: () => void; shared?: boolean;
+  onBack: () => void; onMore: () => void; onPlay: () => void; onMaker?: () => void; onShare?: () => void; shared?: boolean;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), name = titleParts(page.title).name;
   return <div className="view">
@@ -23,7 +24,6 @@ export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, on
     <div className="view-acts">
       <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} size={22} />{likes > 0 && <b>{likes.toLocaleString('en-US')}</b>}</button>
       {said && <button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble size={22} />{said.count > 0 && <b>{said.count.toLocaleString('en-US')}</b>}</button>}
-      {onSave && <button className="tap" type="button" aria-label="Save" title="Save" onClick={onSave}><Keep size={22} /></button>}
       {onShare && <button className="tap" type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
     </div>
   </div>;
