@@ -182,6 +182,8 @@ async function boxWorld() {
 describe('loop guard in the preview_page answer', () => {
   const A = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p></body></html>';
   const B = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p><img src="a.jpg"><a href="https://example.org/tide">Source</a><audio src="rain.mp3"></audio></body></html>';
+  /** A real recording as the file's bytes: an ID3 header and past the wake-clip length (the gate reads the bytes, G3f/G3g). */
+  const RECORDING = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
 
   it('flags a repeated row once on the second preview, stops telling its exact fix, and steps aside once the page changes', async () => {
     const w = await boxWorld();
@@ -210,14 +212,14 @@ describe('loop guard in the preview_page answer', () => {
     // The page changed and most rows went: only the row that still stands is guarded, the delta reads better, and the fix
     // of what is left is not told again.
     w.state.frames = 5.8;
-    const three = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: btoa('x') }] });
+    const three = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: RECORDING }] });
     const left = (three.structuredContent!.loop_guard as { repeated_worst: string[] }).repeated_worst;
     expect(left.length).toBeGreaterThan(0);
     expect(left.length).toBeLessThan(keys.length);
     for (const k of left) expect(keys).toContain(k);
     expect((three.structuredContent!.delta as { direction: string }).direction).toBe('better');
     // Everything resolved: no worst-first row is left, and so no guard.
-    const B2 = B.replace('</body>', '<button type="button">Go</button></body>'), media = [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: btoa('x') }];
+    const B2 = B.replace('</body>', '<button type="button">Go</button></body>'), media = [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: RECORDING }];
     const w2 = await boxWorld();
     w2.state.frames = 5.8;
     const solved = await w2.call({ html: B2, assets: media });

@@ -4,7 +4,7 @@ import { onPhone, type Look } from './critic.js';
 import { TEXT_WALL } from './geometry.js';
 import { blockFaults } from './blocks.js';
 import { asksOf, type Evidence } from './evidence.js';
-import { NO_AUDIO_ASSET, audioRefInCode, audioTagHasSource, createsMediaElement, maskJsStrings, stripHtmlComments, stripJsComments, videoTagHasSource } from './audio.js';
+import { NO_AUDIO_ASSET, audioRefInCode, audioTagHasSource, createsMediaElement, isRealAudioFile, maskJsStrings, missingAudioInCode, stripHtmlComments, stripJsComments, videoTagHasSource } from './audio.js';
 
 /*
  * What preview_page reads of a page's quality before a person has to (2026-12-24). Two lists, kept apart on purpose.
@@ -47,13 +47,17 @@ const sizesOf = (html: string): number => new Set([/font-size\s*:\s*([^;}"'!]+)/
 export interface Seen { /** Each frame's words, and how much of the screen changed since the one before (null: not known). */ frames: readonly { words: string; moved: number | null; touch: boolean }[]; /** The most characters geometry met on one screen past the wall, where it did. */ wall: string | null; measured: boolean; /** Where the page was played for it. */ evidence?: Evidence }
 
 const RECORDING = /\.(?:mp3|m4a|ogg|wav)$/i;
+/** A delivered recording: an audio name, and the bytes that came with it hold a recording (G3f/G3g, 2026-12-28). */
+const recordedFile = (f: Sent): boolean => RECORDING.test(f.name) && isRealAudioFile(f);
 /** The page's own code: its inline scripts, and the script files that came with it. */
 const codeOf = (html: string, files: readonly Sent[]): string => [...[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]!), ...files.filter((f) => f.bytes && /\.m?js$/i.test(f.name)).map((f) => new TextDecoder().decode(f.bytes))].join('\n');
 /** Sound made from nothing: an oscillator, a synth of Tone.js, a buffer filled with noise. */
 const GENERATED = /\bcreateOscillator\s*\(|\bnew\s+OscillatorNode\b|\bcreatePeriodicWave\s*\(|\bTone\.(?:\w*Synth|Oscillator|OmniOscillator|Noise)\b/;
 const madeOfNoise = (code: string): boolean => /\bcreateBufferSource\s*\(|\bnew\s+AudioBufferSourceNode\b/.test(code) && /\bgetChannelData\s*\(|\bcopyToChannel\s*\(/.test(code) && !/\bdecodeAudioData\s*\(/.test(code);
 /** Sound by some other way, which is not judged here: a context fed from who knows where, the phone's own voice, a library's; a film (<video>) has its own track. Read on masked JS, so a comment or a bare string never stands for it. */
-const SOUNDS_SOMEHOW = /\b(?:webkit)?AudioContext\b|\bnew\s+Audio\b|\bspeechSynthesis\b|\bHowl\b/;
+const SOUNDS_SOMEHOW = /\b(?:webkit)?AudioContext\b|\bspeechSynthesis\b|\bHowl\b/;
+/** An <audio> element made in code. With a source read as a recording it stands above; with a source only code can know it is sound by some other way; a source it names and does not hold is no sound at all (G3d, 2026-12-28). */
+const NEW_AUDIO = /\bnew\s+Audio\b/;
 /** All its code was read, so what is not in it is not in the page: no script file came without its bytes, and none it loads as its own is missing. */
 const readWhole = (html: string, files: readonly Sent[]): boolean => {
   const js = files.filter((f) => /\.m?js$/i.test(f.name)), had = new Set(js.map((f) => f.name.replace(/^\.?\//, '')));
@@ -80,10 +84,10 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const code = codeOf(html, files), markup = stripHtmlComments(html);
   const markupOnly = markup.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ');
   const live = stripJsComments(codeOf(markup, files)), masked = maskJsStrings(live);
-  const recorded = files.some((f) => RECORDING.test(f.name)) || audioTagHasSource(markupOnly, files) || audioRefInCode(live, files);
+  const recorded = files.some(recordedFile) || audioTagHasSource(markupOnly, files) || audioRefInCode(live, files);
   if (counted('sound')) {
     if (recorded || GENERATED.test(masked) || madeOfNoise(masked)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
-    else if (!SOUNDS_SOMEHOW.test(masked) && !createsMediaElement(live) && !videoTagHasSource(markupOnly) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);
+    else if (!SOUNDS_SOMEHOW.test(masked) && !(NEW_AUDIO.test(masked) && !missingAudioInCode(live, files)) && !createsMediaElement(live) && !videoTagHasSource(markupOnly) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);
   } else if (recorded) add('sound', true, 'it plays recordings', '');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
   if (counted('leads_on')) add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');

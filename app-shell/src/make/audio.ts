@@ -74,6 +74,17 @@ export function audioHeader(bytes: Uint8Array): boolean {
   return false;
 }
 /**
+ * Whether a delivered file is a recording a phone plays: its name ends in an audio extension, and the bytes that came
+ * with it (every preview and upload brings them) are at least past the wake clip and open with an audio header. A
+ * name given with no bytes is a listing, or a test fixture, and its name alone is read. A 0-byte silence.mp3 or a
+ * 10-byte fake.mp3 was counted as a recording by its name alone (G3f, G3g, 2026-12-28).
+ */
+export function isRealAudioFile(file: AudioFile): boolean {
+  if (!AUDIO_FILE.test(file.name)) return false;
+  if (file.bytes === undefined) return true;
+  return file.bytes.length >= MIN_AUDIO_BYTES && audioHeader(file.bytes);
+}
+/**
  * Whether a data: URI holds a real recording: base64 audio past the wake-clip length whose first bytes carry an audio
  * header. A one-byte `data:audio/mpeg;base64,AA==` or the 124-byte SILENT clip is no recording.
  */
@@ -214,6 +225,27 @@ export function audioRefInCode(code: string, files: readonly AudioFile[] = []): 
   }
   return false;
 }
+/**
+ * Whether JavaScript loads an audio source it cannot play: a string written whole as the argument of an audio call or a
+ * src assignment (new Audio, fetch, a sampler, .src = ...) that names a local audio path not among the delivered files,
+ * or a data:audio URI that holds no recording. `new Audio("/sub/../nope.mp3")` with no such file is a broken source,
+ * not sound by some other way (G3d, 2026-12-28). A path built in code (`'sound/' + n + '.mp3'`) is not judged here.
+ */
+export function missingAudioInCode(code: string, files: readonly AudioFile[] = []): boolean {
+  const live = stripJsComments(code), masked = maskJsStrings(live);
+  let at = 0;
+  for (const part of lexJs(live)) {
+    const end = at + part.text.length;
+    if (part.kind === 'string' && loadsAudio(masked, at)) {
+      const body = (part.body ?? '').trim();
+      const built = body.includes('${') || live.slice(0, at).trimEnd().endsWith('+') || live.slice(end).trimStart().startsWith('+');
+      const named = AUDIO_REF.test(body) || /^data:audio\//i.test(body);
+      if (!built && named && !validAudioSource(body, files)) return true;
+    }
+    at = end;
+  }
+  return false;
+}
 /** Whether JavaScript creates an <audio> or <video> element itself (`document.createElement('audio')`), in code and not in a string. */
 export function createsMediaElement(code: string): boolean {
   const live = stripJsComments(code), masked = maskJsStrings(live);
@@ -259,7 +291,7 @@ const validAudioSource = (raw: string, files: readonly AudioFile[] = []): boolea
   if (src.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(src)) return false;
   const path = pagePath(src);
   if (!path || !AUDIO_REF.test(path)) return false;
-  for (const f of files) if (pagePath(f.name) === path) return true;
+  for (const f of files) if (pagePath(f.name) === path && isRealAudioFile(f)) return true;
   return false;
 };
 const VIDEO_REF = /\.(?:mp4|webm|ogv|mov|m4v)\b/i;
@@ -309,7 +341,7 @@ export function audioTagHasSource(html: string, files: readonly AudioFile[] = []
  * editorial page for a recording where it has only a synth.
  */
 export function hasAudio(html: string, files: readonly AudioFile[] = []): boolean {
-  if (files.some((f) => AUDIO_FILE.test(f.name))) return true;
+  if (files.some((f) => isRealAudioFile(f))) return true;
   const markup = stripHtmlComments(html);
   if (audioTagHasSource(markup, files)) return true;
   const scripts: string[] = [];

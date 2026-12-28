@@ -175,6 +175,8 @@ async function world() {
 const text = (r: Said): string => r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 const A = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p></body></html>';
 const B = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p><img src="a.jpg"><a href="https://example.org/tide">Source</a><audio src="rain.mp3"></audio></body></html>';
+/** A real recording as the file's bytes: an ID3 header and past the wake-clip length (the gate reads the bytes, G3f/G3g). */
+const RECORDING = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
 
 describe('preview_page against its last preview (in the tool answer)', () => {
   it('keeps the numbers of the first preview and reports the change on the next one of the same work', async () => {
@@ -187,7 +189,7 @@ describe('preview_page against its last preview (in the tool answer)', () => {
     expect((one.structuredContent!.quality as { genre: string; not_counted?: string[] }).genre).toBe('editorial');
 
     w.state.frames = 5.8;
-    const two = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: btoa('x') }] });
+    const two = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: RECORDING }] });
     expect(two.isError, text(two)).toBeUndefined();
     const d = two.structuredContent!.delta as { frame_ms: { before: number; after: number; change: number }; checks: { passed: number; of: number; resolved: string[] }; direction: string; said: string };
     expect(d.frame_ms).toMatchObject({ before: 18.4, after: 5.8, change: -12.6 });
