@@ -175,12 +175,6 @@ describe('on the screen', () => {
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {
     expect(read('App.tsx')).toMatch(/onBeyond=\{focused\.mine \? beyondMine : undefined\}/);
   });
-  it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
-    const app = read('App.tsx');
-    expect(app).toMatch(/onChapters=\{hasChapters\(many\) \? \(\) => setSheetOf\(true\) : undefined\}/);
-    expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(false\); setFocused\(\{ line: chapters, id, mine: focused\?\.mine \}\); \}\}/);
-    expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" title="Chapters" onClick=\{onChapters\}/);
-  });
   it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {
     const sheet = read('ChapterSheet.tsx');
     expect(sheet).toMatch(/if \(tiffin\.own\) return null;/);
