@@ -1,5 +1,5 @@
 import { featOf, featRead, type Feat } from './feat.js';
-import { audioAdvice } from '../make/audio.js';
+import { audioAdvice, isRealAudioDataUri } from '../make/audio.js';
 import { genreOf } from '../make/genre.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
@@ -248,6 +248,8 @@ function lift(html: string, scripts: boolean): { html: string; assets: { name: s
     const ext = INLINE_EXT[type.toLowerCase()];
     if (!ext) return all;
     const data = b64.replace(/\s+/g, '');
+    // An audio data: URI is lifted only when it holds a real recording: a one-byte AA== or the SILENT wake clip stays as it was sent.
+    if (type.toLowerCase().startsWith('audio/') && !isRealAudioDataUri(`data:${type};base64,${data}`)) return all;
     let name = seen.get(data);
     if (!name) {
       // Never a name the html already gives a file: a page read back names inline-1.png, and a new picture beside it is another.
@@ -256,8 +258,10 @@ function lift(html: string, scripts: boolean): { html: string; assets: { name: s
     }
     return 'assets/' + name;
   });
+  // An html comment is no markup: a data: URI written inside <!-- --> is not lifted.
+  const lifted = (part: string): string => part.split(/(<!--[\s\S]*?-->)/).map((s, i) => (i % 2 ? s : files(s))).join('');
   // Split on a group, the scripts stand at the odd places.
-  const out = scripts ? files(html) : html.split(/(<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$))/i).map((s, i) => (i % 2 ? s : files(s))).join('');
+  const out = scripts ? lifted(html) : html.split(/(<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$))/i).map((s, i) => (i % 2 ? s : lifted(s))).join('');
   return { html: out, assets };
 }
 
