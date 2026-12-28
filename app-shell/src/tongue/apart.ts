@@ -57,7 +57,7 @@ export function apartOf(measured: unknown, html: string, js: readonly string[]):
 const SAID: Record<ApartKind, string> = {
   letters: 'its letters stand in elements of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
   words: 'its words stand in boxes of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
-  drawn: 'drawn on a canvas, which Firefox left as it was written. Scenery may well stay as it is; what a person reads was translated as HTML over the canvas',
+  drawn: 'drawn on a canvas, which Firefox left as it was written, and Chrome too where it was drawn once and not again. Scenery may well stay as it is; what a person reads was translated as HTML over the canvas',
   svg: 'text in an SVG, which Firefox translated roughly. As HTML over the drawing it was read as any other line',
   compared: 'the browser puts its own words there, and this no longer holds. The code\'s own state still does',
 };

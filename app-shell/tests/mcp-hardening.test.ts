@@ -82,7 +82,7 @@ describe('the translation platform fact', () => {
     for (const text of [skillText(AT), openText(AT), modelGuide().said]) {
       expect(text).toContain(TRANSLATION_FACT);
       expect(text).toMatch(/a viewer's own browser may translate its DOM text/);
-      expect(text).toMatch(/text in pictures, and what is under/);
+      expect(text).toMatch(/text in pictures or drawn once, and what is under/);
       expect(text).toMatch(/\[translate="no"\] or \.notranslate, stays as written/);
     }
     expect(modelGuide().translation).toBe(TRANSLATION_FACT);

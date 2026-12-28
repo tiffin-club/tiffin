@@ -151,6 +151,7 @@ describe('the app, where the browser translates on the device', () => {
     await a.rest(200);
     expect(told).toEqual([{ id: 'pg_a1', title: 'en:해녀의 한 숨', written: '해녀의 한 숨', subtitle: 'en:숨을 참는 하루의 기록입니다.' }]);
     expect(a.dressed(works)).toEqual([told[0], works[1]]);
+    expect(['pg_a1', 'pg_b1'].map(a.turnedHere)).toEqual([true, false]);
     a.kept.set('tiffin.as-written', '1'); expect([a.dressed(works), a.turnedHere('pg_a1')]).toEqual([works, false]);
   });
   it('names a work whose own tongue its name does not tell once its lines have told it', async () => {
@@ -222,6 +223,10 @@ describe.skipIf(!browser)('the frame of such a work', { timeout: 30_000 }, () =>
       <script>const x=c.getContext("2d");x.font="20px sans-serif";window.w=[];(function f(){x.clearRect(0,0,390,200);x.fillText("다시 시작",20,50);w.push(Math.round(x.measureText("다시 시작").width));requestAnimationFrame(f)})()</script>`, 'document.querySelector("h1").textContent.replace(/\\s+/g," ").trim()+"|"+(w[0]!==w[w.length-1])');
     expect(r.got).toBe('A raindrop sat|true');
     expect(r.told).toEqual(expect.arrayContaining(['빗방울이 앉았다', '다시 시작']));
+  });
+  it('tells a text drawn once on a canvas that stands, and leaves it as it was drawn', async () => {
+    const r = await played('<canvas id="c" width="390" height="200"></canvas><script>const x=c.getContext("2d");x.font="20px sans-serif";x.fillText("다시 시작",20,50)</script>', 'c.toDataURL().length');
+    expect(r.told).toEqual([]);
   });
   it('has a sentence with a word in bold whole, the word where it is said now, and one that lost it by its parts', async () => {
     const words = { '쓰기에는 <b>주소</b>가 남는다': 'The <b>address</b> remains for writing', '<b>열쇠</b>는 <b>서랍</b>에 있다': 'The <b>key</b> is in the <b>drawer</b>', '백 명 중': 'Out of a hundred', 일곱: 'Seven', 홈: 'Home', 설정: 'Settings', '점수 <b>{0}</b>점': 'Score <b>{0}</b>' };
