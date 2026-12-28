@@ -26,7 +26,7 @@ let turns: ((d: 1 | -1) => void) | null = null;
 export const turnSlide = (d: 1 | -1): boolean => { if (!turns) return false; turns(d); return true; };
 
 type Round = ReturnType<typeof roundOf>;
-const readRound = (i: HTMLImageElement): Round => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0, 24, 24); const s = softOf(i) as HTMLCanvasElement; return roundOf(x.getImageData(0, 0, 24, 24).data, 24, 24, s.getContext('2d')!.getImageData(0, 0, s.width, s.height).data); };
+const readRound = (i: HTMLImageElement): Round => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0, 24, 24); const s = softOf(i, 0) as HTMLCanvasElement; return roundOf(x.getImageData(0, 0, 24, 24).data, 24, 24, s.getContext('2d')!.getImageData(0, 0, s.width, s.height).data); };
 /** The colours round the slide in the middle, from a small copy of its picture. */
 export function useRound(p: PageInfo, s: Slides | undefined): Round | null {
   const here = useSlide(p.id), [near, setNear] = useState<Round | null>(null);
