@@ -8,6 +8,8 @@
  * and a quarter of the input price.
  */
 export const LATEST = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' } as const;
+/** The same model by the name OpenRouter has for it. */
+export const atOpenRouter = (model: string): string => `anthropic/${model.replace(/-(\d+)-(\d+)$/, '-$1.$2')}`;
 
 export interface Price { readonly in: number; readonly out: number; readonly cacheRead: number; readonly cacheWrite: number; readonly search: number }
 const priced = (input: number, out: number): Price => ({ in: input, out, cacheRead: input / 10, cacheWrite: input * 1.25, search: 0.01 });
