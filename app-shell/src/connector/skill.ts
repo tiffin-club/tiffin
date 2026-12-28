@@ -95,7 +95,7 @@ before design:
 2. read_comments({id}) -> what people made of it; tell your person in one line which of it yours matches or goes past
 3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; copy_template -> your person's spin-off
 4. find_capabilities({about, kind: "frame"}) then kind: "quality": rules as data (grammar changes; read each session)
-5. find_capabilities({kind: "glossary"}) -> optional visual vocabulary (3D/WebGL, UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music; 105 terms/14 groups): pick two or three that serve the scene, not all; about "glossary: audio|ui|motion|robotics" narrows; watch the phone budget
+5. find_capabilities({kind: "glossary"}) -> optional visual vocabulary (UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science; 151 terms/20 groups): pick two or three; about "glossary: audio|ui|motion|robotics" narrows; phone budget
 privacy: ${PRIVACY_CRAFT_DIRECTIVE}
 target: one thing on screen a person reaches for — object, place or scene, with real size, weight, distance or light; NOT a grid of boxes or a dashboard.
 ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before it: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off.
