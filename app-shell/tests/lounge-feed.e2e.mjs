@@ -163,6 +163,14 @@ async function run(W, H, look) {
   await app.keyboard.press('Home'); await sleep(1400);
   if ((await plays()).at !== 0) fail('Home did not lead to the first work');
 
+  // Index: every work by its picture, narrowed by what is typed; Back leads to the grid again.
+  await app.locator('.ix').click(); await sleep(500);
+  const all = await app.locator('.index-grid li').count();
+  if (!all) fail('Index shows no work');
+  await app.locator('.index-find input').fill('zzz-no-such-work'); if (await app.locator('.index-grid li').count()) fail('Find did not narrow the index');
+  await app.locator('.index-back').click(); await sleep(500);
+  if (await app.locator('.index').count()) fail('Back did not close the index');
+
   // The dots by a name open that work's menu at the foot, with what the rail holds; nothing stands over a work.
   const dots = app.locator('.work-more').nth(1), size = await dots.boundingBox();
   if (size.width < 44 || size.height < 44) fail(`the dots are ${size.width} by ${size.height}`);

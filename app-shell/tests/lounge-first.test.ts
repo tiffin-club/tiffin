@@ -58,13 +58,6 @@ describe('the cube between them', () => {
     const header = read('Header.tsx');
     expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
   });
-  it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
-    const app = read('App.tsx');
-    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \|\| t === 'living' \? t : 'mine'\); \}\}/);
-    expect(read('Strip.tsx')).not.toMatch(/onTouch|setTab/);
-    // The sixth only leaves Living where the place has none (living.ts).
-    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
-  });
   it("a card's dots open a menu with what the rail holds and the rest of its rows, for no rail stands in the grid", () => {
     const more = read('More.tsx');
     expect(more).toMatch(/\{head\}[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);

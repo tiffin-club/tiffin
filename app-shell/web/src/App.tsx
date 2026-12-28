@@ -35,6 +35,7 @@ import { currentLook } from './look.js';
 import { Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
+import { Index } from './Index.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { goesWith, sentSays } from './lounge-send.js';
@@ -227,6 +228,7 @@ export function App(): JSX.Element {
   const [viewing, setViewing] = useState(false), viewed = useRef(false);
   /** On a wide screen a work stands upright in the middle; turned, it takes the whole screen (styles.css). */
   const [flat, setFlat] = useState(false);
+  const [indexed, setIndexed] = useState(false);
   /** Focus holds the Lounge's own frame of its page (inplace.ts): the stage is clear over it and the Lounge it stands in is not inert. */
   const taken = useSyncExternalStore(onTake, takenNow) !== null && focus;
   // What this device saw of the person's pages' plays (strip.ts): a card played since is lit.
@@ -1446,7 +1448,12 @@ export function App(): JSX.Element {
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+      {indexed && <Index works={{ all: lounge, mine: mine.filter((p) => !p.kept), saved: mine.filter((p) => p.kept) }} onClose={() => setIndexed(false)} onOpen={(which, id) => {
+        const key = which === 'all' ? endlessMags.find((m) => workOf(m).id === id)?.key : undefined;
+        setIndexed(false);
+        if (key) { setTab('lounge'); setViewing(true); reelAt(key); } else setFocused({ line: which === 'all' ? lounge : mine.filter((p) => (which === 'saved' ? p.kept : !p.kept)), id });
+      }} />}
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && reelPage && <WorkView page={reelPage} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk} onBack={leaveReel} onMore={() => setMore(true)} onPlay={() => { viewed.current = true; setViewing(false); }} onMaker={reelPage.maker ? () => setMaker(reelPage.id) : undefined}
         onSave={on === 'lounge' && forkable('lounge', reelPage.id) ? fork : undefined} onShare={reelPage.journal || lent ? undefined : () => void share()} shared={shared === reelPage.id} />}
