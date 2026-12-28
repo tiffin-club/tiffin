@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { api } from './api.js';
 import { AGENT_LINKS, markFor } from './agents.js';
 import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
-import { isOpen, type Ask, type AsksOn, type Given, type Second } from './asking.js';
+import { isOpen, type Ask, type AsksOn, type Given, type Second, takesMore } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
 import { sayStands } from './grows.js';
@@ -84,27 +84,38 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     return () => { vv?.removeEventListener('resize', follow); vv?.removeEventListener('scroll', follow); removeEventListener('resize', follow); document.removeEventListener('focusin', follow); document.removeEventListener('focusout', follow); addEventListener('resize', free); free(); };
   }, []);
 
-  const back = (): void => { quiet(); if (writes) { setMode('room'); return; } onClose(); }, backs = useRef(back); backs.current = back;
+  const back = (): void => { if (writer.current) void written(); else quiet(); if (writes) { setMode('room'); return; } onClose(); }, backs = useRef(back); backs.current = back;
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.isComposing) { if (document.querySelector('.phone-ask')) return; e.stopPropagation(); backs.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
   useEffect(() => backCloses(onClose), [onClose]);
 
   /** What is heard now: large on the colour while they speak, and in the field at the caret while they write. */
   const [heard, setHeard] = useState<Words | null>(null), [hears1, setHears1] = useState(false), ear = useRef<Hearing | null>(null), root = useRef<HTMLDivElement>(null);
-  const quiet = (): void => { ear.current?.cancel(); ear.current = null; setHeard(null); setHears1(false); };
+  const quiet = (): void => { ear.current?.cancel(); ear.current = null; writer.current = null; setHeard(null); setHears1(false); setLive(false); };
+  /** The microphone gives sound: until it does, nothing says that it hears. */
+  const [live1, setLive] = useState(false), heardAt = (v: number): void => { setLive(true); level(v); };
+  /** What stands in the field, at once; what the voice last wrote there, while nobody has changed it; and the last words, on their way. */
+  const field1 = useRef(text), writer = useRef<((w: string) => void) | null>(null), ending = useRef<Promise<string> | null>(null); field1.current = text;
+  /** The microphone in the field is let go: what was said last still comes, unless the person has written since. */
+  const written = (): Promise<string> => {
+    const e = ear.current, put = writer.current; if (!e || !put) return ending.current ?? Promise.resolve(field1.current);
+    ear.current = null; writer.current = null; setHears1(false); setLive(false); level(0);
+    return (ending.current = e.stop().then((w) => { ending.current = null; if (w.trim()) put(w.trim()); return field1.current; }));
+  };
   /** What is said of a voice before the microphone is first on; until then, and after a no, they write. */
   const voice = useVoice({ title, color, cover }, () => { setMode('type'); field.current?.focus({ preventScroll: true }); }, onWhere, keys), missed = (why: Miss): void => { if (why === 'refused') voice.off(); else onMiss(why); };
   const level = (v: number): void => root.current?.style.setProperty('--level', v.toFixed(2));
   /** Let go, what was said stands a moment before it goes: until then it can be changed, dropped, or sent at once. */
-  const settle = async (): Promise<void> => { const e = ear.current; if (!e) return; ear.current = null; const w = (await e.stop()).trim(); level(0); if (!w) { setHeard(null); backs.current(); return; } setHeard({ said: w, soon: '' }); setMode('sure'); };
+  const settle = async (): Promise<void> => { const e = ear.current; if (!e) return; ear.current = null; setLive(false); const w = (await e.stop()).trim(); level(0); if (!w) { setHeard(null); backs.current(); return; } setHeard({ said: w, soon: '' }); setMode('sure'); };
   const talkTo = (): void => {
     if (ear.current) return; if (!voice.gate(talkTo)) { setHold(null); return; } field.current?.blur(); setHeard({ said: '', soon: '' }); setMode('speak');
-    ear.current = listen({ onWords: setHeard, onLevel: level, onRest: () => { if (!now.current.hold) void now.current.settle(); }, onEnd: () => void now.current.settle(), onMiss: (why) => { quiet(); missed(why); setMode('type'); } });
+    ear.current = listen({ onWords: setHeard, onLevel: heardAt, onRest: () => { if (!now.current.hold) void now.current.settle(); }, onEnd: () => void now.current.settle(), onMiss: (why) => { quiet(); missed(why); setMode('type'); } });
   };
   /** The microphone in the field writes into the field, where the caret is. A press, a key or a silence ends it, and nothing goes until it is sent. */
   const dictate = (): void => {
-    if (ear.current) { quiet(); return; } if (!voice.gate(dictate)) return;
+    if (ear.current) { void written(); return; } if (ending.current || !voice.gate(dictate)) return;
     const i = field.current!, a = i.value.slice(0, i.selectionStart), b = i.value.slice(i.selectionEnd), gap = a && !/\s$/.test(a) ? ' ' : '';
-    setHears1(true); ear.current = listen({ onWords: (w) => { setText((a + gap + whole(w) + b).slice(0, MOST)); }, onLevel: level, onRest: quiet, onEnd: quiet, onMiss: (why) => { quiet(); missed(why); } });
+    let was = i.value; const put = (w: string): void => { if (field1.current !== was) return; was = field1.current = (a + gap + w + b).slice(0, MOST); setText(was); };
+    setHears1(true); writer.current = put; ear.current = listen({ onWords: (w) => put(whole(w)), onLevel: heardAt, onRest: () => void written(), onEnd: () => void written(), onMiss: (why) => { quiet(); missed(why); } });
   };
   /** Spoken for as long as a finger is down: let go, and it is said; let go over the ✕, and it is taken back. */
   const [hold, setHold] = useState<'goes' | 'back' | null>(held === undefined || !voice.ready() ? null : 'goes'), from = useRef(held ?? 0), now = useRef({ hold, settle }); now.current = { hold, settle };
@@ -135,10 +146,11 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const say = async (w: string): Promise<void> => {
     const t = w.trim(), gifts = mode === 'type' ? files : []; if ((!t && !second && !gifts.length) || sending.current) return;
     quiet(); sending.current = true; setGoing({ key: 'going', words: t || (second ? 'Put these two together' : gifts[0]!.url ? 'With a picture' : 'With a file'), files: gifts.map((g, n) => ({ n, name: g.file.name, ...(g.url ? { image: true as const } : {}), src: g.url ?? '' })), its: [] }); setOver(true); setMode('room');
-    const more = over && last && isOpen(last) && aim === app, ok = await (more ? onMore(last, t, gifts.map((g) => g.file)) : onSay(t, aim, second, gifts.map((g) => g.file))); sending.current = false; setGoing(null); setTurned(false);
+    const more = over && last && takesMore(last) && aim === app, ok = await (more ? onMore(last, t, gifts.map((g) => g.file)) : onSay(t, aim, second, gifts.map((g) => g.file))); sending.current = false; setGoing(null); setTurned(false);
     if (!ok) { setText(t); setOver(over); setMode('type'); return; }
     brought.delete(page); setSecond(null); drafts.delete(page); setText(''); if (gifts.length) setFiles([]);
   };
+  const says = useRef(say); says.current = say;
   useEffect(() => { if (mode !== 'sure') return; const t = window.setTimeout(() => void say(whole(heard!)), SURE_MS); return () => clearTimeout(t); }, [mode]);
   const rewrite = (): void => { setText(whole(heard!)); setHeard(null); setMode('type'); };
 
@@ -171,7 +183,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
   const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), shownAis = called ? called.ais : mates ?? ais;
   const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
-  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} style={style}
+  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />
     {voice.sheet}
@@ -205,7 +217,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     </div>)}
     {answers.map((w, i) => <button key={w} className="tk-answer tk-glass tap" type="button" data-of={answers.length} style={{ '--n': i } as CSSProperties} onClick={() => { void (state === 'ask' ? say(w) : say(last!.words)); }}><span>{w}</span></button>)}
     <div ref={bar} className="tk-bar tk-glass" data-short={answers.length ? '' : undefined}>
-      {mode === 'type' ? <form onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[at]!.name, called.rest); else void say(text); }} data-hear={hears1 ? '' : undefined}>
+      {mode === 'type' ? <form onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[at]!.name, called.rest); else if (ear.current || ending.current) void written().then((w) => says.current(w)); else void say(text); }} data-hear={hears1 ? '' : undefined}>
         {(files.length > 0 || second) && <div className="tk-tray">
           {second && <span className="tk-file" title={second.title} style={{ background: `${second.color} center / cover${second.cover ? ` url("${second.cover}")` : ''}` }}><button type="button" aria-label={`Take “${second.title}” off`} onMouseDown={keep} onClick={() => put(null)}><Close /></button></span>}
           {files.map((g, i) => <span key={i} className="tk-file" data-doc={g.url ? undefined : ''} style={g.url ? { backgroundImage: `url("${g.url}")` } : undefined}>{!g.url && <><Doc /><span>{g.file.name}</span></>}<button type="button" aria-label={`Take out ${g.file.name}`} onMouseDown={keep} onClick={() => { if (g.url) URL.revokeObjectURL(g.url); setFiles(files.filter((x) => x !== g)); }}><Close /></button></span>)}</div>}
@@ -218,7 +230,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
               const step = called ? { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key] : undefined;
               if (step) { e.preventDefault(); setAt((at + step + called!.ais.length) % called!.ais.length); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); }
             }}
-            onChange={(e) => { if (ear.current) quiet(); setAt(0); setRow(false); const next = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} />
+            onChange={(e) => { if (ear.current) quiet(); setAt(0); setRow(false); const next = field1.current = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} />
           {hears && <button className="tap" type="button" aria-label="Dictate" aria-pressed={hears1} onMouseDown={keep} onClick={dictate}>{hears1 ? <i className="tk-hears"><u /><u /><u /><u /></i> : <Mic size={24} />}</button>}
           <button className="tk-send tap" type="submit" aria-label="Send" onMouseDown={keep}><Up /></button>
         </div></form>
