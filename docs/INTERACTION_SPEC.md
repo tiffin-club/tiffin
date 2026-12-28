@@ -55,6 +55,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
 pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
 name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
+leaves the whole screen, out of the hands too. Over a game it is away only while the game is in the hands.
 
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
    `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in

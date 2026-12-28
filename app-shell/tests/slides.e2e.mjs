@@ -46,7 +46,7 @@ try {
   check(s.full && s.lie === (SWAP ? null : '1'), `Play takes the screen, a wide one lying on a phone ${JSON.stringify(s)}`); await b.waitForTimeout(3400); s = await is(); await ana.shot('full');
   check(!(await b.locator('.wings').count()) && !(await b.locator('.focus-pause').isVisible()) && !(await b.locator('.focus-hand').isVisible()), 'nothing of its cover is beside it, and over it only the way back, what it is and the AI');
   const on = await b.evaluate(() => ['.focus-exit', '.focus-more', '.focus-say'].map((e) => { const r = document.querySelector(e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width].map(Math.round); }));
-  check(SWAP ? on.every(([, , w]) => w === 28) : on.join(' ') === `${W - 36},38,48 ${W - 36},${H - 38},48 36,${H - 38},48`, `they stand beside it ${on.join(' ')}`);
+  check(SWAP ? on.map(([, , w]) => w).join() === '48,28,28' : on.join(' ') === `${W - 36},38,48 ${W - 36},${H - 38},48 36,${H - 38},48`, `they stand beside it ${on.join(' ')}`);
   const fit = SWAP ? Math.min(W, H * 16 / 9) : Math.min(W, H * 9 / 16); check(Math.abs((SWAP ? s.r[2] : s.r[3] * 9 / 16) - fit) <= 2, `alone it fills it ${s.r}`);
   if (SWAP) await b.mouse.click(W * .9, H / 2); else await drag(W / 2, H * .7, W / 2, H * .4); await b.waitForTimeout(600); s = await is(); check(s.said === '3 / 4' && s.full, `on to the next ${JSON.stringify(s)}`);
   await b.keyboard.press('ArrowLeft'); await b.waitForTimeout(800); check((await is()).said === '2 / 4', 'an arrow key goes back');
