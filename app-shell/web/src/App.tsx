@@ -1449,11 +1449,11 @@ export function App(): JSX.Element {
   // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
   useEffect(() => onWords((id) => nameAnew(page?.id === id ? page : undefined)), [page?.id]);
   /**
-   * More's Original language: every work as its maker wrote it, or in this device's tongue again. One that plays in it
+   * Original language, under a work's name (About.tsx, Beside.tsx) and in the menu (More.tsx): every work as its maker wrote it, or in this device's tongue again. One that plays in it
    * turns where it stands. Another comes in over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew.
    */
   const turnTongue = (p: PageInfo): void => {
-    setMore(false); setEarlier(null); setStood(null); laid.current = '';
+    setEarlier(null); setStood(null); laid.current = '';
     playAsWritten(!asWritten());
     if (!turner.current?.tongue()) turner.current?.fresh(p.id, versionOf(p) ?? 0);
     nameBy(namesNow()); nameAnew(p);
@@ -1776,7 +1776,7 @@ export function App(): JSX.Element {
         onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onBring={says && !withHermes && me?.person ? () => { setMore(false); askOver(null, undefined, false, true); } : undefined} onPast={!onGrid && !withHermes && asks && (asks.held || allOf(asks).length) ? () => { setMore(false); talkOf(); } : undefined} onLine={() => lineUnder(page)} onChapters={(focus || reeling && !framed) && hasChapters(many) ? () => { setMore(false); setSheetOf(true); } : undefined} onTurn={(focus || reeling && !framed) && faces.has(page.id) ? () => { setMore(false); if (focus) setFlip((f) => f + 1); else document.querySelector<HTMLIFrameElement>('.reel .leaf[data-rel="0"] .card-live')?.contentWindow?.postMessage({ tiffin: 'flip' }, '*'); } : undefined} handle={own && theLine && (focus || framedFocus) ? theLine.nodes.find((n) => n.page_id === page.id && n.version !== null && (standing === null ? n.current : n.version === standing))?.handle : undefined} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} rest={more === 'rest'} viaKey={page.id === sharedPage ? sharedKey : null} tells={tells} onTell={() => guestAsks('details', page)}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
-      written={!onGrid && on !== 'mine' && (asWritten() || page.tongue || turnedHere(page.id)) ? { on: asWritten(), onTap: () => turnTongue(page) } : undefined}
+      written={!onGrid && on !== 'mine' && (asWritten() || page.tongue || turnedHere(page.id)) ? { on: asWritten(), onTap: () => { setMore(false); turnTongue(page); } } : undefined}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
       onHide={on === 'mine' && tab === 'mine' && !(shows && inLounge) ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}

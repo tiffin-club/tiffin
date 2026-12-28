@@ -86,6 +86,11 @@ describe('a work that has words in the tongue of who asks', () => {
   it('has the row as soon as its words have come, on the work that plays', () => {
     expect(read('App.tsx')).toMatch(/useEffect\(\(\) => onWords\(\(id\) => nameAnew\(page\?\.id === id \? page : undefined\)\), \[page\?\.id\]\);/);
   });
+  it('turns the work under its own name, which stays open and is pressed there again; the menu is put away', () => {
+    const app = read('App.tsx'), row = (of: string): string => new RegExp(`<${of} [\\s\\S]*?written=\\{[^\\n]*?onTap: \\(\\) => (.*?) \\} : undefined\\}`).exec(app)![1]!;
+    expect([row('About'), row('More')]).toEqual(['turnTongue(page)', '{ setMore(false); turnTongue(page); }']);
+    expect(/const turnTongue = [\s\S]*?\n  \};/.exec(app)![0]).not.toMatch(/setMore/);
+  });
   it('keeps the row while it is on, so that it can be taken back from any work', () => {
     expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue \|\| turnedHere\(page\.id\)\) \? /);
   });
