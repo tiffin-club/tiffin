@@ -35,10 +35,10 @@ import { shownTerms, type OpenSource } from '../page/terms.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v14.html';
-export const APP_URI = 'ui://tiffin/page-app-v14.html';
+export const CARD_URI = 'ui://tiffin/page-v15.html';
+export const APP_URI = 'ui://tiffin/page-app-v15.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -47,7 +47,7 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  * last, its versions held as a hand, and the line to say the next change on. At rest it stands as its picture, held behind it once it has
  * drawn, and one with none plays on there quietly; Play gives it into the person's hands, beside the chat where the app has room for that
  * and in its place where it has not, there in all the height the app gives with the line alone under it, at once either way, and Back
- * stands on it wherever that is. While they watch, the agent is told which page and version it is, and a change to it comes up in the same
+ * stands on it wherever that is. Where no line stands under it nothing asked for lies on it as it plays: paused, Change or Spin-off does. While they watch, the agent is told which page and version it is, and a change to it comes up in the same
  * place: the new page loads over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back
  * to its own when they leave. It answers the bridge as the app does (Pages.tsx answer): load from what open_page gave, action through
  * page_action. It asks for no more height than the app gives, and gives way in steps (`fit`). It starts silent, with one button for its
@@ -88,10 +88,10 @@ html[data-mode=fullscreen]{--b:var(--bottom,0px)}
 #bar .what[data-has]{width:52px}#bar .what[data-has] svg{width:24px;height:24px}#bar .what[data-has=play] svg{width:22px;height:22px}
 #go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
 #back{left:calc(14px + var(--left,0px));top:calc(14px + var(--top,0px))}
-html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']) #go,html:not([data-fit='4']) #say,html[data-in] #say{display:none}
+html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
 html[data-over] #back{z-index:3;color:#fff;background:rgba(20,20,22,.56)}html[data-over]:not([data-mode=fullscreen]) #under{display:none}html[data-over] #stage>:is(#bar,#go,#say,.glass){display:none}
 #under{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-radius:0 0 24px 24px;background:var(--floor);padding:16px 0 14px}
-html[data-mode=fullscreen] #under{display:none}
+html[data-mode=fullscreen]:not([data-tell]) #under{display:none}
 #under>:not(.hand){margin:0 16px}
 .ch{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .name{min-width:0;font-size:16px;line-height:22px;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -156,8 +156,12 @@ html:is([data-fit='1'],[data-fit='2']) .pile{padding:0}html:is([data-fit='1'],[d
 html[data-fit='2'] #under{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0 12px}html[data-fit='2'] .ch{margin-right:0!important}html[data-fit='2'] #under>:not(.ch,.hand){grid-column:1/-1}html[data-fit='2'] #under>:is(.chg:not([data-asks]),.sets){display:none}html[data-fit='2'] .nums{display:none}
 html[data-fit='2'] .hand{order:1}html[data-fit='2'] #under>:is(.chg,.strip){order:2}html[data-fit='2'] #under>.tell{order:3}
 html[data-fit='3'] #under{padding:12px 0}html[data-fit='3'] #under>:not(.tell,.strip){display:none}html[data-fit='3'] #under>.tell{margin-top:0}
-html[data-fit='4']:not([data-tell]) #under{display:none}html[data-fit='4'] #under{position:absolute;z-index:3;inset:auto 0 0;padding:8px 0;border-radius:24px;background:var(--floor)}html[data-fit='4'] #under>:not(.tell,.strip){display:none}
-html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html[data-fit='4']:not([data-in]) #go{width:52px}html[data-fit='4']:not([data-in]) #go span,html[data-in] #go svg,html:not([data-fit='4']) #go svg{display:none}
+html[data-fit='4']:not([data-tell]) #under{display:none}html:is([data-fit='4'],[data-mode=fullscreen]) #under{position:absolute;z-index:3;inset:auto 0 0;padding:8px 0;border-radius:24px;background:var(--floor)}html:is([data-fit='4'],[data-mode=fullscreen]:not([data-word])) #under>:not(.tell,.strip){display:none}
+html[data-mode=fullscreen] #under{left:var(--left,0px);right:var(--right,0px);padding-bottom:calc(8px + var(--b));border-radius:24px 24px 0 0}html[data-mode=fullscreen][data-word] #under{padding-top:16px}html[data-mode=fullscreen] #under>:is(.ch,.hand){display:none}
+html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html:is([data-held],[data-fit='4']:not([data-in])) #go{width:52px}html:is([data-held],[data-fit='4']:not([data-in])) #go span,html:not([data-held]):is([data-in],:not([data-fit='4'])) #go svg{display:none}
+/* Paused where no line stands under the work, the word for the next change stands beside the way to tiffin. */
+html[data-held] #say{left:auto;right:calc(76px + var(--right,0px));bottom:calc(14px + var(--b,0px));padding:0 20px}
+#say .face{width:24px;height:24px}#say[data-word]::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#f0a63c}
 /* An app with no room beside the chat: the work, its name and the line. */
 html[data-inn] .chg:not([data-asks]),html[data-inn] .hand{display:none}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
@@ -174,13 +178,15 @@ ${HOST}  /**
    * message, the work has the height: under it stands the line alone, and what waits for their word.
    */
   function fit() {
-    if (mode === 'fullscreen') { root.removeAttribute('data-fit'); glass.draw(); return; }
+    var asks = function (yes) { root.toggleAttribute('data-held', yes && inside && paused && !over); };
+    if (mode === 'fullscreen') { root.removeAttribute('data-fit'); asks(true); glass.draw(); return; }
     var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : Math.min(w, 480), h = 1;
     if (id) for (var k = !plays ? 0 : line.hidden ? 4 : under.querySelector('.two,.way') ? 1 : 3, least = [240, 200, 200, 180, 0]; k < 5; k++) {
       root.setAttribute('data-fit', k); var u = k === 4 ? 0 : under.offsetHeight; h = pic + u;
       if (!room || h <= room) break;
       if (room - u >= least[k]) { h = room; break; }
     }
+    asks(root.getAttribute('data-fit') === '4');
     root.style.setProperty('--tall', h + 'px'); hold(); glass.draw();
     if (fixed || h === asked) return;
     if (ai() && ai().notifyIntrinsicHeight) ai().notifyIntrinsicHeight(h);
@@ -337,7 +343,10 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     // The line is there where a change can be said: on a page of theirs, or as a spin-off of one its maker lets them make.
     line.hidden = !f; if (!f) sayOut();
     var a = f && who(f), ask = own() ? 'Change something' : 'Spin it off';
-    sayB.textContent = own() ? 'Change' : 'Spin-off'; sayB.setAttribute('aria-label', ask); sayB.hidden = !f;
+    // The word on the work, where no line stands under it: with the face of the AI that has what they said, and marked where a change waits for theirs.
+    var has = held && !pend && (f.is === 'waiting' || f.is === 'taken') && f.has !== 'unsent' ? f.by : null;
+    part(sayB, [own(), has], function () { sayB.replaceChildren.apply(sayB, has ? [disc(has), dots1()] : [own() ? 'Change' : 'Spin-off']); });
+    sayB.setAttribute('aria-label', has ? ask + ', with ' + has.say + ' now' : ask); sayB.hidden = !f; sayB.toggleAttribute('data-word', Boolean(pend && !was)); root.toggleAttribute('data-word', Boolean(pend || kept || was));
     field.placeholder = a && !a.here ? ask + ' with ' + a.say : ask; field.setAttribute('aria-label', field.placeholder);
     // Its face and three dots stand where the words go for as long as it is at it; pressed, the line is theirs to write in.
     var works = f && !was && f.on && f.by ? f.by : null;
