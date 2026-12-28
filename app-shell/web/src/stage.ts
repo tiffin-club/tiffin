@@ -19,3 +19,6 @@ export function deviceInsets(): { top: number; right: number; bottom: number; le
   probe.remove();
   return insets;
 }
+
+/** How the work whose frame this is lies (App.tsx data-lie): 0 upright. */
+export const lieNow = (el: Element | null | undefined): -1 | 0 | 1 => { const v = el?.closest('.app')?.getAttribute('data-lie'); return v === '1' ? 1 : v === '-1' ? -1 : 0; };

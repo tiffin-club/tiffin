@@ -3,7 +3,8 @@ import { listen } from './listen.js';
 import { turnsPage } from './posture.js';
 import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
-import { deviceInsets } from './stage.js';
+import { deviceInsets, lieNow } from './stage.js';
+import { laidEdges } from './gestures.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
 import { comes, offersOf, onTake, playSrc, pressedNow, take, takenNow, tongueAsked, turnIn, versionOf, askPath } from './inplace.js';
@@ -448,7 +449,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const srcOf = (p: PageInfo): string => ((frames.current[p.id] && srcs.current[p.id]) || (srcs.current[p.id] = withAt(playSrc(p.id, p.key, now, versionOf(p)), p.id === 'weather' ? here : null)));
   // Read as it is told: what hears the pages' words was set before the box was measured.
   const box = useRef(safe); box.current = safe;
-  const tellSafe = (w: Window | null | undefined): void => { if (box.current) w?.postMessage({ tiffin: 'safe', ...box.current }, '*'); };
+  const tellSafe = (w: Window | null | undefined): void => { if (box.current) w?.postMessage({ tiffin: 'safe', ...laidEdges(box.current, lieNow(document.querySelector('.player-stage'))) }, '*'); };
   useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [now]);
   // The page in place, taken as Focus opens on it: drawn already, on stage, inside Focus, playing unless covered.
   useLayoutEffect(() => {

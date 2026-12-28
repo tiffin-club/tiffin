@@ -12,7 +12,7 @@ import type { Source } from './SourceSheet.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
-import { Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
+import { Upright, Wide, Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
 import { madeBy, type modelsOf } from './models.js';
@@ -166,9 +166,9 @@ export function useRemark(page: string, count: number, again: unknown): Remark |
   return remark;
 }
 /** Its two columns: who can open it or who made it, and what made it. */
-export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run }: { run?: RunOf; page: PageInfo; f: Known; open: Opens | null; onOpen: (what: Opens) => () => void; reach?: Reach; onMaker?: () => void; plays?: number; /** One version of it: who made it, and when. */ told?: { by: string | null; app: string | null; at: string | null } }): JSX.Element {
+export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run, lies }: { /** On its side or upright, where the screen stands upright. */ lies?: { on: boolean; onTap: () => void }; run?: RunOf; page: PageInfo; f: Known; open: Opens | null; onOpen: (what: Opens) => () => void; reach?: Reach; onMaker?: () => void; plays?: number; /** One version of it: who made it, and when. */ told?: { by: string | null; app: string | null; at: string | null } }): JSX.Element {
   const { made, also, built, reached } = f, n = f.details?.views ?? plays;
-  const its = <><Paid by={page.paid} />{run && <button className="beside-line beside-nth" type="button" aria-expanded={open === 'run'} aria-label={`${run.at + 1} of ${run.works.length} in ${run.name}`} onClick={onOpen('run')}><Layers /><b>{run.at + 1} / {run.works.length}</b><Chev /></button>}</>;
+  const its = <><Paid by={page.paid} />{lies && <button className="beside-line" type="button" onClick={lies.onTap}>{lies.on ? <Upright /> : <Wide />}<b>{lies.on ? 'Portrait' : 'Landscape'}</b></button>}{run && <button className="beside-line beside-nth" type="button" aria-expanded={open === 'run'} aria-label={`${run.at + 1} of ${run.works.length} in ${run.name}`} onClick={onOpen('run')}><Layers /><b>{run.at + 1} / {run.works.length}</b><Chev /></button>}</>;
   return <div className="beside-meta">
     {told ? <span className="beside-col">{told.app && <span><Ai app={told.app} /><b>{told.by}</b></span>}<span className="beside-day">{told.at}</span>{its}</span>
       : reach ? <span className="beside-col"><button className="beside-line" type="button" aria-expanded={open === 'reach'} aria-label={`Who can open it: ${REACH[reached]}`} onClick={onOpen('reach')}>{reach.goes ? <Going at={reach.goes} size={18} /> : <ReachMark at={reach.at} />}<b>{REACH[reach.at]}</b><Chev /></button>{n !== undefined && <span><LeadPlay /><b>{num(n)}</b> {n === 1 ? 'play' : 'plays'}</span>}{its}</span>
