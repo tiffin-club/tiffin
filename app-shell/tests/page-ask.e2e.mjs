@@ -109,7 +109,7 @@ try {
   await press(ana, 'Send');
   await gone(ana, 'the sheet gone after Send');
   await until(() => posts.length === 1, 'one POST of A');
-  check(eq(posts[0], { words: A, to: 'Claude', proposed: true }), 'it carries the words, the AI on the sheet, and that the work proposed them: ' + JSON.stringify(posts[0]));
+  check(eq({ words: posts[0].words, to: posts[0].to, proposed: posts[0].proposed }, { words: A, to: 'Claude', proposed: true }) && typeof posts[0].ticket === 'string' && posts[0].ticket.length > 20, 'it carries the words, the AI on the sheet, that the work proposed them, and the ticket the page was served with: ' + JSON.stringify(posts[0]));
   const sentA = /sent A (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(f); return /sent A ak_/.test(t) ? t : null; }, 'the page sees tiffin.ask resolve'));
   const mineA = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
   check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].proposed === true && mineA[0].for === 'Claude', 'it waits in Ana’s own queue, for that AI, as the work’s words');

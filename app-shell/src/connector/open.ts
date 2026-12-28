@@ -83,7 +83,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes, [{find, put, file}]
 - set_page_data({id, data}): new data, same link
-- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args run on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
+- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
 - get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made in this conversation
 - get_model_guide({model}) -> find_capabilities kind guide: concept, Viral Pacing & Retention Rules, free TTS/CC0 BGM, Brand Kit + remix_policy, recipes, Liquid Glass tokens
 - brand: find_capabilities({about, kind: "brand"}) -> BRAND_KIT_SCHEMA, REMIX_POLICY_SCHEMA, example; publish_page({... brand_kit}) judges it
@@ -114,7 +114,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO close button (✕ at top right)
 - NO page dots, page count, Back/Next arrows, swipe or tap hints
 - NO .tk-glass behind a control
-- NO outro (no thanks, no summary, no goodbye, no fade out): end on the Payoff and cut at once; loop at 0 s (last frame = first frame) or a 0-second hook into the next variation
+- NO outro (no thanks, no summary, no goodbye): end on the Payoff and cut at once; loop at 0 s or hook into the next variation
 - NO sound-on button, NO tap-to-start or mute screen: sound is ON from the first tap; one tap turns it off
 - NO desktop-only: no hover, keyboard or wide-window dependency; no device or user-agent branch; feature-detect and keep a 390x844 touch path
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open

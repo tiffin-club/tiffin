@@ -40,6 +40,7 @@ import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
+import { askTicket } from '../ask/ticket.js';
 import { withCanvas } from '../play/canvas.js';
 import { withFonts } from '../play/fonts.js';
 import { withGoogleHome, withPresets } from '../play/googlefonts.js';
@@ -1173,7 +1174,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string; VAULT_SECRET?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([was ?? nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
@@ -1182,7 +1183,9 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const data = withKit(viewer ? freshFor(kept, known ? known.seen : await seenOf(env.DB, id, viewer)) : kept, kit);
   const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
+  // The work's ticket for an ask it proposes with tiffin.ask() (src/ask/ticket.ts), signed for this page and viewer.
+  const ticket = await askTicket(env, id, viewer);
+  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), data };
 }
 
 /**
@@ -1532,7 +1535,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
     const [shown, given] = await Promise.all([
-      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
+      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
       was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
     ]);

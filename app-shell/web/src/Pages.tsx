@@ -44,7 +44,7 @@ export const keepsHolding = (now: number, moved: number): boolean => now - moved
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
+export type Said = { tiffin: string; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string; /** The bridge's own name for this document (the bridge's 'bridge'), and the work's one-time ticket for an ask it proposed (the bridge's 'ask'). */ nonce?: unknown; ticket?: unknown };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -53,10 +53,10 @@ const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'P
 export const ASK_WAIT = 3000;
 
 /** A page in Focus proposed words with tiffin.ask(): what it wants said, and which call to answer. The app shows them (PageAsk.tsx); one tap there posts or cancels. */
-export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; /** None for one that comes back after signing in: the page that asked went with it. */ to: Window | null }
+export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; /** None for one that comes back after signing in: the page that asked went with it. */ to: Window | null; /** The work's ticket for an ask it proposed (src/ask/ticket.ts), from the page it was served as. */ ticket?: string }
 
 /** Answers a page's ask without asking tiffin: OFF_STAGE (not on the stage), LEFT (taken off while it asked). The bridge then never waits out its 8 s. */
-export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT'): void {
+export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT' | 'NO_GESTURE'): void {
   try { to.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error } }, '*'); } catch { /* the frame is gone */ }
 }
 
@@ -214,6 +214,9 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // The key of the link each page was opened by, for what the app asks tiffin on its behalf (askPath).
   const keys = useRef<Record<string, string | undefined>>({});
   keys.current = Object.fromEntries(pages.map((p) => [p.id, p.key]));
+  // The name the bridge of each page's document gave itself as it loaded (src/play/bridge.client.js): an ask is taken only
+  // with it, never one the page posted itself. Empty where the frame was made anew, until its bridge says it.
+  const bridgeAsk = useRef(new Map<string, string>());
   // Focus goes on with the page in place (inplace.ts, owner 12-21): opening on a Lounge card's page that has played, Focus takes
   // that same frame as it stands, instead of loading the page again from its start. It stays where it is in the Lounge, laid
   // over this stage (styles.css `[data-focus]`), is answered and told the stage as a frame of this stage is, and is given back,
@@ -323,7 +326,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
+  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); bridgeAsk.current.delete(current.id); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -435,7 +438,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const id = current?.id;
     if (!focus || !id || takenNow() === id || frames.current[id]) return;
     const el = offeredFor(id); if (!el) return;
-    frames.current[id] = el; take(id, el); drewIn(id, el); if (el.hasAttribute('data-drawn')) stoodIn(id, el);
+    frames.current[id] = el; take(id, el); drewIn(id, el); bridgeAsk.current.delete(id); if (el.hasAttribute('data-drawn')) stoodIn(id, el);
     const w = el.contentWindow;
     // Let go before it is told it is inside: a page the card held resumes only while it is not inside (the bridge's hold).
     tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
@@ -461,7 +464,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const id = takenNow(); if (!id) return;
     const el = frames.current[id];
     // Out of Focus it is a card's page again, and hears so: held it stops, and its guard over the press that leads in is set anew.
-    if (el) { freeKeys(el); el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
+    if (el) { freeKeys(el); el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; bridgeAsk.current.delete(id); for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
     takenLook.current = null; take(null);
   };
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
@@ -646,10 +649,17 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         const f = Object.hasOwn(frames.current, m.page) ? frames.current[m.page] : undefined;
         // The version before, taken out by the app as the new one came in, says it left too: nothing is put back for it.
         if (f && e.source !== f.contentWindow && Date.now() - (letGo.current[m.page] ?? 0) < LET_GO_MS) return;
-        if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) f.src = srcs.current[m.page]!;
+        if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) { bridgeAsk.current.delete(m.page); f.src = srcs.current[m.page]!; }
         return;
       }
       if (!m || typeof m.tiffin !== 'string' || !e.source || !Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;
+      // The bridge of a page's document names itself as it loads (src/play/bridge.client.js): kept, the first name only, for
+      // the frame that sent it. An ask from the page's own script carries no such name and opens no sheet (below).
+      if (m.tiffin === 'bridge') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (id && typeof m.nonce === 'string' && /^[0-9a-f]{32}$/.test(m.nonce) && !bridgeAsk.current.has(id)) bridgeAsk.current.set(id, m.nonce);
+        return;
+      }
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
@@ -706,7 +716,11 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (!id) return;
         // tiffin.ask() is not posted from the page's message: the app shows the exact words, and the person's one tap sends them.
-        if (m.op === 'ask' && e.source === win()) { pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window }); return; }
+        if (m.op === 'ask' && e.source === win()) {
+          // The bridge's own ask, and no other: a message the page posted itself carries no name, or another, and is refused.
+          if (typeof m.nonce !== 'string' || m.nonce !== bridgeAsk.current.get(id)) { refuse(m, e.source as Window, 'NO_GESTURE'); return; }
+          pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window, ...(typeof m.ticket === 'string' ? { ticket: m.ticket } : {}) }); return;
+        }
         if (e.source === win()) void answer(id, m, e.source as Window, keys.current[id]);
         else if (id === pairRef.current) { const q = { m, to: e.source as Window, t: window.setTimeout(() => { asks.current.get(id)?.delete(q); refuse(m, q.to, 'OFF_STAGE'); }, ASK_WAIT) }; asks.current.set(id, (asks.current.get(id) ?? new Set()).add(q)); }
         else refuse(m, e.source as Window, 'OFF_STAGE');
@@ -798,7 +812,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
         {swap?.id === p.id && swap.was && <iframe key={swap.was.n} src={swap.was.src} title="" sandbox="allow-scripts allow-pointer-lock" tabIndex={-1} aria-hidden="true" style={{ ...look, pointerEvents: 'none' }} />}
-        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
+        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) { frames.current[p.id] = el; bridgeAsk.current.delete(p.id); } else { delete frames.current[p.id]; bridgeAsk.current.delete(p.id); window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { movedRef.current?.(p.id, false); tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}

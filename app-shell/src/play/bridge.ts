@@ -44,10 +44,14 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      and 'tiffindata' {data, set, at}.
  *   'credential'       someone typed into a field for a password, a one-time code or a card. The bridge let none of it in and the
  *                      page heard none of it (bridge.client.js, Credentials; tests/bridge-credential.test.ts); said once, never what was typed.
+ *   'bridge', nonce    the bridge of this document as it loads (and once more as the page comes on stage): a random name made
+ *                      in its closure before any line of the page runs. An ask is taken from the bridge alone: one whose nonce is
+ *                      not this frame's (a message the page posted itself) is refused NO_GESTURE and opens no sheet (web/src/Pages.tsx).
  *   'ask', op:'ask'    the page called tiffin.ask(words, {label}): a tap in the page proposes 1 to 300 characters for the person to
  *                      send to their own connected AI. The page only proposes: the app shows the exact words on a sheet
  *                      (web/src/PageAsk.tsx, web/src/pageask.ts), and one tap (Send) posts /api/pages/{id}/asks as the viewer, marked as
  *                      the page's own proposal (src/ask/proposed.ts);
+ *                      with the work's ticket for it, put in the page as it was served (src/ask/ticket.ts), where it proposes.
  *                      nothing is posted by the page's own message. One prompt at a time, a cooldown, a dedupe of the same words and a
  *                      per-minute ceiling; an ask belongs to the viewer (`person_id`) and reaches only the viewer's own connected apps,
  *                      never the page maker's. Answered {tiffin:'answer', n, ok, body:{ask} | {error}}, and before it {held:true} as the sheet
@@ -110,9 +114,9 @@ export function atHead(html: string, tags: string): string {
   return tags + html;
 }
 
-/** The store and the bridge, as every page tiffin plays gets them. */
-export function withBridge(html: string): string {
-  return atHead(html, STORE + BRIDGE);
+/** The store and the bridge, as every page tiffin plays gets them. `ticket`: the work's ticket for an ask it proposes (src/ask/ticket.ts), read by the bridge before any line of the page runs. */
+export function withBridge(html: string, ticket: string | null = null): string {
+  return atHead(html, STORE + (ticket ? `<script>window.__tiffinAskTicket=${JSON.stringify(ticket)}</script>` : '') + BRIDGE);
 }
 
 /** The store alone: what a page keeps where its sandbox denies it, and nothing of the app. */
