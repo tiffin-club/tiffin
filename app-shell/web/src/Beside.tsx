@@ -35,19 +35,19 @@ interface Parted { f: number; a: number; run: number }
 interface Card { key: string; picture?: string; color?: string }
 const back = (c: Card | undefined): CSSProperties => ({ ...(c?.color ? { backgroundColor: c.color } : {}), ...(c?.picture ? { backgroundImage: `url("${c.picture}")` } : {}) });
 
-function Row({ hand, cards, name, on, up, dim, tells, onPoint, onPress }: { hand: Hand; cards: readonly Card[]; name: string; /** The one that stands out, and whether it is lifted. */ on: number; up: boolean; dim?: (i: number) => boolean; tells: string; onPoint: (i: number | null) => void; onPress: (i: number) => void }): JSX.Element {
-  const down = useRef<{ x: number; far: boolean } | null>(null);
+function Row({ hand, cards, name, on, up: lifted, dim, tells, onPoint, onPress }: { hand: Hand; cards: readonly Card[]; name: string; /** The one that stands out, and whether it is lifted. */ on: number; up: boolean; dim?: (i: number) => boolean; tells: string; onPoint: (i: number | null) => void; onPress: (i: number) => void }): JSX.Element {
+  const down = useRef<{ x: number; far: boolean } | null>(null), up = useRef<number | null>(null);
   const row = useRef<HTMLDivElement>(null), over = useRef<Parted>({ f: on, a: 0, run: 0 }), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The hand is gone through as cards are, and keeps up with what points at it; where it stands is not React's.
   useLayoutEffect(() => {
     const e = row.current, o = over.current; if (!e) return;
     const lay = (): void => { for (const c of e.querySelectorAll<HTMLElement>('i')) { const t = c.dataset.i === undefined ? { x: hand.p * o.f, y: -8 * o.a, z: 2 * hand.n } : partedAt(hand, Number(c.dataset.i), o.f, still ? 0 : o.a); c.style.transform = t.x || t.y ? `translate(${t.x}px, ${t.y}px)` : ''; c.style.zIndex = String(t.z); } };
-    const to = on < 0 ? o.f : on, open = up ? 1 : 0; cancelAnimationFrame(o.run);
+    const to = on < 0 ? o.f : on, open = lifted ? 1 : 0; cancelAnimationFrame(o.run);
     if (o.f < 0 || still || (!open && !o.a)) { o.f = to; o.a = open; lay(); return; }
     let was = performance.now();
     const step = (now: number): void => { const q = 1 - Math.exp(-Math.min(50, Math.max(0, now - was)) / 55); was = now; o.f += (to - o.f) * q; o.a += (open - o.a) * q; const done = Math.abs(to - o.f) * hand.p < .2 && Math.abs(open - o.a) < .01; if (done) { o.f = to; o.a = open; } lay(); if (!done) o.run = requestAnimationFrame(step); };
     o.run = requestAnimationFrame(step); return () => cancelAnimationFrame(o.run);
-  }, [hand.n, hand.p, hand.w, on, up && on >= 0, still]);
+  }, [hand.n, hand.p, hand.w, on, lifted && on >= 0, still]);
   const at = (e: PointerEvent<HTMLElement>): number => underOf(hand, e.clientX - e.currentTarget.getBoundingClientRect().left);
   const key = (e: KeyboardEvent): void => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onPress(Math.max(0, on)); return; }
@@ -60,7 +60,9 @@ function Row({ hand, cards, name, on, up, dim, tells, onPoint, onPress }: { hand
     onPointerDown={(e) => { if (e.button) return; down.current = { x: e.clientX, far: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* gone already */ } onPoint(at(e)); }}
     onPointerMove={(e) => { const d = down.current; if (d && e.pointerType !== 'mouse' && Math.abs(e.clientX - d.x) > 10) d.far = true; if (d || e.pointerType === 'mouse') onPoint(at(e)); }}
     onPointerLeave={() => { if (!down.current) onPoint(null); }} onPointerCancel={() => { down.current = null; onPoint(null); }}
-    onPointerUp={(e) => { const d = down.current; down.current = null; if (d && !d.far) onPress(at(e)); else if (d) onPoint(null); }}
+    onPointerUp={(e) => { const d = down.current; down.current = null; if (d && !d.far) up.current = at(e); else if (d) onPoint(null); }}
+    // Pressed by the click and not by the lift: what it opens may lie under the finger, and the click would press that.
+    onClick={() => { const i = up.current; up.current = null; if (i !== null) onPress(i); }}
     onBlur={() => onPoint(null)}>
     {hand.cards.map((i) => <i key={i} data-i={i} data-dim={dim?.(i) ? '' : undefined} style={{ left: hand.p * i, ...back(cards[i]) }} />)}
     {on >= 0 && <i className="kin-up" style={back(cards[on])} />}
