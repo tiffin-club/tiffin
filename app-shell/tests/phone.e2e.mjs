@@ -94,11 +94,11 @@ try {
     await f.evaluate(() => navigator.wakeLock.request('screen')); await p.app.waitForTimeout(200); await is(1, 'asked for again');
     // 4. Restart is a new document: one lock, its own.
     if (way === 'link') {
-      await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Restart' }).click();
+      await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-again').click();
       await p.app.waitForTimeout(1800); await is(1, 'after a restart');
     }
     // 5. Left, none.
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click();
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click();
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
@@ -191,7 +191,7 @@ try {
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is('', 'under the pause menu');
     await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(900); await is('audio,video', 'after the pause'); if (await moves() !== '640 moves') fail('the page\'s own stream did not go on after the pause');
     await p.press(p.app, '.phone-lit button[aria-label="Stop camera"]'); await is('audio', 'after a tap on the camera\'s mark'); if (await f.evaluate(() => window.__track.readyState) !== 'ended') fail('the page was not told its camera was taken back');
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click(); await p.app.waitForTimeout(600); await is('', 'after leaving');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click(); await p.app.waitForTimeout(600); await is('', 'after leaving');
     await p.ctx.close();
   };
   // Each on a phone of its own, three at a time.

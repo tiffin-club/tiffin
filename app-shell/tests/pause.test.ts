@@ -95,9 +95,9 @@ describe('the menu holds the work, in Focus too', () => {
 });
 
 describe('the menu', () => {
-  const html = renderToStaticMarkup(createElement(Pause, { title: 'Steer the line', onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
-  it('is a game\'s: a word a row, the first one chosen', () => {
-    expect([...html.matchAll(/<button[^>]*>(?:<i[^>]*><\/i>)?([^<]*)/g)].map((m) => m[1])).toEqual(['Resume', 'Restart', 'Leave']);
+  const html = renderToStaticMarkup(createElement(Pause, { onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
+  it('is a game\'s: a button each, the first one chosen', () => {
+    expect([...html.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1])).toEqual(['Play', 'From the start', 'Back']);
     expect(html.match(/data-at/g)).toHaveLength(1);
     expect(html).toContain('role="dialog"');
   });

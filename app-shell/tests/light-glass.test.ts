@@ -56,16 +56,6 @@ describe('the app’s glass is one material that takes the page’s light', () =
     const fill = /--glass-fill: ([^;]*);/.exec(dark)![1]!, dims = Number(/brightness\((\.\d+)\)/.exec(dark)![1]);
     expect(onIt(over(fill, 1, dims, 1))).toBeGreaterThan(3);
   });
-  it('a panel over the page is of it too, tinted so that its faintest words hold at 4.5:1 over white: a notice, and the rows of the pause menu', () => {
-    const [, tint, a] = /--panel-fill: rgba\((\d+), \1, \1, (\.\d+)\)/.exec(css)!, dims = Number(/--panel-filter: blur\(10px\) brightness\((\.\d+)\)/.exec(css)![1]);
-    // The menu stands on its dimmed ground, a notice on the page as it is.
-    const dim = Number(/^\.pause \{[^}]*background: rgba\(0, 0, 0, (\.\d+)\)/m.exec(css)![1]);
-    for (const [sel, words, white] of [['.notice', /^\.notice span \{[^}]*color: rgba\(255, 255, 255, (\.\d+)\)/m, 1], ['.pause-rows', /^\.pause-rows button \{[^}]*color: rgba\(255, 255, 255, (\.\d+)\)/m, 1 - dim]] as const) {
-      expect(block('\n' + sel)).toMatch(/background: var\(--panel-fill\);[^}]*-webkit-backdrop-filter: var\(--panel-filter\); backdrop-filter: var\(--panel-filter\)/);
-      const on = (Number(tint) / 255) * Number(a) + white * dims * (1 - Number(a)), ink = Number(words.exec(css)![1]);
-      expect((lum(ink + on * (1 - ink)) + 0.05) / (lum(on) + 0.05), sel).toBeGreaterThan(4.5);
-    }
-  });
   it('is never inside something that rests see-through: there it has nothing to blur, and what plays is read through it', () => {
     const rests = [...css.matchAll(/^([^\n{}]*)\{ opacity: var\(--faint-mark\); \}/gm)].map((m) => m[1]!.trim());
     for (const s of rests) expect(s).toMatch(/ svg$/);

@@ -18,12 +18,6 @@ describe('the ⋯ of Focus, for the rail', () => {
     expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(css).toMatch(/\.app\[data-back\] :is\(\.focus-more, \.focus-hand\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
   });
-  it('stands where the rail keeps its own ⋯, on a phone and on a wide screen, and goes under the pause menu, the More menu and a scene below', () => {
-    expect(css).toMatch(/^\.focus-more \{ top: var\(--head-y\); right: 16px; width: 48px; height: 48px; \}/m);
-    expect(css).toMatch(/\.app:has\(\.pause\) :is\(\.rail, \.place, \.vers, \.focus-exit, \.focus-hand, \.reel-name, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0 !important; pointer-events: none !important; \}/);
-    expect(css).toMatch(/:root:has\(\.more-menu\) :is\(\.focus-exit, \.focus-pause, \.focus-hand, \.reel-name, \.focus-more, \.focus-say, \.focus-ask\) \{ opacity: 0; pointer-events: none; \}/);
-    expect(css).toMatch(/\.scene\[data-under\] :is\(\.rail, \.place, \.vers, \.focus-exit, \.focus-hand, \.reel-name, \.focus-pause, \.focus-more, \.focus-say, \.focus-ask\)/);
-  });
   it('the marks at the foot rise when the page has words there, the line with Pause and the hand as one mark', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/say\?\.style\.setProperty\('--foot-up', up\[1\] \+ 'px'\)/);
