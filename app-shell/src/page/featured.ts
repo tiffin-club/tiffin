@@ -13,6 +13,14 @@ import type { Provenance } from './terms.js';
 export const isFeatured = async (db: D1Database, person: string): Promise<boolean> =>
   (await db.prepare('SELECT featured FROM people WHERE id = ?').bind(person).first<{ featured: number }>().catch(() => null))?.featured === 1;
 
+/** What tiffin's operator tells this Featured account's agents (people.agent_note), as a last line of what they read; '' where there is none, and for any other account. */
+export const NOTE_MAX = 2000;
+export const noteOf = async (db: D1Database, person: string): Promise<string> => {
+  const p = await db.prepare('SELECT featured, agent_note FROM people WHERE id = ?').bind(person).first<{ featured: number; agent_note: string | null }>().catch(() => null);
+  const said = p?.featured === 1 ? p.agent_note?.trim() : '';
+  return said ? `\nFrom tiffin, for this account: ${said.slice(0, NOTE_MAX)}` : '';
+};
+
 /** Whether an upload says who paid: a name, or that nobody did. A line on anything else (terms.ts disclosure) does not say it. */
 export const saysWhoPaid = (p: Provenance | null | undefined): boolean => Boolean(p?.sponsor || p?.unpaid);
 /** What a work says once more is said of it: a line not said again stays, and a sponsor and unpaid each take the other's place. Null takes all of it off. */

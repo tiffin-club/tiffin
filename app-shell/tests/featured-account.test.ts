@@ -240,6 +240,36 @@ describe('what a Featured account\'s agent reads', () => {
   });
 });
 
+describe('what the operator tells one account', () => {
+  const NOTE = 'Your contact at tiffin is away until Monday.';
+  const tell = (w: Awaited<ReturnType<typeof world>>, person: string, note: string | null): void => { w.raw.prepare('UPDATE people SET agent_note = ? WHERE id = ?').run(note, person); };
+  it('is the last line a Featured account\'s agent reads as it connects, and is read again with its tiffins', async () => {
+    const w = await world(), before = String((await w.ask('star', 'initialize')).instructions);
+    tell(w, 'star', NOTE);
+    expect(String((await w.ask('star', 'initialize')).instructions)).toBe(`${before}\nFrom tiffin, for this account: ${NOTE}`);
+    expect((await w.call('star', 'my_tiffins', {})).text).toContain(`No tiffins yet. publish_page with a subject starts one.\nFrom tiffin, for this account: ${NOTE}`);
+    await w.call('star', 'publish_page', { ...WORK, html: PLAIN });
+    expect((await w.call('star', 'my_tiffins', {})).text.endsWith(`From tiffin, for this account: ${NOTE}`)).toBe(true);
+    tell(w, 'star', 'x'.repeat(9000));
+    expect(String((await w.ask('star', 'initialize')).instructions).length).toBeLessThan(before.length + 2100);
+  });
+  it('with none, or with spaces alone, nothing is added', async () => {
+    const w = await world(), before = await w.ask('star', 'initialize');
+    tell(w, 'star', '  ');
+    expect(await w.ask('star', 'initialize')).toEqual(before);
+    expect((await w.call('star', 'my_tiffins', {})).text).not.toContain('From tiffin');
+  });
+  it('an ordinary account never reads one, even where its row holds one, and nobody reads another\'s', async () => {
+    const w = await world(), before = [await w.ask('ana', 'initialize'), await w.ask('ana', 'tools/list'), await w.call('ana', 'my_tiffins', {})];
+    tell(w, 'ana', NOTE); tell(w, 'star', NOTE);
+    expect([await w.ask('ana', 'initialize'), await w.ask('ana', 'tools/list'), await w.call('ana', 'my_tiffins', {})]).toEqual(before);
+  });
+  it('no code of the app writes one', () => {
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${d}/${f.name}`) : f.name.endsWith('.ts') ? [`${d}/${f.name}`] : []));
+    expect(files(new URL('../src', import.meta.url).pathname).filter((f) => /agent_note\s*=|people\s*\([^)]*\bagent_note\b/i.test(readFileSync(f, 'utf8')))).toEqual([]);
+  });
+});
+
 describe('who is Featured', () => {
   it('nothing an agent sends makes an account Featured', async () => {
     const w = await world(eyes({ p2: SHOT, front: [WALL] }));

@@ -350,7 +350,7 @@ An account whose works arrive finished, so what its connected agents upload goes
 `people.featured`). Its agent reads only that and the conditions of the files (src/connector/featured.ts). What is safe and what
 plays is refused as for everyone; nothing is said of the craft, but for one line where something is cut, soft or still under a
 drag. Every work says who paid for it: a sponsor, or that nobody did. Only the owner makes an account one: no screen, tool or
-argument does. The mark says nothing of its works' place in the Lounge, and a spin-off of one by anyone else is held as theirs.
+argument does. What tiffin's operator has to tell one such account is said to its agents alone (`people.agent_note`). The mark says nothing of its works' place in the Lounge, and a spin-off of one by anyone else is held as theirs.
 _Avoid_: partner, premium account, verified, whitelist
 
 **Keeper**:
