@@ -1,11 +1,9 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/ring-dark.webp">
-    <img alt="A folding fan, a clock, a parasol, a moon jar, a lamp and an armillary sphere, standing in a ring" src="brand/ring-light.webp" width="820">
+    <source media="(prefers-color-scheme: dark)" srcset="brand/tiffin-logo-wordmark-dark.png">
+    <img alt="tiffin" src="brand/tiffin-logo-wordmark-light.png" width="200">
   </picture>
 </p>
-
-<h1 align="center">tiffin</h1>
 
 <p align="center"><strong>A social feed you can touch.</strong><br>
 Your AI makes it. One link plays it. Anyone can spin it off — and tap straight back to their own AI.</p>
