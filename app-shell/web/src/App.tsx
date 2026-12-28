@@ -189,6 +189,10 @@ export function App(): JSX.Element {
   const [sheetOf, setSheetOf] = useState(false);
   /** The works whose line lies under the one on stage as it stands back (LineStrip.tsx): the one it was opened over, and each gone to along it. */
   const [lining, setLining] = useState<readonly string[]>([]);
+  /** The versions on stage were opened from a hand of cards in Mine: putting them away goes back there. */
+  const lineFromMine = useRef(false);
+  /** A work opened from a maker's page stands over it. */
+  const [makerUnder, setMakerUnder] = useState(false);
   /** The earlier version of the work on stage that they stand on; null, the work as it is. */
   const [stood, setStood] = useState<{ page: string; version: number } | null>(null), lineHand = useRef<LineHand>(null);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
@@ -959,7 +963,9 @@ export function App(): JSX.Element {
   /** The version on stage as it was asked for: a work gone to along the line is brought to it once it is up. */
   const laid = useRef('');
   /** The line is put away, and the work is as it is. */
-  const lineAway = (): void => { setLining([]); if (standing === null) return; setStood(null); laid.current = ''; turner.current?.fresh(page!.id, Date.now()); }, foldNow = useRef<(() => void) | null>(null);
+  useEffect(() => { if (makerUnder && reel === null && !focused) setMakerUnder(false); }, [makerUnder, reel, focused]);
+  useEffect(() => { if (!maker) setMakerUnder(false); }, [maker]);
+  const lineAway = (): void => { setLining([]); if (lineFromMine.current) { lineFromMine.current = false; setFocused(null); return; } if (standing === null) return; setStood(null); laid.current = ''; turner.current?.fresh(page!.id, Date.now()); }, foldNow = useRef<(() => void) | null>(null);
   const lineStep = (n: LineNode, step: 1 | -1): void => {
     // Their own page as everyone has it is an earlier one to them, while a change of it waits for their word.
     const was = n.version === null || (n.current && !(unkept && n.page_id === page?.id)) ? null : n.version;
@@ -972,7 +978,7 @@ export function App(): JSX.Element {
     if (!page || standing === null || up !== page.id || laid.current === `${page.id}@${standing}`) return;
     laid.current = `${page.id}@${standing}`; turner.current?.fresh(page.id, Date.now(), undefined, standing);
   }, [standing, up, page?.id]);
-  useEffect(() => { if (!focus) { setLining([]); setStood(null); laid.current = ''; } }, [focus]);
+  useEffect(() => { if (!focus) { lineFromMine.current = false; setLining([]); setStood(null); laid.current = ''; } }, [focus]);
   /** An earlier version is the page again, as a version of its own: what it takes over from stays in the line. */
   const bringVersion = (n: LineNode): void => { void api.restore(n.page_id, n.version!).then((r) => {
     if (!r) { notify({ title: 'That did not go through' }); return; }
@@ -1124,7 +1130,7 @@ export function App(): JSX.Element {
   const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
-  const sheet = useRef(false); sheet.current = paused || more || said || Boolean(maker || likeFor || phone.ask || saying || pageAsk) || noneIn || sheetOf;
+  const sheet = useRef(false); sheet.current = paused || more || said || Boolean((maker && !makerUnder) || likeFor || phone.ask || saying || pageAsk) || noneIn || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -1432,7 +1438,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} onLine={(p) => lineUnder(p, 'mine')} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => setFocused({ line: chapters, id, mine })} onLine={(p) => { lineFromMine.current = true; lineUnder(p, 'mine'); }} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1454,8 +1460,12 @@ export function App(): JSX.Element {
         const key = which === 'all' ? endlessMags.find((m) => workOf(m).id === id)?.key : undefined;
         if (key) { setTab('lounge'); setViewing(true); reelAt(key); } else setFocused({ line: which === 'all' ? lounge : mine.filter((p) => (which === 'saved' ? p.kept : !p.kept)), id });
       }} />}
-    {maker && <Maker page={maker} known={lounge} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} onClose={() => setMaker(null)} onOpen={(line, id) => { setMaker(null); setFocused({ line, id }); }} />}
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+    {maker && <Maker page={maker} known={lounge} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} hidden={makerUnder} onClose={() => setMaker(null)} onOpen={(line, id) => {
+        const key = endlessMags.find((m) => workOf(m).id === id)?.key;
+        setMakerUnder(true);
+        if (key) { setTab('lounge'); setViewing(true); reelAt(key); } else setFocused({ line, id });
+      }} />}
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && reelPage && <WorkView page={reelPage} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk} onBack={leaveReel} onMore={() => setMore(true)} onPlay={playView} onMaker={reelPage.maker ? () => setMaker(reelPage.id) : undefined}
         onShare={reelPage.journal || lent ? undefined : () => void share()} shared={shared === reelPage.id} />}

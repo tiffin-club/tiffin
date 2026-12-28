@@ -1815,6 +1815,10 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
   .slot[data-lead] > .card, .pages .wait { background-size: 0 0; overflow: hidden; }
   :is(.slot[data-lead]:not([data-bare]) > .card, .pages .wait:not([data-bare]))::before { content: ''; position: absolute; inset: -96px; background: inherit; background-size: cover; background-position: center; filter: blur(48px); }
 }
+@media (min-width: 720px) {
+  .app:is([data-view], [data-reel], [data-focus]):not([data-flat]) .slot[data-lead] > .card { background-size: cover; background-position: center top; }
+  .app:is([data-view], [data-reel], [data-focus]):not([data-flat]) .slot[data-lead] > .card::before { content: none; }
+}
 @media (min-width: 720px) and (prefers-reduced-motion: reduce) { .slot[data-lead] > .card { background-size: contain; background-position: center; } }
 /* tiffin's own shot of a page is a phone's screen, and what comes up here is a wide one: a phone's words in the middle, soft or sharp, are not
    the work (owner 12-24: "구리구리야"). The page's colour alone, and the light on it at once. */
@@ -2325,7 +2329,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-view] .strip .work, .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
 .app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
 .app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .vers, .phone-lit) { display: none; }
-.app[data-view] .focus-say { background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
+.app[data-view] .focus-say i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; }
+.app[data-view] .focus-say { border-radius: var(--r-full); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
 .view { position: absolute; inset: 0; z-index: 12; pointer-events: none; color: var(--t1); animation: fade 200ms var(--ease); }
 .view > * { position: absolute; pointer-events: auto; }
 .view button { touch-action: manipulation; }
@@ -2400,6 +2405,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 
 /* A maker's page as the design draws it: Back at the top left, the face and name, two works a row. */
 .app:not([data-focus], [data-reel]) .maker { z-index: 9; }
+.maker[data-hidden] { visibility: hidden; }
+.app:is([data-focus], [data-reel]):has(.maker:not([data-hidden])) .header { opacity: 1; visibility: visible; pointer-events: auto; z-index: 41; }
+.app:is([data-focus], [data-reel]):has(.maker:not([data-hidden])) .header > :is(.mark, .end, .ix) { visibility: hidden; }
 .app:has(.maker):not([data-focus], [data-reel]) .header > :is(.mark, .end, .ix) { visibility: hidden; }
 .maker { padding: 0 24px calc(var(--safe-bottom) + 112px); animation-duration: 200ms; }
 .maker-head { position: static; flex-wrap: wrap; column-gap: 16px; row-gap: 0; padding: calc(var(--head-y) + 80px) 0 28px; margin: 0; }
@@ -2433,16 +2441,17 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mshelves:has(.mfan) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
 .mshelf.mfan { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; max-width: 342px; margin-inline: auto; }
 .mfan > .pile { position: relative; display: block; min-width: 0; --cw: 58%; --ar: 1 / .8; }
-.mfan > .pile:nth-child(5n+6) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }
+.mfan > .pile:nth-child(5n+4) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }
 .mfan > .pile[data-hero] { grid-column: 1 / -1; --cw: 70%; --ar: 1; margin-bottom: 16px; container-type: inline-size; }
 .pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 12px; padding: 0; }
 .pile[data-hero] .pile-hand { margin-bottom: 22px; }
-.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: rotate(calc(var(--j, 0) * var(--an))) scale(calc(1 - var(--j, 0) * .03)); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
+.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
 .pile[data-hero] .pile-hand > .pile-back, .pile[data-hero] .pile-front { border-radius: var(--r-hero); }
+@media (hover: hover) { .pile-hand:hover { --open: 1.12; } }
 .pile-front { display: flex; overflow: hidden; }
 .pile-front > .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
-.pile-play { position: absolute; z-index: 2; left: 16px; top: calc(92.5cqw - 16px - 52px); width: 112px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font-size: var(--fs-9); line-height: 22px; color: #fff; background: rgb(34 34 36 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .16); backdrop-filter: blur(12px); }
-.pile-head { display: flex; align-items: flex-start; }
+.pile-play { position: absolute; z-index: 2; left: 16px; top: calc(92.5cqw - 16px - 52px); width: 112px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font-size: var(--fs-9); line-height: 22px; color: light-dark(#161614, #fff); background: light-dark(rgb(255 255 255 / .62), rgb(34 34 36 / .62)); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .16); backdrop-filter: blur(12px); }
+.pile-head { display: flex; align-items: flex-start; gap: 4px; }
 .pile-name { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; padding: 0; }
 .pile-name b { font-size: var(--fs-4); line-height: 22px; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .pile[data-hero] .pile-name b { font-size: var(--fs-6); line-height: 28px; }
@@ -2452,9 +2461,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
 .pile-tag { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: var(--fs-2); line-height: 18px; font-weight: 500; }
 @media (min-width: 900px) {
-  .mshelf.mfan { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1000px; gap: 56px 48px; }
-  .mfan > .pile[data-hero] { grid-column: span 2; grid-row: span 2; }
-  .mfan > .pile:nth-child(5n+6) { grid-column: span 1; --cw: 58%; --ar: 1 / .8; }
+  .mshelves:has(.mfan) { padding-inline: 64px; padding-top: calc(var(--safe-top) + 108px); }
+  .mshelf.mfan { grid-template-columns: minmax(0, 480px) repeat(2, minmax(0, 334px)); gap: 56px 48px; max-width: none; margin: 0; }
+  .mfan > .pile[data-hero] { grid-column: 1; grid-row: 1 / span 50; position: sticky; top: 0; align-self: start; margin: 0 40px 0 0; }
+  .mfan > .pile:nth-child(5n+4) { grid-column: auto; --cw: 58%; --ar: 1 / .8; }
 }
 
 /* Mine's filter (spec: filter, found). */
@@ -2479,3 +2489,4 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .found i { display: block; aspect-ratio: 74 / 92; border-radius: var(--r-pic); background: center / cover var(--card); }
 .found span { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
 .found span svg { width: 14px; height: 14px; }
+@media (min-width: 900px) { .filter-button { left: calc(50% - 172px); top: calc(var(--safe-top) + 28px); bottom: auto; width: 52px; height: 52px; } .filter-sheet { left: calc(50% - 178px); right: auto; width: 356px; top: calc(var(--safe-top) + 92px); bottom: auto; } }

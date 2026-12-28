@@ -157,7 +157,7 @@ const PILE_SHOWN = 2;
  * besides for them. `ids`: the works asked for, else every one. A work left out is not said to be, and nothing is joined through it, as
  * in lineOf; an unchanged copy is one of them only where something was made from it.
  */
-export async function pilesOf(db: D1Database, place: string, ids?: readonly string[], asker = ''): Promise<Map<string, Pile>> {
+export async function pilesOf(db: D1Database, place: string, ids?: readonly string[], asker = '', shown = PILE_SHOWN): Promise<Map<string, Pile>> {
   const all = new Map((await db.prepare(`${told()} AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind(asker, place).all<Work>()).results.map((w) => [w.id, w]));
   for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && ![...all.values()].some((o) => o.remixed_from === w.id)));) all.delete(bare.id);
   const lines = new Map<string, Work[]>(), out = new Map<string, Pile>(), asked = ids && new Set(ids);
@@ -171,7 +171,7 @@ export async function pilesOf(db: D1Database, place: string, ids?: readonly stri
     lines.set(top.id, [...(lines.get(top.id) ?? []), w]);
   }
   for (const [top, works] of lines) for (const w of works.length > 1 ? works : []) if (!asked || asked.has(as(w)))
-    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, PILE_SHOWN).map(face) });
+    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, shown).map(face) });
   return out;
 }
 

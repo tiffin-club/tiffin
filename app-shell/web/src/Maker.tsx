@@ -15,7 +15,7 @@ import { Named } from './Named.js';
  * a row was a feed, not a gallery). A tap on a work opens it in Focus along their works. Up to three works its maker pinned
  * stand first (CONTEXT.md Pin): on their own page each tile carries a pin to switch, on anyone else's a pinned tile wears it. It shows only what the Lounge already shows; it is asked by a work, never by an id.
  */
-export function Maker({ page, onOpen, onClose, signIn, known = [] }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: where Follow takes them in (Google's start); none, and Follow is not shown. Signed in: null. */ signIn: string | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[] }): JSX.Element {
+export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = false }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: where Follow takes them in (Google's start); none, and Follow is not shown. Signed in: null. */ signIn: string | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[]; /** A work opened from here stands over it. */ hidden?: boolean }): JSX.Element {
   const [m, setM] = useState<Made | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.maker(page).then((x) => { if (on) setM(x); }); return () => { on = false; }; }, [page]);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [] }: { page: str
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
-  useEffect(() => backCloses(onClose), []);
+  useEffect(() => (hidden ? undefined : backCloses(onClose)), [hidden]);
   const line: (PageInfo & { loop?: string; pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
   const by = new Map(known.map((p) => [p.id, p]));
   // Said only when every one of their works is held: a part of the sum would be a wrong number.
@@ -41,7 +41,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [] }: { page: str
     setM({ ...m, following: on || undefined, followers: m.followers + (on ? 1 : -1) } as Made);
     void api.follow(page, on).catch(() => setM(was));
   };
-  return <div className="maker" role="dialog" aria-label={m ? `@${m.name}` : 'Maker'}>
+  return <div className="maker" data-hidden={hidden ? '' : undefined} role="dialog" aria-label={m ? `@${m.name}` : 'Maker'}>
     <header className="maker-head">
       {m && <>
         {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true" style={{ background: tintOf(m.name) }}>{m.name.slice(0, 1)}</span>}

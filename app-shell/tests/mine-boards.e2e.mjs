@@ -54,8 +54,8 @@ try {
   await card.locator('.pile-hand').tap(); await line.waitFor({ timeout: 6000 }).catch(() => fail('what lies behind it did not bring its line')); await p.waitForTimeout(700); await shot(p, 'line');
   if (await line.getByRole('radio').count() !== 2 || await on() !== `${storm[1]}@1`) fail('the line is not both, standing on the latest');
   await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away'));
-  if (!(await p.locator('.app[data-focus]').count())) fail('Escape left the work with its line');
-  await p.locator('.focus-exit').click(); await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }); await p.waitForTimeout(500);
+  // Versions opened from a hand of cards: put away, Mine is there again.
+  await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('Escape did not lead back to Mine')); await p.waitForTimeout(500);
   await card.locator('.pile-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('Play did not play'));
   // As it plays, its versions are on the rail where chapters would be; one played from there is still of Mine, with the same button.
   const versions = p.locator('.rail').getByRole('button', { name: 'Versions' });
@@ -70,8 +70,7 @@ try {
   if (await p.locator('.mgrid').count() || !(await card.count())) fail('leaving it did not lead back to its card');
   // Over all of them laid out, leaving the work leads back to them.
   await p.locator('.mshelf-more').tap(); await p.locator('.mgrid .cover[data-pile] .cover-all').tap(); await line.waitFor({ timeout: 6000 });
-  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away over the grid'));
-  await p.locator('.focus-exit').click(); await p.waitForTimeout(900); if (!(await p.locator('.mgrid').count())) fail('leaving the work closed the grid too');
+  await p.keyboard.press('Escape'); await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('Escape did not lead back to the grid')); await p.waitForTimeout(900); if (!(await p.locator('.mgrid').count())) fail('leaving the versions closed the grid too');
   await p.keyboard.press('Escape'); await p.locator('.mgrid').waitFor({ state: 'detached', timeout: 3000 });
 
   // 2. Grouped: what came last, the groups in their order, what stands in none; one size, whole on the screen, nothing scrolls down.

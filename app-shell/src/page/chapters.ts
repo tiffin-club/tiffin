@@ -52,7 +52,7 @@ export type Cover = Face & { tr: string; subject: string; own: boolean; count: n
   group?: { name: string; at: number } };
 
 /** Most chapters a cover's mosaic shows, and most earlier versions that stand behind a page. */
-const FACES = 4, WAS = 3;
+const FACES = 4, WAS = 4;
 
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
  * (P2-20, audit 12-21: Mine stopped at 60 without a word); 10,000 chapters only bounds a runaway account. */
@@ -62,7 +62,7 @@ export async function mineTiffins(db: D1Database, personId: string, place = ''):
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1 LEFT JOIN mine_groups g ON g.track_id = t.id AND g.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; moved: number; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId),
+    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; moved: number; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId, 4),
     db.prepare(`SELECT page_id, version, color, pictured FROM (SELECT v.page_id, v.version, v.color, v.shot != '' OR EXISTS (SELECT 1 FROM json_each(v.files) f WHERE f.key = v.cover) AS pictured, ROW_NUMBER() OVER (PARTITION BY v.page_id ORDER BY v.version DESC) AS back
       FROM page_versions v JOIN pages p ON p.id = v.page_id WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL) WHERE back BETWEEN 2 AND ${WAS + 1} ORDER BY page_id, version DESC`).bind(personId, place).all<{ page_id: string; version: number; color: string | null; pictured: number | null }>()]), rows = read.results;
   const was = new Map<string, Pile['of']>();

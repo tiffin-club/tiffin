@@ -37,7 +37,7 @@ export function Piles({ covers, received, show, all, plays, asks, onPlay, onMore
       <div className="pile-head">
         <button className="pile-name tap" type="button" tabIndex={-1} onClick={(e) => open(e.currentTarget.closest('.pile')!.querySelector('.pile-hand')!)}>
           <b>{card.name}</b>
-          {!hero && c && c.lined && <span>{`${c.line?.length ?? 1} versions${c.pile?.n ? `, ${c.pile.n} spins` : ''}`}</span>}
+          {!hero && c && c.lined && <span>{(c.line?.length ?? 1) === 1 ? '1 version' : `${c.line!.length} versions`}</span>}
           {!hero && (!c || !c.lined) && <span>{card.count && c && c.count > 1 ? `${card.count} · ${card.day}` : card.day}</span>}
         </button>
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
