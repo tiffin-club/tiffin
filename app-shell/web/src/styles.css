@@ -2710,7 +2710,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker[data-lib] .maker-follow { padding: 0 20px; }
 .maker-follow:not([aria-pressed='true']) { color: var(--deep); }
 .maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
-.maker-acts { display: flex; margin-top: 4px; }
+.maker-acts { flex: none; display: flex; }
 .maker-acts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
 .maker-acts button[aria-label='Like'] { justify-content: flex-start; }
 .maker-acts b { font-weight: 400; }
@@ -2754,7 +2754,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-works[data-one] { grid-template-columns: minmax(0, 1fr); }
 .maker-works[data-one] .card-name { margin-top: 16px; font-size: var(--fs-7); line-height: 33px; }
 .maker .paid { margin-top: 2px; color: var(--t1); }
-.maker .work-maker { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 4px; font-size: var(--fs-2); line-height: 18px; }
+.maker-line { display: flex; align-items: center; margin-top: 4px; }
+.work-maker + .maker-acts { margin: 0 -10px 0 auto; }
+.maker .work-maker { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 0; font-size: var(--fs-2); line-height: 18px; }
 /* A page on GitHub, over what it was asked from. */
 .hub-veil { position: fixed; inset: 0; z-index: 71; background: rgb(0 0 0 / .3); animation: fade 240ms var(--ease); }
 .hub-sheet { position: fixed; z-index: 72; left: 0; right: 0; top: max(44px, var(--safe-top)); bottom: 0; display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: #1c1c1e; color: var(--t1); outline: 0; animation: up-in 480ms var(--ease); }

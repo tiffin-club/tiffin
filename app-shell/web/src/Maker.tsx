@@ -25,7 +25,7 @@ export function Maker({ onSource, page, onOpen, onClose, signIn, known = [], hid
   const lib = page.startsWith('https://'), [m, setM] = useState<Made | null | undefined>(undefined);
   useEffect(() => { let on = true; void (lib ? api.built(page).then((b) => b && { ...b, picture: '', views: 0, remixes: 0, followers: 0 } as Made) : api.maker(page)).then((x) => { if (on) setM(x); }); return () => { on = false; }; }, [page]);
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.hub-sheet')) { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
@@ -52,11 +52,11 @@ export function Maker({ onSource, page, onOpen, onClose, signIn, known = [], hid
     <span className="card-name"><Named t={t.name} />{t.rest && <span className="card-rest">{t.rest}</span>}</span>
     <Paid by={p.paid} />
     {(k?.subtitle ?? p.subtitle) && <p className="maker-said">{k?.subtitle ?? p.subtitle}</p>}
-    {lib && p.maker && <button className="work-maker tap" type="button" onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>}</button>}
+    <div className="maker-line">{lib && p.maker && <button className="work-maker tap" type="button" onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>}</button>}
     {k && <div className="maker-acts">
       <button className="tap" type="button" aria-label="Like" aria-pressed={acts.liked(k)} onClick={() => acts.onLike(k)}><Heart on={acts.liked(k)} size={22} />{k.likes + (acts.liked(k) ? 1 : 0) > 0 && <b>{k.likes + (acts.liked(k) ? 1 : 0)}</b>}</button>
       <button className="tap" type="button" aria-label="Comments" onClick={() => acts.onComments(k)}><Bubble size={22} />{acts.comments(k) > 0 && <b>{acts.comments(k)}</b>}</button>
-    </div>}</>; };
+    </div>}</div></>; };
   const card = (p: (typeof line)[number]): JSX.Element => <>
     <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.slides ? <DeckFace p={p} s={p.slides} /> : p.loop && <Loop src={p.loop} />}</button>
     {m?.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
