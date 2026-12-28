@@ -7,7 +7,7 @@ import { mineTiffins } from '../src/page/chapters.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
 import { COVER_NAME } from '../src/page/covers.js';
 import { feed } from '../src/page/feed.js';
-import { LINE_WORKS, pilesOf, type LineNode, type Pile } from '../src/page/line.js';
+import { LINE_WORKS, pilesOf, spunOf, type LineNode, type Pile } from '../src/page/line.js';
 import { filesKey, filesOpen } from '../src/page/link.js';
 import { allowRemix } from '../src/page/remix.js';
 import { trashPage } from '../src/page/trash.js';
@@ -64,6 +64,19 @@ describe('the line of a work', () => {
     const b = put.structuredContent!.page, up = async (id: string) => (await w.says('p1', 'update_page', { id, html: floorPage('<p>wider</p>'), change_description: 'wider', ...stated })).structuredContent;
     expect([put.structuredContent, await up(b)]).toEqual([expect.objectContaining({ made_from: from }), expect.objectContaining({ page: b, made_from: from })]);
     expect(await up(a)).not.toHaveProperty('made_from');
+  });
+
+  it('counts what came of a work, by the version it left from, and tells nobody of what they may not see', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm'); await w.change('p1', a, 'wider'); await shareCopy(w.env, 'p1', a); await allowRemix(w.env.DB, 'p1', a, true);
+    const came = (who: string | null) => spunOf(w.env, a, who);
+    expect(await came(null)).toEqual({ spun: 0, at: {} });
+    const b = await w.make('p1', 'Shore', { made_from: `${a}@1`, private: true }), c = await w.make('p1', 'Shoal', { made_from: `${a}@2`, private: true });
+    expect([await came('p1'), await came('p2'), await came(null)]).toEqual([{ spun: 2, at: { 1: 1, 2: 1 } }, { spun: 0, at: {} }, { spun: 0, at: {} }]);
+    await shareCopy(w.env, 'p1', b); expect(await came(null)).toEqual({ spun: 1, at: { 1: 1 } });
+    // One made from that in turn left from the same version, and is told of only while the one between them is.
+    const d = await w.make('p1', 'Reef', { made_from: `${b}@1`, private: true }); await shareCopy(w.env, 'p1', d);
+    expect([await came(null), await came('p1')]).toEqual([{ spun: 2, at: { 1: 2 } }, { spun: 3, at: { 1: 2, 2: 1 } }]);
+    await trashPage(w.env as never, 'p1', d, 'person'); expect(await came(null)).toEqual({ spun: 1, at: { 1: 1 } }); expect(c).toBeTruthy();
   });
 
   it('names the model that made each version, and Details the one of the version that stands', async () => {

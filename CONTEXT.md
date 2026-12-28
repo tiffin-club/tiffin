@@ -424,7 +424,7 @@ company's matters stays in Mine, and says so on its rail. One press sends a work
 waiting for them kept with it, and nothing is asked (`web/src/lounge-send.ts`). Its owner moves it back to Mine, or deletes it, from its ⋯ in the
 Lounge itself; one taken back never goes there by itself again. In Settings they keep all their new works in Mine at once.
 A work kept up with new data each day is read each day. A day with something of somebody's own in it stays with its owner, and
-everyone else goes on with the last one; Keep shows it to everyone, and the next day with none goes out by itself
+everyone else goes on with the last one; Everyone shows it to them, and the next day with none goes out by itself
 (`patchData` in `src/page/bundle.ts`).
 _Avoid_: Discover, explore
 
@@ -488,12 +488,12 @@ what they said, what changed, and the page, which plays for that maker and may b
 it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
-**Show everyone**:
+**Everyone**:
 The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
-tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it reads **Show everyone**
-since 2026-12-27): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
+tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it stands beside **Only you**,
+which the change is until then): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
 the page is as it was, and so are its title and its picture. Since 2026-12-28 a change lands by itself once its check has passed, as
-a work goes to the Lounge by itself (opt-out): it waits for Show everyone only where the change brings something of somebody's own
+a work goes to the Lounge by itself (opt-out): it waits for Everyone only where the change brings something of somebody's own
 the work did not have before (said in `personal`, or read by tiffin; src/page/byitself.ts bringsOwn) or where the person asked to
 see it first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
 beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
@@ -501,11 +501,11 @@ was and back, **Undo** lets the change go, and it can be brought back until anot
 waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
 once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and any change an app
 sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
-_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Show everyone)
+_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Everyone)
 
 **To the Lounge**:
 Where a work goes to be public (the toggle of the app's settings, and on tiffin's card in a chat the press that sends a work held
-in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Show everyone on a change, and a
+in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Everyone on a change, and a
 spin-off of it by anyone its maker allows, follow the same line. Connector copy says **To the Lounge**, never Keep.
 _Avoid_: publish, post, share (share is the copy a person sends by link)
 

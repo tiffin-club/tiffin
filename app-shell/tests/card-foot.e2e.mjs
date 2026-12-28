@@ -27,13 +27,14 @@ const opened = async (now, gives = {}, size = { width: 1200, height: 860 }, of =
   await ctx.route(HOME + '/**', (r) => { const u = r.request().url(); return u === PIC ? r.fulfill({ contentType: 'image/svg+xml', body: drawn(...DAY) }) : u.includes('/mcp/play/') ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: page('day', DAY, '', { foot: undefined }) }) : r.fulfill({ status: 404, body: '' }); });
   return { ...(await chat(ctx, of, { result: { structuredContent: result }, ...gives })), ctx, asked };
 };
-const is = (v) => v.frameLocator('#stage iframe >> nth=-1').locator('body').getAttribute('data-is'), said = (v) => v.locator('.words span').textContent(), button = (v, name) => v.locator('#foot').getByRole('button', { name, exact: true });
+const is = (v) => v.frameLocator('#stage iframe >> nth=-1').locator('body').getAttribute('data-is'), said = (v) => v.locator('.said').textContent(), button = (v, name) => v.locator('#under').getByRole('button', { name, exact: true }), field = (v) => v.locator('.tell input'), ais = (v) => v.locator('.strip .ai'), names = (v) => ais(v).evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')));
+const everyone = (v) => v.getByRole('radio', { name: 'Everyone' });
 const shot = async (c, name) => { if (process.env.SHOTS) { await c.page.waitForTimeout(600); await c.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
 /** Every control of it a finger can take, none over another, all of it on the stage. */
 const fits = async (v, what) => {
-  const bad = await v.locator('#stage').evaluate(async (s) => {
+  const bad = await v.locator('body').evaluate(async (s) => {
     await Promise.all(s.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
-    const S = s.getBoundingClientRect(), bs = [...s.querySelectorAll('#foot button:not(.veil)')].filter((b) => b.offsetParent).map((b) => [b.getAttribute('aria-label'), b.getBoundingClientRect(), !!b.closest('.strip,.faces')]);
+    const S = s.getBoundingClientRect(), bs = [...document.querySelectorAll('#under button, #foot button:not(.veil)')].filter((b) => b.offsetParent).map((b) => [b.getAttribute('aria-label'), ((r) => (getComputedStyle(b, '::after').position === 'absolute' ? new DOMRect(r.x, r.y - 8, r.width, r.height + 16) : r))(b.getBoundingClientRect()), !!b.closest('.strip,.faces,.hand')]);
     return bs.flatMap(([n, r, slides], i) => [...(r.width < 43.5 || r.height < 43.5 ? [`${n} is ${r.width}x${r.height}`] : []), ...(!slides && (r.left < S.left - 1 || r.right > S.right + 1 || r.bottom > S.bottom + 1 || r.top < S.top - 1) ? [`${n} is off the stage`] : []),
       ...bs.slice(i + 1).filter(([, q]) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([m]) => `${n} is over ${m}`)]);
   });
@@ -53,92 +54,83 @@ try {
         at = { ...at, version: 2, foot: foot({ before: { at: 1, picture: PIC, by: claude } }) }; return { structuredContent: { foot: at.foot, kept: true } };
       } };
       const c = await opened(now, { before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine, private.' }), v = c.view;
-      await until('the page playing, with their AIs', async () => (await is(v)) === 'day' && (await v.locator('.faces button').count()) === 3);
-      same(await v.locator('.faces button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Change it, with Claude', 'ChatGPT, hears you', 'Aside, waits to be opened'], 'who there is');
-      await fits(v, 'the row in the message'); await shot(c, 'rest');
-      // In the message, with the page playing on: a face, then the words.
-      await button(v, 'ChatGPT, hears you').click();
-      same([await v.locator('#foot input').evaluate((i) => [i === document.activeElement, i.placeholder]), await v.locator('html').getAttribute('data-mode'), await v.locator('#stage iframe').count()], [[true, 'Change it with ChatGPT'], null, 1], 'the line, over the page');
+      await until('the page playing', async () => (await is(v)) === 'day'); await fits(v, 'at rest'); await shot(c, 'rest');
+      // The line under the work, taken up: over it whom it can go to. The page plays on.
+      await field(v).click(); same(await names(v), ['Claude, hears you', 'ChatGPT, hears you', 'Aside, waits to be opened'], 'who there is');
+      await ais(v).nth(1).click();
+      same([await field(v).evaluate((i) => [i === document.activeElement, i.placeholder]), await v.locator('html').getAttribute('data-mode'), await v.locator('#stage iframe').count()], [[true, 'Change something with ChatGPT'], null, 1], 'the line, to the one they chose');
       await fits(v, 'the line'); await shot(c, 'line');
-      // Escape puts the line away alone, and what was typed is there again.
-      await v.locator('#foot input').pressSequentially('Make it n'); await v.locator('#foot input').press('Escape');
-      same(await v.locator('#foot .saying').count(), 0, 'put away');
-      await button(v, 'Play Low tide').count(); await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
-      await v.locator('.faces button').nth(1).click(); same(await v.locator('#foot input').inputValue(), 'Make it n', 'what was typed');
-      // The page changes under them while they type: neither the words nor the keys are lost.
-      at = page('dusk', ['#d98f6a', '#6f3b2f', '#ffe9c4', '#2b1a16'], 'd.2');
-      await until('a change while they type', async () => (await is(v)) === 'dusk', 9000);
-      await v.locator('#foot input').pressSequentially('ight');
-      same(await v.locator('#foot input').evaluate((i) => [i.value, i === document.activeElement]), ['Make it night', true], 'what they were typing');
-      await v.locator('#foot input').press('Enter');
+      // Escape puts it away alone, and what was typed is there still.
+      await field(v).pressSequentially('Make it n'); await field(v).press('Escape');
+      same([await v.locator('.strip').isVisible(), await field(v).inputValue()], [false, 'Make it n'], 'put away, and kept'); await field(v).click();
+      // The page changes while they type: neither the words nor the keys are lost.
+      at = page('dusk', ['#d98f6a', '#6f3b2f', '#ffe9c4', '#2b1a16'], 'd.2'); await c.page.evaluate(() => 0);
+      const again = await chat(c.ctx, view, { result: { structuredContent: { page: ID, title: 'Low tide' } } }); await c.page.bringToFront();
+      await until('a change while they type', async () => (await is(v)) === 'dusk', 9000); await again.page.close(); await field(v).focus(); await field(v).press('End');
+      await field(v).pressSequentially('ight'); same(await field(v).inputValue(), 'Make it night', 'what they were typing'); await field(v).press('Enter');
       await until('asked', async () => (await said(v)) === 'Sent to ChatGPT');
-      same([asks, c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), await v.locator('#foot .saying').count(), (await c.said('ui/message')).length], [1, [['Make it night', 'ChatGPT'], ['Make it night', 'ChatGPT']], 0, 0], 'said once, to the one they chose');
+      same([asks, c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), await field(v).inputValue(), (await c.said('ui/message')).length], [1, [['Make it night', 'ChatGPT'], ['Make it night', 'ChatGPT']], '', 0], 'said once, to the one they chose');
       await fits(v, 'waiting'); await shot(c, 'waiting');
-      // Back in the message it is looked in on still.
-      await v.getByRole('button', { name: 'Back to the chat' }).click();
       at = { ...at, foot: foot({ ais: AIS.map((x) => (x.name === 'ChatGPT' ? { ...x, has: 'on' } : x)), to: 'ChatGPT', is: 'taken', text: 'ChatGPT is on it', by: gpt, has: 'on' }) };
       await until('taken', async () => (await said(v)) === 'ChatGPT is on it', 9000); await shot(c, 'taken');
-      at = page('night', NIGHT, 'n.1', { version: undefined, said: 'It is night, and the moon has a path', foot: foot({ to: 'ChatGPT', is: 'held', text: 'It is night, and the moon has a path', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
+      at = page('night', NIGHT, 'n.1', { version: undefined, said: 'It is night, and the moon has a path', foot: foot({ to: 'ChatGPT', is: 'held', text: 'It is night, and the moon has a path', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('failed', 'ok', 'ok', 'fix') }) });
       await until('the change', async () => (await is(v)) === 'night' && (await said(v)).startsWith('It is night'), 9000);
-      same(await looked(v), ['ok', 'ok', 'fix'], 'where it plays, under what changed');
-      same(await v.locator('.said').textContent(), 'Yours alone until you show everyone', 'whose it is'); await fits(v, 'the change'); await shot(c, 'held');
-      await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
-      await button(v, 'Before').click(); await until('as it was', async () => (await is(v)) === 'was' && (await said(v)) === 'Before');
-      same(await v.locator('.ways button').allTextContents(), ['Undo'], 'what can be done there'); await shot(c, 'before');
+      same(await looked(v), ['ok', 'ok', 'fix'], 'where it plays, beside what changed');
+      same(await v.locator('.two button').evaluateAll((b) => b.map((x) => [x.textContent, x.getAttribute('aria-checked')])), [['Only you', 'true'], ['Everyone', 'false']], 'who sees it'); await fits(v, 'the change'); await shot(c, 'held');
+      await button(v, 'Before').click(); await until('as it was', async () => (await is(v)) === 'was');
+      same(await v.locator('.way').allTextContents(), ['Undo', 'After'], 'what can be done there'); await shot(c, 'before');
       await new Promise((r) => setTimeout(r, 6500)); same(await is(v), 'was', 'it stands until they turn it back');
       await button(v, 'After').click(); await until('as it is', async () => (await is(v)) === 'night');
-      await button(v, 'Show everyone').click(); await until('shown', async () => (await said(v)) === 'Shown to everyone'); await shot(c, 'kept');
-      await until('at rest', async () => !(await v.locator('.pill').isVisible())); same(c.asked.filter((a) => a.keep).map((a) => a.keep), ['ab'.repeat(10)], 'their yes, once, to the change they saw');
+      await everyone(v).click(); await until('shown', async () => (await said(v)) === 'Shown to everyone'); await shot(c, 'kept');
+      await until('at rest', async () => !(await v.locator('.two').isVisible())); same(c.asked.filter((a) => a.keep).map((a) => a.keep), ['ab'.repeat(10)], 'their yes, once, to the change they saw');
       await c.ctx.close();
     })(),
     (async () => {
       // A phone, with no room beside the chat. What is said to the AI they are talking to is their own next line there; where the app will not pass it on, it is there to take.
       const at = page('day', DAY, 'd.1'), now = { at: { ...at, foot: foot({ look: LOOK('waiting', 'unchecked', 'unchecked', 'unchecked') }) }, answers: (name, a) => ({ structuredContent: a.have === now.at.stamp ? { same: a.have, foot: now.at.foot } : now.at }) };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560, theme: 'dark' }, { width: 390, height: 844 }), v = c.view;
-      await until('their AIs', async () => (await v.locator('.faces button').count()) === 3); await fits(v, 'the row on a phone'); await shot(c, 'phone');
-      // Just put up, tiffin's look at it is seen while it is on, a moment once it is in, then gone; the row is as it was.
-      await until('its look, on', async () => (await looked(v)).join() === 'unchecked,unchecked,unchecked', 9000); same(await v.locator('.faces button').first().innerText(), 'Change it', 'the word beside them'); await fits(v, 'the look on a phone'); await shot(c, 'phone-look');
+      await until('the page', async () => (await is(v)) === 'day'); await fits(v, 'at rest on a phone'); await shot(c, 'phone');
+      // Just put up, tiffin's look at it is seen while it is on, a moment once it is in, then gone.
+      await until('its look, on', async () => (await looked(v)).join() === 'unchecked,unchecked,unchecked', 9000); await fits(v, 'the look on a phone'); await shot(c, 'phone-look');
       now.at = { ...at, foot: foot({ look: LOOK('passed', 'ok', 'ok', 'ok') }) }; await until('its look, in', async () => (await looked(v)).join() === 'ok,ok,ok', 9000); await shot(c, 'phone-looked');
-      await until('gone by itself', async () => !(await v.locator('.pill').isVisible()), 6000); now.at = at;
-      await button(v, 'Change it, with Claude').tap(); await fits(v, 'the line on a phone'); await shot(c, 'phone-line');
+      await until('gone by itself', async () => !(await looked(v)).length, 6000); now.at = at;
+      await field(v).tap(); await fits(v, 'the line on a phone'); await shot(c, 'phone-line');
       await button(v, 'Make the title readable on a phone').tap();
       await until('said in the chat', async () => (await c.said('ui/message')).length === 1);
-      same([(await c.said('ui/message'))[0].content[0].text, c.asked.some((a) => a.ask), await v.locator('#foot .saying').count()], [`Change tiffin ${ID}@1: Make the title readable on a phone`, false, 0], 'their own words, about this page');
+      same([(await c.said('ui/message'))[0].content[0].text, c.asked.some((a) => a.ask), await v.locator('.strip').isVisible()], [`Change tiffin ${ID}@1: Make the title readable on a phone`, false, false], 'their own words, about this page');
       // The AI answers with a card of its own. The change comes up in this one too, where it was asked for.
       now.at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: 'It is night', by: claude, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude }, look: LOOK('passed', 'ok', 'ok', 'fix') }) });
       same(await is(v), 'day', 'nothing yet');
       const next = await chat(c.ctx, view, { modes: ['inline'], maxHeight: 560, result: { structuredContent: { page: ID, title: 'Low tide' } } });
-      await until('the change on both', async () => (await is(next.view)) === 'night' && (await is(v)) === 'night' && (await said(v)) === 'It is night' && (await button(v, 'Keep').isVisible()));
+      await until('the change on both', async () => (await is(next.view)) === 'night' && (await is(v)) === 'night' && (await said(v)) === 'It is night' && (await everyone(v).isVisible()));
       await c.ctx.close(); now.at = at;
       const d = await opened(now, { modes: ['inline'], maxHeight: 560, refuseSay: true }, { width: 320, height: 568 }), w = d.view;
-      await until('their AIs', async () => (await w.locator('.faces button').count()) === 3); await fits(w, 'the row on the smallest phone');
-      await button(w, 'Change it, with Claude').tap(); await w.locator('#foot input').fill('Warmer'); await fits(w, 'the line on the smallest phone'); await button(w, 'Send').tap();
-      await until('there to take', async () => (await w.locator('.tells').textContent()) === `Change tiffin ${ID}@1: Warmer`); same(await w.locator('#foot input').inputValue(), 'Warmer', 'and not lost');
+      await until('the page', async () => (await is(w)) === 'day'); await fits(w, 'at rest on the smallest phone');
+      await field(w).tap(); await field(w).fill('Warmer'); await fits(w, 'the line on the smallest phone'); await button(w, 'Send').tap();
+      await until('there to take', async () => (await w.locator('.tells').textContent()) === `Change tiffin ${ID}@1: Warmer`); same(await field(w).inputValue(), 'Warmer', 'and not lost');
       await d.ctx.close();
     })(),
     (async () => {
       // What two of their AIs noticed: a mark on each face, and its words on the line to it alone, one press from being said or put away.
-      let ais = [{ ...claude, hears: true, here: true, noticed: 'Thursday is 1.9 m, not 2.9' }, { ...gpt, hears: true }, { ...aside, noticed: 'Show the wind too' }];
-      const at = () => page('day', DAY, 'd.1', { foot: foot({ ais }) }), now = { answers(name, a) {
+      let theirs = [{ ...claude, hears: true, here: true, noticed: 'Thursday is 1.9 m, not 2.9' }, { ...gpt, hears: true }, { ...aside, noticed: 'Show the wind too' }];
+      const at = () => page('day', DAY, 'd.1', { foot: foot({ ais: theirs }) }), now = { answers(name, a) {
         if (name === 'open_page') return { structuredContent: a.have === 'd.1' ? { same: 'd.1', foot: at().foot } : at(), _meta: { 'tiffin/press': 'k' } };
-        ais = ais.map((x) => (x.name === (a.hide ?? a.to) ? { ...x, noticed: undefined, ...(a.ask ? { has: 'asked' } : {}) } : x)); return { structuredContent: { foot: at().foot } };
+        theirs = theirs.map((x) => (x.name === (a.hide ?? a.to) ? { ...x, noticed: undefined, ...(a.ask ? { has: 'asked' } : {}) } : x)); return { structuredContent: { foot: at().foot } };
       } };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560 }, { width: 390, height: 844 }), v = c.view, chips = () => v.locator('.strip .chip').allTextContents();
-      await until('their AIs', async () => (await v.locator('.faces button').count()) === 3);
-      same(await v.locator('.faces button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Change it, with Claude, noticed: Thursday is 1.9 m, not 2.9', 'ChatGPT, hears you', 'Aside, waits to be opened, noticed: Show the wind too'], 'who noticed what');
-      await fits(v, 'the row with marks'); await shot(c, 'noticed');
-      await v.locator('.faces button').first().tap(); same(await chips(), ['Thursday is 1.9 m, not 2.9', 'Make the title readable on a phone', 'Hide'], 'what this one noticed, first'); await fits(v, 'the line with a mark'); await shot(c, 'noticed-line');
-      await v.locator('.strip .ai').nth(1).tap(); same(await chips(), ['Make the title readable on a phone'], 'nothing by this one');
-      await v.locator('.strip .ai').nth(2).tap(); same(await chips(), ['Show the wind too', 'Make the title readable on a phone', 'Hide'], 'and by the other');
+      await until('the page', async () => (await is(v)) === 'day'); await field(v).tap();
+      same(await chips(), ['Thursday is 1.9 m, not 2.9', 'Make the title readable on a phone', 'Hide'], 'what this one noticed, first'); await fits(v, 'the line with what it noticed'); await shot(c, 'noticed-line');
+      await ais(v).nth(1).tap(); same(await chips(), ['Make the title readable on a phone'], 'nothing by this one');
+      await ais(v).nth(2).tap(); same(await chips(), ['Show the wind too', 'Make the title readable on a phone', 'Hide'], 'and by the other');
       await button(v, 'Show the wind too').tap(); await until('said', async () => c.asked.some((a) => a.ask)); same(c.asked.filter((a) => a.ask).map((a) => [a.ask, a.to]), [['Show the wind too', 'Aside']], 'to the one that noticed it');
-      await v.locator('.faces button').first().tap(); await button(v, 'Hide what Claude noticed').tap(); await until('hidden', async () => (await chips()).join() === 'Make the title readable on a phone'); same(c.asked.filter((a) => a.hide).map((a) => a.hide), ['Claude'], 'put away once');
+      await until('put away', async () => !(await v.locator('.strip').isVisible())); await field(v).tap(); await ais(v).first().tap(); await button(v, 'Hide what Claude noticed').tap(); await until('hidden', async () => (await chips()).join() === 'Make the title readable on a phone'); same(c.asked.filter((a) => a.hide).map((a) => a.hide), ['Claude'], 'put away once');
       await c.ctx.close();
     })(),
     (async () => {
       // Said to one that nothing reaches by itself: it is not with it yet, with its words to copy, and its mark is there once, with no ring that says it was asked.
       const at = page('day', DAY, 'd.1', { foot: foot({ is: 'waiting', text: 'Not with Aside yet', by: aside, has: 'unsent', copy: 'Take ask ak_1 from tiffin: "Warmer"' }) }), c = await opened({ answers: () => ({ structuredContent: at }) }, {}, { width: 390, height: 844 }), v = c.view;
       await until('not with it', async () => (await said(v)) === 'Not with Aside yet'); await fits(v, 'the way to it'); await shot(c, 'unsent');
-      same([await button(v, 'Copy for Aside').isVisible(), await v.locator('.words .face').evaluate((f) => getComputedStyle(f, '::after').content), await v.locator('.faces .ai[data-out]').evaluateAll((b) => b.map((x) => x.title)), await v.locator('.faces .face').count()], [true, 'none', ['Aside'], 2], 'one mark for it, and the way to it');
+      same([await button(v, 'Copy for Aside').isVisible(), await v.locator('.chg .face').evaluate((f) => getComputedStyle(f, '::after').content)], [true, 'none'], 'its mark, and the way to it');
       await c.ctx.close();
     })(),
     (async () => {
@@ -147,7 +139,7 @@ try {
       const now = { answers: (name) => ({ structuredContent: name === 'open_page' ? at : { error: 'PRESS' } }) };
       const c = await opened(now, { modes: ['inline'], maxHeight: 560 }, { width: 320, height: 568 }), v = c.view;
       await until('the change', async () => (await said(v)) === long); await fits(v, 'long words on the smallest phone'); await shot(c, 'phone-held');
-      await button(v, 'Show everyone').tap(); await until('tiffin opened', async () => (await c.said('ui/open-link')).length === 1);
+      await everyone(v).tap(); await until('tiffin opened', async () => (await c.said('ui/open-link')).length === 1);
       same([(await c.said('ui/open-link'))[0].url, await said(v)], [`${HOME}/?p=${ID}`, long], 'where it is kept, and that it is not yet');
       await c.ctx.close();
     })(),
@@ -156,7 +148,7 @@ try {
       const works = [{ page: ID, title: 'Low tide', maker: 'marina', template: true, url: `${HOME}/?p=${ID}` }, { page: 'pg_000000000002', title: 'High tide', maker: 'marina', template: false, url: `${HOME}/?p=pg_000000000002` }];
       const c = await opened({ answers: () => { throw new Error('nothing of theirs to ask for'); } }, {}, { width: 390, height: 844 }, row, { works }), v = c.view;
       await v.getByRole('button', { name: 'Play Low tide' }).tap(); await until('the one word', async () => (await v.locator('#foot').innerText()).trim() === 'Change it'); await fits(v, 'the word on someone else’s'); await shot(c, 'theirs');
-      await button(v, 'Change it').tap(); await v.locator('#foot input').fill('Set it at night'); await v.locator('#foot input').press('ArrowRight'); same(await is(v), 'day', 'the arrows are the field’s');
+      await v.locator('#foot').getByRole('button', { name: 'Change it', exact: true }).tap(); await v.locator('#foot input').fill('Set it at night'); await v.locator('#foot input').press('ArrowRight'); same(await is(v), 'day', 'the arrows are the field’s');
       await shot(c, 'theirs-line'); await v.locator('#foot input').press('Enter');
       await until('said', async () => (await c.said('ui/message')).length === 1); same((await c.said('ui/message'))[0].content[0].text, `Make me a spin-off of tiffin ${ID}@1, as a new private page: Set it at night`, 'as their own');
       await v.locator('#row .play').nth(1).tap(); await until('the next', async () => (await v.locator('#bar .name').textContent()) === 'High tide' && (await v.locator('#stage iframe.on').count()) === 1); same(await v.locator('#foot').isVisible().catch(() => false), false, 'nothing there');

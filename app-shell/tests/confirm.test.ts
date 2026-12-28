@@ -8,7 +8,7 @@ import { fakeClock, html, ORIGIN, world, type Box } from './look-world.js';
 /*
  * A change an app sends to a work others can reach (src/page/confirm.ts): since 2026-12-28 it lands by itself once its
  * check passes, as a new work goes to the Lounge by itself — the person is not asked to approve every fix. It waits for
- * their word (Show everyone, CONTEXT.md) only where it brings something of somebody's own the work did not have before,
+ * their word (Everyone, CONTEXT.md) only where it brings something of somebody's own the work did not have before,
  * or where the person asked to see it first (hold true). Held, it is their alone until they keep it: the link, the
  * Lounge, the chat's player and a spin-off all have the page as it was.
  */
@@ -34,11 +34,11 @@ const versions = (w: W, id: string): number => (w.raw.prepare('SELECT COUNT(*) A
 const apart = (w: W): string[] => [...new Set([...w.kept.keys()].filter((k) => k.startsWith('next/')).map((k) => k.split('/')[2]!))];
 
 describe('a change an app sends to a work others can reach lands by itself (opt-out)', () => {
-  it('goes live under the same link once its check passes: no Show everyone, no question to the person', async () => {
+  it('goes live under the same link once its check passes: no Everyone, no question to the person', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { title: 'Second' });
     expect(out.isError).toBeFalsy();
     expect(out.content[0]!.text).toMatch(/is changed under the same link/);
-    expect(out.content[0]!.text).not.toMatch(/Show everyone|they alone see it/);
+    expect(out.content[0]!.text).not.toMatch(/press Everyone|they alone see it/);
     expect(out.structuredContent).not.toHaveProperty('waits_for');
     expect([await plays(w, id, 'maker'), await plays(w, id, null, k), versions(w, id)]).toEqual(['Two', 'Two', 2]);
     await w.rest();
@@ -66,7 +66,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
   it('holds where the agent says personal, and plays for its owner alone until they keep it, and by its link as it was', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { title: 'Second', personal: ['name'] });
     expect(out.isError).toBeFalsy();
-    expect(out.content[0]!.text).toMatch(/they alone see it until they press Show everyone/);
+    expect(out.content[0]!.text).toMatch(/they alone see it until they press Everyone/);
     expect(out.structuredContent).toMatchObject({ held: true, waits_for: 'the person' });
     expect([await plays(w, id, 'maker'), await plays(w, id, null, k)]).toEqual(['Two', 'Front']);
     await w.rest();
@@ -81,7 +81,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
 
   it('holds where tiffin itself reads something of somebody\'s own the work did not have, even when the agent said []', async () => {
     const { w, id, k } = await up(), out = await send(w, id, '010-2345-6789', { personal: [] });
-    expect(out.content[0]!.text).toMatch(/Show everyone/);
+    expect(out.content[0]!.text).toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Front');
     expect((await w.call('page_status', { id })) as Said).toMatchObject({ out: { content: [{ text: expect.stringMatching(/waits for the person's word/) }] } });
   });
@@ -89,19 +89,19 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
   it('does not hold again for something of somebody\'s own the work already had', async () => {
     const { w, id, k } = await up({ html: html('Call 010-2345-6789') });
     const out = await send(w, id, 'Two');
-    expect(out.content[0]!.text).not.toMatch(/Show everyone/);
+    expect(out.content[0]!.text).not.toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Two');
   });
 
   it('holds where the person asked to see it first (hold true)', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { hold: true });
-    expect(out.content[0]!.text).toMatch(/Show everyone/);
+    expect(out.content[0]!.text).toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Front');
   });
 
   it('says to the app that sent it whose word it waits for, and never that it is up', async () => {
     const { w, id } = await up(), said = (await send(w, id, 'Two', { hold: true })).content[0]!.text;
-    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/Show everyone/);
+    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/press Everyone/);
     expect(said).not.toMatch(/is changed under the same link|by itself once its check passes/);
     await w.rest();
     const stands = ((await w.call('page_status', { id })) as Said).out.content[0]!.text;

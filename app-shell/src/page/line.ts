@@ -159,6 +159,24 @@ export async function lineOf(env: Env, page: string, asker: string | null): Prom
   return { at: rows.get(asked.id)!.find((s) => s.current)!.handle, nodes, more };
 }
 
+/**
+ * How many works came of a page, and of those in turn, that the asker may be told of (`told`), and how many of them by the version of it
+ * they left from. One reached only through a work they are not told of is not counted, nor is an unchanged copy nothing was made from.
+ */
+export async function spunOf(env: Env, page: string, asker: string | null): Promise<{ spun: number; at: Record<number, number> }> {
+  const root = await originalOf(env.DB, page), came = new Map<string, { from: string; of: number | null; blank: boolean }>();
+  for (let level = [root], deep = 0; level.length && deep < DEEP; deep++) {
+    const found: Work[] = [];
+    for (let i = 0; i < level.length; i += 90) found.push(...(await env.DB.prepare(`${told()} AND p.remixed_from IN (${level.slice(i, i + 90).map((_, n) => `?${n + 3}`).join(',')})`).bind(asker ?? '', env.PLACE ?? '', ...level.slice(i, i + 90)).all<Work>()).results);
+    level = [];
+    for (const w of found) if (w.id !== root && !came.has(w.id)) { came.set(w.id, { from: w.remixed_from!, of: w.remixed_from === root ? w.remixed_version : came.get(w.remixed_from!)?.of ?? null, blank: Boolean(w.blank) }); level.push(w.id); }
+  }
+  const parents = new Set([...came.values()].map((w) => w.from)), at: Record<number, number> = {};
+  let spun = 0;
+  for (const [id, w] of came) if (!w.blank || parents.has(id)) { spun++; if (w.of !== null) at[w.of] = (at[w.of] ?? 0) + 1; }
+  return { spun, at };
+}
+
 /** The likes and the words of these works, a Lounge copy's with its original's (copy.ts). */
 async function lovedOf(db: D1Database, ids: readonly string[]): Promise<Map<string, { likes: number; said: number }>> {
   const of = new Map((await Promise.all(ids.map(async (id) => [[id, id], [await copyIdOf(id), id]] as const))).flat()), out = new Map(ids.map((id) => [id, { likes: 0, said: 0 }])), all = [...of.keys()];

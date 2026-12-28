@@ -1,4 +1,4 @@
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, typed } from './view.js';
+import { ASK, DRAW, FOOT, FOOT_CSS, FOOT_OVER, HOST, LINE, LINE_CSS, STAGE, domains, typed } from './view.js';
 
 /*
  * The works find_in_lounge found, in the message that found them (2026-12-23): a row of covers. A tap on a cover plays the
@@ -28,10 +28,10 @@ import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains, typed 
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v12.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v13.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v13.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v14.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v12.html', 'ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v12.html', 'ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v13.html', 'ui://tiffin/pick-app-v12.html', 'ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -157,7 +157,7 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
   function now() {
     var before = seen.filter(function (i) { return i !== on; }).slice(-5).map(name).join(', ');
     return (on >= 0 ? 'The person is watching ' + name(on) + " of the row from tiffin's Lounge." + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Show everyone on it there or in tiffin.'
+      + (works[on].mine ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Everyone on it there or in tiffin.'
         : works[on].template ? 'copy_template makes it theirs, and update_page changes it as they say: it comes up where they are watching.' : "A page of their own that carries what they said is yours to make, from this one's idea.")
       : "Nothing plays in the row from tiffin's Lounge now.") + (before ? ' Watched before it: ' + before + '.' : '');
   }
@@ -172,7 +172,8 @@ ${DRAW}  function tint(e, w) { if (/^#[0-9a-f]{6}$/i.test(w.color || '')) e.styl
     return now();
   }
 
-${STAGE}${FOOT}${LINE}  function own() { return !!(works[on] && works[on].mine); }
+${STAGE}${FOOT}${FOOT_OVER}  function begun() { tell({ tiffin: 'stage', on: true }); }
+${LINE}  function own() { return !!(works[on] && works[on].mine); }
   function open() { return !!(works[on] && works[on].template); }
   function load(of) { return own() ? mine(of) : anyones(of, works[on].url); }
   function none() { page = null; frame = null; footDraw(); stage.querySelectorAll('iframe').forEach(function (f) { f.remove(); }); elsewhere(works[on]); }

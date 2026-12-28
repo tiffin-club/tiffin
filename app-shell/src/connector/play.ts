@@ -1,5 +1,6 @@
 import { pictureAnswer, pictureOf, playable, rowOf } from '../page/bundle.js';
-import { lineOf, type Line } from '../page/line.js';
+import { lineOf, spunOf, type Line } from '../page/line.js';
+import { idsOf } from '../page/copy.js';
 import { filesAt, pictureKey, type LinkEnv } from '../page/link.js';
 import { playNow } from '../page/playing.js';
 import { away } from '../play/away.js';
@@ -22,11 +23,14 @@ export function withFloorCsp(html: string, origin: string, id: string): string {
  * Lounge is. It asks for no sign-in and reads none: a page in someone's Mine, by its link or not, is not here, nor one stopped,
  * in the Trash or held. Null for a page that is none of these.
  */
-export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, origin: string, place: string): Promise<{ page: string; html: string; data: unknown; line?: Line } | null> {
+export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, origin: string, place: string): Promise<{ page: string; html: string; data: unknown; line?: Line; counts: { likes: number; comments: number; spun: number } } | null> {
   const row = await playNow(env.DB, new Request(origin), id);
   if (!row || row.gone || row.held || row.place !== place || row.lounge_at === null) return null;
-  const at = origin + await filesAt(env, row), [played, line] = await Promise.all([playable(env, id, null, at, null, row), chatLine(env, id, null, origin, place)]);
-  return played && { page: id, html: withFloorCsp(away(played.html, at), origin, id), data: played.data, ...(line ? { line } : {}) };
+  const at = origin + await filesAt(env, row), ids = await idsOf(env.DB, id);
+  const of = (sql: string): Promise<{ n: number } | null> => env.DB.prepare(sql).bind(...ids).first<{ n: number }>();
+  const [played, line, likes, said, came] = await Promise.all([playable(env, id, null, at, null, row), chatLine(env, id, null, origin, place),
+    of("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"), of('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'), spunOf({ ...env, PLACE: place }, id, null)]);
+  return played && { page: id, html: withFloorCsp(away(played.html, at), origin, id), data: played.data, ...(line ? { line } : {}), counts: { likes: likes?.n ?? 0, comments: said?.n ?? 0, spun: came.spun } };
 }
 
 /**
@@ -55,6 +59,6 @@ export async function versionPicture(env: { DB: D1Database; R2: R2Bucket } & Lin
   const o = want && same(key, want) ? await pictureOf(env, row, version) : null;
   if (!o) return null;
   const r = pictureAnswer(o);
-  r.headers.set('cross-origin-resource-policy', 'cross-origin');
+  r.headers.set('cross-origin-resource-policy', 'cross-origin'); r.headers.set('access-control-allow-origin', '*');
   return r;
 }

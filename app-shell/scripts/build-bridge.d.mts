@@ -10,3 +10,4 @@ export function canvasModule(): string;
 export function awayModule(): string;
 /** The worker module for a work's words in its viewer's tongue (src/play/tongue.client.js) as it stands. */
 export function tongueModule(): string;
+export function cardGlassModule(): string;

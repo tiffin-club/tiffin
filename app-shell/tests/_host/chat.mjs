@@ -37,6 +37,7 @@ function run(g) {
     if (m.method === 'ui/initialize') ok({ protocolVersion: '2026-01-26', hostInfo: { name: 'chat' }, hostCapabilities: g.capabilities || {}, hostContext: context() });
     else if (m.method === 'ui/notifications/initialized') window.give(g.result);
     else if (m.method === 'ui/notifications/size-changed') { if (mode === 'inline') v.style.height = m.params.height + 'px'; }
+    else if (m.method === 'ui/request-display-mode' && g.muteMode) { /* an app that says it has room and never answers */ }
     else if (m.method === 'ui/request-display-mode') { if (g.modes.includes(m.params.mode) && !g.refuseMode) window.stand(m.params.mode); ok({ mode }); }
     else if ((m.method === 'ui/open-link' && g.refuseLink) || (m.method === 'ui/message' && g.refuseSay)) ok({ isError: true });
     else if (m.method === 'ui/update-model-context' && g.refuseContext) send({ id: m.id, error: { code: -32601, message: 'Method not found' } });

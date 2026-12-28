@@ -13,7 +13,7 @@ import { floorPage } from './floor.js';
 /*
  * The MCP hardening of 2026-12-27, held in one place: the Brand Kit and remix policy as typed schema, get_model_guide,
  * the Viral Pacing & Retention Rules (anonymous) in /mcp/skill, /llms.txt and the guide, the pacing checks on the page
- * as sent, the card's Show everyone / Change / Spin-off / To the Lounge, and the words the connector no longer says.
+ * as sent, the card's Everyone / Change / Spin-off / To the Lounge, and the words the connector no longer says.
  */
 const AT = 'https://staging.tiffin.club';
 
@@ -139,7 +139,7 @@ describe('pacingOf: the rules measured on the page as sent', () => {
   });
 });
 
-describe('the card: Show everyone, Change, Spin-off, To the Lounge; no Keep', () => {
+describe('the card: Everyone, Change, Spin-off, To the Lounge; no Keep', () => {
   it('open_page carries the counts and the controls the person can press', async () => {
     const w = await twinWorld();
     const { id } = await w.page('staging', 'Tide', 'Tide table', { personal: [] });
@@ -151,7 +151,7 @@ describe('the card: Show everyone, Change, Spin-off, To the Lounge; no Keep', ()
     expect('to_the_lounge' in c || 'spin_off' in c || c.change === true).toBe(true);
   });
 
-  it('the connector says Show everyone and To the Lounge, never Keep', () => {
+  it('the connector says Everyone and To the Lounge, never Keep', () => {
     for (const text of [skillText(AT), openText(AT), modelGuide().said]) expect(text).not.toMatch(/press Keep|Keep it in Mine|Keep\?|until you keep it/i);
   });
 });

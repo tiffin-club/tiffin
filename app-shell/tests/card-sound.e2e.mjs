@@ -21,7 +21,7 @@ const BY = {
   nothing: '',
 };
 const at = `${HOME}/play/${PAGE}/~k/~v0123456789/`;
-const page = (by, title = 'Low tide', sky = '#8fc3d9', sea = '#2f6f86') => ({ title, url: `${HOME}/?p=${PAGE}`, data: null, mine: {}, stamp: title + by, version: 1, html: away(withSound(withBridge(`<!doctype html><html><head><base href="${at}"><meta name="viewport" content="width=device-width"></head><body style="margin:0;height:100vh;overflow:hidden;background:${sky}"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;width:100%;height:100%"><circle cx="195" cy="330" r="54" fill="#fff3c4"/><path d="M0 520h390v324H0z" fill="${sea}"/><path d="M165 520h60l40 324H125z" fill="#fff3c4" opacity=".35"/></svg><h1 style="position:absolute;left:24px;top:20px;margin:0;font:600 28px Georgia;color:#12303b">${title}</h1><button id="b" style="position:absolute;right:24px;bottom:24px;width:88px;height:48px;border:0;border-radius:10px;font:600 20px system-ui">0</button><script>var n=0;b.onclick=function(){b.textContent=++n}</script>${BY[by]}</body></html>`)), at) });
+const page = (by, title = 'Low tide', sky = '#8fc3d9', sea = '#2f6f86') => ({ title, url: `${HOME}/?p=${PAGE}`, data: null, mine: {}, stamp: title + by, version: 1, html: away(withSound(withBridge(`<!doctype html><html><head><base href="${at}"><meta name="viewport" content="width=device-width"></head><body style="margin:0;height:100vh;overflow:hidden;background:${sky}"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;width:100%;height:100%"><circle cx="195" cy="330" r="54" fill="#fff3c4"/><path d="M0 520h390v324H0z" fill="${sea}"/><path d="M165 520h60l40 324H125z" fill="#fff3c4" opacity=".35"/></svg><h1 style="position:absolute;left:24px;top:20px;margin:0;font:600 28px Georgia;color:#12303b">${title}</h1><button id="b" style="position:absolute;right:24px;bottom:120px;width:88px;height:48px;border:0;border-radius:10px;font:600 20px system-ui">0</button><script>var n=0;b.onclick=function(){b.textContent=++n}</script>${BY[by]}</body></html>`)), at) });
 /** Laid under every script of the page, tiffin's too: the level of what reaches a context's end, and what of its media plays unmuted. */
 const EAR = () => {
   if (!window.AudioNode) return;
@@ -52,16 +52,14 @@ try {
   await Promise.all([
     ...[['Web Audio', 'light', 1200], ['audio', 'dark', 1200], ['video', 'light', 390], ['Audio', 'dark', 390]].map(async ([by, theme, width]) => {
       const now = { page: page(by) }, c = await opened(card, now, { theme }, { width, height: width === 390 ? 844 : 860 }), what = `${by}, ${theme}, ${width}`;
-      await c.button.waitFor({ timeout: 8000 });
-      check(await on(c) === 'false' && await c.quiet(1200), `${what}: it plays in the message and is silent, with a button`);
-      const b = await c.button.boundingBox(), s = await c.v.locator('#stage').boundingBox(), t = await c.v.locator('.name').boundingBox();
-      check(b.width >= 44 && b.height >= 44 && b.y >= s.y + s.height - 1 && t.width >= 60, `${what}: the button is 44 px, off the work, and leaves its name room (${Math.round(t.width)} px)`);
+      await c.v.locator('#stage iframe.on').waitFor(); check(await c.quiet(1200) && !(await c.button.isVisible()), `${what}: at rest it is silent`); await c.v.getByRole('button', { name: 'Play Low tide' }).click();
+      await c.button.waitFor({ timeout: 8000 }); check(await on(c) === 'false' && await c.quiet(), `${what}: it plays and is silent, with a button`);
+      const b = await c.button.boundingBox(), s = await c.v.locator('.what').boundingBox(); check(b.width === 52 && b.height === 52 && Math.abs(b.x - s.x - 62) < 1 && Math.abs(b.y - s.y) < 1, `${what}: the button stands beside pause`);
       await c.shot(`card-${by.replace(' ', '')}-${theme}-${width}-inline-silent`);
       await c.button.click(); await until(`${what}: heard`, c.heard);
       check(await on(c) === 'true', `${what}: one press, and it is heard`); await c.shot(`card-${by.replace(' ', '')}-${theme}-${width}-inline-on`);
       await c.button.press('Space'); check(await on(c) === 'false' && await c.quiet(), `${what}: a key turns it off`);
-      // In their hands it is as it was: silent, until the same button.
-      await c.v.getByRole('button', { name: 'Play Low tide' }).click(); await c.page.waitForTimeout(500);
+      // A press on the work is the work's: it stays silent, until the same button.
       await (await (await c.v.locator('#stage iframe').last().elementHandle()).contentFrame()).locator('#b').click();
       check(await c.quiet() && await on(c) === 'false', `${what}: large, a press on the work leaves it silent`); await c.shot(`card-${by.replace(' ', '')}-${theme}-${width}-large-silent`);
       await c.button.click(); await until(`${what}: heard, large`, c.heard); await c.shot(`card-${by.replace(' ', '')}-${theme}-${width}-large-on`);
@@ -78,14 +76,14 @@ try {
     })(),
     (async () => {
       // Scrolled away it is silent, and stays so when it is back.
-      const c = await opened(card, { page: page('Web Audio') }); await c.button.click(); await until('heard', c.heard);
+      const c = await opened(card, { page: page('Web Audio') }, { modes: ['inline'] }), play = (x) => x.v.getByRole('button', { name: 'Play Low tide' }).click(); await play(c); await c.button.click(); await until('heard', c.heard);
       await c.page.evaluate(() => { document.body.style.height = '4000px'; document.documentElement.style.height = 'auto'; scrollTo(0, 2400); });
       await until('silent out of sight', async () => await on(c) === 'false'); check(await c.quiet(), 'scrolled out of sight, it is silent');
       await c.page.evaluate(() => scrollTo(0, 0)); check(await c.quiet(900) && await on(c) === 'false', 'back in sight, it waits for a press');
       // Another card of the chat is listened to: this one is silent, and stays where it is.
       await c.button.click(); await until('heard again', c.heard);
-      const two = await opened(card, { page: page('audio') }, {}, undefined, c.ctx); check(await on(c) === 'true', 'a card that only comes, silent, leaves this one be');
-      await two.button.click(); await until('this one silent', async () => await on(c) === 'false'); check(await c.quiet() && await two.heard(), 'another card is listened to: this one is silent');
+      const two = await opened(card, { page: page('audio') }, { modes: ['inline'] }, undefined, c.ctx); check(await on(c) === 'true', 'a card that only comes, silent, leaves this one be');
+      await play(two); await two.button.click(); await until('this one let go', async () => !(await c.button.isVisible())); check(await c.quiet() && await two.heard(), 'another card is listened to: this one is silent');
       await c.ctx.close();
     })(),
     (async () => {

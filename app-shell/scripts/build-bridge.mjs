@@ -28,8 +28,10 @@ export function canvasModule() { return moduleOf('canvas', 'CANVAS_CLIENT'); }
 export function awayModule() { return moduleOf('away', 'AWAY_CLIENT'); }
 /** A work's words in its viewer's tongue (src/play/tongue.client.js → tongue.gen.ts, tests/tongue-page.test.ts). */
 export function tongueModule() { return moduleOf('tongue', 'TONGUE_CLIENT', bundled); }
+/** The bending glass on tiffin's card in a chat (src/play/cardglass.client.js → cardglass.gen.ts, tests/card.test.ts). */
+export function cardGlassModule() { return moduleOf('cardglass', 'CARD_GLASS', bundled); }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('glass.gen.ts'), glassModule()); writeFileSync(at('painter.gen.ts'), painterModule()); writeFileSync(at('canvas.gen.ts'), canvasModule()); writeFileSync(at('away.gen.ts'), awayModule()); writeFileSync(at('tongue.gen.ts'), tongueModule());
+  writeFileSync(at('bridge.gen.ts'), bridgeModule()); writeFileSync(at('cardglass.gen.ts'), cardGlassModule()); writeFileSync(at('lens.gen.ts'), lensModule()); writeFileSync(at('store.gen.ts'), storeModule()); writeFileSync(at('glass.gen.ts'), glassModule()); writeFileSync(at('painter.gen.ts'), painterModule()); writeFileSync(at('canvas.gen.ts'), canvasModule()); writeFileSync(at('away.gen.ts'), awayModule()); writeFileSync(at('tongue.gen.ts'), tongueModule());
   console.log('src/play/bridge.gen.ts, lens.gen.ts, store.gen.ts, canvas.gen.ts, away.gen.ts and tongue.gen.ts written');
 }
