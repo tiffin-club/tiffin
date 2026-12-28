@@ -182,11 +182,24 @@ describe('the open source a page stands on', () => {
     expect(await w.details(copied, 'ben')).not.toHaveProperty('openSource');
     expect((await w.details(id, null)).openSource).toEqual([THREE, RAPIER]);
   });
-  it('is asked after once, where a page loads a library and nobody said; never of a page that loads none', async () => {
-    const w = await world(), lib = floorPage('<p>harbour in 3D</p><script type="module">import "https://cdn.jsdelivr.net/npm/three@0.180.0/+esm"</script>');
-    expect(await w.call('ana', 'publish_page', { subject: 'A', title: 'A', html: lib })).toMatch(/open_source: none said/);
-    expect(await w.call('ana', 'publish_page', { subject: 'B', title: 'B', html: lib.replace('3D', 'depth'), open_source: [THREE] })).not.toMatch(/open_source: none said/);
-    expect(await w.call('ana', 'publish_page', { subject: 'C', title: 'C', html: HTML })).not.toMatch(/open_source: none said/);
+  it('is held against what the page loads: its agent is told what the list leaves out, and the page goes up all the same', async () => {
+    const w = await world(), lib = (word: string, more = ''): string => floorPage(`<p>harbour ${word}</p><script type="module">import "https://cdn.jsdelivr.net/npm/three@0.180.0/+esm";${more}</script>`);
+    const RAPIER_AT = 'import "https://esm.sh/@dimforge/rapier3d-compat@0.21.0";', says = (s: string): string | undefined => /\nopen_source: ([^\n]*)/.exec(s)?.[1], idIn = (s: string): string => /id: (pg_[a-z0-9]+)/.exec(s)![1]!;
+    const none = await w.call('ana', 'publish_page', { subject: 'A', title: 'A', html: lib('one', RAPIER_AT) });
+    expect(says(none)).toMatch(/^by the addresses in its code the page loads three, @dimforge\/rapier3d-compat, which its Details do not name\..*cannot be read this way\.$/);
+    expect(await w.details(idIn(none), null)).not.toHaveProperty('openSource');
+    expect(says(await w.call('ana', 'publish_page', { subject: 'B', title: 'B', html: lib('two', RAPIER_AT), open_source: [THREE] }))).toMatch(/the page loads @dimforge\/rapier3d-compat, which/);
+    const whole = await w.call('ana', 'publish_page', { subject: 'C', title: 'C', html: lib('three', RAPIER_AT), open_source: [THREE, RAPIER] });
+    expect(says(whole)).toBeUndefined();
+    expect(says(await w.call('ana', 'publish_page', { subject: 'D', title: 'D', html: HTML }))).toBeUndefined();
+    // In a file of its own too. Of a change, only what it brings in is said, once.
+    const id = idIn(whole), ANIME = 'import "https://unpkg.com/animejs@5.1.0/+esm";', app = { name: 'app.js', base64: btoa(ANIME) }, files = lib('four', RAPIER_AT).replace('</body>', '<script type="module" src="app.js"></script></body>');
+    expect(says(await w.call('ana', 'update_page', { id, html: files, assets: [app], change_description: 'It moves' }))).toMatch(/the page loads animejs, which/);
+    expect(says(await w.call('ana', 'update_page', { id, html: files.replace('four', 'five'), assets: [{ ...app, base64: btoa(ANIME + '//2') }], change_description: 'A word' }))).toBeUndefined();
+    expect(says(await w.call('ana', 'update_page', { id, open_source: [THREE] }))).toBeUndefined();
+    // A spin-off carries the list on, and is told what it brings beside it.
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
+    expect(says(await w.call('ben', 'publish_page', { subject: 'E', title: 'E', html: lib('six', ANIME), made_from: id }))).toMatch(/^carried on from the page it was made from: "?three\.js"?\. By the addresses in its code the page also loads animejs, which/);
   });
   // The list of works made with one project (the step after this) is read by this address, however a maker called it.
   it('is found by the address of a project, in either case', async () => {
