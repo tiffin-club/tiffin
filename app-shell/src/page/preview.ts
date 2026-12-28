@@ -113,21 +113,23 @@ const SHOOT = { shot: { qualities: [62, 45, 30], maxChars: 220_000, css: true } 
 const FONTS = `Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,4000)})]).then(function(){return document.fonts.size})`;
 /** The steps after the look itself: a page whose time runs out in them has been seen whole. */
 const AFTER_THE_LOOK = ['ownwords', 'longer', 'longerwords', 'longershot', 'back', 'backwords'];
-/** A look whose time ran out in a step after the look itself (or in the Brand Kit's style read) is a whole look, without what this step would have told. */
-const WHOLE_CUT = new Set([...AFTER_THE_LOOK, 'brand']);
+/** A look whose time ran out in a step after the look itself (or in the Brand Kit's style read, or in what a browser reads apart) is a whole look, without what this step would have told. */
+const WHOLE_CUT = new Set([...AFTER_THE_LOOK, 'apart', 'brand']);
 /** The one load, its steps each by name. `wider` sets words as wide as another tongue's on the page, last, since nothing is itself after it; `brand` reads its computed styles for a Brand Kit (src/make/branddrift.ts). */
 export function previewLoad(ask: { at: number[]; touch: Path[] | null }, wider?: Pick<Wider, 'set' | 'back'> | null, brand = false): { names: string[]; load: Record<string, unknown> } {
   const names: string[] = [], steps: Record<string, unknown>[] = [];
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
   add('fonts', { eval: FONTS });
   ask.at.forEach((t, i) => { add(`at${i}`, { eval: GOTO(t) }); add(`atshot${i}`, SHOOT); add(`atwords${i}`, { eval: WORDS }); });
-  add('cut', { eval: CANVAS_CUT }); add('dead', { eval: DEAD_LINKS }); add('apart', { eval: APART });
+  add('cut', { eval: CANVAS_CUT }); add('dead', { eval: DEAD_LINKS });
   add('geometry', { eval: GEOMETRY('front') }); add('voids', { eval: VOIDS }); add('errs', { eval: ERRS });
   (ask.touch ?? [ACROSS]).forEach((path, i) => {
     add(`touch${i}`, { touch: { path } }); add(`rest${i}`, { eval: `new Promise(function(r){setTimeout(function(){r(${NOW})},350)})` });
     add(`touchshot${i}`, SHOOT); add(`touchwords${i}`, { eval: WORDS });
   });
   add('frames', { eval: FRAMES }); add('after', { eval: ERRS });
+  // Told and never held against a page, so after all that is: a page whose time runs out in it has been seen whole.
+  add('apart', { eval: APART });
   // The Brand Kit's drift sensor reads the page's own computed styles once, after everything the look did to it.
   if (brand) add('brand', { eval: DESIGN_JS });
   if (wider) [{ eval: GEOMETRY('front') }, { eval: wider.set }, { eval: GEOMETRY('front') }, SHOOT, { eval: wider.back }, { eval: GEOMETRY('front') }].forEach((step, i) => add(AFTER_THE_LOOK[i]!, step));
