@@ -44,7 +44,8 @@ export function ShareSheet({ page, url, maker, onWent, onFail, onClose }: { page
   const [made, setMade] = useState<File | null>(null);
   useEffect(() => { let is = true; void file().then((f) => { if (is) setMade(f); }); return () => { is = false; }; }, []);
   useEffect(() => backCloses(() => close.current()), []);
-  useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement) was.focus(); }; }, []);
+  // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
+  useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus(); }; }, []);
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(null), 1600); return () => clearTimeout(t); }, [ok]);
   const went = (how: Way): void => { setOk(how); onWent(how); };

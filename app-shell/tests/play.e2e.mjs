@@ -216,7 +216,7 @@ try {
   // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own. A tap on the page brings the rail first.
   await reveal(app);
   await app.locator('.rail').getByRole('button', { name: 'More' }).click();
-  if (await app.locator('.more-menu').getByRole('button', { name: /^(Previous|Next|Copy link|Like)$/ }).count()) fail('⋯ still holds what the rail holds');
+  await app.locator('.about, .more-menu').first().waitFor({ timeout: 4000 }).catch(() => fail('⋯ did not open what the work is'));
   await app.keyboard.press('Escape');
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
@@ -295,11 +295,11 @@ try {
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
   await laid.filter({ hasText: 'Banff, next week' }).click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
-  await reveal(app);
-  await app.locator('.focus-exit').click();
+  await app.locator('.view-back, .beside-back').first().click();
   await laid.filter({ hasText: 'Banff, next week' }).and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
   await laid.first().click();
   await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
+  await app.locator('.view-play, .beside-play').first().click(); await app.locator('.app[data-focus]').waitFor({ timeout: 4000 });
   await reveal(app);
   await app.getByRole('button', { name: 'Chapters', exact: true }).click();
   const all = app.locator('.chapters .mgrid-page .cover');

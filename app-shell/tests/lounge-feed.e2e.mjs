@@ -181,21 +181,23 @@ async function run(W, H, look) {
   await app.locator('.index-back').click(); await sleep(500);
   if (await app.locator('.index').count()) fail('Back did not close the index');
 
-  // The dots by a name open that work's menu at the foot, with what the rail holds; nothing stands over a work.
+  // On a phone the dots by a name open what that work is; nothing stands over a work.
+  if (!(await app.evaluate(() => matchMedia('(min-width: 700px) and (min-aspect-ratio: 1001/1000)').matches))) {
   const dots = app.locator('.work-more').nth(1), size = await dots.boundingBox();
   if (size.width < 44 || size.height < 44) fail(`the dots are ${size.width} by ${size.height}`);
   await dots.click(); await sleep(500); await shot('8-menu');
-  const rows = await app.evaluate(() => [...document.querySelectorAll('.more-menu .row')].map((r) => r.textContent.trim()));
-  if (await app.locator('.rail').count() || !rows.some((r) => /^Like/.test(r)) || !rows.includes('Share') || !rows.includes('Favorite')) fail(`the menu of the second work: ${rows.join(', ')}`);
+  const rows = await app.evaluate(() => [...document.querySelectorAll('.about-four button')].map((r) => r.ariaLabel));
+  if (await app.locator('.rail').count() || rows.join() !== 'Like,Save,Share,Report') fail(`what the second work offers: ${rows.join(', ')}`);
   await app.keyboard.press('Escape'); await sleep(400);
-  if (await app.locator('.more-menu').count()) fail('Escape did not close the menu');
+  if (await app.locator('.about').count()) fail('Escape did not close what the work is');
   // Signed out, its Like asks for one sign-in at that work, and its Comments open; each is left by one Escape, to the grid.
-  for (const [row, up] of [[/^Like/, '.reach'], [/^Comments/, '.comments']]) {
-    await dots.click(); await sleep(400); await app.locator('.more-menu .row').filter({ hasText: row }).click(); await sleep(800);
-    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.more-menu')) }), up);
+  for (const [row, up] of [['.about [aria-label="Like"]', '.reach'], ['.about-foot button:has-text("Comments")', '.comments']]) {
+    await dots.click(); await sleep(400); await app.locator(row).click(); await sleep(800);
+    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.about')) }), up);
     if (!over.up || over.menu) fail(`${row} in the menu led to ${JSON.stringify(over)}`);
     await app.keyboard.press('Escape'); await app.locator(up).waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail(`Escape did not close ${up}`));
     if (await reel() || !(await app.locator('.header .tabs').isVisible())) fail(`Escape over ${up} did not lead to the grid`);
+  }
   }
   await ctx.close();
 }

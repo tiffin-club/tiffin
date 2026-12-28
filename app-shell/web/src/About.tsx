@@ -21,7 +21,11 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
   useEffect(() => { let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
-  useEffect(() => { if (!open && !sure) return; const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(null); setSure(false); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
+  // Escape puts away what is open here, then this; what lies over it hears it first.
+  const leave = useRef(onBack); leave.current = onBack;
+  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || document.querySelector('.share')) return; e.stopPropagation(); if (open || sure) { setOpen(null); setSure(false); } else leave.current(); }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
+  // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
+  useEffect(() => { const was = document.activeElement; box.current?.focus({ preventScroll: true }); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus({ preventScroll: true }); }; }, []);
   // What does not fit goes in this order: its maker's words, then the list turns inside itself, its last row half seen.
   useLayoutEffect(() => {
     const e = box.current; if (!e) return;
@@ -48,7 +52,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
     <button className="about-held" type="button" tabIndex={-1} aria-hidden="true" style={{ height: Math.max(0, y - 16) }} onClick={onBack} />
     <button className="beside-back about-back tap" type="button" aria-label="Back" style={inkAt(40)} onClick={onBack}><Back /></button>
     <button className="beside-play about-play tap" type="button" aria-label={`Play ${name}`} style={inkAt(innerWidth - 68)} onClick={onPlay}><LeadPlay />Play</button>
-    <div ref={box} className="beside-words about-words">
+    <div ref={box} className="beside-words about-words" tabIndex={-1}>
       <h1 data-long={[...name].length > 26 ? '' : undefined}><button type="button" aria-label={`${name}, details`} onClick={onDetails}>{name}</button></h1>
       {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}
       {words && <p>{words}</p>}

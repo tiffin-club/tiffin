@@ -14,7 +14,7 @@ const browser = await chromium.launch(), opt = { viewport: { width: 390, height:
 const click = (q) => (p) => p.locator(q).first().evaluate((e) => e.click());
 /** What may lie over a page in Focus: how it comes, and what it is. */
 const OVER = {
-  'the menu': [click('.rail [aria-label="More"]'), '.more-menu'],
+  'what it is': [click('.rail [aria-label="More"]'), '.about'],
   'the comments': [click('.rail [aria-label^="Comment"]'), '.comments'],
   'the chapters': [click('.rail [aria-label="Chapters"]'), '.chapters'],
   'a maker\'s page': [click('.place-maker'), '.maker'],

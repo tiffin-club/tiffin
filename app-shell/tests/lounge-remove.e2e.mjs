@@ -49,7 +49,7 @@ try {
   // The rail and ✕ are away in Focus until the mouse moves over the page.
   const more = async () => {
     for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(400); }
-    await app.locator('.rail [aria-label="More"]').click(); await row('Details').waitFor(); await app.waitForTimeout(500);
+    await app.locator('.rail [aria-label="More"]').click(); await app.locator('.about h1 button, .more-menu').first().waitFor(); if (await app.locator('.about').count()) await app.locator('.about h1 button').click(); await row('Details').waitFor(); await app.waitForTimeout(500);
   };
   const twice = async (name) => { await row(name).click(); await app.waitForTimeout(150); await row(name).click(); await app.waitForTimeout(900); };
 

@@ -202,9 +202,8 @@ try {
   };
   await steers('on entering');
   await app.mouse.click(200, 300); await steers('after a click on the game');
-  await reveal(); await app.locator('.rail').getByRole('button', { name: /^Share/ }).click(); await app.waitForTimeout(300);
+  await reveal(); await app.locator('.rail').getByRole('button', { name: /^Share/ }).click(); await app.getByRole('button', { name: 'Copy link' }).click(); await app.keyboard.press('Escape'); await app.locator('.share').waitFor({ state: 'detached' });
   await steers('after a button of the rail');
-  await app.locator('.notice').waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail('the note of the link copied stayed'));
   await chromeOff();
 
   // 3c. In focus a tap, a click, a key or a moving mouse on a game is the game's, and brings nothing of the app's over it (owner

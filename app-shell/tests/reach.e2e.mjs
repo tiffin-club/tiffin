@@ -14,13 +14,13 @@ const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '12
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const bad = [], browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const click = (q) => async (p) => { await p.locator(q).first().waitFor({ state: 'attached', timeout: 6000 }); await p.locator(q).first().evaluate((e) => e.click()); };
-const inMenu = (row) => async (p) => { await click('.rail [aria-label="More"]')(p); await click(`.more-menu .row:has-text("${row}")`)(p); };
+const inMenu = (row) => async (p) => { await click('.rail [aria-label="More"]')(p); await click('.about h1 button')(p); await click(`.more-menu .row:has-text("${row}")`)(p); };
 /** What is pressed, the line that answers it, and what is there once they are back and signed in. */
 const ACTS = {
   like: [click('.rail [aria-label^="Like"]'), 'Keep what you love', '.rail [aria-label^="Like"][aria-pressed="true"]'],
   save: [click('.rail [aria-label="Save"]'), 'Keep it close', null],
-  favorite: [inMenu('Favorite'), 'Keep it close', null],
-  details: [inMenu('Details'), 'See how it was made', '.more-menu .about'],
+  favorite: [async (p) => { await click('.rail [aria-label="More"]')(p); await click('.about [aria-label="Save"]')(p); }, 'Keep it close', null],
+  details: [async (p) => { await click('.rail [aria-label="More"]')(p); await click('.about h1 button')(p); }, 'See how it was made', '.more-menu .about'],
   comments: [click('.rail [aria-label^="Comment"]'), 'Say what you think', '.comments'],
   follow: [async (p) => { await click('.place-maker')(p); await click('.maker-follow')(p); }, 'Follow what comes next', '.maker-follow[aria-pressed="true"]'],
 };

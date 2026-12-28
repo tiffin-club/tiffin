@@ -37,7 +37,7 @@ try {
   await p.locator('.pf-shelf h2 button').click(); await p.locator('.pf').waitFor({ state: 'detached' });
   await p.waitForFunction(() => document.querySelector('.face[data-face="profile"]').hasAttribute('data-on')).catch(() => fail('Mine\'s name did not lead to Mine'));
   await open(); await p.locator('.pf-works .cover[data-key]').first().click();
-  await p.locator('.app[data-focus]').waitFor().catch(() => fail('a card did not play its work'));
+  await p.locator('.view-play, .beside-play').first().waitFor().catch(() => fail('a card did not play its work'));
 
   // 3. Settings stand behind their button, and back is one step, whichever way it is asked.
   await open(); const set = p.getByRole('button', { name: 'Settings' }), box = await set.boundingBox();
