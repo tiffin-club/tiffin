@@ -19,15 +19,29 @@ export const far = (d: number): boolean => Math.abs(off(d)) > END;
 
 /** All six in a screen so wide, with so much room over the words: each with air round it, and none cut by the edge. */
 export function frame(W: number, room: number, wide: boolean): Frame {
-  const unit = Math.min(room * (wide ? .45 : .35), W * (wide ? .23 : .42));
+  const unit = Math.min(room * (wide ? .45 : .35), W * (wide ? .23 : .39));
   return wide ? { unit, D: 6.4, tilt: .35, step: Math.min(2.86, W / unit * .346), deep: 4.8, small: .84 } : { unit, D: 5.2, tilt: .53, step: W / unit * .345, deep: 6.2, small: .70 };
+}
+/** Of one of the room's own size, how far its feet stand out before its place, towards whoever looks. */
+const FEET = .40;
+/** How far under its place the feet of the front one are seen (points of the screen). */
+export const feet = ({ unit, D, tilt }: Frame): number => FEET * Math.sin(tilt) * unit * D / (D - FEET * Math.cos(tilt));
+/**
+ * Where the eye is when it looks down so far: `D` off, at the floor so far before (`z`) the place of the front one. As it goes up it goes
+ * back, as a crane does, so that those at the sides never grow out of the screen, nor the feet of the front one down into the words.
+ */
+export function eyeAt({ D, tilt, deep }: Frame, t: number): { D: number; z: number } {
+  if (t <= tilt) return { D, z: 0 };
+  const z = FEET * (1 - Math.sin(tilt) / Math.sin(t));
+  return { D: D + 1.15 * (Math.sin(t) - Math.sin(tilt)) + .25 * deep * (Math.cos(tilt) - Math.cos(t)) - z * Math.cos(t), z };
 }
 /** The eye goes as low as this: just over the floor. */
 export const LOW = .07;
 /** And so high that the furthest of them still stands whole under the top of the room: `over`, how far that is above the feet of the front one (points of the screen). */
-export function high({ unit, D, deep, small, tilt }: Frame, over: number): number {
-  const tall = (t: number): number => (deep * Math.sin(t) + small * 1.15 * Math.cos(t)) * unit * D / (D + deep * Math.cos(t) - small * 1.15 * Math.sin(t));
-  let t = tilt;
+export function high(f: Frame, over: number): number {
+  const { unit, D, deep, small } = f, top = small * 1.15;
+  const tall = (t: number): number => { const e = eyeAt(f, t); return ((deep + e.z) * Math.sin(t) + top * Math.cos(t)) * unit * D / (e.D + (deep + e.z) * Math.cos(t) - top * Math.sin(t)); };
+  let t = f.tilt;
   while (t < .95 && tall(t + .01) < over) t += .01;
   return t;
 }
