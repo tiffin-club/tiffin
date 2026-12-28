@@ -126,6 +126,7 @@ A work's words as somebody reads them in their own tongue, made by tiffin beside
 Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
 It is made of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
+A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
 plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
@@ -423,7 +424,8 @@ from, the original. It asks nothing of the original and changes nothing in it. A
 them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`).
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
-from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. One noun everywhere, in the app and to agents; the
+from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
+(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 

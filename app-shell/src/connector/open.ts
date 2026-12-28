@@ -66,7 +66,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
 - play mode (game, 3D, simulator): <meta name="tiffin-mode" content="play">; touch targets = DOM elements, not canvas-only
 - phone APIs (tilt, wakeLock, share, clipboard, vibrate, geolocation, camera, tiffin.hear): find_capabilities({kind:"frame"}) -> in_the_page
-- language: viewers read a work in their own (navigator.language); words = text in the page, a whole line per element, true <html lang>, room a third longer
+- language: viewers read a work in their own (navigator.language); words = text in the page, one line per element, true <html lang>, room x2 (preview_page)
 - links: <a href="https://..."> or window.open(); app plays YouTube/Spotify/Apple Music/SoundCloud in its player, others in its browser
 
 ## 4. LIMITS — hard

@@ -72,10 +72,10 @@ describe('the genre of a work', () => {
   });
 
   it('keeps every editorial check for a page that is not interactive', () => {
-    expect(failed(heard)).toEqual([]);
+    expect(failed(heard, [{ name: 'rain.mp3' }])).toEqual([]);
     expect(failed(quiet)).toEqual(['sound']);
-    expect(failed(heard.replace('<img src="a.jpg">', '<canvas></canvas>'))).toEqual(['media']);
-    expect(failed(heard.replace(/<a .*<\/a>/, ''))).toEqual(['leads_on']);
+    expect(failed(heard.replace('<img src="a.jpg">', '<canvas></canvas>'), [{ name: 'rain.mp3' }])).toEqual(['media']);
+    expect(failed(heard.replace(/<a .*<\/a>/, ''), [{ name: 'rain.mp3' }])).toEqual(['leads_on']);
   });
 
   it('leaves out the silent-audio advice for an interactive world in preview_page', () => {
@@ -114,7 +114,8 @@ describe('sound defaults: opt-out on an editorial work, and never asked of an in
     expect(hasAudio(beep)).toBe(false);
     expect(audioAdvice(beep)).toBe(NO_AUDIO_ASSET);
     expect(NO_AUDIO_ASSET).toMatch(/a Web Audio synth is not counted as audio/);
-    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>')).toBeNull();
+    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>')).toBe(NO_AUDIO_ASSET);
+    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>', [{ name: 'voice.mp3' }])).toBeNull();
     expect(audioAdvice(beep, [{ name: 'bgm.m4a' }])).toBeNull();
     // The editorial quality check says the same: an invented sound is not a recording.
     expect(qualityOf(beep, [], null, seen()).checks.find((c) => c.name === 'sound')).toMatchObject({ ok: false });

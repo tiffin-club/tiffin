@@ -45,6 +45,7 @@ export const FREE_AUDIO = {
 } as const;
 export const AUDIO_FILE = /\.(?:mp3|m4a|ogg|wav)$/i;
 const AUDIO_REF = /\.(?:mp3|m4a|ogg|wav)\b/i;
+type AudioFile = { name: string; bytes?: Uint8Array };
 /** Web Audio making sound in code: a synth node or a buffer the page fills itself, wired to the output and started. */
 const SYNTH = /\bcreateOscillator\s*\(|\bcreateBufferSource\s*\(|\bcreatePeriodicWave\s*\(|\bnew\s+OscillatorNode\b|\bnew\s+AudioBufferSourceNode\b|\bTone\.(?:Synth|Oscillator|OmniOscillator|Noise|MembraneSynth|MetalSynth|AMSynth|FMSynth)\b/;
 const WIRED = /\.connect\s*\(/, STARTED = /\.start\s*\(/;
@@ -55,16 +56,266 @@ export function hasSynthSound(html: string, files: readonly { name: string; byte
   const code = codeOf(html, files);
   return SYNTH.test(code) && WIRED.test(code) && STARTED.test(code);
 }
+/** The shortest decoded bytes a data:audio recording may be: it is past the 124-byte SILENT wake clip (src/play/sound.ts). */
+const MIN_AUDIO_BYTES = 1024;
+const asciiAt = (b: Uint8Array, at: number, text: string): boolean => {
+  if (b.length < at + text.length) return false;
+  for (let i = 0; i < text.length; i++) if (b[at + i] !== text.charCodeAt(i)) return false;
+  return true;
+};
+/** Whether the first bytes open a recording a phone plays: WAV, MP3 (ID3 or frame sync), Ogg, FLAC, MP4/M4A or WebM. */
+export function audioHeader(bytes: Uint8Array): boolean {
+  if (asciiAt(bytes, 0, 'RIFF') && asciiAt(bytes, 8, 'WAVE')) return true;
+  if (asciiAt(bytes, 0, 'ID3') || asciiAt(bytes, 0, 'OggS') || asciiAt(bytes, 0, 'fLaC')) return true;
+  const b0 = bytes[0], b1 = bytes[1];
+  if (b0 === 0xff && b1 !== undefined && (b1 & 0xe0) === 0xe0 && (b1 & 0x18) !== 0x08 && (b1 & 0x06) !== 0x00) return true;
+  if (asciiAt(bytes, 4, 'ftyp')) return true;
+  if (b0 === 0x1a && b1 === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return true;
+  return false;
+}
 /**
- * Whether the page carries an audio asset a phone plays: an audio file among its own, an <audio> src, an audio address
- * in its code or html, or audio written into it (data:audio). A Web Audio synth is not an audio asset (2026-12-28):
- * hasSynthSound says whether the page makes its own sound in code, and audioAdvice still asks an editorial page for a
- * recording where it has only a synth.
+ * Whether a data: URI holds a real recording: base64 audio past the wake-clip length whose first bytes carry an audio
+ * header. A one-byte `data:audio/mpeg;base64,AA==` or the 124-byte SILENT clip is no recording.
  */
-export function hasAudio(html: string, files: readonly { name: string; bytes?: Uint8Array }[] = []): boolean {
+export function isRealAudioDataUri(uri: string): boolean {
+  const m = /^data:audio\/[a-z0-9.+-]+(?:;[a-z0-9.+-]+=[^;,]*)*;base64,([A-Za-z0-9+/=\s]+)$/i.exec(uri.trim());
+  if (!m) return false;
+  const clean = m[1]!.replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(clean) || clean.length % 4 === 1) return false;
+  const pad = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+  if (Math.floor((clean.length * 3) / 4) - pad < MIN_AUDIO_BYTES) return false;
+  try {
+    const bin = atob(clean.slice(0, 64));
+    return audioHeader(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return false;
+  }
+}
+const DATA_AUDIO = /data:audio\/[a-z0-9.+-]+(?:;[a-z0-9.+-]+=[^,\s"'`)]*)*;base64,[A-Za-z0-9+/=]+/gi;
+/** Whether any data:audio URI written in the text holds a real recording. */
+export function hasRealAudioDataUri(text: string): boolean {
+  for (const m of text.matchAll(DATA_AUDIO)) if (isRealAudioDataUri(m[0])) return true;
+  return false;
+}
+/** The html without its comments, so a tag written inside <!-- --> is no tag. */
+export function stripHtmlComments(html: string): string {
+  return html.replace(/<!--[\s\S]*?-->/g, '');
+}
+interface JsPart { kind: 'code' | 'string' | 'comment'; text: string; body?: string }
+const REGEX_BEFORE = /(?:^|[=(:,;[!&|?{}+\-*%^~<>])\s*$/;
+const REGEX_WORD = /\b(?:return|typeof|case|in|of|delete|void|throw|new|yield|await|else|do)$/;
+/** JavaScript split into code, string literals and comments, so no gate reads a word that stands only in a comment or a string. */
+function lexJs(src: string): JsPart[] {
+  const out: JsPart[] = [];
+  let code = '';
+  let i = 0;
+  const flush = (): void => { if (code) { out.push({ kind: 'code', text: code }); code = ''; } };
+  while (i < src.length) {
+    const c = src[i]!, n = src[i + 1];
+    if (c === '/' && n === '/') {
+      flush();
+      let j = i + 2;
+      while (j < src.length && src[j] !== '\n' && src[j] !== '\r') j++;
+      out.push({ kind: 'comment', text: src.slice(i, j) }); i = j; continue;
+    }
+    if (c === '/' && n === '*') {
+      flush();
+      let j = i + 2;
+      while (j < src.length && !(src[j] === '*' && src[j + 1] === '/')) j++;
+      j = Math.min(src.length, j + 2);
+      out.push({ kind: 'comment', text: src.slice(i, j) }); i = j; continue;
+    }
+    if (c === '/' && n !== undefined) {
+      const before = code.trimEnd(), prev = out[out.length - 1];
+      if (prev?.kind !== 'string' && (before === '' || REGEX_BEFORE.test(before) || REGEX_WORD.test(before))) {
+        let j = i + 1, inClass = false;
+        while (j < src.length) {
+          const d = src[j]!;
+          if (d === '\\') { j += 2; continue; }
+          if (d === '[') inClass = true; else if (d === ']') inClass = false;
+          else if (d === '/' && !inClass) { j++; break; }
+          else if (d === '\n' || d === '\r') break;
+          j++;
+        }
+        code += src.slice(i, j); i = j; continue;
+      }
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      flush();
+      let j = i + 1, closed = false;
+      while (j < src.length) {
+        const d = src[j]!;
+        if (d === '\\') { j += 2; continue; }
+        if (d === c) { j++; closed = true; break; }
+        if (c !== '`' && (d === '\n' || d === '\r')) break;
+        j++;
+      }
+      const text = src.slice(i, j);
+      out.push({ kind: 'string', text, body: closed ? text.slice(1, -1) : text.slice(1) }); i = j; continue;
+    }
+    code += c; i++;
+  }
+  flush();
+  return out;
+}
+/** JavaScript with its comments cut out. */
+export function stripJsComments(src: string): string {
+  return lexJs(src).filter((p) => p.kind !== 'comment').map((p) => p.text).join('');
+}
+/** JavaScript with its comments cut and each string's body blanked, at the same length, so regexes read code only. */
+export function maskJsStrings(src: string): string {
+  return lexJs(src).filter((p) => p.kind !== 'comment').map((p) => {
+    if (p.kind !== 'string') return p.text;
+    const q = p.text[0]!;
+    return p.text.length >= 2 ? q + ' '.repeat(p.text.length - 2) + p.text[p.text.length - 1]! : p.text;
+  }).join('');
+}
+const audioCallee = (name: string): boolean => {
+  const tail = name.slice(name.lastIndexOf('.') + 1);
+  if (tail === 'Audio' || tail === 'Howl' || tail === 'fetch' || tail === 'decodeAudioData') return true;
+  if (/^Tone\.(?:Sampler|Player|Players|GrainPlayer|BufferSource)$/.test(name)) return true;
+  return /^(?:load|play|make|create)(?:Audio|Sound|Music|Track|Bgm|Song)$/i.test(tail);
+};
+/** The callees of the calls that enclose a position in the masked code. */
+function callsAround(masked: string, at: number): string[] {
+  const names: string[] = [];
+  let p = 0, b = 0, c = 0;
+  for (let i = at - 1; i >= Math.max(0, at - 4000); i--) {
+    const ch = masked[i]!;
+    if (ch === ')') p++;
+    else if (ch === ']') b++;
+    else if (ch === '}') c++;
+    else if (ch === '(') {
+      if (p > 0) p--; else {
+        const m = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*$/.exec(masked.slice(Math.max(0, i - 120), i).trimEnd());
+        if (m) names.push(m[1]!);
+      }
+    } else if (ch === '[') { if (b > 0) b--; }
+    else if (ch === '{') { if (c > 0) c--; }
+    else if ((ch === ';' || ch === '\n' || ch === '\r') && p === 0 && b === 0 && c === 0) break;
+  }
+  return names;
+}
+/** Whether a string naming an audio file at this position is loaded by the page: a call to Audio, fetch, a sampler or a player, or a src assignment. */
+function loadsAudio(masked: string, at: number): boolean {
+  const before = masked.slice(Math.max(0, at - 400), at);
+  if (/\.src\s*=\s*[^;{}]*$/.test(before)) return true;
+  return callsAround(masked, at).some(audioCallee);
+}
+/** Whether JavaScript loads a recording: a validated data:audio URI, a web address, or a path in an audio call or a src assignment that matches a delivered file — never a mere mention in a comment or a bare string. */
+export function audioRefInCode(code: string, files: readonly AudioFile[] = []): boolean {
+  const live = stripJsComments(code);
+  if (hasRealAudioDataUri(live)) return true;
+  const masked = maskJsStrings(live);
+  let at = 0;
+  for (const part of lexJs(live)) {
+    if (part.kind === 'string' && loadsAudio(masked, at) && validAudioSource(part.body ?? '', files)) return true;
+    at += part.text.length;
+  }
+  return false;
+}
+/** Whether JavaScript creates an <audio> or <video> element itself (`document.createElement('audio')`), in code and not in a string. */
+export function createsMediaElement(code: string): boolean {
+  const live = stripJsComments(code), masked = maskJsStrings(live);
+  let at = 0;
+  for (const part of lexJs(live)) {
+    if (part.kind === 'string' && (part.body === 'audio' || part.body === 'video') && /\bcreateElement\s*\(\s*$/.test(masked.slice(Math.max(0, at - 40), at))) return true;
+    at += part.text.length;
+  }
+  return false;
+}
+const attrOf = (tag: string, name: string): string | null => {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i').exec(tag);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null;
+};
+/**
+ * A page's own path: './', '/', and a leading 'assets/' all name the same file the page was sent with, and a query or
+ * hash is not part of its name (src/page/paths.ts). Null for a path that climbs or is not whole.
+ */
+function pagePath(raw: string): string | null {
+  let p = raw.trim();
+  const cut = p.search(/[?#]/);
+  if (cut >= 0) p = p.slice(0, cut);
+  try { p = decodeURIComponent(p); } catch { return null; }
+  for (;;) {
+    if (p.startsWith('./')) { p = p.slice(2); continue; }
+    if (p.startsWith('/')) { p = p.slice(1); continue; }
+    if (/^assets\//i.test(p)) { p = p.slice(7); continue; }
+    break;
+  }
+  if (!p || p.includes('\\') || p.split('/').some((part) => !part || part === '.' || part === '..')) return null;
+  return p;
+}
+/**
+ * Whether a source names a recording a phone plays: an http(s) address or a real data:audio URI, or a page-relative file
+ * that was actually delivered with the page. A local path whose file is absent is no recording, whether or not
+ * preload="none" would keep the browser from asking for it (G3, 2026-12-28).
+ */
+const validAudioSource = (raw: string, files: readonly AudioFile[] = []): boolean => {
+  const src = raw.trim();
+  if (!src || /\s/.test(src)) return false;
+  if (/^data:/i.test(src)) return isRealAudioDataUri(src);
+  if (/^https?:\/\//i.test(src)) return AUDIO_REF.test(src);
+  if (src.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(src)) return false;
+  const path = pagePath(src);
+  if (!path || !AUDIO_REF.test(path)) return false;
+  for (const f of files) if (pagePath(f.name) === path) return true;
+  return false;
+};
+const VIDEO_REF = /\.(?:mp4|webm|ogv|mov|m4v)\b/i;
+const validVideoSource = (raw: string): boolean => {
+  const src = raw.trim();
+  if (!src || /\s/.test(src)) return false;
+  if (/^data:/i.test(src)) return /^data:video\//i.test(src);
+  if (src.startsWith('#') || (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^https?:/i.test(src))) return false;
+  return VIDEO_REF.test(src);
+};
+/** Whether a <video> tag (or a <source> inside one) names a real film: non-empty src, a video path or a data:video URI. */
+export function videoTagHasSource(html: string): boolean {
+  const markup = stripHtmlComments(html);
+  for (const m of markup.matchAll(/<video\b[^>]*>/gi)) {
+    const src = attrOf(m[0], 'src');
+    if (src !== null && validVideoSource(src)) return true;
+  }
+  for (const block of markup.matchAll(/<video\b[^>]*>([\s\S]*?)<\/video\s*>/gi)) {
+    for (const s of block[1]!.matchAll(/<source\b[^>]*>/gi)) {
+      const src = attrOf(s[0], 'src');
+      if (src !== null && validVideoSource(src)) return true;
+    }
+  }
+  return false;
+}
+/** Whether an <audio> tag (or a <source> inside one) names a real recording: non-empty src, an audio path or a validated data:audio URI. */
+export function audioTagHasSource(html: string, files: readonly AudioFile[] = []): boolean {
+  const markup = stripHtmlComments(html);
+  for (const m of markup.matchAll(/<audio\b[^>]*>/gi)) {
+    const src = attrOf(m[0], 'src');
+    if (src !== null && validAudioSource(src, files)) return true;
+  }
+  for (const block of markup.matchAll(/<audio\b[^>]*>([\s\S]*?)<\/audio\s*>/gi)) {
+    for (const s of block[1]!.matchAll(/<source\b[^>]*>/gi)) {
+      const src = attrOf(s[0], 'src');
+      if (src !== null && validAudioSource(src, files)) return true;
+    }
+  }
+  return false;
+}
+/**
+ * Whether the page carries an audio asset a phone plays: an audio file among its own, an <audio> whose src is non-empty
+ * and names an audio file or a validated data:audio URI, or a recording loaded by its code (a call to Audio, fetch or a
+ * sampler, a src assignment, or a validated data:audio URI). Comments and bare mentions are not audio, and a one-byte
+ * `data:audio/mpeg;base64,AA==` or the SILENT wake clip is no recording. A Web Audio synth is not an audio asset
+ * (2026-12-28): hasSynthSound says whether the page makes its own sound in code, and audioAdvice still asks an
+ * editorial page for a recording where it has only a synth.
+ */
+export function hasAudio(html: string, files: readonly AudioFile[] = []): boolean {
   if (files.some((f) => AUDIO_FILE.test(f.name))) return true;
-  if (/<audio\b[^>]*\bsrc\s*=/i.test(html) || /<audio\b[\s\S]*?<source\b[^>]*\bsrc\s*=/i.test(html)) return true;
-  return AUDIO_REF.test(html) || /data:audio\//i.test(html);
+  const markup = stripHtmlComments(html);
+  if (audioTagHasSource(markup, files)) return true;
+  const scripts: string[] = [];
+  for (const m of markup.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) scripts.push(m[1]!);
+  const code = [...scripts, ...files.filter((f) => /\.m?js$/i.test(f.name) && f.bytes).map((f) => new TextDecoder().decode(f.bytes))].join('\n');
+  return audioRefInCode(code, files);
 }
 /** What a page with no audio asset is told, or null where it has one (a recording, an <audio> source); a synth alone is no asset. */
-export const audioAdvice = (html: string, files: readonly { name: string; bytes?: Uint8Array }[] = []): string | null => (hasAudio(html, files) ? null : NO_AUDIO_ASSET);
+export const audioAdvice = (html: string, files: readonly AudioFile[] = []): string | null => (hasAudio(html, files) ? null : NO_AUDIO_ASSET);

@@ -77,7 +77,7 @@ export const CHARACTER_START = 'For a person in 3D (a game, a story, a portrait)
 
 /** All of it, for a subject asked about by kind 3d or motion. */
 export const OPEN_TOOLS = {
-  how: 'Open tools other people make, as facts: which to use, or none, is yours. A page loads libraries as it plays, each from its module address. Session tools run in your own session, where it can run code; tiffin runs none of them, and what they give goes up as the page\'s own files. ran says whether tiffin has run it; the rest is as its own repository says. Versions as of 2026-12-21; the four for people, GNM, anime-train, Eteru and the skills as of 12-23.',
+  how: 'Open tools other people make, as facts: which to use, or none, is yours. A page loads libraries as it plays, each from its module address. Session tools run in your own session, where it can run code; tiffin runs none of them, and what they give goes up as the page\'s own files. ran says whether tiffin has run it; the rest is as its own repository says. Those that are in the page you send go in its open_source (publish_page), each with its GitHub repository and licence. Versions as of 2026-12-21; the four for people, GNM, anime-train, Eteru and the skills as of 12-23.',
   characters: CHARACTER_START,
   libraries: LIBRARIES,
   session: SESSION,

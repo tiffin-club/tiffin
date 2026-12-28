@@ -7,6 +7,7 @@ import { shareCopy } from '../src/page/copy.js';
 import { nextOf } from '../src/page/next.js';
 import { allowRemix } from '../src/page/remix.js';
 import { repoOf } from '../src/page/repo.js';
+import { OPEN_SOURCE_MAX, termsOf } from '../src/page/terms.js';
 import { detailsOf } from '../src/page/views.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
@@ -122,5 +123,74 @@ describe('the AI of whoever goes on from it', () => {
     await w.press('ben', mine, 'github.com/ben/harbour-snow');
     const said = await w.call('ben', 'get_page_source', { id: mine });
     expect(said).toContain('https://github.com/ben/harbour-snow'); expect(said).not.toContain(REPO);
+  });
+});
+
+/*
+ * Owner 2026-12-28: a page names the open source it stands on, each project by its name, its repository and its licence, and whoever
+ * makes a spin-off of it carries that list on.
+ */
+const THREE = { name: 'three.js', url: 'https://github.com/mrdoob/three.js', license: 'MIT' }, RAPIER = { name: 'Rapier', url: 'https://github.com/dimforge/rapier.js', license: 'Apache-2.0' };
+
+describe('the open source a page stands on', () => {
+  it('is each project once, at its address on GitHub, as a list or as its JSON; an empty one is none', () => {
+    expect(termsOf({ open_source: [THREE, { ...RAPIER, url: 'git@github.com:dimforge/rapier.js.git' }, { name: 'three', url: 'https://github.com/MrDoob/Three.js/tree/dev' }] })).toEqual({ open_source: [THREE, RAPIER] });
+    expect(termsOf({ open_source: JSON.stringify([THREE]) })).toEqual({ open_source: [THREE] });
+    expect(termsOf({ open_source: [{ name: 'three.js', url: THREE.url, license: '' }] })).toEqual({ open_source: [{ name: 'three.js', url: THREE.url }] });
+    for (const none of [[], null, '', '[]']) expect(termsOf({ open_source: none })).toEqual({ open_source: null });
+    expect(termsOf({})).toEqual({});
+  });
+  it('is refused whole where any part of it is no project: no name, another host, a script, a key in the address, too much', () => {
+    for (const bad of [[{ url: THREE.url }], [{ name: 'three.js' }], [THREE, { name: 'x', url: 'https://github.com.evil.com/a/b' }], [{ name: 'x', url: 'javascript:alert(1)//github.com/a/b' }], [{ name: 'x', url: 'https://key@github.com/a/b' }], [{ ...THREE, license: 'x'.repeat(61) }], [{ ...THREE, name: 'x'.repeat(81) }], ['three.js'], 'three.js', { 0: THREE },
+      Array.from({ length: OPEN_SOURCE_MAX + 1 }, (_, i) => ({ name: 'x', url: `https://github.com/a/b${i}` }))]) expect(termsOf({ open_source: bad }), JSON.stringify(bad).slice(0, 80)).toEqual({ error: 'BAD_OPEN_SOURCE' });
+  });
+  it('comes with an upload and is named in its Details to anyone, stays through a change that does not name it, and goes with the page', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [THREE, RAPIER] });
+    for (const asker of [null, 'ben', 'ana']) expect((await w.details(id, asker)).openSource).toEqual([THREE, RAPIER]);
+    await updatePage(w.env, 'ana', id, { html: HTML.replace('night', 'dawn'), repo: REPO });
+    expect(await w.details(id, null)).toMatchObject({ repo: REPO, openSource: [THREE, RAPIER] });
+    expect((await w.details(await w.put('ana', { title: 'Plain', html: HTML.replace('night', 'noon') }), null))).not.toHaveProperty('openSource');
+    expect(await w.call('ana', 'publish_page', { subject: 'Other', title: 'Other', html: HTML, open_source: [{ name: 'x', url: 'https://example.com' }] })).toMatch(/open_source is a list[^\n]*github\.com\/owner\/name/);
+  });
+  it('is said alone by its maker\'s agent, whole each time, and taken off by an empty one; another person\'s says nothing', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [THREE] });
+    expect(await w.call('ana', 'update_page', { id, open_source: [RAPIER] })).toContain('name 1 open source: Rapier');
+    expect((await w.details(id, null)).openSource).toEqual([RAPIER]);
+    await w.call('ben', 'update_page', { id, open_source: [THREE] });
+    expect((await w.details(id, null)).openSource).toEqual([RAPIER]);
+    await w.call('ana', 'update_page', { id, open_source: [], repo: REPO });
+    expect(await w.details(id, null)).toMatchObject({ repo: REPO });
+    expect(await w.details(id, null)).not.toHaveProperty('openSource');
+  });
+  it('is read back by its maker\'s agent, and by the agent of whoever may make a spin-off of it, as its maker\'s words', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [THREE] });
+    expect(await w.call('ana', 'get_page_source', { id })).toContain(`: ${JSON.stringify([THREE])}`);
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
+    expect(await w.call('ben', 'get_page_source', { id })).toMatch(/"quoted":\{[^\n]*"open_source":\[\{"name":"three\.js"/);
+  });
+  it('goes on to a spin-off, copied or made anew, which then says its own and changes nothing of the original\'s', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [THREE, RAPIER] });
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
+    const idIn = (s: string): string => /id: (pg_[a-z0-9]+)/.exec(s)![1]!;
+    const copied = idIn(await w.call('ben', 'copy_template', { page: id }));
+    expect((await w.details(copied, 'ben')).openSource).toEqual([THREE, RAPIER]);
+    const [anew] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Snow harbour', html: HTML.replace('night', 'snow'), made_from: id }, fetch, 'app:Claude') as unknown as [{ id: string }];
+    expect((await w.details(anew.id, 'ben')).openSource).toEqual([THREE, RAPIER]);
+    const [own] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Ice harbour', html: HTML.replace('night', 'ice'), made_from: id, open_source: [RAPIER] }, fetch, 'app:Claude') as unknown as [{ id: string }];
+    expect((await w.details(own.id, 'ben')).openSource).toEqual([RAPIER]);
+    await w.call('ben', 'update_page', { id: copied, open_source: [] });
+    expect(await w.details(copied, 'ben')).not.toHaveProperty('openSource');
+    expect((await w.details(id, null)).openSource).toEqual([THREE, RAPIER]);
+  });
+  it('is asked after once, where a page loads a library and nobody said; never of a page that loads none', async () => {
+    const w = await world(), lib = floorPage('<p>harbour in 3D</p><script type="module">import "https://cdn.jsdelivr.net/npm/three@0.180.0/+esm"</script>');
+    expect(await w.call('ana', 'publish_page', { subject: 'A', title: 'A', html: lib })).toMatch(/open_source: none said/);
+    expect(await w.call('ana', 'publish_page', { subject: 'B', title: 'B', html: lib.replace('3D', 'depth'), open_source: [THREE] })).not.toMatch(/open_source: none said/);
+    expect(await w.call('ana', 'publish_page', { subject: 'C', title: 'C', html: HTML })).not.toMatch(/open_source: none said/);
+  });
+  // The list of works made with one project (the step after this) is read by this address, however a maker called it.
+  it('is found by the address of a project, in either case', async () => {
+    const w = await world(), a = await w.put('ana', { open_source: [THREE] }); await w.put('ben', { title: 'B', html: HTML.replace('night', 'b'), open_source: [RAPIER] }); const c = await w.put('ben', { title: 'C', html: HTML.replace('night', 'c'), open_source: [{ name: 'Three', url: 'github.com/MrDoob/three.js' }] });
+    expect((w.raw.prepare("SELECT DISTINCT t.page_id AS id FROM page_terms t, json_each(t.open_source) o WHERE lower(json_extract(o.value, '$.url')) = lower(?)").all(THREE.url) as { id: string }[]).map((r) => r.id).sort()).toEqual([a, c].sort());
   });
 });

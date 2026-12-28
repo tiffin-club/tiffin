@@ -4,20 +4,19 @@
  * pictures on it. Writing a page runs on the latest Opus. When a family is updated, the line here changes and every
  * call follows; no other file writes a model id (tests/family.test.ts).
  *
- * Prices are US dollars per million tokens, for prompts up to 100K tokens; cache reads and writes are a tenth and one
- * and a quarter of the input price.
+ * Prices are US dollars per million tokens, for prompts up to 100K tokens, off Anthropic's price list; a cache write is one
+ * and a quarter of the input price, a cache read a tenth of it for the Haiku and a twentieth for the others.
  */
 export const LATEST = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' } as const;
 /** The same model by the name OpenRouter has for it. */
 export const atOpenRouter = (model: string): string => `anthropic/${model.replace(/-(\d+)-(\d+)$/, '-$1.$2')}`;
 
 export interface Price { readonly in: number; readonly out: number; readonly cacheRead: number; readonly cacheWrite: number; readonly search: number }
-const priced = (input: number, out: number): Price => ({ in: input, out, cacheRead: input / 10, cacheWrite: input * 1.25, search: 0.01 });
+const priced = (input: number, out: number, read = 20): Price => ({ in: input, out, cacheRead: input / read, cacheWrite: input * 1.25, search: 0.01 });
 
 /** What a call costs by the family of the model that answered it; a call that names no model is priced as the Opus. */
 export function priceOf(model = ''): Price {
-  // The Sonnet's price is an estimate between the two (not read off a price list): the ledger's cost for it is to be confirmed.
-  return /haiku/i.test(model) ? priced(0.1, 0.5) : /sonnet/i.test(model) ? priced(1, 5) : priced(4, 20);
+  return /haiku/i.test(model) ? priced(0.1, 0.5, 10) : /sonnet/i.test(model) ? priced(2, 10) : priced(4, 20);
 }
 
 /**
