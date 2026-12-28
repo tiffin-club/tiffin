@@ -102,7 +102,8 @@ try {
   check(await app.evaluate(() => document.querySelector('.face[data-face="profile"]').hasAttribute('data-on')), 'the header leads from the Lounge to Mine');
 
   // 5. Signed out it is someone else's page: neither row.
-  await ctx.clearCookies(); await open(dune); await row('Report').waitFor();
-  check(await row('Move to Mine').count() === 0 && await row('Delete').count() === 0, 'someone else\'s page offers neither');
+  await ctx.clearCookies(); await app.goto(`${BASE}/?p=${dune}`); await app.locator('.app[data-focus]').waitFor({ timeout: 8000 }); await app.waitForTimeout(500);
+  if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click(); await app.locator('.rail [aria-label="More"]').click(); await app.locator('.about [aria-label="Report"]').waitFor();
+  check(await app.locator('.about [aria-label="Trash"]').count() === 0 && await row('Move to Mine').count() === 0 && await row('Delete').count() === 0, 'someone else\'s page offers neither');
   console.log('lounge-remove: done');
 } finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }
