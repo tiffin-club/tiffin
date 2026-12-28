@@ -482,7 +482,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-game] :is(.focus-exit, .focus-more) i { background: rgba(22, 22, 24, .56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
 .app[data-game] { --faint-mark: 1; }
 .app[data-game][data-chrome='off'][data-hands] :is(.focus-exit, .focus-more)[data-on]:not(:focus-visible) { opacity: 0; pointer-events: none; }
-.app[data-game][data-chrome='off'] :is(.focus-pause, .focus-hand):not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; }
+.app[data-game][data-chrome='off'] .focus-pause:not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; }
 /* Set back, Pause is at the top and the hand is gone: the line comes down to the foot, under the work's place. */
 .app[data-back] .focus-ask { bottom: var(--foot); }
 /* The work set back reaches up under the top corner: the way out stays over it. */
@@ -1074,7 +1074,7 @@ a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 .pc-full { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; opacity: 0; transition: opacity 160ms var(--ease); }
 .pc-full[data-shown='true'] { opacity: 1; }
 .pc-dark { position: fixed; z-index: 89; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 320ms var(--ease); }
-.pc-dark[data-on] { opacity: 1; pointer-events: auto; }
+.pc-dark[data-on] { opacity: 1; pointer-events: auto; touch-action: none; }
 .pcurtain[data-full='true'] { z-index: 90; }
 body[data-player-full] { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .pc-dark, .pc-back, .pc-full { transition: none; } }
