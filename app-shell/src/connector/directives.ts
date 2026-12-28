@@ -14,11 +14,11 @@ import { ENDING_DIRECTIVE } from '../make/ending.js';
 /** The handbook's Parts 1, 4 and 9: one lead object, what must never appear (the slop), and the real-time budget. */
 export const LEAD_DIRECTIVE = 'IF you design -> ONE lead object; MUST NOT APPEAR: rounded SaaS cards, generic gradients, wall-of-text blog; 60 fps, pixelRatio ≤ 1.5 on phones, 3D ≤ 2 MB, paused off screen.';
 export const DIRECTIVES: readonly string[] = [
-  'IF your session can leave a command running in the background -> take_ask, run what it gives: you hear what they say.',
+  'IF your session can leave a command running in the background -> take_ask: run it; you hear what they say.',
   'IF the person says put it on tiffin -> upload it with publish_page: whole html and its own files.',
   'IF an artifact or built app exists -> start_page_upload (kind bundle: one zip) or publish_page as it is.',
   'IF html or a file is too large for one call (~64 KB) -> publish_page without html: a link comes back.',
-  'IF the page is up -> update_page with its id (same link); IF only data changes or daily -> set_page_data; IF not yours -> get_page_source first.',
+  'IF the page is up -> update_page (same link; lands by itself once it passes); data only or daily -> set_page_data; not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,
   SYNTH_DIRECTIVE,

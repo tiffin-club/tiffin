@@ -249,7 +249,7 @@ describe('a small change, read and sent as itself', () => {
   it('puts what changes into the page and leaves the rest as it was, its files too', async () => {
     const w = await world(), id = await w.made(page, { assets: [app('const boats = 3;'), { name: 'a.png', base64: png(1) }], data: { tide: 1 } });
     const r = await w.call(CLAUDE, 'update_page', { id, ...change, edits: [{ find: '>Low tide<', put: '>High $& tide<' }, { find: 'boats = 3', put: 'boats = 5', file: 'app.js' }] });
-    expect(r.head, r.head).toContain('has your change'); expect(r.bad).toBe(false); expect(r.head).not.toMatch(/Quality|By screen|AUDIO/);
+    expect(r.head, r.head).toMatch(/is changed under the same link/); expect(r.bad).toBe(false); expect(r.head).not.toMatch(/Quality|By screen|AUDIO/);
     expect((await w.call(CLAUDE, 'get_page_source', { id, find: ['id="sea"'] })).body).toContain('High $& tide');
     const all = await w.call(CLAUDE, 'get_page_source', { id }); expect(all.head).toMatch(/a\.png/); expect(all.body.slice(0, 200)).toBe(page.slice(0, 200)); expect(all.head).toContain(`of ${page.length + 4}`);
     expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'app.js' })).body).toBe('const boats = 5;'); expect((await w.call(CLAUDE, 'get_page_source', { id, file: 'data' })).body).toBe('{"tide":1}');

@@ -1,4 +1,5 @@
 import { hasPicture } from './polish.js';
+import { genreOf, genreSaid, NOT_COUNTED, type Genre } from './genre.js';
 import { onPhone, type Look } from './critic.js';
 import { TEXT_WALL } from './geometry.js';
 import { blockFaults } from './blocks.js';
@@ -24,7 +25,7 @@ import { NO_AUDIO_ASSET } from './audio.js';
  * (src/make/verdict.ts) or of the quiet return (src/make/polish.ts).
  */
 export interface QualityCheck { name: string; ok: boolean; says: string }
-export interface Quality { score: { passed: number; of: number }; checks: QualityCheck[]; /** Questions on its own code, each with the line. */ asks: string[]; /** The one thing to fix first; null where nothing was found. */ first: string | null; /** Seen, with no verdict: how dense its fullest screen is. */ density: { characters: number; figures: number }; look_for: string[] }
+export interface Quality { score: { passed: number; of: number }; checks: QualityCheck[]; /** Questions on its own code, each with the line. */ asks: string[]; /** The one thing to fix first; null where nothing was found. */ first: string | null; /** Seen, with no verdict: how dense its fullest screen is. */ density: { characters: number; figures: number }; look_for: string[]; /** What the page was read as: an editorial page, or an interactive work (3D world, game, simulation, tool) (src/make/genre.ts). */ genre: Genre; /** Editorial checks not counted for this kind; absent where all are counted. */ not_counted?: string[] }
 
 /** The most type sizes any of the exemplars uses (measured on the eight, 12-24: five to eight in seven of them, 15 in one). */
 export const TYPE_SIZES = 15;
@@ -64,6 +65,8 @@ export interface Sent { name: string; bytes?: Uint8Array }
 
 export function qualityOf(html: string, files: readonly Sent[], data: unknown, seen: Seen): Quality {
   const checks: QualityCheck[] = [], add = (name: string, ok: boolean, good: string, bad: string): void => { checks.push({ name, ok, says: ok ? good : bad }); };
+  // An interactive work (3D world, game, simulation, tool) is the thing itself: the editorial asks are not counted for it.
+  const genre = genreOf(html, files), notCounted = NOT_COUNTED[genre], counted = (name: string): boolean => !notCounted.includes(name);
   const all = html + '\n' + JSON.stringify(data ?? null), words = [wordsOf(html, data), ...seen.frames.map((f) => f.words)].join('\n');
   if (seen.measured) add('text', !seen.wall, 'no screen seen is a wall of text', `one screen holds ${seen.wall} (a wall from ${TEXT_WALL} characters): say it with a figure, a picture or a clip, or a screen at a time`);
   const { cut = null, dead = null } = seen.evidence ?? {};
@@ -73,13 +76,15 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const touched = seen.frames.filter((f) => f.touch && f.moved !== null);
   if (touched.length) add('touch', touched.some((f) => f.moved! > 0.002), 'the screen answers a finger', 'a finger changed nothing on the screen');
   const photo = files.some((f) => PHOTO.test(f.name)) || /<(?:img|video|picture)\b|data:image\/(?:jpe?g|png|webp|avif)/i.test(html), video = VIDEO.test(all);
-  add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
+  if (counted('media')) add('media', photo || video, video ? 'a clip is linked' : 'it carries photographs or a clip', hasPicture(html, files) ? 'it draws its own picture and brings in no photograph and no clip: bring the real subject in, unless the data itself is the picture' : 'no photograph, clip or drawn scene: bring the real subject in');
   // Sound: whether any of it was recorded, and whether there is any at all (owner 12-26: it is on by default). Data and prose are not read for it.
   const code = codeOf(html, files), recorded = files.some((f) => RECORDING.test(f.name)) || NAMES_ONE.test(code) || [...html.matchAll(/<(?:audio|source)\b[^>]*>/gi)].some((m) => NAMES_ONE.test(m[0]));
-  if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
-  else if (!/<(?:audio|video)\b/i.test(html) && !SOUNDS_SOMEHOW.test(code) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);
+  if (counted('sound')) {
+    if (recorded || GENERATED.test(code) || madeOfNoise(code)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
+    else if (!/<(?:audio|video)\b/i.test(html) && !SOUNDS_SOMEHOW.test(code) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);
+  } else if (recorded) add('sound', true, 'it plays recordings', '');
   const out = /<a\b[^>]*\bhref\s*=\s*["']?https:\/\//i.test(html) || /window\.open\(/.test(html) || /https:\/\/[^\s"'<>]+/.test(JSON.stringify(data ?? null));
-  add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
+  if (counted('leads_on')) add('leads_on', out && !dead?.length, 'it links out', dead?.length ? `its link is seen and cannot be tapped (${JSON.stringify(dead[0])}): pointer-events: none is on it or on the layer it lies in, so set pointer-events: auto on the link` : 'it links nowhere: a page on something in the world links the sources it was read from and one next step (a game, a tool or a scene needs none)');
   const n = sizesOf(html);
   if (n) add('type', n <= TYPE_SIZES, `${n} sizes of type`, `${n} sizes of type are declared, where the strongest works use five to eight: set a scale and keep to it`);
   const basis = BASIS.exec(words);
@@ -90,11 +95,13 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   if (lacks) add('components', !lacks.length, 'each declared component has its unit, source and scale', lacks.join('; '));
   const full = seen.frames.reduce((a, f) => (f.words.length > a.length ? f.words : a), '');
   const asks = asksOf(code, words);
+  // The editorial checks this kind does not count: by name, only those that were left out (an interactive work that carries recordings still has its sound read).
+  const skipped = notCounted.filter((name) => !checks.some((c) => c.name === name));
   return {
     asks, first: firstOf(checks, asks),
     score: { passed: checks.filter((c) => c.ok).length, of: checks.length }, checks,
     density: { characters: full.length, figures: (full.match(/\d[\d.,:]*/g) ?? []).length },
-    look_for: LOOK_FOR,
+    look_for: LOOK_FOR, genre, ...(skipped.length ? { not_counted: skipped } : {}),
   };
 }
 
@@ -124,15 +131,16 @@ export function uploadQualityOf(html: string, files: readonly Sent[], data: unkn
     ...(seen && seen.still !== null ? [frame(null), frame(seen.still ? 0 : 1)] : []),
     ...(seen && seen.answers !== null ? [frame(seen.answers ? 1 : 0, true)] : []),
   ];
-  const { score, checks, asks, first } = qualityOf(html, files, data, { frames, wall: seen?.wall ?? null, measured: seen?.layout ?? false });
-  return { score, checks, asks, first };
+  const { score, checks, asks, first, genre, not_counted } = qualityOf(html, files, data, { frames, wall: seen?.wall ?? null, measured: seen?.layout ?? false });
+  return { score, checks, asks, first, genre, ...(not_counted ? { not_counted } : {}) };
 }
-export type UploadQuality = Pick<Quality, 'score' | 'checks' | 'asks' | 'first'>;
+export type UploadQuality = Pick<Quality, 'score' | 'checks' | 'asks' | 'first' | 'genre' | 'not_counted'>;
 
 const ofRest = (q: UploadQuality): string[] => [...q.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.says}`), ...q.asks].filter((l) => l !== q.first).map((l) => '- ' + l);
 /** An upload's answer, in lines: the score and what to fix. */
 export const uploadSaid = (q: UploadQuality): string => [
   `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.`,
+  ...(q.genre ? [genreSaid(q.genre, q.not_counted)].filter(Boolean) : []),
   ...(q.first ? [`Of a page you made, fix this first: ${q.first}`] : []), ...ofRest(q),
 ].join('\n');
 
@@ -150,6 +158,7 @@ export const LOOK_FOR: string[] = [
 /** The same in lines, what to fix first. */
 export const qualitySaid = (q: Quality): string => [
   `Quality, for you alone (it refuses nothing): ${q.score.passed} of ${q.score.of} measured checks passed.${ofRest(q).length ? ' After the first:' : ''}`,
+  ...(q.genre ? [genreSaid(q.genre, q.not_counted)].filter(Boolean) : []),
   ...ofRest(q),
   `The fullest screen seen holds ${q.density.characters} characters and ${q.density.figures} figures.`,
   'Not measured, for your own eye on the frames below:', ...q.look_for.map((l) => `- ${l}`),

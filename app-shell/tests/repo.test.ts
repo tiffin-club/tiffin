@@ -65,7 +65,7 @@ describe('the repository a page is built from', () => {
   it('is said alone by its maker\'s agent, taken off by an empty one, and leaves a change that waits for their word as it is', async () => {
     const w = await world(), id = await w.put('ana');
     w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id);
-    await w.call('ana', 'update_page', { id, html: HTML.replace('night', 'dawn'), change_description: 'Dawn' });
+    await w.call('ana', 'update_page', { id, html: HTML.replace('night', 'dawn'), change_description: 'Dawn', hold: true });
     const waits = await nextOf(w.db, id);
     expect(waits).not.toBeNull();
     expect(await w.call('ana', 'update_page', { id, repo: REPO })).toContain(REPO);

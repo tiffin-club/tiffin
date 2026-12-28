@@ -120,6 +120,20 @@ export const creditOf = (p: { attribution?: string; disclosure?: string } | null
 const creditIn = (json: string | null): string | null => (json ? creditOf(JSON.parse(json) as Parameters<typeof creditOf>[0]) : null);
 
 /**
+ * What a change an app sends brings into a work that is somebody's own (2026-12-28): what its agent said in `personal`,
+ * and what tiffin reads in the work as it will be that the work did not have in it before. Only what is new holds the
+ * change for the person's word (src/page/confirm.ts): a work already about somebody's own days is not held again for
+ * what it always had. A work that cannot be read is read as holding anything (`own`). Kinds only, never the words.
+ */
+export async function bringsOwn(env: ByItselfEnv, id: string, next: { title?: string; html?: string; data?: unknown; files?: readonly { name: string; bytes?: Uint8Array }[]; credit?: string | null }, /** What the agent that sends the change says is in it. */ said: readonly Kind[] = []): Promise<Kind[]> {
+  const is = await workAt(env, id).catch(() => null);
+  if (!is) return kindsOf([...said, 'own']);
+  const had = personalIn(is), files = [...is.files.filter((f) => !next.files?.some((n) => n.name === f.name)), ...(next.files ?? [])];
+  const now = personalIn({ title: next.title ?? is.title, html: next.html ?? is.html, data: next.data === undefined ? is.data : next.data, files, credit: next.credit ?? is.credit });
+  return kindsOf([...said, ...now.filter((k) => !had.includes(k))]);
+}
+
+/**
  * Before a change lands: a work on its way, or that went by itself, is read as it will be. Something of somebody's own in it
  * takes it out first, and its maker is asked. One its maker sent is theirs, and is not read.
  */

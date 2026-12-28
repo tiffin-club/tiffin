@@ -121,8 +121,13 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(page.isError).toBeUndefined();
     const pg = page.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
     // Owner 12-18: the link opens for its maker alone; where their browser has no tiffin session it asks for one sign-in and comes back.
-    expect(page.content![0]!.text).toContain(`Banff, this week is in their Mine, private: it opens for them alone, in this chat where the app shows tiffin's card, and by this link after one sign-in to tiffin where that browser has none: ${ORIGIN}/?p=${pg}`);
-    expect(page.content![0]!.text).not.toMatch(/share/i);
+    // 2026-12-28: where the page stands is three plain lines — visibility, link, remix — said the same in every answer.
+    const banff = page.content![0]!.text;
+    expect(banff).toContain('Banff, this week is in their Mine, private, with no link.');
+    expect(banff).toContain('visibility: in their Mine, private — no link; only the person, signed in, can play it');
+    expect(banff).toContain(`link: none — it opens for the person alone in this chat, or after one sign-in to tiffin at ${ORIGIN}/?p=${pg}`);
+    expect(banff).toContain('remix: off — no one else may make a spin-off of it');
+    expect(banff).not.toMatch(/share/i);
     expect((await call(rpc('tools/call', { name: 'set_page_data', arguments: { id: pg, data: { n: 2 } } }))).result.content![0]!.text).toContain('up to date');
     // What making a page took, as the app that made it says (kept apart from what tiffin measures for its own agent): kept with the page, read back by its person, and told to the agent that asks.
     const metered = (await call(rpc('tools/call', { name: 'publish_page', arguments: { thinking: 'high', subject: 'Banff trip', title: 'Banff, metered', html: floorPage('Banff'), meta: { model: 'claude-opus-5-5', turns: 4, tokens_in: 12000, tokens_out: 3000, ms: 41000, first_pass: true } } }))).result.content![0]!.text.match(/id: (pg_[a-z0-9]+)/)![1]!;

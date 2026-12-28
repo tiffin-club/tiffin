@@ -26,7 +26,7 @@ ${DIRECTIVES_TEXT}
 
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems
-- NO_AUDIO_ASSET = 0 -> own TTS audio (.mp3/.wav/.m4a/.ogg) attached via assets or bundle
+- NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off
 - ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop)
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path
