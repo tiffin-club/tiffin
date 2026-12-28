@@ -2,7 +2,7 @@ import { personOf } from '../account/auth.js';
 import { fillFeats, fillKinds } from './feat.js';
 import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
 import type { By } from '../store/curator.js';
-import { followedOf, followOf, makerOf } from './maker.js';
+import { followedOf, followOf, builtWith, makerOf } from './maker.js';
 import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
@@ -59,6 +59,12 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
     const m = await makerOf(near(request, env.DB), id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  // What stands on one open source project in the Lounge (src/page/maker.ts builtWith).
+  if (path === '/api/built' && request.method === 'GET') {
+    const of = url.searchParams.get('url') ?? '';
+    if (!env.DB || of.length > 500 || !/^https:\/\/\S+$/.test(of)) return json({ error: 'NOT_FOUND' }, 404);
+    return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
   if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {

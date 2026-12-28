@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
 import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
-import { Dots } from './Door.js';
+import { Dots, useHeld } from './Door.js';
+import type { Source } from './SourceSheet.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
@@ -176,19 +177,25 @@ export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run 
       {built.length > 0 && <button className="beside-line" type="button" aria-expanded={open === 'built'} aria-label={`Open source on GitHub, ${built.length}`} onClick={onOpen('built')}><GitHub /><b>Open source</b><i>{built.length}</i><Chev /></button>}</span>
   </div>;
 }
+/** An open source project by its name: a press opens what stands on it in tiffin, a held one or the other button its page on GitHub. */
+function SourceName({ b, n, onSource }: { b: Source; n: number; onSource: (b: Source, page: boolean) => void }): JSX.Element {
+  const held = useHeld(() => onSource(b, true));
+  return <button type="button" {...held} onContextMenu={(e) => { e.preventDefault(); if ((e.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') onSource(b, true); }} onClick={() => onSource(b, false)} style={{ '--n': n } as CSSProperties}><GitHub /><b>{b.name}</b></button>;
+}
 /** What one of its lines holds, under it. */
-export function Opened({ f, open, reach, run, big = false, W = 0, onPeek }: { f: Known; open: Opens | null; reach?: Reach; run?: RunOf; big?: boolean; W?: number; onPeek?: (picture: string | null) => void }): JSX.Element {
+export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSource }: { onSource?: (b: Source, page: boolean) => void; f: Known; open: Opens | null; reach?: Reach; run?: RunOf; big?: boolean; W?: number; onPeek?: (picture: string | null) => void }): JSX.Element {
   return <>
     {open === 'reach' && reach && <div className="beside-reach" role="group" aria-label="Who can open it" data-n={f.reached}><i />{REACH.map((r, i) => <button key={r} type="button" aria-pressed={f.reached === i} onClick={() => f.setReach(i as Level)}>{r}</button>)}</div>}
     {open === 'models' && <div className="beside-list" data-of="models" role="list" aria-label="Also made with" tabIndex={0}>{f.also.map((m, i) => <span key={`${m.name} ${m.levels}`} role="listitem" style={{ '--n': i } as CSSProperties}><Model m={m} /></span>)}</div>}
-    {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <a key={b.url} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" style={{ '--n': i } as CSSProperties}><GitHub /><b>{b.name}</b></a>)}</div>}
+    {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <SourceName key={b.url} b={b} n={i} onSource={(s, page) => onSource?.(s, page || s.url === f.details?.repo)} />)}</div>}
     {open === 'run' && run && <RunHand run={run} big={big} W={W} onPeek={onPeek} />}
   </>;
 }
 /** The number of the others gives way to the model's name and its level, which are read whole. */
 export function readWhole(e: HTMLElement): void { const much = e.querySelector<HTMLElement>('.beside-line i:not(.by-ai)'), said = much?.parentElement?.querySelector('em'); if (much) { much.hidden = false; much.hidden = Boolean(said && said.scrollWidth > said.clientWidth); } }
 
-export function Beside({ page, viaKey, line, version, own, plays, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, covers, onMaker, others, reach, onReach, written, comments, talkTo, onVersion, onRestore, onWork, onWhole, came, was = false, onWas, run }: {
+export function Beside({ page, viaKey, line, version, own, plays, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, covers, onMaker, others, reach, onReach, written, comments, talkTo, onVersion, onRestore, onWork, onWhole, came, was = false, onWas, run, onSource }: {
+  onSource: (b: Source, page: boolean) => void;
   run?: RunOf; page: PageInfo; viaKey: string | null; line: Line | null; /** The earlier version that plays, or none. */ version: number | null; own: boolean; plays?: number;
   liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; /** A press on the work is this screen's: where it plays has no press of its own. */ covers: boolean; onMaker?: () => void; others: readonly PageInfo[];
@@ -257,7 +264,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
       {words && <p>{words}</p>}
       <Facts run={run} page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} told={older || came ? { by: shown ? by : came?.app ? nameOf(came.app) : null, app: shown ? by : came?.app ?? null, at: shown ? day(shown.at) : came?.at ? since(came.at) : null } : undefined} />
       <div className="beside-under">
-        <Opened f={f} open={open} reach={reach} run={run} big={z.big} W={z.w} onPeek={see} />
+        <Opened f={f} open={open} reach={reach} run={run} big={z.big} W={z.w} onPeek={see} onSource={onSource} />
         {!says && <Family line={line} page={page} at={version} big={z.big} W={z.w} others={others} onPeek={see} onWhole={onWhole} onWork={onWork}
           onVersion={(n) => { if (n.picture) { setPeek(n.picture); clearTimeout(hold.current); hold.current = window.setTimeout(() => setPeek(null), 1200); } onVersion(n); }} />}
         {comments && <button className="beside-say" type="button" aria-expanded={Boolean(says)} onClick={toggle('say')}>{!says && remark && <span className="beside-remark">{remark.text}</span>}

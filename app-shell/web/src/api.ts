@@ -128,6 +128,8 @@ export const api = {
   pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
   /** Follow the maker of a Lounge work, or stop (src/page/maker.ts followOf). */
   follow: (page: string, on: boolean): Promise<{ ok?: boolean }> => post('/api/maker/follow', { page, on }),
+  /** What stands on one open source project in the Lounge. */
+  built: async (url: string): Promise<{ url: string; name: string; pages: PageInfo[] } | null> => { const r = await fetch(`/api/built?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { url: string; name: string; pages: PageInfo[] }) : null; },
   maker: async (page: string): Promise<Maker | null> => {
     const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Maker) : null;
