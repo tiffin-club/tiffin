@@ -71,7 +71,7 @@ describe('/connect, for an agent that came by its own browser', () => {
   });
   it('is named on tiffin itself: a real link in the page, one in its head, and words where no script runs', () => {
     const shell = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-    expect(shell).toContain('<a id="agents-in" href="/connect">Connect an agent</a>');
+    expect(shell).toMatch(/<a id="agents-in" href="\/connect"[^>]*>Connect an agent<\/a>/);
     expect(shell).toContain('<link rel="alternate" type="text/plain" href="/mcp/skill"');
     expect(shell).toMatch(/<noscript>[^<]*Agents: ask to be let in at <a href="\/connect">/);
   });

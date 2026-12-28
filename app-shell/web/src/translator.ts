@@ -1,17 +1,19 @@
 import { keyOf, placed, rawOf } from '../../src/tongue/key.js';
 import { needs, speechOf, tongueIn, tongueOf, type Speech, type Tongue } from '../../src/tongue/which.js';
+import { ask, forget, onPage, pageOn, pageTongue, saysOf } from './bypage.js';
+import { pageTurns } from './inplace.js';
 import { asWritten, tongueNow } from './tongue.js';
 
 /*
- * A work put into this device's tongue by the browser it plays in (CONTEXT.md Translation), where the browser has a translator
- * of its own: Chrome's and Edge's Translator, which works on the device and sends no text anywhere. A browser's translation of
- * a page does not reach into the frame a work plays in there, so the work tells the app its lines ({tiffin:'tongue', lines},
- * src/play/tongue.client.js), the app has each translated, and tells them to that work ({tiffin:'tongue', words}).
+ * A work put into this device's tongue by the browser it plays in (CONTEXT.md Translation), in one of two ways: by its
+ * translation of the page (bypage.ts), as the person has it, or by a translator of its own, Chrome's and Edge's Translator,
+ * which works on the device and sends no text anywhere. Neither reaches into the frame a work plays in there, so the work
+ * tells the app its lines ({tiffin:'tongue', lines}, src/play/tongue.client.js), the app has each translated by whichever is
+ * there first, and tells them to that work ({tiffin:'tongue', words}).
  *
- * What comes out of a frame is anyone's: it is counted, put to the translator and told back to that frame alone, as data, and
- * is never put into the app's own page.
+ * What comes out of a frame is anyone's: it is counted, put to the browser and told back to that frame alone, as data.
  */
-interface Engine { translate(s: string): Promise<string> }
+interface Engine { translate(s: string): Promise<string | null>; /** The browser's translation of the page: it says what it has written over, and no more. */ page?: true }
 interface Pair { sourceLanguage: Tongue; targetLanguage: Tongue }
 interface Maker { availability(p: Pair): Promise<string>; create(p: Pair): Promise<Engine> }
 const maker = (): Maker | undefined => (globalThis as { Translator?: Maker }).Translator;
@@ -29,12 +31,22 @@ const tapped = (): void => { if (taps.length) setTimeout(() => { if (navigator.u
 /** Nor over what a phone pays for by the megabyte. */
 const metered = (): boolean => { const c = (navigator as { connection?: { saveData?: boolean; type?: string } }).connection; return c?.saveData === true || c?.type === 'cellular'; };
 
-async function engineOf(pair: Pair): Promise<Engine | null> {
+/** The browser's translation of the page, from when it is first there; none for a tongue the page is not in. */
+const byPage = new Promise<Engine>((ok) => { const off = onPage((on) => { if (on) { off(); ok({ page: true, translate: async (s) => saysOf(s) ?? null }); } }); });
+const isPages = (from: Tongue): boolean => from === pageTongue && pageTurns();
+/** Whichever of the two is there first. */
+const engineOf = (pair: Pair): Promise<Engine | null> => {
+  const own = onDevice(pair);
+  return isPages(pair.sourceLanguage) ? Promise.race([byPage, own.then((e) => e ?? byPage)]) : own;
+};
+async function onDevice(pair: Pair): Promise<Engine | null> {
   const T = maker();
   for (;;) {
     const has = await T?.availability(pair).catch(() => null);
     if (!T || !has || has === 'unavailable' || (has !== 'available' && metered())) return null;
     if (has !== 'available') await new Promise<void>((ok) => { taps.push(ok); tapped(); });
+    // Nothing to fetch any more: the page is translated.
+    if (has !== 'available' && isPages(pair.sourceLanguage) && pageOn()) return null;
     try { return await T.create(pair); } catch (e) { if (has === 'available' || (e as Error).name !== 'NotAllowedError') return null; }
   }
 }
@@ -50,12 +62,19 @@ const asNamed = (line: string, out: string): string => (/[^\P{L}\p{Script=Latin}
     const its = new RegExp(`(?<![A-Za-z<])${name.replace(/[.-]/g, '\\$&')}(?![A-Za-z>])`, 'gi');
     return name.length > 1 || s.match(its)?.length === 1 ? s.replace(its, name) : s;
   }, out) : out);
-type Say = (line: string) => Promise<string | null>;
+type Say = ((line: string) => Promise<string | null>) & { page?: boolean };
+/** The parts of a line, a sentence with what is marked in it being one; and a part's words between its signs. */
+const partsOf = (line: string): string[] => (line.includes('<b>') ? [line] : line.split(BETWEEN));
+const wordsOf = (part: string): string[] => (part.includes('<b>') ? ['', '', part, ''] : SIGNS.exec(part) ?? []);
+/** What is put to the browser for a part's words; null where they say nothing, or are a name in Latin letters beside another writing. */
+const askOf = (words: string, from: Tongue): string | null => (!/\p{L}/u.test(words) || (!LATIN.has(from) && !/[^\P{L}\p{Script=Latin}]/u.test(words)) ? null : isLabel(words.replace(MARK, '')) ? words + '.' : words);
 /** What translates between two tongues; null where the browser cannot. A line it fails at stands as it was written. */
 async function sayOf(from: Tongue, to: Tongue): Promise<Say | null> {
   const pair = { sourceLanguage: from, targetLanguage: to }, had = new Map<string, string | null>();
   let engine = await engineOf(pair), again = false;
   if (!engine) return null;
+  const page = engine.page === true;
+  if (!page && isPages(from)) forget();
   const put = async (s: string): Promise<string | null> => {
     for (;;) {
       if (!engine) return null;
@@ -68,11 +87,10 @@ async function sayOf(from: Tongue, to: Tongue): Promise<Say | null> {
   };
   /** One part of a line, or a sentence with what is marked in it. */
   const part = async (line: string): Promise<string | null> => {
-    const [, before = '', words = '', after = ''] = line.includes('<b>') ? ['', '', line, ''] : SIGNS.exec(line) ?? [];
-    // Nothing to say in it, or a name in Latin letters beside another writing.
-    if (!/\p{L}/u.test(words) || (!LATIN.has(from) && !/[^\P{L}\p{Script=Latin}]/u.test(words))) return line;
-    const label = isLabel(words.replace(MARK, ''));
-    let out = (await put(label ? words + '.' : words))?.trim();
+    const [, before = '', words = '', after = ''] = wordsOf(line), asked = askOf(words, from);
+    if (asked === null) return line;
+    const label = asked !== words;
+    let out = (await put(asked))?.trim();
     if (!out) return null;
     // A sign it dropped leaves its space behind.
     out = out.replace(/(\S) ([,.])(?=\s|$)/g, '$1$2');
@@ -83,19 +101,19 @@ async function sayOf(from: Tongue, to: Tongue): Promise<Say | null> {
     if (NAME.test(words)) { if (!NAME.test(out)) return null; out = out.replace(/\btiffin\b/gi, /tiffin/i.exec(words)?.[0] ?? 'tiffin'); }
     return before + out + after;
   };
-  return async (line) => {
+  return Object.assign(async (line: string): Promise<string | null> => {
     const known = had.get(line);
     if (known !== undefined) return known;
-    const parts = line.includes('<b>') ? [line] : line.split(BETWEEN), said: string[] = [];
+    const said: string[] = [];
     let out: string | null = '';
-    for (const p of parts) { const t = await part(p); if (t === null) { out = null; break; } said.push(t); }
+    for (const p of partsOf(line)) { const t = await part(p); if (t === null) { out = null; break; } said.push(t); }
     if (out !== null) out = said.join('');
     // What was marked in it has to be there still, to be put where it was.
     if (out !== null && marksOf(out) !== marksOf(line)) out = null;
     if (had.size > 4000) had.clear();
     had.set(line, out);
     return out;
-  };
+  }, { page });
 }
 const LATIN: ReadonlySet<Tongue> = new Set(['en', 'es', 'fr', 'de']);
 const says = new Map<string, Say | null>();
@@ -136,7 +154,13 @@ function planOf(w: Work): [string, Say][] {
 /** What puts a line into `to`: null where it is to stand as it is, undefined where it is not there yet. */
 function sayerFor(line: string, to: Tongue, speech: Speech): Say | null | undefined {
   const k = keyOf(line), from = k && needs(k.key, to, speech) ? tongueIn(k.key, speech) : null;
-  return from && from !== to ? sayer(from, to) : null;
+  if (!from || from === to) return null;
+  const say = sayer(from, to);
+  if (say === null || say?.page === false || !isPages(from)) return say;
+  // The browser's translation of the page is given all it is to say first, and is asked once it has.
+  const asks = partsOf(line).flatMap((p) => askOf(wordsOf(p)[2] ?? '', from) ?? []);
+  ask(asks);
+  return say && asks.every((s) => saysOf(s) !== undefined) ? say : undefined;
 }
 async function lineOf(w: Work, [line, say]: [string, Say]): Promise<void> {
   const out = await say(line);
@@ -152,6 +176,7 @@ const isDone = (w: Work): boolean => !planOf(w).length && !Object.keys(w.words).
 /** The work nearest the middle of the screen that has a line to translate, or to be told. */
 function nearest(): [HTMLIFrameElement, Work] | null {
   let best: [HTMLIFrameElement, Work] | null = null, far = Infinity;
+  if (held) return null;
   for (const [f, w] of works) {
     if (!f.isConnected || f.getAttribute('src') !== w.src) { works.delete(f); continue; }
     if (isDone(w)) continue;
@@ -161,6 +186,18 @@ function nearest(): [HTMLIFrameElement, Work] | null {
   return best;
 }
 let running = false;
+/** Held while the person has the browser show the page as it was: works and their names are too. */
+let held = false, began = false;
+onPage((on) => {
+  began ||= on;
+  if (began && held === on) {
+    held = !on;
+    for (const f of works.keys()) f.contentWindow?.postMessage({ tiffin: 'tongue', off: held || asWritten() }, '*');
+    if (both.size) for (const f of hears) f(namesNow());
+  }
+  for (const w of works.values()) w.plan = null;
+  void run();
+});
 /** One line at a time, as the browser does them, of the work on screen first. A work is told its lines together, never some of them. */
 async function run(): Promise<void> {
   if (running) return;
@@ -199,7 +236,7 @@ export function hearsLines(): void {
   for (const k of ['pointerup', 'keydown']) addEventListener(k, tapped, { capture: true, passive: true });
 }
 /** Whether a work has played in this device's tongue here or is named in it, and has an original to go back to. */
-export const turnedHere = (id: string): boolean => turned.has(id) && !asWritten();
+export const turnedHere = (id: string): boolean => turned.has(id) && !asWritten() && !held;
 
 /*
  * Works' names and their one lines, translated the same way, each with its own name beside it (`written`), as the server names
@@ -211,6 +248,8 @@ const NAMES = 'tiffin.names', MOST_NAMES = 400;
 const nameKey = (p: Named, to: Tongue): string => [to, p.id, p.title, p.subtitle ?? ''].join('\n');
 let names: Map<string, Name> | null = null;
 const namesKept = (): Map<string, Name> => { if (!names) { try { names = new Map(Object.entries(JSON.parse(localStorage.getItem(NAMES) ?? '{}') as Record<string, Name>)); } catch { names = new Map(); } } return names; };
+/** Those the browser's translation of the page gave: known while the app is open, as they go back with it. */
+const ofPage = new Map<string, Name>();
 const unnamed = new Map<string, Named>(), hears = new Set<(read: Named[]) => void>();
 /** By work: as it was read, and its names in this device's tongue. */
 const both = new Map<string, [Named, Name]>();
@@ -218,14 +257,14 @@ const withName = <P extends Named>(p: P, n: Name): P => { turned.add(p.id); both
 /** Called with works as they are named now. */
 export const onNames = (f: (read: Named[]) => void): (() => void) => { hears.add(f); return () => { hears.delete(f); }; };
 /** The works named here, as they are to be named now: by their own names while they are played as written, else in this device's tongue. */
-export const namesNow = (): Named[] => [...both.values()].map(([p, n]) => (asWritten() ? p : withName(p, n)));
+export const namesNow = (): Named[] => [...both.values()].map(([p, n]) => (asWritten() || held ? p : withName(p, n)));
 /** Works just read, each named as it is known in this device's tongue; the others are told as they come (onNames). */
 export function dressed<P extends Named>(list: readonly P[]): P[] {
-  const to = maker() ? tongueNow() : null;
+  const to = maker() || pageTurns() ? tongueNow() : null;
   if (!to) return [...list];
   const out = list.map((p) => {
     if (p.written || p.tongue) return p;
-    const n = namesKept().get(nameKey(p, to));
+    const k = nameKey(p, to), n = namesKept().get(k) ?? (held ? undefined : ofPage.get(k));
     if (n) return withName(p, n);
     unnamed.set(p.id, p);
     return p;
@@ -236,7 +275,7 @@ export function dressed<P extends Named>(list: readonly P[]): P[] {
 /** Names one work: this one, or the next whose tongue is known; false where there is none that can be now. */
 async function nameNow(id?: string): Promise<boolean> {
   const to = tongueNow();
-  if (!to) return false;
+  if (!to || held) return false;
   for (const p of id ? [unnamed.get(id)].filter((x) => x !== undefined) : [...unnamed.values()]) {
     const texts = [p.title, ...(p.subtitle ? [p.subtitle] : [])];
     // Latin letters alone are a name in any tongue, until the work itself has said which it speaks.
@@ -248,7 +287,7 @@ async function nameNow(id?: string): Promise<boolean> {
     const [title, subtitle] = await Promise.all(texts.map(async (t, i) => (by[i] ? await by[i]!(rawKey(t)) : null)));
     const n: Name = { ...(title && title !== p.title ? { title } : {}), ...(subtitle ? { subtitle } : {}) }, kept = namesKept();
     if (!Object.keys(n).length) continue;
-    kept.set(nameKey(p, to), n);
+    (by.some((say) => say?.page) ? ofPage : kept).set(nameKey(p, to), n);
     for (const k of kept.keys()) { if (kept.size <= MOST_NAMES) break; kept.delete(k); }
     told.push(withName(p, n));
     if (!telling) telling = setTimeout(tellNames, 100);
@@ -263,5 +302,5 @@ function tellNames(): void {
   telling = 0;
   try { localStorage.setItem(NAMES, JSON.stringify(Object.fromEntries(namesKept()))); } catch { /* no room: named again the next time */ }
   const read = told.splice(0);
-  if (tongueNow()) for (const f of hears) f(read);
+  if (tongueNow() && !held) for (const f of hears) f(read);
 }

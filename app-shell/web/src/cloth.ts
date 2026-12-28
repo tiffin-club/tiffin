@@ -55,7 +55,7 @@ class Cloth {
     const make = (cls: string, tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };
     this.el = make('cloth'); this.canvas = make('cloth-lit', 'canvas') as HTMLCanvasElement; this.canvas.setAttribute('aria-hidden', 'true'); this.win = make('cloth-win'); this.inner = make('cloth-in'); this.win.append(this.inner);
     const hold = make('cloth-hold', 'i'); hold.setAttribute('aria-hidden', 'true');
-    this.el.append(this.canvas, this.win, hold); this.el.dataset.up = ''; document.body.append(this.el);
+    this.el.append(this.canvas, this.win, hold); this.el.dataset.up = ''; this.el.translate = false; document.body.append(this.el);
     this.pullBy(this.el); addEventListener('resize', () => this.fit());
   }
   /** The safe area above, in px. */

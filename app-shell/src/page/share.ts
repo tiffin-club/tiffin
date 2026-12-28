@@ -7,6 +7,8 @@
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
 import { DARK_NAME } from './shots.js';
+import { saying } from '../tongue/shown.js';
+import type { Tongue } from '../tongue/which.js';
 
 const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
@@ -23,7 +25,7 @@ export const passing = (on?: string): string => `<span class="passing"${on && in
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
-export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null): Promise<string | null> {
+export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** The tongue it is in, where the viewer's browser may translate it (src/tongue/shown.ts). */ speaks: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Tongue | null> = async () => null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
   const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }>();
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
@@ -62,5 +64,5 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
   html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);
-  return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
+  return saying(html, await speaks(r).catch(() => null)).replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

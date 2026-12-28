@@ -204,13 +204,13 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
 const ask = (db: D1Database, page: string, to: Tongue) => db.prepare("UPDATE page_words SET asked = json_insert(asked, '$[#]', ?2) WHERE page_id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(asked) WHERE value = ?2)").bind(page, to).run();
 
 /** Whom a page is translated for: anyone in the Lounge, or by its link; not its maker in Mine, who holds its key there (feed.ts keyed) and sees it as they made it. */
-const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): boolean =>
+export const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): boolean =>
   viewer === p.made_by ? p.lounge_at !== null && k === null : p.lounge_at !== null || p.link_gen > 0;
 /**
  * What a play is given of a page's translation; null where there is nothing to give, and the page plays as it was sent.
  * One that is not made yet, or is of an earlier version, is asked for where they are made, and what there is of it is given.
  * Where none are made, a page changed since plays as it was sent: the few lines that still match would stay mixed with the
- * rest, and a viewer's own browser translates a page in one tongue best. `here`: theirs does it on the device (web/src/translator.ts),
+ * rest, and a viewer's own browser translates a page in one tongue best. `here`: theirs does it (web/src/translator.ts),
  * and a page with no translation kept is given the script that tells its lines.
  */
 export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now(), here = false): Promise<Given | null> {

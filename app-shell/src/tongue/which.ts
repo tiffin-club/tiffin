@@ -43,6 +43,14 @@ export function speechOf(texts: readonly string[], declared: string | null = nul
   return { main: most === n.ko ? 'ko' : 'ja', latin };
 }
 
+/** The tongue a work is taken to be in by its name and its one line, before any of it is read; and by what its html says, where those are in Latin letters. */
+export function namedIn(names: readonly string[], declared: string | null = null): Tongue {
+  const { main } = speechOf(names);
+  return main === 'en' && declared ? tongueOf(declared) ?? main : main;
+}
+/** The first tongue a browser asks for that is kept here (Accept-Language), as the app takes the device's own (web/src/tongue.ts tongueHere). */
+export const tongueWanted = (accept: string | null): Tongue | null => (accept ?? '').split(',').map((t) => tongueOf(t.split(';')[0]!.trim())).find((t) => t !== null) ?? null;
+
 /**
  * Whether a string is to be put into `to`. Where that is the work's own tongue, the labels its maker set in Latin letters, or
  * in Chinese characters beside Korean or Japanese, stand as they are, and only what is in another tongue is put into it.
@@ -67,4 +75,4 @@ export function tongueIn(key: string, { main, latin }: Speech): Tongue | null {
  * How translation plays on tiffin, as one platform fact for what agents are told (/mcp/skill, /llms.txt, get_model_guide):
  * who does it and what it reaches, never a rule for how a page's code is written (CONTEXT.md Translation).
  */
-export const TRANSLATION_FACT = 'tiffin\'s servers make no new translation of a work: a viewer\'s own browser may translate its DOM text, by itself where it has a translator (Chrome on a computer), with canvas text drawn anew; text in pictures or drawn once, and what is under [translate="no"] or .notranslate, stays as written';
+export const TRANSLATION_FACT = 'tiffin\'s servers make no new translation of a work: a viewer\'s own browser may translate its DOM text, as it does any page or with a translator of its own (Chrome), with canvas text drawn anew; text in pictures or drawn once, and what is under [translate="no"] or .notranslate, stays as written';

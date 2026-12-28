@@ -123,10 +123,13 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
-Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
-as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
-Its title and its one line follow too. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
-Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
+A work in a frame is out of its reach, so as it plays it tells the app its lines, and what the browser makes of them is put over its own (web/src/translator.ts).
+A browser does it in one of two ways, and a work takes the one that is there first. Its title and its one line follow too.
+One is its translation of the page, which Chrome offers as a page opens, or does at once where the person has chosen that. A browser goes by the tongue a page says it is in as it is parsed,
+so the app's page says that of the work a link opens, or of most of the Lounge's works still to translate, where the viewer reads another (src/tongue/shown.ts), and the lines in that tongue stand in the page, out of sight, for the browser to read (web/src/bypage.ts).
+The browser's maker is sent them, as with any page the person has it translate; as the person has it show the original, the work goes back with it. The app's own words are English and are not translated.
+The other is a translator of its own on the device (Chrome's and Edge's `Translator`), with nothing sent anywhere. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
+Firefox reads into the frame by itself, and translates the page with its own button once the page says its tongue. A browser with none of these, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
 Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
 Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
