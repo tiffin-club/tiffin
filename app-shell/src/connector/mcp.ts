@@ -9,7 +9,7 @@ import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } fr
 import { keepSeen, lastSeen, rememberPreview, seenTitleOf, wasPreviewed } from '../page/previewed.js';
 import { deltaOf, seenOf } from '../page/delta.js';
 import { faultLines, worstLines, worstOfDevices, worstOfFault, worstRows } from '../make/director.js';
-import { findInLounge, type Found } from '../page/find.js';
+import { findInLounge, sourcesText, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { besideIt, cameFrom, joinsLine } from '../page/line.js';
@@ -361,7 +361,7 @@ const TOOLS = [
   },
   {
     name: 'find_in_lounge',
-    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, each in a picture (as it opens, and after a finger), with why it clears the bar, what a finger does, what its motion carries and what it leaves to go past. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make.',
+    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, each in a picture (as it opens, and after a finger), with why it clears the bar, what a finger does, what its motion carries and what it leaves to go past. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make. With the works, up to eight open source projects their makers said the works stand on (open_sources: self-reported, unverified, never a recommendation), each with the works built with it.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What to look for, in a few words, such as "lamp shop 3d"; most works describe themselves in English. Leave it out for the newest' },
       category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
@@ -1329,16 +1329,18 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const category = args.category === undefined ? undefined : args.category;
           if (category !== undefined && !isCategory(category)) return ok(m.id, text(`category is one of ${Object.keys(CATEGORIES).join(', ')}.`, true));
           const about = typeof args.about === 'string' ? args.about.slice(0, 200) : '';
-          const { works, study } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
+          const { works, study, sources } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
           // For the agent, in tiffin's own words and in pictures, beside the works it asked for (exemplars.ts): a work told and
           // not seen was built from the words alone. The person's row of covers is the works alone.
           const shots = await Promise.all(study.map((x) => framesOf(env, origin, x.exemplar.page))), seen = shots.every((x) => x.length > 0), next = seen ? STUDY_NEXT : STUDY_UNSEEN;
           const studied = study.length ? [{ type: 'text', text: `For you, before you design a page: the works to study, the nearest and strongest first. ${next}` }, ...study.flatMap((x, i) => [{ type: 'text', text: studyLines(x.exemplar, x.found) }, ...shots[i]!])] : [];
-          const structuredContent = { works, ...(study.length ? { study: study.map(({ exemplar: { page, why, touch, motion, media, past }, found }) => ({ page, url: found.url, title: found.title, why, touch, motion, media, past, frames: origin + seenAt(page) })), ...(seen ? { study_pictures: STUDY_PICTURES } : {}), study_next: next } : {}) };
+          // The open source the works' makers said they stand on (find.ts loungeSources): quoted as their word, never a recommendation.
+          const structuredContent = { works, ...(sources.length ? { open_sources: sources } : {}), ...(study.length ? { study: study.map(({ exemplar: { page, why, touch, motion, media, past }, found }) => ({ page, url: found.url, title: found.title, why, touch, motion, media, past, frames: origin + seenAt(page) })), ...(seen ? { study_pictures: STUDY_PICTURES } : {}), study_next: next } : {}) };
           const found = (said: string): unknown => ({ content: [{ type: 'text', text: said }, ...studied], structuredContent });
-          if (!works.length) return ok(m.id, found(about.trim() || category ? 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.'));
+          const beside = sources.length ? `\n\n${sourcesText(sources)}` : '';
+          if (!works.length) return ok(m.id, found((about.trim() || category ? sources.length ? 'No work in the Lounge is about that in its words.' : 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.') + beside));
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
-          return ok(m.id, found([QUOTED, ...lines].join('\n')));
+          return ok(m.id, found([QUOTED, ...lines].join('\n') + beside));
         }
         if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === false ? null : { give: () => startWait(env.DB!, who, origin), told: args.wait === true }, false, madeSaid({ model: args.model, thinking: args.thinking }, app), args.working));
         if (name === 'notice_page') {

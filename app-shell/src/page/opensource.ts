@@ -11,6 +11,26 @@ import type { OpenSource } from './terms.js';
 /** The address a project is known by in page_open_sources: its url in lower case. */
 export const sourceKey = (url: string): string => url.toLowerCase();
 
+/**
+ * Projects that say nothing of a work's subject: tiffin's own default guidance tools (the one three.js it serves, the
+ * libraries find_capabilities names, the fonts it hosts) and generic skeletons many pages carry. find_in_lounge leaves
+ * them out of the open source it names unless the words asked for name them (owner 2026-12-28), so the same few are
+ * not shown under every subject. Each is a repository's owner/name in lower case, as page_open_sources.url holds it.
+ */
+const EVERYDAY_REPOS: ReadonlySet<string> = new Set([
+  // The one three.js tiffin serves (src/play/three.ts).
+  'mrdoob/three.js',
+  // The libraries find_capabilities names (src/connector/tools.ts LIBRARIES).
+  'juliangarnier/anime', 'motiondivision/motion', 'greensock/gsap', 'theatre-js/theatre', 'pixijs/pixijs', 'dimforge/rapier.js', 'dimforge/rapier3d-compat', 'dimforge/rapier',
+  'mkkellogg/gaussiansplats3d', 'liabru/matter-js', 'rive-app/rive-wasm', 'rive-app/rive', 'airbnb/lottie-web', 'statelyai/xstate', 'tonejs/tone.js',
+  // The fonts tiffin hosts (src/play/fonts.ts, googlefonts.ts).
+  'orioncactus/pretendard', 'ibm/plex', 'google/fonts', 'productiontype/newsreader',
+  // Generic skeletons almost any page could carry.
+  'facebook/react', 'vuejs/core', 'sveltejs/svelte', 'preactjs/preact', 'tailwindlabs/tailwindcss', 'twbs/bootstrap', 'alpinejs/alpine', 'jquery/jquery', 'lucide-icons/lucide', 'fortawesome/font-awesome', 'vitejs/vite',
+]);
+/** Whether a project is one tiffin's own guidance already names, or a generic skeleton (EVERYDAY_REPOS). */
+export const isEverydaySource = (url: string): boolean => EVERYDAY_REPOS.has(sourceKey(url).replace(/^https:\/\/github\.com\//, ''));
+
 /** Whether a page stands on the list of another: a spin-off, made from a page (pages.remixed_from). */
 export const isSpinOff = async (db: D1Database, page: string): Promise<boolean> =>
   Boolean((await db.prepare('SELECT remixed_from FROM pages WHERE id = ?').bind(page).first<{ remixed_from: string | null }>())?.remixed_from);

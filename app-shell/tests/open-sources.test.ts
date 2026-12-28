@@ -166,3 +166,27 @@ describe('the list as the app and its agents read it', () => {
     expect(tools.find((t) => t.name === 'get_page_version')!.description).toContain('open_source');
   });
 });
+
+/*
+ * find_in_lounge names the open source the found Lounge works stand on (owner 2026-12-28, src/page/find.ts loungeSources),
+ * read through page_open_sources that the upload above indexed: the real path, from publish_page to the reverse index.
+ */
+describe('find_in_lounge reads the list through the reverse index', () => {
+  it('names the open source a Lounge work stands on, with the work, and none of a page in Mine', async () => {
+    const w = await world();
+    const shown = await w.put('ana', { title: 'Koi pond', subject: 'Koi', lounge: true, open_source: [THREE, D3] });
+    const mine = await w.put('ana', { title: 'Koi in Mine', subject: 'Koi', open_source: [OTHER, { name: 'Koi lib', url: 'https://github.com/acme/koi-lib', license: 'MIT' }] });
+    const r = await w.call('ben', 'find_in_lounge', { about: 'koi' });
+    expect(r.isError).toBeUndefined();
+    // three.js is one of the tools tiffin itself serves, so it comes only when the words name it; d3 comes with the work.
+    expect(r.structured?.open_sources).toEqual([
+      { name: 'd3', url: D3.url, license: 'ISC', uses: 1, self_reported: true, works: [{ page: shown, title: 'Koi pond', url: `${ORIGIN}/?p=${shown}` }] },
+    ]);
+    expect(r.text).toContain('self-reported, unverified; not a tiffin recommendation');
+    expect(JSON.stringify(r)).not.toContain(mine);
+    expect(r.text).not.toContain('koi-lib');
+    // Named, three.js comes too, read through its own address in the reverse index.
+    const named = await w.call('ben', 'find_in_lounge', { about: 'koi three.js' });
+    expect((named.structured?.open_sources as { url: string }[] | undefined)?.map((s) => s.url)).toEqual([THREE.url, D3.url]);
+  });
+});
