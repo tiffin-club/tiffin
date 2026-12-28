@@ -94,7 +94,7 @@ describe('the sign-in screen', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
   it('gives back its frames, its listeners and its graphics when it goes', () => {
-    expect(ringed).toMatch(/cancelAnimationFrame\(raf\); look\.disconnect\(\); fits\.disconnect\(\);.*s\?\.end\(\)/);
+    expect(ringed).toMatch(/cancelAnimationFrame\(raf\); tone\.disconnect\(\); fits\.disconnect\(\);.*s\?\.end\(\)/);
   });
   it('has targets of 44 px and more, and a finger stirs its water every way: only the pinch that brings the page near is the browser\'s', () => {
     expect(css).toMatch(/\.signin-end button \{ width: 44px; height: 44px;/);
