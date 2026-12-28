@@ -33,8 +33,19 @@ export interface PageInfo { /** A work of slides (src/page/slides.ts): how many,
 export interface Remark { /** The agent that wrote it for them. */ app?: string; id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
 
+/** How long the first screen waits for an answer before it asks once more. */
+const AGAIN = 4000;
+/** A read the first screen waits for: asked for once more where no answer has come, and whichever comes first is taken. */
+async function sure(path: string): Promise<Response> {
+  const read = (): Promise<Response> => fetch(path, { credentials: 'same-origin' }), first = read();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = await Promise.race([first.then(() => false, () => false), new Promise<boolean>((ok) => { timer = setTimeout(ok, AGAIN, true); })]);
+  clearTimeout(timer);
+  return late ? Promise.any([first, read()]) : first;
+}
+
 export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
-  const hl = tongueNow(), r = await fetch('/api/feed?tab=' + tab + (hl ? '&hl=' + hl : ''), { credentials: 'same-origin' });
+  const hl = tongueNow(), r = await sure('/api/feed?tab=' + tab + (hl ? '&hl=' + hl : ''));
   if (!r.ok) throw new Error('feed ' + r.status);
   // What is left until a work goes, by this device's own clock from here on.
   const now = Date.now();
@@ -209,7 +220,7 @@ export const api = {
   },
   /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
   publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
-  me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
+  me: async (): Promise<Me> => (await sure('/api/me')).json() as Promise<Me>,
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
