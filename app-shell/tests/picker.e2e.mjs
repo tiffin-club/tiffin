@@ -78,7 +78,7 @@ try {
       await until('the work in the message', async () => (await work(v).locator('#b').count()) === 1);
       await until('its height', async () => (await c.said('ui/notifications/size-changed')).at(-1).height === 560);
       same((await c.said('ui/request-display-mode')).length, 0, 'no room asked for where there is none');
-      for (const b of await v.locator('#bar button:visible').all()) { const r = await b.boundingBox(); if (r.width < 44 || r.height < 44) throw new Error('a control under 44 px'); }
+      for (const b of await v.locator('#bar button:not([hidden])').all()) { const r = await b.boundingBox(); if (r.width < 44 || r.height < 44) throw new Error('a control under 44 px'); }
       const room = await v.locator('#stage').boundingBox(); if (room.height < 400 || room.width < 340) throw new Error('the work has too little room: ' + JSON.stringify(room));
       // An app that will not open a link: the address is there to take.
       await v.getByRole('button', { name: 'Open on tiffin' }).tap();

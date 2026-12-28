@@ -88,8 +88,6 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar button:hover{color:var(--ink)}
 #bar .pick:hover,#bar .pick{color:#ededed}
 #bar #say{flex:none;height:44px;padding:4px 0;border-radius:22px}#say>span{display:block;padding:8px 16px;border-radius:18px;font-weight:500;color:light-dark(#f6f6f4,#111112);background:var(--ink)}#say:active>span{opacity:.8}
-/* Where the bar is narrow the name keeps its place, and a pick is made on the covers. */
-@media(max-width:479px){#bar:has(#say:not([hidden])) .pick{display:none}}
 #bar #sound svg{width:20px;height:20px}#bar #sound[aria-pressed=true]{color:var(--ink)}
 html[data-playing] #row{gap:8px;padding:8px 12px;align-items:center}
 html[data-playing] li{flex-basis:54px;scroll-margin:12px}
