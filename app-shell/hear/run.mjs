@@ -44,12 +44,12 @@ async function hear(i, { busy = 0, beside = '', gain = 1, lift = 700 }) {
   await page.close(); return Buffer.concat(pcm);
 }
 const next = (i) => (i + 1) % said.length;
-const cases = { quiet: () => ({}), busy: () => ({ busy: 60 }), music: () => ({ beside: 'music' }), voice: (i) => ({ beside: 's' + next(i), gain: .56 }), lift: () => ({ lift: -60 }) };
+const cases = { quiet: () => ({}), slow60: () => ({ busy: 60 }), slow100: () => ({ busy: 100 }), slow200: () => ({ busy: 200 }), music: () => ({ beside: 'music' }), voice: (i) => ({ beside: 's' + next(i), gain: .56 }), lift: () => ({ lift: -120 }) };
 const got = [];
 for (const [name, of] of Object.entries(cases)) for (let i = 0; i < 10; i++) {
   const b = await hear(i, of(i)), ms = b.length / 32; writeFileSync(`${dir}/${name}-${i}.wav`, wav(b));
   got.push({ name, i, ms: Math.round(ms), whole: Math.round(said[i].ms + 800 + (of(i).lift ?? 700)) });
 }
 // How much of the sound is kept, by how heavy the work is.
-for (const busy of [0, 20, 40, 60, 100, 200]) { const b = await hear(0, { busy }); writeFileSync(`${dir}/heavy-${busy}.wav`, wav(b)); console.log('@@KEPT', JSON.stringify({ busy, ms: Math.round(b.length / 32), whole: Math.round(said[0].ms + 1500) })); }
+for (const busy of [20, 40]) { const b = await hear(0, { busy }); writeFileSync(`${dir}/heavy-${busy}.wav`, wav(b)); console.log('@@KEPT', JSON.stringify({ busy, ms: Math.round(b.length / 32), whole: Math.round(said[0].ms + 1500) })); }
 writeFileSync(dir + '/got.json', JSON.stringify(got)); await browser.close();

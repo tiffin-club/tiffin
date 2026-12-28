@@ -19,11 +19,10 @@ def same(f, i):
     for k in range(0, len(a) - 320, 320):
         p = a[k:k + 320]
         if np.sqrt(np.mean(p ** 2)) < .02: continue
-        tot += 1; best = 0
-        for g in range(-24, 25):
-            q = b[max(0, at + k + g):at + k + g + 320]
-            if len(q) == 320: best = max(best, float(p @ q) / (np.linalg.norm(p) * np.linalg.norm(q) + 1e-9))
-        ok += best > .8
+        # A quarter of a second either way: a runner's own sound clock slips, and that is not the app's loss.
+        tot += 1; q = b[max(0, at + k - 4000):at + k + 4320]
+        if len(q) <= 320: continue
+        dot = np.correlate(q, p, 'valid'); e = np.concatenate([[0], np.cumsum(q.astype(float) ** 2)]); ok += float((dot / (np.linalg.norm(p) * np.sqrt(np.maximum(e[320:] - e[:-320], 1e-9)))).max()) > .9
     return round(100 * ok / tot, 1)
 for busy in [0, 20, 40, 60, 100, 200]:
     f = f'{d}/heavy-{busy}.wav'
@@ -32,7 +31,7 @@ sums = {}
 for g in [{'name': 'original', 'i': i} for i in range(10)] + got:
     f = f"{d}/s{g['i']}.wav" if g['name'] == 'original' else f"{d}/{g['name']}-{g['i']}.wav"
     t, ref = read(f), said[g['i']]['text']; e, n = off(clean(ref), clean(t)), len(clean(ref))
-    if g['name'] in ('quiet', 'busy', 'lift'): g = {**g, 'same': same(f, g['i'])}
+    if g['name'] not in ('original', 'music', 'voice'): g = {**g, 'same': same(f, g['i'])}
     s = sums.setdefault(g['name'], [0, 0, 0, 0]); s[0] += e; s[1] += n; s[2] += g.get('same', 0); s[3] += 1
     print('@@ROW', json.dumps({**g, 'tag': tag, 'off': e, 'of': n, 'said': ref, 'read': t}, ensure_ascii=False), flush=True)
 for k, s in sums.items(): print('@@SUM', tag, k, f'wrong {100 * s[0] / s[1]:.1f}%', f'same {s[2] / s[3]:.1f}%')
