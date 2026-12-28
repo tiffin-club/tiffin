@@ -158,6 +158,16 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   it('has no origin still', async () => {
     expect(await played('<p>점수</p>', '(()=>{try{return parent.document.title}catch(e){return e.name+"|"+self.origin}})()')).toBe('SecurityError|null');
   });
+  it('breaks a line of Korean between its words, and inside one only where it has no room', async () => {
+    const ko = { to: 'ko', words: { 'Walk slowly by the sea': '바닷가를 천천히 걸어 봅니다', 'A very long word': '아주긴낱말하나가여기있습니다' } } as const;
+    const lines = `(()=>{const n=document.querySelector("p").firstChild,r=document.createRange(),out=[];let y=null;for(let i=0;i<n.data.length;i++){r.setStart(n,i);r.setEnd(n,i+1);const t=r.getClientRects()[0].top;if(y===null||t-y>8)out.push('');out[out.length-1]+=n.data[i];y=t}return out.map((s)=>s.trim())})()`;
+    expect(await played('<p style="width:112px;font:20px sans-serif">Walk slowly by the sea</p>', lines, ko)).toEqual(['바닷가를', '천천히 걸어', '봅니다']);
+    expect(await played('<p style="width:112px;font:20px sans-serif">A very long word</p>', 'document.querySelector("p").scrollWidth<=112', ko)).toBe(true);
+    // No line of Japanese begins with a long mark or a small letter.
+    expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '海のアート' } })).toEqual(['海の', 'アート']);
+    // How the page itself breaks a line stays.
+    expect(await played('<p style="word-break:break-all">Walk slowly by the sea</p>', 'getComputedStyle(document.querySelector("p")).wordBreak', ko)).toBe('break-all');
+  });
   it('breaks a line of Japanese that its page kept to its spaces', async () => {
     expect(await played('<p style="width:100px;word-break:keep-all">해녀의 한 숨</p>', 'document.querySelector("p").scrollWidth<=100', { to: 'ja', words: { '해녀의 한 숨': '海女のひと息が海の底から戻ってくるまで' } })).toBe(true);
   });
