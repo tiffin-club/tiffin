@@ -10,7 +10,7 @@ import { DARK_NAME } from './shots.js';
 import { saying } from '../tongue/shown.js';
 import type { Tongue } from '../tongue/which.js';
 
-const PAGE = /^pg_[a-z0-9]{12,32}$/;
+export const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
 const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+") content="[^"]*">\n?/g;
 

@@ -13,7 +13,7 @@ import { settle } from './run/retry.js';
 import { isWords, makeWords, readsIt, wordsDue, type WordsMsg } from './tongue/keep.js';
 import { linkIn, loungeIn, saying } from './tongue/shown.js';
 import type { EngineEnv } from './tongue/translate.js';
-import { isTongue, tongueWanted } from './tongue/which.js';
+import { isTongue, tongueWanted, type Tongue } from './tongue/which.js';
 import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { loungeSince, pages, placeOf } from './page/bundle.js';
@@ -32,7 +32,7 @@ import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 // production, which sets neither, carries it dark; staging sets the day and hold.
 import { hear } from './hear/hear.js';
 import { tv, tvCors, tvPreflight } from './tv/tv.js';
-import { sharedShell } from './page/share.js';
+import { PAGE, sharedShell } from './page/share.js';
 import { canSee, secretMissing } from './page/link.js';
 import { siblingsOf, twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
@@ -160,17 +160,20 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       return tv.ok ? tv : new Response('Not found', { status: 404, headers: { ...PUBLIC, 'cache-control': 'no-store' } });
     }
     if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
-    const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
-    if (!shell.ok) return shell;
-    // It says the tongue of what plays in it, so that a viewer's browser translates it (src/tongue/shown.ts).
-    const to = env.DB ? tongueWanted(request.headers.get('accept-language')) : null, k = url.searchParams.get('k');
+    // The page says the tongue of what plays in it, so that a viewer's browser translates it (src/tongue/shown.ts). What that takes is asked for first: nothing waits for it after another read.
+    const to = env.DB ? tongueWanted(request.headers.get('accept-language')) : null, id = url.searchParams.get('p'), k = url.searchParams.get('k');
     let viewer: Promise<string | null> | null = null;
     const viewerOf = (): Promise<string | null> => viewer ??= env.DB ? personOf(request, env.DB).then((p) => p?.id ?? null) : Promise.resolve(null);
+    const lounge = (): Promise<Tongue | null> => (to ? loungeIn(env.DB!, to, placeOf(env), loungeSince(env), env.WAIT) : Promise.resolve(null));
+    const link = to && id && PAGE.test(id) ? linkIn(env.DB!, env.R2, id, to) : null, home = id ? null : lounge();
+    if (link) viewerOf().catch(() => null);
+    const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
+    if (!shell.ok) return shell;
     // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
-    let named = url.searchParams.has('p') ? await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
+    let named = id ? await sharedShell(await shell.clone().text(), env.DB, id, env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
       async (row) => canSee(env, row, await viewerOf(), k), k,
-      async (row) => (to && readsIt(row, await viewerOf(), k) ? linkIn(env.DB!, env.R2, row, to) : null)) : null;
-    if (!named && to) { const tongue = await loungeIn(env.DB!, to, placeOf(env), loungeSince(env)); if (tongue) named = saying(await shell.clone().text(), tongue); }
+      async (row) => (link && readsIt(row, await viewerOf(), k) ? link(row) : null)) : null;
+    if (!named) { const tongue = await (home ?? lounge()); if (tongue) named = saying(await shell.clone().text(), tongue); }
     if (!named) return shell;
     const h = new Headers(shell.headers);
     h.delete('etag'); h.delete('content-length'); h.set('vary', 'accept-language');

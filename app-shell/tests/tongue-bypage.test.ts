@@ -149,9 +149,38 @@ describe('the tongue the app\'s page says it is in', () => {
     expect(await w.lang('', 'en-US')).toBe('en');
     w.page(A, { lounge: true }); named(w, A, '해녀의 한 숨');
     expect(await w.lang('', 'en-US')).toBe('en');
-    expect(await loungeIn(w.env.DB!, 'en', '', 0, Date.now() + LOUNGE_FOR_MS)).toBe('ko');
+    expect(await loungeIn(w.env.DB!, 'en', '', 0, undefined, Date.now() + LOUNGE_FOR_MS)).toBe('ko');
     const one = site(); one.page(A, { lounge: true }); named(one, A, '해녀의 한 숨');
     expect([await one.lang('', 'en-US'), await one.lang('', 'ko-KR'), await one.lang('')]).toEqual(['ko', 'en', 'en']);
+  });
+  it('keeps the page waiting for no read after another: a link asks as many times in a row as it does for no tongue, and the Lounge once', async () => {
+    /** How many times in a row an answer waited for the database, and what is still being read. */
+    const slow = (db: D1Database) => {
+      const at = { rows: 0, open: 0 };
+      const held = <T extends object>(x: T): T => new Proxy(x, { get: (o, k) => { const v = Reflect.get(o, k) as unknown; if (typeof v !== 'function') return v; return (...a: unknown[]): unknown => {
+        if (k === 'bind' || k === 'prepare') return held((v as (...a: unknown[]) => object).apply(o, a));
+        if (!at.open++) at.rows++;
+        return new Promise((ok) => setTimeout(ok, 5)).then(() => (v as (...a: unknown[]) => unknown).apply(o, a)).finally(() => { at.open--; });
+      }; } });
+      return { db: held(db), at };
+    };
+    const w = site(); w.page(A, { lounge: true }); named(w, A, 'Atelier');
+    const inRow = async (q: string, accept?: string): Promise<number> => { const s = slow(w.env.DB!); await handle(new Request(ORIGIN + '/' + q, { headers: accept ? { 'accept-language': accept } : {} }), { ...w.env, DB: s.db, ASSETS, APP_ORIGIN: ORIGIN } as never); return s.at.rows; };
+    const plain = await inRow('?p=' + A);
+    expect([plain, await inRow('?p=' + A, 'en-US'), await inRow('', 'en-US'), await inRow('')]).toEqual([1, 1, 1, 0]);
+  });
+  it('is answered from what was read before while the Lounge is read again, and never from a read that did not end', async () => {
+    const w = site(), later: Promise<unknown>[] = [], at = Date.now(), ask = (now: number) => loungeIn(w.env.DB!, 'en', '', 0, (p) => void later.push(p), now);
+    expect(await ask(at)).toBeNull();
+    w.page(A, { lounge: true }); named(w, A, '해녀의 한 숨');
+    expect([await ask(at + LOUNGE_FOR_MS), later.length]).toEqual([null, 1]);
+    await Promise.all(later);
+    expect([await ask(at + LOUNGE_FOR_MS + 1), later.length]).toEqual(['ko', 1]);
+    // One whose viewer left as it was being read never ends, and holds nobody else.
+    let ends = false;
+    const stuck = new Proxy(w.env.DB!, { get: (o, k) => (k === 'prepare' ? (sql: string) => (ends ? o.prepare(sql) : { bind: () => ({ all: () => new Promise(() => undefined), first: () => new Promise(() => undefined) }) }) : Reflect.get(o, k)) }) as D1Database;
+    void loungeIn(stuck, 'en', '', 0); ends = true;
+    expect(await loungeIn(stuck, 'en', '', 0)).toBe('ko');
   });
   it('is told from a name, and asked for as the device lists its own', () => {
     expect([namedIn(['Two Bills', '두 개의 부리가 만나는 순간']), namedIn(['Pregap']), namedIn(['Atelier'], 'ko-KR'), namedIn(['해녀'], 'en')]).toEqual(['ko', 'en', 'ko', 'ko']);
