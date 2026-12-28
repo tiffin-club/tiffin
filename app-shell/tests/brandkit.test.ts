@@ -159,11 +159,15 @@ describe('read_brand_kit, the MCP tool', () => {
     return { CSIDE, asked };
   };
 
-  it('is listed as an eye, read-only and open to the web, and holds the look while C-Side is not set up', async () => {
+  it('is an eye, read-only and open to the web: off the list on demand where C-Side is set up, and holds the look where it is not', async () => {
     const none = await world();
     expect((await none.rpc('tools/list')).result.tools!.map((t) => t.name)).not.toContain('read_brand_kit');
     expect((await none.call({ url: 'https://example.com/' })).result).toBeUndefined();
-    const w = await world(box().CSIDE), t = (await w.rpc('tools/list')).result.tools!.find((x) => x.name === 'read_brand_kit')!;
+    const w = await world(box().CSIDE);
+    expect((await w.rpc('tools/list')).result.tools!.map((t) => t.name)).not.toContain('read_brand_kit');
+    const cat = JSON.parse((await w.rpc('tools/call', { name: 'find_capabilities', arguments: { kind: 'tools' } })).result.content![0]!.text!) as { on_demand: { name: string }[] };
+    expect(cat.on_demand.map((x) => x.name)).toContain('read_brand_kit');
+    const t = JSON.parse((await w.rpc('tools/call', { name: 'find_capabilities', arguments: { kind: 'tools', about: 'read_brand_kit' } })).result.content![0]!.text!) as { annotations: Record<string, unknown> };
     expect(t.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
   });
 

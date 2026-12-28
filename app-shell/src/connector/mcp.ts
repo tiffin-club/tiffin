@@ -7,7 +7,7 @@ import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
 import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } from '../page/tags.js';
 import { keepSeen, lastSeen, rememberPreview, seenTitleOf, wasPreviewed } from '../page/previewed.js';
-import { deltaOf, seenOf } from '../page/delta.js';
+import { deltaOf, loopOf, seenOf } from '../page/delta.js';
 import { faultLines, worstLines, worstOfDevices, worstOfFault, worstRows } from '../make/director.js';
 import { findInLounge, sourcesText, type Found } from '../page/find.js';
 import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
@@ -82,7 +82,7 @@ import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
 import { HANDOVER, SLOW } from './handover.js';
 import { events, eventsOn } from './events.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
-import { askedOf, capabilitiesFor } from './capabilities.js';
+import { askedOf, askedTools, capabilitiesFor } from './capabilities.js';
 import { PAGE_FILES_MAX } from '../page/limits.js';
 import { BEST, FLOOR } from './frame.js';
 import { BEGIN, PHILOSOPHY } from './grammar.js';
@@ -200,7 +200,7 @@ const refusalLines = (out: { error: string; faults?: { code: string; at: string;
  */
 const INSTRUCTIONS = CONCEPT_LINE + BEST + ' ' + PHILOSOPHY + ' ' + BEGIN + ' ' + NAME + '\n' + DIRECTIVES_TEXT + '\n' + WHERE.start[0] + ' whoever has it plays it until the person stops it.';
 /** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
-const SEEN_HERE = ' preview_page plays it in tiffin\'s browser when yours has none.';
+const SEEN_HERE = ' preview_page plays it in tiffin\'s browser.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -230,6 +230,42 @@ async function pipeAsked(env: Parameters<typeof setPipe>[0], person: string, by:
 }
 
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
+/**
+ * The tools listed by default (2026-12-28, token economy): the loop a work goes through from finding what to study to
+ * publishing and keeping its data current, the two the card in a chat plays by, and the upload for what one call cannot
+ * carry. Every other tool answers tools/call all the same; find_capabilities kind tools names it with a line on when to
+ * call it, and about "tools: <name>" gives its description and input schema (toolbookOf). Ten to fourteen, so a host
+ * that loads every schema up front carries only these.
+ */
+export const CORE_TOOLS: readonly string[] = ['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload'];
+const CORE = new Set<string>(CORE_TOOLS);
+/**
+ * What each tool left off the list is for, in one line (find_capabilities kind tools): when to call it and what it gives.
+ * A tool a Worker entry hands in (env.MORE: a journal's, a store's) carries its own brief, or the first sentence of its
+ * description; the connector knows none of those by name.
+ */
+const OFF_LIST: Record<string, string> = {
+  group_tiffins: 'Group the person\'s tiffins in their Mine by what they are about or for, all in one call, when they ask you to tidy them.',
+  notice_page: 'Leave a mark on a page of the person\'s where you noticed something you would do better after playing it; nothing of the page changes.',
+  copy_template: 'Make a Lounge template the person\'s own: a private copy in their Mine, to change with update_page.',
+  list_page_versions: 'The history of one of the person\'s pages: each version, who made it, how and when.',
+  get_page_version: 'One version of a page: its picture, title, maker, gates, open source, and what differs from now.',
+  revert_page: 'Bring a page back to an earlier version, or its earlier data (data_sha), under the same link; kept as a new version.',
+  delete_page: 'Put a page of the person\'s in the Trash, when they ask: 30 days, then erased; restore_page brings it back.',
+  restore_page: 'Bring a page back from the Trash, whole and under the same link.',
+  append_page_chunk: 'Send one piece (40-50 KB) of an upload from start_page_upload, by index; then publish_page with its upload_id.',
+  tiffin_pages: 'The pages already in one of the person\'s tiffins, newest first, with their ids and when their data last changed.',
+  page_status: 'Whether one of the person\'s pages is up, what tiffin\'s check found on phone, tablet and web, or appeal a page taken down.',
+  list_datasets: 'The person\'s datasets: named tables of rows that their pages read by name.',
+  get_dataset: 'The rows of one of the person\'s datasets, by key, a page at a time.',
+  create_dataset: 'Make a dataset for the person, or set its visibility: a named table several of their pages read.',
+  write_dataset_rows: 'Put rows into a dataset by key, all or none; each page that reads it shows them at its next open. Replaced rows are not kept.',
+  delete_dataset: 'Take a dataset away, rows and all, when the person asks; it cannot be brought back.',
+  look_at_page: 'Open a public web page in tiffin\'s browser and keep the photographs it shows, as ids (cap_...) for publish_page assets.',
+  watch_video: 'Watch a YouTube clip: what it says by time, and stills at the seconds named, as ids (cap_...).',
+  read_brand_kit: 'Read a public web page as it is drawn into its design tokens and a draft Brand Kit to review with the person (palette by role, fonts, type scale, spacing, radius, logo).',
+};
+const briefLine = (t: { description?: string; brief?: string }): string => t.brief ?? (t.description ? t.description.split(/(?<=\.)\s/)[0]!.slice(0, 180) : '');
 /** A tool as listed while datasets are hidden (src/page/datasets.ts datasetsOn): publish_page and update_page name none. */
 const unDataset = <T extends { inputSchema: { properties?: Record<string, unknown> } }>(t: T): T => {
   if (!t.inputSchema.properties?.datasets) return t;
@@ -347,10 +383,10 @@ const TOOLS = [
   },
   {
     name: 'find_capabilities',
-    description: 'What tiffin can give a page on a subject, from its own lists, with nothing fetched: where its facts and sources can be read, public APIs with no key that match it (what each gives, a sample address, its licence and whether it is safe to use commercially, and the keep publish_page takes to feed a page from it), where real pictures come from, where recorded sound comes from (instruments, places, effects, a voice), and what a page can load as it plays (the one three.js build and its addons, the library hosts, the hosted fonts, the optional kit), the movements a scroll or a change in data can drive, by name, with open tools and libraries to make one with, each with its version, licence and what it needs, and agent skills; the names of looks and effects a person may ask by; with kind craft, recipes with working code to make one, by stage of the making; with kind quality, what a premium page is held to (infographics, honest scales, media and rights, sources checked, where it leads), to read before you design; with kind frame, what tiffin holds a page to today and how people read one; with kind brand, a Brand Kit and its remix policy as typed JSON Schema with an anonymous example; and with kind guide, the model guide (the Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, the Brand Kit, Gather → Craft → Publish, the Spin-off input swap, and the Liquid Glass tokens). kind narrows it to one part.',
+    description: 'What tiffin can give a page on a subject, from its own lists and with nothing fetched, and every tool this connector answers. kind narrows it to one part: frame (what tiffin holds a page to today, how people read one and what a page can ask of the app), quality (what a premium page is held to, and what reads as generated), components (infographic components as typed data), reading (where a subject\'s facts and sources are read), data (keyless public APIs that match, with the keep publish_page takes), pictures (where real pictures come from), sound (recordings a page can carry, an open voice, and the recipes that play them), 3d (what a page can load), motion (the same and the movements a scroll or a change in data can drive), design (names of looks and effects), craft (recipes with working code), brand (a Brand Kit and its remix policy as typed JSON Schema), guide (the model guide: Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, Brand Kit, Gather → Craft → Publish, Spin-off input swap, Liquid Glass tokens) or tools (every tool on the connector: about "tools: <name>" gives one tool\'s description and input schema).',
     inputSchema: { type: 'object', properties: {
-      about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"' },
-      kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), quality (what makes a page premium, and what reads as generated), components (infographic components as typed data, with a type scale and motion timing), reading (facts and sources), data, pictures, sound (on by default: recordings a page can carry, ready ones among them, an open voice, and the recipes that play them; ' + SOUND_DIRECTIVE + ' ' + TTS_DIRECTIVE + '), 3d (what a page can load), motion (the same, and the movements a scroll or a change in data can drive), design (names of looks and effects, and where to look first), design (names of looks and effects, and where to look first), craft (recipes with their code: about is then a stage, pre, build or polish, or a recipe\'s id), brand (a Brand Kit: palette, fonts, must_not_appear, assets, a GLB of 2 MB at most, voice preset, remix_policy as locked vs remixable, as typed JSON Schema with an anonymous example), or guide (the model guide: concept, the Viral Pacing & Retention Rules, free open TTS and CC0 BGM, the Brand Kit, Gather → Craft → Publish, the Spin-off input swap, Liquid Glass tokens)' },
+      about: { type: 'string', maxLength: 200, description: 'What the page is about or is for, in a few words, such as "Voyager probes in deep space"; with kind tools, a tool\'s name (or "all")' },
+      kind: { type: 'string', maxLength: 20, description: 'Optional: frame (what tiffin holds a page to, how people read one, and what a page can ask of the app), quality (what makes a page premium, and what reads as generated), components (infographic components as typed data, with a type scale and motion timing), reading (facts and sources), data, pictures, sound (on by default: recordings a page can carry, ready ones among them, an open voice, and the recipes that play them; ' + SOUND_DIRECTIVE + ' ' + TTS_DIRECTIVE + '), 3d (what a page can load), motion (the same, and the movements a scroll or a change in data can drive), design (names of looks and effects), craft (recipes with their code: about is then a stage, pre, build or polish, or a recipe\'s id), brand (a Brand Kit: palette, fonts, must_not_appear, assets, a GLB of 2 MB at most, voice preset, remix_policy as locked vs remixable, as typed JSON Schema with an anonymous example), guide (the model guide), or tools (every tool the connector answers: the core are listed, the rest on demand; about "tools: <name>" gives one tool\'s description and input schema, "tools: all" gives them all)' },
     }, required: ['about'], additionalProperties: false },
     annotations: { title: 'What tiffin can give a page', readOnlyHint: true, openWorldHint: false },
   },
@@ -483,7 +519,7 @@ const TOOLS = [
   // approval sheet on every fix): each version is kept and revert_page brings one back, as set_page_data's data is.
   {
     name: 'update_page',
-    description: 'Change a page of the person\'s on tiffin, under the same link, whichever app or model made it: when the person asks to fix or change a page of theirs, read the part it is about with get_page_source and find, and send edits with its id: only what changes. Where most of it is new, send its whole html (or an upload_id) instead. Never publish another page for it. Its link, comments, views and place in the Lounge stay. It is checked at the same gate as a new page; the page keeps playing as it was until then. A change to a page others can reach goes live under the same link by itself once its check passes — no press to approve it, and never ask the person to replace the old version. It waits for their press of Show everyone (on its card or in tiffin), and they alone see it until then, only where it brings something of somebody\'s own the work did not have before (personal), or where they asked to see it first (hold true). Any change can be undone: revert_page with the version before it. Files you send join or replace the page\'s files of the same path; the ones you do not send stay. Title, subtitle, cover, color and data stay as they are unless you send them. Say in change_description, in one line the person would read, what you changed. A page that should keep up with a public JSON API with no key gets keep, or declares it in its head (tiffin-keep), as for publish_page, and is kept from then on: it replaces the page\'s earlier pipe, live at once. Leave keep out and the pipe it has goes on; keep {"off": true} lets go of it. A keep that is not valid is refused and changes nothing. open_source lists the open source it stands on; on a spin-off what you send merges by address with the list it has, and [] takes the whole list off. ' + ENDING_SHORT,
+    description: 'Change a page of the person\'s on tiffin under the same link, whichever app or model made it: read the part it is about with get_page_source and find, and send edits (only what changes) or, where most of it is new, the whole html (or upload_id). Never publish another page for it. Its link, comments, views and place in the Lounge stay, and files you send join or replace the page\'s files of the same path; title, subtitle, cover, color and data stay unless you send them. It is checked at the same gate as a new page: a change to a page others can reach goes live under the same link by itself once its check passes, with no press to approve it. It waits for the person\'s press of Show everyone (on its card or in tiffin), and they alone see it until then, only where it brings something of somebody\'s own the work did not have before (personal), or where they asked to see it first (hold true). Any change can be undone: revert_page with the version before it. Say what you changed in change_description, one line the person would read. keep keeps a page fed from a public JSON API with no key, as for publish_page: it replaces the page\'s earlier pipe, live at once; leave it out and that pipe goes on; keep {"off": true} lets go of it. open_source lists the open source it stands on; on a spin-off what you send merges by address with the list it has, and [] takes the whole list off. ' + ENDING_SHORT,
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The page to change, pg_..., from publish_page or tiffin_pages' },
       change_description: { type: 'string', maxLength: 200, description: 'What you changed, in one line the person would read, such as "Bigger tide chart, Friday added"' },
@@ -684,7 +720,7 @@ const TOOLS = [
 const EYES = [
   {
     name: 'preview_page',
-    description: `Play a page on a phone in tiffin's browser before it goes up, and see it: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first, as often as you like; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much of it changed since the picture before; what a real finger did, by touch; what the page threw; whether publish_page would send it back; what is cut where its words are read in another language, wider than yours; and devices: for the phone, a tablet (${TABLET.width} by ${TABLET.height}) and the web (${WIDE.width} by ${WIDE.height}), where the page has problems and how to fix each, for you alone; and quality: a score of the checks code can measure (text, motion, touch, media, recorded sound, links, type, a choice left unspoken, a paid link disclosed, any components declared), each that failed by name, and what to look for with your own eye; first, the one thing to fix before the rest; and beside your frames a work from the Lounge, to hold yours against. Call it again on the edited page: delta says what the numbers it measured did since the last preview of this same work (its title) — frame time at the 95th percentile in this browser without a GPU (15.3 ms -> 5.8 ms), checks passed of those counted, worst rows, and which failed checks and rows were resolved or appeared. An interactive work that is itself the thing — a 3D world, game, simulation or creative tool drawn in code (WebGL/three, or a canvas steered by key or drag) — is read as such: the editorial asks (media, sound, links: a real photograph, a recording, an outside source) are not counted for it, and the score counts only what code can measure of it. Fix the first, see it again, and publish when yours is the one a person would keep. Give the page as publish_page takes it: html or upload_id, its assets, its data. An upload stays held, so the same upload_id goes to publish_page after. It is Chromium with no GPU, one screen of each kind: publish_page also plays the Duo's screens, and Safari itself is seen only on an iPhone. advice also names NO_AUDIO_ASSET when an editorial page carries no audio asset (<audio> or .mp3/.wav/.m4a/.ogg; a Web Audio synth alone is not audio) — an interactive work (3D world, game, simulation, tool) is never asked for one, and its synth sound or its silence is no fault: add zero-key open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5 MIT; no house TTS key) and preview again. Give brand_kit (the same Brand Kit publish_page takes) to measure the page against it: colours and fonts outside its palette and fonts come back as worst-first off_token rows — advice, it refuses nothing.`,
+    description: `Play a page on a phone in tiffin's browser before it goes up: nothing is published or kept. Where your session has a browser of its own (Playwright), play the page there first; this is for a session with none, and for a last look at the page as tiffin itself plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much it changed; what a real finger did, by touch; what the page threw; whether publish_page would send it back (PREVIEW_FIRST: an app's page must have been played here first); what is cut where its words are read in another language; devices (phone, tablet ${TABLET.width} by ${TABLET.height}, web ${WIDE.width} by ${WIDE.height}) with a fix for each; quality (a score of the checks code can measure, each that failed by name, and the one thing to fix first); and a work from the Lounge beside your frames. worst-first rows (five at most) give problem / where / exact fix. Call it again on the edited page: delta says what the measured numbers did since the last preview of this same work (its title), and loop_guard flags a worst-first row that repeated unchanged — try a different approach, or decide to go on as it is. An interactive work that is itself the thing (a 3D world, game, simulation or tool drawn in code) is read as such: the editorial asks (media, sound, links) are not counted for it. Give the page as publish_page takes it: html or upload_id, its assets, its data; an upload stays held, so the same upload_id goes to publish_page after. Chromium, no GPU. advice names NO_AUDIO_ASSET when an editorial page carries no audio asset (<audio> or .mp3/.wav/.m4a/.ogg; a Web Audio synth alone is not audio): add zero-key open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, Uncommon Ear, FreePD, OpenGameArt, ACE-Step 1.5 MIT; no house TTS key) and preview again. Give brand_kit (the same Brand Kit publish_page takes) to measure the page against it: colours and fonts outside its palette and fonts come back as worst-first off_token rows — advice, it refuses nothing.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id. Must play on iPhone Safari at 390x844 CSS px, by touch' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
@@ -1097,8 +1133,13 @@ const abroadSaid = ({ cut }: Abroad): string => (cut.length
   ? `Read in another language: a work is shown in its viewer's own, and in German, Spanish or French its words come out wider. With words that wide in place of yours, ${cut.length === 1 ? 'this' : `these ${cut.length}`} did not fit:\n${cut.map((c) => `- ${c.where}: ${c.measured}${c.css ? ` (${c.css})` : ''}`).join('\n')}`
   : 'Read in another language: with words as wide as German, Spanish or French ones in place of yours, everything on this screen still fits.');
 /** What a preview says, each picture under its line: the picky art director's worst-first rows, what was seen, and the work it stands beside. */
-export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => ({ content: [
-  { type: 'text', text: [...(v.first ? [`Fix this first: ${v.first}`] : []), ...worstLines(v.worst), ...(v.delta ? [v.delta.said] : []), ...(v.brand ? [brandDriftSaid(v.brand)] : []), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
+export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => {
+  // A row that repeated unchanged since the last preview is not told its exact fix again (src/page/delta.ts loopOf): the
+  // loop guard says in one line to change the approach or go on as it is. The first line steps aside for it too.
+  const repeated = new Set(v.loop?.repeated_worst ?? []);
+  const rows = v.worst.map((r) => (repeated.has(r.problem.slice(0, 44).toLowerCase()) ? { ...r, fix: 'unchanged since your last preview (loop guard): try a different approach rather than the same fix' } : r));
+  return { content: [
+  { type: 'text', text: [...(v.first && !v.loop ? [`Fix this first: ${v.first}`] : []), ...worstLines(rows), ...(v.delta ? [v.delta.said] : []), ...(v.brand ? [brandDriftSaid(v.brand)] : []), ...(v.loop ? [v.loop.said] : []), 'Seen on one phone screen, as tiffin plays it, and its layout on a tablet and a wide screen. Nothing was published or kept.',
     v.refused ? `publish_page would send it back: ${v.refused}` : v.once.length ? `publish_page sends a new page back once for this, and keeps it when it is sent again, or the first time with keep_as_is: ${v.once.join('; ')}` : v.measured ? 'Nothing here that publish_page sends a page back for.' : 'Not measured: the time ran out first, so whether publish_page would keep it is not known.',
     ...(v.cut ? ['The time ran out before everything asked was seen; what follows is what was.', ...(v.stopped ? stoppedLines(v.stopped) : [])] : []),
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
@@ -1110,7 +1151,8 @@ export const previewSaid = (v: Preview, beside: Beside | null = null): { content
   // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
   pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, as it opens and after a finger`] : [])],
   ...(beside ? { beside: { page: beside.exemplar.page, url: beside.found.url, title: beside.found.title, why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } } : {}),
-  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } });
+  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
+};
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
 export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (person, then) => {
@@ -1273,8 +1315,26 @@ async function readVersion(env: McpEnv & { DB: D1Database; R2: R2Bucket }, row: 
 
 /** The card's own (card.ts): called by what plays in a message, not by the AI. */
 const CARD_TOOLS = new Set(['open_page', 'page_action']);
-/** The tools an app is given here. */
-const listed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself({ ...t, description: whereSaid(env, t.description) }) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
+/** Every tool this place answers: the connector's own (not on hold, and a dataset's where datasets are on), what the Worker hands in, and the eyes where C-Side is bound. */
+const allListed = (env: McpEnv): unknown[] => { const l = [...TOOLS.filter((t) => !ON_HOLD.has(t.name) && (datasetsOn(env) || !DATASET_TOOLS.includes(t.name))).map((t) => datasetsOn(env) ? t : unDataset(t)).map((t) => byItselfOn(env) ? byItself({ ...t, description: whereSaid(env, t.description) }) : t), ...(env.MORE ?? []).flatMap((x) => x.tools)]; return env.CSIDE ? [...l, ...EYES] : l; };
+/** The tools an app is given in tools/list: the core alone (CORE_TOOLS). The rest answer tools/call by name all the same. */
+const listed = (env: McpEnv): unknown[] => allListed(env).filter((t) => CORE.has((t as { name: string }).name));
+/**
+ * The tool catalogue, on demand (find_capabilities kind tools, 2026-12-28): no subject names every tool off the list,
+ * with a line on when to call it; a tool's name (or "all") gives its description and input schema, the same object
+ * tools/list gives a listed tool. Every tool answers tools/call by its name whether it is listed or not.
+ */
+const toolbookOf = (env: McpEnv, subject: string): unknown => {
+  const every = allListed(env) as readonly { name: string; description?: string; brief?: string }[];
+  const asked = subject.trim().toLowerCase();
+  if (asked === 'all' || asked === '*') return { tools: every };
+  if (asked) {
+    const t = every.find((x) => x.name.toLowerCase() === asked);
+    return t ?? { error: `There is no tool named "${subject.slice(0, 60)}" on this connector: tools is the name of every tool there is.`, tools: every.map((x) => x.name) };
+  }
+  return { kind: 'tools', how: 'tools/list lists the core tools only. Every tool here answers tools/call by its name all the same; ask find_capabilities with about "tools: <name>" for a tool\'s full description and input schema, or "tools: all" for every tool at once.',
+    listed: every.filter((t) => CORE.has(t.name)).map((t) => t.name), on_demand: every.filter((t) => !CORE.has(t.name)).map((t) => ({ name: t.name, what: OFF_LIST[t.name] ?? briefLine(t) })) };
+};
 /** That list, in a word: how many, and a mark that changes when it does, so a kept old one is told from today's (doctor.ts). */
 export const listStamp = async (env: McpEnv): Promise<string> => { const l = listed(env); return `${l.length}:${(await sha(JSON.stringify(l))).slice(0, 8)}`; };
 
@@ -1335,6 +1395,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, text(ts.length ? ts.map((t) => `${t.subject} (${t.id})${t.field ? `, ${t.field}` : ''}: ${t.cadence}, asked for ${t.asked} time${t.asked === 1 ? '' : 's'}, ${t.pages} page${t.pages === 1 ? '' : 's'}, kept: ${keptLine(t)}${t.waiting ? `; waiting for their answer to: "${quoted(t.waiting, 300)}"` : ''}`).join('\n') : 'Nothing kept yet. Hand tiffin what the person keeps coming back to with keep_track.'));
         }
         if (name === 'find_capabilities') {
+          const tool = askedTools(args);
+          if (tool !== null) return ok(m.id, text(JSON.stringify(toolbookOf(env, tool))));
           const { subject, kind } = askedOf(args);
           return ok(m.id, text(JSON.stringify(capabilitiesFor(subject, kind, Boolean(env.CSIDE), datasetsOn(env)))));
         }
@@ -1560,8 +1622,12 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // what the numbers it measured do against it. Kept by its title, for this person, a week.
           const seenTitle = seenTitleOf(html0);
           if (v.measured && seenTitle) {
-            const prev = await lastSeen(env.DB!, who.person, seenTitle), cur = seenOf(v, Date.now(), seenTitle), delta = prev ? deltaOf(prev, cur) : null;
+            const prev = await lastSeen(env.DB!, who.person, seenTitle), cur = seenOf(v, Date.now(), seenTitle, prev), delta = prev ? deltaOf(prev, cur) : null;
             if (delta) v.delta = delta;
+            // The failure loop guard (2026-12-28, src/page/delta.ts loopOf): a worst-first row that stood unchanged from the last
+            // preview is flagged once, and its exact fix is not told again.
+            const loop = loopOf(prev, cur);
+            if (loop) v.loop = loop;
             await keepSeen(env.DB!, who.person, seenTitle, cur);
           }
           return ok(m.id, previewSaid(v, await besideOf({ ...env, DB: env.DB! }, who.person, origin, args.against, `${titled} ${v.frames.map((f) => f.words).join(' ')}`)));

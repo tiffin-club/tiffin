@@ -140,6 +140,9 @@ describe('an agent keeps the journal through its connector', () => {
     const good = await call('squirrel_draft', { day, ...draftOf(list) });
     expect(good.content[0]!.text).toMatch(/^Drafted sqi_[a-z0-9]{16}, revision 2: waiting for the person to approve it in tiffin\.$/);
     const listed = await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + access }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) }), { ...w.env, MORE } as never);
-    expect(((await listed.json()) as { result: { tools: { name: string }[] } }).result.tools.map((x) => x.name)).toEqual(expect.arrayContaining(['squirrel_inbox', 'squirrel_draft', 'squirrel_note']));
+    expect(((await listed.json()) as { result: { tools: { name: string }[] } }).result.tools.map((x) => x.name)).not.toEqual(expect.arrayContaining(['squirrel_inbox']));
+    // The journal's tools are off the list since 2026-12-28: find_capabilities kind tools names them with a line each.
+    const cat = JSON.parse((await call('find_capabilities', { kind: 'tools' })).content[0]!.text) as { on_demand: { name: string }[] };
+    expect(cat.on_demand.map((x) => x.name)).toEqual(expect.arrayContaining(['squirrel_inbox', 'squirrel_draft', 'squirrel_note']));
   });
 });

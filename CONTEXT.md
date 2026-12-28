@@ -322,6 +322,13 @@ that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the t
 a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 
+**Loop guard**:
+A worst-first row that stood unchanged from the previous preview of the same work (`preview_page`, src/page/delta.ts `loopOf`): from the
+first repeat the answer carries `loop_guard` (`repeated_worst`, `rounds`, `said`), the row is not told its exact fix again, and one
+line says the same finding repeated — change the approach, or decide to go on as it is. Advice only, like the rows it repeats; it
+never refuses a page or stops a call, and a first preview has none.
+_Avoid_: retry limit, kill switch
+
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
