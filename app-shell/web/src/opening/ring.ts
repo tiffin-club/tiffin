@@ -1,5 +1,5 @@
 import { arc, lin, Studio, V, type Card, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
-import { far, frame as framed, high, LOW, off, spot, type Frame, type Spot } from './aisle.js';
+import { eyeAt, far, feet, frame as framed, high, LOW, off, spot, type Frame, type Spot } from './aisle.js';
 import { EYE, HIDDEN, opened, placed, ROUND, STAND } from './stand.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
@@ -143,8 +143,8 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const safe = parseFloat(getComputedStyle(page).paddingTop) || 0, text = copy.offsetHeight + parseFloat(getComputedStyle(copy).bottom);
     // The floor line of the one in front, and the room above it.
-    const base = H - text - (wide ? 48 : 84) * Math.min(1, H / 844), room = base - (wide ? 96 : 84) - safe;
-    const see = framed(W, room, wide), { unit, D } = see;
+    const under = (wide ? 48 : 84) * Math.min(1, H / 844), room = H - text - under - (wide ? 96 : 84) - safe;
+    const see = framed(W, room, wide), { unit, D } = see, base = H - text - Math.max(under, feet(see) + 14);
     const big = wide ? Math.min(340, W * .26) : Math.min(248, W * .60), tall = big * BOX.h / BOX.w, hw = 55;
     cam = { ...cam, ...see, F: unit * D, cx: W / 2, cy: base,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
@@ -185,8 +185,8 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   }
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
   function aim(): void {
-    const { D, F, cx, cy } = cam, n = 1, r = 24, eye: V3 = [Math.sin(sway) * Math.cos(tilt) * D, Math.sin(tilt) * D, Math.cos(sway) * Math.cos(tilt) * D];
-    const f = V.norm([-eye[0], -eye[1], -eye[2]]), a = V.norm(V.cross(f, [0, 1, 0])), b = V.cross(a, f), c = Math.cos(roll), q = Math.sin(roll), s = [0, 1, 2].map((i) => a[i]! * c + b[i]! * q) as V3, u = V.cross(s, f);
+    const { F, cx, cy } = cam, { D, z } = round ? { D: cam.D, z: 0 } : eyeAt(cam, tilt), n = 1, r = 24, from: V3 = [Math.sin(sway) * Math.cos(tilt) * D, Math.sin(tilt) * D, Math.cos(sway) * Math.cos(tilt) * D], eye: V3 = [from[0], from[1], from[2] + z];
+    const f = V.norm([-from[0], -from[1], -from[2]]), a = V.norm(V.cross(f, [0, 1, 0])), b = V.cross(a, f), c = Math.cos(roll), q = Math.sin(roll), s = [0, 1, 2].map((i) => a[i]! * c + b[i]! * q) as V3, u = V.cross(s, f);
     const view = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -V.dot(s, eye), -V.dot(u, eye), V.dot(f, eye), 1];
     cam = { ...cam, eye, f, s, u, vp: V.mul([2 * F / W, 0, 0, 0, 0, 2 * F / H, 0, 0, 1 - 2 * cx / W, 2 * cy / H - 1, -(r + n) / (r - n), -1, 0, 0, -2 * r * n / (r - n), 0], view) };
   }
@@ -299,7 +299,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const end = round ? -STAND.Z : -cam.deep, q = lift(x, y, 1), dy = q[1] - eye[1], t = dy < -1e-3 ? -eye[1] / dy : 1e9, z = eye[2] + (q[2] - eye[2]) * t;
     if (z > end && t < 1e8) return { x: eye[0] + (q[0] - eye[0]) * t, z, k: 1 };
     // How far off that end is, and where it is seen.
-    const off = Math.cos(tilt) * (eye[2] - end) + Math.sin(tilt) * eye[1], line = cam.cy - (Math.sin(tilt) * -end) / off * F;
+    const off = Math.cos(tilt) * (eye[2] - end) + Math.sin(tilt) * eye[1], line = cam.cy - (Math.sin(tilt) * ((round ? 0 : eyeAt(cam, tilt).z) - end)) / off * F;
     return { x: (x - cx) / F * off, z: end, k: Math.exp(-Math.max(0, line - y) / (H * .35)) };
   }
   /** The hand goes through the water, the ring goes with it, and each of them is carried by what comes to it; as they go, they stir it too. */

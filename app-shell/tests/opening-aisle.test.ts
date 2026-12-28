@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { V, type Mesh, type Studio } from '../web/src/opening/draw.js';
 import { OBJETS } from '../web/src/opening/objets.js';
-import { END, frame, high, LOW, SIX, spot, type Frame, type Spot } from '../web/src/opening/aisle.js';
+import { END, eyeAt, feet, frame, high, LOW, SIX, spot, type Frame, type Spot } from '../web/src/opening/aisle.js';
 import { NX, Water } from '../web/src/opening/water.js';
 
 /** Each screen: how wide, how much room there is over the words, and whether it is a wide one. */
 const SCREENS = { 'a small phone': [320, 180, false], 'a phone': [390, 480, false], 'a large phone': [440, 590, false], 'a Duo, shut': [466, 330, false], 'a Duo stood up': [669, 570, false], 'a Duo, open': [951, 340, true], 'a laptop': [1280, 380, true], 'a desk': [1440, 560, true], 'a wide desk': [2560, 1000, true] } as const;
 /** A point of the room, on the screen: from the feet of the front one, in points to the right and up. */
-const seen = (f: Frame, t: number, [x, y, z]: readonly [number, number, number]): [number, number] => { const k = f.unit * f.D / (f.D - z * Math.cos(t) - y * Math.sin(t)); return [x * k, (y * Math.cos(t) - z * Math.sin(t)) * k]; };
+const seen = (f: Frame, t: number, [x, y, z]: readonly [number, number, number]): [number, number] => { const e = eyeAt(f, t), k = f.unit * f.D / (e.D - (z - e.z) * Math.cos(t) - y * Math.sin(t)); return [x * k, (y * Math.cos(t) - (z - e.z) * Math.sin(t)) * k]; };
+/** The same with the eye so far to one side: it is never quite still. */
+const aside = ([x, y, z]: [number, number, number], s: number): [number, number, number] => [x * Math.cos(s) - z * Math.sin(s), y, x * Math.sin(s) + z * Math.cos(s)], DRIFT = .022;
 const studio = { mesh: (m: Mesh) => ({ ...m }), pour: (o: Mesh, m: Mesh) => { Object.assign(o, m); } } as unknown as Studio;
 /** All points of each of them, at work, a fan so far open, standing at the middle of the floor. */
 const shapes = (['fan', 'sphere', 'lamp', 'jar', 'parasol', 'clock'] as const).map((kind) => {
@@ -50,6 +52,20 @@ describe('the two rows of the sign-in, and the eye that goes along them (opening
       const f = frame(W, room, wide), over = room + 28, top = high(f, over);
       expect(top - LOW, `on ${name}`).toBeGreaterThan(.35);
       for (const s of shapes) { const p = spot(SIX / 2, f); expect(Math.max(...s.at(p).map(([x, y, z]) => seen(f, top, [p.x + x * p.k, y * p.k, p.z + z * p.k])[1])), `${s.kind} on ${name}`).toBeLessThan(over + 12); }
+    }
+  });
+
+  it('cuts none of the near ones by the edge, nor lets the front one down into the words, however high the eye goes and wherever it drifts', { timeout: 60000 }, () => {
+    for (const [name, [W, room, wide]] of Object.entries(SCREENS)) {
+      const f = frame(W, room, wide), top = high(f, room + 28);
+      for (const t of [LOW, f.tilt, (f.tilt + top) / 2, top]) for (const s of shapes) for (const d of [-1, 0, 1]) {
+        const p = spot(d, f), P = s.at(p);
+        for (const drift of [-DRIFT, DRIFT]) {
+          const on = P.map(([x, y, z]) => seen(f, t, aside([p.x + x * p.k, y * p.k, p.z + z * p.k], drift))), out = Math.max(...on.map((q) => Math.abs(q[0]))), low = Math.min(...on.map((q) => q[1]));
+          expect(out, `${s.kind}, ${d} from the front, seen from ${t.toFixed(2)} on ${name}`).toBeLessThan(W / 2 - 8);
+          expect(low, `the feet of ${s.kind}, ${d} from the front, seen from ${t.toFixed(2)} on ${name}`).toBeGreaterThan(-feet(f) - 2);
+        }
+      }
     }
   });
 

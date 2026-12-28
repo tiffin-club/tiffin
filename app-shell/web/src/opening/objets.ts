@@ -636,6 +636,7 @@ export const OBJETS = {
     };
     return made({
       foot: 0.075,
+      size: 0.92,
       h: 1.2,
       face: 0.15,
       lean: 0.2,
