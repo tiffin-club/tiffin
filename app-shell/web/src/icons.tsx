@@ -109,7 +109,7 @@ export const Pin = ({ on }: { on?: boolean }): JSX.Element => <svg width="16" he
 export const Followers = (): JSX.Element => <I size={14}><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5M15.5 6.5a3 3 0 0 1 0 5.6M17.5 14.8c1.5.6 2.5 2 3 4.2" /></I>;
 export const Eye = (): JSX.Element => <I size={14}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></I>;
 export const Hide = (): JSX.Element => <I><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" /></I>;
-export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
+export const Flag = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
 /** A topic's mark: its shapes from marks.ts, in the same set. */
 export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} dangerouslySetInnerHTML={{ __html: TOPIC_MARKS[topic] }} />;
@@ -125,3 +125,10 @@ export const Wide = (): JSX.Element => <I><rect x="4" y="7" width="16" height="1
 export const Grid = (): JSX.Element => <I><rect x="4.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="4.5" y="13.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="13.5" width="6" height="6" rx="1.5" /></I>;
 
 export const Lock = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
+/* The work screen on a wide screen (Beside.tsx). */
+export const Nodes = (): JSX.Element => <I><circle cx="6" cy="7" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.5 7h7M7.3 9.2l3.5 6.6M16.7 9.2l-3.5 6.6" /></I>;
+export const Chev = (): JSX.Element => <I size={16}><path d="M6 9.5l6 6 6-6" /></I>;
+export const Many = (): JSX.Element => <I size={18}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.3-3.2 2.5-5 5.5-5s5.2 1.8 5.5 5M15.5 5.7a3 3 0 0 1 0 5.5M17.2 14.3c2 .7 3.1 2.3 3.3 4.7" /></I>;
+export const One = (): JSX.Element => <I size={18}><rect x="6" y="11" width="12" height="8.5" rx="2" /><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" /></I>;
+export const Bin = (): JSX.Element => <I size={22}><path d="M5 7h14M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 11.3a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7" /></I>;
+export const Bookmark = ({ on }: { on?: boolean }): JSX.Element => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;

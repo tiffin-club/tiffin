@@ -101,8 +101,12 @@ async function run(W, H, look) {
 
   // A tap opens the reel on that work, over the whole screen, with nothing of the app's over it but the way out.
   await tap(mid.x, mid.y); await sleep(900);
-  if (!(await app.locator('.view').count())) fail(`a tap on ${mid.id} does not open its own screen`);
-  await app.locator('.view-play').click(); await sleep(900); await playsIn('opened by Play');
+  if (!(await app.locator('.view, .beside').count())) fail(`a tap on ${mid.id} does not open its own screen`);
+  if (await app.locator('.beside').count()) { // Lying down, the work plays beside its words: they meet at one line, and the words end above the buttons at the foot.
+    const b = await app.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); return { work: r('.reel'), words: r('.beside-words'), acts: r('.beside-acts'), play: r('.beside-play') }; });
+    if (Math.abs(b.work.right + 8 - b.acts.left) > 1 || b.words.bottom > b.acts.top + 1 || Math.abs(b.play.top - b.acts.top) > 1) fail(`the work and its words do not stand side by side: ${JSON.stringify(b)}`);
+  }
+  await app.locator('.view-play, .beside-play').click(); await sleep(900); await playsIn('opened by Play');
   const opened = await reel();
   if (!opened || opened.id !== mid.id || opened.box !== whole() || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
   await shot('3-reel');
@@ -144,8 +148,8 @@ async function run(W, H, look) {
   if (!out || out.focus || out.id !== second?.id || !kept) fail(`out of Focus the reel stands on ${JSON.stringify(out)}${kept ? '' : ', with another frame'}`);
   // Entered from a work's screen, Back leads there first, on the work the reel stood on; its Back leads to the grid.
   await app.locator('.focus-exit').click(); await sleep(900);
-  if (!(await app.locator('.view').count())) fail('out of a reel entered by Play, Back does not return to the work\'s screen');
-  await app.locator('.view-back').click(); await sleep(900); await live('back in the grid');
+  if (!(await app.locator('.view, .beside').count())) fail('out of a reel entered by Play, Back does not return to the work\'s screen');
+  await app.locator('.view-back, .beside-back').click(); await sleep(900); await live('back in the grid');
   const back = await plays(), there = await app.evaluate((id) => [...document.querySelectorAll('.work .card')].filter((c) => c.dataset.page === id).some((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), second?.id);
   if (await reel() || !there || await app.locator('.rail').count()) fail(`out of the reel the grid does not have ${second?.id} in sight`);
   await clear('back from the reel'); await shot('7-back');
@@ -170,7 +174,7 @@ async function run(W, H, look) {
   await app.locator('.index-find input').fill('zzz-no-such-work'); if (await app.locator('.index-grid li').count()) fail('Find did not narrow the index');
   await app.locator('.index-find input').fill('');
   await app.locator('.index-pic').first().click(); await sleep(1200);
-  await app.locator('.view-back').click(); await sleep(700);
+  await app.locator('.view-back, .beside-back').click(); await sleep(700);
   if (!(await app.locator('.index:not([data-hidden])').count())) fail('Back from a work opened in the index did not return to the index');
   await app.locator('.index-back').click(); await sleep(500);
   if (await app.locator('.index').count()) fail('Back did not close the index');

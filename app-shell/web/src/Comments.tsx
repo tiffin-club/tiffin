@@ -26,7 +26,7 @@ export const drafting = (): boolean => drafts.size > 0;
 const RESTS = 250, AGAIN = 20_000;
 
 /** A sheet over the page; or `docked`, a column beside the stage that stays while the works turn, its field at the head as on a computer. */
-export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false }: { docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
+export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false }: { /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -148,12 +148,12 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   </>;
   return <>
     {!docked && <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />}
-    <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined}>
+    <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined} data-bare={bare ? '' : undefined}>
       {!docked && <i className="sheet-grip" aria-hidden="true" />}
-      <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
-        <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>
-      {docked && <p className="c-of">{page.title}</p>}
-      {docked && compose}
+      {!bare && <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
+        <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>}
+      {docked && !bare && <p className="c-of">{page.title}</p>}
+      {docked && !bare && compose}
       {/* An order to choose only where there are two to put in order. */}
       {items.length > 1 && <div className="c-chips"><button className="tap" type="button" aria-pressed={sort === 'top'} onClick={() => setSort('top')}>Top</button><button className="tap" type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button></div>}
       <div ref={list} className="c-list" aria-busy={thread === null}>
@@ -163,7 +163,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
           {open[c.id] && c.replies.map((r) => row(r, c, true))}
         </div>)}
       </div>
-      {!docked && compose}
+      {(!docked || bare) && compose}
     </section>
   </>;
 }
