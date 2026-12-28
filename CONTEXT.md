@@ -125,7 +125,7 @@ _Avoid_: inbox, saved items
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
 Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
 as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
-Its title and its one line follow too. The first time a tongue is used the browser fetches it, after the person's first tap, and never over cellular data or with Data Saver on.
+Its title and its one line follow too. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
 Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
 Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.

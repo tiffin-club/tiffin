@@ -20,7 +20,7 @@ const maker = (): Maker | undefined => (globalThis as { Translator?: Maker }).Tr
 const MOST_LINES = 1500, MOST_LETTERS = 40_000, LONGEST = 1200;
 
 /*
- * A tongue the browser does not have yet it fetches, once for every site, and only in a tap: the first the person makes here
+ * A tongue the browser does not have yet it fetches, and only in a tap, one for each pair of tongues on each site: the first the person makes here
  * or in the work, or one just made. What the tap was for goes first (a share, a file, a sign-in), as the browser lets one tap do one such thing.
  */
 const AFTER_TAP = 1500;
@@ -198,7 +198,7 @@ export function hearsLines(): void {
   });
   for (const k of ['pointerup', 'keydown']) addEventListener(k, tapped, { capture: true, passive: true });
 }
-/** Whether a work has played in this device's tongue here, and has an original to go back to. */
+/** Whether a work has played in this device's tongue here or is named in it, and has an original to go back to. */
 export const turnedHere = (id: string): boolean => turned.has(id) && !asWritten();
 
 /*
@@ -212,7 +212,7 @@ const nameKey = (p: Named, to: Tongue): string => [to, p.id, p.title, p.subtitle
 let names: Map<string, Name> | null = null;
 const namesKept = (): Map<string, Name> => { if (!names) { try { names = new Map(Object.entries(JSON.parse(localStorage.getItem(NAMES) ?? '{}') as Record<string, Name>)); } catch { names = new Map(); } } return names; };
 const unnamed = new Map<string, Named>(), hears = new Set<(read: Named[]) => void>();
-const withName = <P extends Named>(p: P, n: Name): P => ({ ...p, ...n, ...(n.title ? { written: p.title } : {}) });
+const withName = <P extends Named>(p: P, n: Name): P => { turned.add(p.id); return { ...p, ...n, ...(n.title ? { written: p.title } : {}) }; };
 /** Called with works as they are named now. */
 export const onNames = (f: (read: Named[]) => void): (() => void) => { hears.add(f); return () => { hears.delete(f); }; };
 /** Works just read, each named as it is known in this device's tongue; the others are told as they come (onNames). */
