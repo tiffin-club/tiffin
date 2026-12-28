@@ -439,6 +439,29 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app:not([data-back]):has(.focus-hand[aria-pressed='true']) .place { opacity: 0; pointer-events: none; transition: none; }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
 @keyframes name-away { to { opacity: 0; visibility: hidden; } }
+/* On its side (useLie.ts): the frame as wide as the screen is high, a quarter turn; the buttons keep their corners and turn where they stand. */
+.app[data-lie] :is(.reel .card-live, .player-stage iframe) { inset: auto; left: calc((var(--sw) - var(--sh)) / 2); top: calc((var(--sh) - var(--sw)) / 2); width: var(--sh); height: var(--sw); rotate: 90deg; }
+.app[data-lie='-1'] :is(.reel .card-live, .player-stage iframe) { rotate: -90deg; }
+.app[data-lie] :is(.held i, .focus-say i > *, .pause button i) { rotate: 90deg; }
+.app[data-lie='-1'] :is(.held i, .focus-say i > *, .pause button i) { rotate: -90deg; }
+.app[data-lie] .reel-name { left: 20px; right: auto; bottom: calc(var(--sh) - 76px - var(--safe-top)); width: calc(var(--sh) - 176px - var(--safe-top)); transform-origin: 0 100%; rotate: 90deg; }
+.app[data-lie='-1'] .reel-name { left: calc(var(--sw) - 20px); bottom: calc(76px + var(--safe-bottom)); rotate: -90deg; }
+.app[data-lie] .reel-name::before { left: -96px; right: -96px; bottom: -20px; height: 200px; }
+.app[data-lie] .edge { display: none; }
+/* While the hand turns it, or goes in, what stands over the work makes room. */
+.app[data-lean] :is(.held, .focus-say, .reel-name, .phone-lit), .app[data-lean] .view > * { opacity: 0 !important; transition-duration: 160ms; }
+.app[data-press] :is(.held:not(.focus-hand), .focus-say, .reel-name, .phone-lit) { opacity: 0 !important; transition-duration: 240ms; }
+.app[data-press='may'] .focus-hand { z-index: 61; }
+.app[data-press='may'] .focus-hand i { background: #fff; color: #161614; }
+/* In the work's hands only the way out of them is there. */
+.app[data-reel][data-focus]:not([data-back]) :is(.focus-exit, .focus-more, .focus-pause, .focus-say, .focus-turn) { opacity: 0; visibility: hidden; pointer-events: none; }
+.app:is([data-reel], [data-view]) :is(.held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
+/* A like, where the finger was. */
+.like-here { position: absolute; z-index: 12; width: 72px; height: 72px; margin: -36px; color: #fff; pointer-events: none; animation: like-here 800ms var(--ease) both; filter: drop-shadow(0 2px 12px rgb(0 0 0 / .3)); }
+.app[data-lie='1'] .like-here { rotate: 90deg; }
+.app[data-lie='-1'] .like-here { rotate: -90deg; }
+@keyframes like-here { 0% { opacity: 0; transform: scale(.8); } 20%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { @keyframes like-here { 0%, 100% { opacity: 0; } 20%, 65% { opacity: 1; } } }
 .reel-name em { font-style: normal; font-variant-numeric: tabular-nums; }
 /* That it was paid for stays when its name goes. */
 .reel-name[data-paid] { visibility: visible; animation: none; }

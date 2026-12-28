@@ -5,7 +5,7 @@ import { Passing } from './Passing.js';
 import { groundUnder, isShot } from './ready.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
-import { ARMED, depthOf, GIVE_AT, liftUnheard, pressOf, type Step } from './shield.js';
+import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf, type Step } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
@@ -13,6 +13,7 @@ import { pressedOn } from './inplace.js';
 import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
 import type { Turning } from './turning.js';
+import type { Lie } from './gestures.js';
 
 /** The press's depth (--p), on the work's slot: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
 const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
@@ -25,7 +26,7 @@ const OUT_MS = 380;
  * swipe down (Leaves.tsx), each playing as it comes. A quick tap brings the work's rail and its place (App.tsx); a slow press,
  * let go, breaks through the membrane into Focus, where the page is touched (shield.ts). The way out leads to the grid.
  */
-export function Reel({ magazines, start, from, turn, quiet, picked, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box }: {
+export function Reel({ magazines, start, from, turn, quiet, picked, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box, lie = 0, onFace }: { onFace?: (id: string, back: boolean) => void; /** The works lie on their side. */ lie?: Lie;
   /** The Lounge's works, in the grid's order and without an end. */ magazines: Magazine<PageInfo>[];
   /** The key of the work it opens on. */ start: string;
   /** The way out of the card it was chosen by, to the whole screen (shield.ts growOf). */ from?: Step[] | null;
@@ -69,10 +70,12 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
     if (to >= 0) hand.current?.to(magazines[to]!.key);
   }, [playing]);
   // The press under way: one at a time. Its depth is written straight onto the slot (--p), every frame, so nothing waits on React.
+  /** On the way in the name and the buttons make room, and the hand lights up when it is time (styles.css). */
+  const told = (is: 'goes' | 'may' | null): void => { const a = box.current?.closest('.app'); if (is) a?.setAttribute('data-press', is); else a?.removeAttribute('data-press'); };
   const press = useRef<{ el: HTMLElement; pid: number; id: string; t0: number; x: number; y: number; moved: number; frame: number; skin: Hold } | null>(null);
   const end = (keep = false): void => {
     const q = press.current; if (!q) return;
-    cancelAnimationFrame(q.frame); press.current = null;
+    cancelAnimationFrame(q.frame); press.current = null; told(null);
     if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0); }
   };
   useEffect(() => () => end(), []);
@@ -94,11 +97,12 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
       const ms = now - t0;
       const p = depthOf(ms);
       depthOn(el, p); skin.depth(p);
+      if (ms >= AWAY_AT && ms < AWAY_AT + 100) told('goes');
       if (!gave && ms >= GIVE_AT) { gave = true; feel('give'); }
       if (pressOf(ms, q.moved, false) === 'focus') {
         // Armed: the work sinks one step more and ticks, and waits. Nothing opens under a finger still down; one that moves now
         // was turning all along (owner 12-23: a swipe after a rest went into Focus).
-        el.setAttribute('data-armed', ''); depthOn(el, ARMED); feel('give');
+        el.setAttribute('data-armed', ''); depthOn(el, ARMED); told('may'); feel('give');
         return;
       }
       q.frame = requestAnimationFrame(tick);
@@ -146,12 +150,12 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
-      <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} />
+      <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} />
       <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
     </div></>;
   };
   return <div className="reel" ref={box} role="region" aria-label="Lounge, one work at a time">
-    <Leaves turn={turn} way="down" axisOnly start={Math.max(0, magazines.findIndex((m) => m.key === start))} covered={quiet} hand={hand} onMove={onMove} onAt={(key) => { at.current = key; onAt(key); }}
+    <Leaves turn={turn} way="down" axisOnly lie={lie} start={Math.max(0, magazines.findIndex((m) => m.key === start))} covered={quiet} hand={hand} onMove={onMove} onAt={(key) => { at.current = key; onAt(key); }}
       leaves={magazines.map((m) => ({ id: m.key, look: cardLook(workOf(m)), node: card(m) }))} />
   </div>;
 }

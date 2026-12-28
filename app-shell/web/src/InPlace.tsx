@@ -3,7 +3,8 @@ import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
 import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
-import { deviceInsets } from './stage.js';
+import { deviceInsets, lieNow } from './stage.js';
+import { laidEdges } from './gestures.js';
 
 const WIDE = '(min-width: 720px)';
 const onWide = (f: () => void): (() => void) => { const m = matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
@@ -21,7 +22,7 @@ export function useNear(): [number, (card: unknown, at: { staged: number; stands
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace }: { /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -74,6 +75,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
       if (m.tiffin === 'ready') { setDrawn(true); if (tongueAsked() !== hl.current) turnIn(frame.current); }
       else if (m.tiffin === 'tongue' && (m as { anew?: unknown }).anew === true) { anew.current = true; draw((n) => n + 1); }
       else if (m.tiffin === 'settled') setStood(true);
+      else if (m.tiffin === 'face') onFace?.(p.id, (m as { back?: unknown }).back === true);
       else if (m.tiffin === 'tone' && typeof m.c === 'string') setTop(m.c);
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
@@ -86,10 +88,10 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...deviceInsets() }, '*'); };
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...laidEdges(deviceInsets(), lieNow(f)) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
-    if (f.parentElement) ro?.observe(f.parentElement);
+    if (f.parentElement) ro?.observe(f.parentElement); ro?.observe(f);
     return () => ro?.disconnect();
   }, [staged, shown, mine, quiet]);
   if (!run) return null;
