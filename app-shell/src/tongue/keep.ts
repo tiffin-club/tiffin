@@ -11,8 +11,9 @@ import { calls, ENGINE, NoAnswer, translate, unread, type Answer, type EngineEnv
 import { isTongue, needs, speechOf, type Speech, type Tongue } from './which.js';
 
 /*
- * The translations of a work (CONTEXT.md Translation). They are made only where TRANSLATES is on; everywhere else a work goes
- * out as it was written, for its viewer's own browser to translate, and what was made before is still given.
+ * The translations of a work (CONTEXT.md Translation). Its maker's own agent sends them (sent.ts), and they are given here to
+ * whoever reads that tongue. tiffin makes some itself only where TRANSLATES is on; a work with none goes out as it was
+ * written, for its viewer's own browser to translate, and what was made before is still given.
  *
  * Where they are made, it is beside the work, once, for everyone who opens it. A work in the Lounge, or opened
  * by its link, is put into a tongue the first time somebody opens it in that one, and into no other; one that is in its
@@ -37,8 +38,8 @@ export const tongueAt = (page: string, to: Tongue): string => `${wordsAt(page)}$
 
 /** What a work says, read once a version. `heard`: it was played too. */
 interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[]; nums: Record<string, string[]> }
-/** One tongue of a work: each string by its key, '' where it stands as it is. */
-export interface Dictionary { engine: string; words: Record<string, string> }
+/** One tongue of a work: each string by its key, '' where it stands as it is. `own`: those of them its maker sent (sent.ts), which no engine puts anew. */
+export interface Dictionary { engine: string; words: Record<string, string>; own?: Record<string, string> }
 /** What the row says there is in a tongue: how many strings, and the work's own name and line. */
 export interface Made { n: number; title?: string; subtitle?: string }
 
@@ -68,8 +69,17 @@ type MadeBy = Partial<Record<Tongue, Made>>;
 /** The day's translations are all asked for: the page waits for the next one. */
 class DaySpent extends Error {}
 
+/** What a page says in its files, read once a version; null where it has none. */
+export async function filesWords(env: WordsEnv, page: Pick<Page, 'id' | 'title' | 'subtitle' | 'version'>): Promise<Gathered | null> {
+  const r2 = env.R2!, kept = await jsonOf<Gathered>(r2, gatheredAt(page.id));
+  if (kept?.version === page.version && kept.engine === ENGINE) return kept;
+  const g = (await read(env, page))?.g ?? null;
+  if (g) await r2.put(gatheredAt(page.id), JSON.stringify(g), { httpMetadata: { contentType: 'application/json' } });
+  return g;
+}
+
 /** Reads what a page says in its files, and `play`s it for what only that shows: null where no box could. */
-async function read(env: WordsEnv, page: Page): Promise<{ g: Gathered; play: () => Promise<Gathered | null> } | null> {
+async function read(env: WordsEnv, page: Pick<Page, 'id' | 'title' | 'subtitle' | 'version'>): Promise<{ g: Gathered; play: () => Promise<Gathered | null> } | null> {
   const r2 = env.R2!, [html, data, files] = await Promise.all([r2.get(`pages/${page.id}/index.html`).then((o) => o?.text()), jsonOf<unknown>(r2, `pages/${page.id}/data.json`), filesOf(r2, page.id)]);
   if (!html) return null;
   const text: { name: string; text: string }[] = [];
@@ -111,10 +121,10 @@ function ofItsName(s: string, title: string, put: string): boolean {
 /** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
 async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
   const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
-  const words: Record<string, string> = {}, was = had?.engine === ENGINE ? had.words : {};
+  const words: Record<string, string> = {}, was = { ...(had?.engine === ENGINE ? had.words : {}), ...had?.own };
   for (const k of need) if (was[k] !== undefined) words[k] = was[k];
   // Until the work is played, what only playing it told before is kept too: it is most likely still said.
-  const put = () => r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words: g.heard ? words : { ...was, ...words } } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
+  const put = () => r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words: { ...(g.heard ? had?.own : was), ...words }, ...(had?.own ? { own: had.own } : {}) } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const [i, ask] of asks.entries()) try {
@@ -209,8 +219,8 @@ export const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen
 /**
  * What a play is given of a page's translation; null where there is nothing to give, and the page plays as it was sent.
  * One that is not made yet, or is of an earlier version, is asked for where they are made, and what there is of it is given.
- * Where none are made, a page changed since plays as it was sent: the few lines that still match would stay mixed with the
- * rest, and a viewer's own browser translates a page in one tongue best. `here`: theirs does it (web/src/translator.ts),
+ * Where none are made, a page changed since plays as it was sent unless most of its lines still have words (sent.ts follow): a few
+ * that match would stay mixed with the rest, and a viewer's own browser translates a page in one tongue best. `here`: theirs does it (web/src/translator.ts),
  * and a page with no translation kept is given the script that tells its lines.
  */
 export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now(), here = false): Promise<Given | null> {
