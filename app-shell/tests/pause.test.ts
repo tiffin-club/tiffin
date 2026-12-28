@@ -17,7 +17,7 @@ function page() {
   let t = 1000, n = 0;
   let frames: [number, (t: number) => void][] = [];
   const timers = new Map<number, () => void>(), on: Record<string, ((e: unknown) => void)[]> = {}, heard: string[] = [], attrs = new Set<string>();
-  const parent = {}, audio = { state: 'running', suspend() { this.state = 'suspended'; }, resume() { this.state = 'running'; return Promise.resolve(); } };
+  const parent = {}, audio = { state: 'running', addEventListener() {}, suspend() { this.state = 'suspended'; return Promise.resolve(); }, resume() { this.state = 'running'; return Promise.resolve(); } };
   const film = { paused: false, pause() { this.paused = true; }, play() { this.paused = false; return Promise.resolve(); } };
   const song = { paused: true, pause() { this.paused = true; }, play() { this.paused = false; return Promise.resolve(); } };
   const win: Record<string, unknown> = {
@@ -27,7 +27,7 @@ function page() {
     AudioContext: function () { return audio; }, HTMLMediaElement: { prototype: { play() { return Promise.resolve(); } } },
     KeyboardEvent: function (type: string, o: { key: string }) { return { type, ...o }; },
     addEventListener: (k: string, f: (e: unknown) => void) => { (on[k] ??= []).push(f); },
-    document: { documentElement: { setAttribute: (k: string) => attrs.add(k), removeAttribute: (k: string) => attrs.delete(k) }, querySelectorAll: () => [film, song], getAnimations: () => [], activeElement: { dispatchEvent: (e: { type: string; key: string }) => heard.push(`${e.type} ${e.key}`) } },
+    document: { addEventListener() {}, documentElement: { setAttribute: (k: string) => attrs.add(k), removeAttribute: (k: string) => attrs.delete(k) }, querySelectorAll: () => [film, song], getAnimations: () => [], activeElement: { dispatchEvent: (e: { type: string; key: string }) => heard.push(`${e.type} ${e.key}`) } },
   };
   win.window = win;
   runInNewContext(code, win);

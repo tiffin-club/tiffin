@@ -21,7 +21,7 @@ export async function two(port) {
   const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
   const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
   // PW_CHROME names a Chromium binary where the cached one does not match the installed Playwright (a sandbox, a CI image).
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) }), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
+  const browser = await chromium.launch({ args: [...(process.env.ONE_THREAD ? ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process,IsolateSandboxedIframes'] : []), '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) }), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
   try {
   await up();
   const person = async (name, o) => {

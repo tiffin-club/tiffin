@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
 import { deviceInsets, lieNow } from './stage.js';
@@ -52,7 +52,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const [warm, setWarm] = useState(false);
   useEffect(() => { if (!run) { setDrawn(false); setStood(false); setShown(false); setWarm(false); } else if (stood && run === 'live') setShown(true); }, [run, stood]);
   useEffect(() => { if (!run || !stood || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, stood, warm, quiet]);
-  const stands = run === 'held' && (quiet || shown || warm);
+  const rests = useSyncExternalStore(onTake, restNow), stands = run === 'held' ? quiet || shown || warm : run === 'live' && rests;
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
   // The tongue it is asked for in. One that plays in it is turned where it stands, and is loaded anew only as it asks for it; of
@@ -64,9 +64,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
+  // Off the stage it makes no sound from the start, and stands once it has drawn (the bridge's 'away' and 'pause').
+  const hold = (f: HTMLIFrameElement | null): void => { for (const m of [{ tiffin: 'away', on: run !== 'live' }, { tiffin: 'pause', on: stands }]) f?.contentWindow?.postMessage(m, '*'); };
   // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
   // quiets this card, and a pause sent after that would hold the page Focus just set playing.
-  useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }, [run, mine, stands]);
+  useEffect(() => { if (takenFrame() !== frame.current) hold(frame.current); }, [run, mine, stands]);
   useEffect(() => {
     if (!run) return;
     const on = (e: MessageEvent): void => {
@@ -100,6 +102,6 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   const s = slides && p.slides, src = playSrc(p.id, p.key, s ? undefined : box, versionOf(p), undefined, hl.current);
   const page = (at: string): JSX.Element => <iframe key={version} ref={frame} className="card-live" src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) hold(e.currentTarget); }} />;
   return s ? <Deck p={p} s={s} staged={staged} quiet={quiet && !mine} frame={frame} src={src} lit={stood} taken={mine}>{page}</Deck> : page(src);
 }

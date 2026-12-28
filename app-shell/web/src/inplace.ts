@@ -119,6 +119,17 @@ export const isComing = (): boolean => coming;
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
 /**
+ * On the way out of a work it stands first, so the way out is the screen's alone however much the work draws (owner 12-28): from the
+ * press on Back until RESTS_MS after it is let go. The work that is left stands on; one come back to its card goes on.
+ */
+export const RESTS_MS = 480;
+let rests = false, wakes: ReturnType<typeof setTimeout> | undefined;
+const setRests = (on: boolean): void => { if (rests !== on) { rests = on; for (const f of heard) f(); } };
+export const restNow = (): boolean => rests;
+export const restWork = (): void => { clearTimeout(wakes); setRests(true); };
+export const wakeWork = (): void => { clearTimeout(wakes); wakes = setTimeout(() => setRests(false), RESTS_MS); };
+
+/**
  * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
  * a signed-in holder of the link does on it is kept as its owner's is (load, action, seen and asks ask playsFor / canSee,
  * src/page/link.ts; asks keeps the link's key for who may ask a spin-off of it, src/ask/asks.ts).
