@@ -114,6 +114,9 @@ describe('a tiffin moves', () => {
     expect(await of('Tides')).toMatchObject({ latest: 3000, lined: true, count: 1, was: [{ cover: `/api/pages/${one.id}/versions/3/picture` }, { color: '#101010' }, {}] });
     w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state) VALUES ('ak_1', ?, ?, ?, 0, 1, 'Snow', 9000, 'waiting')").run(who, one.id, one.id);
     expect((await of('Tides')).latest).toBe(9000); w.raw.prepare("UPDATE asks SET state = 'stopped'").run(); expect((await of('Tides')).latest).toBe(3000);
+    // The words that made the version now standing go with it; those of an earlier one do not.
+    w.raw.prepare("UPDATE asks SET state = 'done', made_id = page_id, made_version = 2, ended_at = 1").run(); expect((await of('Tides')).words).toBeUndefined();
+    w.raw.prepare('UPDATE asks SET made_version = 4').run(); expect(await of('Tides')).toMatchObject({ words: 'Snow', has: expect.any(Array) });
   });
 });
 

@@ -1,5 +1,5 @@
 import { personOf } from '../account/auth.js';
-import { fillFeats } from './feat.js';
+import { fillFeats, fillKinds } from './feat.js';
 import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
 import type { By } from '../store/curator.js';
 import { followedOf, followOf, makerOf } from './maker.js';
@@ -87,6 +87,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   }
   if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
     const p = await personOf(request, env.DB);
+    if (p) await fillKinds({ ...env, DB: env.DB }, p.id, placeOf(env)).catch(() => undefined);
     return json({ tiffins: p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [] });
   }
   if (path === '/api/feed' && request.method === 'GET') {

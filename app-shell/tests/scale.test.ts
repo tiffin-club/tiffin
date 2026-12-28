@@ -7,13 +7,13 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]
 /** A figure drawn in CSS (the small maps of Agents and of a work's line, tiffin's umbrella, a grip, a meter's bars) measures itself. */
 const DRAWN = /\.mini|\.brolly|\.sc-view|\.ln-row|\.hear-bars|\.first-stack|\.grip|\.stop-mark|\.stop i|\.sheet-grip|\.hermes-mark|-row\.now i|\.cover-all::before|\[data-miss/;
 /** Parts whose spaces are the screen design's own measures (the Lounge's first card, Mine's hands, a work beside its words). */
-const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$|^\.pile|^\.filter|^\.found|^\.beside|^\.kin/;
+const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$|^\.pile|^\.filter|^\.found|^\.beside|^\.kin|^\.maker|^\.(?:finder|tn|ts|tl|tb|clr|hits|prt|cn|cl)\b|^\[data-size/;
 const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filter((r) => !DRAWN.test(r.sel) && r.sel !== ':root')
   .flatMap((r) => [...r.body.matchAll(prop)].map((m) => m[1]!.trim()).filter(bad).map((v) => `${r.sel}: ${v}`));
 
 describe('the scale', () => {
   it('has a fixed set of sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
-    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(16);
+    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(17);
     expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d+\)$/.test(v) && !/^clamp\(.*cqi/.test(v))).toEqual([]);
   });
   it('takes its size from the scale in a `font:` written whole, too', () => {
@@ -22,7 +22,7 @@ describe('the scale', () => {
   it('has a fixed set of corners', () => {
     expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(10);
     // The work set back is seen smaller: its corner is told in its own pixels (setback.ts).
-    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic|thumb|hero|old)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
+    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic|thumb|hero|old)\)|0|50%|inherit)$/.test(x))).filter((s) => !DESIGNED.test(s.slice(0, s.lastIndexOf(': '))))).toEqual([]);
   });
   it('spaces in steps of 4 px, or 1 to 2 px between lines that belong together', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });

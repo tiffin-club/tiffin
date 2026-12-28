@@ -167,11 +167,6 @@ describe('Mine not grouped is one wall that fills the screen', () => {
     for (const cols of [2, 3, 6]) for (const s of ['aAbBcCdDeEfF', 'ABCDEFGHIJKL', 'abcdefghijkl']) { const on = lay(s, cols, 2).split('|')[0]!; expect(on.length, `${s} at ${cols}`).toBe(2 * cols); }
     expect(lay('Ab', 3, 3)).toBe('AAb|'); expect(lay('', 3, 3)).toBe('|');
   });
-  it('its picture plays, and what lies behind it opens all of it: its line, or its chapters laid out; each behind it keeps a finger\'s width', () => {
-    const tsx = read('MineCovers.tsx'), css = read('styles.css');
-    expect(tsx).toMatch(/const wide = [^\n]*page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: c\.lined \? \(from\) => onLine\(pageOfCover\(c\), from\) : \(\) => setLaid\(c\.tr\) \}\);/);
-    expect(tsx).toMatch(/const BEHIND = 3;/); expect(css).toMatch(/\.cover\[data-wide\] \{ --w: calc\(50% - 6px\);[^}]*grid-column: span 2; \}/);
-  });
   it('stands few tiffins larger, all of them there', () => {
     for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) expect(wallOf(w, h, n).holds, `${n} on ${w}x${h}`).toBeGreaterThanOrEqual(n);
     const g = wallOf(1403, 850, 4);

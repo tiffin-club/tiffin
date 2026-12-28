@@ -1172,7 +1172,7 @@ export function App(): JSX.Element {
   useSetBack(backed || reelBack, saying ? '.saying-foot' : '.place, .vers, .focus-ask', saying ? null : '.rail', `${page?.id} ${saying ? 1 : 0} ${lineUp && lineOn.length ? 1 : 0}`);
   useEffect(() => { if (reeling) return backCloses(() => leaveReelNow.current()); }, [reeling, viewing]);
   useEffect(() => { if (reel === null) { viewed.current = false; setViewing(false); } }, [reel]);
-  outOfReel.current = () => { if (!reeling || focus || profile || railUp || sheet.current) return false; leaveReel(); return true; };
+  outOfReel.current = () => { if (framedFocus) { if (profile || sheet.current) return false; backNow.current(); return true; } if (!reeling || focus || profile || railUp || sheet.current) return false; leaveReel(); return true; };
   /** Beside the work: another version of it stands there from now on; the reel plays the one it is, so an earlier one takes the stage over it. */
   const olderOf = (n: LineNode): void => {
     const was = n.version === null || n.current ? null : n.version;

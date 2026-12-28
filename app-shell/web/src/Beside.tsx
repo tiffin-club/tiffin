@@ -12,26 +12,15 @@ import { markFor } from './agents.js';
 import { Back, Bin, Bookmark, Check, Chev, Flag, GitHub, Going, Heart, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
-import { levelName, modelName } from './modelname.js';
+import { modelsOf } from './models.js';
 import { titleParts } from './titleparts.js';
 
 const num = (n: number): string => (n < 10_000 ? n.toLocaleString('en-US') : n < 1e6 ? `${+(n / 1000).toFixed(1)}K` : `${+(n / 1e6).toFixed(1)}M`);
 const day = (at: number | null): string => (at ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
 const RESTS = 70;
 /** An AI by its mark, on its own colour. */
-const Ai = ({ app, bare }: { app: string; bare?: boolean }): JSX.Element | null => { const d = markFor(app); return d ? <i className="by-ai" data-ai={bare ? undefined : /gpt|codex/i.test(app) ? 'gpt' : app.split(/[\s-]/)[0]!.toLowerCase()} aria-hidden="true">{mark(d)}</i> : null; };
+export const Ai = ({ app, bare }: { app: string; bare?: boolean }): JSX.Element | null => { const d = markFor(app); return d ? <i className="by-ai" data-ai={bare ? undefined : /gpt|codex/i.test(app) ? 'gpt' : app.split(/[\s-]/)[0]!.toLowerCase()} aria-hidden="true">{mark(d)}</i> : null; };
 const Who = ({ name, picture }: { name: string; picture: string }): JSX.Element => (picture ? <img className="who" src={picture} alt="" referrerPolicy="no-referrer" /> : <i className="who" aria-hidden="true" style={{ background: tintOf(name) }}>{name.slice(0, 1).toUpperCase()}</i>);
-
-/** Its models by name, each once, with the levels it thought at. */
-export function modelsOf(by: { models: readonly string[]; thinking?: readonly (string | null)[] } | null | undefined): { app: string; name: string; levels: string[] }[] {
-  const m = new Map<string, { app: string; name: string; levels: string[] }>();
-  by?.models.forEach((said, i) => {
-    const name = modelName(said); if (!name) return;
-    const e = m.get(name) ?? m.set(name, { app: name.split(/[\s-]/)[0]!, name, levels: [] }).get(name)!, l = by.thinking?.[i];
-    if (l && !/^unknown$/i.test(l) && !e.levels.includes(levelName(l))) e.levels.push(levelName(l));
-  });
-  return [...m.values()];
-}
 
 /** The model this version was made with, at the level it thought at, and then every other one that had a part in it. */
 export function madeBy(by: Parameters<typeof modelsOf>[0]): ReturnType<typeof modelsOf> {
