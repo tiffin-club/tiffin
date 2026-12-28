@@ -1,9 +1,8 @@
 import type { CSSProperties, JSX } from 'react';
 import type { Ask } from './asking.js';
-import type { Cover, PageInfo } from './api.js';
+import type { Cover } from './api.js';
 import { faceOf } from './badge.js';
 import { type Card, Picture } from './CoverGrid.js';
-import { pageOfCover } from './mine-open.js';
 import { Lock } from './icons.js';
 
 /** How far each card behind is turned, by how many are in the hand. */
@@ -18,16 +17,16 @@ const behind = (c: Cover): { cover?: string; color: string }[] => (c.lined ? [..
 const onlyYou = (c: Cover): boolean => c.own && !(c.line ?? []).some((p) => p.id === c.id && p.lounge);
 
 /** Mine as a column of hands of cards: the work that changed last, large, then the others two by two (every fifth across). */
-export function Piles({ covers, received, show, all, plays, asks, onPlay, onLine, onMore }: {
+export function Piles({ covers, received, show, all, plays, asks, onPlay, onMore }: {
   covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
   plays: { of: (key: string) => boolean; over: (key: string) => void; out: () => void };
-  asks: readonly Ask[]; onPlay: (c: Cover) => void; onLine: (page: PageInfo, from: DOMRect) => void; onMore: (id: string) => void;
+  asks: readonly Ask[]; onPlay: (c: Cover) => void; onMore: (id: string) => void;
 }): JSX.Element {
   const pile = (c: Cover | null, i: number): JSX.Element => {
     const card = c ? show(c) : received!;
     const back = c ? behind(c) : card.faces.slice(1).map((f) => ({ color: '', look: f.look }));
     const n = back.length + 1, said = c ? asks.find((a) => a.page === c.id || a.as === c.id)?.words : undefined;
-    const open = (from: Element): void => (c?.lined && back.length ? onLine(pageOfCover(c), from.getBoundingClientRect()) : card.go());
+    const open = (from: Element): void => (card.all ? card.all(from.getBoundingClientRect()) : card.go());
     const hero = i === 0;
     return <div className="pile cover" key={card.key} data-hero={hero ? '' : undefined}>
       <button className="pile-hand tap" type="button" data-key={card.key} aria-label={card.label} style={{ '--an': `${lean(n)}deg` } as CSSProperties} onClick={(e) => open(e.currentTarget)}>
@@ -39,7 +38,7 @@ export function Piles({ covers, received, show, all, plays, asks, onPlay, onLine
         <button className="pile-name tap" type="button" tabIndex={-1} onClick={(e) => open(e.currentTarget.closest('.pile')!.querySelector('.pile-hand')!)}>
           <b>{card.name}</b>
           {!hero && c && c.lined && <span>{`${c.line?.length ?? 1} versions${c.pile?.n ? `, ${c.pile.n} spins` : ''}`}</span>}
-          {!hero && (!c || !c.lined) && <span>{card.day}</span>}
+          {!hero && (!c || !c.lined) && <span>{card.count && c && c.count > 1 ? `${card.count} · ${card.day}` : card.day}</span>}
         </button>
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>

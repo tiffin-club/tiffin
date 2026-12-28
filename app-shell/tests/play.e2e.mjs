@@ -287,7 +287,7 @@ try {
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   // It holds two, so a tap lays them out in Mine's place; a chapter plays, and ✕ comes back to them. One chapter left
   // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out.
-  const all2 = cover.locator('.cover-all');
+  const all2 = cover.locator('.pile-hand');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();
   const laid = app.locator('.mgrid-page > .cover');

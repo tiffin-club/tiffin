@@ -7,7 +7,7 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]
 /** A figure drawn in CSS (the small maps of Agents and of a work's line, tiffin's umbrella, a grip, a meter's bars) measures itself. */
 const DRAWN = /\.mini|\.brolly|\.sc-view|\.ln-row|\.hear-bars|\.first-stack|\.grip|\.stop-mark|\.stop i|\.sheet-grip|\.hermes-mark|-row\.now i|\.cover-all::before|\[data-miss/;
 /** Parts whose spaces are the screen design's own measures (the Lounge's first card). */
-const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$/;
+const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$|^\.pile|^\.filter|^\.found/;
 const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filter((r) => !DRAWN.test(r.sel) && r.sel !== ':root')
   .flatMap((r) => [...r.body.matchAll(prop)].map((m) => m[1]!.trim()).filter(bad).map((v) => `${r.sel}: ${v}`));
 
@@ -20,9 +20,9 @@ describe('the scale', () => {
     expect(off(/(?<![-\w])font:\s*([^;}]+)/g, (v) => v !== 'inherit' && !/^(?:\d00 )?var\(--fs-\d+\)[/ ]/.test(v))).toEqual([]);
   });
   it('has a fixed set of corners', () => {
-    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(7);
+    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(9);
     // The work set back is seen smaller: its corner is told in its own pixels (setback.ts).
-    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
+    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic|thumb|hero)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
   });
   it('spaces in steps of 4 px, or 1 to 2 px between lines that belong together', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });

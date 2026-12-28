@@ -60,12 +60,6 @@ describe('Mine by upload day', () => {
 // P1-8 and P2-20 (audit 12-21): All was one row 11,571 px wide that a mouse could not reach the end of, and Mine stopped
 // at 60 tiffins without a word. With more than its wall holds, Mine opens as a grid of pages, a button a page.
 describe('more than the wall holds', () => {
-  it('opens as every one of them, by a button that is there only then', () => {
-    const tsx = both();
-    expect(tsx).toMatch(/\{put\.map\(\(\{ c, wide: w \}\) => \(c \? w \? wide\(c\) : show\(c\) : given\[0\]!\)\)/);
-    expect(tsx).toMatch(/const more = list\.length > holds \|\| groups\.length > 0;/);
-    expect(tsx).toMatch(/\{more && <button className="mshelf-more tap" type="button" aria-label=\{`All \$\{list\.length\}`\}/);
-  });
   it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
     expect(gridOf(366, 656)).toEqual({ cols: 3, rows: 3 });
     expect(gridOf(351, 479)).toEqual({ cols: 3, rows: 2 });

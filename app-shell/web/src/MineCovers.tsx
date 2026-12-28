@@ -1,4 +1,5 @@
 import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Filter } from './Filter.js';
 import { Piles } from './Piles.js';
 import type { Cover, PageInfo, Pile } from './api.js';
 import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
@@ -36,7 +37,7 @@ const COPIED_MS = 2400;
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, empty, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, own, empty, upload }: {
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -57,6 +58,8 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   onLine: (page: PageInfo, from: DOMRect) => void;
   /** The details of one work. */
   onMore: (id: string) => void;
+  /** Their own works with their numbers, for the filter. */
+  own: PageInfo[];
   empty?: ReactNode;
   /** Puts a file of theirs in Mine; none signed out. */
   upload?: ReactNode;
@@ -159,8 +162,9 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
       {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
       {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
       {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
-        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} onPlay={onCover} onLine={onLine} onMore={onMore} />}
+        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} onPlay={onCover} onMore={onMore} />}
     </div> : <>{asked === null && empty}{find}{!over && upload}</>}
+    {!over && here && <Filter pages={own} onOpen={(list, id) => onOpen(list, id, true)} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
     {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
