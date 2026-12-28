@@ -192,8 +192,9 @@
   // its frames, its clock (performance.now and the time a frame is given; Date stays the day's), its timers, what sounds and what
   // moves by CSS. It goes on from the very moment it stood at.
   var RAF = window.requestAnimationFrame.bind(window), CAF = window.cancelAnimationFrame.bind(window), drewOnce = false, gated = [], gid = 0;
-  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0;
-  performance.now = function() { return (still ? stillAt : NOW()) - lost; };
+  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0, drawnFrom = 0;
+  // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
+  performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
     return still || (drewOnce && typeof L === "object" && L.paused && !inside());
   }
@@ -332,7 +333,8 @@
       var q = still ? gated : [];
       // A tenth of a millisecond on: next to nothing moves, and nothing divides by none.
       if (still) { gated = []; stillAt += 0.1; }
-      q.forEach(function(g) { g[1](stillAt - lost); });
+      drawnFrom = NOW();
+      try { q.forEach(function(g) { g[1](stillAt - lost); }); } finally { if (still) stillAt += NOW() - drawnFrom; drawnFrom = 0; }
       dispatchEvent(new CustomEvent("tiffindrew"));
     });
   }

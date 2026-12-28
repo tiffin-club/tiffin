@@ -53,8 +53,8 @@ export const DRAW = `  function mark(d) {
  * It stands with FOOT, whose the rest of what it names is.
  *
  * In a chat a work starts silent (owner 12-28), and one button in the bar gives it its sound: there once the work has something to
- * be heard (src/play/sound.ts says how the page is kept silent, and when it has). Out of sight, or as another work is played, it is
- * silent again. A view that takes this has `bar`, whose first is `.what`, draws `soundButton` after it, and has `others`, the chat's other works.
+ * be heard (src/play/sound.ts says how the page is kept silent, and when it has). Out of sight, with the tab away, or as another work
+ * is played, it is silent again, and waits for that button. A view that takes this has `bar`, whose first is `.what`, draws `soundButton` after it, and has `others`, the chat's other works.
  */
 export const STAGE = `  var loud = false, sounds = false, rang = null, counted = 0;
   function soundMark() { return mark('M4.5 9.5v5H8l4.5 3.8V5.7L8 9.5z' + (loud ? 'M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.6l4.8 4.8M20.8 9.6L16 14.4')); }
@@ -69,6 +69,8 @@ export const STAGE = `  var loud = false, sounds = false, rang = null, counted =
     var b = document.getElementById('sound'); if (b) { b.setAttribute('aria-pressed', String(on)); b.replaceChildren(soundMark()); }
   }
   if (window.IntersectionObserver) new IntersectionObserver(function (l) { if (l[l.length - 1].intersectionRatio < .2) sound(false); }, { threshold: [0, .2] }).observe(stage);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) sound(false); });
+  addEventListener('pagehide', function () { sound(false); });
   function tell(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, '*'); }
   function answer(m, ok, body) { tell({ tiffin: 'answer', n: m.n, ok: ok, body: body }); }
   function tool(name, args) { return ai() && ai().callTool ? Promise.resolve(ai().callTool(name, args)) : call('tools/call', { name: name, arguments: args }); }
@@ -132,7 +134,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null, counted =
   function rest() { clearInterval(timer); timer = 0; }
   /** What the page in the frame asks of the view, but for a key. */
   function asks(m) {
-    if (m.tiffin === 'ready') begin();
+    if (m.tiffin === 'ready') { frame.drew = true; begin(); }
     else if (m.tiffin === 'sounds') { if (!sounds) { sounds = true; var b = bar.querySelector('.what'); if (b) b.after(soundButton()); } }
     else if (m.tiffin === 'play') { game = true; footDraw(); }
     else if (m.tiffin === 'open' && typeof m.url === 'string' && /^https:/.test(m.url)) goOut(m.url).catch(function () {});
