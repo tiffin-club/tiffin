@@ -19,7 +19,7 @@ Lineage. Campsite had two ERDs:
 | Queue `RUNS` (`tiffin-runs`, `tiffin-runs-staging`) | `{ run }`: one run per message; the run's row is the truth |
 | Queue `LOOKS` (`tiffin-looks`, `tiffin-looks-staging`) | `{ look }`: play this kept page now; its `page_checks` row is the truth. `{ go }`: this work's ten minutes are over; its `lounge_auto` row is the truth |
 | Queue `VIEWS` (`tiffin-views`, `tiffin-views-staging`) | `{ view, viewer, via, at }`: one view, written to `page_views` up to a hundred at a time |
-| Queue `WORDS` (`tiffin-words`, `tiffin-words-staging`) | `{ words, to }`: translate this page now, into `to`, the tongue it was opened in, or with none into those its row still waits for; its `page_words` row is the truth |
+| Queue `WORDS` (`tiffin-words`, `tiffin-words-staging`) | `{ words, to }`: translate this page now (nothing is sent unless `TRANSLATES` is on), into `to`, the tongue it was opened in, or with none into those its row still waits for; its `page_words` row is the truth |
 | Cron, a quarter past and to, on Hermes alone | hands each of its own tiffins due for keeping to the queue as a keep run (`src/keep/keeper.ts`), and shoots its own pages' dark and moving covers |
 | Cron, every 30 minutes | wakes the agents of pages due by their schedule, and closes the wakes nobody answered in a day (`src/page/maintainer.ts`); staging's does it for Hermes too |
 

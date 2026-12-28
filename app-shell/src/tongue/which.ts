@@ -60,6 +60,6 @@ export function needs(key: string, to: Tongue, { main, latin }: Speech): boolean
 
 /**
  * How translation plays on tiffin, as one platform fact for what agents are told (/mcp/skill, /llms.txt, get_model_guide):
- * what tiffin does to the page, never a rule for how its code is written (src/play/tongue.client.js, CONTEXT.md Translation).
+ * who does it and what it reaches, never a rule for how a page's code is written (CONTEXT.md Translation).
  */
-export const TRANSLATION_FACT = 'in the Lounge and on a share link a work is shown in its viewer\'s language (ko, en, ja, zh-Hans, zh-Hant, es, fr, de): tiffin replaces its DOM text nodes, its labels and the text a 2D canvas draws; text in pictures, and what is under [translate="no"] or .notranslate, stays as written';
+export const TRANSLATION_FACT = 'tiffin makes no new translation of a work: a viewer\'s own browser may translate its DOM text, where that browser reaches into the frame a work plays in; text in pictures or drawn on a canvas, and what is under [translate="no"] or .notranslate, stays as written';

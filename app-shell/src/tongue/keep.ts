@@ -11,7 +11,10 @@ import { calls, ENGINE, NoAnswer, translate, unread, type Answer, type EngineEnv
 import { isTongue, needs, speechOf, type Speech, type Tongue } from './which.js';
 
 /*
- * The translations of a work (CONTEXT.md Translation): made beside it once, for everyone who opens it. A work in the Lounge, or opened
+ * The translations of a work (CONTEXT.md Translation). They are made only where TRANSLATES is on; everywhere else a work goes
+ * out as it was written, for its viewer's own browser to translate, and what was made before is still given.
+ *
+ * Where they are made, it is beside the work, once, for everyone who opens it. A work in the Lounge, or opened
  * by its link, is put into a tongue the first time somebody opens it in that one, and into no other; one that is in its
  * owner's Mine alone, into none, and its words are read by nobody. The work's own files are never touched.
  *
@@ -24,8 +27,8 @@ export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Q
 /** The queue's word: this page now, in the tongue it was opened in; with none, in those its row still waits for. */
 export interface WordsMsg { readonly words: string; readonly to?: Tongue }
 export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
-/** Where there is no key nothing is translated, and nothing else changes. */
-export const wordsOn = (env: WordsEnv): boolean => Boolean((env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY) && env.DB && env.R2);
+/** Where translations are made: tiffin is told to, and has a key. Everywhere else nothing is asked for, and nothing else changes. */
+export const wordsMade = (env: WordsEnv): boolean => Boolean(env.TRANSLATES === 'on' && (env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY) && env.DB && env.R2);
 
 /** Everything kept of a page's words, outside its own files: gone with the page (bundle.ts forgetFiles). */
 export const wordsAt = (page: string): string => `tongues/${page}/`;
@@ -142,7 +145,7 @@ export type Went = 'ready' | 'idle' | 'later';
  * so that going again asks only for what is left; `later` where the engine answers nobody.
  */
 export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Date.now(), get: typeof fetch = fetch): Promise<Went> {
-  if (!wordsOn(env)) return 'idle';
+  if (!wordsMade(env)) return 'idle';
   const db = env.DB!, r2 = env.R2!;
   const page = await db.prepare(`SELECT p.id, p.title, p.subtitle, (${LOUNGE}) AS lounge, p.link_gen, ${VERSION('p.id')} AS version, w.version AS had, w.engine, w.state, w.made, w.asked
     FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND ${up()}`).bind(id).first<Page & { had: number | null; engine: string | null; state: string | null; made: string | null; asked: string | null }>();
@@ -205,15 +208,15 @@ const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: numbe
   viewer === p.made_by ? p.lounge_at !== null && k === null : p.lounge_at !== null || p.link_gen > 0;
 /**
  * What a play is given of a page's translation; null where there is nothing to give, and the page plays as it was sent.
- * One that is not made yet, or is of an earlier version, is asked for, and what there is of it is given meanwhile.
+ * One that is not made yet, or is of an earlier version, is asked for where they are made, and what there is of it is given.
  */
 export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now()): Promise<Given | null> {
-  if (!to || !wordsOn(env) || !readsIt(page, viewer, k)) return null;
+  if (!to || !env.DB || !env.R2 || !readsIt(page, viewer, k)) return null;
   const [row, kept] = await Promise.all([
-    env.DB!.prepare(`SELECT w.version = ${VERSION('w.page_id')} AND w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ fresh: number; state: string; next_at: number | null; made: string }>(),
-    jsonOf<Dictionary>(env.R2!, tongueAt(page.id, to)),
+    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AND w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ fresh: number; state: string; next_at: number | null; made: string }>(),
+    jsonOf<Dictionary>(env.R2, tongueAt(page.id, to)),
   ]);
-  const wait = !row?.fresh || !(JSON.parse(row.made) as MadeBy)[to];
+  const wait = wordsMade(env) && (!row?.fresh || !(JSON.parse(row.made) as MadeBy)[to]);
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w));
   return wait || Object.keys(words).length ? { to, words, wait } : null;
@@ -229,11 +232,11 @@ export async function inTongue<P extends { id: string; title: string; subtitle?:
 
 /** Sends the queue's word, where there is a queue; whoever opens the page next asks again. */
 export const sendWords = (env: WordsEnv, page: string, to?: Tongue): Promise<void> =>
-  Promise.resolve().then(() => (wordsOn(env) ? env.WORDS?.send({ words: page, ...(to ? { to } : {}) }) : undefined)).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'words.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
+  Promise.resolve().then(() => (wordsMade(env) ? env.WORDS?.send({ words: page, ...(to ? { to } : {}) }) : undefined)).then(() => undefined, (e: unknown) => console.error(JSON.stringify({ level: 'warn', event: 'words.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
 
 /** The pages opened in a tongue that is still to make, whose wait is over or whose go died, sent to the queue again. One nobody has opened is not here. */
 export async function wordsDue(env: WordsEnv, now = Date.now()): Promise<string[]> {
-  if (!wordsOn(env) || !env.WORDS) return [];
+  if (!wordsMade(env) || !env.WORDS) return [];
   const rows = (await env.DB!.prepare(`SELECT p.id FROM page_words w JOIN pages p ON p.id = w.page_id
     WHERE w.state IN ('making', 'waiting') AND w.next_at <= ?1 AND w.asked != '[]' AND (p.link_gen > 0 OR ${LOUNGE}) AND ${up()}
     ORDER BY w.next_at LIMIT ?2`).bind(now, DUE_PER_TICK).all<{ id: string }>()).results;
