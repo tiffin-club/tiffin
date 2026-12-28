@@ -7,7 +7,7 @@
      of 4 px (or 1 to 2 px between two lines that belong together). Only a figure drawn in CSS measures itself. */
   --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px; --fs-13: 44px; --fs-14: 26px;
   --head: 56px;
-  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px; --r-card: 28px; --r-pic: 12px; --r-thumb: 14px; --r-hero: 20px; --r-stage: 32px;
+  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px; --r-card: 28px; --r-pic: 12px; --r-thumb: 14px; --r-old: 10px; --r-hero: 20px; --r-stage: 32px;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.32, .72, 0, 1);
   /* A press gives and comes back past its size once: the buttons, the thumb of the two places. */
@@ -48,7 +48,7 @@
   --red: #ff8a8d; --on-red: #1a0d0b; --ok: #2f9e5f; --glyph: #d6d8dd;
   /* A faint fill on the ground (a track, a field), and the glass of the controls that lie over tiffin's own ground. */
   --fill: rgb(255 255 255 / .09); --chosen: rgb(255 255 255 / .18); --thumb: rgb(255 255 255 / .16);
-  --lg-fill: rgb(58 58 60 / .62); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .3), 0 1px 10px rgb(0 0 0 / .24);
+  --lg-fill: rgb(34 34 36 / .62); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .16), 0 1px 10px rgb(0 0 0 / .24);
   --lg-filter: blur(8px) saturate(1.8); --lg-ink: #f6f6f4;
   color-scheme: dark;
 }
@@ -2340,6 +2340,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .view { position: absolute; inset: 0; z-index: 12; pointer-events: none; color: var(--t1); animation: fade 200ms var(--ease); }
 .view > * { position: absolute; pointer-events: auto; }
 .view button { touch-action: manipulation; }
+:root:not([data-look='light']) .app[data-view] { --lg-fill: rgb(58 58 60 / .62); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .3), 0 1px 10px rgb(0 0 0 / .24); }
 .view-back, .view-more, .view-acts { background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 .view-back, .view-more { top: var(--head-y); width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); }
 .view-back { left: 16px; }
@@ -2445,16 +2446,17 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app:has(.maker) .tabs .thumb { opacity: 0; }
 
 /* Mine (spec: a column of hands of cards). */
-.mshelves:has(.mfan) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
+.mshelves:has(.mfan) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; margin-top: calc(var(--safe-top) + 80px); padding: 0 24px calc(var(--safe-bottom) + 112px); }
 .mshelf.mfan { height: auto; display: block; max-width: 342px; margin-inline: auto; }
 .mfan .piles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; }
 .mfan .pile { position: relative; display: block; min-width: 0; --cw: 58%; --ar: 1 / .8; }
-.mon { padding-top: 44px; content-visibility: auto; contain-intrinsic-size: auto 900px; }
+.olds.same { margin-top: 40px; }
+.mon { margin-inline: -24px; padding: 44px 24px 0; content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .mon h3 { font-size: var(--fs-6); line-height: 28px; margin: 0 0 16px; }
 .olds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 16px; }
 .old { position: relative; aspect-ratio: 4 / 5; }
 .old-hand { position: absolute; inset: 0; }
-.old-hand > i.pile-back, .old-hand > .pile-front { position: absolute; inset: 0; border-radius: var(--r-pic); overflow: hidden; display: flex; background-position: center; background-size: cover; box-shadow: 0 0 0 1.5px var(--deep), 0 4px 12px -6px rgb(0 0 0 / .4); transform-origin: 50% 130%; }
+.old-hand > i.pile-back, .old-hand > .pile-front { position: absolute; inset: 0; border-radius: var(--r-old); overflow: hidden; display: flex; background-position: center; background-size: cover; box-shadow: 0 0 0 1.5px var(--deep), 0 4px 12px -6px rgb(0 0 0 / .4); transform-origin: 50% 130%; }
 .old-hand > i.pile-back { transform: rotate(7deg) scale(.97); filter: grayscale(1); }
 .old .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
 .old .pile-more { position: absolute; z-index: 2; right: 4px; top: 4px; width: 36px; height: 36px; display: none; place-items: center; border-radius: 50%; color: #fff; background: rgb(0 0 0 / .42); }
@@ -2479,10 +2481,11 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
 .pile-tag { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: var(--fs-2); line-height: 18px; font-weight: 500; }
 @media (min-width: 900px) {
-  .mshelves:has(.mfan) { padding-inline: 64px; padding-top: calc(var(--safe-top) + 108px); }
+  .mshelves:has(.mfan) { padding-inline: 64px; margin-top: calc(var(--safe-top) + 108px); }
   .mshelf.mfan { max-width: none; margin: 0; }
   .mshop { display: flex; align-items: flex-start; gap: 88px; }
   .mon { padding-top: 72px; }
+  .olds.same { margin-top: 56px; }
   .olds { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 32px 28px; }
   .old .pile-more { opacity: 0; }
   .old:hover .pile-more, .old .pile-more:focus-visible { opacity: 1; }
@@ -2503,7 +2506,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .filter-sheet button[aria-pressed='true'] i { box-shadow: 0 0 0 2px var(--deep), 0 0 0 4px var(--lg-ink); }
 .filter-sheet b { margin-top: 12px; font-size: var(--fs-2); line-height: 16px; font-weight: 500; white-space: nowrap; }
 .filter-sheet span { font-size: var(--fs-2); line-height: 16px; opacity: .6; }
-.found { position: absolute; z-index: 8; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--deep); padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
+.found { position: absolute; z-index: 8; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--deep); margin-top: calc(var(--safe-top) + 80px); padding: 0 24px calc(var(--safe-bottom) + 112px); }
 .found header { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-bottom: 18px; }
 .found h2 { margin: 0; font-size: var(--fs-7); line-height: 36px; font-weight: 500; }
 .found header p { grid-column: 1; margin: 0; font-size: var(--fs-3); line-height: 20px; color: var(--t2); }

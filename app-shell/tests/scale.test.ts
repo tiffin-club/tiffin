@@ -20,9 +20,9 @@ describe('the scale', () => {
     expect(off(/(?<![-\w])font:\s*([^;}]+)/g, (v) => v !== 'inherit' && !/^(?:\d00 )?var\(--fs-\d+\)[/ ]/.test(v))).toEqual([]);
   });
   it('has a fixed set of corners', () => {
-    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(9);
+    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(10);
     // The work set back is seen smaller: its corner is told in its own pixels (setback.ts).
-    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic|thumb|hero)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
+    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage|pic|thumb|hero|old)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
   });
   it('spaces in steps of 4 px, or 1 to 2 px between lines that belong together', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });

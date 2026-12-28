@@ -11,6 +11,8 @@ const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No wo
 const lean = (n: number): number => [0, 0, 9, 7, 5.6][n] ?? 4.6;
 /** Cards in one hand: the work and the latest four behind it. */
 const HAND = 5;
+/** How many works stand as hands before the rest stand small. */
+const HANDS = 7;
 
 /** The pictures behind a work, the nearest first. */
 const behind = (c: Cover): { cover?: string; color: string }[] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.faces.filter((f) => f.id !== c.id)).slice(0, HAND - 1);
@@ -57,15 +59,18 @@ export function Piles({ covers, received, show, all, plays, asks, own, onPlay, o
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */
   const list = covers.filter((c) => c || received), newest = Math.max(0, ...list.map((c) => c?.latest ?? 0));
   const month = (at: number): string => new Date(at).toLocaleString('en', { month: 'long', ...(new Date(at).getFullYear() === new Date(newest).getFullYear() ? {} : { year: 'numeric' }) });
-  const [first, ...rest] = list.filter((c) => !c || month(c.latest) === month(newest));
+  const [first, ...rest] = list.slice(0, HANDS);
+  /* The rest of the newest one's month follows with no heading; earlier months stand under theirs. */
   const months = new Map<string, Cover[]>();
-  for (const c of list.filter((c): c is Cover => c !== null && month(c.latest) !== month(newest)).sort((a, b) => b.latest - a.latest)) months.set(month(c.latest), [...(months.get(month(c.latest)) ?? []), c]);
+  for (const c of list.slice(HANDS).filter((c): c is Cover => c !== null).sort((a, b) => b.latest - a.latest)) months.set(month(c.latest), [...(months.get(month(c.latest)) ?? []), c]);
+  const same = months.get(month(newest)) ?? [];
+  months.delete(month(newest));
   const old = (c: Cover): JSX.Element => {
-    const card = show(c);
+    const card = show(c), rests = { plays: plays.of(card.key), over: plays.over, out: plays.out };
     return <div className="cover old" key={card.key}>
-      <button className="old-hand tap" type="button" data-key={card.key} aria-label={card.label} onClick={(e) => (card.all ? card.all(e.currentTarget.getBoundingClientRect()) : card.go())}>
+      <button className="old-hand tap" type="button" data-key={card.key} aria-label={card.label} {...mouse(card, rests)} onClick={(e) => (card.all ? card.all(e.currentTarget.getBoundingClientRect()) : card.go())}>
         {behind(c).slice(0, 1).map((f, k) => <i key={k} className="pile-back" style={faceOf(f, '').look} />)}
-        <span className="pile-front"><Picture c={card} /></span>
+        <span className="pile-front"><Picture c={card} plays={rests.plays} /></span>
         {card.unseen && <i className="cover-new" />}
       </button>
       <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>
@@ -73,6 +78,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, onPlay, o
   };
   return <section className="mshelf mfan" aria-label="Mine" data-n={all}>
     <div className="mshop">{first !== undefined && pile(first, 0)}<div className="piles">{rest.map((c, i) => pile(c, i + 1))}</div></div>
+    {same.length > 0 && <div className="olds same">{same.map(old)}</div>}
     {[...months].map(([name, works]) => <div className="mon" key={name}><h3>{name}</h3><div className="olds">{works.map(old)}</div></div>)}
   </section>;
 }

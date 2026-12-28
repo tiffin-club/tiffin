@@ -42,6 +42,14 @@ try {
   // 1. Ungrouped: the first work stands larger than the rest, and the ask is copied.
   const sizes = await p.locator('.mshelf .pile-front').evaluateAll((es) => es.map((e) => Math.round(e.offsetWidth)));
   if (!(sizes[0] > Math.max(...sizes.slice(1))) || await p.locator('.mboard').count()) fail(`ungrouped, the first work does not lead (${sizes})`);
+  // Past the hands, a work stands small; one last changed in an earlier month stands under that month's name.
+  const d1 = (q) => execSync(`npx wrangler d1 execute DB --local --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
+  const koi = `(SELECT id FROM pages WHERE track_id = '${tr.Koi}')`;
+  d1(`UPDATE pages SET made_at = made_at - 5184000000 WHERE id IN ${koi}; UPDATE page_versions SET at = at - 5184000000 WHERE page_id = ${koi}; UPDATE page_checks SET at = at - 5184000000 WHERE page_id = ${koi}`);
+  await p.reload(); await toMine(p);
+  if (await p.locator('.mon h3').count() !== 1 || await p.locator('.mon .old').count() !== 1) fail(`a work of an earlier month does not stand small under it (${await p.locator('.mon h3').count()} months, ${await p.locator('.old').count()} small, ${await p.locator('.pile').count()} hands)`);
+  d1(`UPDATE pages SET made_at = made_at + 5184000000 WHERE id IN ${koi}; UPDATE page_versions SET at = at + 5184000000 WHERE page_id = ${koi}; UPDATE page_checks SET at = at + 5184000000 WHERE page_id = ${koi}`);
+  await p.reload(); await toMine(p);
   await p.locator('.mshelf-ask').tap(); await p.locator('.mshelf-ask', { hasText: 'Copied' }).waitFor({ timeout: 2000 }).catch(() => fail('the ask says nothing of being copied'));
   if (!/my_tiffins[\s\S]*group_tiffins/.test(await p.evaluate(() => navigator.clipboard.readText()))) fail('the ask is not on the clipboard');
   await shot(p, 'wall');
