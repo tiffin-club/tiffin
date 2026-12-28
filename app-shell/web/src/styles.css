@@ -2427,3 +2427,4 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .maker-head h2 { font-size: var(--fs-10); line-height: 56px; }
   .maker-works { margin-left: 336px; padding-top: 104px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
 }
+.app:has(.maker) .tabs .thumb { opacity: 0; }
