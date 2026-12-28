@@ -6,7 +6,7 @@ import { modelsOf } from './models.js';
 
 /* Its own shapes, not api.ts's: the worker's tsc reads this through its test and has no DOM fetch. */
 interface CoverIn { id: string; own: boolean; latest: number; versions?: number; line?: { id: string; lounge?: true }[]; yours?: true; madeWith?: { models: string[]; thinking: (string | null)[] }; has?: string[] }
-interface PageIn { id: string; likes: number; views?: number; remixes?: number; comments?: number }
+interface PageIn { id: string; /** Its link is open. */ key?: string; likes: number; views?: number; remixes?: number; comments?: number }
 
 export const KINDS = ['sound', 'touch', 'film', 'solid', 'camera'] as const;
 export type By = 'new' | 'loved' | 'played' | 'spun' | 'long';
@@ -17,7 +17,7 @@ export type Group = (typeof GROUPS)[number];
 export const CLEAR: Sifted = { by: 'new', need: [], see: [], made: [], has: [] };
 export interface Fact<C = CoverIn> { c: C; loved: number; played: number; spun: number; long: number; need: string[]; see: string[]; made: string[]; has: string[] }
 
-export const NAMES: Record<string, string> = { new: 'Recent', loved: 'Loved', played: 'Played', spun: 'Spin-offs', long: 'Versions', look: 'Your look', talk: 'Comments', all: 'Everyone', me: 'Only you', sound: 'Sound', touch: 'Touch', film: 'Film', solid: '3D', camera: 'Camera' };
+export const NAMES: Record<string, string> = { new: 'Recent', loved: 'Loved', played: 'Played', spun: 'Spin-offs', long: 'Versions', look: 'Your look', talk: 'Comments', all: 'Everyone', link: 'Link', me: 'Only you', sound: 'Sound', touch: 'Touch', film: 'Film', solid: '3D', camera: 'Camera' };
 /** A model under its picture: Claude goes without saying beside its mark. */
 export const nameOfWay = (v: string): string => NAMES[v] ?? v.replace(/^Claude (?=\w)/, '');
 
@@ -27,7 +27,7 @@ export function factsOf<C extends CoverIn>(covers: readonly C[], own: readonly P
   return covers.filter((c) => c.own).sort((a, b) => b.latest - a.latest).map((c) => {
     const pages = [...new Set([c.id, ...(c.line ?? []).map((p) => p.id)])].flatMap((id) => by.get(id) ?? []), sum = (of: (p: PageIn) => number | undefined): number => pages.reduce((n, p) => n + (of(p) ?? 0), 0), made = modelsOf(c.madeWith)[0];
     return { c, loved: sum((p) => p.likes), played: sum((p) => p.views), spun: sum((p) => p.remixes), long: Math.max(c.versions ?? 1, c.line?.length ?? 1),
-      need: [...(c.yours ? ['look'] : []), ...(sum((p) => p.comments) ? ['talk'] : [])], see: [(c.line ?? []).some((p) => p.lounge) ? 'all' : 'me'], made: made ? [made.name] : [], has: [...(c.has ?? [])] };
+      need: [...(c.yours ? ['look'] : []), ...(sum((p) => p.comments) ? ['talk'] : [])], see: [(c.line ?? []).some((p) => p.lounge) ? 'all' : pages.some((p) => p.key) ? 'link' : 'me'], made: made ? [made.name] : [], has: [...(c.has ?? [])] };
   });
 }
 /** Whether it is one of those asked for; `but` leaves one group out, so that its own choices can be counted. */

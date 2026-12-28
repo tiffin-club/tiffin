@@ -1,10 +1,11 @@
-import type { CSSProperties, JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { Ask } from './asking.js';
 import { monthOf } from './sift.js';
 import type { Cover, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
+import type { Reach } from './Beside.js';
 import { Face as AiFace } from './AskTalk.js';
 
 const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
@@ -18,8 +19,21 @@ const HANDS = 5;
 /** The pictures behind a work, the nearest first. */
 const behind = (c: Cover): { cover?: string; color: string }[] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.faces.filter((f) => f.id !== c.id)).slice(0, HAND - 1);
 
-/** Kept to its maker: none of it has gone to the Lounge. */
-const onlyYou = (c: Cover): boolean => c.own && !(c.line ?? []).some((p) => p.id === c.id && p.lounge);
+/** What an agent puts up goes to everyone this long after (src/page/byitself.ts WAIT_MS). */
+export const GOES_MS = 10 * 60_000;
+/** What an agent has just put up, on its way to everyone: it fills as the time goes, and either side stops the wait. */
+function Goes({ at, onPick, onUp }: { at: Reach; onUp: ((up: boolean) => void) | undefined; onPick: (all: boolean) => void }): JSX.Element {
+  const [, tick] = useState(0), left = at.goes === undefined ? null : Math.max(0, at.goes - Date.now()), all = at.at === 2;
+  // Set once for the time it goes at: read again at each minute it would run ahead of itself.
+  const since = useMemo(() => (at.goes === undefined ? 0 : at.goes - Date.now() - GOES_MS), [at.goes]), shows = Boolean(onUp), up = useRef(onUp); if (onUp) up.current = onUp;
+  useEffect(() => { if (!shows) return; up.current?.(true); return () => up.current?.(false); }, [shows]);
+  useEffect(() => { if (left === null || left <= 0) return; const t = window.setTimeout(() => tick((n) => n + 1), left % 60_000 + 40); return () => clearTimeout(t); });
+  return <div className="pile-goes" role="group" aria-label="Who can see it" data-on={all ? '' : undefined}>
+    {left !== null && <u key={at.goes} style={{ animationDuration: `${GOES_MS}ms`, animationDelay: `${Math.min(0, since)}ms` }} />}<i />
+    <button type="button" aria-pressed={!all} onClick={() => onPick(false)}>Only you</button>
+    <button type="button" aria-pressed={all} onClick={() => onPick(true)}>Everyone{left !== null && <> <em>in {Math.max(1, Math.ceil(left / 60_000))} min</em></>}</button>
+  </div>;
+}
 
 interface Plays { of: (key: string) => boolean; over: (key: string) => void; out: () => void }
 /** A work as one small picture, on the one behind it. */
@@ -35,17 +49,21 @@ export function Small({ c, card, plays }: { c: Cover; card: Card; plays: Plays }
 }
 
 /** Mine as a column of hands of cards: the work that changed last, large, then the others two by two (every fifth across). */
-export function Piles({ covers, received, show, all, plays, asks, own, onPlay, onMore }: {
+export function Piles({ covers, received, show, all, plays, asks, own, level, onReach, onSwitch, onPlay, onMore }: {
   covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
   plays: Plays;
-  asks: readonly Ask[]; own: PageInfo[]; onPlay: (c: Cover) => void; onMore: (id: string) => void;
+  asks: readonly Ask[]; own: PageInfo[]; level: (p: PageInfo) => Reach; onReach: (p: PageInfo, all: boolean) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void;
 }): JSX.Element {
+  // The one on its way keeps its place and its switch once that is settled, for as long as they stay.
+  const due = useRef<string | null>(null), mine = (c: Cover | null): PageInfo | undefined => (c?.own ? own.find((p) => p.id === c.id) : undefined);
+  const goes = (c: Cover | null): boolean => { const p = mine(c); return p !== undefined && level(p).goes !== undefined; }, next = covers.find(goes);
+  if (next && !goes(covers.find((c) => c?.id === due.current) ?? null)) due.current = next.id;
   const pile = (c: Cover | null, i: number): JSX.Element => {
     const card = c ? show(c) : received!;
     const back = c ? behind(c) : card.faces.slice(1).map((f) => ({ color: '', look: f.look }));
     const n = back.length + 1, said = c ? asks.find((a) => a.page === c.id || a.as === c.id)?.words : undefined, asked = said ?? c?.words;
     const open = (from: Element): void => (card.all ? card.all(from.getBoundingClientRect()) : card.go());
-    const hero = i === 0;
+    const hero = i === 0, its = hero ? mine(c) : undefined, at = its && level(its);
     const versions = c ? Math.max(c.versions ?? 1, c.line?.length ?? 1) : 0;
     const spins = c ? own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) : 0;
     const counts = [versions === 1 ? '1 version' : `${versions} versions`, ...(spins ? [spins === 1 ? '1 spin-off' : `${spins.toLocaleString('en')} spin-offs`] : [])].join(', ');
@@ -66,11 +84,11 @@ export function Piles({ covers, received, show, all, plays, asks, own, onPlay, o
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
-      {hero && c && onlyYou(c) && <p className="pile-tag"><Lock />Only you</p>}
+      {its && at && its.id === due.current ? <Goes key={its.id} at={at} onUp={onSwitch && ((up) => onSwitch(up ? its.id : null))} onPick={(all) => onReach(its, all)} /> : at?.at === 0 && <p className="pile-tag"><Lock />Only you</p>}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */
-  const list = covers.filter((c) => c || received), sent = list.indexOf(null);
+  const list = covers.filter((c) => c || received).sort((a, b) => Number(b?.id === due.current) - Number(a?.id === due.current)), sent = list.indexOf(null);
   // What others sent is one hand of its own, and has no small picture: it is the last of the hands however many come before it.
   if (sent >= HANDS) list.splice(HANDS - 1, 0, ...list.splice(sent, 1));
   const newest = Math.max(0, ...list.map((c) => c?.latest ?? 0));

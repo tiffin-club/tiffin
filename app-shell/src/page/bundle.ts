@@ -1826,12 +1826,14 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!files) return json({ error: 'NOT_FOUND' }, 404);
     return new Response(zip(files), { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${zipName(row.title)}"`, 'cache-control': 'no-store' } });
   }
-  // The owner stops the page's link, or gives a new one in its place (D4, src/page/link.ts); nobody else may.
+  // The owner stops the page's link, opens it where it is closed, or gives a new one in its place (D4, src/page/link.ts); nobody else may.
+  // `next` says what the link will be once it opens, and opens nothing: a phone copies or sends only in the press itself.
   if (what === 'link' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
-    const stop = plainObject(body) && body.stop === true;
-    const gen = stop ? -Math.abs(row.link_gen) : Math.abs(row.link_gen) + 1;
-    await env.DB.prepare('UPDATE pages SET link_gen = ? WHERE id = ?').bind(gen, id).run();
+    const asks = plainObject(body) ? body : {}, live = row.link_gen > 0;
+    if (asks.next === true) return json({ ok: true, key: await linkKey(env, id, live ? row.link_gen : Math.abs(row.link_gen) + 1) });
+    const r = await env.DB.prepare(`UPDATE pages SET link_gen = ${asks.stop === true ? '-ABS(link_gen)' : asks.open === true ? 'CASE WHEN link_gen > 0 THEN link_gen ELSE ABS(link_gen) + 1 END' : 'ABS(link_gen) + 1'} WHERE id = ? RETURNING link_gen`).bind(id).first<{ link_gen: number }>();
+    const gen = r?.link_gen ?? row.link_gen;
     return json({ ok: true, key: await linkKey(env, id, gen) });
   }
   // Share from Mine (src/page/copy.ts): the page's copy goes to the Lounge, and the link names the copy.

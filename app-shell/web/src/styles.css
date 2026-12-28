@@ -2463,8 +2463,12 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-under > * + * { margin-top: 20px; }
 .beside[data-big] .beside-under > .kin + * { margin-top: 28px; }
 .beside-under > .beside-list:not([data-of]) + .kin { margin-top: 8px; }
-.beside-reach { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 44px; border-radius: var(--r-full); background: var(--ink-a); animation: beside-tell .3s var(--ease) both; }
-.beside-reach > i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: var(--r-full); background: color-mix(in srgb, currentColor 16%, transparent); transform: translateX(calc(var(--at) * 100%)); transition: transform .24s var(--ease); }
+.beside-reach { position: relative; display: grid; grid-template-columns: 1fr .72fr 1fr 1.4fr; padding: 0 4px; height: 44px; border-radius: var(--r-full); background: var(--ink-a); animation: beside-tell .3s var(--ease) both; }
+.beside-reach > i { position: absolute; inset: 4px; background: color-mix(in srgb, currentColor 16%, transparent); clip-path: inset(0 75.73% 0 0 round 18px); transition: clip-path .24s var(--ease); }
+.beside-reach[data-n='1'] > i { clip-path: inset(0 58.25% 0 24.27% round 18px); }
+.beside-reach[data-n='2'] > i { clip-path: inset(0 33.98% 0 41.75% round 18px); }
+.beside-reach[data-n='3'] > i { clip-path: inset(0 0 0 66.02% round 18px); }
+@media (prefers-reduced-motion: reduce) { .beside-reach > i { transition: none; } }
 .beside-reach button { position: relative; font-size: var(--fs-3); line-height: 44px; white-space: nowrap; }
 .beside-reach button[aria-pressed='true'] { font-weight: 500; }
 .beside-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr); column-gap: 8px; grid-auto-rows: 44px; align-content: start; overflow: hidden; }
@@ -2679,6 +2683,15 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
+.pile-goes { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 52px; max-width: 360px; margin-top: 14px; border-radius: 26px; background: var(--fill); overflow: hidden; }
+.pile-goes > u { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 9%, transparent); transform-origin: 0 50%; animation: pile-goes linear both; }
+.pile-goes > i { position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(50% - 6px); border-radius: var(--r-full); background: color-mix(in srgb, currentColor 12%, transparent); transition: transform .24s var(--ease); }
+.pile-goes[data-on] > i { transform: translateX(100%); }
+.pile-goes button { position: relative; min-width: 0; height: 100%; padding: 0 8px; font-size: var(--fs-3); text-align: center; white-space: nowrap; opacity: .7; transition: opacity .16s; }
+.pile-goes button:last-child { padding-left: 4px; }
+.pile-goes button[aria-pressed='true'] { opacity: 1; font-weight: 500; }
+.pile-goes em { font-style: normal; font-variant-numeric: tabular-nums; }
+@keyframes pile-goes { from { transform: scaleX(.5); } to { transform: scaleX(1); } }
 .pile-tag { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: var(--fs-2); line-height: 18px; font-weight: 500; }
 @media (min-width: 600px) {
   .lead-play { left: 28px; bottom: 28px; }
@@ -3152,6 +3165,9 @@ button.came-tell { font-weight: 500; text-align: center; }
 .share-card b { font-size: var(--fs-8); font-weight: 500; line-height: 18px; }
 .share-card span span { font-size: var(--fs-1); line-height: 16px; color: #6c6c66; }
 .share-card img { flex: none; height: 14px; width: auto; margin-bottom: 3px; filter: invert(1); }
+.share-who { align-self: center; display: flex; align-items: center; gap: 6px; height: 20px; margin-top: -4px; font-size: var(--fs-2); line-height: 20px; }
+.share-who svg { width: 16px; height: 16px; }
+.share-who b { font-weight: 500; }
 .share-ways { display: flex; gap: 4px; padding: 16px 16px 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
 .share-ways::-webkit-scrollbar { display: none; }
 .share-ways button { flex: none; width: 66px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
@@ -3171,7 +3187,7 @@ button.came-tell { font-weight: 500; text-align: center; }
 .notice[data-who] { width: auto; max-width: calc(100% - 128px); height: 48px; top: var(--safe-top); padding: 0 20px 0 10px; gap: 10px; border-radius: var(--r-full); }
 .notice[data-who] b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notice-who { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-style: normal; font-size: var(--fs-2); font-weight: 500; line-height: 1; color: #fff; }
-@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .notice[data-who] { top: 96px; } }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .notice, .notice[data-who] { top: 96px; } }
 
 /* What a work is, on a phone (About.tsx): the two columns are the wide work screen's, and stand on the same ground. */
 .about { z-index: 44; pointer-events: auto; background: var(--ground); overflow: hidden; --head: calc(var(--head-y) + 48px); touch-action: none; }

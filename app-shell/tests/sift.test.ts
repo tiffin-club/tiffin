@@ -15,6 +15,9 @@ describe("finding a work in Mine", () => {
     expect(facts[2]).toMatchObject({ loved: 5, played: 5, long: 4, see: ['all'], need: ['talk'], made: ['Claude Opus 5.6'], has: ['sound'] });
     expect(works(1)).toBe('1 work'); expect(works(1240)).toBe('1,240 works');
   });
+  it('tells who can open it: everyone, whoever has its link, or only them', () => {
+    expect(factsOf(covers, [page('a', { key: 'g1.x' }), page('b', { key: 'g1.x' }), page('c')]).map((x) => x.see[0])).toEqual(['link', 'me', 'all']);
+  });
   it('orders by a number, and narrows by any of a group and by every group', () => {
     expect(ordered(facts, 'loved').map((x) => x.c.id)).toEqual(['a', 'b', 'c']);
     let f = toggled(CLEAR, 'made', 'Claude Opus 5.6');

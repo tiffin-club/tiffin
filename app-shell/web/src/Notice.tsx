@@ -2,7 +2,7 @@ import { tintOf } from './initial.js';
 import { useEffect, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 
-export interface Note { /** Who it is from: it stands small, their face and the words. */ who?: { name: string; picture: string }; /** What it tells of goes on by itself (a work to the Lounge, src/page/byitself.ts): one press stops it. */ stop?: () => void; id: number; title: string; line?: string; color?: string; /** The picture of the work it is about, over its colour. */ cover?: string; onTap?: () => void; /** How long it stays, in ms (an undo stays ten seconds). */ ms?: number; /** Led by tiffin's own mark. */ mark?: true; /** Goes with the first touch, wheel or key, wherever it lands. */ passing?: true }
+export interface Note { /** Who it is from: it stands small, their face and the words. */ who?: { name: string; picture: string }; /** What it tells of goes on by itself (a work to the Lounge, src/page/byitself.ts): one press stops it. */ stop?: () => void; /** The one that goes. */ goes?: string; id: number; title: string; line?: string; color?: string; /** The picture of the work it is about, over its colour. */ cover?: string; onTap?: () => void; /** How long it stays, in ms (an undo stays ten seconds). */ ms?: number; /** Led by tiffin's own mark. */ mark?: true; /** Goes with the first touch, wheel or key, wherever it lands. */ passing?: true }
 
 /**
  * A notice drops from the top as the small dark pill opening into a card (Campsite's island), stays long enough to

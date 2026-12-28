@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PageInfo } from './api.js';
+import { REACH, ReachMark } from './Beside.js';
 import { Check, Down, More as Ellipsis } from './icons.js';
 import { backCloses } from './opener.js';
 import { shareLink } from './share.js';
@@ -37,8 +38,8 @@ async function drawn(page: PageInfo, cover: string | undefined): Promise<Blob | 
 }
 
 type Way = 'link' | 'msg' | 'story' | 'save' | 'more' | 'mail';
-export function ShareSheet({ page, url, maker, onWent, onFail, onClose }: { page: PageInfo; url: string; /** Theirs is not told to them elsewhere. */ maker?: PageInfo['maker']; onWent: (how: Way) => void; onFail: (line: string) => void; onClose: () => void }): JSX.Element {
-  const of = { ...page, maker: page.maker ?? maker } as PageInfo, name = titleParts(page.title).name, [ok, setOk] = useState<Way | null>(null), card = useRef<Promise<File | null> | null>(null), sheet = useRef<HTMLDivElement>(null), close = useRef(onClose); close.current = onClose;
+export function ShareSheet({ page, url, maker, shut, onWent, onFail, onClose }: { page: PageInfo; /** Null until it is known. */ url: string | null; /** Only its maker can open it: its link opens as it goes. */ shut?: boolean; /** Theirs is not told to them elsewhere. */ maker?: PageInfo['maker']; onWent: (how: Way) => void; onFail: (line: string) => void; onClose: () => void }): JSX.Element {
+  const of = { ...page, maker: page.maker ?? maker } as PageInfo, name = titleParts(page.title).name, [ok, setOk] = useState<Way | null>(null), card = useRef<Promise<File | null> | null>(null), sheet = useRef<HTMLDivElement>(null), [was] = useState(Boolean(shut)), close = useRef(onClose); close.current = onClose;
   const touch = matchMedia('(hover: none)').matches, sheets = typeof navigator.share === 'function', file = (): Promise<File | null> => (card.current ??= drawn(of, page.cover).then((b) => b && new File([b], `${name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'tiffin'}.png`, { type: 'image/png' }), () => null));
   // The picture is made as the sheet comes up: a phone hears a share only in the press itself.
   const [made, setMade] = useState<File | null>(null);
@@ -48,21 +49,22 @@ export function ShareSheet({ page, url, maker, onWent, onFail, onClose }: { page
   useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus(); }; }, []);
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(null), 1600); return () => clearTimeout(t); }, [ok]);
-  const went = (how: Way): void => { setOk(how); onWent(how); };
-  const given = (how: Way, what: ShareData): void => { void navigator.share(what).then(() => went(how), (e: unknown) => { if ((e as { name?: string } | null)?.name !== 'AbortError') onFail(url); }); };
+  const went = (how: Way): void => { setOk(how); onWent(how); }, at = url ?? '';
+  const given = (how: Way, what: ShareData): void => { void navigator.share(what).then(() => went(how), (e: unknown) => { if ((e as { name?: string } | null)?.name !== 'AbortError') onFail(at); }); };
   const go: Record<Way, () => void> = {
-    link: () => { void (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => went('link'), () => onFail(url)); },
-    msg: () => { location.href = `sms:?&body=${encodeURIComponent(`${name} ${url}`)}`; went('msg'); },
-    mail: () => { location.href = `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`; went('mail'); },
-    story: () => { if (made) given('story', { files: [made] }); },
-    save: () => { if (!made) return; const a = document.createElement('a'), at = URL.createObjectURL(made); a.href = at; a.download = made.name; a.click(); setTimeout(() => URL.revokeObjectURL(at), 10_000); went('save'); },
-    more: () => { void shareLink(navigator, { title: page.title, url }).then((d) => { if (d === 'failed') onFail(url); else if (d !== 'cancelled') went(d === 'copied' ? 'link' : 'more'); }); },
+    link: () => { void (navigator.clipboard?.writeText(at) ?? Promise.reject()).then(() => went('link'), () => onFail(at)); },
+    msg: () => { location.href = `sms:?&body=${encodeURIComponent(`${name} ${at}`)}`; went('msg'); },
+    mail: () => { location.href = `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(at)}`; went('mail'); },
+    story: () => { if (made) given('story', { files: [made], ...(at && navigator.canShare?.({ files: [made], url: at }) ? { url: at } : {}) }); },
+    save: () => { if (!made) return; const a = document.createElement('a'), of = URL.createObjectURL(made); a.href = of; a.download = made.name; a.click(); setTimeout(() => URL.revokeObjectURL(of), 10_000); went('save'); },
+    more: () => { void shareLink(navigator, { title: page.title, url: at }).then((d) => { if (d === 'failed') onFail(at); else if (d !== 'cancelled') went(d === 'copied' ? 'link' : 'more'); }); },
   };
   const story = sheets && (!made || navigator.canShare?.({ files: [made] }));
   const ways: [Way, JSX.Element, string][] = [['link', <Chain />, 'Copy link'], ...(touch ? [['msg', <Say />, 'Messages'], ...(story ? [['story', <Story />, 'Story']] : []), ['save', <Down />, 'Save'], ...(sheets ? [['more', <Ellipsis />, 'More']] : [])] : [['mail', <Mail />, 'Email'], ['save', <Down />, 'Save picture']]) as [Way, JSX.Element, string][]];
   return <><button className="share-veil" type="button" aria-label="Close" tabIndex={-1} onClick={onClose} />
     <div className="share" role="dialog" aria-modal="true" aria-label={`Share ${name}`} ref={sheet} tabIndex={-1}>
       <div className="share-card"><i style={{ background: `${page.color}${page.cover ? ` center / cover url("${page.cover}")` : ''}` }} /><div><span><b>{name}</b>{of.maker && <span>{of.maker.name}</span>}</span><img src="/wordmark.png" alt="tiffin" /></div></div>
-      <div className="share-ways">{ways.map(([w, icon, says]) => <button key={w} type="button" data-ok={ok === w ? '' : undefined} disabled={(w === 'save' || w === 'story') && !made} onClick={go[w]}><span>{ok === w ? <Check /> : icon}</span><b>{says}</b></button>)}</div>
+      {was && <span className="share-who" role="status"><ReachMark at={shut ? 0 : 1} /><b>{REACH[shut ? 0 : 1]}</b></span>}
+      <div className="share-ways">{ways.map(([w, icon, says]) => <button key={w} type="button" data-ok={ok === w ? '' : undefined} disabled={(w === 'save' || w === 'story') && !made || w !== 'save' && !url} onClick={go[w]}><span>{ok === w ? <Check /> : icon}</span><b>{says}</b></button>)}</div>
     </div></>;
 }

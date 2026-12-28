@@ -11,7 +11,7 @@ import { Dots } from './Door.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
-import { Back, Bin, Bookmark, Check, Chev, Flag, GitHub, Going, Heart, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
+import { Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
 import { madeBy, type modelsOf } from './models.js';
@@ -128,19 +128,21 @@ export function groundFrom(picture: string | undefined, color: string): Promise<
   return img.decode().then(() => { const c = softOf(img) as HTMLCanvasElement, g = clearestOf(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data); grounds.set(picture, g); softs.set(picture, c); return g; }).catch(plain);
 }
 
-export interface Reach { /** Only its maker, everyone, or everyone and to make their own of it. */ at: 0 | 1 | 2; /** It goes to everyone by itself then. */ goes?: number }
-const REACH = ['Only you', 'Everyone', 'Spin-offs too'] as const, ReachMark = ({ at }: { at: number }): JSX.Element => (at ? <Many /> : <One />);
+/** Only its maker, whoever has its link, everyone, or everyone and to make their own of it. */
+export type Level = 0 | 1 | 2 | 3;
+export interface Reach { at: 0 | 1 | 2; /** It goes to everyone by itself then. */ goes?: number }
+export const REACH = ['Only you', 'Link', 'Everyone', 'Spin-offs too'] as const, ReachMark = ({ at }: { at: number }): JSX.Element => (at > 1 ? <Many /> : at ? <ByLink /> : <One />);
 
 type Opens = 'reach' | 'models' | 'built' | 'say';
-interface Known { details: Details | null; made?: ReturnType<typeof modelsOf>[number]; also: ReturnType<typeof modelsOf>; built: { name: string; url: string }[]; reached: 0 | 1 | 2; setReach: (to: 0 | 1 | 2) => void }
+interface Known { details: Details | null; made?: ReturnType<typeof modelsOf>[number]; also: ReturnType<typeof modelsOf>; built: { name: string; url: string }[]; reached: Level; setReach: (to: Level) => void }
 /** What is known of a work, asked for as it stands: who can open it, what made it, and what it stands on. */
-export function useFacts(page: PageInfo, viaKey: string | null, shown: LineNode | undefined, reach: Reach | undefined, onReach: (at: 0 | 1 | 2, remix: boolean) => void): Known {
+export function useFacts(page: PageInfo, viaKey: string | null, shown: LineNode | undefined, reach: Reach | undefined, onReach: (at: Level, remix: boolean) => void): Known {
   const [d, setD] = useState<{ of: string; d: Details | null } | null>(null), details = d?.of === page.id ? d.d : null;
   useEffect(() => { let is = true; void api.details(page.id, viaKey).then((r) => { if (is) setD({ of: page.id, d: r }); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
   const [made, ...also] = madeBy(details?.by ?? page.madeWith, shown ? { model: shown.model, thinking: shown.thinking, ...(shown.by?.startsWith('app:') ? { app: shown.by.slice(4) } : {}) } : details?.by?.now);
   // What it stands on is kept of the page as it is, not of each version.
-  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? [])], reached: 0 | 1 | 2 = reach ? (reach.at && details?.allowRemix ? 2 : reach.at) : 0;
-  const setReach = (to: 0 | 1 | 2): void => { const remix = to === 2; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) setD({ of: page.id, d: { ...details, allowRemix: remix } }); } };
+  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? [])], reached: Level = reach ? (reach.at === 2 && details?.allowRemix ? 3 : reach.at) : 0;
+  const setReach = (to: Level): void => { const remix = to === 3; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) setD({ of: page.id, d: { ...details, allowRemix: remix } }); } };
   return { details, made, also, built, reached, setReach };
 }
 /** What people say that is loved most. */
@@ -163,7 +165,7 @@ export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told }: { 
 /** What one of its lines holds, under it. */
 export function Opened({ f, open, reach }: { f: Known; open: Opens | null; reach?: Reach }): JSX.Element {
   return <>
-    {open === 'reach' && reach && <div className="beside-reach" role="group" aria-label="Who can open it" style={{ '--at': f.reached } as CSSProperties}><i />{REACH.map((r, i) => <button key={r} type="button" aria-pressed={f.reached === i} onClick={() => f.setReach(i as 0 | 1 | 2)}>{r}</button>)}</div>}
+    {open === 'reach' && reach && <div className="beside-reach" role="group" aria-label="Who can open it" data-n={f.reached}><i />{REACH.map((r, i) => <button key={r} type="button" aria-pressed={f.reached === i} onClick={() => f.setReach(i as Level)}>{r}</button>)}</div>}
     {open === 'models' && <div className="beside-list" data-of="models" role="list" aria-label="Also made with" tabIndex={0}>{f.also.map((m, i) => <span key={`${m.name} ${m.levels}`} role="listitem" style={{ '--n': i } as CSSProperties}><Model m={m} /></span>)}</div>}
     {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <a key={b.url} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" style={{ '--n': i } as CSSProperties}><GitHub /><b>{b.name}</b></a>)}</div>}
   </>;
@@ -175,7 +177,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   page: PageInfo; viaKey: string | null; line: Line | null; /** The earlier version that plays, or none. */ version: number | null; own: boolean; plays?: number;
   liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; /** A press on the work is this screen's: where it plays has no press of its own. */ covers: boolean; onMaker?: () => void; others: readonly PageInfo[];
-  /** Its maker's own: who can open it. */ reach?: Reach; onReach: (at: 0 | 1 | 2, remix: boolean) => void; written?: { on: boolean; onTap: () => void };
+  /** Its maker's own: who can open it. */ reach?: Reach; onReach: (at: Level, remix: boolean) => void; written?: { on: boolean; onTap: () => void };
   /** What people say, where they may: how many, and the thread itself. */ comments?: { count: number; thread: () => JSX.Element };
   talkTo?: { app: string | null; busy?: boolean; /** Written about it and not sent. */ draft?: string; onSay: () => void; onSpeak?: () => void };
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;

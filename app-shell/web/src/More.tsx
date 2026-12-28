@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { api, type Details, type Line, type PageInfo } from './api.js';
-import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check, GitHub, Letters } from './icons.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check, GitHub, Letters, Chapters, Turn } from './icons.js';
 import { forkLabel } from './fork.js';
 import { copySoon } from './copy-soon.js';
 import { lift } from './keyboard.js';
@@ -168,7 +168,8 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ rest = false, reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, tells = false, onTell, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine, handle }: {
+export function More({ rest = false, reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, tells = false, onTell, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine, onChapters, onTurn, handle }: {
+  /** In Focus: its other chapters, and the other face of it, where it has them. */ onChapters?: (() => void) | undefined; onTurn?: (() => void) | undefined;
   /** Opens on what is told of the work; and asked before that is told: true, and something else is in the way. */ tells?: boolean; onTell?: () => boolean;
   /** Plays it with its line laid under it. */ onLine: () => void;
   /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
@@ -207,7 +208,7 @@ export function More({ rest = false, reason = false, page, favorite, reported, o
   }, [details]);
   const allow = (on: boolean): void => { void api.allowRemix(page.id, on).then((r) => setDetails((d) => (d ? { ...d, allowRemix: r.on } : d)), () => undefined); };
   const keepRepo = async (v: string): Promise<void> => { const r = await api.repo(page.id, v); setDetails((d) => { if (!d) return d; const { repo: _, ...rest } = d; return r.repo ? { ...rest, repo: r.repo } : rest; }); };
-  const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
+  const relink = (stop: boolean): void => { void api.link(page.id, stop ? 'stop' : 'new').then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
   const [own, setOwn] = useState<{ made: MadeBy | null; hidden?: true } | null | undefined>(undefined);
@@ -236,6 +237,8 @@ export function More({ rest = false, reason = false, page, favorite, reported, o
         <DetailsView d={details} cat={categoryName(page.feat?.cat)} line={line} onLine={onLine} onAllowRemix={own ? allow : undefined} onRepo={own ? keepRepo : undefined} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
+      {(onChapters || onTurn) && <div className="rows">{onChapters && <button className="row tap" type="button" onClick={onChapters}><span className="row-mark"><Chapters /></span>Chapters</button>}
+        {onTurn && <button className="row tap" type="button" onClick={onTurn}><span className="row-mark"><Turn /></span>Turn over</button>}</div>}
       {(onAsk || onPast) && <div className="rows">{onAsk && <AskRow onAsk={onAsk} />}
         {onBring && <button className="row tap" type="button" onClick={onBring}><span className="row-mark"><Plus size={20} /></span>Put another work with it</button>}
         {onPast && <button className="row tap" type="button" onClick={onPast}><span className="row-mark"><Bubble size={20} /></span>What you said</button>}</div>}

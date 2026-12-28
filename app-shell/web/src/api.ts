@@ -266,7 +266,8 @@ export const api = {
   keepVersion: (page: string, version: number, on: boolean): Promise<unknown> => post(`/api/pages/${page}/versions/${version}/keep`, { on }).catch(() => null),
   restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
-  link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),
+  /** Its link: a new one in its place, closed, open where it was closed, or only what it will be once it opens. */
+  link: (page: string, to: 'new' | 'stop' | 'open' | 'next'): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, to === 'new' ? {} : { [to]: true }).catch(() => null),
   fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),
   comments: async (page: string): Promise<Thread> => { const r = await fetch('/api/comments?page=' + encodeURIComponent(page), { credentials: 'same-origin' }); if (!r.ok) throw new Error('comments ' + r.status); return r.json() as Promise<Thread>; },
   comment: (page: string, text: string, replyTo?: string) => post<Thread>('/api/comment', { page, text, ...(replyTo ? { replyTo } : {}) }),
