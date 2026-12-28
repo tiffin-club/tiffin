@@ -1,4 +1,5 @@
 import { originalOf } from './copy.js';
+import { indexOpenSource, isSpinOff, mergeOpenSource } from './opensource.js';
 import { repoOf } from './repo.js';
 
 /*
@@ -93,6 +94,8 @@ export async function keepTerms(db: D1Database, page: string, t: Terms, now: num
   const of = (k: (typeof cols)[number]): string | null => { const v = t[k]; return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v); };
   await db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}`)
     .bind(page, now, ...cols.map(of)).run();
+  // The same list, one row a project by its address in lower case, for the reverse index (opensource.ts).
+  if (t.open_source !== undefined) await indexOpenSource(db, page, t.open_source ?? [], now);
 }
 
 /** What a page's Details say of it; never the brief. */
@@ -104,11 +107,16 @@ export async function shownTerms(db: D1Database, page: string): Promise<{ commer
 export async function sayAlone(db: D1Database, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source'>, now = Date.now()): Promise<boolean> {
   const page = await originalOf(db, id);
   if (!(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(page, person).first())) return false;
-  await keepTerms(db, page, t, now);
+  // A spin-off keeps the list of the page it came from: what its maker says is merged by address with the list it has.
+  const say = Array.isArray(t.open_source) && await isSpinOff(db, page) ? { ...t, open_source: mergeOpenSource((await shownTerms(db, page)).openSource ?? [], t.open_source) } : t;
+  await keepTerms(db, page, say, now);
   return true;
 }
 /** The brief, for its owner's own agent. The caller has checked whose page it is. */
 export const briefOf = async (db: D1Database, page: string): Promise<string | null> => (await db.prepare('SELECT for_whom FROM page_terms WHERE page_id = ?').bind(page).first<{ for_whom: string | null }>())?.for_whom ?? null;
 
-/** The rows of the pages `pages` names (a `?` or a subquery), let go with them. */
-export const dropTerms = (db: D1Database, pages: string, ...bind: unknown[]): D1PreparedStatement => db.prepare(`DELETE FROM page_terms WHERE page_id IN (${pages})`).bind(...bind);
+/** The rows of the pages `pages` names (a `?` or a subquery), let go with them: what they say of themselves, and the open source they stand on. */
+export const dropTerms = (db: D1Database, pages: string, ...bind: unknown[]): D1PreparedStatement[] => [
+  db.prepare(`DELETE FROM page_terms WHERE page_id IN (${pages})`).bind(...bind),
+  db.prepare(`DELETE FROM page_open_sources WHERE page_id IN (${pages})`).bind(...bind),
+];

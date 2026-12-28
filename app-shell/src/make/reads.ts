@@ -80,7 +80,7 @@ export function qualityOf(html: string, files: readonly Sent[], data: unknown, s
   const code = codeOf(html, files), markup = stripHtmlComments(html);
   const markupOnly = markup.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ');
   const live = stripJsComments(codeOf(markup, files)), masked = maskJsStrings(live);
-  const recorded = files.some((f) => RECORDING.test(f.name)) || audioTagHasSource(markupOnly) || audioRefInCode(live);
+  const recorded = files.some((f) => RECORDING.test(f.name)) || audioTagHasSource(markupOnly, files) || audioRefInCode(live, files);
   if (counted('sound')) {
     if (recorded || GENERATED.test(masked) || madeOfNoise(masked)) add('sound', recorded, 'it plays recordings', 'the sound its code makes is all generated (oscillators, a synth or noise), which a listener hears as machine-made from the first note: bring a recorded instrument or place. A grand piano is ready (kind craft, sound-instrument), a score is played as a hand plays it (sound-phrasing), and kind sound has harps, strings, thunder and birds (a tuner, a metronome or a synth to play needs none)');
     else if (!SOUNDS_SOMEHOW.test(masked) && !createsMediaElement(live) && !videoTagHasSource(markupOnly) && readWhole(html, files)) add('sound', false, '', `${NO_AUDIO_ASSET} It is silent, and sound is on by default here: give it a voice, music or the sound of its place, from the first tap. Kind sound has recorded instruments, scores and places ready, and kind craft the code that plays them (a page whose point is quiet needs none)`);

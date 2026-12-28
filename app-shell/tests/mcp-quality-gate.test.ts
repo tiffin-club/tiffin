@@ -165,7 +165,7 @@ describe('the sound gate and Web Audio (Parts 10)', () => {
     expect(hasAudio('<script>const c = new AudioContext();</script>')).toBe(false);
     expect(hasAudio('<script>const o = c.createOscillator();</script>')).toBe(false);
     // A recording, with or without a synth beside it, is audio.
-    expect(hasAudio(synth + '<audio src="voice.mp3"></audio>')).toBe(true);
+    expect(hasAudio(synth + '<audio src="voice.mp3"></audio>', [{ name: 'voice.mp3' }])).toBe(true);
     expect(hasAudio(synth, [{ name: 'bgm.m4a' }])).toBe(true);
   });
   it('preview_page names NO_AUDIO_ASSET for a silent or synth-only editorial page, and not for an interactive game that synthesises its sound', () => {

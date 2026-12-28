@@ -50,6 +50,12 @@ describe.skipIf(!browser)('a page seen with them', { timeout: 30_000 }, () => {
     expect(v!.cut[0]).toMatchObject({ where: expect.stringMatching(/^button\.go/), measured: expect.stringMatching(/\d+px/), css: expect.stringContaining('nowrap') });
     expect(v!.shot).toBe('/9j/AAAA');
   });
+  it('names the line that is only whole because it is set smaller', async () => {
+    const v = await abroad('<h1 style="margin:40px 20px">바다</h1><button class="go" style="width:120px;height:44px;padding:0;border:0;font-size:17px;overflow:hidden;white-space:nowrap;margin:20px">다시 시작하기</button>');
+    expect(v!.cut).toHaveLength(1);
+    expect(v!.cut[0]).toMatchObject({ where: expect.stringMatching(/^button\.go "/), measured: expect.stringMatching(/^17px type set at 1[0-5](?:\.\d)?px to fit$/), css: expect.stringContaining('width:120px') });
+    expect(v!.shot).toBe('/9j/AAAA');
+  });
   it('finds nothing where the box grows with its words, and says so with no picture', async () => {
     expect(await abroad('<h1 style="margin:40px 20px">바다</h1><button class="go" style="min-width:96px;max-width:100%;min-height:44px;margin:20px">다시 시작하기</button>')).toEqual({ cut: [], shot: null });
   });
