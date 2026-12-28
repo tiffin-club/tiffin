@@ -114,6 +114,9 @@ describe('a tiffin moves', () => {
     expect(await of('Tides')).toMatchObject({ latest: 3000, lined: true, count: 1, was: [{ cover: `/api/pages/${one.id}/versions/3/picture` }, { color: '#101010' }, {}] });
     w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state) VALUES ('ak_1', ?, ?, ?, 0, 1, 'Snow', 9000, 'waiting')").run(who, one.id, one.id);
     expect((await of('Tides')).latest).toBe(9000); w.raw.prepare("UPDATE asks SET state = 'stopped'").run(); expect((await of('Tides')).latest).toBe(3000);
+    // The words that made the version now standing go with it; those of an earlier one do not.
+    w.raw.prepare("UPDATE asks SET state = 'done', made_id = page_id, made_version = 2, ended_at = 1").run(); expect((await of('Tides')).words).toBeUndefined();
+    w.raw.prepare('UPDATE asks SET made_version = 4').run(); expect(await of('Tides')).toMatchObject({ words: 'Snow', has: expect.any(Array) });
   });
 });
 
@@ -169,19 +172,8 @@ describe('a tiffin of several in Mine', () => {
 
 describe('on the screen', () => {
   const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-  it('Mine is the person\'s tiffins as covers on one screen; one chapter plays on a tap, several are laid out in Mine', () => {
-    const app = read('App.tsx');
-    expect(app).toMatch(/<MineCovers covers=\{covers\} asks=\{told\.list\} ais=\{theirs\} received=\{receivedAll\} lounge=\{lounge\} looked=\{looked\} stage=\{focused\?\.mine \? page\?\.tr : undefined\} awake=\{tab === 'mine' && !focused\} here=\{tab === 'mine'\} clear=\{[^}]+\} onCover=\{playCover\} onOpen=\{\(chapters, id, mine\) => setFocused\(\{ line: chapters, id, mine \}\)\}/);
-    expect(read('MineCovers.tsx')).not.toMatch(/ChapterSheet/);
-  });
   it('Focus opened from Mine goes on past a tiffin\'s last chapter to the next cover', () => {
     expect(read('App.tsx')).toMatch(/onBeyond=\{focused\.mine \? beyondMine : undefined\}/);
-  });
-  it('Focus\'s rail opens the tiffin\'s chapters, the one on stage marked, and a chapter opens along the tiffin', () => {
-    const app = read('App.tsx');
-    expect(app).toMatch(/onChapters=\{hasChapters\(many\) \? \(\) => setSheetOf\(true\) : undefined\}/);
-    expect(app).toMatch(/onOpen=\{\(chapters, id\) => \{ setSheetOf\(false\); setFocused\(\{ line: chapters, id, mine: focused\?\.mine \}\); \}\}/);
-    expect(read('Rail.tsx')).toMatch(/aria-label="Chapters" title="Chapters" onClick=\{onChapters\}/);
   });
   it('someone else\'s tiffin can be saved to Mine from its chapters; the ribbon fills once it is', () => {
     const sheet = read('ChapterSheet.tsx');

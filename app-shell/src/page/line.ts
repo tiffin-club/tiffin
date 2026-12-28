@@ -1,4 +1,4 @@
-import { shownName } from '../account/shown.js';
+import { shownName, shownPicture } from '../account/shown.js';
 import { saidOf } from '../ask/asks.js';
 import { historyOf, rowOf, type PageEnv, type Row } from './bundle.js';
 import { copyIdOf, originalOf, SHARED } from './copy.js';
@@ -83,7 +83,9 @@ export interface LineNode {
   /** What points at it: pg_x@3, or the page alone where the version is not told. */ handle: string;
   title: string; at: number | null; current: boolean;
   /** The app or agent that put the version up, on a page of the asker's own. */ by?: string;
-  /** Whose work it is, where it is not the asker's. */ maker?: string;
+  /** The model its agent said made it, and the level it thought at. */ model?: string; thinking?: string;
+  /** Whose work it is, where it is not the asker's, and their picture. */ maker?: string; face?: string;
+  /** What a work has as it plays now: its likes, and what people said of it. */ likes?: number; said?: number;
   changed: string | null; /** What was said to the work it came of, where the asker said it or it was shown to them. */ words?: string; /** The work proposed them (src/ask/proposed.ts). */ proposed?: true; picture?: string;
   /** On the first of a page's: the handle it was made from. */ made_from: string | null;
   /** A version something was made from that is kept no longer. */ gone?: true;
@@ -96,10 +98,10 @@ export interface Line { /** The handle of the page asked for, as it plays now. *
 /** How many works one line shows, and how far up it is walked. */
 export const LINE_WORKS = 24;
 const DEEP = 64;
-type Work = Row & { made_at: number; remixed_from: string | null; remixed_version: number | null; remix_ok: number; seen: string | null; seen_title: string; seen_cover: string | null; maker: string; shown: number; blank: number };
+type Work = Row & { made_at: number; remixed_from: string | null; remixed_version: number | null; remix_ok: number; seen: string | null; seen_title: string; seen_cover: string | null; maker: string; face: string | null; shown: number; blank: number };
 /** Works the asker may be told of, ?1 the asker and ?2 the place: `seen` is what plays for everyone, the page itself or its Lounge copy. Written when asked: the modules it reads from import this one. */
 const told = (): string => `SELECT p.id, p.track_id, p.made_by, p.title, p.subtitle, p.cover, p.color, p.made_at, p.updated_at, p.origin, p.lounge_at, p.link_gen, p.remixed_from, p.remixed_version, p.remix_ok,
-    COALESCE(q.id, p.id) AS seen, COALESCE(q.title, p.title) AS seen_title, CASE WHEN q.id IS NULL THEN p.cover ELSE q.cover END AS seen_cover, ${shownName('a')} AS maker, q.id IS NULL AND p.made_by != ?1 AS shown,
+    COALESCE(q.id, p.id) AS seen, COALESCE(q.title, p.title) AS seen_title, CASE WHEN q.id IS NULL THEN p.cover ELSE q.cover END AS seen_cover, ${shownName('a')} AS maker, ${shownPicture('a')} AS face, q.id IS NULL AND p.made_by != ?1 AS shown,
     p.remixed_from IS NOT NULL AND (SELECT COUNT(*) = 1 AND MAX(v.by) = 'person' AND MAX(v.message) LIKE '${COPIED}%' FROM page_versions v WHERE v.page_id = p.id) AS blank
   FROM pages p JOIN people a ON a.id = p.made_by LEFT JOIN pages q ON q.id = (SELECT c.id FROM pages c
     WHERE (c.id = p.id OR c.copy_of = p.id) AND c.lounge_at IS NOT NULL AND c.hidden_at IS NULL AND ${up('c')} AND c.id NOT IN (${HELD}) LIMIT 1)
@@ -152,7 +154,40 @@ export async function lineOf(env: Env, page: string, asker: string | null): Prom
     for (const k of [...works.values()].filter((o) => o !== top && o.remixed_from === w.id).sort((a, b) => from.get(b.id)!.col - from.get(a.id)!.col)) lay(k);
   };
   lay(top);
+  const counts = await lovedOf(env.DB, [...works.keys()]);
+  for (const w of works.values()) { const now = rows.get(w.id)!.find((s) => s.current); if (now) Object.assign(now, counts.get(w.id)); }
   return { at: rows.get(asked.id)!.find((s) => s.current)!.handle, nodes, more };
+}
+
+/**
+ * How many works came of a page, and of those in turn, that the asker may be told of (`told`), and how many of them by the version of it
+ * they left from. One reached only through a work they are not told of is not counted, nor is an unchanged copy nothing was made from.
+ */
+export async function spunOf(env: Env, page: string, asker: string | null): Promise<{ spun: number; at: Record<number, number> }> {
+  const root = await originalOf(env.DB, page), came = new Map<string, { from: string; of: number | null; blank: boolean }>();
+  for (let level = [root], deep = 0; level.length && deep < DEEP; deep++) {
+    const found: Work[] = [];
+    for (let i = 0; i < level.length; i += 90) found.push(...(await env.DB.prepare(`${told()} AND p.remixed_from IN (${level.slice(i, i + 90).map((_, n) => `?${n + 3}`).join(',')})`).bind(asker ?? '', env.PLACE ?? '', ...level.slice(i, i + 90)).all<Work>()).results);
+    level = [];
+    for (const w of found) if (w.id !== root && !came.has(w.id)) { came.set(w.id, { from: w.remixed_from!, of: w.remixed_from === root ? w.remixed_version : came.get(w.remixed_from!)?.of ?? null, blank: Boolean(w.blank) }); level.push(w.id); }
+  }
+  const parents = new Set([...came.values()].map((w) => w.from)), at: Record<number, number> = {};
+  let spun = 0;
+  for (const [id, w] of came) if (!w.blank || parents.has(id)) { spun++; if (w.of !== null) at[w.of] = (at[w.of] ?? 0) + 1; }
+  return { spun, at };
+}
+
+/** The likes and the words of these works, a Lounge copy's with its original's (copy.ts). */
+async function lovedOf(db: D1Database, ids: readonly string[]): Promise<Map<string, { likes: number; said: number }>> {
+  const of = new Map((await Promise.all(ids.map(async (id) => [[id, id], [await copyIdOf(id), id]] as const))).flat()), out = new Map(ids.map((id) => [id, { likes: 0, said: 0 }])), all = [...of.keys()];
+  // D1 binds at most 100 values to one query.
+  for (let i = 0; i < all.length; i += 90) {
+    const part = all.slice(i, i + 90), holds = part.map(() => '?').join(',');
+    const [likes, said] = await db.batch<{ page_id: string; n: number }>([db.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND page_id IN (${holds}) GROUP BY page_id`).bind(...part), db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${holds}) GROUP BY page_id`).bind(...part)]);
+    for (const r of likes!.results) out.get(of.get(r.page_id)!)!.likes += r.n;
+    for (const r of said!.results) out.get(of.get(r.page_id)!)!.said += r.n;
+  }
+  return out;
 }
 
 /** What stands with a work, in the Lounge or in its person's Mine: the others of its line told there. */
@@ -164,7 +199,7 @@ const PILE_SHOWN = 2;
  * besides for them. `ids`: the works asked for, else every one. A work left out is not said to be, and nothing is joined through it, as
  * in lineOf; an unchanged copy is one of them only where something was made from it.
  */
-export async function pilesOf(db: D1Database, place: string, ids?: readonly string[], asker = ''): Promise<Map<string, Pile>> {
+export async function pilesOf(db: D1Database, place: string, ids?: readonly string[], asker = '', shown = PILE_SHOWN): Promise<Map<string, Pile>> {
   const all = new Map((await db.prepare(`${told()} AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind(asker, place).all<Work>()).results.map((w) => [w.id, w]));
   for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && ![...all.values()].some((o) => o.remixed_from === w.id)));) all.delete(bare.id);
   const lines = new Map<string, Work[]>(), out = new Map<string, Pile>(), asked = ids && new Set(ids);
@@ -178,7 +213,7 @@ export async function pilesOf(db: D1Database, place: string, ids?: readonly stri
     lines.set(top.id, [...(lines.get(top.id) ?? []), w]);
   }
   for (const [top, works] of lines) for (const w of works.length > 1 ? works : []) if (!asked || asked.has(as(w)))
-    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, PILE_SHOWN).map(face) });
+    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, shown).map(face) });
   return out;
 }
 
@@ -187,6 +222,6 @@ const begins = (words: string): string => { const all = [...words.replace(/\s+/g
 /** A work's steps, the first first: every version kept of the asker's own; of anyone else's, the one that plays. */
 async function stepsOf(env: Env, w: Work, own: boolean, said: ReadonlyMap<string, { words: string; proposed?: true; said: string | null }>): Promise<LineNode[]> {
   const place = { made_from: null, col: 0, row: 0 }, as = said.get(handleOf(w.id, 1)), at = own ? '' : w.shown ? await filesAt(env as LinkEnv & Env, { id: w.id, link_gen: w.link_gen ?? 0, lounge_at: null }) : `/play/${w.seen}/`;
-  if (!own) return [{ page_id: w.seen!, version: null, handle: w.seen!, title: w.seen_title, at: w.made_at, current: true, maker: w.maker, changed: as?.said ?? null, ...(as ? { words: begins(as.words) } : {}), ...(w.remix_ok || w.shown ? { open: true as const } : {}), ...(w.seen_cover ? { picture: `${at}assets/${w.seen_cover}` } : {}), ...place }];
-  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: begins(said.get(handleOf(w.id, v.version))!.words), ...(said.get(handleOf(w.id, v.version))!.proposed ? { proposed: true as const } : {}) } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
+  if (!own) return [{ page_id: w.seen!, version: null, handle: w.seen!, title: w.seen_title, at: w.made_at, current: true, maker: w.maker, ...(w.face ? { face: w.face } : {}), changed: as?.said ?? null, ...(as ? { words: begins(as.words) } : {}), ...(w.remix_ok || w.shown ? { open: true as const } : {}), ...(w.seen_cover ? { picture: `${at}assets/${w.seen_cover}` } : {}), ...place }];
+  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, ...(v.model ? { model: v.model, ...(v.thinking ? { thinking: v.thinking } : {}) } : {}), changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: begins(said.get(handleOf(w.id, v.version))!.words), ...(said.get(handleOf(w.id, v.version))!.proposed ? { proposed: true as const } : {}) } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
 }

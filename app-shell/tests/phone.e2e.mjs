@@ -62,7 +62,7 @@ async function phone(sheet = 'sent') {
     quiet() { quiet = true; },
     /** From the Lounge's reel, by the slow press: Focus takes the work's own frame. */
     async card() {
-      await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await hold(195, 422, 60); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
+      await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await app.locator('.lead-play').click(); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
       const f = await frame(LIVE); if (await on(app)) fail('a page in its card kept the screen on');
       await hold(195, 422, 1000); await app.locator(TAKEN).waitFor({ timeout: 3000 }).catch(() => fail('Focus did not take the card\'s frame'));
       await app.waitForTimeout(700); return f;
@@ -94,11 +94,11 @@ try {
     await f.evaluate(() => navigator.wakeLock.request('screen')); await p.app.waitForTimeout(200); await is(1, 'asked for again');
     // 4. Restart is a new document: one lock, its own.
     if (way === 'link') {
-      await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Restart' }).click();
+      await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-again').click();
       await p.app.waitForTimeout(1800); await is(1, 'after a restart');
     }
     // 5. Left, none.
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click();
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click();
     await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
@@ -152,8 +152,9 @@ try {
     await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }); await shot(p.app, 'where-1-asked');
     if (await watches()) fail('the phone was asked where it is before the person');
     // A finger still playing the page is no yes.
-    await p.app.reload(); f = await p.link('pg_dev'); await f.evaluate(() => document.getElementById('near').click()); await ask.waitFor({ timeout: 2000 }); await p.app.locator('.phone-ask .pf-yes').click({ force: true, noWaitAfter: true }); await p.app.waitForTimeout(100);
-    if (!(await ask.count()) || await watches()) fail('a press as the ask came up answered it');
+    await p.app.reload(); f = await p.link('pg_dev'); await f.evaluate(() => document.getElementById('near').click()); await ask.waitFor({ timeout: 2000 }); await p.app.waitForTimeout(100);
+    await p.app.evaluate(() => { for (let i = 0; i < 10; i++) document.querySelector(i % 2 ? '.phone-ask .pf-cancel' : '.phone-ask .pf-yes').click(); }); if (!(await ask.count()) || await watches()) fail('a press as the ask came up answered it');
+    const words = (await ask.innerText()).replace(/\s+/g, ' ').trim(); if (words !== 'What the phone has wants to know roughly where you are Within about a kilometer. Not now Allow') fail(`the ask says "${words}"`);
     await p.app.waitForTimeout(700); await p.press(p.app, '.phone-ask .pf-yes'); await p.app.waitForTimeout(400);
     if (await ask.count() || await watches() !== 1 || JSON.stringify(await at(f)) !== '[[37.77,-122.42,1000]]') fail(`after a yes the page has ${JSON.stringify(await at(f))}`);
     if (await lit.count() !== 1) fail('nothing says that the page knows where the person is'); await shot(p.app, 'where-2-lit');
@@ -165,7 +166,8 @@ try {
     if ((await at(f)).at(-1) !== 1 || await p.app.locator('.pause').count() || await watches() !== 1) fail('Escape did not say no to the ask alone');
     // The yes is kept for this page on this device; taken back, it is asked again.
     f = await p.link('pg_dev'); await p.press(f, '#near'); if (await ask.count() || await watches() !== 1) fail('a yes was not kept');
-    await p.press(p.app, '.phone-lit button'); if (await watches() || await lit.count() || (await at(f)).at(-1) !== 1) fail('a tap on the mark did not take it back');
+    await p.press(p.app, '.phone-lit button'); if (await watches() || (await at(f)).at(-1) !== 1 || await p.app.locator('.phone-lit button[data-no]').count() !== 1) fail('a tap on the mark did not take it back, and strike it through'); await shot(p.app, 'where-6-off');
+    await p.press(p.app, '.phone-lit button'); await ask.waitFor({ timeout: 2000 }).catch(() => fail('the mark struck through did not ask again')); await p.app.waitForTimeout(700); await p.press(p.app, '.phone-ask .pf-cancel');
     f = await p.link('pg_dev'); await p.press(f, '#near'); await ask.waitFor({ timeout: 2000 }).catch(() => fail('what was taken back was not asked again'));
     f = await p.link('pg_none'); if (await ask.count()) fail('the ask outlived its page');
     // As it looks by day, and with the app's marks called up beside it.
@@ -191,7 +193,7 @@ try {
     await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is('', 'under the pause menu');
     await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(900); await is('audio,video', 'after the pause'); if (await moves() !== '640 moves') fail('the page\'s own stream did not go on after the pause');
     await p.press(p.app, '.phone-lit button[aria-label="Stop camera"]'); await is('audio', 'after a tap on the camera\'s mark'); if (await f.evaluate(() => window.__track.readyState) !== 'ended') fail('the page was not told its camera was taken back');
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause button', { hasText: 'Leave' }).click(); await p.app.waitForTimeout(600); await is('', 'after leaving');
+    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click(); await p.app.waitForTimeout(600); await is('', 'after leaving');
     await p.ctx.close();
   };
   // Each on a phone of its own, three at a time.

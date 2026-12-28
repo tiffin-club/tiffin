@@ -3,7 +3,7 @@ import type { PageInfo, Pile as Piled } from './api.js';
 
 /*
  * A work with others in its line stands on them (docs/SPIN-OFF-LINE.md): their pictures come out from under it, and a press plays the work
- * with its line laid under it (LineStrip.tsx).
+ * with its versions over the whole screen (Tree.tsx).
  */
 /** Lays the line of a work under it. */
 export type Spread = (page: PageInfo) => void;

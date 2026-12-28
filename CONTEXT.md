@@ -123,15 +123,20 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
-A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
+Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
+as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
+Its title and its one line follow too. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
+Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
+Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
 Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
+It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas or set in an SVG, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
-Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
-plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
+Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that is translated: its picture, its
+title and its line turn to the original together, where it stands, while it plays on; and every work plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
 _Avoid_: localization, subtitle
 
 **Views**:
@@ -333,14 +338,23 @@ _Avoid_: retry limit, kill switch
 
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
-maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
+maker and keeper. What is safe, what plays and what a finger does are checked the same for everyone, with no list of
+exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
 or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
 prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
-`preview_page` (`PREVIEW_FIRST`). What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+`preview_page` (`PREVIEW_FIRST`); a Featured account's is held to neither. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review
+
+**Featured account**:
+An account whose works arrive finished, so what its connected agents upload goes up as it was made (src/page/featured.ts,
+`people.featured`). Its agent reads only that and the conditions of the files (src/connector/featured.ts). What is safe and what
+plays is refused as for everyone; nothing is said of the craft, but for one line where something is cut, soft or still under a
+drag. Every work says who paid for it: a sponsor, or that nobody did. Only the owner makes an account one: no screen, tool or
+argument does. What tiffin's operator has to tell one such account is said to its agents alone (`people.agent_note`). The mark says nothing of its works' place in the Lounge, and a spin-off of one by anyone else is held as theirs.
+_Avoid_: partner, premium account, verified, whitelist
 
 **Keeper**:
 tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,
@@ -410,7 +424,7 @@ company's matters stays in Mine, and says so on its rail. One press sends a work
 waiting for them kept with it, and nothing is asked (`web/src/lounge-send.ts`). Its owner moves it back to Mine, or deletes it, from its ⋯ in the
 Lounge itself; one taken back never goes there by itself again. In Settings they keep all their new works in Mine at once.
 A work kept up with new data each day is read each day. A day with something of somebody's own in it stays with its owner, and
-everyone else goes on with the last one; Keep shows it to everyone, and the next day with none goes out by itself
+everyone else goes on with the last one; Everyone shows it to them, and the next day with none goes out by itself
 (`patchData` in `src/page/bundle.ts`).
 _Avoid_: Discover, explore
 
@@ -434,9 +448,15 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
+(`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
+
+**Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
+there are and the size each is drawn at (`slides`). Slide n stands alone at the page's address with `#n`. The one in the middle is the page
+itself, playing; its neighbours are pictures shot once it is up. Sideways is the next slide, up and down stays the next work. A page whose
+numbers bring up nothing of their own is played as any other.
 
 **Ask**:
 What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
@@ -473,12 +493,12 @@ what they said, what changed, and the page, which plays for that maker and may b
 it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
-**Show everyone**:
+**Everyone**:
 The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
-tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it reads **Show everyone**
-since 2026-12-27): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
+tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it stands beside **Only you**,
+which the change is until then): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
 the page is as it was, and so are its title and its picture. Since 2026-12-28 a change lands by itself once its check has passed, as
-a work goes to the Lounge by itself (opt-out): it waits for Show everyone only where the change brings something of somebody's own
+a work goes to the Lounge by itself (opt-out): it waits for Everyone only where the change brings something of somebody's own
 the work did not have before (said in `personal`, or read by tiffin; src/page/byitself.ts bringsOwn) or where the person asked to
 see it first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
 beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
@@ -486,11 +506,11 @@ was and back, **Undo** lets the change go, and it can be brought back until anot
 waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
 once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and any change an app
 sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
-_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Show everyone)
+_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Everyone)
 
 **To the Lounge**:
 Where a work goes to be public (the toggle of the app's settings, and on tiffin's card in a chat the press that sends a work held
-in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Show everyone on a change, and a
+in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Everyone on a change, and a
 spin-off of it by anyone its maker allows, follow the same line. Connector copy says **To the Lounge**, never Keep.
 _Avoid_: publish, post, share (share is the copy a person sends by link)
 

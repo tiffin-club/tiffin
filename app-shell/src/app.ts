@@ -17,6 +17,7 @@ import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
 import { pages } from './page/bundle.js';
 import { asks } from './ask/asks.js';
+import { given } from './ask/says.js';
 import { feed } from './page/feed.js';
 import { saving } from './page/saved.js';
 import { tiffins } from './track/align.js';
@@ -40,6 +41,7 @@ import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { backfillPrints, movePrints } from './page/origin.js';
 import { wrote } from './page/near.js';
 import { weighDue } from './page/weight.js';
+import { slidesDue } from './page/slides.js';
 import { coverMissing, firstMissing, widen } from './page/covers.js';
 import { SHARE_TARGET } from './connector/filein.js';
 import type { BellEnv } from './connector/bell.js';
@@ -65,7 +67,7 @@ import { tuned } from './admin/settings.js';
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
  * plays, and what the app asks for.
  */
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#0f0f10', theme_color: '#0f0f10', lang: 'en', share_target: SHARE_TARGET,
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET,
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
@@ -135,7 +137,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
-      ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
+      ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await given(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
       for (const [k, v] of Object.entries(plays ? HSTS : PUBLIC)) answered.headers.set(k, v);
       wrote(request, answered);
@@ -192,6 +194,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { covers: c, ...(!c.left && !c.down ? { wide: await widen(env), firsts: await firstMissing(env) } : {}) }; }).then((done) => {
         for (const [event, c] of Object.entries(done ?? {})) if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event, shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
       }));
+      if (db && env.CSIDE) ctx.waitUntil(once(db, 'slides', () => slidesDue(env)).then((d) => { if (d && (d.shot.length || d.failed.length || d.down)) console.log(JSON.stringify({ event: 'slides', ...d, shot: d.shot.length })); }));
       // Pages that wait for a look are played, oldest first (src/page/checks.ts).
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
       // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).

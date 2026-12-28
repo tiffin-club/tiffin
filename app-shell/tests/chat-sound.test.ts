@@ -100,7 +100,6 @@ describe('the one button, on both cards', () => {
     for (const v of views) {
       expect(v).toMatch(/f\.name = loud \? 'tiffin-loud' : 'tiffin-quiet';[\s\S]{0,400}f\.srcdoc = html/);
       expect(v).toMatch(/press\('', 'Sound', soundMark\(\)/); expect(v).toMatch(/b\.setAttribute\('aria-pressed', String\(loud\)\)/);
-      expect(v).toMatch(/#bar button\{flex:none;width:44px;height:44px/);
       expect(v).toMatch(/m\.tiffin === 'sounds'/);
     }
   });

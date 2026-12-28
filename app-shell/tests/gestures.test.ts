@@ -1,44 +1,24 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { crossTo } from '../web/src/reach.js';
+import { asOne, isTwice, laidEdges, layDepth, laysDown, pinched, seen, sweepOf, type Two } from '../web/src/gestures.js';
 
-/*
- * Owner 12-13, one map of gestures on a page of Mine: up the next page, down the one before; past a tiffin's last page
- * up goes on to the next tiffin's first, past its first down goes back to the one before's last; only the very first and
- * very last give a little and come back. Right folds into the gallery, left is the Lounge, a tap turns the page over,
- * and while its back shows up and down turn it to the front first.
- */
-const names = ['Tides', 'Ridge', 'Pour'];
-const size = { Tides: 3, Ridge: 2, Pour: 1 } as Record<string, number>;
-const n = (t: string): number => size[t] ?? 0;
-
-describe('a turn past the end of a tiffin', () => {
-  it('up from the last page goes on to the next tiffin\'s first page', () => {
-    expect(crossTo(names, n, 'Tides', 1)).toEqual({ tiffin: 'Ridge', at: 0 });
+const go = (p: Two, a: [number, number], b = a): Two => [[p[0][0] + a[0], p[0][1] + a[1]], [p[1][0] + b[0], p[1][1] + b[1]]], P: Two = [[100, 400], [160, 500]];
+describe('two fingers over a work', () => {
+  it('are one only where both go the same way, and neither lags', () => {
+    expect(asOne(P, go(P, [40, 0]))).toBe(true); expect(asOne(P, go(P, [40, 0], [18, 0]))).toBe(true);
+    expect(asOne(P, go(P, [40, 0], [14, 0]))).toBe(false); expect(asOne(P, go(P, [40, 0], [-40, 0]))).toBe(false); expect(asOne(P, go(P, [40, 0], [0, 40]))).toBe(false);
   });
-  it('down from the first page goes back to the tiffin before, on its last page', () => {
-    expect(crossTo(names, n, 'Ridge', -1)).toEqual({ tiffin: 'Tides', at: 2 });
+  it('lay it the way they go across; up and down is nothing to an upright one, and stands a lying one', () => {
+    expect(sweepOf(P, go(P, [6, 0]), 0).is).toBe('wait'); expect(sweepOf(P, go(P, [20, 0]), 0)).toMatchObject({ is: 'lay', way: 1, axis: 0 }); expect(sweepOf(P, go(P, [-20, 3]), 0)).toMatchObject({ way: -1 });
+    expect(sweepOf(P, go(P, [0, 20]), 0).is).toBe('wait'); expect(sweepOf(P, go(P, [0, 40]), 0).is).toBe('no'); expect(sweepOf(P, go(P, [0, 20]), 1)).toMatchObject({ is: 'lay', axis: 1 });
   });
-  it('a tiffin of one page goes on and back too', () => {
-    expect(crossTo(names, n, 'Pour', -1)).toEqual({ tiffin: 'Ridge', at: 1 });
-    expect(crossTo(names, n, 'Ridge', 1)).toEqual({ tiffin: 'Pour', at: 0 });
-  });
-  it('is nowhere at the very first and the very last: those give a little and come back', () => {
-    expect(crossTo(names, n, 'Tides', -1)).toBeNull();
-    expect(crossTo(names, n, 'Pour', 1)).toBeNull();
-    expect(crossTo(names, n, null, 1)).toBeNull();
-  });
+  it('that open or close on the way let it go back', () => { expect(pinched(P, go(P, [90, 0]))).toBe(false); expect(pinched(P, go(P, [-20, -40], [60, 60]))).toBe(true); });
+  it('carry on when let go far enough, or fast', () => { expect(layDepth(156, 390)).toBe(.5); expect(laysDown(.3, 0)).toBe(true); expect(laysDown(.1, 0)).toBe(false); expect(laysDown(.1, 400)).toBe(true); expect(laysDown(.5, -300)).toBe(false); });
 });
-
-describe('the pages follow the map', () => {
-  const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-  it('an opened page turns both ways: down is no longer the gallery\'s', () => {
-    expect(pages).not.toMatch(/dy: Math\.min\(0, m\.dy \?\? 0\)/);
-  });
-  it('with its back showing, up and down turn the page to its front, and turn no page', () => {
-    // The release stays on the page it is on (go(at): back where it stands, no page turned), and turns it to its front.
-    expect(pages).toMatch(/if \(backNow\.current\) \{ if \(m\.tiffin === 'release'\) \{ go\(at\); if \(stepOf\(axis, m, innerHeight\)\) turnOver\(\); \} return; \}/);
-    expect(pages).toMatch(/if \(backNow\.current\) \{ turnOver\(\); return; \}/);
-  });
+it('a work on its side has the screen as it is held', () => {
+  expect(seen([0, -50], 0)).toEqual([0, -50]); expect(seen([50, 0], 1).map((n) => n + 0)).toEqual([0, -50]); expect(seen([-50, 0], -1).map((n) => n + 0)).toEqual([0, -50]);
+  const e = { top: 59, right: 1, bottom: 34, left: 2 }; expect(laidEdges(e, 1)).toEqual({ top: 1, right: 34, bottom: 2, left: 59 }); expect(laidEdges(e, -1)).toEqual({ top: 2, right: 59, bottom: 1, left: 34 });
+});
+it('two quick presses in one place, on one work, are a like', () => {
+  const a = { id: 'a', at: [100, 100] as const, t: 1000 };
+  expect(isTwice(a, { ...a, t: 1300 })).toBe(true); expect(isTwice(a, { ...a, t: 1400 })).toBe(false); expect(isTwice(a, { ...a, id: 'b', t: 1100 })).toBe(false); expect(isTwice(a, { id: 'a', at: [100, 150], t: 1100 })).toBe(false); expect(isTwice(null, a)).toBe(false);
 });

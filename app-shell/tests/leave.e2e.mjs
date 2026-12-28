@@ -24,8 +24,8 @@ const person = async () => {
   return { ctx, j, get, make };
 };
 const WAYS = {
-  'Escape': async (p) => { await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Leave' }).click({ timeout: 3000 }); },
-  'Escape in the page': async (p) => { await p.mouse.click(195, 300); await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Leave' }).click({ timeout: 3000 }); },
+  'Escape': async (p) => { await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Back' }).click({ timeout: 3000 }); },
+  'Escape in the page': async (p) => { await p.mouse.click(195, 300); await p.keyboard.press('Escape'); await p.locator('.pause').getByRole('button', { name: 'Back' }).click({ timeout: 3000 }); },
   '✕': (p) => p.evaluate(() => document.querySelector('.focus-exit').click()),
   'the system\'s back': (p) => p.evaluate(() => history.back()),
 };

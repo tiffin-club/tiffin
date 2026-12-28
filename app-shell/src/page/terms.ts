@@ -1,6 +1,7 @@
 import { originalOf } from './copy.js';
 import { indexOpenSource, isSpinOff, mergeOpenSource } from './opensource.js';
 import { repoOf } from './repo.js';
+import { slidesOf, type Slides } from './slides.js';
 
 /*
  * What an upload says of a page beside the page itself (owner 2026-12-24): what it sells (commerce), whose work and
@@ -14,11 +15,11 @@ import { repoOf } from './repo.js';
 
 export const FOR_WHOM_MAX = 300, LINE_MAX = 200, NAME_MAX = 80, LICENSE_MAX = 60, OPEN_SOURCE_MAX = 24;
 export interface Commerce { product: string; price?: number; currency?: string; url?: string }
-export interface Provenance { sponsor?: string; attribution?: string; disclosure?: string }
+export interface Provenance { sponsor?: string; attribution?: string; disclosure?: string; /** Nobody paid for it, said by a Featured account in place of a sponsor (featured.ts). */ unpaid?: true }
 /** An open source project a page stands on: its own name, its repository on GitHub, and its licence where that was said. */
 export interface OpenSource { name: string; url: string; license?: string }
 /** What an upload sent: a field left out stays as it was, null lets go of it. */
-export interface Terms { commerce?: Commerce | null; provenance?: Provenance | null; for_whom?: string | null; repo?: string | null; open_source?: OpenSource[] | null }
+export interface Terms { commerce?: Commerce | null; provenance?: Provenance | null; for_whom?: string | null; repo?: string | null; open_source?: OpenSource[] | null; /** What a work of slides says of them (slides.ts). */ slides?: Slides | null }
 
 /** One line of plain words: no control, no markup, no character that turns the line around. */
 const line = (v: unknown, max: number): string | null => {
@@ -60,7 +61,9 @@ function provenanceOf(v: unknown): Provenance | null {
     if (!s) return null;
     out[k] = s;
   }
-  return Object.keys(out).length ? out : null;
+  if (f.unpaid === true) out.unpaid = true;
+  // It cannot be paid for and not.
+  return Object.keys(out).length && !(out.sponsor && out.unpaid) ? out : null;
 }
 
 /** The whole list, each project once, in the order it was said; null where any part of it is not as asked. */
@@ -77,7 +80,7 @@ function openSourceOf(v: unknown): OpenSource[] | null {
   return [...out.values()];
 }
 
-export function termsOf(b: Record<string, unknown>): Terms | { error: 'BAD_COMMERCE' | 'BAD_PROVENANCE' | 'BAD_FOR_WHOM' | 'BAD_REPO' | 'BAD_OPEN_SOURCE' } {
+export function termsOf(b: Record<string, unknown>): Terms | { error: 'BAD_COMMERCE' | 'BAD_PROVENANCE' | 'BAD_FOR_WHOM' | 'BAD_REPO' | 'BAD_OPEN_SOURCE' | 'BAD_SLIDES' } {
   const out: Terms = {};
   if (b.commerce !== undefined) { out.commerce = b.commerce === null ? null : commerceOf(b.commerce); if (b.commerce !== null && !out.commerce) return { error: 'BAD_COMMERCE' }; }
   if (b.provenance !== undefined) { out.provenance = b.provenance === null ? null : provenanceOf(b.provenance); if (b.provenance !== null && !out.provenance) return { error: 'BAD_PROVENANCE' }; }
@@ -85,14 +88,15 @@ export function termsOf(b: Record<string, unknown>): Terms | { error: 'BAD_COMME
   // Empty, it is taken off: a tool's text argument has no null.
   if (b.repo !== undefined) { const none = b.repo === null || b.repo === ''; out.repo = none ? null : repoOf(b.repo); if (!none && !out.repo) return { error: 'BAD_REPO' }; }
   if (b.open_source !== undefined) { const l = b.open_source === null || b.open_source === '' ? [] : openSourceOf(b.open_source); if (!l) return { error: 'BAD_OPEN_SOURCE' }; out.open_source = l.length ? l : null; }
+  if (b.slides !== undefined) { const none = b.slides === null || b.slides === ''; out.slides = none ? null : slidesOf(b.slides); if (!none && !out.slides) return { error: 'BAD_SLIDES' }; }
   return out;
 }
 
 export async function keepTerms(db: D1Database, page: string, t: Terms, now: number): Promise<void> {
-  const cols = (['commerce', 'provenance', 'for_whom', 'repo', 'open_source'] as const).filter((k) => t[k] !== undefined);
+  const cols = (['commerce', 'provenance', 'for_whom', 'repo', 'open_source', 'slides'] as const).filter((k) => t[k] !== undefined);
   if (!cols.length) return;
   const of = (k: (typeof cols)[number]): string | null => { const v = t[k]; return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v); };
-  await db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}`)
+  await db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}${t.slides !== undefined ? ', slides_ok = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_ok ELSE 0 END, slides_at = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_at END' : ''}`)
     .bind(page, now, ...cols.map(of)).run();
   // The same list, one row a project by its address in lower case, for the reverse index (opensource.ts).
   if (t.open_source !== undefined) await indexOpenSource(db, page, t.open_source ?? [], now);
@@ -103,8 +107,17 @@ export async function shownTerms(db: D1Database, page: string): Promise<{ commer
   const r = await db.prepare('SELECT commerce, provenance, repo, open_source FROM page_terms WHERE page_id = ?').bind(await originalOf(db, page)).first<{ commerce: string | null; provenance: string | null; repo: string | null; open_source: string | null }>();
   return { ...(r?.commerce ? { commerce: JSON.parse(r.commerce) as Commerce } : {}), ...(r?.provenance ? { provenance: JSON.parse(r.provenance) as Provenance } : {}), ...(r?.repo ? { repo: r.repo } : {}), ...(r?.open_source ? { openSource: JSON.parse(r.open_source) as OpenSource[] } : {}) };
 }
+/** Who paid for each of these pages, by the ids asked for: said wherever its maker's name stands. `groups`, a page's original first (copy.ts groupsOf). */
+export async function paidFor(db: D1Database, groups: ReadonlyMap<string, readonly string[]>): Promise<Map<string, string>> {
+  const of = [...new Set([...groups.values()].map((g) => g[0]!))], paid = new Map<string, string>();
+  for (let i = 0; i < of.length; i += 90) {
+    const part = of.slice(i, i + 90);
+    for (const r of (await db.prepare(`SELECT page_id, json_extract(provenance, '$.sponsor') AS s FROM page_terms WHERE provenance IS NOT NULL AND page_id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ page_id: string; s: string | null }>()).results) if (r.s) paid.set(r.page_id, r.s);
+  }
+  return new Map([...groups].flatMap(([id, g]) => (paid.has(g[0]!) ? [[id, paid.get(g[0]!)!] as const] : [])));
+}
 /** Its maker says the repository or the open source alone, of the page or of its Lounge copy: the page itself is not sent again. False for a page that is not theirs. */
-export async function sayAlone(db: D1Database, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source'>, now = Date.now()): Promise<boolean> {
+export async function sayAlone(db: D1Database, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source' | 'slides'>, now = Date.now()): Promise<boolean> {
   const page = await originalOf(db, id);
   if (!(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(page, person).first())) return false;
   // A spin-off keeps the list of the page it came from: what its maker says is merged by address with the list it has.
@@ -114,6 +127,9 @@ export async function sayAlone(db: D1Database, person: string, id: string, t: Pi
 }
 /** The brief, for its owner's own agent. The caller has checked whose page it is. */
 export const briefOf = async (db: D1Database, page: string): Promise<string | null> => (await db.prepare('SELECT for_whom FROM page_terms WHERE page_id = ?').bind(page).first<{ for_whom: string | null }>())?.for_whom ?? null;
+
+/** What it says of its slides, for its owner's own agent and for a spin-off of it. */
+export const saysSlides = async (db: D1Database, page: string): Promise<Slides | null> => slidesOf((await db.prepare('SELECT slides FROM page_terms WHERE page_id = ?').bind(await originalOf(db, page)).first<{ slides: string | null }>())?.slides ?? null);
 
 /** The rows of the pages `pages` names (a `?` or a subquery), let go with them: what they say of themselves, and the open source they stand on. */
 export const dropTerms = (db: D1Database, pages: string, ...bind: unknown[]): D1PreparedStatement[] => [

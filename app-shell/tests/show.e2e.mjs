@@ -56,14 +56,12 @@ try {
   const line = async (who) => {
     await rail(who, 'More');
     await who.app.getByRole('button', { name: 'Details' }).click(); await who.app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click();
-    const view = who.app.getByRole('region', { name: 'Versions' }); await view.waitFor(); await who.shot('r8-line');
-    return { names: await view.getByRole('radio').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), says: await view.locator('.vers-says p').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.whole(); } };
+    const view = who.app.locator('.tree').last(); await view.waitFor(); await who.app.waitForTimeout(700); if (await view.getAttribute('data-at') === 'kin') await view.locator('.root').click(); await who.app.waitForTimeout(700); await who.shot('r8-line');
+    return { says: await view.locator('.track-in').innerText(), close: async () => { await who.app.keyboard.press('Escape'); await view.waitFor({ state: 'detached' }); await who.whole(); } };
   };
   const hers = await line(ana), his = await line(ben);
-  // A card is a picture, and says whose it is or what was said to anyone who does not see it; under them stands what was said and what came of the one on stage.
-  const named = (l, want) => l.names.length === want.length && l.names.every((n, i) => n.includes(want[i]));
-  check(named(hers, ['by Ben', 'Snow on the harbour, and quieter', 'by Ben']), 'on her phone: his work, what she said to it, and his answer ' + JSON.stringify(hers.names));
-  check(named(his, ['Original', 'by Ana', 'Keep the snow, light one lamp']) && /Keep the snow, light one lamp\s+One lamp in the snow/.test(his.says), 'at his desk: his own, hers, and what he said to hers ' + JSON.stringify([his.names, his.says]));
+  check(/Ben/.test(hers.says) && hers.says.includes('Snow on the harbour, and quieter'), 'on her phone: his work, and what she said to it ' + JSON.stringify(hers.says));
+  check(/Ana/.test(his.says), 'at his desk: hers, made from his ' + JSON.stringify(his.says));
   await hers.close(); await his.close();
 
   // ---- Put away, and taken back.

@@ -39,9 +39,17 @@ try {
   await a.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const p = await a.ctx.newPage(); p.setDefaultTimeout(6000); await p.goto(BASE + '/'); await toMine(p);
 
-  // 1. Ungrouped: every picture one size, nothing over the rest, what belongs to a work beside it, and the ask copied.
-  const sizes = await p.locator('.mshelf > .cover').evaluateAll((es) => new Set(es.map((e) => Math.round((e.querySelector('.cover-play') ?? e).getBoundingClientRect().width))).size);
-  if (sizes !== 1 || await p.locator('.mboard').count()) fail(`ungrouped, Mine is not one wall of one size (${sizes})`);
+  // 1. Ungrouped: the first work stands larger than the rest, and the ask is copied.
+  const sizes = await p.locator('.mshelf .pile-front').evaluateAll((es) => es.map((e) => Math.round(e.offsetWidth)));
+  if (!(sizes[0] > Math.max(...sizes.slice(1))) || await p.locator('.mboard').count()) fail(`ungrouped, the first work does not lead (${sizes})`);
+  // Past the hands, a work stands small; one last changed in an earlier month stands under that month's name.
+  const d1 = (q) => execSync(`npx wrangler d1 execute DB --local --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
+  const koi = `(SELECT id FROM pages WHERE track_id = '${tr.Koi}')`;
+  d1(`UPDATE pages SET made_at = made_at - 5184000000 WHERE id IN ${koi}; UPDATE page_versions SET at = at - 5184000000 WHERE page_id = ${koi}; UPDATE page_checks SET at = at - 5184000000 WHERE page_id = ${koi}`);
+  await p.reload(); await toMine(p);
+  if (await p.locator('.mon h3').count() !== 1 || await p.locator('.mon .old').count() !== 1) fail(`a work of an earlier month does not stand small under it (${await p.locator('.mon h3').count()} months, ${await p.locator('.old').count()} small, ${await p.locator('.pile').count()} hands)`);
+  d1(`UPDATE pages SET made_at = made_at + 5184000000 WHERE id IN ${koi}; UPDATE page_versions SET at = at + 5184000000 WHERE page_id = ${koi}; UPDATE page_checks SET at = at + 5184000000 WHERE page_id = ${koi}`);
+  await p.reload(); await toMine(p);
   await p.locator('.mshelf-ask').tap(); await p.locator('.mshelf-ask', { hasText: 'Copied' }).waitFor({ timeout: 2000 }).catch(() => fail('the ask says nothing of being copied'));
   if (!/my_tiffins[\s\S]*group_tiffins/.test(await p.evaluate(() => navigator.clipboard.readText()))) fail('the ask is not on the clipboard');
   await shot(p, 'wall');
@@ -49,14 +57,14 @@ try {
   // One work in its versions is one card on the other: its name plays the latest with its line under it, and nothing beside it; its picture plays the latest.
   const card = p.locator(`.mshelf .cover:has([data-key="${tr.Storm}"])`), line = p.getByRole('region', { name: 'Versions' }), on = () => line.locator('[aria-checked=true]').getAttribute('data-at');
   const calls = async () => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click(); await p.locator('.app[data-back] .rail').waitFor({ timeout: 4000 }); await p.waitForTimeout(500); };
-  const lies = await card.evaluate((e) => { const f = e.querySelector('.cover-play').getBoundingClientRect(), b = [...e.querySelectorAll('.cover-behind > i')].map((i) => i.getBoundingClientRect()), x = b.at(-1); return { n: b.length, beside: x.right - f.right, same: Math.abs(x.height - f.height) < 1, over: document.elementFromPoint(f.right - 6, f.top + 40)?.closest('button')?.className, by: document.elementFromPoint(x.right - 20, f.top + 40)?.closest('button')?.className }; });
-  if (lies.n !== 1 || lies.beside < 44 || !lies.same || !/cover-play/.test(lies.over) || !/cover-all/.test(lies.by) || await card.locator('.cover-n').count()) fail(`one work in two versions is not one card with the other beside it: ${JSON.stringify(lies)}`);
-  const at = await card.locator('.cover-behind').boundingBox(); await p.touchscreen.tap(at.x + at.width - 20, at.y + 40); await line.waitFor({ timeout: 6000 }).catch(() => fail('what lies behind it did not bring its line')); await p.waitForTimeout(700); await shot(p, 'line');
+  // Its picture is a hand of cards, the latest in front: a tap on it brings its line.
+  if (await card.locator('.pile-back').count() !== 1) fail('one work in two versions is not one card with the other behind it');
+  await card.locator('.pile-hand').tap(); await line.waitFor({ timeout: 6000 }).catch(() => fail('what lies behind it did not bring its line')); await p.waitForTimeout(700); await shot(p, 'line');
   if (await line.getByRole('radio').count() !== 2 || await on() !== `${storm[1]}@1`) fail('the line is not both, standing on the latest');
   await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away'));
-  if (!(await p.locator('.app[data-focus]').count())) fail('Escape left the work with its line');
-  await p.locator('.focus-exit').click(); await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }); await p.waitForTimeout(500);
-  await card.locator('.cover-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('its picture did not play'));
+  // Versions opened from a hand of cards: put away, Mine is there again.
+  await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('Escape did not lead back to Mine')); await p.waitForTimeout(500);
+  await card.locator('.pile-play').tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('Play did not play'));
   // As it plays, its versions are on the rail where chapters would be; one played from there is still of Mine, with the same button.
   const versions = p.locator('.rail').getByRole('button', { name: 'Versions' });
   await p.waitForTimeout(900); await calls(); if (await p.locator('.rail').getByRole('button', { name: 'Chapters' }).count()) fail('one work in its versions has chapters on the rail'); await shot(p, 'plays');
@@ -70,8 +78,7 @@ try {
   if (await p.locator('.mgrid').count() || !(await card.count())) fail('leaving it did not lead back to its card');
   // Over all of them laid out, leaving the work leads back to them.
   await p.locator('.mshelf-more').tap(); await p.locator('.mgrid .cover[data-pile] .cover-all').tap(); await line.waitFor({ timeout: 6000 });
-  await p.keyboard.press('Escape'); await line.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('Escape did not put the line away over the grid'));
-  await p.locator('.focus-exit').click(); await p.waitForTimeout(900); if (!(await p.locator('.mgrid').count())) fail('leaving the work closed the grid too');
+  await p.keyboard.press('Escape'); await p.locator('.app[data-focus]').waitFor({ state: 'detached', timeout: 4000 }).catch(() => fail('Escape did not lead back to the grid')); await p.waitForTimeout(900); if (!(await p.locator('.mgrid').count())) fail('leaving the versions closed the grid too');
   await p.keyboard.press('Escape'); await p.locator('.mgrid').waitFor({ state: 'detached', timeout: 3000 });
 
   // 2. Grouped: what came last, the groups in their order, what stands in none; one size, whole on the screen, nothing scrolls down.

@@ -8,7 +8,7 @@ import { fakeClock, html, ORIGIN, world, type Box } from './look-world.js';
 /*
  * A change an app sends to a work others can reach (src/page/confirm.ts): since 2026-12-28 it lands by itself once its
  * check passes, as a new work goes to the Lounge by itself — the person is not asked to approve every fix. It waits for
- * their word (Show everyone, CONTEXT.md) only where it brings something of somebody's own the work did not have before,
+ * their word (Everyone, CONTEXT.md) only where it brings something of somebody's own the work did not have before,
  * or where the person asked to see it first (hold true). Held, it is their alone until they keep it: the link, the
  * Lounge, the chat's player and a spin-off all have the page as it was.
  */
@@ -34,11 +34,11 @@ const versions = (w: W, id: string): number => (w.raw.prepare('SELECT COUNT(*) A
 const apart = (w: W): string[] => [...new Set([...w.kept.keys()].filter((k) => k.startsWith('next/')).map((k) => k.split('/')[2]!))];
 
 describe('a change an app sends to a work others can reach lands by itself (opt-out)', () => {
-  it('goes live under the same link once its check passes: no Show everyone, no question to the person', async () => {
+  it('goes live under the same link once its check passes: no Everyone, no question to the person', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { title: 'Second' });
     expect(out.isError).toBeFalsy();
     expect(out.content[0]!.text).toMatch(/is changed under the same link/);
-    expect(out.content[0]!.text).not.toMatch(/Show everyone|they alone see it/);
+    expect(out.content[0]!.text).not.toMatch(/press Everyone|they alone see it/);
     expect(out.structuredContent).not.toHaveProperty('waits_for');
     expect([await plays(w, id, 'maker'), await plays(w, id, null, k), versions(w, id)]).toEqual(['Two', 'Two', 2]);
     await w.rest();
@@ -66,7 +66,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
   it('holds where the agent says personal, and plays for its owner alone until they keep it, and by its link as it was', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { title: 'Second', personal: ['name'] });
     expect(out.isError).toBeFalsy();
-    expect(out.content[0]!.text).toMatch(/they alone see it until they press Show everyone/);
+    expect(out.content[0]!.text).toMatch(/they alone see it until they press Everyone/);
     expect(out.structuredContent).toMatchObject({ held: true, waits_for: 'the person' });
     expect([await plays(w, id, 'maker'), await plays(w, id, null, k)]).toEqual(['Two', 'Front']);
     await w.rest();
@@ -74,14 +74,14 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Banff' });
     const { held } = await on(w, id);
     expect(held).toMatchObject({ said: 'Now Two', app: 'Claude', before: 1, ready: true });
-    expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: true }]);
+    expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: true, version: 2, before: 1 }]);
     expect([await plays(w, id, null, k), versions(w, id), apart(w), (await on(w, id)).held]).toEqual(['Two', 2, [], undefined]);
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Second' });
   });
 
   it('holds where tiffin itself reads something of somebody\'s own the work did not have, even when the agent said []', async () => {
     const { w, id, k } = await up(), out = await send(w, id, '010-2345-6789', { personal: [] });
-    expect(out.content[0]!.text).toMatch(/Show everyone/);
+    expect(out.content[0]!.text).toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Front');
     expect((await w.call('page_status', { id })) as Said).toMatchObject({ out: { content: [{ text: expect.stringMatching(/waits for the person's word/) }] } });
   });
@@ -89,19 +89,19 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
   it('does not hold again for something of somebody\'s own the work already had', async () => {
     const { w, id, k } = await up({ html: html('Call 010-2345-6789') });
     const out = await send(w, id, 'Two');
-    expect(out.content[0]!.text).not.toMatch(/Show everyone/);
+    expect(out.content[0]!.text).not.toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Two');
   });
 
   it('holds where the person asked to see it first (hold true)', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { hold: true });
-    expect(out.content[0]!.text).toMatch(/Show everyone/);
+    expect(out.content[0]!.text).toMatch(/press Everyone/);
     expect(await plays(w, id, null, k)).toBe('Front');
   });
 
   it('says to the app that sent it whose word it waits for, and never that it is up', async () => {
     const { w, id } = await up(), said = (await send(w, id, 'Two', { hold: true })).content[0]!.text;
-    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/Show everyone/);
+    expect(said).toMatch(/they alone see it/i); expect(said).toMatch(/press Everyone/);
     expect(said).not.toMatch(/is changed under the same link|by itself once its check passes/);
     await w.rest();
     const stands = ((await w.call('page_status', { id })) as Said).out.content[0]!.text;
@@ -134,7 +134,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
       await send(w, id, 'Two', { hold: true });
       const { held } = await on(w, id);
       expect([lounge, held!.ready]).toEqual([lounge, !lounge]);
-      expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: !lounge }]);
+      expect(await says(w, id, { change: held!.change, do: 'keep' })).toMatchObject([200, { ok: true, kept: !lounge }]);
       expect(await plays(w, id, null, k)).toBe(lounge ? 'Front' : 'Two');
       await w.rest();
       expect([await plays(w, id, null, k), versions(w, id), apart(w)]).toEqual(['Two', 2, []]);
@@ -237,7 +237,7 @@ describe('what comes to a page while a change waits for its owner', () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await w.timed(async () => (await import('../src/page/checks.js')).checkPage(w.env, id));
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Front', false]);
-      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toEqual({ ok: true, kept: true });
+      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: true });
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Two', true]);
     }
   });
@@ -308,5 +308,19 @@ describe('what came of an ask: it lands by itself unless it brings something of 
     expect(await plays(w, id, 'maker')).toBe('Warm');
     expect((await send(w, id, 'Both', { ask: b.id })).isError).toBeFalsy();
     expect(await plays(w, id, 'maker')).toBe('Both');
+  });
+});
+
+describe('what everyone has is its owner\'s alone again', () => {
+  it('goes back for everyone else, waits for the same press, and loses no version', async () => {
+    const { w, id, k } = await up(); await send(w, id, 'Two', { title: 'Second' }); await w.rest();
+    expect(await says(w, id, { do: 'only', version: 2, before: 1 }, null)).toEqual([401, { error: 'SIGN_IN' }]);
+    expect((await says(w, id, { do: 'only', version: 1, before: 1 }))[0]).toBe(409);
+    expect((await says(w, id, { do: 'only', version: 2, before: 1 }))[0]).toBe(200);
+    const held = (await on(w, id)).held!;
+    expect([await plays(w, id, 'maker'), await plays(w, id, null, k), versions(w, id), held.ready]).toEqual(['Two', 'Front', 3, true]);
+    expect((await says(w, id, { change: held.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: true });
+    expect([await plays(w, id, null, k), versions(w, id), apart(w)]).toEqual(['Two', 4, []]);
+    expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Second' });
   });
 });

@@ -1,0 +1,44 @@
+import { useEffect, useRef, useState, type JSX } from 'react';
+import { Lock } from './icons.js';
+import { nameOf } from './madeby.js';
+import { modelsOf } from './models.js';
+import { Ai } from './Beside.js';
+
+/*
+ * A work that has just changed: what it was, one press away and laid over it while it is looked at, what was done and by whom, and who can
+ * see it. It stands in the place of what is otherwise done with the work, for as long as they stay with it.
+ */
+export interface Came {
+  /** The change, by its ask or its name. */ of: string; /** What was, where there is a picture of it. */ picture?: string | undefined; said?: string | undefined; app?: string | undefined; model?: string | undefined; thinking?: string | undefined; at?: number | undefined;
+  /** Whether everyone has it; none for a work that nobody else has at all, which goes to the Lounge or stays. */ up?: boolean; onUp: (up: boolean) => Promise<boolean>;
+}
+
+/** How long it is only theirs, said by the lock alone, before the two are there to choose from. */
+export const LOCKED_MS = 1500;
+/** Held, it goes as the finger does; a press alone leaves it there till the next. */
+const HELD_MS = 300;
+
+/** What it was, small at the corner of the work: pressed, it lies over the work. */
+export function Was({ picture, className, on, onOn }: { picture: string; className: string; on: boolean; onOn: (on: boolean) => void }): JSX.Element | null {
+  const [none, setNone] = useState(false), at = useRef(0), was = useRef(false);
+  if (none) return null;
+  return <button className={`${className} came-was`} type="button" aria-label="Before" aria-pressed={on} onPointerDown={(e) => { if (e.button) return; at.current = Date.now(); was.current = on; onOn(true); }} onPointerUp={() => { if (was.current || Date.now() - at.current > HELD_MS) onOn(false); }} onPointerCancel={() => onOn(false)}
+    onClick={(e) => { if (e.detail === 0) onOn(!on); }}><img src={picture} alt="" draggable={false} onError={() => { setNone(true); onOn(false); }} /></button>;
+}
+/** The whole of what it was, over the work. */
+export const Over = ({ picture, on, className }: { picture: string; on: boolean; className: string }): JSX.Element => <div className={`${className} came-over`} data-on={on ? '' : undefined} aria-hidden="true"><img src={picture} alt="" /><span>Before</span></div>;
+
+const seen = new Set<string>();
+/** The switch was there already: what it says now is the same work. */
+export const shownBefore = (of: string): void => { seen.add(of); };
+/** Who can see it: a lock for a moment, then the two to choose from. */
+export function Tell({ came, className }: { came: Came; className: string }): JSX.Element {
+  const [open, setOpen] = useState(came.up !== false || seen.has(came.of)), [going, setGoing] = useState<boolean | null>(null), up = going ?? came.up ?? false;
+  useEffect(() => { if (open) return; const t = setTimeout(() => { seen.add(came.of); setOpen(true); }, LOCKED_MS); return () => clearTimeout(t); }, [open, came.of]);
+  const to = (yes: boolean): void => { if (going !== null || yes === came.up) return; setGoing(yes); shownBefore(came.of); void came.onUp(yes).finally(() => setGoing(null)); };
+  if (came.up === undefined) return <button className={`${className} came-tell tap`} type="button" data-one="" onClick={() => to(true)}>To the Lounge</button>;
+  return <div className={`${className} came-tell`} role="group" aria-label="Who can see it" data-open={open ? '' : undefined} data-up={up ? '' : undefined}>
+    {open ? <><i /><button type="button" aria-pressed={!up} onClick={() => to(false)}>Only you</button><button type="button" aria-pressed={up} onClick={() => to(true)}>Everyone</button></> : <span role="img" aria-label="Only you"><Lock /></span>}</div>;
+}
+/** What was done, and by whom. */
+export const Did = ({ came }: { came: Came }): JSX.Element => { const made = came.model ? modelsOf({ models: [came.model], thinking: [came.thinking ?? null] })[0] : undefined; return <div className="view-did">{came.app && <Ai app={came.app} />}<div><p className="view-run"><b>{made?.name ?? (came.app ? nameOf(came.app) : 'Changed')}</b>{made?.levels[0] && <i>{made.levels[0]} thinking</i>}</p>{came.said && <p>{came.said}</p>}</div></div>; };

@@ -60,15 +60,26 @@ const readers = new Set<() => void>();
 /** The tongue works are asked for in (tongue.ts tongueNow), named in the address of every page from now on; none until it is told. */
 export const readIn = (to: string | null): void => { tongue = to; for (const f of readers) f(); };
 export const tongueAsked = (): string | null => tongue;
+/** Whether a frame of this address can be turned to that tongue, or to as it was written (none), where it stands: it was asked for in that tongue, and is no earlier version. */
+export const turnsWhereItStands = (src: string, to: string | null): boolean => {
+  const q = new URL(src).searchParams, hl = q.get('hl');
+  return Boolean(hl) && !q.has('was') && (to === null || to === hl);
+};
+/** Has a work's frame played in the tongue works are asked for in now, where it stands (src/play/tongue.client.js turn); false for one that is to be loaded anew for it. */
+export const turnIn = (f: { src: string; contentWindow: { postMessage(m: unknown, to: string): void } | null } | null | undefined): boolean => {
+  if (!f || !turnsWhereItStands(f.src, tongue)) return false;
+  f.contentWindow?.postMessage({ tiffin: 'tongue', off: tongue === null }, '*');
+  return true;
+};
 /** Hears each change of it (for useSyncExternalStore). */
 export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
- * (owner 12-21: Focus showed an iPhone the old page).
+ * (owner 12-21: Focus showed an iPhone the old page). Beside the tongue it says whether this browser translates on the device (translator.ts).
  */
 export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`] : [])];
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`, ...('Translator' in globalThis ? ['here=1'] : [])] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 

@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cornerOf, DOUBLE_MS, footShrinks, isDouble, LIFT_MS, stillPress, tuckOf } from '../web/src/mini.js';
+import { cornerOf, DOUBLE_MS, hangs, isDouble, pulledTo, small, stillPress, tuckOf, whole, type Place } from '../web/src/mini.js';
+import { hem, lifted, restOf, swell } from '../web/src/cloth-shape.js';
 
 /*
  * The player as an app in the app (owner 2026-12-20: "유튜브 누르면 바로 재생되어야함 … 커튼 꽉차게 베젤없게 핸들 필요없음 …
@@ -9,8 +9,7 @@ import { cornerOf, DOUBLE_MS, footShrinks, isDouble, LIFT_MS, stillPress, tuckOf
  * Owner 2026-12-26: a press on the page under it closes it upward; the small window has a ✕ at its top right that ends it; slid to
  * a side it is not ended but put away there.
  */
-const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-const player = read('Player.tsx'), css = read('styles.css');
+const PHONE: Place = { W: 390, H: 844, on: 'small', big: false, safe: 44, keys: 0 }, WIDE: Place = { W: 1440, H: 900, on: 'side', big: true, safe: 0, keys: 0 };
 
 describe('the small window', () => {
   it('goes to the corner nearest where it is let go', () => {
@@ -40,95 +39,51 @@ describe('the small window', () => {
     // carried across the whole screen and past the other side, it is tucked there
     expect(tuckOf({ left: -100, right: 76, width: 176 }, 390, 0, { side: 'r', dx: -462 })).toBe('l');
   });
-  it('is ended by its ✕ alone: 44 px to the finger, at its top right, and a carry begun on it is no press of it', () => {
-    expect(player.match(/setMedia\(null\)/g)).toHaveLength(1);   // the way out to YouTube, where its owner lets it play nowhere else
-    expect(player).toMatch(/className="pc-end tap" type="button" aria-label=\{`Close the \$\{name\} player`\}/);
-    expect(player).toMatch(/const end = \(\): void => \{\s+if \(carried\.current\) return;/);
-    expect(css).toMatch(/\.pc-end \{ position: absolute; z-index: 4; top: 0; right: 0; width: 44px; height: 44px;/);
+  it('stands clear of the buttons at the top and of the row at the foot, over the keyboard while that is up', () => {
+    const at = { corner: 'tr', wide: false, tuck: false } as const;
+    expect(small(PHONE, 'film', 0, at)).toEqual([202, 104, 176, 99, 0, 16]);
+    expect(small(WIDE, 'film', 0, at)).toEqual([1108, 96, 320, 180, 0, 16]);
+    expect(small(PHONE, 'film', 0, { ...at, corner: 'bl' })).toEqual([12, 844 - 96 - 99, 176, 99, 0, 16]);
+    expect(small({ ...PHONE, keys: 336 }, 'film', 0, { ...at, corner: 'br' })[1]).toBe(844 - 336 - 12 - 99);
   });
-  it('tucked, keeps 28 px in sight, takes a 44 px finger, and hides its ✕', () => {
-    expect(css).toMatch(/\.pcurtain\[data-tuck='true'\] \{ translate: calc\(100% - 16px\) 0; \}/);   // its 12 px margin and 16 more: 28 stay
-    expect(css).toMatch(/\.pcurtain\[data-tuck='true'\] \.pc-hit \{ left: -16px; width: calc\(100% \+ 32px\); \}/);
-    expect(css).toMatch(/\.pcurtain\[data-tuck='true'\] \.pc-end \{ visibility: hidden; \}/);
+  it('turned wide it is the phone\'s width less its margins, held to 480 px on a larger screen', () => {
+    expect(small(PHONE, 'film', 0, { corner: 'tl', wide: true, tuck: false }).slice(0, 3)).toEqual([12, 104, 366]);
+    expect(small(WIDE, 'film', 0, { corner: 'tl', wide: true, tuck: false })[2]).toBe(480);
   });
-  it('a tap grows it back; a pull up on the curtain\'s foot closes it; Escape and the system\'s back close it too', () => {
-    expect(player).toMatch(/tapT\.current = window\.setTimeout\(\(\) => \{ lastTap\.current = 0; setMini\(false\); \}, DOUBLE_MS\);/);
-    expect(player).toMatch(/if \(footShrinks\(p\.dy, v, el\?\.offsetHeight \?\? 0, p\.moved\)\) lift\(\);/);
-    expect(player).toMatch(/backCloses\(lift\)/);
+  it('put away, 28 px of it stay in sight at its side', () => {
+    expect(small(PHONE, 'film', 0, { corner: 'tr', wide: false, tuck: true })[0]).toBe(362);
+    expect(small(PHONE, 'film', 0, { corner: 'tl', wide: false, tuck: true })[0]).toBe(28 - 176);
   });
-  it('keeps playing as it shrinks: the one frame stays, only its box changes', () => {
-    expect(player.match(/<iframe /g)).toHaveLength(1);
-    expect(css).toMatch(/\.pcurtain\[data-mini='true'\] \{ --out: [^;]+; left: auto; right: 12px; top: calc\(var\(--safe-top\) \+ 64px\); width: 176px;/);
+  it('is two taps within DOUBLE_MS that turn it wide; one alone grows it back once that has passed', () => {
+    expect(isDouble(1000, 1000 + DOUBLE_MS - 1)).toBe(true); expect(isDouble(1000, 1000 + DOUBLE_MS)).toBe(false); expect(isDouble(0, 5000)).toBe(false);
   });
 });
 
-describe('a double tap on the small window (owner 2026-12-21: "double click … extend in the width … in the phone it can be maximum")', () => {
-  it('is two taps within DOUBLE_MS; one tap alone grows the curtain back once that has passed', () => {
-    expect(isDouble(1000, 1000 + DOUBLE_MS - 1)).toBe(true);
-    expect(isDouble(1000, 1000 + DOUBLE_MS)).toBe(false);
-    expect(isDouble(0, 5000)).toBe(false);
-    expect(DOUBLE_MS).toBeLessThanOrEqual(300);
+describe('the cloth', () => {
+  it('ends where a film ends on a phone, and hangs 60 px below one on a wide screen', () => {
+    expect(hangs(PHONE, 'film', 0)).toEqual({ r: [0, 44, 390, 219, 0, 0], H: 263 });
+    expect(hangs(WIDE, 'film', 0)).toEqual({ r: [272, 28, 896, 504, 0, 16], H: 592 });
+    expect(hangs(PHONE, 'song', 152)).toEqual({ r: [20, 52, 350, 152, 0, 16], H: 236 });
   });
-  it('turns it wide and back: the phone\'s width less its margins, held to 480 px on a larger screen', () => {
-    expect(player).toMatch(/if \(isDouble\(lastTap\.current, now\)\) \{ clearTimeout\(tapT\.current\); lastTap\.current = 0; setWide\(\(w\) => !w\); return; \}/);
-    expect(css).toMatch(/\.pcurtain\[data-mini='true'\]\[data-wide='true'\] \{ width: min\(calc\(100vw - 24px\), 480px\); \}/);
+  it('is let go up past 72 px or faster than 500 px a second, and by no pull down', () => {
+    expect(lifted(-73, 0)).toBe(true); expect(lifted(-20, -501)).toBe(true); expect(lifted(-70, -100)).toBe(false); expect(lifted(0, 900)).toBe(false);
   });
-  it('has a key too: W turns it wide and back', () => {
-    expect(player).toMatch(/\(e\.key === 'w' \|\| e\.key === 'W'\) && !tuck\) setWide\(\(w\) => !w\)/);
+  it('a film pulled further down has the whole screen, pushed up its small window; from the whole screen either way is back', () => {
+    expect([pulledTo(57, 0, false), pulledTo(10, 401, false), pulledTo(-71, 0, false), pulledTo(-10, -451, false), pulledTo(50, 100, false), pulledTo(-60, -400, false)]).toEqual(['full', 'full', 'small', 'small', null, null]);
+    expect([pulledTo(61, 0, true), pulledTo(-61, 0, true), pulledTo(0, 460, true), pulledTo(40, 100, true)]).toEqual(['down', 'down', 'down', null]);
   });
-});
-
-describe('the curtain\'s foot (owner 2026-12-21: "touching the bottom joint … now it is not working")', () => {
-  it('a tap on it shrinks the curtain', () => {
-    expect(footShrinks(0, 0, 255, false)).toBe(true);
+  it('is flat under a film on a phone at rest, and bows elsewhere', () => {
+    expect([restOf('film', 'small', 390), restOf('paste', 'small', 390), restOf('paste', 'side', 1440), restOf('film', 'side', 1440)]).toEqual([0, 14, 112, 44]);
+    expect(hem(0, { H: 500, B: 40, S: 0, N: 5 })).toBe(500); expect(hem(1, { H: 500, B: 40, S: 0, N: 5 })).toBe(460);
   });
-  it('a quick flick up shrinks it, however short', () => {
-    expect(footShrinks(-20, -0.8, 255, true)).toBe(true);
-  });
-  it('a slow pull up shrinks it once past a quarter of the curtain, and not before', () => {
-    expect(footShrinks(-70, -0.1, 255, true)).toBe(true);
-    expect(footShrinks(-30, -0.1, 255, true)).toBe(false);
-  });
-  it('a pull down leaves it', () => {
-    expect(footShrinks(0, 0.9, 255, true)).toBe(false);
-  });
-  it('reads the pull from a ref, so a flick let go before the next draw still counts', () => {
-    expect(player).not.toMatch(/const up = \(\): void => \{ if \(pull\.current === null\) return;/);
-  });
-  it('catches a thumb 44 px tall, hanging below the video over the app\'s top, so the frame and the app below do not take it', () => {
-    expect(css).toMatch(/\.pc-pull \{ position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: min\(44px, calc\(var\(--safe-top\) \+ 4px\)\);/);
-  });
-  it('ends where the header begins, so the header\'s buttons under the video stay the header\'s on a screen with a short top', () => {
-    // the header stands `--safe-top + 4px` below the scene's top, which the curtain steps down to the video's edge
-    expect(css).toMatch(/\.header \{ position: absolute; z-index: 10; left: 12px; right: 12px; top: calc\(var\(--safe-top\) \+ 4px\);/);
-  });
-  it('draws no band of its own: the video\'s edge is the joint, and the app steps down by the video alone (owner 2026-12-21: "because of the bezel")', () => {
-    expect(css).not.toMatch(/\.pc-pull \{[^}]*margin-bottom/);
-  });
-});
-
-describe('the curtain', () => {
-  it('plays at the tap: the frame is there at once, not after asking whether it may play elsewhere', () => {
-    expect(player).toMatch(/const shown = media\.kind === 'audio' \|\| media\.embed !== false;/);
-    expect(player).not.toMatch(/aria-label="Loading video"/);
-  });
-  it('is full width with no bezel and no grip', () => {
-    expect(css).toMatch(/\.pcurtain \{ position: fixed; z-index: 70; left: 0; right: 0; top: 0; padding: var\(--safe-top\) 0 0; background: #000;/);
-    expect(css).not.toMatch(/\.pc-grip|\.pc-catch|\.pc-tab|body\[data-ptab\]/);
-    expect(player).not.toMatch(/pc-catch|pc-grip|pc-tab/);
-  });
-  it('closes upward, the app rising with it as one piece: the same time and ease', () => {
-    expect(css).toContain(`body[data-player-lift] .scene { transition: translate ${LIFT_MS}ms var(--ease) !important; }`);
-    expect(css).toMatch(/--ease: cubic-bezier\(\.22, 1, \.36, 1\);/);
-    expect(player).toMatch(/\{ translate: '0 -100%' \}\], \{ duration: LIFT_MS, easing: EASE, fill: 'forwards' \}/);
-    expect(player).toMatch(/const EASE = 'cubic-bezier\(\.22, 1, \.36, 1\)'/);
+  it('starts softly and lands without going past', () => {
+    const l = Array.from({ length: 101 }, (_, i) => swell(i / 100)); expect(l[0]).toBe(0); expect(l[100]).toBeCloseTo(1, 9);
+    expect(l.every((x, i) => !i || x >= l[i - 1]!)).toBe(true);
   });
   it('is closed by a still press on what is under it, and by no drag, scroll or hold', () => {
-    expect(stillPress(80, 3, -4)).toBe(true);
-    expect(stillPress(80, 0, 14)).toBe(false);
-    expect(stillPress(700, 0, 0)).toBe(false);
+    expect(stillPress(80, 3, -4)).toBe(true); expect(stillPress(80, 0, 14)).toBe(false); expect(stillPress(700, 0, 0)).toBe(false);
   });
-  it('steps the app down only while it is open', () => {
-    expect(css).toMatch(/body\[data-player-open\] \.scene \{ translate: 0 var\(--player-h, 0px\);/);
+  it('full, a film lies on its side on a phone held upright', () => {
+    expect(whole(PHONE)[4]).toBe(90); expect(whole(PHONE).slice(2, 4)).toEqual([390 * 16 / 9, 390]); expect(whole(WIDE)).toEqual([0, 45, 1440, 810, 0, 0]);
   });
 });

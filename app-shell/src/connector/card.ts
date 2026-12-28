@@ -1,10 +1,11 @@
 import { away } from '../play/away.js';
 import { chatLine, withFloorCsp } from './play.js';
-import { ASK, DRAW, FOOT, FOOT_CSS, HOST, LINE, LINE_CSS, STAGE, domains } from './view.js';
+import { ASK, DRAW, FOOT, HOST, LINE, LINE_CSS, STAGE, domains, typed } from './view.js';
 import { footOf, onFoot, type Chat, type Foot } from './foot.js';
 import { asItWas, keepMine, loungeWord, mineOf, ownRow, playable, rowOf } from '../page/bundle.js';
-import { filesAt, type LinkEnv } from '../page/link.js';
-import type { Line } from '../page/line.js';
+import { CARD_GLASS } from '../play/cardglass.gen.js';
+import { filesAt, pictureKey, type LinkEnv } from '../page/link.js';
+import { spunOf, type Line } from '../page/line.js';
 import { spinsAt } from '../page/door.js';
 import { standsOf, type Stands } from '../page/byitself.js';
 import { SEEN } from '../../web/src/seen-in.js';
@@ -34,159 +35,411 @@ import { shownTerms, type OpenSource } from '../page/terms.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v12.html';
-export const APP_URI = 'ui://tiffin/page-app-v12.html';
+export const CARD_URI = 'ui://tiffin/page-v13.html';
+export const APP_URI = 'ui://tiffin/page-app-v13.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
 /**
- * The card, one for both apps (picker.ts says why the handshake is made always). In the message the page plays and the chat
- * keeps its drags; a press opens it beside the chat, where the app has room for that, and in the person's hands. While they
- * watch, the agent is told which page and version it is, and a change to it comes up in the same place: the new page loads
- * over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back to its own when
- * they leave. It answers the bridge as the app does (Pages.tsx answer): load from what
- * open_page gave, action through page_action. At its foot stand the maker's AIs, what waits for their word and the page as it was
- * (view.ts FOOT, foot.ts), in the message as beside the chat. It starts silent, with one button for its sound (view.ts STAGE). Shut, it says only that the page is its maker's.
+ * The card, one for both apps (picker.ts says why the handshake is made always): the work, and under it its name, what was said of it
+ * last, its versions held as a hand, and the line to say the next change on. At rest it stands as its picture, and one with none plays on
+ * there quietly; Play gives it into the person's hands, beside the chat where the app has room for that and in its place where it has
+ * not, at once either way. While they watch, the agent is told which page and version it is, and a change to it comes up in the same
+ * place: the new page loads over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back
+ * to its own when they leave. It answers the bridge as the app does (Pages.tsx answer): load from what open_page gave, action through
+ * page_action. It asks for no more height than the app gives, and gives way in steps (`fit`). It starts silent, with one button for its
+ * sound (view.ts STAGE). Shut, it says only that the page is its maker's.
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:light dark;--ink:light-dark(#171717,#ededed);--soft:light-dark(#525252,#a1a1a6);--ease:cubic-bezier(.22,1,.36,1)}
+:root{color-scheme:light dark;--floor:light-dark(#f6f6f4,#111112);--ink:light-dark(#161614,#f2f2ef);--soft:light-dark(#565651,#b0b0ab);--low:light-dark(#6c6c66,#92928d);--line:light-dark(rgba(22,22,20,.12),rgba(255,255,255,.14));--fill:light-dark(rgba(22,22,20,.06),rgba(255,255,255,.09));--ease:cubic-bezier(.22,1,.36,1)}
 html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:var(--tall,1px);background:transparent;color:var(--ink);font:14px/20px -apple-system,system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:var(--tall,1px);background:transparent;color:var(--ink);font:15px/23px Pretendard,-apple-system,system-ui,sans-serif;overflow:hidden}
 html[data-mode=fullscreen],html[data-mode=fullscreen] body,html[data-fill],html[data-fill] body{height:100%}
-body{display:grid;grid-template:minmax(0,1fr) 52px/minmax(0,1fr);padding:var(--top,0px) var(--right,0px) var(--bottom,0px) var(--left,0px)}
+body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);border-radius:24px;padding:0 var(--right,0px) 0 var(--left,0px)}
+html[data-mode=fullscreen] body{border-radius:0;padding:0}
 button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
-#stage{position:relative;overflow:hidden;border-radius:14px;background:#0f0f10;color:#ededed}
-html[data-mode=fullscreen] #stage{border-radius:0}
-#stage>*{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg{display:block;flex:none;width:24px;height:24px}
+#stage{position:relative;overflow:hidden;border-radius:24px 24px 0 0;background:#111112;color:#f2f2ef}
+html[data-mode=fullscreen] #stage{border-radius:0}html[data-fit='4'] #stage{border-radius:24px}
+#stage>:is(iframe,#still,#enter,#shut,.glass){position:absolute;inset:0;width:100%;height:100%;border:0;display:block}#stage>.line{position:absolute;inset:0;width:100%;height:100%}
 #stage iframe{opacity:0;transition:opacity .3s var(--ease)}
 #stage iframe.on{opacity:1}
-#stage #enter{z-index:1;border-radius:14px}
-#stage #shut{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#still,#stage #enter{z-index:1}#still{object-fit:cover}
+#stage .glass{pointer-events:none;z-index:1}
+#stage #enter:focus-visible{outline-offset:-4px}
+#stage #shut{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:14px;line-height:20px}
 #shut svg{width:28px;height:28px;opacity:.7}
-#bar{display:flex;align-items:center;padding:0 4px 0 12px}
-#bar .what{flex:1;min-width:0;padding-right:8px}
-.name,.said{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.name{font-weight:500}
-.said{font-size:12px;line-height:16px;color:var(--soft)}
-#bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
-#bar button:hover{color:var(--ink)}
-#bar svg{display:block;width:16px;height:16px}
-#bar :is(#spins,#lounge,#onlyme,#sound) svg{width:20px;height:20px}#bar :is(#lounge,#onlyme){color:var(--ink)}#bar button:disabled{opacity:.5}#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}#bar :is(#spins,#sound)[aria-pressed=true]{color:var(--ink)}
-${LINE_CSS}${FOOT_CSS}@media (prefers-reduced-motion:reduce){#bar button,#stage iframe{transition:none}}
-</style></head><body><main id="stage" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="bar" hidden></div>
+/* The buttons on the work: the bending glass is drawn under them (cardglass.client.js); without it, plain glass. */
+.on-glass{position:relative;height:52px;min-width:52px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:500;color:#fff;white-space:nowrap;background:rgba(40,40,42,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);transition:transform .24s var(--ease)}
+.on-glass:active{transform:scale(.96)}
+#stage[data-lens] .on-glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.on-glass[data-dark]{color:#161614}
+#bar,#go,#back,#say{position:absolute;z-index:2}
+#bar{left:14px;bottom:calc(14px + var(--b,0px));display:flex;gap:10px}
+html[data-mode=fullscreen]{--b:var(--bottom,0px)}
+#bar .what{width:104px}#bar .what svg{width:17px;height:17px}
+#bar .what[data-has]{width:52px}#bar .what[data-has] svg{width:24px;height:24px}#bar .what[data-has=play] svg{width:22px;height:22px}
+#go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
+#back{left:calc(14px + var(--left,0px));top:calc(14px + var(--top,0px))}
+html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-over]):not([data-mode=fullscreen]) #back,html:not([data-in]):not([data-fit='4']) #go,html:not([data-fit='4']) #say,html[data-in] #say{display:none}
+html[data-over] #back{z-index:3;color:#fff;background:rgba(20,20,22,.56)}html[data-over]:not([data-mode=fullscreen]) #under{display:none}html[data-over] #stage>:is(#bar,#go,#say,.glass){display:none}
+#under{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-radius:0 0 24px 24px;background:var(--floor);padding:16px 0 14px}
+html[data-mode=fullscreen] #under{display:none}
+#under>:not(.hand){margin:0 16px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.name{min-width:0;font-size:16px;line-height:22px;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.nums{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}
+.nums svg{width:15px;height:15px}.nums svg:nth-of-type(2){margin-left:6px;width:17px;height:17px}
+.chg{display:flex;align-items:center;gap:12px;min-height:28px}
+.face{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:13px;line-height:1;font-weight:500;color:#fff;background:#161614;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.face svg{width:58%;height:58%}.face[data-letter]{background:#5b5b62}
+.face[data-ai=claude]{background:#d97757;box-shadow:none}.face[data-ai=gemini]{background:#2f6fed;box-shadow:none}
+.face[data-has]::after{content:"";position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--floor);background:#f0a63c}
+.face[data-has=unsent]::after{content:none}
+.said{flex:1;min-width:0;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.way{position:relative;flex:none;min-width:44px;height:28px;padding:0 4px;font-weight:500}.way::after,.dots::after{content:"";position:absolute;inset:-8px 0}
+.dots{position:relative;flex:none;width:44px;height:28px;margin-right:-10px;display:grid;place-items:center;color:var(--soft)}
+button:disabled{opacity:.5}
+.two{flex:none;display:flex;padding:4px;height:48px;border-radius:24px;background:var(--fill)}
+.two button{position:relative;min-width:44px;padding:0 16px;border-radius:20px;font-size:14px;color:var(--soft)}.two button::after{content:"";position:absolute;inset:-4px 0}
+.two [aria-checked=true]{background:var(--floor);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.sets{display:grid}
+.set{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left}
+.set>span{flex:1;min-width:0}.set small{display:block;font-size:13px;line-height:18px;color:var(--soft)}
+.set>i{flex:none;width:48px;height:28px;padding:3px;border-radius:999px;background:var(--line);transition:background-color .2s var(--ease)}
+.set>i::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.set[aria-checked=true]>i{background:#2f9e5f}.set[aria-checked=true]>i::after{transform:translateX(20px)}
+.set>svg{width:22px;height:22px;color:var(--soft)}
+#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}
+.looked{display:flex;gap:6px;color:var(--soft);font-style:normal}.looked>i{position:relative;display:grid}.looked svg{width:18px;height:18px}
+.looked [data-has=unchecked] svg{stroke-dasharray:2.4 2.8;opacity:.6}
+.looked [data-has=fix]::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#f0a63c}
+/* The versions, held as a hand; pressed, they open into the line. */
+.hand{position:relative}
+.pile{position:absolute;inset:0;width:100%;padding-left:176px;display:grid;align-content:center;text-align:left;transition:opacity .2s}
+.pile b{font-size:16px;line-height:22px;font-weight:500}.pile span{font-size:13px;line-height:18px;color:var(--soft)}
+.pile[data-off]{opacity:0;pointer-events:none}
+.cline{display:flex;align-items:flex-end;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px;padding:8px 16px 28px}
+.cline::-webkit-scrollbar{display:none}.cline::after{content:"";flex:none;width:1px;height:1px;margin-left:-11px}
+.cline button{flex:none;position:relative;border-radius:9px;background:var(--pic,none) center/cover var(--fill);scroll-snap-align:end;box-shadow:0 0 0 1px var(--line);transition:transform .32s var(--ease),opacity .3s}
+.cline button[aria-pressed=true]{box-shadow:0 0 0 2px var(--floor),0 0 0 4px var(--ink)}
+.cline em{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);display:flex;align-items:center;gap:2px;font-style:normal;font-size:12px;line-height:16px;color:var(--soft);transition:opacity .3s .3s}.cline em svg{width:13px;height:13px}
+.cline[data-shut]{overflow:hidden;scroll-snap-type:none}.cline[data-shut] em{opacity:0}
+.strip{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.strip button{flex:none;height:44px;display:flex;align-items:center;gap:8px}
+.ai{padding:0 8px;border-radius:22px;opacity:.6}.ai[aria-pressed=true]{opacity:1}.ai[aria-pressed=true] .face{outline:2px solid var(--ink);outline-offset:2px}
+.chip{padding:0 16px;border-radius:22px;background:var(--fill);font-size:14px;max-width:280px}.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tells{padding:8px 4px;color:var(--soft);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#under>.tell{position:relative;display:flex;gap:10px;margin:2px 12px 0}
+.tell input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;outline:0;border-radius:24px;background:var(--fill);color:inherit;font:400 16px/23px Pretendard,-apple-system,system-ui,sans-serif;text-overflow:ellipsis}
+.tell input::placeholder{color:var(--low);opacity:1}
+.tell button{flex:none;width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--fill);color:var(--low);transition:background-color .2s,color .2s}.tell button svg{width:22px;height:22px}
+.tell input:not(:placeholder-shown)+button{background:var(--ink);color:var(--floor)}
+.waits{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;gap:10px;pointer-events:none}.waits[hidden]{display:none}
+.three{display:flex;align-items:center;gap:5px;width:30px;height:24px}.three i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.28;animation:dot 1.4s ease-in-out infinite}.three i:nth-child(2){animation-delay:180ms}.three i:nth-child(3){animation-delay:360ms}
+@keyframes dot{30%{opacity:.95}60%,100%{opacity:.28}}@media(prefers-reduced-motion:reduce){.three i{animation:none}}
+.tell[data-on]:not(:focus-within) input::placeholder{color:transparent}.tell:focus-within .waits,.tell:has(input:not(:placeholder-shown)) .waits{display:none}
+/* Less height, and it gives way in steps: the hand small beside the words, then no numbers and one row, then the line alone, then that line over the picture. */
+html:is([data-fit='1'],[data-fit='2'],[data-fit='3'],[data-fit='4']) :is(.said,.name){-webkit-line-clamp:1}
+html[data-fit='1'] #under{grid-template-columns:minmax(0,1fr) auto}html[data-fit='1'] #under>:not(.chg,.hand){grid-column:1/-1}
+html[data-fit='1'] .chg{margin-right:0!important}
+html:is([data-fit='1'],[data-fit='2']) .hand{width:88px;height:44px;margin-right:16px}
+html:is([data-fit='1'],[data-fit='2']) .cline{position:absolute;inset:0;padding:0;overflow:visible}
+html:is([data-fit='1'],[data-fit='2']) .pile{padding:0}html:is([data-fit='1'],[data-fit='2']) .pile *{position:absolute;opacity:0;pointer-events:none}
+html[data-fit='2'] #under{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0 12px}html[data-fit='2'] .ch{margin-right:0!important}html[data-fit='2'] #under>:not(.ch,.hand){grid-column:1/-1}html[data-fit='2'] #under>:is(.chg:not([data-asks]),.sets){display:none}html[data-fit='2'] .nums{display:none}
+html[data-fit='2'] .hand{order:1}html[data-fit='2'] #under>:is(.chg,.strip){order:2}html[data-fit='2'] #under>.tell{order:3}
+html[data-fit='3'] #under{padding:12px 0}html[data-fit='3'] #under>:not(.tell,.strip){display:none}html[data-fit='3'] #under>.tell{margin-top:0}
+html[data-fit='4']:not([data-tell]) #under{display:none}html[data-fit='4'] #under{position:absolute;z-index:3;inset:auto 0 0;padding:8px 0;border-radius:24px;background:var(--floor)}html[data-fit='4'] #under>:not(.tell,.strip){display:none}
+html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html[data-fit='4']:not([data-in]) #go{width:52px}html[data-fit='4']:not([data-in]) #go span,html[data-in] #go svg,html:not([data-fit='4']) #go svg{display:none}
+/* An app with no room beside the chat: the work, its name and the line. */
+html[data-inn] .chg:not([data-asks]),html[data-inn] .hand{display:none}
+${LINE_CSS}@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style></head><body><main id="stage" hidden><img id="still" alt="" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="under" hidden></div>
+<script>${CARD_GLASS}</script>
 <script>
 (function () {
-  var root = document.documentElement, stage = document.getElementById('stage'), bar = document.getElementById('bar'), way = document.getElementById('enter'), shut = document.getElementById('shut');
-  var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false;
-  var home = null, id = null, page = null, frame = null, inside = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
-  var over = null, step = null, steps = [], theirs = {}, spins = {}, stands = {}, goes = 0;
-${HOST}  function fit() {
-    var h = id ? Math.max(360, Math.min(640, most || 640)) : 1;
-    root.style.setProperty('--tall', h + 'px');
-    if (mode === 'fullscreen' || fixed) return;
+  var root = document.documentElement, stage = document.getElementById('stage'), under = document.getElementById('under'), still = document.getElementById('still'), way = document.getElementById('enter'), shut = document.getElementById('shut');
+  var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false, asked = 0;
+  var home = null, id = null, page = null, frame = null, inside = false, paused = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
+  var over = null, step = null, steps = [], theirs = {}, spins = {}, stands = {}, goes = 0, form = null;
+${HOST}  /** It asks for the height it wants, never more than it is given, and what stands under the work gives way until it fits. */
+  function fit() {
+    if (mode === 'fullscreen') { root.removeAttribute('data-fit'); glass.draw(); return; }
+    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, pic = over ? 560 : Math.min(w, 480), h = 1;
+    if (id) for (var k = 0, least = [240, 200, 200, 180, 0]; k < 5; k++) {
+      root.setAttribute('data-fit', k); var u = k === 4 ? 0 : under.offsetHeight; h = pic + u;
+      if (!room || h <= room) break;
+      if (room - u >= least[k]) { h = room; break; }
+    }
+    root.style.setProperty('--tall', h + 'px'); hold(); glass.draw();
+    if (fixed || h === asked) return;
     if (ai() && ai().notifyIntrinsicHeight) ai().notifyIntrinsicHeight(h);
-    if (ready) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: Math.max(1, Math.round(innerWidth || 390)), height: h } });
+    if (ready) { asked = h; send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { width: w, height: h } }); }
   }
-${ASK}  /** Where the card stands now. Beside the chat it is in the person's hands; back in the message, the chat's drags are its own again. */
+${ASK}  /** Whether the app has room beside the chat; one that has not said so is not offered it. */
+  function roomy() { return offers.indexOf('fullscreen') >= 0 || !!(ai() && ai().requestDisplayMode); }
+  /** Where the card stands now. Beside the chat it is in the person's hands; back in the message, the chat's drags are its own again. */
   function stand(m) {
     if ((m !== 'inline' && m !== 'fullscreen') || m === mode) return;
     mode = m; root.setAttribute('data-mode', m);
     if (m === 'inline') leave(); else enter();
     fit();
   }
-${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
-  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { var was = spins[of], at = stands[of] && stands[of].lounge; spins[of] = p.spins; standAt(of, p); if (page && page.id === of && (was !== p.spins || at !== p.lounge)) draw(); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: '@' + n.maker, url: new URL('/?p=' + of, page.url).href }); }); }
-  /** Whether others may make spin-offs of a page of theirs in the Lounge: on, the mark; off, the mark struck through. One press turns it. */
-  function spinButton() {
-    var of = page.id, on = spins[of];
-    if (typeof on !== 'boolean' || theirs[of]) return '';
-    var b = press('', 'Allow spin-offs', mark('M15 4H7a2 2 0 0 0-2 2v10M11 8h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM14 11.5v5M11.5 14h5' + (on ? '' : 'M3 3l18 18')), function () {
-      var set = function (to) { spins[of] = to; draw(); var n = document.getElementById('spins'); if (n) n.focus({ preventScroll: true }); };
-      set(!on);
-      tool('page_action', { page: of, spins: !on }).then(function (r) { var o = got(r); if (!o || o.spins !== !on) set(on); }, function () { set(on); });
-    });
-    b.id = 'spins'; b.setAttribute('aria-pressed', String(on)); return b;
+${DRAW}  function fills(d) { var s = mark(d); s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none'); return s; }
+  function bold(d, w) { var s = mark(d); s.setAttribute('stroke-width', w); return s; }
+  var bar = el('div'), playB = press('what on-glass', 'Play', '', function () { if (!inside) into(); else { paused = !paused; begun(); draw(); } });
+  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
+  bar.id = 'bar'; goB.id = 'go'; backB.id = 'back'; sayB.id = 'say'; goB.append(mark('M8 16L17 7M9.5 7H17v7.5')); bar.append(playB); stage.append(bar, goB, backB, sayB);
+  var glass = tiffinGlass(stage, function () { return Array.prototype.filter.call(stage.querySelectorAll('.on-glass'), function (b) { return b.offsetWidth; }); }, function () { var t = root.getAttribute('data-theme'); return t ? t === 'light' : matchMedia('(prefers-color-scheme: light)').matches; }, function (b, d) { b.toggleAttribute('data-dark', d); });
+${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
+  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
+  /** The page is there. In the person's hands it plays; at rest it waits behind its picture, and one with no picture plays on. */
+  function begun() {
+    if (inside) still.hidden = true;
+    var on = inside ? !paused : still.hidden && !left;
+    tell({ tiffin: 'still', on: !on && still.hidden }); tell({ tiffin: 'stage', on: on || still.hidden });
+    if (rang !== id) return;
+    glass.over(frame && frame.className === 'on' && still.hidden ? frame : null);
   }
+  /** Whether they have played this one and let it go: it stands as they left it. */
+  var left = false;
+  function poster(url) { if (inside || !url) { still.hidden = true; still.removeAttribute('src'); } else { still.hidden = false; still.src = url; } glass.picture(url || ''); }
+  still.onerror = function () { still.hidden = true; glass.picture(''); if (frame && frame.className === 'on') begun(); };
+
   /** Where a work of theirs that goes to the Lounge by itself stands, and until when. */
   function standAt(of, o) { stands[of] = o.lounge ? { lounge: o.lounge, at: Date.now() + (o.left || 0), kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000); }
-  function sends(id, label, svg, to) {
-    var of = page.id, b = press('', label, svg, function () {
-      b.disabled = true;
-      tool('page_action', { page: of, lounge: to }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } draw(); var n = document.getElementById('lounge'); if (n) n.focus({ preventScroll: true }); }, draw);
-    });
-    b.id = id; return b;
+  /** One thing they can turn on or off, with what stands before it. */
+  function row(name, label, on, does, small, first) {
+    var t = el('span', '', label), b = press('set', label, t, does); b.id = name; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on));
+    if (small) t.append(el('small', '', small)); if (first) b.prepend(first); b.append(el('i')); return b;
   }
-  /** Its place in the Lounge, where it was to go by itself: a ring that fills until it goes, which one press stops; kept in Mine, the two answers to that. */
-  function loungeButtons() {
-    var s = !theirs[page.id] && stands[page.id];
-    if (!s) return [];
-    if (s.lounge === 'goes') { var g = sends('lounge', 'Going to the Lounge. Press to stop', mark('M9.5 9.5h5v5h-5z'), false), ring = g.querySelector('svg'); ring.insertAdjacentHTML('afterbegin', '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'); return [g]; }
-    var up = 'M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6';
-    if (s.lounge === 'asks') return [sends('onlyme', 'Only me', mark('M9 11V8a3 3 0 0 1 6 0v3M8 11h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z'), false), sends('lounge', 'Show everyone', mark(up), true)];
-    return [s.lounge === 'in' ? sends('lounge', 'In the Lounge. Press to take it out', mark('M8 9.5l3 3 5.5-6M5 13v6h14v-6'), false) : s.lounge === 'waits' ? sends('lounge', 'Going to the Lounge once its check passes. Press to stop', mark('M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6'), false) : sends('lounge', 'Show everyone', mark(up), true)];
+  function again(name) { draw(); var n = document.getElementById(name); if (n) n.focus({ preventScroll: true }); }
+  /** Its place in the Lounge: a new one goes by itself unless it is turned off, and the ring fills until it does. */
+  function loungeRow() {
+    var of = page.id, s = !theirs[of] && stands[of], ring = null; if (!s) return null;
+    if (s.lounge === 'goes') { ring = mark(''); ring.innerHTML = '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'; }
+    var on = s.lounge !== 'asks' && s.lounge !== 'out', b = row('lounge', 'To the Lounge', on, function () {
+      b.disabled = true;
+      tool('page_action', { page: of, lounge: !on }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } again('lounge'); }, function () { again('lounge'); });
+    }, s.lounge === 'asks' ? s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : '', ring);
+    return b;
+  }
+  /** Whether others may make spin-offs of a page of theirs in the Lounge. */
+  function spinRow() {
+    var of = page.id, on = spins[of];
+    if (typeof on !== 'boolean' || theirs[of]) return null;
+    return row('spins', 'Spin-offs', on, function () {
+      spins[of] = !on; again('spins');
+      tool('page_action', { page: of, spins: !on }).then(function (r) { var o = got(r); if (!o || o.spins !== !on) { spins[of] = on; again('spins'); } }, function () { spins[of] = on; again('spins'); });
+    });
   }
   var SEEN = ${JSON.stringify(SEEN)};
-  function saidOf() { var s = !theirs[page.id] && stands[page.id]; return s && s.lounge === 'goes' ? 'Going to the Lounge' : own() && page.foot && page.foot.change ? 'Yours alone until you show everyone' : s && s.lounge === 'asks' ? 'Show everyone? ' + s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : page.said || ''; }
   function own() { return !theirs[page.id]; }
   function open() { return !!(theirs[page.id] && theirs[page.id].open); }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
   /** A page made from this one that did not come leaves this one playing. */
-  function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = true; }
+  function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = under.hidden = true; }
 
+  /** What stands under the work: each part drawn again only as it changes, so what is held or typed stays. */
+  var head = el('div', 'ch'), chg = el('div', 'chg'), sets = el('div', 'sets'), hand = el('div', 'hand'), strip = el('div', 'strip'), line = el('div', 'tell'), waits = el('span', 'waits'), field = el('input'), sendB = press('', 'Send', bold('M12 19V5m-6 6l6-6 6 6', 2), function () { speak(field.value); }), parts = {}, all = false;
+  field.type = 'text'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = ' ';
+  strip.hidden = true; waits.setAttribute('role', 'img'); line.append(field, sendB, waits); under.append(head, chg, sets, hand, strip, line);
+  function part(e, is, does) { is = JSON.stringify(is); if (parts[e.className] === is) return; parts[e.className] = is; does(); }
+  function many(n) { return n > 999999 ? round(n / 1e6) + 'M' : n > 999 ? round(n / 1000) + 'K' : String(n); }
+  function round(x) { return x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x); }
+  function disc(a) { var i = face(a); i.setAttribute('data-ai', (a.name || '').toLowerCase().split(/[^a-z]/)[0]); return i; }
+  function dots1() { var d = el('span', 'three'); d.append(el('i'), el('i'), el('i')); return d; }
+  /** Their own versions, the latest last. */
+  function versions() { return page.line && own() ? page.line.nodes.filter(function (n) { return n.page_id === page.id && n.version !== null && !n.gone; }).sort(function (a, b) { return a.version - b.version; }) : []; }
   function draw() {
-    if (!page) return;
-    var what = el('div', 'what'); what.append(el('span', 'name', page.title), el('span', 'said', saidOf()));
-    way.hidden = inside; way.setAttribute('aria-label', 'Play ' + page.title);
-    bar.hidden = false;
-    bar.replaceChildren.apply(bar, [what, soundButton()].concat(loungeButtons(), [spinButton(), lineButton(),
-      press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(page.url).catch(function () {}); }),
-      inside ? press('', 'Back to the chat', mark('M6 6l12 12M18 6L6 18'), back) : press('', 'Open large', mark('M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6'), into)]));
+    if (!id) return;
+    var title = page ? page.title : came0 || '';
+    root.toggleAttribute('data-in', inside); root.toggleAttribute('data-inn', ready && !roomy());
+    way.hidden = inside; way.setAttribute('aria-label', 'Play ' + title);
+    var has = inside ? paused ? 'play' : 'pause' : '';
+    part(playB, has, function () {
+      if (has) playB.setAttribute('data-has', has); else playB.removeAttribute('data-has');
+      playB.setAttribute('aria-label', has === 'pause' ? 'Pause' : 'Play');
+      var go = fills('M7 4.6c0-1 1-1.6 1.9-1.1l11 6.9c.8.5.8 1.7 0 2.2l-11 6.9C8 20 7 19.4 7 18.4z'); playB.replaceChildren(has === 'pause' ? bold('M9 6v12M15 6v12', 2.4) : go, has ? '' : 'Play');
+    });
+    var s = document.getElementById('sound'); if (s) s.remove(); s = soundButton(); if (s) { s.className = 'on-glass'; playB.after(s); }
+    under.hidden = false;
+    var c = page && page.counts;
+    part(head, [title, c && [c.likes, c.comments], roomy()], function () {
+      var n = el('span', 'nums');
+      if (c && c.likes) n.append(mark('M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z'), many(c.likes));
+      if (c && c.comments) n.append(mark('M5.500 5h13a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V17h-1A1.500 1.500 0 0 1 4 15.500v-9A1.500 1.500 0 0 1 5.500 5z'), many(c.comments));
+      head.replaceChildren(el('span', 'name', title), n);
+    });
+    if (page) footDraw();
+    fit();
   }
+  function footDraw() {
+    if (!page) return;
+    root.toggleAttribute('data-over', !!over);
+    var f = footOf(), vs = versions(), now = was || page.version, at = vs.find(function (n) { return String(n.version) === String(now); }), pend = own() && f && f.change, held = f && !was && (f.change || f.is !== 'idle' && f.is !== 'done');
+    var l = f && f.look && !was && (owed(f.look) || glance) ? f.look : null, lr = loungeRow(), sr = spinRow(), settled = lr && stands[page.id].lounge !== 'asks' && stands[page.id].lounge !== 'goes' && stands[page.id].lounge !== 'waits', rest = (settled ? 1 : 0) + (sr ? 1 : 0) + (page.line ? 1 : 0);
+    var who1 = held && f.by ? f.by : was || !own() ? null : (f && f.by) || null, by = at && at.by && at.by !== 'person' ? at.by.replace('app:', '') : null;
+    if (!who1 && own() && by) who1 = (f && f.ais.find(function (a) { return a.name === by; })) || { name: by, say: by };
+    if (!own()) who1 = { name: '', say: page.by || theirs[page.id].maker || '?' };
+    var text = kept ? 'Shown to everyone' : held && f.text && !(f.on && !f.on.said) ? f.text : was ? (at && (at.words || at.changed)) || (vs.length ? '' : 'Before') : page.said || (at && (at.words || at.changed)) || (f && f.text) || '';
+    part(chg, [page.id, text, who1, f && [f.has, f.change, f.here, f.open, f.copy, f.before && f.before.at], was, kept, l, rest, all, vs.length, roomy()], function () {
+      var kids = [];
+      if (who1) { var i = disc(who1); if (held && f.has) i.setAttribute('data-has', f.has); kids.push(i); }
+      var t = el('span', 'said', text); t.setAttribute('role', 'status'); kids.push(t);
+      if (l) kids.push(looked(l));
+      var act1 = function (label, does) { var b = press('way', label, label, does); kids.push(b); return b; };
+      if (held && !kept) {
+        if (f.here) act1('Make it here', function () { said_(f.here); });
+        else if (f.open) act1('Open ' + f.by.say, function () { goOut(f.open).catch(function () {}); });
+        else if (f.copy) act1('Copy for ' + f.by.say, function (e) { var b = e.currentTarget; new Promise(function (ok) { ok(navigator.clipboard.writeText(f.copy)); }).then(function () { b.textContent = 'Copied'; }, function () { goOut(page.url).catch(function () {}); }); });
+      }
+      if (was) { if (pend) act1('Undo', function (e) { word('undo', e.currentTarget); }); act1('After', function () { flip(); }); }
+      else if (pend && f.before && !vs.length) act1('Before', function () { flip(); });
+      if (rest) { var d = press('dots', 'More', fills('M5 10.700a1.300 1.300 0 1 0 0 2.600a1.300 1.300 0 0 0 0-2.600zM12 10.700a1.300 1.300 0 1 0 0 2.600a1.300 1.300 0 0 0 0-2.600zM19 10.700a1.300 1.300 0 1 0 0 2.600a1.300 1.300 0 0 0 0-2.600z'), function () { all = !all; draw(); }); d.setAttribute('aria-expanded', String(all)); kids.push(d); }
+      chg.replaceChildren.apply(chg, kids);
+    });
+    // Without room beside the chat this line stands only where it has something to press.
+    chg.toggleAttribute('data-asks', Boolean(held || was || kept || l || rest)); chg.hidden = !text && !who1 && !chg.hasAttribute('data-asks');
+    part(sets, [page.id, pend, kept, was, stands[page.id], spins[page.id], all, Boolean(page.line)], function () {
+      var kids = [];
+      if ((pend && !was) || kept) {
+        var two = el('div', 'two'), one = function (label, on, does) { var b = el('button', '', label); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); if (does) b.onclick = does; two.append(b); };
+        two.setAttribute('role', 'radiogroup'); two.setAttribute('aria-label', 'Who sees this change'); two.style.justifySelf = 'start';
+        one('Only you', !kept); one('Everyone', Boolean(kept), kept ? null : function (e) { word('keep', e.currentTarget); }); kids.push(two);
+      }
+      if (lr && (!settled || all)) kids.push(lr);
+      if (all && sr) kids.push(sr);
+      if (all && page.line) { var w = press('set', 'Versions and spin-offs', el('span', '', 'Versions and spin-offs'), function () { if (over) closeLine(); else { if (roomy()) room('fullscreen'); openLine(); draw(); } }); w.id = 'way'; w.append(mark('M9.500 5l7 7-7 7')); kids.push(w); }
+      sets.replaceChildren.apply(sets, kids);
+    });
+    sets.hidden = !sets.children.length;
+    handDraw(vs, now);
+    // The line is there where a change can be said: on a page of theirs, or as a spin-off of one its maker lets them make.
+    line.hidden = !f; if (!f) sayOut();
+    var a = f && who(f), ask = own() ? 'Change something' : 'Spin it off';
+    sayB.textContent = own() ? 'Change' : 'Spin-off'; sayB.setAttribute('aria-label', ask); sayB.hidden = !f;
+    field.placeholder = a && !a.here ? ask + ' with ' + a.say : ask; field.setAttribute('aria-label', field.placeholder);
+    // Its face and three dots stand where the words go for as long as it is at it; pressed, the line is theirs to write in.
+    var works = f && !was && f.on && f.by ? f.by : null;
+    part(waits, [works], function () { waits.replaceChildren.apply(waits, works ? [disc(works), dots1()] : []); if (works) waits.setAttribute('aria-label', works.say + ' is on it'); });
+    waits.hidden = !works; line.toggleAttribute('data-on', Boolean(works));
+    if (form && f) stripDraw(f);
+    if (root.hasAttribute('data-fit')) fit();
+  }
+  /** Each a little smaller than the one after it, as they lie in Mine. */
+  function handDraw(vs, now) {
+    vs = vs.slice(-10); hand.hidden = vs.length < 2; if (hand.hidden) return;
+    var c = page.counts || {}, at = c.at || {}, n = Math.max(page.version || 0, vs[vs.length - 1].version);
+    part(hand, [page.id, vs.map(function (v) { return [v.version, v.picture]; }), at, c.spun, n], function () {
+      var cl = el('div', 'cline'), pile = press('pile', 'Versions', el('b', '', n + ' versions'), openHand);
+      if (c.spun) pile.append(el('span', '', many(c.spun) + (c.spun === 1 ? ' spin-off' : ' spin-offs')));
+      vs.forEach(function (v, i) {
+        var h = Math.round(40 + 44 * i / (vs.length - 1)), b = press('', 'Version ' + v.version, '', function () { if (cl.hasAttribute('data-shut')) openHand(); else turn(v); });
+        b.style.width = Math.round(h * .8) + 'px'; b.style.height = h + 'px'; b.setAttribute('data-v', v.version); if (v.picture) b.style.setProperty('--pic', 'url("' + v.picture + '")');
+        if (at[v.version]) { var e = el('em'); e.append(mark('M6 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 0 0 0-5zM18 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 0 0 0-5zM12 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 0 0 0-5zM8.500 7h7M7.300 9.200l3.500 6.600M16.700 9.200l-3.500 6.600'), many(at[v.version])); b.append(e); }
+        cl.append(b);
+      });
+      cl.setAttribute('data-shut', ''); hand.replaceChildren(cl, pile);
+      cl.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && (e.deltaY > 0 ? cl.scrollLeft < cl.scrollWidth - cl.clientWidth - 1 : cl.scrollLeft > 0)) { e.preventDefault(); cl.scrollLeft += e.deltaY; } }, { passive: false });
+    });
+    hand.querySelectorAll('[data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === String(now))); });
+    hold();
+  }
+  /** The five latest lie as a hand of cards held in one place; the fewer, the wider. */
+  function hold() {
+    var cl = hand.querySelector('.cline'); if (!cl || !cl.hasAttribute('data-shut') || hand.hidden || !cl.offsetWidth) return;
+    var bs = Array.prototype.slice.call(cl.children), z = bs[bs.length - 1], small = Number(root.getAttribute('data-fit')) > 0 ? .52 : 1, W = z.offsetWidth * small, H = z.offsetHeight * small, A = ([0, 0, 9, 7, 5.6][Math.min(5, bs.length)] || 4.6) * 1.5;
+    cl.scrollLeft = 9999;
+    bs.forEach(function (e, i) {
+      var d = Math.min(4, bs.length - 1 - i), k = 1 - d * .03, r = H * .8 * k, q = A * d * Math.PI / 180;
+      e.style.opacity = bs.length - 1 - i > 4 ? 0 : 1; e.tabIndex = -1;
+      e.style.transform = 'translate(' + (cl.scrollLeft + (small < 1 ? 4 : 18) + W / 2 + r * Math.sin(q) - e.offsetLeft - e.offsetWidth / 2) + 'px,' + ((small < 1 ? 0 : z.offsetTop) + H * 1.3 - r * Math.cos(q) - e.offsetTop - e.offsetHeight / 2) + 'px) rotate(' + A * d + 'deg) scale(' + W / e.offsetWidth * k + ')';
+    });
+  }
+  /** Where the hand is small there is no room for the line: the whole of it opens beside the chat. */
+  function openHand() {
+    if (Number(root.getAttribute('data-fit')) > 0) { room('fullscreen'); openLine(); draw(); return; }
+    var cl = hand.querySelector('.cline'), pile = hand.querySelector('.pile'), bs = Array.prototype.slice.call(cl.children);
+    cl.removeAttribute('data-shut'); pile.setAttribute('data-off', ''); pile.inert = true;
+    bs.forEach(function (e, i) { e.tabIndex = 0; e.style.transitionDelay = (bs.length - 1 - i) * 12 + 'ms'; e.style.transform = e.style.opacity = ''; setTimeout(function () { e.style.transitionDelay = ''; }, 1000); });
+    bs[bs.length - 1].focus({ preventScroll: true });
+  }
+  /** One of their versions, on the card and as what plays there. */
+  function turn(v) {
+    var same = String(v.version) === String(page.version);
+    if (same ? !was : String(was) === String(v.version)) return;
+    left = false; if (v.picture) poster(v.picture);
+    if (same) flip(); else flip(v.version);
+  }
+
+  /** The line under the work, taken up: over it the AIs it can go to and what can be said in one press. */
+  function sayIn() { field.focus({ preventScroll: true }); }
+  function sayOut() { field.value = (page && drafts[page.id]) || ''; if (!form) return; form = null; strip.hidden = true; root.removeAttribute('data-tell'); if (document.activeElement === field) field.blur(); fit(); }
+  field.onfocus = function () { if (!page || form) return; form = line; if (!field.value) field.value = drafts[page.id] || ''; strip.drawn = ''; stripDraw(footOf()); fit(); };
+  field.onblur = function () { setTimeout(function () { if (form && !under.contains(document.activeElement) && document.hasFocus()) sayOut(); }, 0); };
+  field.oninput = function () { if (page) drafts[page.id] = field.value; };
+  sendB.onmousedown = function (e) { e.preventDefault(); };
+  function stripDraw(f) {
+    if (!f) return;
+    var a = who(f), is = JSON.stringify([a, f.ais, f.fixes]); if (strip.drawn === is) return; strip.drawn = is;
+    var stay = function (b) { b.onmousedown = function (e) { e.preventDefault(); }; return b; }, chip = function (w, does) { return stay(press('chip', w, el('span', '', w), does)); };
+    // What this one noticed itself, then what the look found, three in all.
+    var of = page.id, saw = a && a.noticed, offers = (saw ? [saw] : []).concat((f.fixes || []).filter(function (w) { return w !== saw; })).slice(0, 3), away = saw && chip('Hide', function () { act(of, { hide: a.name }).then(function (o) { if (o && o.foot !== undefined && page && page.id === of) footNow(o.foot); }); });
+    if (away) away.setAttribute('aria-label', 'Hide what ' + a.say + ' noticed');
+    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = stay(press('ai', x.say + ', ' + (x.has === 'on' ? 'on it' : x.has ? 'asked' : x.hears ? 'hears you' : 'waits to be opened'), disc(x), function () { to = x.name; footDraw(); })); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat(offers.map(function (w) { return chip(w, function () { speak(w); }); }), away ? [away] : []));
+    strip.hidden = !strip.children.length;
+  }
+  function tellOf(text) { strip.replaceChildren(el('output', 'tells', text)); strip.drawn = 'told'; strip.hidden = false; fit(); }
+
   /** What is watched, for the agent: said again at each change, the last word standing. */
   function now() {
     var at = page.id + (page.version ? '@' + page.version : '');
     if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
     return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
-      + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Show everyone on it there or in tiffin. ' : '')
+      + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Everyone on it there or in tiffin. ' : '')
       + (own() || open() ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
   }
   function aware() { if (ready) call('ui/update-model-context', { content: [{ type: 'text', text: now() }] }).catch(function () {}); }
   function enter() {
     if (inside || !page) return;
     if (others) others.postMessage(1);
-    inside = true;
+    inside = true; paused = left = false;
+    if (frame && frame.className === 'on') begun();
     tell({ tiffin: 'inside', on: true });
-    keep(); draw(); footDraw(); aware();
+    keep(); draw(); aware();
   }
   function leave() {
     if (!inside) return;
-    closeLine(); inside = false; rest();
-    tell({ tiffin: 'inside', on: false });
+    closeLine(); inside = false; left = true; rest(); sound(false);
+    tell({ tiffin: 'inside', on: false }); begun();
     draw(); footNow(page.foot); aware();
-    if (id !== home) { id = home; look(); }
+    if (id !== home) { id = home; left = false; look(); }
   }
   function into() { room('fullscreen'); enter(); if (frame) frame.focus(); }
-  function back() { if (mode === 'fullscreen') room('inline'); leave(); way.focus({ preventScroll: true }); }
+  function back() { if (over) { closeLine(); draw(); return; } if (mode === 'fullscreen') room('inline'); leave(); way.focus({ preventScroll: true }); }
   way.onclick = into;
 
   function shown(again) {
+    if (!inside) { left = false; poster(page.picture); }
     draw();
     if (again && inside) { keep(); aware(); }
     if (!again && mode === 'fullscreen') enter();
   }
+  var came0 = '';
   function show(o) {
     if (!o || typeof o.page !== 'string' || o.page === home) return;
-    home = id = o.page; stage.hidden = false; fit();
+    home = id = o.page; came0 = o.title || ''; stage.hidden = false; draw();
     if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
-  addEventListener('resize', function () { if (over) { lineMap(); lineAt(step); } });
+  addEventListener('resize', function () { if (over) { lineMap(); lineAt(step); } if (id) fit(); });
   addEventListener('keydown', function (e) { if (!sayKey(e) && !lineKey(e) && inside && e.key === 'Escape') { e.preventDefault(); back(); } });
   addEventListener('message', function (e) {
     var m = e.data;
@@ -209,6 +462,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
     if (typeof d.height === 'number' && c.displayMode !== 'fullscreen') { fixed = true; root.setAttribute('data-fill', ''); }
     if (typeof d.maxHeight === 'number') most = Math.round(d.maxHeight);
     stand(c.displayMode);
+    if (id) draw();
   }
   // One work is in the person's hands at a time in a chat, and a card that has just come says which page it is of, and what that was made from.
   try {
@@ -220,7 +474,7 @@ ${DRAW}${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, p
       else if (inside && d && Array.isArray(d.from) && d.from.indexOf(id) >= 0) { id = d.page; look(); }
     };
   } catch (e) { others = came = null; }
-  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '4' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
+  call('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'tiffin page', version: '5' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }).then(function (r) {
     ready = true;
     send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
     around(r && r.hostContext);
@@ -239,30 +493,36 @@ export function cards(origin: string): { uri: string; mimeType: string; text: st
   const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
   const meta = { 'openai/widgetDescription': 'The page itself, playing in the message for the person who made it.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
-    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: CARD, _meta: meta })),
-    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text: CARD, _meta: { ui } })),
+    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: typed(CARD, origin), _meta: meta })),
+    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text: typed(CARD, origin), _meta: { ui } })),
   ];
 }
 
 /** How a page of theirs stands towards the Lounge, said again each time it is asked for: `spins`, whether others may make spin-offs of it, where it is there or on its way. */
 export interface Door extends Stands { spins?: boolean; /** What stands at its foot, in a chat (foot.ts). */ foot?: Foot }
-/** What the Lounge counts of a page: hearts, views (its maker's own), and every spin-off of it that is in the Lounge. */
-export interface Counts { likes: number; views: number; spin_offs: number }
-/** What the person can press on the card here, by the words they read: Show everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
-export interface Controls { /** The name of the change that waits for their word: Show everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
-export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
+/** What the Lounge counts of a page of theirs: hearts, what people said, views, and every spin-off of it that is in the Lounge; `spun`, the works that came of it and of those in turn, and `at` how many by version. */
+export interface Counts { likes: number; comments: number; views: number; spin_offs: number; spun: number; at: Record<number, number> }
+/** What the person can press on the card here, by the words they read: Everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
+export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
+export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its picture as it stands. */ picture?: string; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
-/** A page's hearts, views and spin-offs, in three reads beside the card's own; never one of the page's own views, as in the app (views.ts). */
-const countsOf = async (db: D1Database, id: string): Promise<Counts> => {
-  const ids = await idsOf(db, id);
-  const [likes, views, made] = await Promise.all([
+/** A page's counts, read beside the card's own; never one of the page's own views, as in the app (views.ts). */
+const countsOf = async (env: { DB: D1Database; R2: R2Bucket }, id: string, person: string, place: string): Promise<Counts> => {
+  const db = env.DB, ids = await idsOf(db, id);
+  const [likes, views, said, made, came] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'").bind(...ids).first<{ n: number }>(),
     db.prepare('SELECT COUNT(*) AS n FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)').bind(...ids).first<{ n: number }>(),
-    madeFrom(db, [id]),
+    db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)').bind(...ids).first<{ n: number }>(),
+    madeFrom(db, [id]), spunOf({ ...env, PLACE: place }, id, person),
   ]);
-  return { likes: likes?.n ?? 0, views: views?.n ?? 0, spin_offs: made.get(id) ?? 0 };
+  return { likes: likes?.n ?? 0, comments: said?.n ?? 0, views: views?.n ?? 0, spin_offs: made.get(id) ?? 0, ...came };
 };
-/** The controls the card offers for a page, as the words a person reads on it: Show everyone, Change, Spin-off, To the Lounge. */
+/** Its picture at a version, by an address that needs no cookie. A change that waits has none. */
+const pictureAt = async (env: LinkEnv, row: { id: string; link_gen: number }, version: number | null, origin: string): Promise<{ picture?: string }> => {
+  const key = version === null ? null : await pictureKey(env, row, version);
+  return key ? { picture: `${origin}/mcp/picture/${row.id}/${version}/${key}` } : {};
+};
+/** The controls the card offers for a page, as the words a person reads on it: Everyone, Change, Spin-off, To the Lounge. */
 const controlsOf = (foot: Foot | null, spins: boolean | null, stands: Stands): Controls => ({
   ...(foot?.change ? { show_everyone: foot.change } : {}), ...(foot ? { change: true as const } : {}), ...(spins === null ? {} : { spin_off: spins }), ...(stands.lounge ? { to_the_lounge: stands.lounge } : {}),
 });
@@ -272,7 +532,7 @@ const controlsOf = (foot: Foot | null, spins: boolean | null, stands: Stands): C
  * the app, its maker sees a change that waits for its look. `have` is the stamp of what the card shows: where that is still
  * the page, only the stamp comes back, and so it does when the change it showed has taken the page's place.
  */
-export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string, have?: unknown, o: { chat?: Chat; /** As it was: at a version, or at a change by its name (foot.ts `before`). */ was?: unknown } = {}): Promise<Opened | ({ same: string } & Door) | null> {
+export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, origin: string, place: string, have?: unknown, o: { chat?: Chat; /** Its counts too, where the page itself has not changed. */ n?: unknown; /** As it was: at a version, or at a change by its name (foot.ts `before`). */ was?: unknown } = {}): Promise<Opened | ({ same: string; counts?: Counts } & Door) | null> {
   const row = typeof id === 'string' && await ownRow(env.DB, id, person, place) ? await rowOf(env.DB, id, place) : null;
   if (!row) return null;
   if (o.was !== undefined) {
@@ -282,17 +542,18 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   const next = await shownOf(env.R2, row.id, await nextOf(env.DB, row.id), row.lounge_at !== null);
   const [had, of] = typeof have === 'string' ? have.split('.') : [], is = next ?? String(row.updated_at);
   const [spins, stands, foot] = await Promise.all([spinsAt(env.DB, row.id), standsOf(env.DB, row.id), o.chat ? footOf(env, person, row, place, o.chat) : null]), door: Door = { ...(spins === null ? {} : { spins }), ...stands, ...(foot ? { foot } : {}) };
-  if (of === is) return { same: have as string, ...door };
+  const n = async (): Promise<{ counts?: Counts }> => (o.n === true ? { counts: await countsOf(env, row.id, person, place) } : {});
+  if (of === is) return { same: have as string, ...door, ...(await n()) };
   // The card's frame sends no cookie, so a private page asks for its files under its files key (src/page/link.ts).
   const at = origin + await filesAt(env, row) + (next ? `~n${next}/` : '');
   const played = await playable(env, row.id, person, at, next);
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
-  if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door };
+  if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door, ...(await n()) };
   const [line, mine, last, counts, sources] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
-    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env.DB, row.id), shownTerms(env.DB, row.id).then((t) => t.openSource ?? [])]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), counts, ...(sources.length ? { open_source: sources } : {}), controls: controlsOf(foot, spins, stands), ...door };
+    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env, row.id, person, place), shownTerms(env.DB, row.id).then((t) => t.openSource ?? [])]);
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...(await pictureAt(env, row, last?.version ?? null, origin)), counts, ...(sources.length ? { open_source: sources } : {}), controls: controlsOf(foot, spins, stands), ...door };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

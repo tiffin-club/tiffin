@@ -9,11 +9,11 @@ describe('light or dark', () => {
     expect(lookOf(null)).toBe('dark');
     expect(lookOf('dark')).toBe('dark');
     expect(lookOf('light')).toBe('light');
-    expect(lookOf('sepia')).toBe('dark');
+    expect(lookOf('sepia', 'light')).toBe('dark');
+    expect(lookOf(null, 'light')).toBe('dark');
   });
-  it('never reads the phone: not in the page, not before its first paint', () => {
-    expect(read('src/look.ts')).not.toMatch(/matchMedia|prefers-color-scheme/);
-    expect(read('index.html')).not.toMatch(/matchMedia/);
+  it('follows the device once a person picks that', () => {
+    expect([lookOf('system', 'light'), lookOf('system', 'dark'), lookOf('system')]).toEqual(['light', 'dark', 'dark']);
   });
   it('is read from html, not from the phone’s media query, so the switch can change it', () => {
     const css = read('src/styles.css');
@@ -26,8 +26,5 @@ describe('light or dark', () => {
     expect(read('index.html')).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(read('index.html')).toMatch(/<script src="\/look\.js"><\/script>/);
     expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toContain("'/look.js'");
-  });
-  it('has its switch in the profile', () => {
-    expect(read('src/Profile.tsx')).toContain('chooseLook(id)');
   });
 });

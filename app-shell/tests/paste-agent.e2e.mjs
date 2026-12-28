@@ -1,5 +1,5 @@
 // Paste to any agent in the curtain, Connect your agents, in a real browser over the real worker (web/src/PasteAgent.tsx): only a person
-// signed in has it, only a tap makes a code, an agent that hands the code in is seen to be in, and a folded curtain asks nothing more.
+// signed in has it, only a tap makes a code, the line hangs on the cloth and leaves four ways, and an agent that hands the code in is seen to be in.
 //   node tests/paste-agent.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -54,39 +54,37 @@ async function at([name, width, height], signed, look = 'dark') {
   }
   if (await pair.locator('small').textContent() !== 'Add · Edit · Comment') fail(`${tag}: what it lets an agent do is not said`);
   if (calls.length) fail(`${tag}: a code was made or asked for with no tap`);
-  const stood = (await pair.boundingBox()).y;
-  await pair.click(); const said = box.locator('p.pair-line'); await said.waitFor(); await p.waitForTimeout(400);
-  const text = await said.innerText(), code = codeIn(text);
+  // The line comes down on the cloth, over whatever the button stands on: all of it inside the screen, its code and its button on one another nowhere.
+  const cl = p.locator('.cl-paste'), copy = cl.locator('.cl-copy'), app = () => p.evaluate(() => document.querySelector('.app').getBoundingClientRect().top), gone = async (how) => { await cl.waitFor({ state: 'detached' }).catch(() => fail(`${tag}: ${how} did not close the line`)); if (await app()) fail(`${tag}: the app stayed down after ${how}`); };
+  const down = async (b) => { await b.click(); await cl.waitFor(); await p.waitForTimeout(800); };
+  await down(pair); await shot('line');
+  const text = `${await cl.locator('.cl-line').innerText()} ${await cl.locator('.cl-code').innerText()}`, code = codeIn(text);
   if (calls.filter((c) => c === 'POST').length !== 1 || !code || !text.includes('/mcp/skill')) fail(`${tag}: one tap gave ${calls} and "${text}"`);
-  if (await box.locator('.mcp').count()) fail(`${tag}: the dial stands under the line`);
-  // A short screen turns the talk up to its end, where the line is.
-  if (height > 700 && Math.abs((await pair.boundingBox()).y - stood) > 1) fail(`${tag}: the button moved under the finger`);
-  await whole('with the line'); await shot('line');
-
+  const laid = await p.evaluate(() => { const r = ['.cl-back', '.cl-paste h2', '.cl-line', '.cl-code', '.cl-copy'].map((q) => document.querySelector(q).getBoundingClientRect()); return { in: r.every((b) => b.left >= 0 && b.right <= innerWidth), apart: r.slice(2).every((b, i) => b.top >= r[i + 1].bottom), foot: r[4].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
+  if (!laid.in || !laid.apart || (height > 640 && laid.foot > laid.hem) || !(await app())) fail(`${tag}: the line does not lie whole on the cloth: ${JSON.stringify(laid)}`);
+  // Back, a press under it, Escape and a pull up: four ways out, and each time the same line comes back, for the one pasted already would end with a new one.
+  await cl.locator('.cl-back').click(); await gone('Back');
+  await down(pair); await p.mouse.click(width / 2, height - 12); await gone('a press under it');
+  await down(pair); await p.keyboard.press('Escape'); await gone('Escape'); if (!(await p.locator('.curtain[data-state="open"]').count())) fail(`${tag}: Escape closed what is under it too`);
+  await down(pair); { const y = laid.hem - 12; await p.mouse.move(width / 2 + 40, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(width / 2 + 40, y - i * 16, { steps: 2 }); await p.mouse.up(); } await gone('a pull up');
+  await down(pair); if (calls.filter((c) => c === 'POST').length !== 1 || codeIn(await cl.innerText()) !== code) fail(`${tag}: opened again it is another line: ${calls}`);
   await hand(code, tag, 'Pickle');
-  await said.waitFor({ state: 'detached' }); await box.locator('.mcp').waitFor();
-  if (await box.locator('.pair-said').textContent() !== 'Connected') fail(`${tag}: an agent came in and nothing says so`);
-  await whole('connected'); await shot('connected');
+  await copy.getByText('Connected').waitFor(); await shot('connected'); await gone('an agent coming in');
 
-  // Folded with a line on it, it lets go of the line and asks no more.
-  await pair.click(); await said.waitFor(); await p.keyboard.press('Escape'); await p.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' });
-  const n = calls.length; await p.waitForTimeout(5000);
-  if (calls.length !== n || await said.count()) fail(`${tag}: folded, it still ${calls.length !== n ? 'asks' : 'holds the code'}`);
-
-  // Profile > AI apps has the same one. A line left on the panel beside the stage is let go of under it, and the agent's row comes by itself.
-  await open(); if (width > 900) { await pair.click(); await said.waitFor(); } else { await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
-  await p.locator('.header [aria-label="You"]').click(); await p.getByRole('button', { name: 'Settings' }).click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
-  const apps = p.locator('.linkup'); await apps.locator('.pair').click(); await apps.locator('.pair-line').waitFor();
-  if (await p.locator('.pair-line').count() !== 1) fail(`${tag}: two lines are on the page, and one code is dead`);
-  await p.waitForTimeout(400); await shot('profile');
+  // Profile > AI apps has the same one, and the agent's row comes by itself.
+  const n = calls.length; await p.waitForTimeout(4500); if (calls.length !== n) fail(`${tag}: closed, it still asks`);
+  if (width < 900) { await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
+  await p.locator('.header [aria-label="You"]').click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
+  const apps = p.locator('.linkup'); await down(apps.locator('.pair')); await shot('profile');
+  if (await cl.count() !== 1) fail(`${tag}: two lines are on the page, and one code is dead`);
   if (await apps.locator('.conns li', { hasText: 'Muse' }).count()) fail(`${tag}: an agent is listed before it came`);
-  await hand(codeIn(await apps.locator('.pair-line').innerText()), tag, 'Muse');
-  await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await shot('profile-connected');
+  await hand(codeIn(await cl.innerText()), tag, 'Muse');
+  await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await gone('an agent coming in');
   await ctx.close();
 }
 try {
   await up();
   await Promise.all([at(SIZES[0], false), at(DESK, false), ...SIZES.map((s) => at(s, true))]);
   await Promise.all([at(SIZES[0], true, 'light'), at(DESK, true, 'light')]);
-  console.log('paste ok: signed in alone, one code a tap, an agent seen to come in, nothing asked once folded');
+  console.log('paste ok: signed in alone, one code a tap, four ways out of the line, an agent seen to come in, nothing asked once closed');
 } finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

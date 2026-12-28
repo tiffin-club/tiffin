@@ -21,7 +21,11 @@ describe('the app', () => {
     vi.stubGlobal('addEventListener', (_t: string, f: typeof say) => { say = f; }); vi.stubGlobal('document', { querySelectorAll: () => [frame] }); vi.stubGlobal('fetch', async () => Response.json(got.shift()));
     const off = onWords((id) => heard.push(id));
     try {
-      hearsWaiting(); say({ data: { tiffin: 'tongue' }, source: frame.contentWindow });
+      hearsWaiting();
+      // One that asks to be loaded anew waits for no words.
+      say({ data: { tiffin: 'tongue', anew: true }, source: frame.contentWindow });
+      await vi.advanceTimersByTimeAsync(12_000); expect(got.length).toBe(3);
+      say({ data: { tiffin: 'tongue' }, source: frame.contentWindow });
       await vi.advanceTimersByTimeAsync(12_000); expect([told.length, heard]).toEqual([1, []]);
       await vi.advanceTimersByTimeAsync(12_000); expect([told.length, heard, got]).toEqual([2, ['pg_a1'], []]);
     } finally { off(); vi.useRealTimers(); vi.unstubAllGlobals(); }

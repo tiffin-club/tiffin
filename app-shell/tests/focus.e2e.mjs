@@ -81,10 +81,12 @@ try {
   const headerShown = () => app.evaluate(() => { const c = getComputedStyle(document.querySelector('.header')); return c.visibility !== 'hidden' && c.opacity !== '0'; });
   if (await focused()) fail('the app went into focus on its own');
   if (!(await headerShown())) fail('the header is away over the grid');
-  // A slow press in the grid is a tap that took its time: it opens the reel and goes no further (owner 12-25).
-  await touch('touchStart', 195, 422); await app.waitForTimeout(1000); await touch('touchEnd'); await app.waitForTimeout(700);
-  if (await focused() || await app.locator('.rail').count()) fail('a press in the grid went past the reel');
-  if (!(await app.locator('.reel').count())) await tap(195, 422);
+  // A press on a work's picture opens its own screen, a slow one too; Back leads to the grid, and Play gives it the whole screen.
+  await touch('touchStart', 195, 300); await app.waitForTimeout(1000); await touch('touchEnd'); await app.waitForTimeout(900);
+  if (!(await app.locator('.view, .beside').count()) || await app.locator('.rail').count()) fail('a press on a picture does not open the work\'s own screen');
+  await app.locator('.view-back, .beside-back').click(); await app.waitForTimeout(700);
+  if (await focused() || !(await headerShown())) fail('Back from the work\'s screen does not lead to the grid');
+  await app.locator('.lead-play').click();
   await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => fail('a tap on a card does not open the reel on its page'));
   const cardOn = () => app.evaluate((q) => document.querySelector(q)?.dataset.page, LEAF + '.card');
   if ((await cardOn()) !== 'pg_steer') fail('the Lounge opened on ' + (await cardOn()));
@@ -121,8 +123,8 @@ try {
   const boxInCard = await safeBox();
   if (boxInCard.split(' ').some((v) => parseFloat(v) !== 0)) fail(`in its card the page is told ${boxInCard}`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f1-card.png` });
-  // A quick tap brings up the work's rail, never Focus (its Open is the press's button, 4).
-  await tap(...mid);
+  // A quick tap is the controls' size; the work's name brings up its rail, never Focus (its Open is the press's button, 4).
+  await tap(...mid); await app.locator('.reel-name').click();
   const open = app.locator('.rail').getByRole('button', { name: 'Open' });
   await open.waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the work\'s rail'));
   await app.waitForTimeout(600);
@@ -144,8 +146,8 @@ try {
   const frame = app.locator(FOCUSED);
   if ((await frame.count()) !== 1 || !(await (await (await frame.elementHandle()).contentFrame()).evaluate(() => window.__same === 1))) fail('Focus loaded the page again instead of going on with the card\'s');
 
-  // 2. Entering says what it is once, and that goes by itself (owner 12-21); then the page has the whole screen, alone.
-  if ((await chrome()) !== 'on') fail('entering Focus did not show the way out');
+  // 2. Into the work from the reel nothing is said again: its name stood there already. The way out stands (Back), and the page has the screen.
+  if (!(await app.locator('.focus-exit').isVisible())) fail('entering Focus did not show the way out');
   await chromeOff();
   await app.waitForTimeout(400);
   const gone = await app.evaluate(() => ['.header'].map((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : 'none'; }));
@@ -169,11 +171,11 @@ try {
   const covers = await covering();
   if (covers.length) fail(`${covers.length} places on the page are covered in focus: ${covers.slice(0, 4).map((c) => c.at)}`);
   const safe = await safeBox();
-  // Over a game the box is the device's own alone: the foot is the game's, and the close stands at its left, up clear of what the game has there, never on its top (owner 12-26).
+  // Over a game the box is the device's own alone: the foot is the game's, and the close stands at the top left (owner 12-27).
   // The rail comes over the page and goes, so it takes no width (owner 12-25): the page has the screen from side to side.
   const ex = await app.evaluate(() => { const r = document.querySelector('.focus-exit').getBoundingClientRect(); return { left: r.left, top: r.top }; });
   if (safe.split(' ').some((v) => parseFloat(v) !== 0)) fail(`in focus the game is told ${safe}, and all of the screen is its own`);
-  if (ex.left > 26 || ex.top < 112) fail(`the close stands at ${ex.left},${ex.top}, not at the left, below the top`);
+  if (ex.left > 26 || ex.top > 80) fail(`the close stands at ${ex.left},${ex.top}, not at the top left`);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/f2-focus.png` });
 
   // 3. Steering is the page's own: a drag across it reaches it, turns nothing of the app and brings nothing of it up.
@@ -200,9 +202,8 @@ try {
   };
   await steers('on entering');
   await app.mouse.click(200, 300); await steers('after a click on the game');
-  await reveal(); await app.locator('.rail').getByRole('button', { name: /^Share/ }).click(); await app.waitForTimeout(300);
+  await reveal(); await app.locator('.rail').getByRole('button', { name: /^Share/ }).click(); await app.getByRole('button', { name: 'Copy link' }).click(); await app.keyboard.press('Escape'); await app.locator('.share').waitFor({ state: 'detached' });
   await steers('after a button of the rail');
-  await app.locator('.notice').waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail('the note of the link copied stayed'));
   await chromeOff();
 
   // 3c. In focus a tap, a click, a key or a moving mouse on a game is the game's, and brings nothing of the app's over it (owner
@@ -224,7 +225,8 @@ try {
   if (!(await focused()) || (await chrome()) !== 'on') fail('an Escape the game kept did not bring the rail and ✕');
   await app.keyboard.press('ArrowRight'); await app.waitForTimeout(100);
   if ((await chrome()) !== 'off') fail('the app\'s marks stayed over the game being played');
-  await tap(mid[0], 20); await app.waitForTimeout(500);
+  // The page set back comes to the screen again first: a tap on it while it moves reads as a drag.
+  await app.waitForTimeout(500); await tap(mid[0], 20); await app.waitForTimeout(500);
   if (!(await focused()) || await headerShown()) fail('a tap in focus brought the app back');
   if ((await chrome()) !== 'on') fail('the marks did not come back at the game\'s top edge');
   // While they stand the page is whole and none of them lies on it: it stands back, seen smaller, as large as it was to itself.
@@ -288,7 +290,7 @@ try {
   // One that rested and then moved was turning all along (owner 12-23): it leads nowhere.
   if (await focused() || (await cardOn()) !== 'pg_first') fail(`a finger that rested and then moved led into Focus, or to ${await cardOn()}`);
   // Open on the work's rail is the slow press's button (spec §2: every gesture has one). The menu leads out too.
-  await tap(...mid); await open.click({ timeout: 3000 });
+  await tap(...mid); await app.locator('.reel-name').click(); await open.click({ timeout: 3000 });
   await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 2000 }).catch(() => fail('Open on the work\'s rail did not lead into Focus'));
   await app.waitForTimeout(500);
   await leaves();
@@ -341,10 +343,10 @@ try {
     await p.goto(BASE + (tab === 'Mine' ? '/?p=pg_steer' : '/'));
     const shoot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-${tab}-${n}.png` });
     if (tab === 'Lounge') {
-      await p.locator(GRID).waitFor({ timeout: 10000 }); await p.locator('.work .card').first().tap(); await p.waitForTimeout(600);
+      await p.locator(GRID).waitFor({ timeout: 10000 }); await p.locator('.lead-play').tap(); await p.waitForTimeout(600);
       await p.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
       const { w, h: tall } = await p.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-      await h.tap(w / 2, tall / 2);
+      await h.tap(w / 2, tall / 2); await p.locator('.reel-name').click();
       await p.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 3000 }).catch(() => fail(says + 'a quick tap did not bring up the work\'s rail'));
       await p.waitForTimeout(900);
       const r = await p.evaluate(() => ({ rail: document.querySelector('.rail').getBoundingClientRect().toJSON(), place: document.querySelector('.place').getBoundingClientRect().toJSON(), close: document.querySelector('.focus-exit i').getBoundingClientRect().toJSON() }));

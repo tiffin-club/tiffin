@@ -32,6 +32,9 @@ export const PULL_FROM = 0.35;
 /** When in the press that begins, in ms: the hand hears the membrane give. A quick tap is over before it. */
 export const GIVE_AT = 270;
 
+/** When what stands over the work begins to make room for the hand. */
+export const AWAY_AT = 220;
+
 /** How far the press has gone through the shield, 0 to 1: slow at first, gathering weight. */
 export const depthOf = (ms: number): number => { const t = Math.min(1, Math.max(0, ms / HOLD_MS)); return t * t * (3 - 2 * t); };
 

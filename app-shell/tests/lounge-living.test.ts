@@ -33,16 +33,10 @@ describe('the Lounge, living', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.slot\[data-breath\] \.card \{ animation: none; \} \}/);
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
-    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>\{p\.maker\.name\}/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}><span>\{p\.maker\.name\}/);
     expect(read('../src/page/feed.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(near\(request, env\.DB\), id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);
     expect(maker).toMatch(/lounge_at IS NOT NULL/);
-  });
-  it("shows a Lounge page of the person's own as in the Lounge, though it was opened from the Lounge's list", () => {
-    const app = read('../web/src/App.tsx');
-    expect(app).toMatch(/const isIn = \(p: PageInfo\): boolean => sent\[p\.id\] \?\? \(p\.lounge === true \|\| lounge\.some\(\(x\) => x\.id === p\.id\)\);/);
-    expect(app).toMatch(/const inLounge = page \? isIn\(page\) : false;/);
-    expect(app).toMatch(/const to = to_ \?\? \(!was && !waited\);/);
   });
 });

@@ -5,12 +5,14 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
 import { asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
-import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
-import { became } from '../ask/asks.js';
+import { change as onChange, forgetUndone, heldPicture, needsWord, UPON_MAX } from './confirm.js';
+import { became, waitsAgain } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
+import { forgetGiven } from '../ask/says.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
 import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
+import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
@@ -60,7 +62,9 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
+import { loadsOf, unnamed } from './loads.js';
+import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
+import { dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, termsOf, type Terms } from './terms.js';
 import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
@@ -422,6 +426,22 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
 }
 
 /**
+ * The libraries an upload loads that its list of open source does not name (src/page/loads.ts), told to its agent and
+ * never a reason to refuse it. Of a change that says no list, only what the page did not load before.
+ */
+async function leftOut(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, html: string, assets: readonly Asset[], said: Terms['open_source'], was: Row | null): Promise<{ unnamed?: string[] }> {
+  const code = assets.filter((a) => /\.m?js$/i.test(a.name));
+  const left = unnamed(loadsOf(html, code.map((a) => new TextDecoder().decode(a.bytes))), (said === undefined && was ? (await shownTerms(env.DB, was.id)).openSource : said) ?? []);
+  if (!left.length) return {};
+  if (was && said === undefined) for (const name of ['index.html', ...code.map((a) => 'assets/' + a.name)]) {
+    const had = loadsOf(await (await env.R2.get(key(was.id, name)))?.text() ?? '');
+    left.splice(0, left.length, ...left.filter((l) => !had.includes(l)));
+    if (!left.length) return {};
+  }
+  return { unnamed: left };
+}
+
+/**
  * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of the
  * same person's latest page with this very html is the picture, as base64. Twenty of their pages at most are read.
  */
@@ -463,6 +483,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (!was) return [{ error: 'NOT_FOUND' }, 404];
     if (was.made_by !== personId || was.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
   }
+  // An app's upload is told of its craft and held to a little of it; a Featured account's is finished, and is not (src/page/featured.ts).
+  const byApp = by.startsWith('app:'), finished = byApp && await isFeatured(env.DB, personId), craft = byApp && !finished;
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
   let from: string | null = null, takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
   // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
@@ -498,6 +520,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
+  if (finished) {
+    // What the work said before stays with who paid for it: a credit is not lost to the word its first update is asked for.
+    const waits = prior?.change.terms.provenance, all = saidOver(waits !== undefined ? waits : was ? (await shownTerms(env.DB, was.id)).provenance : null, terms.provenance);
+    if (!saysWhoPaid(all)) return [{ error: 'PAID_UNSAID' }, 400];
+    if (terms.provenance) terms.provenance = all;
+  }
   // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
   // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
   if (!was && parent && terms.open_source !== null) {
@@ -508,6 +536,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
     terms.open_source = list.length ? list : null;
   }
+  // A spin-off of a work of slides is one too, until its own upload says otherwise.
+  if (!was && parent && terms.slides === undefined) { const of = await saysSlides(env.DB, parent.id); if (of) terms.slides = of; }
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -540,7 +570,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // A long scroll of prose alone, with no scene and nothing that moves, is refused before the look (src/make/slop.ts):
   // the AI-slop essay a connected agent drops as a page. It is told the one line to fix first, never kept as it is.
-  if (!was && by.startsWith('app:')) {
+  if (!was && craft) {
     const slop = slopOf(html, assets);
     if (slop) return [{ error: 'CHECK_FAILED', faults: [{ code: 'AI_SLOP_ESSAY', at: 'html', says: slop.says }], repair: { line: slopFix(slop) } }, 422];
   }
@@ -580,7 +610,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
+  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' && !finished ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
   let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
@@ -600,6 +630,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
     if (env.CSIDE && (rest || !seen.looked || seen.partial)) asks = { seen: got.seen };
     else if (seen.looked && !seen.faults.length) over = foundOf(seen);
+    // A finished work is told what stopped it, and nothing else that was seen.
+    if (seen.faults.length && look === 'block' && finished) return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.stops ?? seen.faults }, 422]);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
     measured = seen.seen;
@@ -614,7 +646,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // agent once, with its frames and what the phone measured, before anything is kept or counted; with no look, never.
   // The same title in the same tiffin sent again within a day, or sent with keep_as_is, is kept as it is, with advice.
   const polish = polished ?? [];
-  if (!was && by.startsWith('app:') && polish.length) {
+  if (!was && craft && polish.length) {
     const once = 'polish:' + personId + ':' + (await shaOf(tiffin.id + '\n' + title)).slice(0, 32);
     if (b.keep_as_is === undefined && !(await held(env.DB, once))) {
       await holdFor(env.DB, once, 1, POLISH_S);
@@ -623,21 +655,24 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     advice = [...advice, ...polish.map((p) => p.says)];
   }
   // A page with no audio asset at all: a mechanical code the agent that made it can act on (src/make/audio.ts).
-  const noAudio = genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
+  const noAudio = !finished && genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
   if (noAudio) advice.push(noAudio);
+  const line = finished ? inShort(devices) : null;
+  if (line) advice.push(line);
   // Changing a page spends none of the day's new pages: a work is made better by being changed often.
   if (was) { if (!(await spendChange(env, was.id))) return (await drop(), [{ error: 'CHANGE_LIMIT' }, 429]); }
   else if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {};
+  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
+  const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
-    const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
+    const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
       b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
-    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
+    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
     // Until then the page plays as it was, for all but its maker. A change lands by itself once it passes (2026-12-28,
     // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`) or where it names
@@ -716,6 +751,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (!pic && !shot && !asks && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (terms.slides && wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], id).catch(() => null));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model, b.thinking), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
@@ -727,7 +763,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await drop();
   await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
@@ -773,6 +809,7 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
 
 /** What a change says of a page beside its files: what is kept with it while it stands apart (src/page/next.ts). */
 interface Change {
+  /** When it came. */ at?: number;
   title: string; subtitle: string | null; cover: string | null; color: string; by: string; message: string | null; coverGiven: boolean;
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
@@ -792,6 +829,8 @@ async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, w
   // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
   if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
+  const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], was.id).catch(() => null));
   return { ...out, ...(kinds.length ? { asks: kinds } : {}) };
 }
 
@@ -875,12 +914,12 @@ export async function updatePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
 }
 
 /** A page's versions as its owner reads them, newest first; the current one is the first. */
-export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null; kept: boolean; /** The page as it then was, where there is a picture of it. */ picture?: string }[];
+export type History = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; change_id: number | null; kept: boolean; /** The model its agent said made it, and its level. */ model?: string; thinking?: string; /** The page as it then was, where there is a picture of it. */ picture?: string }[];
 export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row): Promise<History> {
   // The page as it stands is a version too, written first where it has none yet.
   const [made, all] = await Promise.all([changeOfVersions(env.DB, row.id), current(env, row).then(() => versionsOf(env.DB, row.id))]);
   const pictured = (v: Version, i: number): boolean => (i === 0 ? row.cover !== null : !!v.shot || (!!v.cover && !!v.files[v.cover]));
-  return all.map((v, i) => ({ ...(pictured(v, i) ? { picture: `/api/pages/${row.id}/versions/${v.version}/picture${i ? '' : `?at=${row.updated_at}`}` } : {}), kept: v.kept, version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
+  return all.map((v, i) => ({ ...(pictured(v, i) ? { picture: `/api/pages/${row.id}/versions/${v.version}/picture${i ? '' : `?at=${row.updated_at}`}` } : {}), kept: v.kept, version: v.version, title: v.title, by: v.by, via: v.via, message: v.message, at: v.at, ...(v.model ? { model: v.model, ...(v.thinking ? { thinking: v.thinking } : {}) } : {}), files: Object.keys(v.files).length, current: i === 0, change_id: made.get(v.version) ?? null }));
 }
 
 /** tiffin's picture of the page, before another takes its place, is kept with the version it is of. */
@@ -1025,6 +1064,32 @@ async function keepDay(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, row:
   if (old) await dropNext(env.R2, row.id, old);
   await forgetUndone(env, row.id);
   return name;
+}
+/**
+ * What everyone has is its owner's alone again: the page goes back to the version before for everyone else, as a version of its own, and
+ * what it was stands as a change that waits for their word (src/page/confirm.ts), so the same press brings it out again. No version is lost.
+ */
+async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, { version, before, change: going }: { version?: unknown; before?: unknown; change?: unknown }): Promise<[{ ok: true; change: string } | { error: string }, number]> {
+  // On its way up still, it only waits for them once more.
+  if (typeof going === 'string') return await env.DB.prepare('UPDATE page_checks SET yours = 1 WHERE page_id = ? AND next = ? AND yours = 0 RETURNING at').bind(id, going).first() ? [{ ok: true, change: going }, 200] : [{ error: 'MOVED' }, 409];
+  if (!Number.isInteger(version) || !Number.isInteger(before)) return [{ error: 'BAD_CHANGE' }, 400];
+  const row = await rowOf(env.DB, id, ANY_PLACE); if (!row) return [{ error: 'NOT_FOUND' }, 404];
+  const [now0, was, apart] = await Promise.all([current(env, row), versionOf(env.DB, id, before as number), nextOf(env.DB, id)]);
+  if (now0.version !== version || !was || was.version >= now0.version || apart) return [{ error: 'MOVED' }, 409];
+  const text = async (path: string): Promise<string | null> => (await (await env.R2.get(key(id, path)))?.text()) ?? null, moved = Object.entries(now0.files).filter(([n, f]) => was.files[n] !== f);
+  const [html, sent, data, files] = await Promise.all([text('index.html'), text('sent.html'), now0.data === was.data ? null : text('data.json'),
+    Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
+  if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
+  const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
+  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: {} };
+  await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
+  const [out, status] = await revertPage(env, personId, id, was.version);
+  if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }
+  // It was played before it went up.
+  await keepLook(env.R2, id, name, { looked: true, passed: true, gates: null, ...(card ? { card } : {}) });
+  await askCheck(env.DB, id, { next: name, yours: true, passed: true, found: null });
+  await waitsAgain(env.DB, id, now0.version, name);
+  return [{ ok: true, change: name }, 200];
 }
 /** The day kept to its owner is over: the next one's data is up. */
 async function dayOver(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, id: string, name: string): Promise<void> {
@@ -1366,6 +1431,7 @@ async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
  * (src/page/copy.ts). Only from the Trash (src/page/trash.ts): its owner's Delete forever, or the clock after 30 days.
  */
 export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string, id: string): Promise<void> {
+  await forgetGiven(env, 'page_id = ?1', id);
   await forgetFiles(env.R2, id);
   const copy = await copyIdOf(id);
   if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin = ?').bind(copy, personId, SHARED).first()) {
@@ -1537,7 +1603,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const [shown, given] = await Promise.all([
       playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
-      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
+      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? ''), undefined, url.searchParams.get('here') === '1'),
     ]);
     if (!shown) return new Response('Not found', { status: 404 });
     // Only a paired TV's frame key lets a page be framed from the local package's file:// origin (a browser ignores that source).
@@ -1630,13 +1696,15 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Who made it is told where it is already public, in the Lounge (loungePages): a link sent by itself names no one.
     // What it was made with is said to whoever it plays for, a copy's by its original.
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
-    const [track, maker, madeWith, out] = await Promise.all([
+    const [track, maker, madeWith, out, paid, slid] = await Promise.all([
       env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>(),
       row.lounge_at ? env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null,
       originalOf(env.DB, id).then((o) => madeWithOf(env.DB!, o)),
       viewer?.id === row.made_by ? env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null,
+      originalOf(env.DB, id).then((o) => paidFor(env.DB!, new Map([[id, [o]]]))),
+      slidesFor(env.DB, [id]),
     ]);
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}), ...(slid.has(id) ? { slides: slid.get(id)! } : {}) };
     // Its maker is told its name as they gave it; anyone else, in the tongue they ask in.
     const own = viewer?.id === row.made_by, seen = own ? look : (await inTongue(env.DB, [{ id, ...look }], tongueOf(url.searchParams.get('hl') ?? '')))[0]!;
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });
@@ -1766,12 +1834,14 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (!files) return json({ error: 'NOT_FOUND' }, 404);
     return new Response(zip(files), { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${zipName(row.title)}"`, 'cache-control': 'no-store' } });
   }
-  // The owner stops the page's link, or gives a new one in its place (D4, src/page/link.ts); nobody else may.
+  // The owner stops the page's link, opens it where it is closed, or gives a new one in its place (D4, src/page/link.ts); nobody else may.
+  // `next` says what the link will be once it opens, and opens nothing: a phone copies or sends only in the press itself.
   if (what === 'link' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
-    const stop = plainObject(body) && body.stop === true;
-    const gen = stop ? -Math.abs(row.link_gen) : Math.abs(row.link_gen) + 1;
-    await env.DB.prepare('UPDATE pages SET link_gen = ? WHERE id = ?').bind(gen, id).run();
+    const asks = plainObject(body) ? body : {}, live = row.link_gen > 0;
+    if (asks.next === true) return json({ ok: true, key: await linkKey(env, id, live ? row.link_gen : Math.abs(row.link_gen) + 1) });
+    const r = await env.DB.prepare(`UPDATE pages SET link_gen = ${asks.stop === true ? '-ABS(link_gen)' : asks.open === true ? 'CASE WHEN link_gen > 0 THEN link_gen ELSE ABS(link_gen) + 1 END' : 'ABS(link_gen) + 1'} WHERE id = ? RETURNING link_gen`).bind(id).first<{ link_gen: number }>();
+    const gen = r?.link_gen ?? row.link_gen;
     return json({ ok: true, key: await linkKey(env, id, gen) });
   }
   // Share from Mine (src/page/copy.ts): the page's copy goes to the Lounge, and the link names the copy.
@@ -1785,7 +1855,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (row.made_by !== p.id || row.origin === SHARED) return json({ error: 'NOT_YOURS' }, 403);
     if (one[2] === 'keep' && method === 'POST') return (await keepVersion(env.DB, id, Number(one[1]), plainObject(body) && body.on === true)) ? json({ ok: true }) : json({ error: 'NO_VERSION' }, 404);
     if (one[2] === 'picture' && method === 'GET') {
-      const o = await pictureOf(store, row, Number(one[1]));
+      const o = await (Number(one[1]) ? pictureOf(store, row, Number(one[1])) : heldPicture(store, row));
       if (!o) return json({ error: 'NOT_FOUND' }, 404);
       return pictureAnswer(o);
     }
@@ -1805,6 +1875,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // What the owner says of a change that waits for them (confirm.ts): keep it, undo it, bring it back. Nobody else may, and no app of theirs.
   if (what === 'change' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    if (plainObject(body) && body.do === 'only') { const [out, status] = await backToOwner(store, p.id, id, body); return json(out, status); }
     const [out, status] = await onChange(store, id, plainObject(body) ? body : {}, here);
     return json(out, status);
   }

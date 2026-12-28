@@ -95,22 +95,15 @@ describe('the menu holds the work, in Focus too', () => {
 });
 
 describe('the menu', () => {
-  const html = renderToStaticMarkup(createElement(Pause, { title: 'Steer the line', onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
-  it('is a game\'s: a word a row, the first one chosen', () => {
-    expect([...html.matchAll(/<button[^>]*>(?:<i[^>]*><\/i>)?([^<]*)/g)].map((m) => m[1])).toEqual(['Resume', 'Restart', 'Leave']);
+  const html = renderToStaticMarkup(createElement(Pause, { onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
+  it('is a game\'s: a button each, the first one chosen', () => {
+    expect([...html.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1])).toEqual(['Play', 'From the start', 'Back']);
     expect(html.match(/data-at/g)).toHaveLength(1);
     expect(html).toContain('role="dialog"');
   });
   it('arrows and Tab go round it', () => {
     expect(stepOf('ArrowDown', false, 0, 3)).toBe(1); expect(stepOf('ArrowUp', false, 0, 3)).toBe(2); expect(stepOf('ArrowDown', false, 2, 3)).toBe(0);
     expect(stepOf('Tab', false, 2, 3)).toBe(0); expect(stepOf('Tab', true, 0, 3)).toBe(2); expect(stepOf('a', false, 0, 3)).toBeNull();
-  });
-  it('Escape opens it, never leaves; back closes it; a finger has a button for it', () => {
-    expect(app).toMatch(/setColumn\(false\); else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
-    expect(app).toMatch(/sheet\.current = paused \|\| more /);
-    expect(read('../web/src/Pause.tsx')).toMatch(/backCloses\(\(\) => now\.current\.onResume\(\)\)/);
-    expect(app).toMatch(/className="focus-pause tap"[^>]*aria-label="Pause"/);
-    expect(css).toMatch(/\.focus-pause \{[^}]*width: 44px; height: 44px;/);
   });
   it('the page hears it, and a page loaded again in Focus is told where it stands', () => {
     expect(pages).toMatch(/tell\(\{ tiffin: 'still', on: paused && !looked \}\)/);

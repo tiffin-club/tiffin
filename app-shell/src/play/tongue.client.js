@@ -1,9 +1,10 @@
-// A work's words in its viewer's tongue: added to a page that has a translation, or waits for one (src/play/tongue.ts).
+// A work's words in its viewer's tongue: added to a page that has a translation, waits for one, or plays where the browser
+// translates on the device (src/play/tongue.ts). There it tells the app the lines it shows, and is told each in that tongue.
 // Plain ES2020 in one function: it runs inside other people's pages, before any script of theirs. It takes the words as data,
 // and what it writes is the text of a text node (`data`), never markup. A string is looked up by its key (src/tongue/key.ts);
 // one it does not find stands as it was written. What the page writes later is put over as it comes, before it is painted.
 // What the page wrote is kept for each node, so a page that adds to its own text goes on from what it had written.
-import { filled, keyOf } from '../tongue/key.ts';
+import { filled, keyOf, rawOf } from '../tongue/key.ts';
 
 (function() {
   const here = document.currentScript, block = here.previousElementSibling, given = JSON.parse(block.textContent), to = given.to;
@@ -21,6 +22,8 @@ import { filled, keyOf } from '../tongue/key.ts';
   /** By node: what the page wrote and what stands there for it. And by element, for text the page adds to. */
   const was = new WeakMap(), last = new WeakMap(), tries = new WeakMap();
   let words = new Map(), found = new Map(), order = null, bare = null, runs = new WeakMap();
+  /** Played as its maker wrote it, for now ({tiffin: 'tongue', off}): nothing is put over what the page writes. */
+  let off = false;
 
   const letters = (s) => [...s.trim()];
   const close = (s) => s.replace(/\s+/g, '');
@@ -29,7 +32,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     let out = found.get(t);
     if (out !== undefined) return out;
     // A count alone needs no words, only its size as this tongue writes it.
-    const k = keyOf(t), w = k && (/\p{L}/u.test(k.key) ? words.get(k.key) : k.key);
+    const k = keyOf(t), w = k && (/\p{L}/u.test(k.key) ? words.get(k.key) || words.get(rawOf(k)) : k.key);
     out = w ? /^\s*/.exec(t)[0] + filled(w, k.nums, to) + /\s*$/.exec(t)[0] : null;
     if (found.size > MOST) found.clear();
     found.set(t, out);
@@ -54,6 +57,17 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (!p && INLINE.test(n.parentElement.tagName)) p = n.parentElement.previousSibling;
     while (p && p.nodeType === 1 && INLINE.test(p.tagName) && p.lastChild) p = p.lastChild;
     return p && p.nodeType === 3 ? written(p).slice(-1) : '';
+  }
+  /**
+   * The lines put over the page's own, without their spaces. One that stands where no line was put, once the page's own are
+   * back, the page has made itself of what it read here: a copy, or its letters each apart.
+   */
+  const laid = new Set();
+  function lay(w, t) {
+    const s = close(w);
+    if (s === close(t) || !/\p{L}/u.test(s) || s.length < (JOINED.test(s) ? 2 : 4)) return;
+    if (laid.size >= MOST) laid.clear();
+    laid.add(s);
   }
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
   function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
@@ -83,6 +97,7 @@ import { filled, keyOf } from '../tongue/key.ts';
       if (cells.length < 2) continue;
       const w = lines().get(close(cells.map(written).join('')));
       if (!w) continue;
+      lay(w, '');
       const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
       const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
       let left = parts.length;
@@ -126,6 +141,7 @@ import { filled, keyOf } from '../tongue/key.ts';
       // The spaces the page left in it too: the words are other ones.
       const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c).replace(/ /g, NBSP))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
       if (!(small >= 0.45)) continue;
+      lay(w, '');
       const mine = own.map(() => '');
       let k = 0, end = rooms[0], at = 0;
       for (const c of w) {
@@ -136,6 +152,52 @@ import { filled, keyOf } from '../tongue/key.ts';
       own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); alone.add(c); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
     }
     return run.get(n);
+  }
+
+  /**
+   * The sentence a text is a part of, where it runs on through elements set in its line (a word in bold): its texts in order,
+   * each marked or not, and the whole with those marked in <b>. None where nothing stands beside them, as in a row of labels.
+   */
+  function sentence(n) {
+    let top = n.parentElement;
+    const inline = (e) => INLINE.test(e.tagName) && !e.matches(OWN) && getComputedStyle(e).display === 'inline';
+    if (top.childNodes.length < 2 && !INLINE.test(top.tagName)) return null;
+    while (top.parentElement && inline(top)) top = top.parentElement;
+    let at = n;
+    while (at.parentNode !== top) at = at.parentNode;
+    const texts = [];
+    /** Its one text; undefined for what ends the sentence. */
+    const one = (c) => {
+      if (c.nodeType === 3) return [c, false];
+      if (c.nodeType !== 1 || !inline(c)) return undefined;
+      const w = document.createTreeWalker(c, 4), t = w.nextNode();
+      return t && !w.nextNode() && c.querySelectorAll('br,img,svg,canvas,input,button').length === 0 ? [t, true] : undefined;
+    };
+    const mine = one(at);
+    if (!mine) return null;
+    texts.push(mine);
+    for (let c = at.previousSibling, t; c && (c.nodeType === 8 || (t = one(c))); c = c.previousSibling) if (c.nodeType !== 8) texts.unshift(t);
+    for (let c = at.nextSibling, t; c && (c.nodeType === 8 || (t = one(c))); c = c.nextSibling) if (c.nodeType !== 8) texts.push(t);
+    const marks = texts.filter(([, m]) => m).length, says = texts.map(([c, m]) => [written(c), m]);
+    if (!marks || marks > WEEK || says.some(([t]) => t.includes('<')) || !says.some(([t, m]) => !m && /\p{L}/u.test(t)) || !says.some(([t, m]) => m && LETTER.test(t))) return null;
+    return { texts, text: says.map(([t, m]) => (m ? `<b>${t}</b>` : t)).join('') };
+  }
+  /** A sentence put over its texts: what is marked to the text that was, and the rest to the texts between, or to the one beside it. */
+  function sentenced(n) {
+    const s = sentence(n), w = s && said(s.text);
+    if (!w) return false;
+    lay(w.replace(/<\/?b>/g, ''), s.text.replace(/<\/?b>/g, ''));
+    const parts = w.split(/<\/?b>/), to = new Map(s.texts.map(([c]) => [c, '']));
+    let mark = -1;
+    // By the mark it comes after: the text there, and the marked one.
+    const between = [], marked = [];
+    for (const [c, m] of s.texts) { if (m) marked[++mark] = c; else between[mark + 1] = between[mark + 1] || c; }
+    parts.forEach((t, i) => {
+      const at = i >> 1, c = i % 2 ? marked[at] : between[at] || marked[at] || marked[at - 1];
+      to.set(c, to.get(c) + t);
+    });
+    to.forEach((t, c) => write(c, written(c), t));
+    return true;
   }
 
   /** One of many letters side by side whose line is not known: put into another tongue one by one they would say nothing. */
@@ -152,13 +214,14 @@ import { filled, keyOf } from '../tongue/key.ts';
     const alone = p.childNodes.length === 1, before = alone ? last.get(p) : undefined;
     // The page read its own text back, and wrote it again with more after it.
     if (before && before.says !== before.was && t !== before.was && t.startsWith(before.says)) t = before.was + t.slice(before.says.length);
+    if (given.here && !p.closest(OWN) && sentenced(n)) return;
     if (letters(t).length === 1 && p.parentElement && (lettered(n) || inRun(n) || spelt(p))) return;
     let out = said(t);
     if (out === null) out = typed(t, before);
     if (out !== null && p.closest(OWN)) out = null;
     if (out !== null && SPACED && LETTER.test(t[0]) && LETTER.test(out[0])) { const l = lead(n); if (LETTER.test(l) && (JOINED.test(l) || JOINED.test(t[0]))) out = ' ' + out; }
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
-    if (out === null) was.delete(n); else write(n, t, out);
+    if (out === null) was.delete(n); else { lay(out, t); write(n, t, out); }
   }
   /**
    * A line that leaves the screen to a side in this tongue, that its own box cuts, or that runs into the control
@@ -167,8 +230,8 @@ import { filled, keyOf } from '../tongue/key.ts';
    */
   const SMALL = 0.6, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
   let looks = 0;
-  /** How far a box is off the screen, to either side. */
-  const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
+  /** How far a box is out of the screen, to either side. */
+  const out = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
   function box(e) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }
   /** How far a line is past the box around it that cuts it, to either side. */
   function past(e, r) {
@@ -187,7 +250,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     }
     return null;
   }
-  function textOff(e, room = 0) { const r = box(e), i = into(e, r, room); return Math.max(off(r), past(e, r), i ? i.far : -Infinity); }
+  function textOff(e, room = 0) { const r = box(e), i = into(e, r, room); return Math.max(out(r), past(e, r), i ? i.far : -Infinity); }
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
@@ -197,7 +260,7 @@ import { filled, keyOf } from '../tongue/key.ts';
   const moved = (at, then) => at.some((v, i) => Math.abs(v - then[i]) >= 1);
   function beside(e) {
     let row = e;
-    while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
+    while (out(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
     const at = box(e), met = into(e, at, 0), all = new Set([e]);
     if (met) row = met.row;
     const w = document.createTreeWalker(row, 4);
@@ -235,7 +298,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    const lines = beside(e), full = textOff(e), left = off(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : 0)), puts = [];
+    const lines = beside(e), full = textOff(e), left = out(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : 0)), puts = [];
     lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
     puts.forEach(([n, p]) => { n.data = p.was; });
     const own = lines.map((l, i) => textOff(l, room[i]));
@@ -290,10 +353,10 @@ import { filled, keyOf } from '../tongue/key.ts';
   const told = new WeakMap();
   function label(e, k) {
     const t = e.getAttribute(k), had = told.get(e) || {};
-    if (!t || had[k] === t || e.matches('[role=progressbar]')) return;
+    if (!t || (had[k] && had[k].says === t) || e.matches('[role=progressbar]')) return;
     const out = said(t);
     if (out === null || out === t || e.closest(KEPT)) return;
-    had[k] = out;
+    had[k] = { was: t, says: out };
     told.set(e, had);
     e.setAttribute(k, out);
   }
@@ -304,9 +367,22 @@ import { filled, keyOf } from '../tongue/key.ts';
    * is drawn smaller, down to SMALL, and then narrower. A letter alone is a picture of itself.
    */
   const EDGE = 0.04;
-  function drawn(t, canvas) {
+  /** Whether a text with a translation was last drawn on a canvas as written, by canvas; and those canvases. */
+  const inked = new WeakMap(), inks = [];
+  function drawn(t, canvas, ink) {
+    if (given.here && typeof t === 'string') drew(t, canvas);
     const w = words.size && typeof t === 'string' && letters(t).length > 1 ? said(t) : null;
-    return w !== null && canvas.closest && canvas.closest(KEPT) ? null : w;
+    if (w === null || (canvas.closest && canvas.closest(KEPT))) return null;
+    if (ink) { if (!inked.has(canvas) && inks.length < CELLS) inks.push(new WeakRef(canvas)); inked.set(canvas, off); }
+    return off ? null : w;
+  }
+  /** What a canvas shows, small; the same for one that cannot be read. */
+  function shows(canvas) {
+    try {
+      const x = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }).getContext('2d');
+      x.drawImage(canvas, 0, 0, 48, 48);
+      return x.getImageData(0, 0, 48, 48).data.join();
+    } catch (_) { return ''; }
   }
   /** How far a text may go from where it is anchored, in the canvas's own measure; none told where it is turned. */
   function room(x2d, x) {
@@ -324,7 +400,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     ['fillText', 'strokeText'].forEach((k) => {
       const draw = own[k];
       own[k] = function(t, x, y, most) {
-        const w = drawn(t, this.canvas);
+        const w = drawn(t, this.canvas, true);
         if (w === null) return draw.apply(this, arguments);
         const has = measure.call(this, w).width, may = Math.max(measure.call(this, t).width, Math.min(room(this, x), most === undefined ? Infinity : most));
         if (has <= may) return most === undefined ? draw.call(this, w, x, y) : draw.call(this, w, x, y, most);
@@ -344,8 +420,32 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (root.matches && root.matches(LABELLED)) labels(root);
     root.querySelectorAll(LABELLED).forEach(labels);
   }
+  /** What the page wrote, in place again of what stands there for it. */
+  function back(root) {
+    const one = (n) => {
+      const w = was.get(n), p = n.parentElement;
+      if (w && w.says === n.data) n.data = w.was;
+      if (w) was.delete(n);
+      if (!p) return;
+      last.delete(p);
+      if (alone.has(n)) p.style.removeProperty('font-size-adjust');
+    };
+    if (root.nodeType === 3) { one(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 11) return;
+    const w = document.createTreeWalker(root, 4), at = (e) => { const had = told.get(e) || {}; LABELS.forEach((k) => { if (had[k] && had[k].says === e.getAttribute(k)) e.setAttribute(k, had[k].was); }); told.delete(e); };
+    while (w.nextNode()) one(w.currentNode);
+    if (root.nodeType === 1) at(root);
+    root.querySelectorAll(LABELLED).forEach(at);
+  }
   function heard(ms) {
+    if (given.here) for (const m of ms) if (m.type === 'attributes') tag(m.target, m.attributeName); else for (const n of m.type === 'childList' ? m.addedNodes : [m.target]) hears(n);
     if (!words.size) return;
+    // As written: only what the page puts back in, that it had taken out while it was in this tongue.
+    if (off) {
+      for (const m of ms) if (m.type === 'childList') m.addedNodes.forEach(back);
+      if (ms.some((m) => (m.type === 'characterData' ? [m.target] : m.type === 'childList' ? [...m.addedNodes] : []).some((n) => laid.has(close(n.textContent))))) anew();
+      return;
+    }
     for (const m of ms) if (m.type === 'characterData') put(m.target); else if (m.type === 'attributes') label(m.target, m.attributeName); else m.addedNodes.forEach((n) => { if (n.nodeType === 3) put(n); else if (n.nodeType === 1) walk(n); });
   }
   const eye = new MutationObserver(heard);
@@ -353,28 +453,142 @@ import { filled, keyOf } from '../tongue/key.ts';
   const roots = [document], shadow = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function(o) { const r = shadow.call(this, o); roots.push(new WeakRef(r)); watch(r); return r; };
 
+  /**
+   * The lines the page shows, for the app to have translated on this device. A text is told once it has stood a moment, so
+   * not each letter of one being typed out; a count that runs, a few times at most; a line set one letter to an element, as
+   * the line it is. Nothing of the page is changed by it.
+   */
+  const HOLD = 150, FEW = 4, asked = new Map(), news = new Map(), seen = new Map(), before = new WeakMap(), lang = document.documentElement.lang;
+  let fresh = new Set(), telling = 0;
+  const soon = () => { telling = telling || setTimeout(() => tell(false), HOLD); };
+  function tells(t, e) {
+    const k = t && asked.size < MOST && keyOf(t);
+    if (!k || words.has(k.key) || (e && e.closest(OWN))) return;
+    const raw = rawOf(k), had = asked.get(k.key) || new Set();
+    if (had.has(raw) || had.size >= FEW || words.has(raw)) return;
+    asked.set(k.key, had.add(raw));
+    fresh.add(raw);
+    soon();
+  }
+  /** What stands in an element that comes, or is there as the page begins. */
+  function hears(n) {
+    if (n.nodeType === 3) {
+      const p = n.parentElement, w = was.get(n), k = p && !SKIP.test(p.tagName) && !(w && w.says === n.data) && keyOf(n.data);
+      if (!k || words.has(k.key)) { news.delete(n); return; }
+      const raw = rawOf(k), had = before.get(p);
+      before.set(p, { key: k.key, raw });
+      // The same words with another number: a count that runs never stands.
+      if (had && had.key === k.key && had.raw !== raw) tells(n.data, p); else if (news.size < MOST) { news.set(n, performance.now()); soon(); }
+      return;
+    }
+    if (n.nodeType !== 1 && n.nodeType !== 9) return;
+    const w = document.createTreeWalker(n, 4);
+    while (w.nextNode()) hears(w.currentNode);
+    [...(n.matches && n.matches(LABELLED) ? [n] : []), ...n.querySelectorAll(LABELLED)].forEach((e) => LABELS.forEach((k) => tag(e, k)));
+  }
+  /** A label of an element, but one put there here. */
+  function tag(e, k) { const t = e.getAttribute(k), had = (told.get(e) || {})[k]; if (!had || had.says !== t) tells(t, e); }
+  /** The line a letter alone in its element is of: the most of what is around it that is set so. */
+  function rowOf(n) {
+    let row = n.parentElement.parentElement, line = null;
+    for (let up = 0; row && up < 3; row = row.parentElement, up++) {
+      const w = document.createTreeWalker(row, 4);
+      let s = '', many = 0;
+      while (w.nextNode()) { const t = written(w.currentNode), l = letters(t).length; if (l > 1 || many > CELLS) return line; many += l; s += l ? t.trim() : t && ' '; }
+      if (many > 1) line = s;
+    }
+    return line;
+  }
+  /** Tells the app what has stood long enough; all there is as the page begins. */
+  function tell(all) {
+    const now = performance.now();
+    telling = 0;
+    for (const [n, at] of [...news]) {
+      if (!all && now - at < HOLD) continue;
+      news.delete(n);
+      if (!n.isConnected || !n.parentElement) continue;
+      const s = sentence(n), line = s ? s.text : letters(n.data).length === 1 && n.parentElement.parentElement && rowOf(n);
+      tells(line || n.data, n.parentElement);
+    }
+    if (fresh.size) parent.postMessage({ tiffin: 'tongue', lines: [...fresh], lang }, '*');
+    fresh = new Set();
+    clearTimeout(telling); telling = 0;
+    if (news.size) soon();
+  }
+  /** On a canvas: what is drawn there for that long, and is drawn again as it is told. */
+  function drew(t, canvas) {
+    const at = performance.now(), first = seen.get(t);
+    if (first === undefined) { if (seen.size < MOST && letters(t).length > 1) seen.set(t, at); } else if (first && at - first > HOLD) { seen.set(t, 0); if (!(canvas.closest && canvas.closest(KEPT))) tells(t); }
+  }
+
+  const every = (f) => roots.forEach((r) => { const at = r === document ? document.documentElement : r.deref(); if (at) f(at); });
+  let css = null;
   function take(more) {
-    words = new Map(Object.entries(more).filter(([, w]) => typeof w === 'string' && w));
+    for (const [k, w] of Object.entries(more)) if (typeof w === 'string' && w) words.set(k, w);
+    if (!off) wear();
+  }
+  function wear() {
     found = new Map(); order = bare = null; runs = new WeakMap();
     if (!words.size) return;
     document.documentElement.lang = to;
-    try {
+    if (!css) try {
       // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next
       // line. A line of Korean breaks between its words, and no line of Japanese begins with a small letter or a long mark.
-      const css = new CSSStyleSheet();
-      css.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : 'body,body *{word-break:normal!important;line-break:strict}'));
-      document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
+      const own = new CSSStyleSheet();
+      own.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : 'body,body *{word-break:normal!important;line-break:strict}'));
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, own];
+      css = own;
+      // Japanese and Chinese have their characters from the device (src/play/fonts.ts), from when there are any here.
+      if (given.here && !SPACED) document.querySelectorAll('link[href*="assets/fonts"]').forEach((l) => { if (!l.href.includes('?')) l.href += '?han=device'; });
     } catch (_) {
     }
-    roots.forEach((r) => { const at = r === document ? document.documentElement : r.deref(); if (at) walk(at); });
+    every(walk);
+  }
+  /** Asks the app to load the page anew: what it shows is not to be turned where it stands. */
+  function anew() { laid.clear(); parent.postMessage({ tiffin: 'tongue', anew: true }, '*'); }
+  /** Whether a line put here is still to be read on the page. */
+  function remains() {
+    let all = '';
+    every((root) => { const w = document.createTreeWalker(root, 4); while (w.nextNode()) { const p = w.currentNode.parentElement; if (!p || !(SKIP.test(p.tagName) || p.closest(OWN))) all += close(w.currentNode.data); } });
+    return [...laid].some((s) => all.includes(s));
+  }
+  /**
+   * As its maker wrote it, or in this tongue again, where it stands: the page plays on. It is asked for anew where it has made
+   * more of a translation it read back, or where a canvas shows the other of the two and is not drawn again.
+   */
+  function turn(so) {
+    if (off === so) return;
+    heard(eye.takeRecords());
+    off = so;
+    if (off) {
+      [...sized.keys()].forEach(undo);
+      due.clear();
+      sides.disconnect();
+      every(back);
+      if (words.size) document.documentElement.lang = lang;
+      if (css) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== css);
+      css = null;
+    } else { laid.clear(); wear(); }
+    // None of this is the page's.
+    eye.takeRecords();
+    if (off && remains()) { anew(); return; }
+    const at = inks.map((r) => r.deref()).filter(Boolean).map((c) => [c, shows(c)]);
+    if (at.length) setTimeout(() => { if (off === so && at.some(([c, had]) => inked.get(c) !== so && shows(c) === had)) anew(); }, 400);
   }
   watch(document);
   // For the bridge, which finds the page's own name on it (bridge.client.js words): what the page wrote there.
   Object.defineProperty(window, '__tiffinWritten', { value: written });
   take(given.words);
   // Not all there yet: the app is asked for it, and tells it as it comes ({tiffin: 'tongue', words}, web/src/tongue.ts).
-  if (given.wait) {
-    addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.tiffin === 'tongue' && e.data.words && typeof e.data.words === 'object') take(e.data.words); });
-    parent.postMessage({ tiffin: 'tongue' }, '*');
+  addEventListener('message', (e) => {
+    const m = e.source === parent && e.data && e.data.tiffin === 'tongue' ? e.data : {};
+    if ((given.wait || given.here) && m.words && typeof m.words === 'object') take(m.words);
+    if (typeof m.off === 'boolean') turn(m.off);
+  });
+  if (given.wait) parent.postMessage({ tiffin: 'tongue' }, '*');
+  if (given.here) {
+    // Read before the page is seen; and a tap is said, as a browser fetches a tongue only for one (web/src/translator.ts).
+    addEventListener('DOMContentLoaded', () => { hears(document); clearTimeout(telling); tell(true); });
+    ['pointerup', 'keydown'].forEach((k) => addEventListener(k, (e) => { if (e.isTrusted) parent.postMessage({ tiffin: 'tongue', tap: true }, '*'); }, { capture: true, passive: true }));
   }
 })();

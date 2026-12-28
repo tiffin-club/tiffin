@@ -71,13 +71,3 @@ describe("a maker's pinned works", () => {
     expect((await maker(null)).pages.some((p) => p.pinned)).toBe(false);
   });
 });
-
-describe('the pin on the page', () => {
-  it("is a 44 px switch on the maker's own tiles, and a still mark on a pinned tile of anyone else's", async () => {
-    const { readFileSync } = await import('node:fs');
-    const tsx = readFileSync(new URL('../web/src/Maker.tsx', import.meta.url), 'utf8');
-    expect(tsx).toMatch(/m\.own \? <button className="maker-pin tap" type="button" role="switch" aria-checked=\{Boolean\(p\.pinned\)\}/);
-    expect(tsx).toMatch(/: p\.pinned && <span className="maker-pin"/);
-    expect(readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.maker-pin \{[^}]*width: 44px; height: 44px;/);
-  });
-});

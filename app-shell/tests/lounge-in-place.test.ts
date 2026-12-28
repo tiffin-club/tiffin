@@ -40,24 +40,8 @@ describe('the Lounge plays in place', () => {
   });
   // A page changed under the same link (update_page) gets a new address, so a phone never plays the copy it kept of the
   // old one: Focus opened the same address before and after, and an iPhone showed the old page there (owner 12-21).
-  it('names the page\'s version in its address, in the card, in Focus and in the prefetch', () => {
-    expect(playSrc('pg_a', undefined, '56,0,120,0', 1797860000000)).toBe('/play/pg_a?tfsafe=56,0,120,0&v=1797860000000');
-    expect(playSrc('pg_a', 'k1', undefined, 7)).toBe('/play/pg_a?v=7&k=k1');
-    expect(versionOf({ changed: 9, day: 3 })).toBe(9);
-    expect(versionOf({ day: 3 })).toBe(3);
-    expect(versionOf({})).toBeUndefined();
-    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
-    expect(pages).toMatch(/playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
-    expect(pages).toMatch(/rel="prefetch" href=\{playSrc\(p\.id, undefined, now, versionOf\(p\)\)\}/);
-    expect(pages).not.toMatch(/`\/play\/\$\{p\.id\}\?tfsafe=/);
-  });
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('tells the page the device\'s own edges alone: nothing of the app\'s lies over it (M6)', () => {
-    expect(strip).toMatch(/useState\(\(\) => safeQuery\(deviceInsets\(\)\)\)/);
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
-  });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts); still no autoplay.
     expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);

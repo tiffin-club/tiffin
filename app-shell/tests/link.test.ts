@@ -101,6 +101,19 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     expect((await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status).toBe(404);
   });
 
+  it('a closed link says what it will be and stays closed; opened, it is that one, and opening it again changes nothing', async () => {
+    const w = await world(), post = async (body: object): Promise<{ key: string | null }> => (await (await w.owner.go(`/api/pages/${w.id}/link`, { method: 'POST', body })).json()) as { key: string | null };
+    const plays = async (key: string): Promise<number> => (await w.nobody.go(`/play/${w.id}?k=${key}`, { dest: 'iframe' })).status;
+    const first = (await post({ next: true })).key!;
+    expect(await plays(first)).toBe(200); expect((await post({ open: true })).key).toBe(first);
+    await post({ stop: true });
+    const next = (await post({ next: true })).key!;
+    expect(next).not.toBe(first); expect(await plays(next)).toBe(404);
+    expect((await post({ open: true })).key).toBe(next); expect((await post({ open: true })).key).toBe(next);
+    expect(await plays(next)).toBe(200); expect(await plays(first)).toBe(404);
+    expect((await w.stranger.go(`/api/pages/${w.id}/link`, { method: 'POST', body: { next: true } })).status).toBe(403);
+  });
+
   it('a key given before (30 days) opens until its day, and only while the page is on its first link', async () => {
     const w = await world();
     // As linkKey made them before the upload pivot: `<until in base36>.<HMAC of "<id>.<until>">`.
