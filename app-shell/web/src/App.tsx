@@ -338,6 +338,8 @@ export function App(): JSX.Element {
   useEffect(() => { if (!more && !railOn && !said) setPick(null); }, [more, railOn, said]);
   /** A quick tap: the work's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
   const [titled, setTitled] = useState(0);
+  /** The name leaves as the buttons draw down, where it came with them big; sooner where it was turned to. Set once, as it arrives. */
+  const nameAway = useCallback((el: HTMLButtonElement | null): void => { if (el) el.style.animationDelay = el.closest('.app')?.hasAttribute('data-small') ? '2400ms' : '3200ms'; }, []);
   const tapped = (id: string, at?: Tap): void => {
     // A finger's short tap is the controls' size; the work's rail is by its name, and by the keys.
     if (at && !(railUp && pick?.id === id)) { setSmall((s) => !s); setTitled((n) => n + 1); return; }
@@ -1463,7 +1465,7 @@ export function App(): JSX.Element {
       <button className="focus-pause held tap" type="button" aria-label="Pause" data-on={(focus || reeling) && onScreen && !closed ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={pause}><i><Halt /></i></button>
       {/* The hand: into the work, as a slow press let go does; pressed again, back to turning. */}
       {reeling && reelPage && <button className="focus-hand held tap" type="button" aria-label="Touch the work" aria-pressed={focus} onClick={() => { if (focus) return setFocused(null); keepSmall.current = true; setFocused({ line: 'lounge', id: reelPage.id }); }}><i><TouchHand /></i></button>}
-      {reeling && !focus && !railUp && reelPage && <button key={`${reelPage.id} ${titled}`} className="reel-name tap" type="button" onClick={() => tapped(reelPage.id)}><b>{titleParts(toldOf(reelPage).title).name}</b>{reelPage.maker && <span>{reelPage.maker.picture ? <img src={reelPage.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(reelPage.maker.name) }}>{reelPage.maker.name.slice(0, 1)}</i>}{reelPage.maker.name}</span>}</button>}
+      {reeling && !focus && !railUp && reelPage && <button key={`${reelPage.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} onClick={() => tapped(reelPage.id)}><b>{titleParts(toldOf(reelPage).title).name}</b>{reelPage.maker && <span>{reelPage.maker.picture ? <img src={reelPage.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(reelPage.maker.name) }}>{reelPage.maker.name.slice(0, 1)}</i>}{reelPage.maker.name}</span>}</button>}
       {/* The way to say what to change: their own AIs, joined to the work (Door.tsx), or Hermes, as the curtain comes down (StageTalk.tsx). */}
       {(withHermes ? mayTalk && seated && hears : spoken && atFoot === 'door') && !closed && (withHermes ? <button className="focus-say tap" type="button" aria-label="Say what to change" onClick={() => { setPausedOn(null); talkOver(true); }}><i><Voice size={18} /></i></button> : <Door to={aiNow} ais={ais ?? []} busy={turn?.is === 'taken'} onPress={() => { setPausedOn(null); askOver(); }} onHold={hears ? (y) => { feel('tick'); askOver(null, undefined, true, false, y); } : undefined} />)}
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯: over the work as it happens, and under it once it is set back. */}

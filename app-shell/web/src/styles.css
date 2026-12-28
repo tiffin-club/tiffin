@@ -251,7 +251,9 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .held, .focus-say { --glass-fill: rgb(34 34 36 / .42); --glass-filter: blur(8px) saturate(1.8); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
 :root[data-light-page] :is(.focus-exit, .focus-more), :root[data-light-foot] :is(.focus-pause, .focus-hand), :root[data-light-more] .focus-say { --glass-fill: rgb(255 255 255 / .62); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
 .held i { position: relative; width: 100%; height: 100%; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
-.held i svg { width: 50%; height: 50%; }
+.held i svg { width: 22px; height: 22px; }
+.focus-exit.held i svg, .focus-pause i svg { width: 24px; height: 24px; }
+.focus-pause i svg { stroke-width: 2.4; }
 .focus-exit { top: var(--head-y); left: 16px; width: 48px; height: 48px; }
 
 
@@ -510,27 +512,39 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
   .app[data-small]:not([data-back]) .focus-hand::after { inset: -28px -152px -28px 0; }
 }
 @media (min-width: 600px) {
-  .app[data-small][data-focus]:not([data-back]) .focus-exit { translate: -46px 0; scale: .5; }
-  .app[data-small][data-focus]:not([data-back]) .focus-more { translate: 46px 0; scale: .5; }
-  .app[data-small][data-focus]:not([data-back]) .focus-pause { translate: -48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
-  .app[data-small][data-focus]:not([data-back]) .focus-hand { translate: -92px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
-  .app[data-small][data-focus]:not([data-back]) .focus-say { width: 60px; translate: 48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small]:not([data-back]) .focus-exit { translate: -46px 0; scale: .5; }
+  .app[data-small]:not([data-back]) .focus-more { translate: 46px 0; scale: .5; }
+  .app[data-small]:not([data-back]) .focus-pause { translate: -48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small]:not([data-back]) .focus-hand { translate: -92px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small]:not([data-back]) .focus-say { width: 60px; translate: 48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small]:not([data-back]) .focus-exit::after { inset: -28px -120px -28px 0; }
+  .app[data-small]:not([data-back]) .focus-more::after { inset: -28px 0 -28px -120px; }
+  .app[data-small]:not([data-back]) .focus-pause::after { inset: -34px -137px -34px 0; }
+  .app[data-small]:not([data-back]) .focus-hand::after { inset: -34px -231px -34px 0; }
+  .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 32px; height: 32px; }
+  .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 34px; height: 34px; }
 }
 /* Drawn down they are fainter, their marks the mock's 16px as the screen has them, and one AI's mark stands for theirs. */
-.app[data-small]:not([data-back]) :is(.held, .focus-say) i { opacity: .62; }
+.app[data-small]:not([data-back]) :is(.held, .focus-say) i { opacity: .5; }
 .app[data-small]:not([data-back]) .focus-say i svg { width: 76px; height: 76px; }
 .app[data-small]:not([data-back]) .door i svg > :not(:first-child) { display: none; }
 .app[data-small]:not([data-back]) .door i svg > :first-child { translate: 7.5px 7.5px; }
 @media (max-width: 599px) { .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 27px; height: 27px; } .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 32px; height: 32px; } }
 /* The name of the work in the reel, and who made it: a press sets the work back, its rail and place around it. */
-.reel-name { position: absolute; z-index: 10; left: 24px; right: 24px; bottom: calc(var(--foot) + 72px); display: grid; justify-items: start; gap: 4px; text-align: left; color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .5); animation: name-away 300ms var(--ease) 2400ms both; }
+.reel-name { position: absolute; z-index: 10; left: 24px; right: 24px; bottom: calc(var(--foot) + 72px); display: grid; justify-items: start; gap: 4px; text-align: left; color: #fff; animation: name-away 300ms var(--ease) 2400ms both; }
 .reel-name b { max-width: min(100%, 560px); font-weight: 500; font-size: var(--fs-11); line-height: 26px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .reel-name span { font-size: var(--fs-8); line-height: 20px; min-height: 24px; display: flex; align-items: center; }
 .reel-name span { gap: 8px; }
 .reel-name span :is(i, img) { width: 18px; height: 18px; border-radius: var(--r-full); display: grid; place-items: center; font: 600 var(--fs-1)/1 var(--font); color: #fff; text-shadow: none; object-fit: cover; }
 .reel-name:focus-visible { animation: none; }
-:root[data-light-foot] .reel-name { color: #161614; text-shadow: 0 1px 12px rgb(255 255 255 / .6); }
-@media (min-width: 600px) { .reel-name { left: 48px; bottom: calc(var(--foot) + 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
+:root[data-light-foot] .reel-name { color: #161614; }
+/* The shade under the name, from the screen's foot up: dark under white words, white under dark ones. */
+.reel-name { --shade: 0 0 0; }
+:root[data-light-foot] .reel-name { --shade: 255 255 255; }
+.reel-name::before { content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; bottom: calc(-1 * var(--foot) - 72px); height: 320px; pointer-events: none; background: linear-gradient(rgb(var(--shade) / 0), rgb(var(--shade) / .04) 12%, rgb(var(--shade) / .15) 28%, rgb(var(--shade) / .35) 48%, rgb(var(--shade) / .55) 68%, rgb(var(--shade) / .68)); }
+/* A hand on the work: no words over it. */
+.app:has(.focus-hand[aria-pressed='true']) .place { opacity: 0; pointer-events: none; transition: none; }
+@media (min-width: 600px) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
 @keyframes name-away { to { opacity: 0; visibility: hidden; } }
 /* Over a game (App.tsx `game`) ✕ and ⋯ stand where they stand over any work, up their own side where the game has a stick or a button there
    (safe.ts sideUp). While it is in the hands nothing of the app's shows or takes a press, so none meant for the game lands on it, a second
@@ -2229,7 +2243,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .work .slot[data-lead] { --tall: min(calc((100cqw - 48px) * 1.25), 60dvh); border-radius: var(--r-m); }
 .work .slot[data-lead] .card { border-radius: var(--r-m); background-position: center; }
 .lead-play { position: absolute; z-index: 3; left: 20px; bottom: 20px; width: 132px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font: 500 var(--fs-9)/22px var(--font); color: #f6f6f4; touch-action: manipulation; isolation: isolate; }
-.lead-play::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgb(34 34 36 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .42), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+.lead-play::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgb(34 34 36 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .16), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
 .work:first-child .work-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'line line' 'maker counts'; align-items: center; gap: 0; padding-top: 14px; position: relative; margin-bottom: 32px; }
 .work:first-child .work-words { display: contents; }
 .work:first-child .work-words b { grid-area: name; margin-right: 36px; align-self: start; font-size: var(--fs-7); line-height: 33px; letter-spacing: -.015em; -webkit-line-clamp: 2; }
@@ -2283,5 +2297,5 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .slot[data-glass-plain] .glass { display: none; }
 .slot[data-glass-plain] .lead-play::before { display: block; }
 .slot[data-glass-plain] .lead-play { color: #f6f6f4; }
-:root[data-look='light'] .lead-play::before { background: rgb(255 255 255 / .62); }
+:root[data-look='light'] .lead-play::before { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); background: rgb(255 255 255 / .62); }
 :root[data-look='light'] .slot[data-glass-plain] .lead-play, :root[data-look='light'] .slot:not([data-glass]) .lead-play { color: #161614; }
