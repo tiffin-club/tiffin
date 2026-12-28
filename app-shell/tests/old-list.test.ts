@@ -47,7 +47,12 @@ async function world() {
   const row = (id: string) => raw.prepare('SELECT track_id, take_of FROM pages WHERE id = ?').get(id) as { track_id: string; take_of: string | null };
   const list = async () => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never)).json()) as { result: { tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[] } }).result.tools;
   const file = (id: string, path: string): string | null => { const o = kept.get(`pages/${id}/assets/${path}`); return o ? new TextDecoder().decode(o) : null; };
-  return { env, raw, call, made, row, list, file };
+  /** The whole catalogue, on demand (find_capabilities kind tools, about all): a tool added and off the list is still accounted for. */
+  const everything = async (): Promise<{ name: string; description: string; inputSchema: { properties: Record<string, unknown> } }[]> => {
+    const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + GPT, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find_capabilities', arguments: { kind: 'tools', about: 'all' } } }) }), env as never);
+    return (JSON.parse(((await r.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text) as { tools: { name: string; description: string; inputSchema: { properties: Record<string, unknown> } }[] }).tools;
+  };
+  return { env, raw, call, made, row, list, file, everything };
 }
 
 describe('an app holding the tool list of before 2026-12-17', () => {
@@ -182,7 +187,8 @@ const SINCE: Record<string, string> = {
 describe('what is added after an app connected', () => {
   it('names how an old list reaches it, or that it waits for Refresh', async () => {
     const w = await world();
-    const now = (await w.list()).flatMap((t) => (t.name === 'publish_page' ? Object.keys(t.inputSchema.properties).filter((k) => !OLD.publish_page!.args.includes(k)).map((k) => `publish_page.${k}`) : OLD[t.name] ? [] : [t.name]));
+    // The list carries the core alone since 2026-12-28: every tool off it is read from the catalogue find_capabilities kind tools gives, so a tool added still fails here until it is accounted for.
+    const now = (await w.everything()).flatMap((t) => (t.name === 'publish_page' ? Object.keys(t.inputSchema.properties).filter((k) => !OLD.publish_page!.args.includes(k)).map((k) => `publish_page.${k}`) : OLD[t.name] ? [] : [t.name]));
     expect(now.filter((n) => !(n in SINCE))).toEqual([]);
     expect(Object.keys(SINCE).filter((n) => !now.includes(n))).toEqual([]);
   });

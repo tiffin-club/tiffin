@@ -48,15 +48,20 @@ describe('/mcp/skill', () => {
     for (const p of ['/oauth/pair', '/oauth/token', '/mcp']) expect(skillText(at)).toContain(at + p);
     expect(skillText('https://app.tiffin.club')).not.toMatch(/staging|hermes\./);
   });
-  it('names only tools the connector lists', async () => {
+  it('names only tools the connector answers: the core it lists, and the rest that find_capabilities kind tools names on demand', async () => {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p', 'p@x', 'p', '', 0)").run();
     raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Pickle', '[]', 0)").run();
     raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p', 'c_1', ?)").run(await sha('t'.repeat(32)), Date.now() + 60_000);
-    const r = await go('/mcp', 'POST', { authorization: 'Bearer ' + 't'.repeat(32), 'content-type': 'application/json' }, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
+    const auth = { authorization: 'Bearer ' + 't'.repeat(32), 'content-type': 'application/json' };
+    const r = await go('/mcp', 'POST', auth, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
     const listed = ((await r.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    const c = await go('/mcp', 'POST', auth, JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'find_capabilities', arguments: { kind: 'tools' } } }));
+    const cat = JSON.parse(((await c.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text) as { listed: string[]; on_demand: { name: string }[] };
+    expect(cat.listed).toEqual(listed);
+    const all = [...cat.listed, ...cat.on_demand.map((x) => x.name)];
     const named = [...new Set(skillText(at).match(/\b(?:find|look|get|copy|preview|publish|start|update|comment|read)_[a-z_]+\b/g))];
     expect(named.length).toBeGreaterThan(6);
-    expect(named.filter((n) => !listed.includes(n))).toEqual([]);
+    expect(named.filter((n) => !all.includes(n))).toEqual([]);
   });
   it('sends no agent to another maker\'s code, and holds nothing of ours', () => {
     expect(skillText(at)).toContain('A work\'s code is its maker\'s.');

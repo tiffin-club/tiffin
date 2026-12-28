@@ -167,7 +167,8 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine }: {
+export function More({ reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, tells = false, onTell, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine }: {
+  /** Opens on what is told of the work; and asked before that is told: true, and something else is in the way. */ tells?: boolean; onTell?: () => boolean;
   /** Plays it with its line laid under it. */ onLine: () => void;
   /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
   /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
@@ -193,6 +194,7 @@ export function More({ reason = false, page, favorite, reported, onFavorite, onR
       setDetails(d);
     });
   };
+  useEffect(() => { if (tells) showDetails(); }, []);
   useLayoutEffect(() => {
     const el = panel.current, from = was.current;
     was.current = 0;
@@ -238,7 +240,7 @@ export function More({ reason = false, page, favorite, reported, onFavorite, onR
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
         {written && <button className="row tap" type="button" aria-pressed={written.on} onClick={written.onTap}><span className="row-mark"><Letters /></span>Original language{written.on && <span className="row-tail"><Check /></span>}</button>}
-        {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
+        {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={() => { if (!onTell?.()) showDetails(); }}><span className="row-mark"><Info /></span>Details</button>}
       </div>
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
       {own?.hidden && <div className="rows">

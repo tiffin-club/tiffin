@@ -103,6 +103,11 @@ async function write(db: D1Database, w: Written, now: number): Promise<void> {
 /** Where a page came from, as `page_meta.source` says it: the app's own agent, a connected app by name, or the person. */
 export const sourceOf = (by: string): string => (by === 'tiffin' ? 'app' : by.startsWith('app:') ? by.slice(4) : by);
 
+/** The model that made the version now standing, where its agent said one. */
+const ofVersion = async (db: D1Database, page: string, r: Reported): Promise<void> => {
+  await db.prepare('UPDATE page_versions SET model = ?1, thinking = ?2 WHERE page_id = ?3 AND version = (SELECT MAX(version) FROM page_versions WHERE page_id = ?3)').bind(r.model, r.thinking ?? null, page).run();
+};
+
 /**
  * A page a connected app published: what it reported of its work, as it said it (reported). The page's own time to be
  * made is what tiffin cannot see, so `ms` is only what the app reported.
@@ -114,6 +119,7 @@ export async function recordReported(db: D1Database, page: string, by: string, r
     page, source: sourceOf(by), run: null, models: r?.model ? [r.model] : [], thinking: r?.model ? [r.thinking ?? null] : [], turns: r?.turns ?? null, tokens: t, cost: null, list,
     ms: r?.ms ?? null, firstMs: r?.firstMs ?? null, enriched: r?.firstPass === undefined ? null : !r.firstPass, reported: true,
   }, now);
+  if (r?.model) await ofVersion(db, page, r);
 }
 
 /**
@@ -122,6 +128,7 @@ export async function recordReported(db: D1Database, page: string, by: string, r
  */
 export async function recordChanger(db: D1Database, page: string, r: Reported | null): Promise<void> {
   if (!r?.model) return;
+  await ofVersion(db, page, r);
   const row = await db.prepare('SELECT models, thinking FROM page_meta WHERE page_id = ? AND reported = 1').bind(page).first<{ models: string; thinking: string | null }>();
   if (!row) return;
   const was = JSON.parse(row.models) as string[], levels = levelsOf(row.thinking, was.length);

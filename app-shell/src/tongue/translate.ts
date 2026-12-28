@@ -8,7 +8,7 @@ import type { Tongue } from './which.js';
  * say, they are only translated, and what comes back is kept only where it is a translation of a string that was sent
  * (its numbers, tiffin's name and its length hold). Another engine is another `translate`.
  */
-export interface EngineEnv { OPENROUTER_API_KEY?: string; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
+export interface EngineEnv { /** 'on' where tiffin has the small model translate; set nowhere, and then no key makes it. */ TRANSLATES?: string; OPENROUTER_API_KEY?: string; ANTHROPIC_API_KEY?: string; MODEL_API_BASE?: string }
 /** Every translation is made again when this changes: the model, what it is told, or how strings are keyed. */
 export const ENGINE = 'h6';
 export interface Ask { title: string; to: Tongue; words: readonly string[]; /** The numbers a string was seen with, by the string. */ nums?: Readonly<Record<string, readonly string[]>>; /** What is already put of the work, for its names. */ known?: Readonly<Record<string, string>>; /** They were asked for before, and could not be read. */ again?: boolean }

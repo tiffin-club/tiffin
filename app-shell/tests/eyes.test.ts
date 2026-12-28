@@ -47,10 +47,23 @@ async function world(over: { CSIDE?: Fetcher; LOOKS_PER_DAY?: string } = {}) {
 }
 
 describe('the eyes tiffin lends a connected agent', () => {
-  it('are listed only where C-Side is set up', async () => {
-    expect((await (await world()).call('tools/list')).result.tools!.map((t) => t.name)).not.toContain('look_at_page');
-    const w = await world({ CSIDE: cside() });
-    expect((await w.call('tools/list')).result.tools!.map((t) => t.name).slice(-2)).toEqual(['look_at_page', 'watch_video']);
+  it('are named only where C-Side is set up: preview_page listed, look_at_page, watch_video and read_brand_kit on demand', async () => {
+    const names = async (w: Awaited<ReturnType<typeof world>>) => ((await w.call('tools/list')).result.tools ?? []).map((t) => t.name);
+    const asked = async (w: Awaited<ReturnType<typeof world>>, about: string) => (await w.call('tools/call', { name: 'find_capabilities', arguments: { kind: 'tools', about } })).result.content![0]!.text!;
+    const ar = (t: string): { name?: string; listed?: string[]; on_demand?: { name: string }[]; error?: string } => JSON.parse(t);
+    const EYES = ['preview_page', 'look_at_page', 'watch_video', 'read_brand_kit'];
+    // Without C-Side none of the four is there: not listed, not in the catalogue, not answered.
+    const off = await world(), offTools = await names(off), offCat = ar(await asked(off, ''));
+    for (const n of EYES) expect(offTools).not.toContain(n);
+    const offAll = [...offCat.listed!, ...offCat.on_demand!.map((x) => x.name)];
+    for (const n of EYES) expect(offAll).not.toContain(n);
+    // With C-Side: preview_page is in the list (it is the step before publish_page); the eyes are on demand, with their schema on ask.
+    const w = await world({ CSIDE: cside() }), onTools = await names(w), onCat = ar(await asked(w, ''));
+    expect(onTools).toContain('preview_page');
+    expect(onTools).not.toContain('look_at_page');
+    expect(onCat.on_demand!.map((x) => x.name)).toEqual(expect.arrayContaining(['look_at_page', 'watch_video', 'read_brand_kit']));
+    expect(ar(await asked(w, 'look_at_page')).name).toBe('look_at_page');
+    expect(ar(await asked(off, 'look_at_page')).error).toMatch(/no tool named/i);
     expect((await (await world()).tool('look_at_page', { url: 'https://f1.example/' })).result).toBeUndefined();
   });
 

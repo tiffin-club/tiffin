@@ -83,6 +83,7 @@ export interface LineNode {
   /** What points at it: pg_x@3, or the page alone where the version is not told. */ handle: string;
   title: string; at: number | null; current: boolean;
   /** The app or agent that put the version up, on a page of the asker's own. */ by?: string;
+  /** The model its agent said made it, and the level it thought at. */ model?: string; thinking?: string;
   /** Whose work it is, where it is not the asker's. */ maker?: string;
   changed: string | null; /** What was said to the work it came of, where the asker said it or it was shown to them. */ words?: string; /** The work proposed them (src/ask/proposed.ts). */ proposed?: true; picture?: string;
   /** On the first of a page's: the handle it was made from. */ made_from: string | null;
@@ -188,5 +189,5 @@ const begins = (words: string): string => { const all = [...words.replace(/\s+/g
 async function stepsOf(env: Env, w: Work, own: boolean, said: ReadonlyMap<string, { words: string; proposed?: true; said: string | null }>): Promise<LineNode[]> {
   const place = { made_from: null, col: 0, row: 0 }, as = said.get(handleOf(w.id, 1)), at = own ? '' : w.shown ? await filesAt(env as LinkEnv & Env, { id: w.id, link_gen: w.link_gen ?? 0, lounge_at: null }) : `/play/${w.seen}/`;
   if (!own) return [{ page_id: w.seen!, version: null, handle: w.seen!, title: w.seen_title, at: w.made_at, current: true, maker: w.maker, changed: as?.said ?? null, ...(as ? { words: begins(as.words) } : {}), ...(w.remix_ok || w.shown ? { open: true as const } : {}), ...(w.seen_cover ? { picture: `${at}assets/${w.seen_cover}` } : {}), ...place }];
-  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: begins(said.get(handleOf(w.id, v.version))!.words), ...(said.get(handleOf(w.id, v.version))!.proposed ? { proposed: true as const } : {}) } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
+  return (await historyOf(env, w)).reverse().map((v) => ({ page_id: w.id, version: v.version, handle: handleOf(w.id, v.version), title: v.title, at: v.at, current: v.current, by: v.by, ...(v.model ? { model: v.model, ...(v.thinking ? { thinking: v.thinking } : {}) } : {}), changed: v.message, ...(said.has(handleOf(w.id, v.version)) ? { words: begins(said.get(handleOf(w.id, v.version))!.words), ...(said.get(handleOf(w.id, v.version))!.proposed ? { proposed: true as const } : {}) } : {}), open: true, ...(v.kept ? { kept: true as const } : {}), ...(v.picture ? { picture: v.picture } : {}), ...place }));
 }

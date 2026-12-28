@@ -97,14 +97,16 @@ export function worstLines(rows: readonly Worst[], head = WORST_HEAD): string[] 
 /**
  * The director's rows for a page the look already measured: what stops it (a refusal, or the slop essay), the phone's
  * own fixes (those that refuse first), advice no check said (sound, the three faults), the failed checks in the order
- * they spoil a page, the questions its code raises, then what refuses on a tablet. Five at most.
+ * they spoil a page, the questions its code raises, the Brand Kit's off-token colours and fonts (src/make/branddrift.ts),
+ * then what refuses on a tablet, then pacing advice. Five at most.
  */
 export function directorRows(input: {
   slop?: Slop | null; refused?: string | null; devices?: Devices;
   quality?: Pick<Quality, 'checks' | 'asks'>; advice?: readonly string[];
+  /** A Brand Kit's drift rows (src/make/branddrift.ts), measured from the page's computed styles. */ drift?: readonly Worst[];
   /** Viral Pacing & Retention rules the page breaks (src/make/slop.ts pacingOf), as rows. */ pacing?: readonly PacingIssue[];
 }): Worst[] {
-  const { slop, refused, devices, quality, advice = [], pacing = [] } = input;
+  const { slop, refused, devices, quality, advice = [], drift = [], pacing = [] } = input;
   const phone = devices ? devices.phone.fixes.map(worstOfFix) : [];
   const others = devices ? [...devices.tablet.fixes, ...devices.web.fixes].filter((f) => f.refuses).map(worstOfFix) : [];
   const stop: Worst[] = [];
@@ -115,8 +117,9 @@ export function directorRows(input: {
   }
   const checks = worstOfQuality(quality, phone, advice);
   const asks: Worst[] = (quality?.asks ?? []).map((a) => ({ problem: a, where: 'its own code', fix: 'settle it in the code it names, and nothing else' }));
-  // Pacing rows come after what the phone and the quality checks measured: a broken layout or a still page is fixed first.
-  return worstRows([...stop, ...phone, ...worstOfAdvice(advice), ...checks, ...asks, ...pacing.map(worstOfPacing), ...others]);
+  // Off-token rows come after what the phone and the quality checks measured and before pacing advice: a broken layout
+  // or a still page is fixed first, and pacing is advice.
+  return worstRows([...stop, ...phone, ...worstOfAdvice(advice), ...checks, ...asks, ...drift, ...pacing.map(worstOfPacing), ...others]);
 }
 
 /** A fault of a refused page (src/make/hygiene.ts, track/character.ts, make/critic.ts) as a row. */

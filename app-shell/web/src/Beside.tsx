@@ -12,7 +12,7 @@ import { markFor } from './agents.js';
 import { Back, Bin, Bookmark, Check, Chev, Flag, GitHub, Going, Heart, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
-import { modelsOf } from './models.js';
+import { madeBy, type modelsOf } from './models.js';
 import { titleParts } from './titleparts.js';
 
 const num = (n: number): string => (n < 10_000 ? n.toLocaleString('en-US') : n < 1e6 ? `${+(n / 1000).toFixed(1)}K` : `${+(n / 1e6).toFixed(1)}M`);
@@ -22,11 +22,6 @@ const RESTS = 70;
 export const Ai = ({ app, bare }: { app: string; bare?: boolean }): JSX.Element | null => { const d = markFor(app); return d ? <i className="by-ai" data-ai={bare ? undefined : /gpt|codex/i.test(app) ? 'gpt' : app.split(/[\s-]/)[0]!.toLowerCase()} aria-hidden="true">{mark(d)}</i> : null; };
 const Who = ({ name, picture }: { name: string; picture: string }): JSX.Element => (picture ? <img className="who" src={picture} alt="" referrerPolicy="no-referrer" /> : <i className="who" aria-hidden="true" style={{ background: tintOf(name) }}>{name.slice(0, 1).toUpperCase()}</i>);
 
-/** The model this version was made with, at the level it thought at, and then every other one that had a part in it. */
-export function madeBy(by: Parameters<typeof modelsOf>[0]): ReturnType<typeof modelsOf> {
-  const [m, ...rest] = modelsOf(by); if (!m) return [];
-  return [{ ...m, levels: m.levels.slice(0, 1) }, ...(m.levels.length > 1 ? [{ ...m, levels: m.levels.slice(1) }] : []), ...rest];
-}
 const Model = ({ m }: { m: ReturnType<typeof modelsOf>[number] }): JSX.Element => <><Ai app={m.app} /><b>{m.name}</b>{m.levels.length > 0 && <em>{m.levels.join(', ')}</em>}</>;
 
 type At = 'o' | 'v' | 's' | 'm';
@@ -112,6 +107,13 @@ function Family({ line, page, at, big, W, others, onPeek, onVersion, onWork, onW
   </div>;
 }
 
+/** How light a picture is at a place of the frame it fills, 0 to 1. */
+const softs = new Map<string, HTMLCanvasElement>();
+function lightOn(picture: string | undefined, w: number, h: number, x: number, y: number): number {
+  const c = picture && softs.get(picture); if (!c) return 0;
+  const k = Math.max(w / c.width, h / c.height), at = (v: number, of: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor((v - of / 2) / k + n / 2))), [r, g, b] = c.getContext('2d')!.getImageData(at(x, w, c.width), at(y, h, c.height), 1, 1).data;
+  return (r! * .3 + g! * .59 + b! * .11) / 255;
+}
 /** The clearest colour of a picture, asked for once. */
 const grounds = new Map<string, Ground>();
 export function groundFrom(picture: string | undefined, color: string): Promise<Ground> {
@@ -119,7 +121,7 @@ export function groundFrom(picture: string | undefined, color: string): Promise<
   if (!picture) return Promise.resolve(plain());
   const had = grounds.get(picture); if (had) return Promise.resolve(had);
   const img = new Image(); img.src = picture;
-  return img.decode().then(() => { const c = softOf(img) as HTMLCanvasElement, g = clearestOf(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data); grounds.set(picture, g); return g; }).catch(plain);
+  return img.decode().then(() => { const c = softOf(img) as HTMLCanvasElement, g = clearestOf(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data); grounds.set(picture, g); softs.set(picture, c); return g; }).catch(plain);
 }
 
 export interface Reach { /** Only its maker, everyone, or everyone and to make their own of it. */ at: 0 | 1 | 2; /** It goes to everyone by itself then. */ goes?: number }
@@ -146,8 +148,9 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   const shown = version === null ? undefined : line?.nodes.find((n) => n.page_id === page.id && n.version === version), picture = shown?.picture ?? page.cover;
   useEffect(() => { let is = true; void groundFrom(picture, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [picture, page.color]);
   useEffect(() => { setPeek(null); return () => clearTimeout(hold.current); }, [page.id]);
-  const name = titleParts(page.title).name, words = shown ? shown.words ?? shown.changed ?? '' : page.subtitle ?? details?.subtitle ?? '', [made, ...also] = madeBy(details?.by ?? page.madeWith);
-  const built = [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? [])], reached: 0 | 1 | 2 = reach ? (reach.at && details?.allowRemix ? 2 : reach.at) : 0;
+  const name = titleParts(page.title).name, words = shown ? shown.words ?? shown.changed ?? '' : page.subtitle ?? details?.subtitle ?? '', [made, ...also] = madeBy(details?.by ?? page.madeWith, shown ? { model: shown.model, thinking: shown.thinking, ...(shown.by?.startsWith('app:') ? { app: shown.by.slice(4) } : {}) } : details?.by?.now);
+  // What it stands on is kept of the page as it is, not of each version.
+  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? [])], reached: 0 | 1 | 2 = reach ? (reach.at && details?.allowRemix ? 2 : reach.at) : 0;
   const toggle = (what: 'reach' | 'models' | 'built' | 'say') => (): void => setOpen((o) => (o === what ? null : what)), says = open === 'say' && comments, by = shown?.by?.startsWith('app:') ? nameOf(shown.by.slice(4)) : null;
   const setReach = (to: 0 | 1 | 2): void => { const remix = to === 2; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) setD({ of: page.id, d: { ...details, allowRemix: remix } }); } };
 
@@ -161,11 +164,13 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
       // The model's name and its level are read whole: the number of the others gives way to them.
       const said = much?.parentElement?.querySelector('em'); if (much) { much.hidden = false; much.hidden = Boolean(said && said.scrollWidth > said.clientWidth); }
       if (list) list.style.height = `${Math.min(list.scrollHeight, 110)}px`;
+      // What people say takes the room the line had, or its own least, before anything is said shorter for it.
+      const least = Math.max((stood.current?.of === of && stood.current.h) || 0, 360); if (says) under.style.height = `${least}px`;
       for (const n of ['0', '1', '2', '3', '4', '5']) { e.dataset.snug = n; if (e.offsetHeight <= lim) break; }
       if (list) { const r = list.dataset.of ? 32 : 44, room = list.offsetHeight + lim - e.offsetHeight, long = list.scrollHeight > room + 1; list.style.height = `${long ? Math.max(1, Math.floor((room - r / 2) / r)) * r + r / 2 : list.scrollHeight}px`; list.toggleAttribute('data-long', long); }
       const mid = Math.max(z.head, Math.round((z.foot - e.offsetHeight) / 2)), was = stood.current?.of === of ? stood.current : null;
       if (!open) stood.current = { of, y: mid, h: under.offsetHeight };
-      if (says) under.style.height = `${Math.min(Math.max(lim - e.offsetHeight + under.offsetHeight, 0), Math.max(was?.h ?? 0, 360))}px`;
+      if (says) under.style.height = `${Math.min(Math.max(lim - e.offsetHeight + under.offsetHeight, 0), least)}px`;
       e.style.top = `${!open || !was ? mid : Math.max(z.head, Math.min(was.y, z.foot - 28 - e.offsetHeight))}px`;
     };
     lay(); const o = new ResizeObserver(lay); for (const c of e.children) if (!says || !c.matches('.beside-under')) o.observe(c);
@@ -173,12 +178,13 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   });
   const see = (p: string | null): void => { clearTimeout(hold.current); setPeek(p); };
   const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
+  const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
   return <div className="beside" data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
     <div className="beside-work" aria-hidden="true">{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: meltOf('var(--ground)') }} /></div>
     <i className="beside-ground" aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
-    <button className="beside-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button>
-    <button className="beside-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>
+    <button className="beside-play tap" type="button" style={inkAt(z.e + 64, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
     <div ref={box} className="beside-words">
       <h1 data-long={[...name].length > 26 ? '' : undefined}>{name}</h1>
       {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}

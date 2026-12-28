@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { tintOf } from './initial.js';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
-import { Close, Dots, Heart, Person, Send, ThumbDown, ThumbUp, Trash } from './icons.js';
+import { Close, Dots, Heart, Person, Send, ThumbDown, Trash } from './icons.js';
 import { lift } from './keyboard.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
 import { useDragToClose } from './drag-close.js';
 
 /*
- * What people say under a Lounge page ("댓글창 유튜브 처럼"), as YouTube's comments are: a header with the
- * count and Top / Newest, each comment with its thumbs and Reply, replies folded under "N replies", the field at the foot
- * with your own face. Campsite's grammar, ported. The words are YouTube's own.
+ * What people say under a Lounge page: each by its face, its name, its words, how many love it, and Reply; replies under the one
+ * they answer; the field at the foot with your own face. The most loved first, and what was just said at the top.
  */
 type Top = Remark & { replies: Remark[] };
 const ago = (at: number): string => { const s = (Date.now() - at) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
-const Chevron = ({ up }: { up: boolean }): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ transform: up ? 'rotate(180deg)' : 'none' }}><path d="m6 9 6 6 6-6" /></svg>;
 const Face = ({ name, picture, size }: { name: string; picture: string; size: number }): JSX.Element => picture
   ? <img className="c-face" style={{ width: size, height: size }} src={picture} alt="" referrerPolicy="no-referrer" />
   : <span className="c-face" style={{ width: size, height: size, fontSize: size * .42, background: tintOf(name), color: '#fff' }}>{name.charAt(0).toUpperCase()}</span>;
@@ -29,7 +27,6 @@ const RESTS = 250, AGAIN = 20_000;
 export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false }: { /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState(() => drafts.get(page.id) ?? '');
   useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); }, [draft]);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
@@ -90,7 +87,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     try {
       const t = await api.comment(page.id, text, to?.id);
       take(t); setDraft('');
-      if (to) setOpen((o) => ({ ...o, [to.id]: true })); else setSort('new');
+      if (!to) setSort('new');
       setTo(null);
     } catch { /* kept in the field: nothing was sent */ }
   };
@@ -111,40 +108,42 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     void api.reportComment(r.id).then((t) => { take(t); setMenu(null); }, () => undefined);
   };
   const items: Top[] = thread ? (sort === 'top' ? [...thread.items].sort((a, b) => b.likes - a.likes || b.at - a.at) : [...thread.items].sort((a, b) => b.at - a.at)) : [];
-  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}>
-    <Face name={r.name} picture={r.picture} size={reply ? 24 : 40} />
+  // What is done with one is under its ⋯: there under a mouse or the keys, and by a press held on it.
+  const held = useRef(0), letGo = (): void => clearTimeout(held.current);
+  const ask = (id: string, e: HTMLElement): void => { setUp(e.getBoundingClientRect().bottom + 200 > (list.current?.getBoundingClientRect().bottom ?? 0)); setMenu(menu === id ? null : id); };
+  useEffect(() => letGo, []);
+  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}
+    onContextMenu={(e) => { e.preventDefault(); if (menu !== r.id) ask(r.id, e.currentTarget); }}
+    onPointerDown={(e) => { const t = e.currentTarget; letGo(); if (e.pointerType !== 'mouse' && !(e.target as Element).closest('button')) held.current = window.setTimeout(() => ask(r.id, t), 450); }} onPointerMove={(e) => { if (e.movementX || e.movementY) letGo(); }} onPointerUp={letGo} onPointerCancel={letGo}>
+    <Face name={r.name} picture={r.picture} size={reply ? 24 : 32} />
     <div className="c-body">
-      <div className="c-meta"><b data-maker={r.maker || undefined}>@{r.name}</b>{r.app && <span className="c-app">with {r.app}</span>}<span>{ago(r.at)}</span></div>
-      <div className="c-text">{r.text}</div>
+      <div className="c-meta"><b>{r.name}</b>{r.maker && <span>Maker</span>}</div>
+      <p className="c-text">{r.text}</p>
       <div className="c-actions">
-        <button className="tap" type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><ThumbUp on={r.liked} />{r.likes > 0 ? r.likes : ''}</button>
-        <button className="tap" type="button" aria-label="Dislike" aria-pressed={r.disliked} onClick={() => vote(r, 'down')}><ThumbDown on={r.disliked} /></button>
-        <button className="tap" type="button" onClick={() => { setTo({ id: parent.id, name: r.name }); field.current?.focus(); }}>Reply</button>
-        {!reply && (thread?.owner ? <button className="tap" type="button" aria-label="Heart" aria-pressed={r.hearted} onClick={() => heart(r)}><Heart on={r.hearted} size={18} /></button>
-          : r.hearted && <span className="c-hearted"><Heart on size={18} /></span>)}
+        <button type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><Heart on={r.liked} size={17} />{r.likes > 0 && <span>{r.likes}</span>}</button>
+        <button type="button" onClick={() => { setTo({ id: parent.id, name: r.name }); field.current?.focus(); }}>Reply</button>
       </div>
     </div>
-    <div className="c-more">
-      <button className="tap" type="button" aria-label="More" aria-expanded={menu === r.id} onClick={(e) => { setUp(e.currentTarget.getBoundingClientRect().bottom + 130 > (list.current?.getBoundingClientRect().bottom ?? 0)); setMenu(menu === r.id ? null : r.id); }}><Dots /></button>
-      {menu === r.id && <><button className="c-catch" type="button" aria-label="Close" onClick={() => setMenu(null)} />
-        <div className="c-menu rows" data-up={up || undefined}>
-          {(r.mine || thread?.owner) && <button className="row tap" type="button" onClick={() => remove(r.id)}><span className="row-mark"><Trash /></span>Delete</button>}
-          {!r.mine && <ReportRow armed={armed} reported={r.reported} onTap={() => report(r)} />}
-        </div></>}
-    </div>
+    <button className="c-dots" type="button" aria-label="More" aria-expanded={menu === r.id} onClick={(e) => ask(r.id, e.currentTarget)}><Dots /></button>
+    {menu === r.id && <><button className="c-catch" type="button" aria-label="Close" onClick={() => setMenu(null)} />
+      <div className="c-menu rows" data-up={up || undefined}>
+        <p>{ago(r.at)}{r.app && <> · with {r.app}</>}{r.hearted && <> · <Heart on size={14} /> by its maker</>}</p>
+        {!reply && thread?.owner && <button className="row tap" type="button" aria-pressed={r.hearted} onClick={() => { heart(r); setMenu(null); }}><span className="row-mark"><Heart on={r.hearted} size={18} /></span>{r.hearted ? 'Take your heart back' : 'Heart it as its maker'}</button>}
+        <button className="row tap" type="button" aria-pressed={r.disliked} onClick={() => { vote(r, 'down'); setMenu(null); }}><span className="row-mark"><ThumbDown on={r.disliked} /></span>{r.disliked ? 'Not disliked' : 'Dislike'}</button>
+        {items.length > 1 && <button className="row tap" type="button" onClick={() => { setSort(sort === 'top' ? 'new' : 'top'); setMenu(null); }}><span className="row-mark">{sort === 'top' ? <Send /> : <Heart size={18} />}</span>{sort === 'top' ? 'Newest first' : 'Most loved first'}</button>}
+        {(r.mine || thread?.owner) && <button className="row tap" type="button" onClick={() => remove(r.id)}><span className="row-mark"><Trash /></span>Delete</button>}
+        {!r.mine && <ReportRow armed={armed} reported={r.reported} onTap={() => report(r)} />}
+      </div></>}
   </div>;
   const compose = <>
-    {to && <div className="c-to"><span>@{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
-    <div className="c-compose">
-      {me ? <Face name={me.name} picture={me.picture} size={36} /> : <span className="c-face" style={{ width: 36, height: 36 }}><Person /></span>}
-      <div className="c-field">
-        {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
-        <input ref={field} type="text" enterKeyHint="send" maxLength={500} placeholder={to ? 'Add a reply…' : 'Add a comment…'} aria-label="Add a comment" value={draft} autoFocus={write}
-          readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }}
-          onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void post(); }} />
-        {draft.trim() && <button className="tap c-send" type="button" aria-label="Post" onClick={() => void post()}><Send /></button>}
-      </div>
-    </div>
+    {to && <div className="c-to"><span>{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
+    <form className="c-compose" onSubmit={(e) => { e.preventDefault(); void post(); }}>
+      {me ? <Face name={me.name} picture={me.picture} size={28} /> : <span className="c-face" style={{ width: 28, height: 28 }}><Person /></span>}
+      {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
+      <input ref={field} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} placeholder={to ? 'Reply' : 'Say something'} aria-label="Comment" value={draft} autoFocus={write}
+        readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }} onChange={(e) => setDraft(e.target.value)} />
+      <button className="c-send" type="submit" aria-label="Send" data-empty={draft.trim() ? undefined : ''} aria-disabled={draft.trim() ? undefined : true}><Send /></button>
+    </form>
   </>;
   return <>
     {!docked && <button className="veil tap" type="button" aria-label="Close" onClick={onClose} />}
@@ -154,13 +153,10 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
         <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>}
       {docked && !bare && <p className="c-of">{page.title}</p>}
       {docked && !bare && compose}
-      {/* An order to choose only where there are two to put in order. */}
-      {items.length > 1 && <div className="c-chips"><button className="tap" type="button" aria-pressed={sort === 'top'} onClick={() => setSort('top')}>Top</button><button className="tap" type="button" aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button></div>}
       <div ref={list} className="c-list" aria-busy={thread === null}>
         {items.map((c) => <div key={c.id} className="c-thread">
           {row(c, c, false)}
-          {c.replies.length > 0 && <button className="tap c-fold" type="button" aria-expanded={Boolean(open[c.id])} onClick={() => setOpen((o) => ({ ...o, [c.id]: !o[c.id] }))}><Chevron up={Boolean(open[c.id])} />{c.replies.length} {c.replies.length === 1 ? 'reply' : 'replies'}</button>}
-          {open[c.id] && c.replies.map((r) => row(r, c, true))}
+          {c.replies.map((r) => row(r, c, true))}
         </div>)}
       </div>
       {(!docked || bare) && compose}

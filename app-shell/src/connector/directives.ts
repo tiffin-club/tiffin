@@ -33,6 +33,7 @@ export const DIRECTIVES: readonly string[] = [
   'IF take_ask gives you an ask -> tell them at once with take_ask (id, working): one short line that you have it and what you will do; again as it moves.',
   'IF you publish -> play on iPhone Safari at 390x844 by touch; IF your session runs a browser (Playwright) -> play the page there yourself at 390x844.',
   'IF preview_page is listed -> preview_page BEFORE publish_page (unplayed = refused). IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
+  'IF a tool is not listed -> find_capabilities kind tools: every tool and its schema.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject (one chapter of its magazine).',
   'IF a call returns advice or refusal -> apply the code and resend.',
 ];

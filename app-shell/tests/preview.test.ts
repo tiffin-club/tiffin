@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { EXEMPLARS } from '../src/connector/exemplars.js';
+import { copyIdOf } from '../src/page/copy.js';
 import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
 import { wasPreviewed } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
@@ -25,14 +26,15 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
     put: async (k: string, v: unknown) => { kept.set(k, bytes(v)); return {}; },
     get: async (k: string) => { const o = kept.get(k); return o ? { size: o.length, httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => new TextDecoder().decode(o) } : null; },
     list: async (o: { prefix: string }) => ({ objects: [...kept].filter(([k]) => k.startsWith(o.prefix)).map(([key, v]) => ({ key, size: v.length })), truncated: false }),
-    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); }, head: async () => null,
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); }, head: async (k: string) => (kept.has(k) ? { etag: 'e1' } : null),
   };
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T), Date.now() + 3_600_000);
   const CSIDE = { fetch: async (_: string, init: RequestInit) => { const j = await sentTo(init) as unknown as Sent, b = JSON.stringify(j); sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
   const ASSETS = { fetch: async (r: Request) => new Response(readFileSync(new URL('../web/public' + new URL(r.url).pathname, import.meta.url)), { headers: { 'content-type': 'image/jpeg' } }) };
-  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS };
+  const IMAGES = { input: () => ({ transform() { return this; }, output: async () => ({ response: () => new Response('FACE') }) }) };
+  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS, IMAGES };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;
   return { raw, db, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
@@ -144,6 +146,28 @@ describe('preview_page', () => {
     expect(against.structuredContent.pictures).toHaveLength(4);
     expect(against.structuredContent.pictures.at(-1)).toMatch(/^not yours: Work 2/);
     expect(against.structuredContent.next).toMatch(/^Fix the first thing.*which would a person keep/);
+  });
+
+  it('stands beside any work of the Lounge it was made against, and says so where it cannot', async () => {
+    const w = await world(answers()), put = (id: string, i: number, over = ''): void => {
+      w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, 'p1', ?, 'x', 1, 1)").run('tr_' + i, 'k' + i);
+      w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, cover, color, origin, made_at, updated_at, lounge_at, place, feat) VALUES (?, ?, 'p1', ?, 'cover.jpg', '#123456', 'person', 1, 1, ?, '', '{}')").run(id, 'tr_' + i, 'Work ' + i, 1000 + i);
+      if (over) w.raw.exec(`UPDATE pages SET ${over} WHERE id = '${id}'`);
+    };
+    const own = 'pg_abcdefghijkl', copy = await copyIdOf(own);
+    put(EXEMPLARS[0]!.page, 1); put(copy, 2); put('pg_hidden000000', 3, 'lounge_at = NULL');
+    w.kept.set(`pages/${copy}/assets/cover.jpg`, new TextEncoder().encode('COVER'));
+    const against = async (id: string) => await w.call({ html: HTML, against: id }) as Said & { structuredContent: { pictures: string[]; beside?: { page: string; why?: string }; against?: string } };
+    // By the id of the work in Mine too: its Lounge copy is the same work.
+    for (const id of [copy, own]) {
+      const r = await against(id);
+      expect(r.structuredContent.beside).toMatchObject({ page: copy }); expect(r.structuredContent.beside).not.toHaveProperty('why');
+      expect(r.structuredContent.pictures.at(-1)).toMatch(/^not yours: Work 2, from the Lounge, its cover$/);
+      expect(r.structuredContent).not.toHaveProperty('against');
+    }
+    const r = await against('pg_hidden000000');
+    expect(r.structuredContent.beside!.page).toBe(EXEMPLARS[0]!.page);
+    expect(r.structuredContent.against).toMatch(/is not one tiffin can show/); expect(text(r)).toMatch(/is not one tiffin can show/);
   });
 
   it('says what words as wide as another tongue\'s cut, under the screen with them, and is a whole look when the time runs out there', async () => {

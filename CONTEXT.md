@@ -122,11 +122,15 @@ up themself.
 _Avoid_: inbox, saved items
 
 **Translation**:
-A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
-Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
-It is made of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
+A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
+A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
+A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
+Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
+Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
+of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
+It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
 plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
@@ -322,6 +326,13 @@ that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the t
 a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 
+**Loop guard**:
+A worst-first row that stood unchanged from the previous preview of the same work (`preview_page`, src/page/delta.ts `loopOf`): from the
+first repeat the answer carries `loop_guard` (`repeated_worst`, `rounds`, `said`), the row is not told its exact fix again, and one
+line says the same finding repeated — change the approach, or decide to go on as it is. Advice only, like the rows it repeats; it
+never refuses a page or stops a call, and a first preview has none.
+_Avoid_: retry limit, kill switch
+
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
@@ -425,7 +436,8 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
+(`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
@@ -512,7 +524,8 @@ _Avoid_: comment, issue, suggestion, review, flag
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
 what it leaves to go past, and shown to it as a picture (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
-it is offered only while the Lounge lists it.
+it is offered only while the Lounge lists it. Beside them an agent studies the Lounge's own works nearest its subject, seen by
+their covers and told in their makers' words alone (`app-shell/src/page/find.ts`): found by fit, never by likes or views, with no verdict of tiffin's on them.
 _Avoid_: template (which is copied), best practice, reference
 
 **Brief**:
@@ -664,6 +677,9 @@ colors, photography and clips. Any other tiffin's is set by the first page made 
 tiffin's kit. For a connected agent it is a typed contract too (src/connector/brand.ts, `find_capabilities` kind brand):
 brand_kit_id, brand_name, visual (palette, fonts, must_not_appear), assets (a GLB of 2 MB at most), voice, and remix_policy
 (allow_spinoff, locked_elements, remixable_elements); publish_page judges the `brand_kit` it is sent against that schema.
+Where the eyes are listed, `read_brand_kit` reads one public page's computed styles into design tokens and a draft kit
+(src/make/designread.ts), and `preview_page` given a `brand_kit` names the colours and fonts the page paints or sets
+outside the kit as worst-first `off_token` rows (src/make/branddrift.ts; advice only, it refuses nothing).
 _Avoid_: theme, skin, style
 
 **Playbook**:

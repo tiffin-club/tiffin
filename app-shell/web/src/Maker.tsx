@@ -22,7 +22,7 @@ export function rowsOf<T>(rest: readonly T[]): T[][] {
  * under their name. Up to three works its maker pinned stand first (CONTEXT.md Pin): on their own page each carries a pin to
  * switch, on anyone else's a pinned one wears it. It shows only what the Lounge already shows; it is asked by a work, never by an id.
  */
-export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = false, wide, onPlay, onMenu, acts }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: where Follow takes them in (Google's start); none, and Follow is not shown. Signed in: null. */ signIn: string | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[]; /** A work opened from here stands over it. */ hidden?: boolean; /** There is room beside a work. */ wide: boolean; /** Plays one at once, filling the screen. */ onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** The marks and talk under each. */ acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
+export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = false, wide, onPlay, onMenu, acts }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: what Follow does, on the way to signing in; none, and Follow is not shown. Signed in: null. */ signIn: (() => void) | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[]; /** A work opened from here stands over it. */ hidden?: boolean; /** There is room beside a work. */ wide: boolean; /** Plays one at once, filling the screen. */ onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** The marks and talk under each. */ acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
   const [m, setM] = useState<Made | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.maker(page).then((x) => { if (on) setM(x); }); return () => { on = false; }; }, [page]);
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = fals
   // Follow turns at once and the count with it; a refusal puts both back (CONTEXT.md Follow).
   const follow = (): void => {
     if (!m) return;
-    if (signIn) { location.assign(signIn); return; }
+    if (signIn) { signIn(); return; }
     const on = !m.following, was = m;
     setM({ ...m, following: on || undefined, followers: m.followers + (on ? 1 : -1) } as Made);
     void api.follow(page, on).catch(() => setM(was));
