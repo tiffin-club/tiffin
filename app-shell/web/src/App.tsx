@@ -1013,7 +1013,7 @@ export function App(): JSX.Element {
     const q = pageAskRef.current, to = pageAskTo.to;
     if (!q || q.sending || !me?.person || !to || pageAskTo.gone) return;
     setPageAsk({ ...q, to_ai: to, sending: true, error: null });
-    const r = await api.pageAsk(q.id, q.words, q.key, to, q.ticket), up = pageAskRef.current?.at === q.at;
+    const r = await api.pageAsk(q.id, q.words, q.key, to, q.ticket, q.label), up = pageAskRef.current?.at === q.at;
     if (!r.ask) {
       if (up) setPageAsk({ ...q, to_ai: to, sending: false, ...(r.error === 'NOT_CONNECTED' ? { refused: to } : { error: whyNot(r.error) }) });
       else answerPageAsk(q, { ok: false, body: { error: r.error ?? 'refused' } });

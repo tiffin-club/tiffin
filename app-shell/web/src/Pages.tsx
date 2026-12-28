@@ -25,6 +25,7 @@ import type { Who } from './consent.js';
 import { SENSES } from './senses.js';
 import { linkOf } from './stand.js';
 import { sensorRelay } from './sensors.js';
+import { askFrames } from './askframe.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -217,6 +218,12 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // The name the bridge of each page's document gave itself as it loaded (src/play/bridge.client.js): an ask is taken only
   // with it, never one the page posted itself. Empty where the frame was made anew, until its bridge says it.
   const bridgeAsk = useRef(new Map<string, string>());
+  // A page's frame ref is made once for its id (askframe.ts): an inline ref is called null then el on every render by React 19,
+  // which forgot the name the bridge gave itself (12-28: every tap refused NO_GESTURE).
+  const frameGone = useRef<(id: string) => void>(() => undefined);
+  frameGone.current = (id: string): void => { settleAsks(id, 'LEFT'); delete srcs.current[id]; };
+  const askFrame = useRef<((id: string) => (el: unknown) => void) | null>(null);
+  const frameOf = (askFrame.current ??= askFrames(frames, bridgeAsk, (id) => frameGone.current(id)));
   // Focus goes on with the page in place (inplace.ts, owner 12-21): opening on a Lounge card's page that has played, Focus takes
   // that same frame as it stands, instead of loading the page again from its start. It stays where it is in the Lounge, laid
   // over this stage (styles.css `[data-focus]`), is answered and told the stage as a frame of this stage is, and is given back,
@@ -719,7 +726,10 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         if (m.op === 'ask' && e.source === win()) {
           // The bridge's own ask, and no other: a message the page posted itself carries no name, or another, and is refused.
           if (typeof m.nonce !== 'string' || m.nonce !== bridgeAsk.current.get(id)) { refuse(m, e.source as Window, 'NO_GESTURE'); return; }
-          pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window, ...(typeof m.ticket === 'string' ? { ticket: m.ticket } : {}) }); return;
+          // The bridge carries the work's ticket in the body it proposed (src/play/bridge.client.js: body.ticket), and an ask
+          // posted with a ticket of its own at the top is read too (#1472 read only the top, so every UI send lost it).
+          const b = m.body && typeof m.body === 'object' ? m.body as { ticket?: unknown } : null, ticket = b?.ticket ?? m.ticket;
+          pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window, ...(typeof ticket === 'string' ? { ticket } : {}) }); return;
         }
         if (e.source === win()) void answer(id, m, e.source as Window, keys.current[id]);
         else if (id === pairRef.current) { const q = { m, to: e.source as Window, t: window.setTimeout(() => { asks.current.get(id)?.delete(q); refuse(m, q.to, 'OFF_STAGE'); }, ASK_WAIT) }; asks.current.set(id, (asks.current.get(id) ?? new Set()).add(q)); }
@@ -812,7 +822,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
         {swap?.id === p.id && swap.was && <iframe key={swap.was.n} src={swap.was.src} title="" sandbox="allow-scripts allow-pointer-lock" tabIndex={-1} aria-hidden="true" style={{ ...look, pointerEvents: 'none' }} />}
-        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) { frames.current[p.id] = el; bridgeAsk.current.delete(p.id); } else { delete frames.current[p.id]; bridgeAsk.current.delete(p.id); window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
+        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={frameOf(p.id)} src={srcOf(p)} title={p.title}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { movedRef.current?.(p.id, false); tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}

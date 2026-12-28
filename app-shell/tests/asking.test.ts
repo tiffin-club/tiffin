@@ -30,6 +30,9 @@ describe('an ask in one line', () => {
     // By the model it said it is, where it said one.
     expect(lineOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' }, [], T + 60_000)).toBe('Claude Opus 5.6 is on it'); expect(madeByOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' })).toBe('Claude Opus 5.6 · Medium'); expect(madeByOf(taken)).toBe('Claude');
     expect(lineOf(taken, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
+    // What the AI that has it last said of how its work goes (take_ask with working) is what the line says, while it stands.
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T + 60_000 } }, [], T + 61_000)).toBe('Making the sea warmer.');
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T } }, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
     expect(QUIET_MS).toBe(SERVERS);
   });
   it('says an app was sent it, which is not that it is on it, and hands it over again where that app does not take it', () => {
