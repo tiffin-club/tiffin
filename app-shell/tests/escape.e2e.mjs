@@ -18,7 +18,7 @@ const OVER = {
   'the comments': [click('.rail [aria-label^="Comment"]'), '.comments'],
   'the chapters': [click('.rail [aria-label="Chapters"]'), '.chapters'],
   'a maker\'s page': [click('.place-maker'), '.maker'],
-  'Like\'s sign-in': [click('.rail [aria-label^="Like"]'), '.like-sign'],
+  'the sign-in at a work': [click('.rail [aria-label^="Like"]'), '.reach'],
   'the pause menu': [(p) => p.keyboard.press('Escape'), '.pause'],
   'the player': [(p) => p.evaluate(() => dispatchEvent(new CustomEvent('tiffin:out', { detail: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }))), 'body[data-player-open]'],
 };

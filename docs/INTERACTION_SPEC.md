@@ -151,7 +151,7 @@ and so does the thing's own button. The topmost first:
 | On top | Escape leads to |
 | --- | --- |
 | A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
-| The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The menu, the comments, the chapters, a maker's page, the sign-in at a work (`opening/Reach.tsx`) | What it was opened over: the page still playing in Focus, or the card. |
 | A work's versions, under it as it stands back (`LineStrip.tsx`) | The work set back, as everyone has it. |
 | The rail, the place and the line around a work set back | The work, over the whole screen again. |
 | The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |

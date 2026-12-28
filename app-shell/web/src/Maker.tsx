@@ -14,7 +14,7 @@ import { Named } from './Named.js';
  * a row was a feed, not a gallery). A tap on a work opens it in Focus along their works. Up to three works its maker pinned
  * stand first (CONTEXT.md Pin): on their own page each tile carries a pin to switch, on anyone else's a pinned tile wears it. It shows only what the Lounge already shows; it is asked by a work, never by an id.
  */
-export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: where Follow takes them in (Google's start); none, and Follow is not shown. Signed in: null. */ signIn: string | null | undefined }): JSX.Element {
+export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: what Follow does, on the way to signing in; none, and Follow is not shown. Signed in: null. */ signIn: (() => void) | null | undefined }): JSX.Element {
   const [m, setM] = useState<Made | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.maker(page).then((x) => { if (on) setM(x); }); return () => { on = false; }; }, [page]);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
   // Follow turns at once and the count with it; a refusal puts both back (CONTEXT.md Follow).
   const follow = (): void => {
     if (!m) return;
-    if (signIn) { location.assign(signIn); return; }
+    if (signIn) { signIn(); return; }
     const on = !m.following, was = m;
     setM({ ...m, following: on || undefined, followers: m.followers + (on ? 1 : -1) } as Made);
     void api.follow(page, on).catch(() => setM(was));

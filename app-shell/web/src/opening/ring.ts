@@ -1,4 +1,5 @@
-import { arc, lin, Studio, V, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
+import { arc, lin, Studio, V, type Card, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
+import { opened, placed, ROUND, STAND } from './stand.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
 import type { Cue } from './notes.js';
@@ -17,14 +18,16 @@ export interface Place { x: number; y: number; s: number }
 /** Where the mark's picture (index.html #opening, the header) has the name: the picture keeps a little air round it. */
 export const inPicture = (r: { left: number; top: number; width: number; height: number }): Place => ({ x: r.left + r.width * 4 / 360, y: r.top + r.height * 4 / 156, s: r.width * 351 / 360 / BOX.w });
 
-const ORDER = ['fan', 'sphere', 'lamp', 'jar', 'parasol', 'clock'] as const, N = ORDER.length;
+const ORDER = ['fan', 'sphere', 'lamp', 'jar', 'parasol', 'clock'] as const;
 /** The arcs that make the ring, one after another (s): which one, when it leaves the name, how fast it goes. The first takes its time; the last makes the one at the front. */
 const BEATS = [{ i: 1, at: .66, pace: .62 }, { i: 5, at: 1.50, pace: .74 }, { i: 2, at: 2.02, pace: .88 }, { i: 4, at: 2.40, pace: 1 }, { i: 3, at: 2.70, pace: 1.1 }, { i: 0, at: 3.06, pace: .92 }];
 /** The page is whole (s); from then on each one has the front for HOLD, and a step of the ring takes STEP. */
 export const SET = 4.05;
+/** Sooner made, too: someone was on their way to something. The two behind the card are there from the start. */
+const BEATS_ROUND = [{ i: 1, at: .24, pace: 1.25 }, { i: 4, at: .50, pace: 1.3 }, { i: 0, at: .82, pace: 1.3 }], SET_ROUND = 1.75;
 /** How long the whole ring takes from lines to made (s). */
 export const MADE_S = 1.4;
-const HOLD = 3.9, STEP = .82, NAME_GOES = 3.16, NAME_COMES = .6;
+const HOLD = 3.9, STEP = .82, STEP_ROUND = 1.2, NAME_GOES = 3.16, NAME_COMES = .6;
 
 export interface Parts { page: HTMLElement; canvas: HTMLCanvasElement; name: SVGElement; copy: HTMLElement; title: HTMLElement }
 export interface Opts {
@@ -35,6 +38,12 @@ export interface Opts {
   /** And here once the ring is whole: where the app's header has it. */
   top?: () => Place | undefined;
   calm: boolean;
+  /** Someone's work as a card, which the ring goes round: it stands in the middle, as wide as there is room for (`--w`), and the arcs leave the name on it. */
+  round?: HTMLElement;
+  /** The colour of that work: the card gives its light back. */
+  tint?: string;
+  /** That card was pressed. */
+  onRound?: () => void;
   /** Whether they stand made; where not, as lines alone: something is waited for. Asked each frame; they turn from one to the other one after another. */
   made?: () => boolean;
   /** The first picture can be shown: everything is in the graphics memory. */
@@ -45,8 +54,8 @@ export interface Opts {
 const inout = (x: number): number => { x = cl(x); return x < .5 ? 8 * x ** 4 : 1 - 8 * (1 - x) ** 4; };
 /** Quick off the mark, then settling: a swish. */
 const ease = (u: number): number => { u = cl(u); const a = .18, k = 3.4, m = a / 2 + (1 - a) / k; return u < a ? u * u / (2 * a) / m : (a / 2 + (1 - a) / k * (1 - Math.pow(1 - (u - a) / (1 - a), k))) / m; };
-/** How many steps it is from the front, the nearer way round. */
-const near = (d: number): number => { d = ((d % N) + N) % N; return d > N / 2 ? d - N : d; };
+/** Something with weight: it takes its time to start, and longer to stand still. */
+const heavy = (u: number): number => { u = cl(u); return u < .38 ? 1.7 * u * u : 1 - (1 - 1.7 * .1444) * Math.pow((1 - u) / .62, 2.6); };
 /** Shut and opened again, by a touch. */
 const foldOf = (x: number): number => (x < .35 ? 1 - sm(x / .35) : sm((x - .35) / .65));
 /** One line, the same number of points for all, so that the arc of the name can become any outline. */
@@ -76,7 +85,7 @@ function thread(P: V3[]): Mesh {
 
 /** One of the ring: what it is, the look it has now, and how long ago it was made. */
 class Objet {
-  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null; /** 0 its line alone, 1 made. */ real = 1;
+  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null; /** Has been given its next look, behind the card. */ anew = false; /** 0 its line alone, 1 made. */ real = 1;
   constructor(k: (typeof ORDER)[number], readonly i: number, S: Studio) { this.o = OBJETS[k](S); this.line = even(this.o.line()); this.t = i * 1.7; }
   /** Made again: another stone, another metal, a little taller or wider. Never the same one twice running. */
   make(look = this.look + 1): void {
@@ -95,19 +104,23 @@ class Objet {
 interface Cam { D: number; F: number; cx: number; cy: number; rx: number; rz: number; tilt: number; small: number; rest: Place; top: Place; eye: V3; f: V3; s: V3; u: V3; vp: M4 }
 
 /** Runs the sign-in on its parts until `stop`. */
-export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, made = () => true, onReady, onCue }: Opts): { stop: () => void; isWhole: () => boolean } {
+export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, round, tint, onRound, made = () => true, onReady, onCue }: Opts): { stop: () => void; isWhole: () => boolean } {
+  const order = round ? ROUND : ORDER, N = order.length, beats = round ? BEATS_ROUND : BEATS, whenSet = round ? SET_ROUND : SET, step = round ? STEP_ROUND : STEP;
+  /** How many steps it is from the front, the nearer way round. */
+  const near = (d: number): number => { d = ((d % N) + N) % N; return d > N / 2 ? d - N : d; };
   let S: Studio | null = null, items: Objet[] = [];
-  try { const s = S = new Studio(canvas); items = ORDER.map((k, i) => new Objet(k, i, s)); } catch { S = null; canvas.hidden = true; }
+  try { const s = S = new Studio(canvas); items = order.map((k, i) => new Objet(k, i, s)); } catch { S = null; canvas.hidden = true; }
 
   let W = 0, H = 0, wide = false, dpr = 1, scaleBy = 1, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
   /** The ring's turn, in steps: where it is, where it goes, and since when; `heldAt`, when the one at the front came there. */
-  let pos = 0, goal = 0, was = 0, stepAt = -9, heldAt = SET + .2;
+  let pos = 0, goal = 0, was = 0, stepAt = -9, heldAt = whenSet + .2;
   let asMade = made(), madeAt = -9;
   let sway = 0, lean = 0, leanTo = 0, bar = 0, drag: { x: number; at: number; id: number; moved: boolean } | null = null;
 
   /* ---------- where things stand ---------- */
   /** Where the ring goes when only the words under it have changed their height. */
   let to: Pick<Cam, 'F' | 'cy' | 'rx'> | null = null;
+  let card: Card & { x: number; y: number; wide: number; tall: number; s: number } | null = null;
   function size(): void {
     const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
     W = page.clientWidth; H = page.clientHeight; wide = W >= 760 && W > H;
@@ -121,11 +134,36 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     cam = { ...cam, D, F: unit * D, cx: W / 2, cy: base, rx: wide ? Math.min(3.3, W / unit * .40) : W / unit * .425, rz: wide ? 2.4 : 3.1, tilt: wide ? .25 : .47, small: wide ? .84 : .70,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
       top: top?.() ?? { s: hw / BOX.w, x: 24, y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2 } };
+    if (round) about(round, base, safe);
     to = null;
     if (was) { to = { F: cam.F, cy: cam.cy, rx: cam.rx }; cam = { ...cam, F: was.F, cy: was.cy, rx: was.rx }; }
     // Too little room over the words for things to be seen: they are left out.
-    canvas.style.visibility = room < 100 ? 'hidden' : '';
+    canvas.style.visibility = room < 100 && !round ? 'hidden' : '';
     aim(); dirty = true;
+  }
+  /** The card where there is the most room for it and what stands round it, and the eye that sees both. */
+  function about(el: HTMLElement, base: number, safe: number): void {
+    const low = H <= 560 && W > H, cx = low ? W * .27 : W / 2, over = safe + (low ? 20 : wide ? 56 : 76), under = (low ? H - 24 : base + (wide ? -16 : 40)), { D, tilt, R, w, h, drop, side } = STAND;
+    // Pixels for one of the room's own size, at the card.
+    const s = Math.max(24, Math.min((under - over) / (h + drop), Math.min(cx, W - cx) / side, 112)), foot = over + (under - over - (h + drop) * s) * .56 + h * s, k = w * s / 208, x = cx - w * s / 2, y = foot - h * s;
+    const at: Place = { s: 14 * k / BOX.h, x: x + w * s - 14 * k - 14 * k * BOX.w / BOX.h, y: y + h * s - 27 * k };
+    el.style.setProperty('--w', w * s + 'px'); el.style.left = x + 'px'; el.style.top = y + 'px';
+    cam = { ...cam, D, F: s * D, cx, cy: foot, rx: R, rz: R, tilt, small: 1, rest: at, top: at };
+    const c = lin(/^#[0-9a-f]{6}$/i.test(tint ?? '') ? tint! : '#d8d8d4');
+    card = { x, y, wide: w * s, tall: h * s, s, w, h, lean: tilt, c: [mix(.62, c[0], .62), mix(.62, c[1], .62), mix(.62, c[2], .62)], shape: { v: [], ix: [], lathe: 0 } };
+  }
+  /** The card as it stands in the room now, for the canvas and for the page: the same board, seen by the same eye. */
+  function stand(el: HTMLElement): void {
+    if (!card) return;
+    const { w, h, lean, s, x, y } = card, m = cam.vp, up: V3 = [0, Math.cos(lean), -Math.sin(lean)], r = 22 * w / 208, P: number[] = [], ix: number[] = [];
+    // Of a point of the board, so far to the right of its middle and so far up from the floor: its place on the screen (before it is divided by the last).
+    const see = (a: number, b: number): number[] => { const p: V3 = [a, up[1] * b, up[2] * b]; return [0, 1, 2, 3].map((q) => m[q]! * p[0] + m[4 + q]! * p[1] + m[8 + q]! * p[2] + m[12 + q]!); };
+    for (const [a, b, t] of [[w / 2 - r, h - r, 0], [r - w / 2, h - r, 1], [r - w / 2, r, 2], [w / 2 - r, r, 3]] as V3[]) for (let i = 0; i <= 8; i++) { const g = (t + i / 8) * PI / 2, c = see(a + Math.cos(g) * r, b + Math.sin(g) * r); P.push(c[0]! / c[3]!, c[1]! / c[3]!, c[2]! / c[3]!, 0, 0, 0, 0, 0); const n = P.length / 8 - 1; if (n > 1) ix.push(0, n - 1, n); }
+    card.shape = { v: P, ix, lathe: 0 };
+    // The same as a transform of the element, from its own top left corner: how a pixel to the right, a pixel down, and the corner itself are seen.
+    const o = see(-w / 2, h), a = see(-w / 2 + 1 / s, h).map((v, q) => v - o[q]!), b = see(-w / 2, h - 1 / s).map((v, q) => v - o[q]!);
+    const on = (c: number[]): [number, number, number] => [(c[0]! + c[3]!) * W / 2 - x * c[3]!, (c[3]! - c[1]!) * H / 2 - y * c[3]!, c[3]!], A = on(a), B = on(b), O = on(o), q = O[2];
+    el.style.transformOrigin = '0 0'; el.style.transform = `matrix3d(${[A[0], A[1], 0, A[2], B[0], B[1], 0, B[2], 0, 0, q, 0, O[0], O[1], 0, O[2]].map((v) => (v / q).toFixed(8)).join(',')})`;
   }
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
   function aim(): void {
@@ -137,11 +175,11 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /** A point of the screen, on the sheet that faces the eye at a depth of k. */
   const lift = (x: number, y: number, k: number): V3 => { const { eye, f, s, u, F, D, cx, cy } = cam, a = (x - cx) / F * D * k, b = -(y - cy) / F * D * k, at = (i: 0 | 1 | 2): number => eye[i] + f[i] * D * k + s[i] * a + u[i] * b; return [at(0), at(1), at(2)]; };
   /** Its place on the ring: d is how many steps it is from the front. */
-  const slot = (d: number): { x: number; z: number; fog: number; turn: number; k: number } => { const a = d / N * 2 * PI; return { x: cam.rx * Math.sin(a), z: -cam.rz * (1 - Math.cos(a)), fog: .36 * Math.pow((1 - Math.cos(a)) / 2, 1.2), turn: -Math.sin(a) * .34, k: cam.small + (1 - cam.small) * Math.pow((1 + Math.cos(a)) / 2, 2) }; };
+  const slot = (d: number): { x: number; z: number; fog: number; turn: number; k: number } => { const a = d / N * 2 * PI; return round ? { ...placed(d), fog: .10 * (1 - Math.cos(a)), k: 1 } : { x: cam.rx * Math.sin(a), z: -cam.rz * (1 - Math.cos(a)), fog: .36 * Math.pow((1 - Math.cos(a)) / 2, 1.2), turn: -Math.sin(a) * .34, k: cam.small + (1 - cam.small) * Math.pow((1 + Math.cos(a)) / 2, 2) }; };
 
   /* ---------- the name ---------- */
   let now: Place = { x: 0, y: 0, s: 1 };
-  function put(p: Place): void { now = p; name.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`; }
+  function put(p: Place): void { now = p; if (!round) name.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`; }
   /** From its own place (0) to the header's (1). */
   const mark = (k: number): void => { const a = cam.rest, b = cam.top; put({ s: Math.exp(mix(Math.log(a.s), Math.log(b.s), inout(k * 1.12))), x: mix(a.x, b.x, inout((k - .14) / .86)), y: mix(a.y, b.y, inout(k * 1.2)) }); };
   /** The arc of the name as it is now on the screen, in the room. */
@@ -151,11 +189,12 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /* ---------- the picture ---------- */
   function draw(): void {
     if (!S) return;
+    if (round) stand(round);
     const dark = document.documentElement.dataset.look !== 'light', ink: V3 = dark ? [.949, .949, .937] : [.086, .086, .078], things: Thing[] = [], drawn: { P: V3[]; z: number; w: number; a: number; alone: boolean }[] = [];
     for (const it of items) {
       const st = it.state(); if (!st) continue;
       if (it.real < 1) { st.made *= sm(seg(it.real, .25, 1)); st.line = Math.max(st.line, 1 - sm(seg(it.real, .45, 1))); }
-      const d = near(it.i - pos), p = slot(d), o = it.o, k = o.size ?? 1, act = it.play === null ? st.act : st.act * foldOf(it.play), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
+      const d = near(it.i - pos), p = slot(d), o = it.o, k = o.size ?? 1, act = (it.play === null ? st.act : st.act * foldOf(it.play)) * (round && order[it.i] === 'fan' ? opened(d) : 1), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
       const M = V.mul(V.at(p.x, 0, p.z), V.size(p.k)), R = V.all(V.rz(-(o.lean ?? 0)), V.ry(o.face + p.turn), V.size(it.w * k, it.h * k, it.w * k));
       if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, parts: o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
       if (st.line <= .004) continue;
@@ -172,44 +211,46 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       return runs.filter((run) => run.length > 1).map((run) => ({ ...thread(run), w: l.w, c: ink, a: l.a }));
     });
     things.sort((a, b) => a.M[14]! - b.M[14]!);
-    S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines });
+    S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines, ...(card ? { card } : {}) });
   }
 
   /* ---------- time ---------- */
   /** The page as it stands once the ring is whole. */
-  function set(): void { live = true; T = SET; for (const it of items) { it.make(it.look); it.age = 9; } mark(S ? 1 : 0); say(1); }
+  function set(): void { live = true; T = whenSet; for (const it of items) { it.make(it.look); it.age = 9; } mark(S ? 1 : 0); say(1); }
   const front = (n: number): Objet | undefined => items[((n % N) + N) % N];
-  /** The ring goes to its nth step; the one that comes to the front goes back to a line on the way, and is made again. */
-  function turnTo(n: number): void { const it = front(n); if (n !== goal && it && it.fade < 0) it.fade = 0; was = pos; goal = n; stepAt = heldAt = T; }
+  /** The ring goes to its nth step; the one that comes to the front goes back to a line on the way, and is made again (round a card it only comes). */
+  function turnTo(n: number): void { const it = front(n); if (n !== goal && it && it.fade < 0 && !round) it.fade = 0; was = pos; goal = n; stepAt = heldAt = T; }
   function tick(dt: number): void {
     const t0 = T; T += dt; clock += dt;
     lean += (leanTo - lean) * Math.min(1, dt * 4);
     if (to) { const k = Math.min(1, dt * 9), n = { F: mix(cam.F, to.F, k), cy: mix(cam.cy, to.cy, k), rx: mix(cam.rx, to.rx, k) }, there = Math.abs(n.cy - to.cy) < .5; cam = { ...cam, ...(there ? to : n) }; if (there) to = null; dirty = true; }
-    sway = Math.sin(clock * .42) * .028 + lean * .07; aim();
+    sway = Math.sin(clock * .42) * (round ? .012 : .028) + lean * (round ? .04 : .07); aim();
     for (const it of items) {
       if (it.age >= 0) it.age += dt * (!live && it.age < 1.2 ? it.pace : 1);
       if (it.fade >= 0) it.fade += dt;
       if (it.play !== null) { it.play += dt / 1.5; if (it.play >= 1) it.play = null; }
       it.t += dt;
+      // Round a card each stays what it is for as long as it is seen, and has its next stone or metal while the card hides it.
+      if (round && live) { const far = Math.abs(near(it.i - pos)); if (far > 2.2 && !it.anew) { it.make(); it.age = 9; it.anew = true; } else if (far < 1) it.anew = false; }
       // The one at the front first, then the others, further and further round.
       if (T - madeAt > Math.abs(near(it.i - pos)) * .16) it.real = cl(it.real + (asMade ? dt / .9 : -dt / .7));
     }
     if (!live) {
       const k = from ? ease(T / NAME_COMES) : 1;
       if (from && k < 1) put({ s: mix(from.s, cam.rest.s, k), x: mix(from.x, cam.rest.x, k), y: mix(from.y, cam.rest.y, k) }); else mark(seg(T, NAME_GOES, SET - .16));
-      BEATS.forEach((b, n) => { const it = items[b.i]; if (t0 >= b.at || T < b.at || !it) return; it.make(it.look); it.pace = b.pace; it.start = nameArc(); onCue(b.i ? n as Cue : 'home', b.i ? .7 : .8); });
-      say(out(seg(T, SET - .42, SET + .30)));
-      if (T >= SET + .32) { live = true; mark(1); say(1); }
+      beats.forEach((b, n) => { const it = items[b.i]; if (t0 >= b.at || T < b.at || !it) return; it.make(it.look); it.pace = b.pace; it.start = nameArc(); onCue(b.i ? n as Cue : 'home', b.i ? .7 : .8); });
+      if (!round) say(out(seg(T, SET - .42, SET + .30)));
+      if (T >= whenSet + .32) { live = true; mark(1); say(1); }
       return;
     }
     if (!drag && !calm && T - heldAt > HOLD) turnTo(goal + 1);
-    if (!drag?.moved) pos = mix(was, goal, ease((T - stepAt) / STEP));
-    for (const it of items) if (it.fade >= STEP * .4) { it.make(); it.age = .24; if (it === front(goal)) onCue(`b${bar++ % 6}` as Cue, .62); }
+    if (!drag?.moved) pos = mix(was, goal, (round ? heavy : ease)((T - stepAt) / step));
+    for (const it of items) if (it.fade >= step * .4) { it.make(); it.age = .24; if (it === front(goal)) onCue(`b${bar++ % 6}` as Cue, .62); }
   }
 
   /* ---------- by hand ---------- */
   const reach = (): number => (wide ? 420 : 210);
-  const down = (e: PointerEvent): void => { if (!live || calm || !S) return; drag = { x: e.clientX, at: pos, id: e.pointerId, moved: false }; canvas.setPointerCapture(e.pointerId); };
+  const down = (e: PointerEvent): void => { if (round ? !S : !live || calm || !S) return; drag = { x: e.clientX, at: pos, id: e.pointerId, moved: false }; canvas.setPointerCapture(e.pointerId); };
   const move = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse') leanTo = e.clientX / W * 2 - 1;
     if (!drag || e.pointerId !== drag.id) return;
@@ -228,7 +269,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       const x = (at(0) / w * .5 + .5) * W, y = (.5 - at(1) / w * .5) * H;
       if (Math.hypot(e.clientX - x, e.clientY - y) < cam.F / w * .62 * p.k && (!best || p.z > best.z)) best = { it, z: p.z };
     }
-    if (!best) return;
+    if (!best) { if (card && e.clientX > card.x && e.clientX < card.x + card.wide && e.clientY > card.y && e.clientY < card.y + card.tall) onRound?.(); return; }
     const d = Math.round(near(best.it.i - pos)); heldAt = T;
     if (d) turnTo(goal + d); else if (best.it.play === null && best.it.age > 2) { best.it.play = 0; onCue(2, .5); }
   };
@@ -242,9 +283,10 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     if (!warm) {
       // Everything is drawn once, unseen, before the first moment counts: its light is worked out then, not in the middle of the first arc.
       warm = true; canvas.style.opacity = '0';
+      const ages = items.map((it) => it.age);
       if (!live) for (const it of items) it.age = 9;
       draw();
-      if (!live) for (const it of items) it.age = -9;
+      if (!live) items.forEach((it, i) => { it.age = ages[i]!; });
       return;
     }
     if (!last) { last = n; canvas.style.opacity = ''; onReady(); }
@@ -270,7 +312,8 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
 
   for (const it of items) it.real = asMade ? 1 : 0;
   size();
-  if (whole || calm || !S) set(); else { if (from) put(from); else mark(0); say(0); }
+  if (round) for (const it of items) if (!beats.some((b) => b.i === it.i)) { it.make(it.look); it.age = 9; }
+  if (whole || calm || !S) set(); else { if (from) put(from); else mark(0); say(round ? 1 : 0); }
   raf = requestAnimationFrame(frame);
   return { isWhole: () => live, stop: () => { cancelAnimationFrame(raf); look.disconnect(); fits.disconnect(); for (const [t, k, f] of at) t.removeEventListener(k, f as (e: Event) => void); const s = S; S = null; s?.end(); } };
 }
