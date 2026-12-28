@@ -126,6 +126,7 @@ A work's words as somebody reads them in their own tongue, made by tiffin beside
 Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
 It is made of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
+A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
 plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
