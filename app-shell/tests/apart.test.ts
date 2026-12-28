@@ -50,8 +50,8 @@ describe.skipIf(!browser)('what a browser reads apart', { timeout: 30_000 }, () 
     expect(await apart(draw('비 오는 밤의 랠리'))).toEqual([{ kind: 'drawn', where: '"비 오는 밤의 랠리"' }]);
     expect(await apart('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toEqual([{ kind: 'svg', where: '"Lighthouse keeper"' }]);
     const told = async (body: string): Promise<string> => JSON.stringify(previewSaid(await seen(body)).structuredContent.apart);
-    expect(await told('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toMatch(/Chrome left it as it was written, and Firefox translated it roughly/);
-    expect(await told(draw('비 오는 밤의 랠리'))).toMatch(/neither browser translated it/);
+    expect(await told('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toMatch(/which Firefox translated roughly/);
+    expect(await told(draw('비 오는 밤의 랠리'))).toMatch(/which Firefox left as it was written/);
     // A figure, a unit or a letter of an axis reads the same in any tongue.
     for (const s of ['42 km', 'N', '06:49']) expect(await apart(draw(s)), s).toEqual([]);
   });

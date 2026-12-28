@@ -12,6 +12,7 @@ import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import { shotFor } from './badge.js';
 import { asWritten, onWords, playAsWritten, renamed } from './tongue.js';
+import { onNames, turnedHere } from './translator.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -1233,13 +1234,18 @@ export function App(): JSX.Element {
     }
     turner.current?.fresh(id, v, () => { setMine(now); setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f)); void living.again(id); });
   };
+  /** Each list's works, where they stand, named as they are in what was just read. */
+  const nameBy = (read: Parameters<typeof renamed>[1]): void => {
+    const now = <P extends PageInfo>(a: P[]): P[] => renamed(a, read);
+    if (named.current) named.current = { ...named.current, page: now([named.current.page])[0]! };
+    setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
+  };
+  useEffect(() => onNames(nameBy), []);
   /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. */
   const nameAnew = (p: PageInfo | undefined): void => {
     void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(([all, one]) => {
       if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
-      const now = <P extends PageInfo>(a: P[]): P[] => renamed(a, [...all, ...(one && !one.own ? [one.page] : [])]);
-      if (named.current) named.current = { ...named.current, page: now([named.current.page])[0]! };
-      setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
+      nameBy([...all, ...(one && !one.own ? [one.page] : [])]);
     });
   };
   // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
@@ -1497,7 +1503,7 @@ export function App(): JSX.Element {
         onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onBring={says && !withHermes && me?.person ? () => { setMore(false); askOver(null, undefined, false, true); } : undefined} onPast={!onGrid && !withHermes && asks && (asks.held || allOf(asks).length) ? () => { setMore(false); talkOf(); } : undefined} onLine={() => lineUnder(page, pick?.shelf)} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null} tells={tells} onTell={() => guestAsks('details', page)}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
-      written={!onGrid && on !== 'mine' && (asWritten() || page.tongue) ? { on: asWritten(), onTap: () => turnTongue(page) } : undefined}
+      written={!onGrid && on !== 'mine' && (asWritten() || page.tongue || turnedHere(page.id)) ? { on: asWritten(), onTap: () => turnTongue(page) } : undefined}
       living={living.items && page.id.startsWith('pg_') ? { on: living.has(page.id), onTap: () => { setMore(false); keepIn(page, !living.has(page.id)); } } : undefined}
       onHide={on === 'mine' && tab === 'mine' && !(shows && inLounge) ? () => { const id = page.id; setMore(false); setMine((a) => a.filter((x) => x.id !== id)); void api.hidePage(id, true);
         notify({ title: 'Hidden from Mine', line: 'Tap to undo', ms: 10_000, onTap: () => void api.hidePage(id, false).then(() => setFresh((f) => f + 1)) }); } : undefined}

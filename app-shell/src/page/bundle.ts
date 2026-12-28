@@ -1568,7 +1568,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const [shown, given] = await Promise.all([
       playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
-      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
+      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? ''), undefined, url.searchParams.get('here') === '1'),
     ]);
     if (!shown) return new Response('Not found', { status: 404 });
     // Only a paired TV's frame key lets a page be framed from the local package's file:// origin (a browser ignores that source).

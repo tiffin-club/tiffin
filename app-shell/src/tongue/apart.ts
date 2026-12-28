@@ -1,6 +1,6 @@
 /*
  * What a viewer's own browser would not read whole on a page (CONTEXT.md Translation), measured on the page as it plays and
- * told to its maker before it goes up. Each kind is one that Chrome's or Firefox's page translation was seen to get wrong:
+ * told to its maker before it goes up. Each kind is one that Chrome's translator or Firefox's page translation was seen to get wrong:
  * a line whose letters or words stand in boxes of their own, each read as a sentence by itself; words drawn on a canvas or
  * set in an SVG; and code that asks the words on the screen what they say.
  *
@@ -57,13 +57,13 @@ export function apartOf(measured: unknown, html: string, js: readonly string[]):
 const SAID: Record<ApartKind, string> = {
   letters: 'its letters stand in elements of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
   words: 'its words stand in boxes of their own, and each was translated by itself. Written back as one line once its intro ends, it was read as a sentence',
-  drawn: 'drawn on a canvas, and neither browser translated it. Scenery may well stay as it is; what a person reads was translated as HTML over the canvas',
-  svg: 'text in an SVG: Chrome left it as it was written, and Firefox translated it roughly. As HTML over the drawing it was read as any other line',
+  drawn: 'drawn on a canvas, which Firefox left as it was written. Scenery may well stay as it is; what a person reads was translated as HTML over the canvas',
+  svg: 'text in an SVG, which Firefox translated roughly. As HTML over the drawing it was read as any other line',
   compared: 'the browser puts its own words there, and this no longer holds. The code\'s own state still does',
 };
 /** Each with what was seen of it, for an app that hands its model the data and not the words between the pictures. */
 export const apartData = (all: readonly Apart[]): (Apart & { seen: string })[] => all.map((a) => ({ ...a, seen: SAID[a.kind] }));
 /** Null where nothing was found. */
 export const apartSaid = (all: readonly Apart[]): string | null => (all.length
-  ? `Seen in Chrome's and Firefox's page translation, a viewer's browser would read apart:\n${[...new Set(all.map((a) => a.kind))].map((kind) => `- ${all.filter((a) => a.kind === kind).map((a) => a.where).join(', ')}: ${SAID[kind]}.`).join('\n')}`
+  ? `As seen in Chrome and Firefox, a viewer's browser would read apart:\n${[...new Set(all.map((a) => a.kind))].map((kind) => `- ${all.filter((a) => a.kind === kind).map((a) => a.where).join(', ')}: ${SAID[kind]}.`).join('\n')}`
   : null);

@@ -123,7 +123,10 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
-A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
+Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
+as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
+Its title and its one line follow too. The first time a tongue is used the browser fetches it, after the person's first tap, and never over cellular data or with Data Saver on.
+Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
 Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
 Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
@@ -132,8 +135,8 @@ sees it as they made it; in Korean, English, Japanese, Chinese (simplified and t
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
 It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas or set in an SVG, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
-Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
-plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
+Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that is translated: its picture, its
+title and its line turn to the original, and every work plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
 _Avoid_: localization, subtitle
 
 **Views**:
