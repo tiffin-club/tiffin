@@ -60,6 +60,17 @@ const readers = new Set<() => void>();
 /** The tongue works are asked for in (tongue.ts tongueNow), named in the address of every page from now on; none until it is told. */
 export const readIn = (to: string | null): void => { tongue = to; for (const f of readers) f(); };
 export const tongueAsked = (): string | null => tongue;
+/** Whether a frame of this address can be turned to that tongue, or to as it was written (none), where it stands: it was asked for in that tongue, and is no earlier version. */
+export const turnsWhereItStands = (src: string, to: string | null): boolean => {
+  const q = new URL(src).searchParams, hl = q.get('hl');
+  return Boolean(hl) && !q.has('was') && (to === null || to === hl);
+};
+/** Has a work's frame played in the tongue works are asked for in now, where it stands (src/play/tongue.client.js turn); false for one that is to be loaded anew for it. */
+export const turnIn = (f: { src: string; contentWindow: { postMessage(m: unknown, to: string): void } | null } | null | undefined): boolean => {
+  if (!f || !turnsWhereItStands(f.src, tongue)) return false;
+  f.contentWindow?.postMessage({ tiffin: 'tongue', off: tongue === null }, '*');
+  return true;
+};
 /** Hears each change of it (for useSyncExternalStore). */
 export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
 /**

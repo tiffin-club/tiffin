@@ -6,7 +6,7 @@ import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets } from './stage.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
-import { comes, offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
+import { comes, offersOf, onTake, playSrc, pressedNow, take, takenNow, tongueAsked, turnIn, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -45,7 +45,7 @@ export const keepsHolding = (now: number, moved: number): boolean => now - moved
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string; /** The bridge's own name for this document (the bridge's 'bridge'), and the work's one-time ticket for an ask it proposed (the bridge's 'ask'). */ nonce?: unknown; ticket?: unknown };
+export type Said = { tiffin: string; /** A work turned to another tongue where it stands asks to come in anew ('tongue'). */ anew?: unknown; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string; /** The bridge's own name for this document (the bridge's 'bridge'), and the work's one-time ticket for an ask it proposed (the bridge's 'ask'). */ nonce?: unknown; ticket?: unknown };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -82,7 +82,7 @@ const LET_GO_MS = 1000;
 const STILL_MS = 450;
 
 /** What the foot asks of the pages: a step on or back as a key takes it, or the page a dot names. */
-export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number | string) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
+export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number | string) => void; /** The page on stage in the tongue works are asked for in now, where it stands; false for one that is to come in anew for it. */ tongue: () => boolean; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
@@ -259,6 +259,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     for (const set of [setDrew, setStood]) set((d) => new Map([...d].filter(([k]) => k !== id)));
     setSwap({ id, n: n + 1, was, card: on ? on.card : card, ...(done ? { done } : {}) });
   };
+  /** The frame turned to another tongue where it stands: it may ask, once, to come in anew (a canvas drawn but once). */
+  const turned = useRef<HTMLIFrameElement | null>(null);
   const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
   /** How the taken frame stands this render: the pose its own frame here would have (a turn's slide, pose, fold), copied onto it. */
   const takenLook = useRef<CSSProperties | null>(null);
@@ -333,7 +335,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); bridgeAsk.current.delete(current.id); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
+  if (hand) hand.current = { key, fresh: freshen, tongue: () => { for (const [id, f] of Object.entries(frames.current)) if (id !== current?.id) turnIn(f); const f = current && frames.current[current.id]; turned.current = turnIn(f) && f ? f : null; return Boolean(turned.current); }, again: () => { if (current) { letGo.current[current.id] = Date.now(); bridgeAsk.current.delete(current.id); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -680,8 +682,11 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'waiting') { const el = Object.values(frames.current).find((f) => f?.contentWindow === e.source); if (el) waits.current.add(el); return; }
       if (m.tiffin === 'settled') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
+      if (m.tiffin === 'tongue' && m.anew === true && current && turned.current && turned.current === frames.current[current.id] && e.source === win()) { turned.current = null; freshen(current.id, versionOf(current) ?? 0); return; }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        // One turned to how it was written as it was loading had not heard it.
+        if (id && tongueAsked() === null) turnIn(frames.current[id]);
         // Told it is in Focus as it draws, not only once loaded: a game still fetching heard its first presses as taps for the app's marks (12-23).
         if (id && focusRef.current && e.source === win()) { (e.source as Window).postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); tellSafe(e.source as Window); (e.source as Window).postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); }
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }

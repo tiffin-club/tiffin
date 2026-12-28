@@ -50,7 +50,7 @@ async function app({ langs = ['en-US'], has = 'available', translate = (s: strin
       return { translate: async (s: string) => { asked.push(s); return translate(s, to); } };
     },
   });
-  const m = (await import(/* @vite-ignore */ new URL('../web/src/translator.ts', import.meta.url).href)) as { hearsLines: () => void; dressed: <P extends { id: string; title: string; subtitle?: string }>(l: readonly P[]) => (P & { written?: string })[]; onNames: (f: (read: { id: string; title: string; written?: string; subtitle?: string }[]) => void) => () => void; turnedHere: (id: string) => boolean };
+  const m = (await import(/* @vite-ignore */ new URL('../web/src/translator.ts', import.meta.url).href)) as { hearsLines: () => void; dressed: <P extends { id: string; title: string; subtitle?: string }>(l: readonly P[]) => (P & { written?: string })[]; onNames: (f: (read: { id: string; title: string; written?: string; subtitle?: string }[]) => void) => () => void; turnedHere: (id: string) => boolean; namesNow: () => { id: string; title: string; written?: string; subtitle?: string }[] };
   m.hearsLines();
   const say = (type: string, e: unknown = {}): void => { for (const f of hear[type] ?? []) f(e); };
   const frame = (id: string, top = 0, src = `/play/${id}?hl=${langs[0]!.slice(0, 2)}&here=1`) => {
@@ -153,6 +153,9 @@ describe('the app, where the browser translates on the device', () => {
     expect(a.dressed(works)).toEqual([told[0], works[1]]);
     expect(['pg_a1', 'pg_b1'].map(a.turnedHere)).toEqual([true, false]);
     a.kept.set('tiffin.as-written', '1'); expect([a.dressed(works), a.turnedHere('pg_a1')]).toEqual([works, false]);
+    // Both names of each are known here: a list is named with no asking, as Original language is pressed and pressed again.
+    expect(a.namesNow()).toEqual([works[0]]);
+    a.kept.delete('tiffin.as-written'); expect(a.namesNow()).toEqual(told);
   });
   it('names a work whose name is in another tongue than its own words', async () => {
     const a = await app({ has: 'downloadable' }), told: unknown[] = []; a.onNames((r) => told.push(...r));
@@ -246,6 +249,47 @@ describe.skipIf(!browser)('the frame of such a work', { timeout: 30_000 }, () =>
   it('changes nothing of a page nobody translates: its text, its counts and its language', async () => {
     const r = await played('<p>100만 명</p><p>해녀의 한 숨</p>', '[document.body.innerText.trim(),document.documentElement.lang,document.adoptedStyleSheets.length].join("|")', { words: {} });
     expect(r.got).toBe('100만 명\n\n해녀의 한 숨|ko|0');
+  });
+  /** What `ask` answers in a page played so: in this tongue, as written once the app says so, and in this tongue again; and whether it asks to be loaded anew. */
+  async function turned(body: string, ask: string, given: Given = { to: 'en', words: EN, wait: false }): Promise<{ got: unknown[]; anew: boolean }> {
+    const page = await browser!.newPage(), rest = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+    try {
+      await page.route(AT + '/**', async (r) => (r.request().url() === AT + '/'
+        ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<script>window.anew=false;addEventListener('message',e=>{if(e.data.tiffin!=='tongue')return;if(e.data.anew)anew=true;if(e.data.lines)e.source.postMessage({tiffin:'tongue',words:${JSON.stringify(EN)}},'*')})</script><iframe sandbox="allow-scripts allow-pointer-lock" src="/play/pg_1" width="390" height="700"></iframe>` })
+        : r.fulfill({ body: withTongue(withBridge(`<!doctype html><html lang="ko"><head></head><body>${body}</body></html>`), given), headers: Object.fromEntries(playHeaders(AT, { own: AT + '/play/pg_1/' })) })));
+      await page.goto(AT + '/'); await rest(900);
+      const frame = page.frames().find((f) => f.url().includes('/play/pg_1'))!, got = [await frame.evaluate(ask)];
+      for (const off of [true, false]) { await page.evaluate(`document.querySelector('iframe').contentWindow.postMessage({tiffin:'tongue',off:${off}},'*')`); await rest(80); got.push(await frame.evaluate(ask)); await rest(620); }
+      return { got, anew: await page.evaluate('window.anew') as boolean };
+    } finally { await page.close(); }
+  }
+  it('is as its maker wrote it at once, and in this tongue again, where it stands and plays on', async () => {
+    const body = `<h1>해녀의 한 숨</h1><input placeholder="이름을 쓰세요"><h2>${[...'빗방울이 앉았다'].map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2><p id="n"></p><div id="s"></div><script>s.attachShadow({mode:"open"}).innerHTML="<b>다시 시작</b>";window.runs=0;let i=90;setInterval(()=>{runs++;n.textContent=(i--)+"초 남음"},30)</script>`;
+    const ask = '[document.querySelector("h1").textContent,document.querySelector("input").placeholder,document.querySelector("h2").textContent.replace(/\\s+/g," ").trim(),n.textContent.replace(/\\d+/,"#"),s.shadowRoot.textContent,document.documentElement.lang,runs>5].join("|")';
+    const en = "The haenyeo's breath|Write your name|A raindrop sat|# seconds left|Start again|en|true", ko = '해녀의 한 숨|이름을 쓰세요|빗방울이 앉았다|#초 남음|다시 시작|ko|true';
+    for (const given of [{ to: 'en', words: EN, wait: false }, { to: 'en', words: {}, wait: false, here: true }] as Given[]) expect(await turned(body, ask, given)).toEqual({ got: [en, ko, en], anew: false });
+  });
+  it('has what the page shows later as it is played then, and no size set here on a line as written', async () => {
+    const long = { ...EN, '다시 시작': 'Start all of it again from the very beginning of the day' };
+    const r = await turned('<b id="b" style="font-size:40px;white-space:nowrap">다시 시작</b><i id="i"></i><script>const d=document.createElement("u");d.textContent="해녀의 한 숨";document.body.append(d);setTimeout(()=>d.remove(),700);setInterval(()=>{i.textContent=document.documentElement.lang==="ko"?"해녀의 한 숨":"";if(i.textContent)document.body.append(d)},20)</script>',
+      '[b.style.fontSize==="40px",b.textContent.length,i.textContent,d.textContent].join("|")', { to: 'en', words: long, wait: false });
+    expect(r.got).toEqual([`false|${long['다시 시작'].length}||The haenyeo's breath`, 'true|5|해녀의 한 숨|해녀의 한 숨', expect.stringMatching(/^(?:true|false)\|56\|/)]);
+  });
+  it('asks to be loaded anew where the page has made more of a translation it read back: a copy of it, or its letters each apart', async () => {
+    const p = (does: string): string => `<p id="p">해녀의 한 숨</p><p>다시 시작</p><script>addEventListener("load",()=>setTimeout(()=>{${does}},300))</script>`;
+    for (const given of [{ to: 'en', words: EN, wait: false }, { to: 'en', words: {}, wait: false, here: true }] as Given[]) {
+      expect((await turned(p('document.body.append(p.cloneNode(true))'), '1', given)).anew, 'a copy').toBe(true);
+      expect((await turned(p('p.innerHTML=[...p.textContent].map(c=>"<span>"+c+"</span>").join("")'), '1', given)).anew, 'its letters').toBe(true);
+      expect((await turned(p('const t=p.textContent;setInterval(()=>{if(document.documentElement.lang==="ko")p.textContent=t},50)'), '1', given)).anew, 'what it keeps').toBe(true);
+      expect((await turned(p('document.body.append(document.createElement("hr"))'), '1', given)).anew, 'neither').toBe(false);
+    }
+  });
+  it('asks to be loaded anew only where a canvas that shows a translation is not drawn again', async () => {
+    const draws = (again: string) => `<canvas id="c" width="390" height="200"></canvas><script>const x=c.getContext("2d");x.font="20px sans-serif";(function f(){x.clearRect(0,0,390,200);x.fillText("다시 시작",20,50);${again}})()</script>`;
+    expect((await turned(draws('requestAnimationFrame(f)'), '1')).anew).toBe(false);
+    expect((await turned(draws(''), '1')).anew).toBe(true);
+    // One that only measures shows nothing.
+    expect((await turned('<script>const x=document.createElement("canvas").getContext("2d");x.measureText("다시 시작")</script>', '1')).anew).toBe(false);
   });
   it('says it was tapped, for the browser that fetches a tongue only then', () => {
     expect(readFileSync(new URL('../src/play/tongue.client.js', import.meta.url), 'utf8')).toMatch(/tiffin: 'tongue', tap: true/);

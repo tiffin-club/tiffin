@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -53,8 +53,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
   const stands = run === 'held' && (quiet || shown || warm);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
-  // The tongue it is asked for in; one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
-  const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked); if (!mine && !coming) hl.current = asked;
+  // The tongue it is asked for in. One that plays in it is turned where it stands, and is loaded anew only as it asks for it; of
+  // the others, one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
+  const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked), anew = useRef(false), [, draw] = useState(0);
+  if (!mine && !coming && (anew.current || !frame.current || !turnsWhereItStands(frame.current.src, asked))) { hl.current = asked; anew.current = false; }
+  useEffect(() => { turnIn(frame.current); }, [asked]);
   // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts), or is asked for in another tongue: a new address loads, not yet drawn.
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
@@ -67,7 +70,9 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
     const on = (e: MessageEvent): void => {
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown; c?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
-      if (m.tiffin === 'ready') setDrawn(true);
+      // One turned as it was loading had not heard it.
+      if (m.tiffin === 'ready') { setDrawn(true); if (tongueAsked() !== hl.current) turnIn(frame.current); }
+      else if (m.tiffin === 'tongue' && (m as { anew?: unknown }).anew === true) { anew.current = true; draw((n) => n + 1); }
       else if (m.tiffin === 'settled') setStood(true);
       else if (m.tiffin === 'tone' && typeof m.c === 'string') setTop(m.c);
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');

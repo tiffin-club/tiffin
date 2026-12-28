@@ -13,7 +13,7 @@ import { ShareSheet } from './ShareSheet.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import { shotFor } from './badge.js';
 import { asWritten, onWords, playAsWritten, renamed } from './tongue.js';
-import { onNames, turnedHere } from './translator.js';
+import { namesNow, onNames, turnedHere } from './translator.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -1348,14 +1348,14 @@ export function App(): JSX.Element {
   // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
   useEffect(() => onWords((id) => nameAnew(page?.id === id ? page : undefined)), [page?.id]);
   /**
-   * More's Original language: every work as its maker wrote it, or in this device's tongue again. The one on stage comes in
-   * over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew.
+   * More's Original language: every work as its maker wrote it, or in this device's tongue again. One that plays in it
+   * turns where it stands. Another comes in over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew.
    */
   const turnTongue = (p: PageInfo): void => {
     setMore(false); setEarlier(null); setStood(null); laid.current = '';
     playAsWritten(!asWritten());
-    turner.current?.fresh(p.id, versionOf(p) ?? 0);
-    nameAnew(p);
+    if (!turner.current?.tongue()) turner.current?.fresh(p.id, versionOf(p) ?? 0);
+    nameBy(namesNow()); nameAnew(p);
   };
   /** What was last asked of Hermes. Gone on to something else, the person is told when it has come, and a tap leads to it. */
   const [owed, setOwed] = useState<Asked | null>(null), owes = Boolean(owed && !(over && page && (page.id === owed.page.id || copy?.id === owed.page.id)));
