@@ -217,6 +217,8 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
   const works = pool.filter((x) => !words.length || x.n > 0).sort((a, b) => b.n - a.n).slice(0, FOUND_MOST).map(({ p }) => shown(p));
   // Beside them, the Lounge's own to study, each one an agent can be shown: on the subject first, then of its kind.
   const subject = subjectOf(words), kind = category ?? kindOf(subject);
+  // Asked for by its category alone, that is the subject.
+  const whole: Near = subject.every((w) => kind !== undefined && wordsIn(kind)[0] === w) ? 'subject' : 'kind';
   const close = pool.filter(({ p }) => p.cover).map((x) => ({ ...x, on: onSubject(x.p, words, subject) })).filter((x) => x.on || (kind && x.p.feat?.cat === kind)).sort((a, b) => b.on - a.on || (a.on ? b.n - a.n : 0)).slice(0, FOUND_MOST);
   const piles = await pilesOf(env.DB, placeOf(env), [...new Set([...works.map((w) => w.page), ...close.map((x) => x.p.id)])]);
   for (const w of works) { const p = piles.get(w.page); if (p) w.line_of = { n: p.n, pile: p.of.map((o) => (o.cover ? origin + encodeURI(o.cover) : o.color)) }; }
@@ -228,7 +230,7 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
   const own: StudyWork[] = [], had = new Set<string>();
   for (const { p, on } of close) {
     const line = piles.get(p.id)?.root ?? p.id;
-    if (own.length < OWN_MOST && !had.has(line) && !had.has(p.tr)) own.push(work(p, on ? 'subject' : 'kind'));
+    if (own.length < OWN_MOST && !had.has(line) && !had.has(p.tr)) own.push(work(p, on ? 'subject' : whole));
     had.add(line).add(p.tr);
   }
   const study = [...own, ...picks].sort((a, b) => (asked ? NEAR.indexOf(a.near!) - NEAR.indexOf(b.near!) : 0)).filter((x, i, all) => all.findIndex((y) => y.found.page === x.found.page) === i).slice(0, STUDY_MOST);

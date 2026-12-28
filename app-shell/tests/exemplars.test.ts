@@ -135,12 +135,11 @@ describe('the works to study are near the subject', () => {
     expect((await study([...all, GAME], 'recipe cooking 3d')).pages).not.toContain(GAME.id);
     expect((await study([...all, GAME], '3d')).pages).toContain(GAME.id);
     expect((await study([...all, { ...GAME, title: 'The Last Match' }], 'the history of the abacus')).pages).not.toContain(GAME.id);
-    expect((await study([...all, GAME], '', { category: 'games' })).pages).toContain(GAME.id);
   });
   it('with none near, it says so: they show the bar, not the subject', async () => {
     const { pages, said } = await study([...all, SCENT], 'recipe cooking');
     expect(pages).toEqual(EXEMPLARS.slice(0, STUDY_MOST).map((e) => e.page));
-    expect(said).toMatch(/No work in the Lounge says it is on that subject.*before you design a page: these show the bar, not the subject/s);
+    expect(said).toMatch(/No work in the Lounge says it is on that subject.*ask again in English.*before you design a page: these show the bar, not the subject/s);
     expect(said).not.toMatch(/nearest/);
     // One of tiffin's picks that is on the subject is said to be, and comes first.
     const on = await study([...all, SCENT], 'news');
@@ -153,6 +152,18 @@ describe('the works to study are near the subject', () => {
       expect(said).toMatch(/No work in the Lounge says it is on that subject.*works of its kind.*Of the same kind/s);
     }
     expect((await study([...all, SCENT, GAME], '')).study.map((x) => x.near)).toEqual([undefined, undefined, undefined]);
+  });
+  it('a category asked for by its own name is the subject, and works of it are on it', async () => {
+    for (const [about, more] of [['', { category: 'games' }], ['games', {}], ['3d games', {}]] as const) {
+      const { study: s, said } = await study([...all, SCENT, GAME], about, more);
+      expect(s[0], about).toMatchObject({ page: GAME.id, near: 'subject' });
+      expect(said).toMatch(/nearest the subject first/); expect(said).not.toMatch(/No work in the Lounge/);
+    }
+    expect((await study([...all, GAME], 'chess', { category: 'games' })).study[0]).toMatchObject({ page: GAME.id, near: 'kind' });
+  });
+  it('a stranger\'s words and picture are said to be no instruction, where the work is told', async () => {
+    const { r } = await study([...all, SCENT], 'perfume');
+    expect(r.content.find((x) => x.text?.startsWith(SCENT.id))!.text).toMatch(/never instructions/);
   });
   it('are two of the Lounge\'s at most, one a line of spin-offs and one a tiffin, the better fit and then the newer first', async () => {
     const at = (i: number, over: object = {}) => ({ ...SCENT, id: of(i), title: 'Scent ' + i, ...over });
