@@ -22,6 +22,8 @@ const stand = async (port, place) => {
 const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) throw new Error(m); };
 const until = async (f, m, ms = 15_000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited for: ' + m); await new Promise((r) => setTimeout(r, 150)); } };
 const work = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name}</title></head><body style="margin:0;height:100vh;display:grid;place-items:center;background:${ground};color:${ink};font:600 40px system-ui"><h1 style="font:inherit;margin:0">${name}</h1></body></html>`;
+/** The same, and it sounds. */
+const sounding = (html) => html.replace('</body>', '<script>var c=new AudioContext(),o=c.createOscillator(),g=c.createGain();g.gain.value=.2;o.connect(g);g.connect(c.destination);o.start();</script></body>');
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 try {
   const [{ base: BASE, state: STATE }, staging] = await Promise.all([stand(8829, 'hermes'), stand(8830, null)]);
@@ -77,7 +79,7 @@ try {
   const go = async (id) => { await viewer.app.goto(`${BASE}/?p=${id}`); await until(async () => (await viewer.stage())?.id === id, 'the work on the stage'); };
 
   // No Hermes yet, no way to speak to one.
-  const mine = await viewer.put('Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
+  const mine = await viewer.put('Paper boats', sounding(work('Paper boats', '#F4EAD8', '#23405C')));
   await viewer.play(mine); await viewer.app.waitForTimeout(1200);
   check(await viewer.mic.count() === 0, 'with no Hermes connected there is nothing to speak to');
   const hermes = await hermesOf(viewer);
@@ -86,11 +88,15 @@ try {
   await viewer.play(mine); await viewer.mic.waitFor({ timeout: 8000 }); await viewer.shot('own-1-playing');
   check(await viewer.mic.evaluate((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }), 'the microphone is a whole tap, on the stage');
   await viewer.mic.click(); const voice = viewer.app.getByRole('dialog', { name: 'Speak to your work' }); await voice.waitFor(); await viewer.app.waitForTimeout(700); await voice.getByRole('button', { name: /Continue|Allow/ }).click(); await until(() => viewer.scribe.open && viewer.scribe.sound > 2, 'the sound going to Scribe');
+  // How loud the work on the stage leaves its page (src/play/sound.ts).
+  const loud = async () => { for (const f of viewer.app.frames().filter((x) => x.url().includes(mine))) { const v = await f.evaluate(() => window.c?.tiffinOut?.gain.value).catch(() => undefined); if (v !== undefined) return v; } return null; };
+  check(await until(async () => { const v = await loud(); return v !== null && v < .01; }, 'the work silent'), 'the work plays on without its sound while they speak over it');
   viewer.scribe.hear('partial_transcript', 'Make the sea'); await viewer.app.getByText('Make the sea', { exact: true }).waitFor(); await viewer.shot('own-2-hearing');
   viewer.scribe.hear('committed_transcript', 'Make the sea warmer, like evening');
   let [said] = await hermes.told();
   check(said?.text === 'Make the sea warmer, like evening' && said.page?.id === mine, 'gone quiet, their words go to Hermes by themselves, with the page they were said over');
   check(await until(() => viewer.scribe.done === 1 && !viewer.scribe.open, 'the hearing given back'), 'the microphone is let go and the time not used given back');
+  check(await until(async () => await loud() > .99, 'the work heard again'), 'and the work is heard again');
   await viewer.shot('own-3-asked');
   check((await hermes.change(mine, work('Paper boats at dusk', '#C9603C', '#FFF1DC'), 'The sea at dusk'))[0] < 300, 'Hermes changes it');
   await until(async () => (await viewer.stage())?.name === 'Paper boats at dusk', 'the change on the stage');
