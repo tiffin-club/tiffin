@@ -5,7 +5,7 @@ import { backCloses, OUT } from './opener.js';
 import { Close } from './icons.js';
 import { FALL, hem, LIFT, swell, type Shape } from './cloth-shape.js';
 import { cloth, clothLit, screenNow, tween, type Hung } from './cloth.js';
-import { cornerOf, DOUBLE_MS, hangs, isDouble, small, stillPress, tuckOf, whole, type Corner, type Place, type Rect, type Side } from './mini.js';
+import { cornerOf, DOUBLE_MS, hangs, isDouble, pulledTo, small, stillPress, tuckOf, whole, type Corner, type Place, type Rect, type Side } from './mini.js';
 
 /*
  * Links out of a page (ported from Campsite next/web/src/Outlink.tsx, as its PRs #96–#353 left it). A page runs
@@ -120,6 +120,34 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   };
 
+  /** Between the cloth and the whole screen, as far as it is pulled; the dark comes with it. */
+  const dark = useRef<HTMLDivElement>(null), part = (k: number): void => {
+    const a = hangs(place(), kind(), tall.current).r, b = whole(place()); put(a.map((q, i) => q + (b[i]! - q) * k) as Rect, [b[2], b[3]]); if (dark.current) dark.current.style.opacity = String(k);
+  };
+  const goes = (to: ReturnType<typeof pulledTo>): boolean => { if (dark.current) dark.current.style.opacity = ''; if (to === 'full') goFull(); else if (to === 'small') lift(); else if (to === 'down') leaveFull(); return to !== null; };
+  /** A film pulled further down has the whole screen; pushed up it goes into its small window (cloth.ts). */
+  const more: NonNullable<Hung['more']> = { pull: (d) => { if (d > 0) { going.current?.(); going.current = null; clip(''); part(Math.min(1, d / 260)); } else if (dark.current?.style.opacity) { dark.current.style.opacity = ''; put(stand()); } }, let: (d, v) => { const to = pulledTo(d, v, false); if (!goes(to)) way(stand(), 300); return to !== null; } };
+  // Over the whole screen, what is round the film is where a finger or a wheel leaves it by.
+  useEffect(() => {
+    const e = dark.current; if (!e || !full) return; let q: { x: number; y: number; on: boolean; d: number; l: [number, number][] } | null = null;
+    const along = (x: PointerEvent): number => (whole(place())[4] ? -(x.clientX - q!.x) : x.clientY - q!.y);
+    const down = (x: PointerEvent): void => { if (x.isPrimary && !x.button) { q = { x: x.clientX, y: x.clientY, on: false, d: 0, l: [] }; e.setPointerCapture(x.pointerId); } };
+    const move = (x: PointerEvent): void => { if (!q) return; const d = along(x); if (!q.on) { if (Math.abs(d) < 8) return; q.on = true; going.current?.(); going.current = null; clip(''); } q.d = d; q.l.push([x.timeStamp, d]); while (q.l.length > 2 && x.timeStamp - q.l[0]![0] > 90) q.l.shift(); part(1 - Math.min(1, Math.abs(d) / 260)); };
+    const up = (x: PointerEvent): void => { const o = q; q = null; if (!o?.on) return; const a = o.l[0]!, b = o.l.at(-1)!, v = x.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; if (!goes(x.type === 'pointerup' ? pulledTo(o.d, v, true) : null)) way(stand(), 300); };
+    e.addEventListener('pointerdown', down); e.addEventListener('pointermove', move); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+    return () => { e.removeEventListener('pointerdown', down); e.removeEventListener('pointermove', move); e.removeEventListener('pointerup', up); e.removeEventListener('pointercancel', up); };
+  }, [full]);
+  // A wheel over the cloth or the dark goes the same way.
+  useEffect(() => {
+    if (!media) return; let sum = 0, last = 0;
+    const wheel = (e: WheelEvent): void => {
+      if (at.current.mini || e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('.cloth, .pcurtain, .pc-dark')) return; e.preventDefault();
+      if (e.timeStamp - last > 160) sum = 0; last = e.timeStamp; if (sum === Infinity) return; sum += e.deltaY; if (Math.abs(sum) <= 40) return;
+      const up = sum > 0; sum = Infinity; if (at.current.full) goes('down'); else if (up) goes('small'); else if (kind() === 'film') goes('full');
+    };
+    addEventListener('wheel', wheel, { passive: false }); return () => removeEventListener('wheel', wheel);
+  }, [media]);
+
   // The browser's own way out of full screen brings the curtain back too.
   useEffect(() => {
     const left = (): void => { if (!document.fullscreenElement && at.current.full) leaveFull(); else if (at.current.full) put(stand()); };
@@ -188,7 +216,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     if (!media || !playing) return;
     const same = held.current === playing, was = hung.current; held.current = playing; tall.current = media.kind === 'audio' ? media.h ?? 152 : 72; if (!same) of.current = 0;
     hung.current = was ?? { kind: 'film', height: () => hangs(place(), kind(), tall.current).H, lay: hang, away: (why) => lift(why === 'taken') };
-    hung.current.kind = media.kind === 'audio' || refused ? 'song' : 'film';
+    hung.current.kind = media.kind === 'audio' || refused ? 'song' : 'film'; hung.current.more = hung.current.kind === 'film' ? more : undefined;
     lower(same && at.current.mini ? 'small' : 'above');
   }, [playing, asked, refused]);
   useEffect(() => { if (foot.current) cloth().pullBy(foot.current); }, [media && !mini && !full]);
@@ -295,7 +323,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     e.preventDefault(); e.stopPropagation();
   };
   return <>{sheet}{createPortal(<>
-    <div className="pc-dark" data-on={full || undefined} aria-hidden="true" />
+    <div className="pc-dark" data-on={full || undefined} aria-hidden="true" ref={dark} />
     <div className="pcurtain" role="region" aria-label={`${name} player`} data-kind={media.kind === 'video' ? 'video' : media.from} data-mini={mini} data-wide={wide} data-tuck={mini && tuck} data-corner={corner2} data-full={full} ref={curtain}>
       <div className="pc-stage">
         {shown && <div className="pc-frame">

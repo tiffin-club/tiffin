@@ -39,6 +39,7 @@ export interface Hung {
   kind: Kind;
   /** How far down it takes the cloth. */ height: () => number;
   /** The cloth is wanted by something else, or was pulled up by hand. */ away: (why: 'taken' | 'pulled') => void;
+  /** Pulled down it has more to show: how far it is pulled, in px, and where it goes let go at `v` px/s; true where it went. */ more?: { pull: (d: number) => void; let: (d: number, v: number) => boolean };
   /** Where the cloth is now. */ lay?: (h: number, o: Shape) => void;
 }
 
@@ -119,23 +120,25 @@ class Cloth {
   fit(): void { if (!this.now) { if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
   /** Pulled up by hand from anywhere on `el`: it follows one to one, and is let go up or comes back. */
   pullBy(el: HTMLElement): void {
-    let g: { x: number; y: number; id: number; on: boolean; l: [number, number][] } | null = null, pulled = false;
+    let g: { x: number; y: number; id: number; on: boolean; d: number; l: [number, number][] } | null = null, pulled = false;
     const speed = (l: [number, number][]): number => { const a = l[0]!, b = l[l.length - 1]!; return performance.now() - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; };
     el.addEventListener('pointerdown', (e) => {
       const t = e.target as Element;
       // A mouse on the words chooses them.
       if (!this.now || !e.isPrimary || e.button || t.closest('button') || (e.pointerType === 'mouse' && t.closest('p'))) return;
-      g = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, l: [[performance.now(), e.clientY]] };
+      g = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, d: 0, l: [[performance.now(), e.clientY]] };
     });
     el.addEventListener('pointermove', (e) => {
       if (!g || e.pointerId !== g.id) return; const dy = e.clientY - g.y;
       if (!g.on) { if (Math.abs(dy) < SLOP || Math.abs(dy) < Math.abs(e.clientX - g.x)) return; g.on = true; g.y += Math.sign(dy) * SLOP; this.stop?.(); this.stop = null; this.moving = true; el.setPointerCapture(g.id); getSelection()?.removeAllRanges(); return; }
       g.l.push([performance.now(), e.clientY]); while (g.l.length > 2 && g.l[g.l.length - 1]![0] - g.l[0]![0] > 90) g.l.shift();
+      g.d = dy; const more = this.now?.more; if (more && dy > 0) { if (this.h !== this.H) this.lay(this.H); more.pull(dy); return; } more?.pull(0);
       this.lay(Math.max(0, this.H + (dy > 0 ? rub(dy, 60) : dy)), this.s + (Math.min(.6, Math.abs(speed(g.l)) / 2600) - this.s) * .3);
     });
     for (const n of ['pointerup', 'pointercancel'] as const) el.addEventListener(n, () => {
       const o = g; g = null; if (!o?.on) return; pulled = true; setTimeout(() => { pulled = false; }, 60);
-      if (n === 'pointerup' && this.now && lifted(this.h - this.H, speed(o.l))) this.now.away('pulled'); else if (this.now) this.go(this.H, BACK);
+      if (this.now?.more) { const v = speed(o.l); if (n === 'pointerup' ? this.now.more.let(o.d, v) : (this.now.more.let(0, 0), false)) return; }
+      if (n === 'pointerup' && this.now && !this.now.more && lifted(this.h - this.H, speed(o.l))) this.now.away('pulled'); else if (this.now) this.go(this.H, BACK);
     });
     el.addEventListener('click', (e) => { if (pulled) { e.stopPropagation(); e.preventDefault(); } }, true);
   }

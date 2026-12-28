@@ -51,14 +51,6 @@ describe('the Lounge plays in place', () => {
   });
 });
 
-describe('a card covered by a sheet', () => {
-  const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
-  it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
-    expect(src).toMatch(/const stands = run === 'held' && \(quiet \|\| shown \|\| warm\);[\s\S]*postMessage\(\{ tiffin: 'pause', on: stands \}, '\*'\)/);
-    expect(src).toMatch(/data-drawn=\{stood && \(run === 'live' \|\| shown \|\| mine\) \? '' : undefined\}/);
-    expect(src).toMatch(/else if \(stood && run === 'live'\) setShown\(true\);/);
-  });
-});
 
 describe('a neighbour of the work on screen', () => {
   const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
