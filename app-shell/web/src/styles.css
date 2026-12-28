@@ -339,13 +339,6 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-mark[data-has='unsent']::after { content: none; }
 .ask-mark[data-has='on']::after { border-color: #f0a63c; background: #f0a63c; }
 /* Their yes to a change they alone see yet: the one press here that puts something up, and the one that is filled. */
-.ask-bar button.ask-keep { padding: 0 20px; color: #1c1c1e; }
-.app[data-back] .ask-bar button.ask-keep { color: var(--on-t1); }
-.ask-bar button.ask-keep::before { content: ''; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-full); background: #f4f4f5; }
-.app[data-back] .ask-bar button.ask-keep::before { background: var(--t1); }
-.ask-yes { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-full); background: #6fd48b; color: #10301b; animation: yes-in 240ms var(--ease) backwards; }
-.ask-yes svg { width: 16px; height: 16px; }
-@keyframes yes-in { from { opacity: 0; transform: scale(.6); } }
 /* What an AI noticed: its pin on the work set back, a finger's there too; a full dot on its face, across from how it is reached, and before its words on the line. */
 .pins { position: absolute; z-index: 41; inset: 0; overflow: hidden; pointer-events: none; }
 .pin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; color: #fff; scale: calc(1 / var(--back-s, 1)); pointer-events: auto; touch-action: manipulation; animation: fade 240ms var(--ease) backwards; }
@@ -373,7 +366,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .ask-with { flex: none; width: 24px; height: 32px; margin-right: 4px; border-radius: var(--r-s); overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .ask-with img { width: 100%; height: 100%; object-fit: cover; }
 @supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .144, .408, .653, .829, .937, .993, 1.015, 1.02, 1.017, 1.011, 1.007, 1.003, 1.001, 1); } }
-@media (prefers-reduced-motion: reduce) { .second-of, .ask-yes { animation: none; } .ask-was i:first-child { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .second-of { animation: none; } .ask-was i:first-child { transition: none; } }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }
 .focus-more[data-news] i::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: #f0a63c; }
@@ -2923,7 +2916,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .tk, .tk *, .tk *::after { animation: none !important; transition: none !important; } .tk-tick circle { stroke-dashoffset: 0; } }
 
 /* A work that has just changed (Came.tsx): what it was, small at its corner, and who can see it now. */
-.came-was { padding: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 6px 20px rgb(0 0 0 / .3); touch-action: none; -webkit-user-select: none; user-select: none; animation: fade 240ms var(--ease); transition: transform .24s var(--ease); }
+.came-was { padding: 0; overflow: hidden; border-radius: var(--r-thumb); box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 6px 20px rgb(0 0 0 / .3); touch-action: none; -webkit-user-select: none; user-select: none; animation: fade 240ms var(--ease); transition: transform .24s var(--ease); }
 .came-was:is(:active, [aria-pressed='true']) { transform: scale(.96); }
 .came-was img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .came-over { opacity: 0; pointer-events: none !important; overflow: hidden; transition: opacity .2s var(--ease); }
@@ -2951,7 +2944,7 @@ button.came-tell { font-weight: 500; text-align: center; }
 .view-did p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; }
 .view-did .view-run { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 24px; font-size: var(--fs-8); line-height: 20px; }
 .view-run b { font-weight: 500; }
-.view-run i { padding: 0 8px; border-radius: 10px; font-style: normal; font-size: var(--fs-1); line-height: 20px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
+.view-run i { padding: 0 8px; border-radius: var(--r-old); font-style: normal; font-size: var(--fs-1); line-height: 20px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
 .beside > .came-was { left: calc(var(--e)); top: calc(var(--foot-y) - 115px); width: 76px; height: 95px; pointer-events: auto; }
 .beside-over { position: absolute; inset: 0; }
 .beside-over span { top: 44px; }
@@ -2965,3 +2958,36 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (min-width: 1000px) and (min-height: 600px) { .focus-tell { --th: 60px; left: 112px; bottom: 28px; width: 60px; height: 60px; } .focus-was { right: 40px; bottom: 108px; width: 76px; height: 95px; } .focus-over span { top: 44px; } }
 .app[data-talk] .came-tell, .app[data-talk] .came-was, .scene[data-under] :is(.focus-tell, .focus-was) { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .came-was, .came-tell[data-open] { animation: none; } .came-tell > i, .came-over, .came-was { transition: none; } }
+
+/* Sharing a work (ShareSheet.tsx): the card it goes as, and the ways. */
+.share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
+.share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up .34s var(--ease); }
+@keyframes share-up { from { transform: translateY(110%); } }
+.share-card { align-self: center; padding: 8px; border-radius: 22px; background: #fff; color: #161614; box-shadow: 0 0 0 1px rgb(22 22 20 / .06), 0 16px 40px -12px rgb(22 22 20 / .34); }
+.share-card > i { display: block; width: 192px; height: 240px; border-radius: var(--r-thumb); }
+.share-card > div { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 192px; padding: 8px 6px 2px; }
+.share-card > div > span { min-width: 0; display: block; }
+.share-card :is(b, span span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-card b { font-size: var(--fs-8); font-weight: 500; line-height: 18px; }
+.share-card span span { font-size: var(--fs-1); line-height: 16px; color: #6c6c66; }
+.share-card img { flex: none; height: 14px; width: auto; margin-bottom: 3px; filter: invert(1); }
+.share-ways { display: flex; gap: 4px; padding: 16px 16px 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
+.share-ways::-webkit-scrollbar { display: none; }
+.share-ways button { flex: none; width: 66px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
+.share-ways button:active { transform: scale(.96); }
+.share-ways span { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .09); transition: background-color .2s, color .2s; }
+.share-ways svg { width: 24px; height: 24px; }
+.share-ways button:first-child span, .share-ways [data-ok] span { background: var(--t1); color: var(--on-t1); }
+.share-ways b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t2); }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
+  .share-veil { background: rgb(0 0 0 / .12); }
+  .share { left: calc(50% - 200px); right: auto; width: 400px; top: max(16px, calc(50% - 280px)); bottom: auto; transform-origin: 50% 60%; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px rgb(0 0 0 / .5); animation-name: share-in; }
+  .share-ways { justify-content: center; gap: 16px; }
+  .share-ways button { width: 84px; }
+}
+@keyframes share-in { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .share, .share-veil { animation: none; } }
+.notice[data-who] { width: auto; max-width: calc(100% - 128px); height: 48px; top: var(--safe-top); padding: 0 20px 0 10px; gap: 10px; border-radius: var(--r-full); }
+.notice[data-who] b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice-who { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-style: normal; font-size: var(--fs-2); font-weight: 500; line-height: 1; color: #fff; }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .notice[data-who] { top: 96px; } }
