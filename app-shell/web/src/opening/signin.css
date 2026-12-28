@@ -8,7 +8,7 @@ body[data-signin], html:has(> body[data-signin]) { background: #111112; }
 html[data-look='light'] body[data-signin], html[data-look='light']:has(> body[data-signin]) { background: #f6f6f4; }
 /* Under it the app is not drawn (cover.ts). */
 body[data-covered] .stage { content-visibility: hidden; }
-.signin > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.signin > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; cursor: grab; }
 .signin > canvas:active { cursor: grabbing; }
 .signin > canvas[hidden] { display: none; }
 .signin-name { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; pointer-events: none; will-change: transform; }

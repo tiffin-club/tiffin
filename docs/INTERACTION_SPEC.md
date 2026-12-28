@@ -193,6 +193,10 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
   height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags; the ease is
   `cubic-bezier(.32, .72, 0, 1)` over 500 ms or less.
+- **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
+  goes, a finger where it is down; the waves push the objets a little out of their places, and a sweep along the ring turns it, faster
+  the more it is stirred and never past three of them a second. The water slows it, and it stands with one at the front. A drag still
+  holds it 1:1, `←/→` and a tap turn it a step, and with less motion there is no water.
 - **Overscroll**: modals, drawers and sheets `overscroll-behavior: contain` (Vercel MUST).
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a
